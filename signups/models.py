@@ -1,0 +1,128 @@
+import secrets
+from datetime import timedelta
+
+from django.core.validators import MinValueValidator
+from django.db import models
+from django.db.models import Q, Sum
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+
+
+def new_public_id() -> str:
+    return secrets.token_urlsafe(6)
+
+
+def new_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+class Session(models.Model):
+    """One event people sign up for."""
+
+    public_id = models.CharField(max_length=16, unique=True, default=new_public_id, editable=False)
+    title = models.CharField(_("title"), max_length=200)
+    description = models.TextField(_("description"), blank=True)
+    place = models.CharField(_("place"), max_length=200)
+    starts_at = models.DateTimeField(_("starts at"))
+    ends_at = models.DateTimeField(_("ends at"))
+    fee_text = models.CharField(
+        _("admission fee"), max_length=200, blank=True,
+        help_text=_("Shown as text, for example “CHF 5 per child, paid on arrival”."),
+    )
+    max_people = models.PositiveIntegerField(
+        _("maximum number of people"), null=True, blank=True,
+        validators=[MinValueValidator(1)],
+        help_text=_("Adults plus children. Leave empty for no limit."),
+    )
+    cutoff_hours = models.PositiveIntegerField(
+        _("cancellation cutoff (hours)"), default=24,
+        help_text=_("Deregistering later than this many hours before the start is recorded as late."),
+    )
+    cancelled_at = models.DateTimeField(_("cancelled at"), null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = _("session")
+        verbose_name_plural = _("sessions")
+        ordering = ["-starts_at"]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({timezone.localtime(self.starts_at):%d.%m.%Y %H:%M})"
+
+    @property
+    def cutoff_at(self):
+        return self.starts_at - timedelta(hours=self.cutoff_hours)
+
+    @property
+    def is_cancelled(self) -> bool:
+        return self.cancelled_at is not None
+
+    def has_started(self, now=None) -> bool:
+        return (now or timezone.now()) >= self.starts_at
+
+    def is_open(self, now=None) -> bool:
+        """True while people may still sign up, change or deregister."""
+        return not self.is_cancelled and not self.has_started(now)
+
+    def headcount(self) -> tuple[int, int]:
+        """Confirmed (adults, children)."""
+        totals = self.signups.filter(status=Signup.Status.CONFIRMED).aggregate(
+            adults=Sum("adults"), children=Sum("children")
+        )
+        return totals["adults"] or 0, totals["children"] or 0
+
+    def places_left(self, exclude=None) -> int | None:
+        """Free places, or None when there is no limit. Never negative."""
+        if self.max_people is None:
+            return None
+        confirmed = self.signups.filter(status=Signup.Status.CONFIRMED)
+        if exclude is not None and exclude.pk:
+            confirmed = confirmed.exclude(pk=exclude.pk)
+        totals = confirmed.aggregate(adults=Sum("adults"), children=Sum("children"))
+        taken = (totals["adults"] or 0) + (totals["children"] or 0)
+        return max(self.max_people - taken, 0)
+
+
+class Signup(models.Model):
+    """One party's sign-up for one session."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", _("waiting for confirmation")
+        CONFIRMED = "confirmed", _("confirmed")
+        CANCELLED = "cancelled", _("deregistered")
+
+    session = models.ForeignKey(
+        Session, on_delete=models.CASCADE, related_name="signups", verbose_name=_("session")
+    )
+    name = models.CharField(_("name"), max_length=200)
+    email = models.EmailField(_("email"), blank=True)
+    adults = models.PositiveSmallIntegerField(_("adults"), default=1)
+    children = models.PositiveSmallIntegerField(_("children"), default=0)
+    status = models.CharField(
+        _("status"), max_length=10, choices=Status.choices, default=Status.PENDING
+    )
+    token = models.CharField(max_length=64, unique=True, default=new_token, editable=False)
+    manual = models.BooleanField(_("entered by an organiser"), default=False, editable=False)
+    late_cancel = models.BooleanField(_("late cancellation"), default=False)
+    no_show = models.BooleanField(_("did not turn up"), default=False)
+    created_at = models.DateTimeField(_("signed up at"), auto_now_add=True)
+    confirmed_at = models.DateTimeField(_("confirmed at"), null=True, blank=True, editable=False)
+    cancelled_at = models.DateTimeField(_("deregistered at"), null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = _("sign-up")
+        verbose_name_plural = _("sign-ups")
+        ordering = ["created_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "email"],
+                condition=~Q(email=""),
+                name="one_signup_per_email_per_session",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.adults}+{self.children})"
+
+    @property
+    def party_size(self) -> int:
+        return self.adults + self.children
