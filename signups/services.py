@@ -122,7 +122,10 @@ def rejoin_signup(signup, now=None) -> None:
         if left is not None and signup.party_size > left:
             raise NotEnoughPlaces
         signup.status = Signup.Status.CONFIRMED
-        signup.confirmed_at = now
+        if not signup.late_cancel:
+            # Undoing a late cancellation keeps the original sign-up time, so
+            # cancelling once more is late again rather than wiped clean.
+            signup.confirmed_at = now
         signup.cancelled_at = None
         signup.late_cancel = False
         signup.save(update_fields=["status", "confirmed_at", "cancelled_at", "late_cancel"])

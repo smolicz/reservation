@@ -30,7 +30,7 @@ def test_page_and_csv(admin_client):
     r = admin_client.get(u + "?format=csv")
     assert r["Content-Type"].startswith("text/csv")
     assert "penalties.csv" in r["Content-Disposition"]
-    rows = list(csv.reader(io.StringIO(r.content.decode())))
+    rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=";"))
     assert rows[0] == ["name", "email", "session", "date", "kind"]
     assert rows[1][0] == "Absent" and rows[1][4] == "no_show"
 
@@ -38,7 +38,7 @@ def test_page_and_csv(admin_client):
 def test_csv_cells_cannot_run_as_formulas(admin_client):
     make_signup(make_session(), name="=SUM(A1)", no_show=True)
     r = admin_client.get(reverse("admin:signups_penalties") + "?format=csv")
-    rows = list(csv.reader(io.StringIO(r.content.decode())))
+    rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=";"))
     assert rows[1][0] == "'=SUM(A1)"
 
 

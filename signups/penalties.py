@@ -22,7 +22,8 @@ def penalties_view(request):
     if request.GET.get("format") == "csv":
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = 'attachment; filename="penalties.csv"'
-        writer = csv.writer(response)
+        response.write("\ufeff")  # lets Excel recognise UTF-8
+        writer = csv.writer(response, delimiter=";")  # what Excel expects in Switzerland
         writer.writerow(["name", "email", "session", "date", "kind"])
         for row in rows:
             writer.writerow([

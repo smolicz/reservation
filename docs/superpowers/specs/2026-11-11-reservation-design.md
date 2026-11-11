@@ -65,7 +65,7 @@ Details **(calls)**:
 - Deregistering and changing the numbers are both allowed at any time until the session starts.
 - Sign-up closes when the session starts.
 - A session may have an optional maximum. Blank means unlimited. The maximum counts adults plus children of confirmed sign-ups. Pending sign-ups hold no places. The check happens at the confirmation click: if the party no longer fits, the confirmation page says the session is full and the sign-up stays unconfirmed. A member can raise their numbers only as far as the remaining places allow. When no places remain, the session page says it is full and hides the form.
-- A member who has deregistered can sign up again through their manage link while sign-up is open. Coming back clears the late flag from that deregistration.
+- A member who has deregistered can sign up again through their manage link while sign-up is open. Coming back clears the late flag from that deregistration. If they then deregister again inside the cutoff, it is recorded as late again: coming back after a late deregistration does not count as a fresh sign-up.
 - A deregistration is recorded as late only if the sign-up was confirmed before the cutoff. Someone who signs up inside the last 24 hours and then deregisters is not flagged.
 - There is a public home page listing the club's upcoming sessions.
 
@@ -76,7 +76,7 @@ Details **(calls)**:
 3. Copies the session link into WhatsApp.
 4. Sees for each session: total adults and children confirmed, the list of sign-ups, pending ones, and cancellations with a late flag.
 5. After the session, marks who did not turn up.
-6. Sees a penalty list: late cancellations and no-shows by name and email, across sessions, with a CSV export. **(call)** The system does nothing further with it.
+6. Sees a penalty list: late cancellations and no-shows by name and email, across sessions, with a CSV export (semicolon-separated, so it opens correctly in Excel). **(call)** The system does nothing further with it.
 
 Further organiser abilities **(calls)**:
 

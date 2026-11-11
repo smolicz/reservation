@@ -123,6 +123,11 @@ class Signup(models.Model):
     def __str__(self) -> str:
         return f"{self.name} ({self.adults}+{self.children})"
 
+    def save(self, *args, **kwargs):
+        # One spelling per address, whoever typed it, so repeats are recognised.
+        self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+
     @property
     def party_size(self) -> int:
         return self.adults + self.children
