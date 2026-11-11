@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reservation"
+version = "0.1.0"
+description = "Simple self-hosted sign-up system for clubs"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "django>=5.2,<6",
+    "gunicorn",
+    "whitenoise",
+    "dj-database-url",
+    "psycopg[binary]",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "pytest-django"]
+
+[tool.setuptools.packages.find]
+include = ["config*", "signups*", "modules*"]
+
+[tool.setuptools.package-data]
+signups = ["templates/**/*", "static/**/*"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+testpaths = ["tests"]
