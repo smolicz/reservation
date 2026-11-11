@@ -1,0 +1,36 @@
+from django import forms
+from django.utils.translation import gettext_lazy as _
+
+from signups.services import MAX_PARTY
+
+
+class NumbersForm(forms.Form):
+    adults = forms.IntegerField(label=_("Adults"), min_value=0, max_value=MAX_PARTY, initial=1)
+    children = forms.IntegerField(label=_("Children"), min_value=0, max_value=MAX_PARTY, initial=1)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("adults", "children"):
+            self.fields[name].widget.attrs.update({"inputmode": "numeric"})
+
+    def clean(self):
+        cleaned = super().clean()
+        adults, children = cleaned.get("adults"), cleaned.get("children")
+        if adults is not None and children is not None and adults + children < 1:
+            raise forms.ValidationError(_("Please enter at least one person."))
+        return cleaned
+
+
+class SignupForm(NumbersForm):
+    name = forms.CharField(label=_("Name"), max_length=200)
+    email = forms.EmailField(label=_("Email"), max_length=254)
+    # Hidden from people; automated form fillers tend to complete it.
+    website = forms.CharField(required=False)
+
+    field_order = ["name", "email", "adults", "children"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["name"].widget.attrs["autocomplete"] = "name"
+        self.fields["email"].widget.attrs["autocomplete"] = "email"
+        self.fields["website"].widget.attrs.update({"tabindex": "-1", "autocomplete": "off"})

@@ -1,0 +1,10 @@
+{% load i18n %}
+<dl class="facts">
+  <div><dt>{% translate "When" %}</dt>
+    <dd>{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}<br>
+      {{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</dd></div>
+  <div><dt>{% translate "Where" %}</dt><dd>{{ session.place }}</dd></div>
+  {% if session.fee_text %}
+  <div><dt>{% translate "Admission fee" %}</dt><dd>{{ session.fee_text }}</dd></div>
+  {% endif %}
+</dl>

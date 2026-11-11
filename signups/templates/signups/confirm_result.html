@@ -1,0 +1,22 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<div data-outcome="{{ outcome }}">
+{% if ok %}
+  <h1>{% translate "You are signed up" %}</h1>
+  <p><strong>{{ session.title }}</strong></p>
+  {% include "signups/_session_facts.html" %}
+  <p>{% blocktranslate with adults=signup.adults children=signup.children %}Signed up: {{ adults }} adults, {{ children }} children{% endblocktranslate %}</p>
+  <p><a class="button" href="{{ manage_path }}">{% translate "Change or deregister" %}</a></p>
+  <p class="hint">{% translate "The same link is in the email we sent you." %}</p>
+{% elif outcome == "full" %}
+  <h1>{% translate "This session is full" %}</h1>
+  <p>{% translate "Unfortunately there are not enough places left for your sign-up, so it was not confirmed." %}</p>
+  <p><a href="{% url 'home' %}">{% translate "See other sessions" %}</a></p>
+{% else %}
+  <h1>{% translate "Sign-up is closed" %}</h1>
+  <p>{% translate "This session has already started or was cancelled, so the sign-up could not be confirmed." %}</p>
+  <p><a href="{% url 'home' %}">{% translate "See other sessions" %}</a></p>
+{% endif %}
+</div>
+{% endblock %}

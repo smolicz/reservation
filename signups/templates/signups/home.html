@@ -1,0 +1,20 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1>{% translate "Upcoming sessions" %}</h1>
+{% if sessions %}
+<ul class="session-list">
+  {% for session in sessions %}
+  <li>
+    <a href="{% url 'session_detail' session.public_id %}">
+      <strong>{{ session.title }}</strong>
+      <span>{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}</span>
+      <span>{{ session.place }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="notice">{% translate "There are no upcoming sessions at the moment." %}</p>
+{% endif %}
+{% endblock %}

@@ -1,12 +1,11 @@
-from django.http import Http404
 from django.urls import path
 
-
-def _placeholder(request, token):
-    raise Http404
-
+from signups import views
 
 urlpatterns = [
-    path("c/<str:token>/", _placeholder, name="confirm"),
-    path("m/<str:token>/", _placeholder, name="manage"),
+    path("", views.home, name="home"),
+    path("s/<str:public_id>/", views.session_detail, name="session_detail"),
+    path("s/<str:public_id>/sent/", views.signup_sent, name="signup_sent"),
+    path("c/<str:token>/", views.confirm, name="confirm"),
+    path("m/<str:token>/", views.manage, name="manage"),
 ]

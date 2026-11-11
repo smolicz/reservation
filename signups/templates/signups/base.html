@@ -1,0 +1,19 @@
+{% load i18n static %}<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}{{ club_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'signups/site.css' %}">
+</head>
+<body>
+  <header class="site-header">
+    <a href="{% url 'home' %}">{{ club_name }}</a>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1>{% translate "Check your email" %}</h1>
+<p>{% translate "We have sent you an email with a link. Your sign-up counts once you have opened that link." %}</p>
+<p class="hint">{% translate "Nothing there after a few minutes? Check the spam folder, or sign up again." %}</p>
+<p><a href="{% url 'session_detail' session.public_id %}">{% translate "Back to the session" %}</a></p>
+{% endblock %}

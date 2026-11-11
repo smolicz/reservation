@@ -10,7 +10,7 @@ _counter = itertools.count(1)
 
 
 def make_session(**overrides) -> Session:
-    starts_at = overrides.pop("starts_at", timezone.now() + timedelta(days=7))
+    starts_at = overrides.pop("starts_at", (timezone.now() + timedelta(days=7)).replace(microsecond=0))
     values = {
         "title": "Play afternoon",
         "place": "Community hall",

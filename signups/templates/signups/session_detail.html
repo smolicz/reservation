@@ -1,0 +1,36 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block title %}{{ session.title }} – {{ club_name }}{% endblock %}
+{% block content %}
+<h1>{{ session.title }}</h1>
+{% include "signups/_session_facts.html" %}
+{% if session.description %}<div class="description">{{ session.description|linebreaks }}</div>{% endif %}
+
+{% if state == "cancelled" %}
+  <p class="notice notice-bad">{% translate "This session has been cancelled." %}</p>
+{% elif state == "closed" %}
+  <p class="notice">{% translate "Sign-up for this session is closed." %}</p>
+{% elif state == "full" %}
+  <p class="notice">{% translate "This session is full." %}</p>
+{% else %}
+  <h2>{% translate "Sign up" %}</h2>
+  {% if places_left is not None %}
+  <p class="hint">{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</p>
+  {% endif %}
+  {% if send_error %}<p class="notice notice-bad" role="alert">{{ send_error }}</p>{% endif %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="field">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
+    <div class="field">{{ form.email.label_tag }}{{ form.email }}{{ form.email.errors }}
+      <p class="hint">{% translate "We send you one email with a link to confirm." %}</p></div>
+    <div class="field-row">
+      <div class="field">{{ form.adults.label_tag }}{{ form.adults }}{{ form.adults.errors }}</div>
+      <div class="field">{{ form.children.label_tag }}{{ form.children }}{{ form.children.errors }}</div>
+    </div>
+    <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
+    <button type="submit">{% translate "Sign up" %}</button>
+  </form>
+  <p class="rule">{% blocktranslate with hours=session.cutoff_hours %}You can deregister at any time before the start. Deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}</p>
+{% endif %}
+{% endblock %}

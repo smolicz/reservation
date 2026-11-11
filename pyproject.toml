@@ -28,3 +28,4 @@ signups = ["templates/**/*", "static/**/*"]
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"
 testpaths = ["tests"]
+filterwarnings = ["ignore:No directory at:UserWarning"]
