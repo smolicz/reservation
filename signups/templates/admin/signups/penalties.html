@@ -1,0 +1,24 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block content %}
+<p><a class="button" href="?format=csv">{% translate "Download as CSV" %}</a></p>
+{% if rows %}
+<table>
+  <thead><tr>
+    <th>{% translate "Name" %}</th><th>{% translate "Email" %}</th>
+    <th>{% translate "Session" %}</th><th>{% translate "Date" %}</th><th>{% translate "What" %}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.name }}</td><td>{{ row.email }}</td><td>{{ row.session_title }}</td>
+      <td>{{ row.session_starts_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+      <td>{% if row.kind == "late" %}{% translate "Late cancellation" %}{% else %}{% translate "Did not turn up" %}{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>{% translate "Nobody has cancelled late or missed a session." %}</p>
+{% endif %}
+{% endblock %}

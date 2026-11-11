@@ -1,7 +1,10 @@
 """The rules of signing up. Views and the admin call these; nothing else writes status."""
 import enum
+from dataclasses import dataclass
+from datetime import datetime
 
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from modules.loader import get_identity, get_notifier
@@ -167,3 +170,36 @@ def cancel_session(session, now=None) -> int:
     session.save(update_fields=["cancelled_at"])
     session.signups.update(late_cancel=False, no_show=False)
     return _notify_confirmed(session, messages.SESSION_CANCELLED)
+
+
+@dataclass(frozen=True)
+class PenaltyRow:
+    name: str
+    email: str
+    session_title: str
+    session_starts_at: datetime
+    kind: str  # "late" or "no_show"
+
+
+def penalty_rows() -> list[PenaltyRow]:
+    """Late cancellations and no-shows, newest session first. One row per flag."""
+    flagged = (
+        Signup.objects.filter(Q(late_cancel=True) | Q(no_show=True))
+        .filter(session__cancelled_at__isnull=True)
+        .select_related("session")
+        .order_by("-session__starts_at", "name")
+    )
+    rows = []
+    for signup in flagged:
+        for flag, kind in ((signup.late_cancel, "late"), (signup.no_show, "no_show")):
+            if flag:
+                rows.append(
+                    PenaltyRow(
+                        name=signup.name,
+                        email=signup.email,
+                        session_title=signup.session.title,
+                        session_starts_at=signup.session.starts_at,
+                        kind=kind,
+                    )
+                )
+    return rows

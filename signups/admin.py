@@ -83,6 +83,15 @@ class SessionAdmin(admin.ModelAdmin):
     def is_live(self, obj):
         return not obj.is_cancelled
 
+    def get_urls(self):
+        from django.urls import path
+
+        from signups.penalties import penalties_view
+
+        return [
+            path("penalties/", self.admin_site.admin_view(penalties_view), name="signups_penalties"),
+        ] + super().get_urls()
+
     def get_actions(self, request):
         actions = super().get_actions(request)
         actions.pop("delete_selected", None)  # sessions with sign-ups are cancelled, not deleted
