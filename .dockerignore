@@ -1,0 +1,12 @@
+.git
+.venv
+.env
+.superpowers
+.pytest_cache
+__pycache__
+*.pyc
+*.egg-info
+db.sqlite3
+staticfiles
+tests
+docs/superpowers
