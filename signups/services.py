@@ -5,6 +5,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from modules.loader import get_identity, get_notifier
+from modules.notifications import NotificationError
 from signups import messages
 from signups.models import Session, Signup
 
@@ -83,3 +84,86 @@ def confirm_signup(signup, now=None) -> ConfirmOutcome:
         signup.confirmed_at = now
         signup.save(update_fields=["status", "confirmed_at"])
         return ConfirmOutcome.CONFIRMED
+
+
+def cancel_signup(signup, now=None) -> None:
+    """Deregister. Recorded as late only if it was confirmed before the cutoff."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        session = _lock(signup)
+        if not session.is_open(now):
+            raise SignupClosed
+        if signup.status == Signup.Status.CANCELLED:
+            return
+        was_confirmed = signup.status == Signup.Status.CONFIRMED
+        signup.late_cancel = bool(
+            was_confirmed
+            and signup.confirmed_at is not None
+            and signup.confirmed_at < session.cutoff_at <= now
+        )
+        signup.status = Signup.Status.CANCELLED
+        signup.cancelled_at = now
+        signup.save(update_fields=["status", "cancelled_at", "late_cancel"])
+
+
+def rejoin_signup(signup, now=None) -> None:
+    """Undo a deregistration. Coming back clears the late flag."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        session = _lock(signup)
+        if not session.is_open(now):
+            raise SignupClosed
+        if signup.status != Signup.Status.CANCELLED:
+            return
+        left = session.places_left(exclude=signup)
+        if left is not None and signup.party_size > left:
+            raise NotEnoughPlaces
+        signup.status = Signup.Status.CONFIRMED
+        signup.confirmed_at = now
+        signup.cancelled_at = None
+        signup.late_cancel = False
+        signup.save(update_fields=["status", "confirmed_at", "cancelled_at", "late_cancel"])
+
+
+def change_numbers(signup, adults: int, children: int, now=None) -> None:
+    now = now or timezone.now()
+    with transaction.atomic():
+        session = _lock(signup)
+        if not session.is_open(now):
+            raise SignupClosed
+        new_size = adults + children
+        if signup.status == Signup.Status.CONFIRMED and new_size > signup.party_size:
+            left = session.places_left(exclude=signup)
+            if left is not None and new_size > left:
+                raise NotEnoughPlaces
+        signup.adults, signup.children = adults, children
+        signup.save(update_fields=["adults", "children"])
+
+
+def _notify_confirmed(session, kind: str) -> int:
+    """Send a message to every confirmed sign-up. Returns how many sends failed."""
+    notifier = get_notifier()
+    failed = 0
+    for signup in session.signups.filter(status=Signup.Status.CONFIRMED):
+        signup.session = session
+        try:
+            notifier.send(signup, messages.build_message(kind, signup))
+        except NotificationError:
+            failed += 1
+    return failed
+
+
+def session_changed(session) -> int:
+    """Call after the time or place changed. Returns the number of failed emails."""
+    session.signups.filter(late_cancel=True).update(late_cancel=False)
+    return _notify_confirmed(session, messages.SESSION_CHANGED)
+
+
+def cancel_session(session, now=None) -> int:
+    """Call the session off. Returns the number of failed emails."""
+    if session.is_cancelled:
+        return 0
+    session.cancelled_at = now or timezone.now()
+    session.save(update_fields=["cancelled_at"])
+    session.signups.update(late_cancel=False, no_show=False)
+    return _notify_confirmed(session, messages.SESSION_CANCELLED)
