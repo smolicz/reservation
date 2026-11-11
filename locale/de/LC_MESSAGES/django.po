@@ -1,0 +1,411 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: reservation\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-11 21:41+0100\n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, python-format
+msgid "%(count)d email could not be sent. Please tell that person yourself."
+msgid_plural ""
+"%(count)d emails could not be sent. Please tell those people yourself."
+msgstr[0] ""
+"%(count)d E-Mail konnte nicht gesendet werden. Bitte informieren Sie diese "
+"Person selbst."
+msgstr[1] ""
+"%(count)d E-Mails konnten nicht gesendet werden. Bitte informieren Sie diese"
+" Personen selbst."
+
+msgid "headcount"
+msgstr "Teilnehmerzahl"
+
+#, python-format
+msgid "%(adults)d adults + %(children)d children = %(total)d"
+msgstr "%(adults)d Erwachsene + %(children)d Kinder = %(total)d"
+
+msgid "link to share"
+msgstr "Link zum Teilen"
+
+msgid "Available after saving."
+msgstr "Nach dem Speichern verfügbar."
+
+msgid "taking place"
+msgstr "findet statt"
+
+msgid "Cancel selected sessions"
+msgstr "Ausgewählte Anlässe absagen"
+
+msgid "The selected sessions were cancelled."
+msgstr "Die ausgewählten Anlässe wurden abgesagt."
+
+msgid "Mark as no-show"
+msgstr "Als nicht erschienen markieren"
+
+msgid "Clear no-show"
+msgstr "Markierung «nicht erschienen» entfernen"
+
+msgid "Sign-ups"
+msgstr "Anmeldungen"
+
+msgid "Adults"
+msgstr "Erwachsene"
+
+msgid "Children"
+msgstr "Kinder"
+
+msgid "Please enter at least one person."
+msgstr "Bitte geben Sie mindestens eine Person an."
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Email"
+msgstr "E-Mail"
+
+msgid "title"
+msgstr "Titel"
+
+msgid "description"
+msgstr "Beschreibung"
+
+msgid "place"
+msgstr "Ort"
+
+msgid "starts at"
+msgstr "Beginn"
+
+msgid "ends at"
+msgstr "Ende"
+
+msgid "admission fee"
+msgstr "Eintritt"
+
+msgid "Shown as text, for example “CHF 5 per child, paid on arrival”."
+msgstr ""
+"Wird als Text angezeigt, zum Beispiel «CHF 5 pro Kind, zahlbar vor Ort»."
+
+msgid "maximum number of people"
+msgstr "maximale Personenzahl"
+
+msgid "Adults plus children. Leave empty for no limit."
+msgstr "Erwachsene plus Kinder. Leer lassen für keine Begrenzung."
+
+msgid "cancellation cutoff (hours)"
+msgstr "Abmeldefrist (Stunden)"
+
+msgid ""
+"Deregistering later than this many hours before the start is recorded as "
+"late."
+msgstr ""
+"Wer sich später als so viele Stunden vor Beginn abmeldet, wird als späte "
+"Abmeldung vermerkt."
+
+msgid "cancelled at"
+msgstr "abgesagt am"
+
+msgid "session"
+msgstr "Anlass"
+
+msgid "sessions"
+msgstr "Anlässe"
+
+msgid "waiting for confirmation"
+msgstr "wartet auf Bestätigung"
+
+msgid "confirmed"
+msgstr "bestätigt"
+
+msgid "deregistered"
+msgstr "abgemeldet"
+
+msgid "name"
+msgstr "Name"
+
+msgid "email"
+msgstr "E-Mail"
+
+msgid "adults"
+msgstr "Erwachsene"
+
+msgid "children"
+msgstr "Kinder"
+
+msgid "status"
+msgstr "Status"
+
+msgid "entered by an organiser"
+msgstr "vom Organisationsteam erfasst"
+
+msgid "late cancellation"
+msgstr "späte Abmeldung"
+
+msgid "did not turn up"
+msgstr "nicht erschienen"
+
+msgid "signed up at"
+msgstr "angemeldet am"
+
+msgid "confirmed at"
+msgstr "bestätigt am"
+
+msgid "deregistered at"
+msgstr "abgemeldet am"
+
+msgid "sign-up"
+msgstr "Anmeldung"
+
+msgid "sign-ups"
+msgstr "Anmeldungen"
+
+msgid "Late cancellations and no-shows"
+msgstr "Späte Abmeldungen und Nichterscheinen"
+
+msgid "Download as CSV"
+msgstr "Als CSV herunterladen"
+
+msgid "Session"
+msgstr "Anlass"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "What"
+msgstr "Was"
+
+msgid "Late cancellation"
+msgstr "Späte Abmeldung"
+
+msgid "Did not turn up"
+msgstr "Nicht erschienen"
+
+msgid "Nobody has cancelled late or missed a session."
+msgstr "Niemand hat sich spät abgemeldet oder einen Anlass verpasst."
+
+msgid "When"
+msgstr "Wann"
+
+msgid "Where"
+msgstr "Wo"
+
+msgid "Admission fee"
+msgstr "Eintritt"
+
+msgid "You are signed up"
+msgstr "Sie sind angemeldet"
+
+#, python-format
+msgid "Signed up: %(adults)s adults, %(children)s children"
+msgstr "Angemeldet: %(adults)s Erwachsene, %(children)s Kinder"
+
+msgid "Change or deregister"
+msgstr "Ändern oder abmelden"
+
+msgid "The same link is in the email we sent you."
+msgstr ""
+"Denselben Link finden Sie in der E-Mail, die wir Ihnen geschickt haben."
+
+msgid "This session is full"
+msgstr "Dieser Anlass ist ausgebucht"
+
+msgid ""
+"Unfortunately there are not enough places left for your sign-up, so it was "
+"not confirmed."
+msgstr ""
+"Leider sind nicht mehr genügend Plätze für Ihre Anmeldung frei. Sie wurde "
+"deshalb nicht bestätigt."
+
+msgid "See other sessions"
+msgstr "Weitere Anlässe ansehen"
+
+msgid "Sign-up is closed"
+msgstr "Die Anmeldung ist geschlossen"
+
+msgid ""
+"This session has already started or was cancelled, so the sign-up could not "
+"be confirmed."
+msgstr ""
+"Dieser Anlass hat bereits begonnen oder wurde abgesagt. Die Anmeldung konnte"
+" deshalb nicht bestätigt werden."
+
+#, python-format
+msgid "Hello %(name)s,"
+msgstr "Guten Tag %(name)s"
+
+msgid "Please confirm your sign-up by opening this link:"
+msgstr "Bitte bestätigen Sie Ihre Anmeldung, indem Sie diesen Link öffnen:"
+
+msgid "If your plans change, deregister or change the numbers here:"
+msgstr ""
+"Falls sich Ihre Pläne ändern, können Sie sich hier abmelden oder die "
+"Personenzahl anpassen:"
+
+#, python-format
+msgid ""
+"Please note: deregistering less than %(hours)s hours before the start, or "
+"not turning up, is recorded."
+msgstr ""
+"Bitte beachten Sie: Wer sich weniger als %(hours)s Stunden vor Beginn "
+"abmeldet oder nicht erscheint, wird vermerkt."
+
+msgid "If you did not sign up, you can ignore this email."
+msgstr ""
+"Falls Sie sich nicht angemeldet haben, können Sie diese E-Mail ignorieren."
+
+#, python-format
+msgid "Please confirm your sign-up: %(title)s"
+msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
+
+msgid ""
+"You are already on the list for this session. View, change or cancel your "
+"sign-up here:"
+msgstr ""
+"Sie stehen für diesen Anlass bereits auf der Liste. Hier können Sie Ihre "
+"Anmeldung ansehen, ändern oder sich abmelden:"
+
+#, python-format
+msgid "Your sign-up: %(title)s"
+msgstr "Ihre Anmeldung: %(title)s"
+
+msgid "Unfortunately this session will not take place:"
+msgstr "Leider findet dieser Anlass nicht statt:"
+
+msgid "You do not need to do anything."
+msgstr "Sie müssen nichts weiter tun."
+
+#, python-format
+msgid "Cancelled: %(title)s"
+msgstr "Abgesagt: %(title)s"
+
+msgid ""
+"The time or place of a session you signed up for has changed. The new "
+"details:"
+msgstr ""
+"Zeit oder Ort eines Anlasses, für den Sie angemeldet sind, haben sich "
+"geändert. Die neuen Angaben:"
+
+msgid "If this no longer suits you, deregister or change the numbers here:"
+msgstr ""
+"Falls es Ihnen so nicht mehr passt, können Sie sich hier abmelden oder die "
+"Personenzahl anpassen:"
+
+#, python-format
+msgid "Changed: %(title)s"
+msgstr "Geändert: %(title)s"
+
+msgid "Upcoming sessions"
+msgstr "Kommende Anlässe"
+
+msgid "There are no upcoming sessions at the moment."
+msgstr "Zurzeit sind keine Anlässe geplant."
+
+msgid "Your sign-up"
+msgstr "Ihre Anmeldung"
+
+msgid "This session has been cancelled."
+msgstr "Dieser Anlass wurde abgesagt."
+
+#, python-format
+msgid "%(name)s: signed up with %(adults)s adults and %(children)s children."
+msgstr ""
+"%(name)s: angemeldet mit %(adults)s Erwachsenen und %(children)s Kindern."
+
+msgid ""
+"Not confirmed yet. Please open the confirmation link in the email we sent "
+"you."
+msgstr ""
+"Noch nicht bestätigt. Bitte öffnen Sie den Bestätigungslink in der E-Mail, "
+"die wir Ihnen geschickt haben."
+
+msgid "You are deregistered from this session."
+msgstr "Sie sind von diesem Anlass abgemeldet."
+
+msgid "Sign up again"
+msgstr "Wieder anmelden"
+
+msgid "Change the numbers"
+msgstr "Personenzahl ändern"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Deregister"
+msgstr "Abmelden"
+
+#, python-format
+msgid ""
+"The session starts in less than %(hours)s hours. You can still deregister, "
+"but it will be recorded as a late cancellation."
+msgstr ""
+"Der Anlass beginnt in weniger als %(hours)s Stunden. Sie können sich noch "
+"abmelden, das wird aber als späte Abmeldung vermerkt."
+
+msgid "The session has started, so the sign-up can no longer be changed."
+msgstr ""
+"Der Anlass hat begonnen. Die Anmeldung kann nicht mehr geändert werden."
+
+msgid "Sign-up for this session is closed."
+msgstr "Die Anmeldung für diesen Anlass ist geschlossen."
+
+msgid "This session is full."
+msgstr "Dieser Anlass ist ausgebucht."
+
+msgid "Sign up"
+msgstr "Anmelden"
+
+#, python-format
+msgid "%(n)s place left"
+msgid_plural "%(n)s places left"
+msgstr[0] "Noch %(n)s Platz frei"
+msgstr[1] "Noch %(n)s Plätze frei"
+
+msgid "We send you one email with a link to confirm."
+msgstr "Wir schicken Ihnen eine E-Mail mit einem Link zur Bestätigung."
+
+#, python-format
+msgid ""
+"You can deregister at any time before the start. Deregistering less than "
+"%(hours)s hours before the start, or not turning up, is recorded."
+msgstr ""
+"Sie können sich bis zum Beginn jederzeit abmelden. Wer sich weniger als "
+"%(hours)s Stunden vor Beginn abmeldet oder nicht erscheint, wird vermerkt."
+
+msgid "Check your email"
+msgstr "Bitte prüfen Sie Ihre E-Mails"
+
+msgid ""
+"We have sent you an email with a link. Your sign-up counts once you have "
+"opened that link."
+msgstr ""
+"Wir haben Ihnen eine E-Mail mit einem Link geschickt. Ihre Anmeldung zählt, "
+"sobald Sie diesen Link geöffnet haben."
+
+msgid ""
+"Nothing there after a few minutes? Check the spam folder, or sign up again."
+msgstr ""
+"Nach ein paar Minuten noch nichts angekommen? Schauen Sie im Spam-Ordner "
+"nach oder melden Sie sich nochmals an."
+
+msgid "Back to the session"
+msgstr "Zurück zum Anlass"
+
+msgid "Too many attempts. Please try again later."
+msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
+
+msgid "We could not send the email. Please try again in a moment."
+msgstr ""
+"Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch "
+"einmal."
+
+msgid "There are not enough places left for that many people."
+msgstr "Für so viele Personen sind nicht mehr genügend Plätze frei."
+
+msgid "This session can no longer be changed."
+msgstr "Dieser Anlass kann nicht mehr geändert werden."
