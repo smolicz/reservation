@@ -1,0 +1,9 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
+
+{% translate "The time or place of a session you signed up for has changed. The new details:" %}
+
+{% include "signups/email/_session.txt" %}
+{% translate "If this no longer suits you, deregister or change the numbers here:" %}
+{{ urls.manage }}
+
+{{ club_name }}{% endautoescape %}

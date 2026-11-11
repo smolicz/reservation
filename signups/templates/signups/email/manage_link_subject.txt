@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with title=session.title %}Your sign-up: {{ title }}{% endblocktranslate %}{% endautoescape %}

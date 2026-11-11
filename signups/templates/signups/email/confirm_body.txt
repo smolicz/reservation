@@ -1,0 +1,16 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
+
+{% translate "Please confirm your sign-up by opening this link:" %}
+{{ urls.confirm }}
+
+{% include "signups/email/_session.txt" %}
+{% blocktranslate with adults=signup.adults children=signup.children %}Signed up: {{ adults }} adults, {{ children }} children{% endblocktranslate %}
+
+{% translate "If your plans change, deregister or change the numbers here:" %}
+{{ urls.manage }}
+
+{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}
+
+{% translate "If you did not sign up, you can ignore this email." %}
+
+{{ club_name }}{% endautoescape %}

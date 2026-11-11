@@ -1,0 +1,7 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
+
+{% translate "You are already on the list for this session. View, change or cancel your sign-up here:" %}
+{{ urls.manage }}
+
+{% include "signups/email/_session.txt" %}
+{{ club_name }}{% endautoescape %}

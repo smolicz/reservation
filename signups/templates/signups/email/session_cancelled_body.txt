@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
+
+{% translate "Unfortunately this session will not take place:" %}
+
+{% include "signups/email/_session.txt" %}
+{% translate "You do not need to do anything." %}
+
+{{ club_name }}{% endautoescape %}

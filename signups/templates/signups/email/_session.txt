@@ -1,0 +1,4 @@
+{% load i18n %}{{ session.title }}
+{% translate "When" %}: {{ session.starts_at|date:"l, j. F Y, H:i" }}–{{ session.ends_at|date:"H:i" }}
+{% translate "Where" %}: {{ session.place }}{% if session.fee_text %}
+{% translate "Admission fee" %}: {{ session.fee_text }}{% endif %}
