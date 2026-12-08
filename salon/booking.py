@@ -25,6 +25,13 @@ CHECKOUT_HOLD = timedelta(minutes=30)
 MAX_NETWORK_HOLDS = 3
 MAX_NETWORK_UNFINISHED = 8
 NETWORK_WINDOW = timedelta(hours=24)
+# Online bookings, confirmed or not, so nobody can fill the calendar with appointments
+# they never mean to keep: per booking, per customer and per network (minutes booked).
+MAX_ONLINE_MINUTES = 8 * 60
+MAX_UPCOMING_PER_CUSTOMER = 4
+MAX_UPCOMING_MINUTES_PER_CUSTOMER = 8 * 60
+MAX_UPCOMING_MINUTES_PER_NETWORK = 16 * 60
+WIDE_NETWORK_FACTOR = 3  # an IPv6 /48 may hold this many times what one /56 may
 # Staff have this long after a visit to mark a no-show before it counts as visited and
 # the customer is asked for a review.
 VISIT_GRACE = timedelta(hours=24)
@@ -47,6 +54,7 @@ NOT_ALLOWED = "not_allowed"
 TOO_MANY = "too_many"
 PAY_EXPIRED = "pay_expired"
 TOO_OFTEN = "too_often"
+LIMIT = "limit"
 
 
 @dataclass
@@ -80,22 +88,22 @@ def find_customer(tenant, details: CustomerDetails, *, trusted: bool = False, no
             verified_at=(now or timezone.now()) if trusted else None,
         )
     elif trusted:
-        _update_customer(customer, details.name, details.phone, details.marketing_ok, now, replace_phone=True)
+        _update_customer(customer, details.name, details.phone, details.marketing_ok, now)
     return customer
 
 
-def _update_customer(customer, name, phone, marketing_ok, now=None, replace_phone=False) -> None:
-    """Copy proven details onto the record.
+def _update_customer(customer, name, phone=None, marketing_ok=False, now=None) -> None:
+    """Copy details onto the record and mark the address as proven.
 
-    The phone on the record is replaced only by the team or a signed-in
-    customer; a confirmation link only fills an empty one (whoever presses
-    "confirm" might be confirming a booking someone else made with their address).
+    A phone or news consent come only from the team or a signed-in customer.
+    A confirmation link never brings them: whoever presses "confirm" might be
+    confirming a booking someone else made with their address.
     """
     changed = []
     if name and (customer.verified_at is None or not customer.name or customer.name == "–"):
         customer.name = name
         changed.append("name")
-    if phone and phone != customer.phone and (replace_phone or not customer.phone):
+    if phone and phone != customer.phone:
         customer.phone = phone
         changed.append("phone")
     if marketing_ok and not customer.marketing_ok:
@@ -108,21 +116,37 @@ def _update_customer(customer, name, phone, marketing_ok, now=None, replace_phon
         customer.save(update_fields=changed)
 
 
-def _email_proven(booking, now) -> None:
-    """The customer opened a link sent to the booking's address: what they typed now counts."""
+def _email_proven(booking, now, news: bool = False) -> None:
+    """Someone with access to the booking's mailbox pressed "confirm".
+
+    The booking's own details now count for this booking. The customer record
+    gets the name only if it had none proven yet, and news by email only if
+    they ticked it on the confirmation page themselves.
+    """
     booking.email_verified_at = now
-    _update_customer(booking.customer, booking.contact_name, booking.contact_phone, booking.wants_news, now)
+    _update_customer(booking.customer, booking.contact_name, None, news, now)
+
+
+def _promo_still_valid(booking, now, start=None) -> bool:
+    promo = booking.promo
+    if promo is None:
+        return True
+    day = timezone.localtime(start or booking.starts_at, booking.tenant.zone).date()
+    if not promo.is_active or (promo.valid_from and day < promo.valid_from) or (promo.valid_until and day > promo.valid_until):
+        return False
+    if promo.max_uses is not None:
+        used = promo.bookings.filter(Booking.blocking(now)).exclude(pk=booking.pk).count()
+        if used >= promo.max_uses:
+            return False  # others used the code up while this hold had lapsed
+    return True
 
 
 def _hold_problem(booking, now) -> str | None:
     """Why a booking whose hold ran out cannot have its time back, if it cannot."""
     if availability.conflicts(booking.employee, booking.starts_at, booking.blocked_until, now, booking):
         return SLOT_TAKEN
-    promo = booking.promo
-    if promo is not None and promo.max_uses is not None:
-        used = promo.bookings.filter(Booking.blocking(now)).exclude(pk=booking.pk).count()
-        if used >= promo.max_uses:
-            return BAD_PROMO  # others used the code up while this hold had lapsed
+    if not _promo_still_valid(booking, now):
+        return BAD_PROMO
     return None
 
 
@@ -158,7 +182,7 @@ def needs_online_payment(tenant) -> bool:
 def create_booking(
     tenant, services, start, *, employee=None, details: CustomerDetails = None, customer=None,
     note: str = "", promo_code: str = "", voucher_code: str = "", verified: bool = False,
-    by_staff: bool = False, client: str = "", now=None,
+    by_staff: bool = False, client: str = "", client_wide: str = "", now=None,
 ) -> Booking:
     """Book services for one start time.
 
@@ -174,6 +198,8 @@ def create_booking(
     if not by_staff and not tenant.booking_enabled:
         raise BookingError(CLOSED)
     duration, busy = availability.total_minutes(services)
+    if not by_staff and busy > MAX_ONLINE_MINUTES:
+        raise BookingError(LIMIT)
     ends_at = start + timedelta(minutes=duration)
     blocked_until = start + timedelta(minutes=busy)
     day = timezone.localtime(start, tenant.zone).date()
@@ -197,9 +223,9 @@ def create_booking(
         if customer is None:
             customer = find_customer(tenant, details, trusted=trusted, now=now)
         elif verified and details is not None:
-            _update_customer(customer, details.name, details.phone, details.marketing_ok, now, replace_phone=True)
+            _update_customer(customer, details.name, details.phone, details.marketing_ok, now)
         if not by_staff:
-            _check_hold_limits(tenant, customer, verified, client, now)
+            _check_limits(tenant, customer, verified, client, client_wide, busy, now)
 
         total = sum((s.price for s in services), Decimal("0"))
         discount = promo.discount(total) if promo else Decimal("0")
@@ -221,6 +247,7 @@ def create_booking(
             wants_news=bool(details and details.marketing_ok),
             email_verified_at=now if trusted else None,
             client="" if by_staff else client[:32],
+            client_wide="" if by_staff else client_wide[:32],
         )
         BookingItem.objects.bulk_create(
             BookingItem(
@@ -243,24 +270,44 @@ def create_booking(
     return booking
 
 
-def _check_hold_limits(tenant, customer, verified, client, now) -> None:
+def _minutes(bookings) -> int:
+    return sum(int((end - start).total_seconds() // 60) for start, end in bookings.values_list("starts_at", "blocked_until"))
+
+
+def _check_limits(tenant, customer, verified, client, client_wide, minutes, now) -> None:
+    """Limits on online bookings, checked under the salon's lock."""
     live = Booking.objects.filter(status=Booking.Status.PENDING, hold_until__gt=now)
     own = live.filter(customer=customer)
+    upcoming = Booking.objects.filter(
+        Q(status=Booking.Status.CONFIRMED) | Q(status=Booking.Status.PENDING, hold_until__gt=now),
+        tenant=tenant, source=Booking.Source.ONLINE, starts_at__gt=now,
+    )
+    own_upcoming = upcoming.filter(customer=customer)
     if verified:
-        # Signed in: holds someone else made with this address do not count against them.
+        # Signed in: bookings someone else made with this address do not count against them.
         own = own.filter(email_verified_at__isnull=False)
+        own_upcoming = own_upcoming.filter(email_verified_at__isnull=False)
     if own.count() >= MAX_OPEN_HOLDS:
         raise BookingError(TOO_MANY)
-    if client:
+    if (
+        own_upcoming.count() >= MAX_UPCOMING_PER_CUSTOMER
+        or _minutes(own_upcoming) + minutes > MAX_UPCOMING_MINUTES_PER_CUSTOMER
+    ):
+        raise BookingError(LIMIT)
+    for field, key, factor in (("client", client, 1), ("client_wide", client_wide, WIDE_NETWORK_FACTOR)):
+        if not key:
+            continue
         unfinished = Booking.objects.filter(
-            tenant=tenant, client=client, created_at__gt=now - NETWORK_WINDOW,
-            confirmed_at__isnull=True, cancelled_by_salon=False,
+            tenant=tenant, created_at__gt=now - NETWORK_WINDOW, confirmed_at__isnull=True, cancelled_by_salon=False,
+            **{field: key},
         )
         if (
-            unfinished.filter(status=Booking.Status.PENDING, hold_until__gt=now).count() >= MAX_NETWORK_HOLDS
-            or unfinished.count() >= MAX_NETWORK_UNFINISHED
+            unfinished.filter(status=Booking.Status.PENDING, hold_until__gt=now).count() >= MAX_NETWORK_HOLDS * factor
+            or unfinished.count() >= MAX_NETWORK_UNFINISHED * factor
         ):
             raise BookingError(TOO_MANY)
+        if _minutes(upcoming.filter(**{field: key})) + minutes > MAX_UPCOMING_MINUTES_PER_NETWORK * factor:
+            raise BookingError(LIMIT)
 
 
 def _release_voucher(booking) -> None:
@@ -320,8 +367,11 @@ def start_payment(booking, return_url: str, now=None) -> str:
     return get_payments().start(payment, return_url)
 
 
-def confirm_booking(booking, now=None) -> str:
-    """The customer proved their email address. Returns confirmed / pay / expired / already / cancelled."""
+def confirm_booking(booking, now=None, news: bool = False) -> str:
+    """The customer proved their email address. Returns confirmed / pay / expired / already / cancelled.
+
+    ``news``: they ticked "news by email" on the confirmation page themselves.
+    """
     now = now or timezone.now()
     with transaction.atomic():
         _lock_tenant(booking.tenant)
@@ -343,7 +393,7 @@ def confirm_booking(booking, now=None) -> str:
                 return "expired"
             booking.hold_until = now + timedelta(minutes=booking.tenant.hold_minutes)
         if booking.email_verified_at is None:
-            _email_proven(booking, now)
+            _email_proven(booking, now, news=news and booking.wants_news)
         booking.save(update_fields=["hold_until", "email_verified_at"])
         if booking.payment == Booking.Payment.OPEN:
             return "pay"
@@ -351,6 +401,20 @@ def confirm_booking(booking, now=None) -> str:
     messages.to_customer(booking, messages.BOOKING_CONFIRMED, quiet=True)
     messages.to_salon(booking, messages.SALON_BOOKED)
     return "confirmed"
+
+
+def confirm_by_salon(booking, now=None) -> None:
+    """The team confirms a booking that is waiting (for example after a call)."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        _lock_tenant(booking.tenant)
+        booking.refresh_from_db()
+        if booking.status != Booking.Status.PENDING:
+            raise BookingError(NOT_ALLOWED)
+        problem = _hold_problem(booking, now)
+        if problem:
+            raise BookingError(problem)
+        _mark_confirmed(booking, now)
 
 
 def _mark_confirmed(booking, now) -> None:
@@ -472,6 +536,8 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
             if match is None:
                 raise BookingError(SLOT_TAKEN)
             employee = match.employee
+            if not _promo_still_valid(booking, now, start):
+                raise BookingError(BAD_PROMO)
         booking.starts_at = start
         booking.ends_at = start + timedelta(minutes=duration)
         booking.blocked_until = blocked_until

@@ -136,3 +136,14 @@ class Signup(models.Model):
     @property
     def party_size(self) -> int:
         return self.adults + self.children
+
+
+class RateCounter(models.Model):
+    """One rate-limit counter (see signups.ratelimit). The window starts with the first hit."""
+
+    key = models.CharField(max_length=64, primary_key=True)
+    count = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)
+
+    def __str__(self) -> str:
+        return f"{self.count} until {self.expires_at:%Y-%m-%d %H:%M}"

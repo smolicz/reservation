@@ -3,22 +3,35 @@
 from django.db import migrations, models
 
 
+UNCHECKED = {
+    "de": "Telefon (online angegeben, ungeprüft)",
+    "fr": "Téléphone (indiqué en ligne, non vérifié)",
+    "it": "Telefono (indicato online, non verificato)",
+}
+
+
 def fill_in(apps, schema_editor):
     """Existing bookings keep the name their customer had.
 
     Before this version anyone could put a phone number onto any customer by
     booking with their address, and a paid booking needed no proven address.
-    So a phone on a record is trusted only where nothing typed online can
-    have reached it: customers with no online bookings. Everyone else proves
-    their address again with their next booking (or the team edits the record).
+    So a phone on a record stays usable (for texts) only where nothing typed
+    online can have reached it: customers with no online bookings. For everyone
+    else it moves into the team's notes, marked as unchecked, where the team can
+    still see it and put it back after checking.
     """
     Booking = apps.get_model("salon", "Booking")
     Customer = apps.get_model("salon", "Customer")
     online = set(Booking.objects.filter(source="online").values_list("customer_id", flat=True))
-    for customer in Customer.objects.iterator():
+    for customer in Customer.objects.select_related("tenant").iterator():
         if customer.pk not in online:
             customer.verified_at = customer.created_at
             customer.save(update_fields=["verified_at"])
+        elif customer.phone:
+            label = UNCHECKED.get(customer.tenant.language, "Phone (given online, not checked)")
+            customer.notes = (f"{label}: {customer.phone}\n" + customer.notes).strip()
+            customer.phone = ""
+            customer.save(update_fields=["notes", "phone"])
     for booking in Booking.objects.select_related("customer").iterator():
         booking.contact_name = booking.customer.name
         booking.contact_phone = booking.customer.phone if booking.customer_id not in online else ""

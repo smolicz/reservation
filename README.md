@@ -38,9 +38,9 @@ The interface is in German, French, Italian and English; each salon chooses the 
 - Booking: services → team member or no preference → day (week view) → free
   times → details (name, email, mobile phone, message, promo code, gift voucher
   code, news by email, acceptance of the cancellation policy).
-- Confirmation by email link (opening it shows a button; mail filters that open
-  links confirm nothing); until then the time is held for a configurable number
-  of minutes. Signed-in customers book without that step. Where payment in
+- Confirmation by email link (opening it shows a button, and the tick box for
+  news if it was chosen; mail filters that open links confirm nothing); until
+  then the time is held for a configurable number of minutes. Signed-in customers book without that step. Where payment in
   advance is required, the payment follows the confirmation.
 - Their own booking page: details, add to calendar (.ics), choose another time
   (up to three times), cancel (online until the salon's free-cancellation
@@ -145,7 +145,8 @@ STRIPE_SECRET_KEY=sk_live_…
 STRIPE_WEBHOOK_SECRET=whsec_…
 ```
 
-and add a webhook in Stripe for `checkout.session.completed` pointing at
+and add a webhook in Stripe for `checkout.session.completed` and
+`checkout.session.async_payment_succeeded` pointing at
 `https://<your domain>/payments/webhook/`. Gift vouchers are then paid online;
 bookings are paid in advance where the salon ticks **payment in advance
 required**. With many salons, each salon's Stripe account (`acct_…`) goes into
@@ -195,6 +196,11 @@ docker compose up -d --build        # or: docker compose -f compose.multi.yaml u
 Existing installations of the club sign-up keep their data: events are moved
 to the one salon, and existing staff users get manager access to it.
 
+When updating an installation that already took online bookings, a customer's
+phone number that an unconfirmed online booking could have written into the
+customer record is moved into the customer's notes, marked as not checked;
+texts go to it again once the team enters it as the phone number.
+
 ## Backup
 
 One salon (SQLite): all data, including uploaded pictures, is in the `data`
@@ -224,18 +230,28 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
   signed tokens; sign-in links work once, for 30 minutes. Confirm and sign-in
   links act only when the button is pressed. The link to a booking is only ever sent to
   its email address, never shown to whoever typed that address in.
-- Nothing typed into the booking form changes a customer's record (name, phone,
-  news consent) until the email address is confirmed.
+- What is typed into the online booking form stays with that booking: it never
+  sets the phone number of an existing customer, the name only of a customer
+  not yet confirmed, and news by email only when ticked on the confirmation
+  page itself. Messages greet by name only once the address is confirmed.
 - An unpaid booking holds its time for at most 30 minutes after confirmation
   plus 30 minutes at the checkout (checkouts expire as well); opening links
   again does not extend it. A promo code used up meanwhile is not honoured.
 - Limits per visitor address (IPv6: per /56 network) on booking, confirming,
-  cancelling, moving, paying, sign-in links, voucher orders and checks, reviews
-  and back-office logins; per email address on sign-in links and unconfirmed or
-  unpaid bookings; per network on times held without confirmation or payment
-  (3 at once, 8 a day per salon); per booking or voucher on moves and payments.
+  cancelling, moving, paying, sign-in links, voucher orders and checks, reviews,
+  event sign-ups and back-office logins; per email address on sign-in links,
+  event sign-up emails and unconfirmed or unpaid bookings; per network on times
+  held without confirmation or payment (3 at once, 8 a day per salon); per
+  booking or voucher on moves and payments. The counters are kept in the
+  database for the whole period, independent of any cache.
+- Online bookings are capped: one booking at most 8 hours; per customer at most
+  4 upcoming bookings and 8 hours; per network 16 hours of upcoming bookings
+  (three times that for neighbouring IPv6 networks of the same /48). The team can
+  always book more.
 - Visits and no-shows are history: they cannot be cancelled, so gift voucher
-  value spent stays spent; only managers can cancel a booking that has begun.
+  value spent stays spent; only managers can cancel or move a booking that has
+  begun, and record payments. A booking is marked visited only once confirmed;
+  confirming it in the back office checks its time and promo code again.
   Voucher uses are never deleted; a cancellation adds a counter-entry.
 - Upgrading from an earlier version keeps a customer's phone number for texts
   only if no online booking could have set it.

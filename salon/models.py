@@ -338,6 +338,7 @@ class Booking(TenantOwned):
     # Pseudonym of the network an online booking came from (see signups.ratelimit.client_key),
     # so one network cannot hold many times at once.
     client = models.CharField(max_length=32, blank=True, editable=False, db_index=True)
+    client_wide = models.CharField(max_length=32, blank=True, editable=False, db_index=True)
 
     class Meta:
         verbose_name = _("booking")

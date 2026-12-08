@@ -91,7 +91,8 @@ class StripeCheckout(PaymentProvider):
             return None
         try:
             event = json.loads(payload)
-            if event.get("type") != "checkout.session.completed":
+            # Card payments complete at once; bank methods report later with async_payment_succeeded.
+            if event.get("type") not in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
                 return None
             obj = event["data"]["object"]
             return WebhookResult(

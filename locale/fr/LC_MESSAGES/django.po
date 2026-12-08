@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 00:23+0100\n"
+"POT-Creation-Date: 2026-12-09 00:50+0100\n"
 "PO-Revision-Date: 2026-12-08 23:59+0100\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
@@ -970,8 +970,14 @@ msgstr "Une réservation a été déplacée à un nouvel horaire :"
 msgid "Booking moved: %(when)s, %(name)s"
 msgstr "Réservation déplacée : %(when)s, %(name)s"
 
-msgid "An online payment arrived that cannot be used: the booking had already ended, its time was given to someone else, or it was paid already. Please refund this payment to the customer."
-msgstr "Un paiement en ligne est arrivé qui ne peut pas être utilisé : la réservation était déjà terminée, le créneau avait été attribué à quelqu’un d’autre, ou elle était déjà payée. Veuillez rembourser ce paiement au client."
+msgid ""
+"An online payment arrived that cannot be used: the booking had already "
+"ended, its time was given to someone else, or it was paid already. Please "
+"refund this payment to the customer."
+msgstr ""
+"Un paiement en ligne est arrivé qui ne peut pas être utilisé : la "
+"réservation était déjà terminée, le créneau avait été attribué à quelqu’un "
+"d’autre, ou elle était déjà payée. Veuillez rembourser ce paiement au client."
 
 #, python-format
 msgid "Refund needed: %(when)s, %(name)s"
@@ -1265,12 +1271,11 @@ msgid "Sorry, this time has just been taken. Please choose another one."
 msgstr ""
 "Désolés, ce créneau vient d'être réservé. Veuillez en choisir un autre."
 
-msgid ""
-"You have unconfirmed bookings. Please confirm them with the link in your "
-"email first."
-msgstr ""
-"Vous avez des réservations non confirmées. Veuillez d'abord les confirmer au "
-"moyen du lien reçu par e-mail."
+msgid "There are too many unconfirmed bookings for this email address or connection at the moment. Please try again later."
+msgstr "Il y a actuellement trop de réservations non confirmées pour cette adresse e-mail ou cette connexion. Veuillez réessayer plus tard."
+
+msgid "You cannot book more appointments online at the moment. Please call the salon."
+msgstr "Vous ne pouvez pas réserver d’autres rendez-vous en ligne pour le moment. Veuillez appeler le salon."
 
 msgid "The time to pay for this booking has run out. Please book again."
 msgstr ""
@@ -1476,10 +1481,6 @@ msgstr ""
 "Cette séance a déjà commencé ou a été annulée ; l'inscription n'a donc pas "
 "pu être confirmée."
 
-#, python-format
-msgid "Hello %(name)s,"
-msgstr "Bonjour %(name)s,"
-
 msgid "Please confirm your sign-up by opening this link:"
 msgstr "Veuillez confirmer votre inscription en ouvrant ce lien :"
 
@@ -1503,6 +1504,10 @@ msgstr ""
 #, python-format
 msgid "Please confirm your sign-up: %(title)s"
 msgstr "Veuillez confirmer votre inscription : %(title)s"
+
+#, python-format
+msgid "Hello %(name)s,"
+msgstr "Bonjour %(name)s,"
 
 msgid ""
 "You are already on the list for this session. View, change or cancel your "

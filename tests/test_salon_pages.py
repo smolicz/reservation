@@ -60,8 +60,9 @@ def test_full_booking_flow_for_a_guest(client):
     assert r.status_code == 200
     booking.refresh_from_db()
     assert booking.status == Booking.Status.CONFIRMED
-    # Proven now: what was typed in is on the customer record.
-    assert booking.customer.phone == "079 123 45 67" and booking.customer.verified_at
+    # Proven now: the phone counts for this booking; the record gets no phone from a link.
+    assert booking.contact_phone == "079 123 45 67" and booking.customer.verified_at
+    assert booking.customer.phone == ""
     # The salon and the team member were told.
     assert any("anna@salon.example" in m.to for m in mail.outbox)
 

@@ -1,4 +1,4 @@
-{% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
+{% load i18n %}{% autoescape off %}{% translate "Hello" %}
 
 {% translate "Please confirm your sign-up by opening this link:" %}
 {{ urls.confirm }}

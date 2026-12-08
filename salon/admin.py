@@ -28,6 +28,7 @@ ERRORS = {
     rules.BAD_VOUCHER: _("This gift voucher code is not valid or has no value left."),
     rules.NOT_ALLOWED: _("This is not possible."),
     rules.TOO_MANY: _("Too many unconfirmed bookings."),
+    rules.LIMIT: _("This is not possible."),
     rules.PAY_EXPIRED: _("Too late to change."),
     rules.TOO_OFTEN: _("Too late to change."),
 }
@@ -309,41 +310,54 @@ class BookingAdmin(TenantScopedAdmin):
         original = Booking.objects.get(pk=obj.pk)
         moved = {"starts_at", "employee"} & set(form.changed_data)
         new_status = obj.status
+        # Decided on the booking as it was, before any move in the same save.
+        may_cancel = self._may_cancel(request, original)
         # Status changes go through the rules, so emails and gift vouchers follow.
         obj.status = original.status
+        updates = {"staff_note": obj.staff_note}
+        if self._role(request) in access.MANAGERS:
+            updates["payment"] = obj.payment
         with transaction.atomic():
-            Booking.objects.filter(pk=obj.pk).update(staff_note=obj.staff_note, payment=obj.payment)
+            Booking.objects.filter(pk=obj.pk).update(**updates)
         if moved and original.status in (Booking.Status.PENDING, Booking.Status.CONFIRMED):
-            try:
-                rules.reschedule_booking(original, obj.starts_at, employee=obj.employee, by_salon=True)
-            except rules.BookingError as exc:
-                messages.error(request, ERRORS[exc.code])
+            if not may_cancel:
+                # Moving what has begun to a later day and then cancelling it would undo a visit.
+                messages.error(request, ERRORS[rules.NOT_ALLOWED])
+            else:
+                try:
+                    rules.reschedule_booking(original, obj.starts_at, employee=obj.employee, by_salon=True)
+                except rules.BookingError as exc:
+                    messages.error(request, ERRORS[exc.code])
         if new_status != original.status:
-            self._set_status(request, Booking.objects.get(pk=obj.pk), new_status)
+            self._set_status(request, Booking.objects.get(pk=obj.pk), new_status, may_cancel=may_cancel)
         obj.refresh_from_db()
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        if self._role(request) not in access.MANAGERS:
+            fields.append("payment")  # what was paid is for managers to record
+        return fields
 
     def _may_cancel(self, request, booking) -> bool:
         """Cancelling gives gift voucher value back, so only managers may cancel what has begun."""
         return booking.starts_at > timezone.now() or self._role(request) in access.MANAGERS
 
-    def _set_status(self, request, booking, status):
-        if status == Booking.Status.CANCELLED:
-            if not self._may_cancel(request, booking):
-                messages.error(request, ERRORS[rules.NOT_ALLOWED])
-                return
-            try:
+    def _set_status(self, request, booking, status, may_cancel=None):
+        if may_cancel is None:
+            may_cancel = self._may_cancel(request, booking)
+        try:
+            if status == Booking.Status.CANCELLED:
+                if not may_cancel:
+                    raise rules.BookingError(rules.NOT_ALLOWED)
                 rules.cancel_booking(booking, by_salon=True)
-            except rules.BookingError as exc:
-                messages.error(request, ERRORS[exc.code])
-        elif status == Booking.Status.CONFIRMED and booking.status == Booking.Status.PENDING:
-            if availability.conflicts(booking.employee, booking.starts_at, booking.blocked_until, exclude_booking=booking):
-                messages.error(request, ERRORS[rules.SLOT_TAKEN])
-                return
-            Booking.objects.filter(pk=booking.pk).update(status=status, confirmed_at=timezone.now(), hold_until=None)
-        elif status in (Booking.Status.COMPLETED, Booking.Status.NO_SHOW) and booking.status != Booking.Status.CANCELLED:
-            Booking.objects.filter(pk=booking.pk).update(status=status)
-        else:
-            messages.error(request, ERRORS[rules.NOT_ALLOWED])
+            elif status == Booking.Status.CONFIRMED and booking.status == Booking.Status.PENDING:
+                rules.confirm_by_salon(booking)
+            elif status in (Booking.Status.COMPLETED, Booking.Status.NO_SHOW) and booking.status in self.VISIT_STATES:
+                Booking.objects.filter(pk=booking.pk).update(status=status)
+            else:
+                raise rules.BookingError(rules.NOT_ALLOWED)
+        except rules.BookingError as exc:
+            messages.error(request, ERRORS[exc.code])
 
     VISIT_STATES = [Booking.Status.CONFIRMED, Booking.Status.COMPLETED, Booking.Status.NO_SHOW]
 
@@ -399,6 +413,9 @@ class BookingAdmin(TenantScopedAdmin):
             details = None
             if not data["customer"]:
                 details = rules.CustomerDetails(data["name"], data["email"], data["phone"])
+            elif data["phone"]:
+                # A phone for this booking only (the customer's record stays as it is).
+                details = rules.CustomerDetails(data["customer"].name, data["customer"].email, data["phone"])
             try:
                 booking = rules.create_booking(
                     tenant, list(data["services"]), form.start_at(), employee=data["employee"],

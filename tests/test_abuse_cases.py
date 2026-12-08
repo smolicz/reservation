@@ -110,15 +110,21 @@ def test_unproven_booking_does_not_touch_the_customer_record(client):
     assert all(phone != "+41766666666" for phone, _ in SENT_SMS)
 
 
-def test_new_address_gets_phone_and_consent_only_once_proven(client):
+def test_confirm_link_brings_no_phone_and_consent_only_when_ticked_there(client):
     tenant, cut, *_ = make_salon()
     book(client, tenant, cut, 10, "new@example.ch", phone="079 222 22 22", marketing=True, name="Nina New")
+    book(client, tenant, cut, 11, "new@example.ch", phone="079 222 22 22", marketing=True, name="Nina New")
     customer = Customer.objects.get(email="new@example.ch")
     assert customer.phone == "" and customer.marketing_ok is False and customer.verified_at is None
-    path = re.search(r"https?://[^/]+(/b/\S+/confirm/)", mail.outbox[-1].body).group(1)
-    client.post(path)
+    first, second = re.findall(r"https?://[^/]+(/b/\S+/confirm/)", "".join(m.body for m in mail.outbox))
+    assert 'name="news"' in client.get(first).content.decode()
+    client.post(first)  # box not ticked
     customer.refresh_from_db()
-    assert customer.phone == "079 222 22 22" and customer.marketing_ok and customer.verified_at
+    assert customer.phone == "" and customer.marketing_ok is False and customer.verified_at
+    assert Booking.objects.get(starts_at=tomorrow_at(tenant, 10)).contact_phone == "079 222 22 22"
+    client.post(second, {"news": "1"})
+    customer.refresh_from_db()
+    assert customer.marketing_ok is True and customer.phone == ""
 
 
 @override_settings(SMS_BACKEND="tests.test_abuse_cases.CaptureSms")
@@ -504,3 +510,224 @@ def test_anonymising_ends_sign_in_links_sent_before(client):
     staff_client.force_login(owner)
     staff_client.post("/admin/salon/customer/", {"action": "anonymise", "_selected_action": [booking.customer_id], "index": 0})
     assert client.post(f"/me/login/{token}/").status_code == 400
+
+
+# --- Third review -----------------------------------------------------------------------------------
+
+
+def test_rate_limit_windows_last_as_long_as_asked_and_survive_many_keys():
+    from unittest import mock
+
+    from signups.models import RateCounter
+
+    start = timezone.now()
+    with mock.patch("django.utils.timezone.now", return_value=start):
+        assert [ratelimit.allow_key("sms:+41790000000", limit=2, window=86400) for _ in range(3)] == [True, True, False]
+        for i in range(400):  # a full cache would have dropped the counter above
+            ratelimit.allow_key(f"other:{i}", limit=1, window=3600)
+    with mock.patch("django.utils.timezone.now", return_value=start + timedelta(hours=6)):
+        assert not ratelimit.allow_key("sms:+41790000000", limit=2, window=86400)  # still the same day
+    with mock.patch("django.utils.timezone.now", return_value=start + timedelta(days=1, seconds=1)):
+        assert ratelimit.allow_key("sms:+41790000000", limit=2, window=86400)
+        assert ratelimit.forget_expired() >= 400
+    assert RateCounter.objects.count() == 1
+
+
+@override_settings(SMS_BACKEND="tests.test_abuse_cases.CaptureSms")
+def test_pressing_confirm_on_a_strangers_booking_hands_over_nothing(client):
+    tenant, cut, colour, anna, ben = make_salon()
+    victim = Customer.objects.create(tenant=tenant, name="Vicky", email="vicky@example.ch", verified_at=timezone.now())
+    book(client, tenant, cut, 10, "vicky@example.ch", phone="+41 76 666 66 66", marketing=True, name="X")
+    path = re.search(r"https?://[^/]+(/b/\S+/confirm/)", mail.outbox[-1].body).group(1)
+    client.post(path)  # the victim confirms, thinking it is hers
+    victim.refresh_from_db()
+    assert victim.phone == "" and victim.marketing_ok is False
+    # Bookings the salon enters for her later carry no stranger's number.
+    later = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 15), employee=anna, customer=victim, by_staff=True)
+    assert later.contact_phone == ""
+    rules.cancel_booking(later, by_salon=True)
+    assert all(phone != "+41766666666" or "/b/" + later.token not in text for phone, text in SENT_SMS)
+
+
+def _long_service(tenant, anna, ben, minutes=240):
+    from salon.models import Service
+
+    service = Service.objects.create(tenant=tenant, name=f"Long {minutes}", duration_minutes=minutes, price=Decimal("10"))
+    anna.services.add(service)
+    ben.services.add(service)
+    return service
+
+
+def test_one_customer_cannot_fill_the_calendar_with_confirmed_bookings():
+    tenant, cut, colour, anna, ben = make_salon()
+    long = _long_service(tenant, anna, ben)
+    customer = Customer.objects.create(tenant=tenant, name="M", email="m@example.ch", verified_at=timezone.now())
+    made = 0
+    for days in range(3, 10):
+        start = tomorrow_at(tenant, 9) + timedelta(days=days - 3)
+        try:
+            rules.create_booking(tenant, [long], start, customer=customer, verified=True,
+                                 details=rules.CustomerDetails("M", "m@example.ch"))
+            made += 1
+        except rules.BookingError as exc:
+            assert exc.code == rules.LIMIT
+    assert made * 240 <= rules.MAX_UPCOMING_MINUTES_PER_CUSTOMER and made == 2
+    whole_day = _long_service(tenant, anna, ben, minutes=9 * 60)
+    with pytest.raises(rules.BookingError):
+        rules.create_booking(tenant, [whole_day], tomorrow_at(tenant, 9) + timedelta(days=5),
+                             details=rules.CustomerDetails("N", "n@example.ch"))
+
+
+def test_one_network_cannot_fill_the_calendar_with_fresh_addresses():
+    tenant, cut, colour, anna, ben = make_salon()
+    long = _long_service(tenant, anna, ben)
+    made = 0
+    for i in range(10):
+        start = tomorrow_at(tenant, 9) + timedelta(days=i)
+        customer = Customer.objects.create(tenant=tenant, name="M", email=f"m{i}@catch-all.example", verified_at=timezone.now())
+        try:
+            rules.create_booking(tenant, [long], start, customer=customer, verified=True, client="net-1", client_wide="wide-1",
+                                 details=rules.CustomerDetails("M", customer.email))
+            made += 1
+        except rules.BookingError:
+            pass
+    assert made * 240 <= rules.MAX_UPCOMING_MINUTES_PER_NETWORK and made == 4
+    # Neighbouring /56 networks in the same /48 share a wider allowance.
+    for n in range(2, 10):
+        for i in range(4):
+            start = tomorrow_at(tenant, 9) + timedelta(days=10 + n * 4 + i)
+            customer = Customer.objects.create(tenant=tenant, name="M", email=f"m{n}-{i}@catch-all.example",
+                                               verified_at=timezone.now())
+            try:
+                rules.create_booking(tenant, [long], start, customer=customer, verified=True, client=f"net-{n}",
+                                     client_wide="wide-1", details=rules.CustomerDetails("M", customer.email))
+                made += 1
+            except rules.BookingError:
+                pass
+    assert made * 240 <= rules.MAX_UPCOMING_MINUTES_PER_NETWORK * rules.WIDE_NETWORK_FACTOR
+
+
+def test_client_keys_group_ipv6_by_56_and_48():
+    rf = RequestFactory()
+    a = ratelimit.client_keys(rf.get("/", REMOTE_ADDR="2001:db8:1:100::1"))
+    b = ratelimit.client_keys(rf.get("/", REMOTE_ADDR="2001:db8:1:200::1"))
+    c = ratelimit.client_keys(rf.get("/", REMOTE_ADDR="198.51.100.7"))
+    assert a[0] != b[0] and a[1] == b[1]
+    assert c[0] == c[1] and "198" not in c[0]
+
+
+def _admin_change(client, booking, *, when=None, **fields):
+    """Post the booking change form as the admin page would, with the given fields changed."""
+    when = timezone.localtime(when or booking.starts_at)
+    item = booking.items.first()
+    data = {
+        "employee": booking.employee_id, "starts_at_0": when.strftime("%Y-%m-%d"), "starts_at_1": when.strftime("%H:%M"),
+        "status": booking.status, "staff_note": "", "items-TOTAL_FORMS": "1", "items-INITIAL_FORMS": "1",
+        "items-MIN_NUM_FORMS": "0", "items-MAX_NUM_FORMS": "1000",
+        "items-0-id": item.pk, "items-0-booking": booking.pk, "items-0-service": item.service_id,
+    }
+    data.update(fields)
+    response = client.post(f"/admin/salon/booking/{booking.pk}/change/", data)
+    assert response.status_code == 302, response.context["adminform"].form.errors if response.context else response
+    return response
+
+
+def test_staff_cannot_move_a_begun_visit_away_and_cancel_it(client):
+    tenant, cut, colour, anna, ben = make_salon()
+    voucher = Voucher.objects.create(tenant=tenant, amount=Decimal("100"), balance=Decimal("100"), status=Voucher.Status.ACTIVE,
+                                     valid_until=timezone.localdate() + timedelta(days=90))
+    visit = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), voucher_code=voucher.code, verified=True,
+                                 details=rules.CustomerDetails("E", "e@example.ch"))
+    begun = timezone.now() - timedelta(hours=2)
+    Booking.objects.filter(pk=visit.pk).update(starts_at=begun, ends_at=begun + timedelta(hours=1),
+                                               blocked_until=begun + timedelta(hours=1))
+    client.force_login(make_member(tenant, role=Membership.Role.STAFF))
+    visit.refresh_from_db()
+    _admin_change(client, visit, when=tomorrow_at(tenant, 10) + timedelta(days=4), status="cancelled")
+    visit.refresh_from_db()
+    voucher.refresh_from_db()
+    assert visit.status == Booking.Status.CONFIRMED and visit.starts_at == begun
+    assert voucher.balance == Decimal("100") - cut.price
+
+
+def test_staff_cannot_record_payments_or_skip_confirmation(client):
+    tenant, cut, colour, anna, ben = make_salon()
+    pending = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), details=rules.CustomerDetails("E", "e@example.ch"))
+    client.force_login(make_member(tenant, role=Membership.Role.STAFF))
+    page = client.get(f"/admin/salon/booking/{pending.pk}/change/").content.decode()
+    assert 'name="payment"' not in page
+    _admin_change(client, pending, status="completed", payment="paid")
+    pending.refresh_from_db()
+    assert pending.status == Booking.Status.PENDING and pending.payment == Booking.Payment.AT_SALON
+
+
+def test_salon_confirmation_respects_a_used_up_promo_code():
+    tenant, cut, *_ = make_salon()
+    PromoCode.objects.create(tenant=tenant, code="ONE", percent_off=50, max_uses=1)
+    first = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), promo_code="ONE", details=rules.CustomerDetails("A", "a@example.ch"))
+    Booking.objects.filter(pk=first.pk).update(hold_until=timezone.now() - timedelta(minutes=1))
+    rules.create_booking(tenant, [cut], tomorrow_at(tenant, 11), promo_code="ONE", verified=True,
+                         details=rules.CustomerDetails("B", "b@example.ch"))
+    with pytest.raises(rules.BookingError):
+        rules.confirm_by_salon(first)
+
+
+def test_upgrade_moves_phones_strangers_could_have_set_into_notes():
+    from importlib import import_module
+
+    from django.apps import apps
+
+    tenant, cut, colour, anna, ben = make_salon()
+    victim = Customer.objects.create(tenant=tenant, name="Vicky", email="vicky@example.ch", phone="+41 76 666 66 66")
+    Booking.objects.create(
+        tenant=tenant, customer=victim, employee=anna, starts_at=tomorrow_at(tenant, 10), ends_at=tomorrow_at(tenant, 11),
+        blocked_until=tomorrow_at(tenant, 11), status=Booking.Status.CONFIRMED, confirmed_at=timezone.now(), total=cut.price,
+    )
+    import_module("salon.migrations.0002_security_review").fill_in(apps, None)
+    victim.refresh_from_db()
+    assert victim.phone == "" and "+41 76 666 66 66" in victim.notes
+    later = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 14), employee=anna, customer=victim, by_staff=True)
+    assert later.contact_phone == ""
+
+
+def test_moving_a_booking_outside_its_promo_dates_is_refused():
+    tenant, cut, *_ = make_salon()
+    day = timezone.localtime(tomorrow_at(tenant, 10)).date()
+    PromoCode.objects.create(tenant=tenant, code="DAY", percent_off=50, valid_from=day, valid_until=day)
+    booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), promo_code="DAY", verified=True,
+                                   details=rules.CustomerDetails("E", "e@example.ch"))
+    with pytest.raises(rules.BookingError) as exc:
+        rules.reschedule_booking(booking, tomorrow_at(tenant, 10) + timedelta(days=1))
+    assert exc.value.code == rules.BAD_PROMO
+
+
+def test_event_signup_emails_are_capped_per_address_and_greet_neutrally(client):
+    from signups.models import Session
+
+    tenant, *_ = make_salon()
+    session = Session.objects.create(tenant=tenant, title="Evening", place="Salon",
+                                     starts_at=timezone.now() + timedelta(days=5), ends_at=timezone.now() + timedelta(days=5, hours=2))
+    for i in range(6):
+        client.post(f"/s/{session.public_id}/", {"name": "Click evil.example", "email": "t@example.ch", "adults": 1,
+                                                  "children": 0}, REMOTE_ADDR=f"10.0.9.{i}")
+    to_target = [m for m in mail.outbox if m.to == ["t@example.ch"]]
+    assert len(to_target) == 3 and all("evil.example" not in m.body for m in to_target)
+
+
+def test_async_card_payments_are_recognised():
+    import hashlib as _h
+    import hmac as _hm
+    import json
+    import time
+
+    from modules.stripe import StripeCheckout
+
+    body = json.dumps({"type": "checkout.session.async_payment_succeeded", "data": {"object": {
+        "id": "cs_1", "payment_status": "paid", "amount_total": 8000, "currency": "chf"}}}).encode()
+    stamp = int(time.time())
+    sig = _hm.new(b"whsec_x", f"{stamp}.".encode() + body, _h.sha256).hexdigest()
+    request = RequestFactory().post("/payments/webhook/", body, content_type="application/json",
+                                    HTTP_STRIPE_SIGNATURE=f"t={stamp},v1={sig}")
+    with override_settings(STRIPE_WEBHOOK_SECRET="whsec_x"):
+        result = StripeCheckout().parse_webhook(request)
+    assert result is not None and result.paid and result.provider_ref == "cs_1"

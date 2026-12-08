@@ -30,7 +30,8 @@ ERRORS = {
     rules.BAD_PROMO: gettext_lazy("This promo code is not valid."),
     rules.BAD_VOUCHER: gettext_lazy("This gift voucher code is not valid or has no value left."),
     rules.NOT_ALLOWED: gettext_lazy("This is not possible."),
-    rules.TOO_MANY: gettext_lazy("You have unconfirmed bookings. Please confirm them with the link in your email first."),
+    rules.TOO_MANY: gettext_lazy("There are too many unconfirmed bookings for this email address or connection at the moment. Please try again later."),
+    rules.LIMIT: gettext_lazy("You cannot book more appointments online at the moment. Please call the salon."),
     rules.PAY_EXPIRED: gettext_lazy("The time to pay for this booking has run out. Please book again."),
     rules.TOO_OFTEN: gettext_lazy("This booking can no longer be changed online. Please call the salon."),
 }
@@ -259,13 +260,14 @@ def book(request):
                 return redirect("salon:booked_check_email")
             data = form.cleaned_data
             verified = customer is not None and customer.email == data["email"].strip().lower()
+            client, client_wide = ratelimit.client_keys(request)
             try:
                 made = rules.create_booking(
                     tenant, services, start, employee=employee,
                     details=rules.CustomerDetails(data["name"], data["email"], data["phone"], data["marketing_ok"]),
                     customer=customer if verified else None, note=data["note"],
                     promo_code=data["promo_code"], voucher_code=data["voucher_code"], verified=verified,
-                    client=ratelimit.client_key(request),
+                    client=client, client_wide=client_wide,
                 )
             except rules.BookingError as exc:
                 field = {"bad_promo": "promo_code", "bad_voucher": "voucher_code"}.get(exc.code)
@@ -314,7 +316,7 @@ def confirm(request, token):
         return render(request, "salon/confirm_result.html", {"booking": booking, "outcome": outcome})
     if _too_many(request, "confirm", limit=30) or _too_many_for(f"confirm:{booking.pk}", limit=10):
         return _slow_down()
-    outcome = rules.confirm_booking(booking)
+    outcome = rules.confirm_booking(booking, news=request.POST.get("news") == "1")
     if outcome == "pay":
         return redirect("salon:booking", token=booking.token)
     booking.refresh_from_db()

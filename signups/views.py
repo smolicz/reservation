@@ -60,6 +60,9 @@ def session_detail(request, public_id):
             sent_url = reverse("signup_sent", args=[session.public_id])
             if form.cleaned_data["website"]:
                 return redirect(sent_url)
+            email = form.cleaned_data["email"].strip().lower()
+            if not ratelimit.allow_key(f"signup-email:{request.tenant.pk}:{email}", limit=3, window=3600):
+                return redirect(sent_url)  # same answer; no more emails to this address for now
             try:
                 services.request_signup(
                     session,

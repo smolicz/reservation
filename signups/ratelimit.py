@@ -1,12 +1,14 @@
-"""A small per-address limit on form submissions, kept in the Django cache."""
+"""Small limits on form submissions per visitor network or per key, counted in the database."""
 import hashlib
 import hmac
 import ipaddress
+from datetime import timedelta
 
 from django.conf import settings
-from django.core.cache import cache
+from django.db import transaction
 from django.http import HttpResponse
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext as _
 
 
@@ -44,34 +46,70 @@ def bucket(address: str) -> str:
     return str(ip)
 
 
+def _pseudonym(value: str) -> str:
+    return hmac.new(settings.SECRET_KEY.encode(), value.encode(), hashlib.sha256).hexdigest()[:32]
+
+
 def client_key(request) -> str:
     """A pseudonym for the visitor's network, to store with a booking (never the address itself)."""
-    raw = bucket(client_address(request)).encode()
-    return hmac.new(settings.SECRET_KEY.encode(), raw, hashlib.sha256).hexdigest()[:32]
+    return _pseudonym(bucket(client_address(request)))
+
+
+def client_keys(request) -> tuple[str, str]:
+    """The network pseudonym, and one for the wider network (an IPv6 /48; for IPv4 the same address)."""
+    address = client_address(request)
+    narrow = bucket(address)
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        ip = None
+    if ip is not None and ip.version == 6 and not ip.ipv4_mapped:
+        wide = str(ipaddress.ip_network(f"{ip}/48", strict=False))
+    else:
+        wide = narrow
+    return _pseudonym(narrow), _pseudonym(wide)
 
 
 def allow(request, limit: int = 10, window: int = 3600, scope: str = "signup") -> bool:
     """Count this request; False once the address has used up its allowance."""
-    key = f"ratelimit:{scope}:{bucket(client_address(request))}"
-    cache.add(key, 0, timeout=window)
-    try:
-        count = cache.incr(key)
-    except ValueError:  # expired between add and incr
-        cache.set(key, 1, timeout=window)
-        count = 1
-    return count <= limit
+    return _hit(f"{scope}:{bucket(client_address(request))}", limit, window)
 
 
 def allow_key(key: str, limit: int, window: int) -> bool:
     """Like allow(), for a key other than the visitor's address (for example an email address)."""
-    key = "ratelimit:key:" + hashlib.sha256(key.encode()).hexdigest()
-    cache.add(key, 0, timeout=window)
-    try:
-        count = cache.incr(key)
-    except ValueError:
-        cache.set(key, 1, timeout=window)
-        count = 1
-    return count <= limit
+    return _hit(f"key:{key}", limit, window)
+
+
+def _hit(key: str, limit: int, window: int) -> bool:
+    """Count one hit on a counter in the database and say whether it is within the limit.
+
+    Not the cache: the database cache neither keeps a window when counting up
+    nor keeps entries once it is full, which would quietly shorten every limit.
+    The row lock makes the count exact with any number of worker processes.
+    """
+    from signups.models import RateCounter
+
+    digest = hashlib.sha256(key.encode()).hexdigest()
+    now = timezone.now()
+    with transaction.atomic():
+        counter, created = RateCounter.objects.select_for_update().get_or_create(
+            key=digest, defaults={"count": 1, "expires_at": now + timedelta(seconds=window)}
+        )
+        if not created:
+            if counter.expires_at <= now:
+                counter.count, counter.expires_at = 1, now + timedelta(seconds=window)
+            else:
+                counter.count += 1
+            counter.save(update_fields=["count", "expires_at"])
+    return counter.count <= limit
+
+
+def forget_expired(now=None) -> int:
+    """Delete counters whose window has ended (run by the jobs command)."""
+    from signups.models import RateCounter
+
+    deleted, _ = RateCounter.objects.filter(expires_at__lte=now or timezone.now()).delete()
+    return deleted
 
 
 class AdminLoginLimit:
