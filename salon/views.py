@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from modules.loader import get_payments
 from modules.notifications import NotificationError
 from modules.payments import PaymentProviderError
-from salon import availability, booking as rules, customer_auth, ics, vouchers
+from salon import availability, booking as rules, customer_auth, ics, messages, vouchers
 from salon.forms import DetailsForm, LoginForm, ReviewForm, VoucherCheckForm, VoucherForm
 from salon.models import (
     WEEKDAYS, Booking, Closure, Employee, GalleryImage, OpeningHours, Review, Service, ServiceCategory, Voucher,
@@ -31,6 +31,8 @@ ERRORS = {
     rules.BAD_VOUCHER: gettext_lazy("This gift voucher code is not valid or has no value left."),
     rules.NOT_ALLOWED: gettext_lazy("This is not possible."),
     rules.TOO_MANY: gettext_lazy("You have unconfirmed bookings. Please confirm them with the link in your email first."),
+    rules.PAY_EXPIRED: gettext_lazy("The time to pay for this booking has run out. Please book again."),
+    rules.TOO_OFTEN: gettext_lazy("This booking can no longer be changed online. Please call the salon."),
 }
 
 
@@ -47,6 +49,15 @@ def tenant_required(view):
 
 def _too_many(request, scope: str, limit: int, window: int = 3600) -> bool:
     return not ratelimit.allow(request, limit=limit, window=window, scope=scope)
+
+
+def _too_many_for(key: str, limit: int, window: int = 3600) -> bool:
+    """A limit per booking or voucher, whatever address the requests come from."""
+    return not ratelimit.allow_key(key, limit=limit, window=window)
+
+
+def _slow_down():
+    return HttpResponse(_("Too many attempts. Please try again later."), status=429, content_type="text/plain; charset=utf-8")
 
 
 def rating_summary(tenant, employee=None):
@@ -259,7 +270,9 @@ def book(request):
             except NotificationError:
                 form.add_error(None, _("We could not send the email. Please try again in a moment."))
             else:
-                if made.status == Booking.Status.PENDING and made.payment != Booking.Payment.OPEN:
+                if made.email_verified_at is None:
+                    # The link to the booking goes only to the email address, never to the browser
+                    # that typed it in: whoever uses someone else's address learns nothing.
                     return redirect("salon:booked_check_email")
                 return redirect("salon:booking", token=made.token)
     context["form"] = form
@@ -279,10 +292,25 @@ def _booking_or_404(request, token) -> Booking:
     )
 
 
-@require_safe
+@require_http_methods(["GET", "HEAD", "POST"])
 @tenant_required
 def confirm(request, token):
+    """The link from the email. Opening it shows a button; only pressing it confirms.
+
+    Mail filters open links to check them, so a GET must never confirm anything.
+    """
     booking = _booking_or_404(request, token)
+    if request.method != "POST":
+        if booking.status == Booking.Status.PENDING and booking.starts_at > timezone.now():
+            if booking.email_verified_at is not None and booking.payment == Booking.Payment.OPEN:
+                return redirect("salon:booking", token=booking.token)
+            return render(request, "salon/confirm.html", {"booking": booking})
+        outcome = {
+            Booking.Status.CANCELLED: "cancelled", Booking.Status.PENDING: "expired",
+        }.get(booking.status, "already")
+        return render(request, "salon/confirm_result.html", {"booking": booking, "outcome": outcome})
+    if _too_many(request, "confirm", limit=30) or _too_many_for(f"confirm:{booking.pk}", limit=10):
+        return _slow_down()
     outcome = rules.confirm_booking(booking)
     if outcome == "pay":
         return redirect("salon:booking", token=booking.token)
@@ -302,8 +330,8 @@ def booking_detail(request, token):
                 rules.cancel_booking(booking)
                 return redirect("salon:booking", token=booking.token)
             if action == "pay" and booking.payment == Booking.Payment.OPEN and booking.status == Booking.Status.PENDING:
-                if _too_many(request, "pay", limit=20):
-                    return HttpResponse(_("Too many attempts. Please try again later."), status=429, content_type="text/plain; charset=utf-8")
+                if _too_many(request, "pay", limit=20) or _too_many_for(f"pay:booking:{booking.pk}", limit=5):
+                    return _slow_down()
                 if get_payments().online and booking.amount_due > 0:
                     url = rules.start_payment(booking, request.tenant.absolute(reverse("salon:booking", args=[token])))
                     return redirect(url)
@@ -316,6 +344,7 @@ def booking_detail(request, token):
     context = {
         "booking": booking,
         "may_change": booking.customer_may_change(now),
+        "may_move": booking.customer_may_move(now),
         "may_review": booking.status == Booking.Status.COMPLETED and not hasattr(booking, "review"),
         "error": error,
     }
@@ -327,7 +356,7 @@ def booking_detail(request, token):
 def booking_move(request, token):
     booking = _booking_or_404(request, token)
     tenant = request.tenant
-    if not booking.customer_may_change():
+    if not booking.customer_may_move():
         return redirect("salon:booking", token=token)
     services = [i.service for i in booking.items.all()]
     if any(s is None for s in services):
@@ -338,6 +367,9 @@ def booking_move(request, token):
         keep = request.POST.get("keep_employee") == "1"
         if start is None:
             return HttpResponseBadRequest()
+        # Every move tells the salon and the team member; keep that from becoming a flood.
+        if _too_many(request, "move", limit=10) or _too_many_for(f"move:{booking.pk}", limit=Booking.MAX_CUSTOMER_MOVES):
+            return _slow_down()
         try:
             rules.reschedule_booking(booking, start, employee=booking.employee if keep else None)
             return redirect("salon:booking", token=token)
@@ -379,7 +411,7 @@ def review(request, token):
     form = ReviewForm(request.POST or None)
     if existing is None and request.method == "POST":
         if _too_many(request, "review", limit=10):
-            return HttpResponse(_("Too many attempts. Please try again later."), status=429, content_type="text/plain; charset=utf-8")
+            return _slow_down()
         if form.is_valid():
             from django.db import IntegrityError, transaction
 
@@ -389,9 +421,13 @@ def review(request, token):
                         tenant=booking.tenant, booking=booking, employee=booking.employee,
                         author=booking.customer.public_name, rating=form.cleaned_data["rating"],
                         comment=form.cleaned_data["comment"].strip(),
+                        is_published=not booking.tenant.review_approval,
                     )
             except IntegrityError:
                 existing = Review.objects.get(booking=booking)
+            else:
+                if not existing.is_published:
+                    messages.review_to_salon(existing)
             return redirect("salon:review", token=token)
     return render(request, "salon/review.html", {"booking": booking, "review": existing, "form": form})
 
@@ -406,7 +442,7 @@ def login(request):
     sent = False
     status = 200
     if request.method == "POST":
-        if _too_many(request, "login", limit=5):
+        if _too_many(request, "customer-login", limit=5):
             form.is_valid()
             form.add_error(None, _("Too many attempts. Please try again later."))
             status = 429
@@ -484,6 +520,8 @@ def voucher_detail(request, token):
     voucher = get_object_or_404(Voucher, token=token, tenant=request.tenant)
     error = None
     if request.method == "POST" and voucher.status == Voucher.Status.PENDING and get_payments().online:
+        if _too_many(request, "pay", limit=20) or _too_many_for(f"pay:voucher:{voucher.pk}", limit=5):
+            return _slow_down()
         try:
             url = vouchers.start_payment(voucher, request.tenant.absolute(reverse("salon:voucher", args=[token])))
             return redirect(url)

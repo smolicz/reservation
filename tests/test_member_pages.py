@@ -48,6 +48,9 @@ def test_signup_flow_end_to_end(client):
     assert client.get(r.url).status_code == 200
     su = Signup.objects.get()
     r = client.get(reverse("confirm", args=[su.token]))
+    assert r.status_code == 200 and 'method="post"' in r.content.decode()
+    assert s.headcount() == (0, 0)  # opening the link alone (as mail filters do) confirms nothing
+    r = client.post(reverse("confirm", args=[su.token]))
     assert r.status_code == 200 and reverse("manage", args=[su.token]) in r.content.decode()
     assert s.headcount() == (1, 2)
 
@@ -56,9 +59,10 @@ def test_confirm_link_opened_twice_shows_same_page(client):
     s = make_session()
     client.post(url(s), FORM)
     su = Signup.objects.get()
-    first = client.get(reverse("confirm", args=[su.token]))
-    second = client.get(reverse("confirm", args=[su.token]))
+    first = client.post(reverse("confirm", args=[su.token]))
+    second = client.post(reverse("confirm", args=[su.token]))
     assert first.status_code == second.status_code == 200
+    assert client.get(reverse("confirm", args=[su.token])).status_code == 200
     assert s.headcount() == (1, 2)
 
 
@@ -66,7 +70,7 @@ def test_confirm_when_full_explains_and_does_not_count(client):
     s = make_session(max_people=2)
     client.post(url(s), FORM)
     su = Signup.objects.get()
-    r = client.get(reverse("confirm", args=[su.token]))
+    r = client.post(reverse("confirm", args=[su.token]))
     assert r.status_code == 200 and "data-outcome=\"full\"" in r.content.decode()
     assert s.headcount() == (0, 0)
 

@@ -1,0 +1,12 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1>{% translate "Confirm your sign-up" %}</h1>
+<p><strong>{{ session.title }}</strong></p>
+{% include "signups/_session_facts.html" %}
+<p>{% blocktranslate with adults=signup.adults children=signup.children %}Signed up: {{ adults }} adults, {{ children }} children{% endblocktranslate %}</p>
+<form method="post">{% csrf_token %}
+  <button type="submit">{% translate "Confirm sign-up" %}</button>
+</form>
+<p class="hint">{% translate "If you did not sign up, simply close this page." %}</p>
+{% endblock %}

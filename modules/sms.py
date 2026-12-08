@@ -28,6 +28,16 @@ def normalise_phone(phone: str, default_country: str = "41") -> str | None:
     return digits if re.fullmatch(r"\+\d{8,15}", digits) else None
 
 
+def allowed(phone: str) -> bool:
+    """Only numbers in the countries the operator allows (SMS_COUNTRY_CODES).
+
+    Customers type their own number, so without this anyone could make the
+    salon pay for texts to expensive foreign or premium-rate numbers.
+    """
+    codes = [c.strip().lstrip("+") for c in getattr(settings, "SMS_COUNTRY_CODES", []) if c.strip()]
+    return any(phone.startswith("+" + code) for code in codes)
+
+
 class SmsSender:
     def send(self, phone: str, text: str) -> None:
         raise NotImplementedError

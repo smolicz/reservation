@@ -53,9 +53,15 @@ def test_full_booking_flow_for_a_guest(client):
     assert booking.customer.email == "eva@example.ch"
     path = re.search(r"https?://[^/]+(/b/\S+/confirm/)", mail.outbox[-1].body).group(1)
     r = client.get(path)
+    assert r.status_code == 200 and 'method="post"' in r.content.decode()
+    booking.refresh_from_db()
+    assert booking.status == Booking.Status.PENDING  # opening the link alone confirms nothing
+    r = client.post(path)
     assert r.status_code == 200
     booking.refresh_from_db()
     assert booking.status == Booking.Status.CONFIRMED
+    # Proven now: what was typed in is on the customer record.
+    assert booking.customer.phone == "079 123 45 67" and booking.customer.verified_at
     # The salon and the team member were told.
     assert any("anna@salon.example" in m.to for m in mail.outbox)
 
@@ -111,6 +117,9 @@ def test_review_only_after_visit_and_once(client):
     client.post(f"/b/{booking.token}/review/", {"rating": 1, "comment": "again"})
     review = Review.objects.get()
     assert review.rating == 4 and review.author == "Eva M."
+    assert not review.is_published  # the salon checks new reviews first (default)
+    assert "&lt;script&gt;" not in client.get("/").content.decode()
+    Review.objects.filter(pk=review.pk).update(is_published=True)
     html = client.get("/").content.decode()
     assert "&lt;script&gt;" in html and "<script>alert" not in html
 

@@ -19,7 +19,8 @@ def test_custom_payment_module_gates_confirmation(client, settings):
     settings.PAYMENT_BACKEND = "tests.test_example_module.ExampleGateway"
     s = make_session()
     su, _ = services.request_signup(s, name="A", email="a@example.ch", adults=1, children=1)
-    r = client.get(reverse("confirm", args=[su.token]))
+    assert client.get(reverse("confirm", args=[su.token])).status_code == 200  # opening the link changes nothing
+    r = client.post(reverse("confirm", args=[su.token]))
     assert r.status_code == 302 and r.url.startswith("https://pay.example/checkout")
     su.refresh_from_db()
     assert su.status == Signup.Status.PENDING

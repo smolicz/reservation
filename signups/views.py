@@ -1,4 +1,4 @@
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -92,16 +92,24 @@ def signup_sent(request, public_id):
     return render(request, "signups/signup_sent.html", {"session": session})
 
 
-@require_safe
+@require_http_methods(["GET", "HEAD", "POST"])
 @tenant_required
 def confirm(request, token):
+    """The link from the email. Opening it shows the sign-up and a button; only pressing it confirms.
+
+    Mail filters open links to check them, so a GET must never confirm anything.
+    """
     signup = get_identity().resolve(token)
     if signup is None or signup.session.tenant_id != request.tenant.pk:
         raise Http404
     manage_path = reverse("manage", args=[signup.token])
     if signup.status == Signup.Status.CANCELLED:
         return redirect(manage_path)
-    if signup.status == Signup.Status.PENDING and signup.session.is_open():
+    if request.method != "POST" and signup.status == Signup.Status.PENDING and signup.session.is_open():
+        return render(request, "signups/confirm.html", {"signup": signup, "session": signup.session})
+    if request.method == "POST" and not ratelimit.allow(request, limit=30, scope="confirm"):
+        return HttpResponse(_("Too many attempts. Please try again later."), status=429, content_type="text/plain; charset=utf-8")
+    if request.method == "POST" and signup.status == Signup.Status.PENDING and signup.session.is_open():
         checkout = get_payments().checkout_url(signup, return_url=signup_urls(signup).manage)
         if checkout:
             return redirect(checkout)

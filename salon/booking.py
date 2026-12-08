@@ -13,7 +13,15 @@ from salon.models import Booking, BookingItem, Customer, Payment, PromoCode, Vou
 from tenants.models import Tenant
 
 MAX_SERVICES = 6
-MAX_OPEN_HOLDS = 3  # unconfirmed bookings one email address may hold at a time
+MAX_OPEN_HOLDS = 3  # unconfirmed or unpaid bookings one email address may hold at a time
+# After the email address is proven, an unpaid booking may start a payment for this long.
+# Holds are never renewed by just opening a link again, so nobody can keep a time
+# blocked without paying.
+PAY_WINDOW = timedelta(hours=1)
+CHECKOUT_HOLD = timedelta(minutes=30)
+# Staff have this long after a visit to mark a no-show before it counts as visited and
+# the customer is asked for a review.
+VISIT_GRACE = timedelta(hours=24)
 
 
 class BookingError(Exception):
@@ -31,6 +39,8 @@ BAD_PROMO = "bad_promo"
 BAD_VOUCHER = "bad_voucher"
 NOT_ALLOWED = "not_allowed"
 TOO_MANY = "too_many"
+PAY_EXPIRED = "pay_expired"
+TOO_OFTEN = "too_often"
 
 
 @dataclass
@@ -46,24 +56,50 @@ def _lock_tenant(tenant) -> Tenant:
     return Tenant.objects.select_for_update().get(pk=tenant.pk)
 
 
-def find_customer(tenant, details: CustomerDetails) -> Customer:
+def find_customer(tenant, details: CustomerDetails, *, trusted: bool = False, now=None) -> Customer:
+    """The customer with this email address, created if new.
+
+    Only ``trusted`` details (entered by the team, or by someone who proved
+    the address) change an existing record. Anyone can type any address into
+    the booking form, so until the address is proven a new record holds only
+    the name and nothing that messages are sent to.
+    """
     email = details.email.strip().lower()
     customer = Customer.objects.filter(tenant=tenant, email=email).first() if email else None
     if customer is None:
         customer = Customer.objects.create(
-            tenant=tenant, name=details.name, email=email, phone=details.phone, marketing_ok=details.marketing_ok
+            tenant=tenant, name=details.name, email=email,
+            phone=details.phone if trusted else "",
+            marketing_ok=details.marketing_ok if trusted else False,
+            verified_at=(now or timezone.now()) if trusted else None,
         )
-    else:
-        changed = []
-        if details.phone and details.phone != customer.phone:
-            customer.phone = details.phone
-            changed.append("phone")
-        if details.marketing_ok and not customer.marketing_ok:
-            customer.marketing_ok = True
-            changed.append("marketing_ok")
-        if changed:
-            customer.save(update_fields=changed)
+    elif trusted:
+        _update_customer(customer, details.name, details.phone, details.marketing_ok, now)
     return customer
+
+
+def _update_customer(customer, name, phone, marketing_ok, now=None) -> None:
+    changed = []
+    if name and (customer.verified_at is None or not customer.name or customer.name == "–"):
+        customer.name = name
+        changed.append("name")
+    if phone and phone != customer.phone:
+        customer.phone = phone
+        changed.append("phone")
+    if marketing_ok and not customer.marketing_ok:
+        customer.marketing_ok = True
+        changed.append("marketing_ok")
+    if customer.verified_at is None:
+        customer.verified_at = now or timezone.now()
+        changed.append("verified_at")
+    if changed:
+        customer.save(update_fields=changed)
+
+
+def _email_proven(booking, now) -> None:
+    """The customer opened a link sent to the booking's address: what they typed now counts."""
+    booking.email_verified_at = now
+    _update_customer(booking.customer, booking.contact_name, booking.contact_phone, booking.wants_news, now)
 
 
 def find_promo(tenant, code: str, day) -> PromoCode | None:
@@ -133,12 +169,13 @@ def create_booking(
             employee = match.employee
         promo = find_promo(tenant, promo_code, day)
         voucher = find_voucher(tenant, voucher_code, day, lock=True)
+        trusted = by_staff or verified
         if customer is None:
-            customer = find_customer(tenant, details)
-        if not by_staff and not verified:
-            holds = Booking.objects.filter(
-                customer=customer, status=Booking.Status.PENDING, hold_until__gt=now, payment=Booking.Payment.AT_SALON
-            ).count()
+            customer = find_customer(tenant, details, trusted=trusted, now=now)
+        elif verified and details is not None:
+            _update_customer(customer, details.name, details.phone, details.marketing_ok, now)
+        if not by_staff:
+            holds = Booking.objects.filter(customer=customer, status=Booking.Status.PENDING, hold_until__gt=now).count()
             if holds >= MAX_OPEN_HOLDS:
                 raise BookingError(TOO_MANY)
 
@@ -157,6 +194,10 @@ def create_booking(
             confirmed_at=now if confirmed and not online else None,
             hold_until=None if confirmed and not online else now + timedelta(minutes=tenant.hold_minutes),
             payment=Booking.Payment.OPEN if online else Booking.Payment.AT_SALON,
+            contact_name=(details.name if details else "") or customer.name,
+            contact_phone=(details.phone if details else "") or (customer.phone if trusted else ""),
+            wants_news=bool(details and details.marketing_ok),
+            email_verified_at=now if trusted else None,
         )
         BookingItem.objects.bulk_create(
             BookingItem(
@@ -190,24 +231,40 @@ def _release_voucher(booking) -> None:
         booking.save(update_fields=["voucher_amount"])
 
 
-def start_payment(booking, return_url: str) -> str:
-    """Open an online checkout for what is still due; returns the provider's address."""
-    now = timezone.now()
+def start_payment(booking, return_url: str, now=None) -> str:
+    """Open an online checkout for what is still due; returns the provider's address.
+
+    Only for a booking whose email address is proven, and only within
+    PAY_WINDOW of that: each checkout keeps the time for CHECKOUT_HOLD, so the
+    time can be held at most PAY_WINDOW + CHECKOUT_HOLD without paying.
+    """
+    now = now or timezone.now()
     with transaction.atomic():
         _lock_tenant(booking.tenant)
         booking.refresh_from_db()
         if booking.status != Booking.Status.PENDING or booking.starts_at <= now:
             raise BookingError(NOT_ALLOWED)
-        if booking.hold_until is None or booking.hold_until <= now:
-            if availability.conflicts(booking.employee, booking.starts_at, booking.blocked_until, now, booking):
-                _cancel(booking, now, by_salon=False)
-                raise BookingError(SLOT_TAKEN)
-        # Keep the time while the customer is at the checkout.
-        booking.hold_until = now + timedelta(minutes=max(booking.tenant.hold_minutes, 30))
-        booking.save(update_fields=["hold_until"])
-        payment = Payment.objects.create(
-            tenant=booking.tenant, booking=booking, amount=booking.amount_due, currency=booking.tenant.currency
-        )
+        if booking.payment != Booking.Payment.OPEN or booking.email_verified_at is None:
+            raise BookingError(NOT_ALLOWED)
+        if now >= booking.email_verified_at + PAY_WINDOW:
+            failed = PAY_EXPIRED
+        elif (booking.hold_until is None or booking.hold_until <= now) and availability.conflicts(
+            booking.employee, booking.starts_at, booking.blocked_until, now, booking
+        ):
+            failed = SLOT_TAKEN
+        else:
+            failed = None
+        if failed:
+            _cancel(booking, now, by_salon=False)
+        else:
+            # Keep the time while the customer is at the checkout.
+            booking.hold_until = now + CHECKOUT_HOLD
+            booking.save(update_fields=["hold_until"])
+            payment = Payment.objects.create(
+                tenant=booking.tenant, booking=booking, amount=booking.amount_due, currency=booking.tenant.currency
+            )
+    if failed:
+        raise BookingError(failed)
     return get_payments().start(payment, return_url)
 
 
@@ -223,13 +280,19 @@ def confirm_booking(booking, now=None) -> str:
             return "already"
         if booking.starts_at <= now:
             return "expired"
+        if booking.email_verified_at is not None and booking.payment == Booking.Payment.OPEN:
+            # Proven before: only the payment is missing. Opening the link again never
+            # renews the hold (start_payment decides whether paying is still possible).
+            return "pay"
         if booking.hold_until is None or booking.hold_until <= now:
             # The hold ran out; take the time if it is still free.
             if availability.conflicts(booking.employee, booking.starts_at, booking.blocked_until, now, booking):
                 _cancel(booking, now, by_salon=False)
                 return "expired"
             booking.hold_until = now + timedelta(minutes=booking.tenant.hold_minutes)
-            booking.save(update_fields=["hold_until"])
+        if booking.email_verified_at is None:
+            _email_proven(booking, now)
+        booking.save(update_fields=["hold_until", "email_verified_at"])
         if booking.payment == Booking.Payment.OPEN:
             return "pay"
         _mark_confirmed(booking, now)
@@ -327,6 +390,8 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
         booking.refresh_from_db()
         if not by_salon and not booking.customer_may_change(now):
             raise BookingError(TOO_LATE)
+        if not by_salon and booking.customer_moves >= Booking.MAX_CUSTOMER_MOVES:
+            raise BookingError(TOO_OFTEN)
         if booking.status not in (Booking.Status.PENDING, Booking.Status.CONFIRMED):
             raise BookingError(NOT_ALLOWED)
         items = list(booking.items.select_related("service"))
@@ -352,7 +417,11 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
         booking.blocked_until = blocked_until
         booking.employee = employee
         booking.reminder_sent_at = None
-        booking.save(update_fields=["starts_at", "ends_at", "blocked_until", "employee", "reminder_sent_at"])
+        if not by_salon:
+            booking.customer_moves += 1
+        booking.save(update_fields=[
+            "starts_at", "ends_at", "blocked_until", "employee", "reminder_sent_at", "customer_moves",
+        ])
     if booking.status == Booking.Status.CONFIRMED:
         messages.to_customer(booking, messages.BOOKING_CHANGED, quiet=True)
         messages.to_salon(booking, messages.SALON_CHANGED)
@@ -378,9 +447,13 @@ def send_reminders(now=None) -> int:
 
 
 def finish_past_bookings(now=None) -> int:
-    """Mark confirmed bookings that ended as visited and ask for a review."""
+    """Mark confirmed bookings as visited a day after they ended, and ask for a review.
+
+    The day in between is for the team to mark anyone who did not turn up, so
+    a no-show is never asked for a review of a visit that did not happen.
+    """
     now = now or timezone.now()
-    done = Booking.objects.filter(status=Booking.Status.CONFIRMED, ends_at__lte=now)
+    done = Booking.objects.filter(status=Booking.Status.CONFIRMED, ends_at__lte=now - VISIT_GRACE)
     count = 0
     for booking in done.select_related("tenant", "customer", "employee"):
         claimed = Booking.objects.filter(pk=booking.pk, status=Booking.Status.CONFIRMED).update(

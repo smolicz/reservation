@@ -1,4 +1,4 @@
-{% load i18n %}{% autoescape off %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}
+{% load i18n %}{% autoescape off %}{% if customer.verified_at %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}{% else %}{% translate "Hello" %}{% endif %}
 
 {% translate "Open this link to see your bookings. It works once, for 30 minutes:" %}
 {{ url }}

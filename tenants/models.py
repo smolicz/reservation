@@ -131,6 +131,10 @@ class Tenant(models.Model):
         help_text=_("0 sends no reminders."),
     )
     ask_for_reviews = models.BooleanField(_("ask for a review after the visit"), default=True)
+    review_approval = models.BooleanField(
+        _("check new reviews before they are shown"), default=True,
+        help_text=_("New reviews stay hidden until you tick “shown on the page” in the back office."),
+    )
     vouchers_enabled = models.BooleanField(_("sell gift vouchers"), default=True)
     voucher_valid_days = models.PositiveSmallIntegerField(
         _("gift vouchers valid for (days)"), default=730, validators=[MinValueValidator(30)],

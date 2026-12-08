@@ -15,8 +15,10 @@ from django.utils.translation import gettext_lazy as _
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_SIDE = 2400
-# Refuse decompression bombs instead of only warning about them.
-Image.MAX_IMAGE_PIXELS = 40_000_000
+# Pictures larger than this are refused. (Pillow itself only warns up to twice
+# MAX_IMAGE_PIXELS, so reencode() checks the size explicitly as well.)
+MAX_PIXELS = 40_000_000
+Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 
 _OUTPUT = {"PNG": ("PNG", "png"), "GIF": ("PNG", "png")}  # everything else becomes JPEG
 
@@ -42,6 +44,8 @@ def reencode(upload) -> SimpleUploadedFile:
         with Image.open(upload) as image:
             if image.format not in {"JPEG", "PNG", "GIF", "WEBP"}:
                 raise forms.ValidationError(_("Upload a JPEG, PNG, GIF or WebP picture."))
+            if image.width * image.height > MAX_PIXELS:
+                raise forms.ValidationError(_("This file is not a picture we can use."))
             fmt, ext = _OUTPUT.get(image.format, ("JPEG", "jpg"))
             image = ImageOps.exif_transpose(image)
             image.thumbnail((MAX_SIDE, MAX_SIDE))

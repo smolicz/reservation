@@ -1,0 +1,5 @@
+{% load i18n %}{% autoescape off %}{% translate "A customer wrote a review. It is shown on your page once you tick “shown on the page” in the back office:" %}
+{{ admin_url }}
+
+{{ review.rating }}/5 – {{ review.author }}{% if review.comment %}
+{{ review.comment }}{% endif %}{% endautoescape %}

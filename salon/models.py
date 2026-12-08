@@ -195,6 +195,10 @@ class Customer(TenantOwned):
     marketing_ok = models.BooleanField(_("agrees to news by email"), default=False)
     created_at = models.DateTimeField(_("customer since"), auto_now_add=True)
     login_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # When the email address was first proven (a confirmation link or sign-in link was opened)
+    # or the team entered the customer. Until then nothing typed into the booking form by
+    # whoever used this address is copied onto the record.
+    verified_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = _("customer")
@@ -262,7 +266,8 @@ class PromoCode(TenantOwned):
             raise ValidationError({"code": _("This code exists already.")})
 
     def uses(self) -> int:
-        return self.bookings.exclude(status=Booking.Status.CANCELLED).count()
+        """Bookings that count against max_uses; unconfirmed ones only while their hold lasts."""
+        return self.bookings.filter(Booking.blocking()).count()
 
     def usable(self, day) -> bool:
         if not self.is_active:
@@ -323,6 +328,13 @@ class Booking(TenantOwned):
     cancelled_by_salon = models.BooleanField(default=False, editable=False)
     reminder_sent_at = models.DateTimeField(null=True, blank=True, editable=False)
     review_requested_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # What was typed into the form for this booking. It is copied onto the customer only
+    # once the email address is proven, so a stranger using someone's address changes nothing.
+    contact_name = models.CharField(_("name given"), max_length=200, blank=True, editable=False)
+    contact_phone = models.CharField(_("phone given"), max_length=40, blank=True, editable=False)
+    wants_news = models.BooleanField(default=False, editable=False)
+    email_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
+    customer_moves = models.PositiveSmallIntegerField(default=0, editable=False)
 
     class Meta:
         verbose_name = _("booking")
@@ -348,6 +360,15 @@ class Booking(TenantOwned):
 
     def customer_may_change(self, now=None) -> bool:
         return self.is_upcoming(now) and (now or timezone.now()) < self.cancel_deadline
+
+    MAX_CUSTOMER_MOVES = 3
+
+    def customer_may_move(self, now=None) -> bool:
+        return self.customer_may_change(now) and self.customer_moves < self.MAX_CUSTOMER_MOVES
+
+    @property
+    def display_name(self) -> str:
+        return self.contact_name or self.customer.name
 
     def service_names(self) -> str:
         return ", ".join(item.name for item in self.items.all())

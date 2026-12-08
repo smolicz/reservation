@@ -15,7 +15,7 @@
   <p><a class="button secondary" href="{% url 'salon:booking_ics' booking.token %}">{% translate "Add to calendar" %}</a></p>
 {% endif %}
 {% if may_change %}
-  <p><a class="button secondary" href="{% url 'salon:booking_move' booking.token %}">{% translate "Choose another time" %}</a></p>
+  {% if may_move %}<p><a class="button secondary" href="{% url 'salon:booking_move' booking.token %}">{% translate "Choose another time" %}</a></p>{% endif %}
   <form method="post" class="confirm-cancel">{% csrf_token %}
     <button type="submit" name="action" value="cancel" class="danger" data-confirm="{% translate 'Really cancel this booking?' %}">{% translate "Cancel booking" %}</button>
   </form>

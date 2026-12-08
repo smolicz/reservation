@@ -1,0 +1,11 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Confirm your booking" %} – {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Confirm your booking" %}</h1>
+{% include "salon/_booking_facts.html" %}
+<form method="post">{% csrf_token %}
+  <button type="submit">{% if booking.payment == "open" %}{% translate "Confirm and pay" %}{% else %}{% translate "Confirm booking" %}{% endif %}</button>
+</form>
+<p class="hint">{% translate "If you did not book this, simply close this page." %}</p>
+{% endblock %}

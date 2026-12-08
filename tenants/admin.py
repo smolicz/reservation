@@ -4,7 +4,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.admin import GroupAdmin, UserAdmin
 from django.contrib.auth.models import Group
-from django.db import transaction
+from django.db import models, transaction
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
@@ -25,7 +25,7 @@ PROFILE_FIELDSETS = [
     (_("Online booking"), {"fields": [
         "booking_enabled", "show_prices", "currency", "time_zone", "language", "slot_minutes",
         "min_notice_minutes", "max_advance_days", "hold_minutes", "cancel_hours", "cancellation_policy",
-        "require_prepayment", "reminder_hours", "ask_for_reviews",
+        "require_prepayment", "reminder_hours", "ask_for_reviews", "review_approval",
     ]}),
     (_("Gift vouchers"), {"fields": ["vouchers_enabled", "voucher_valid_days"]}),
 ]
@@ -58,6 +58,7 @@ class TenantAdmin(admin.ModelAdmin):
 
     list_display = ["name", "slug", "city", "is_active", "address"]
     search_fields = ["name", "slug", "city"]
+    formfield_overrides = {models.URLField: {"assume_scheme": "https"}}  # links must be https anyway
     list_filter = ["is_active"]
 
     def _is_superuser(self, request):

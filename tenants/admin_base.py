@@ -73,6 +73,16 @@ class TenantScopedMixin:
 
 
 class TenantScopedAdmin(TenantScopedMixin, admin.ModelAdmin):
+    def get_actions(self, request):
+        """Bulk actions change rows, so roles that may only look get none.
+
+        Django checks an action's permission only when it declares
+        allowed_permissions; this makes "read-only" hold for every action.
+        """
+        if self._role(request) not in self.roles:
+            return {}
+        return super().get_actions(request)
+
     def save_model(self, request, obj, form, change):
         if getattr(obj, "tenant_path", None) == "tenant":
             obj.tenant = request.tenant

@@ -154,5 +154,6 @@ class SmsSender:
 ```
 
 Name the class in `SMS_BACKEND`. `phone` is in international form
-(`+41791234567`). Failures should be logged, not raised: the email has already
-gone out. `modules.sms.TwilioSms` is a complete example.
+(`+41791234567`) and already checked against `SMS_COUNTRY_CODES`. Failures
+should be logged, not raised: the email has already gone out.
+`modules.sms.TwilioSms` is a complete example.

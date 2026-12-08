@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 23:38+0100\n"
+"POT-Creation-Date: 2026-12-09 00:02+0100\n"
 "PO-Revision-Date: 2026-12-08 23:59+0100\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
@@ -483,6 +483,12 @@ msgstr "confirmé le"
 msgid "cancelled at"
 msgstr "annulé le"
 
+msgid "name given"
+msgstr "nom indiqué"
+
+msgid "phone given"
+msgstr "téléphone indiqué"
+
 msgid "bookings"
 msgstr "réservations"
 
@@ -811,8 +817,8 @@ msgid_plural ""
 "to confirm your booking; until then we keep the time for you."
 msgstr[0] ""
 "Nous vous avons envoyé un e-mail. Veuillez ouvrir le lien qu'il contient "
-"dans un délai de %(minutes)s minute pour confirmer votre réservation ; "
-"d'ici là, nous vous réservons le créneau."
+"dans un délai de %(minutes)s minute pour confirmer votre réservation ; d'ici "
+"là, nous vous réservons le créneau."
 msgstr[1] ""
 "Nous vous avons envoyé un e-mail. Veuillez ouvrir le lien qu'il contient "
 "dans un délai de %(minutes)s minutes pour confirmer votre réservation ; "
@@ -820,6 +826,18 @@ msgstr[1] ""
 
 msgid "No email? Look in the spam folder."
 msgstr "Pas d'e-mail ? Regardez dans le dossier des spams."
+
+msgid "Confirm your booking"
+msgstr "Confirmez votre réservation"
+
+msgid "Confirm and pay"
+msgstr "Confirmer et payer"
+
+msgid "Confirm booking"
+msgstr "Confirmer la réservation"
+
+msgid "If you did not book this, simply close this page."
+msgstr "Si vous n’avez pas fait cette réservation, fermez simplement cette page."
 
 msgid "Your booking is confirmed"
 msgstr "Votre réservation est confirmée"
@@ -900,6 +918,9 @@ msgstr "Un rappel de votre réservation :"
 msgid "Reminder: %(name)s, %(when)s"
 msgstr "Rappel : %(name)s, %(when)s"
 
+msgid "Hello"
+msgstr "Bonjour,"
+
 msgid "Open this link to see your bookings. It works once, for 30 minutes:"
 msgstr ""
 "Ouvrez ce lien pour voir vos réservations. Il ne fonctionne qu'une fois et "
@@ -959,6 +980,13 @@ msgstr ""
 #, python-format
 msgid "Refund needed: %(when)s, %(name)s"
 msgstr "Remboursement nécessaire : %(when)s, %(name)s"
+
+msgid "A customer wrote a review. It is shown on your page once you tick “shown on the page” in the back office:"
+msgstr "Un client a écrit un avis. Il apparaît sur votre page dès que vous cochez « affiché sur la page » dans le back-office :"
+
+#, python-format
+msgid "New review to check: %(rating)s of 5, %(name)s"
+msgstr "Nouvel avis à vérifier : %(rating)s sur 5, %(name)s"
 
 msgid "Thank you! Here is your gift voucher:"
 msgstr "Merci ! Voici votre bon cadeau :"
@@ -1037,8 +1065,8 @@ msgstr "Tous les avis"
 
 msgid "No reviews yet. Only customers who visited the salon can write one."
 msgstr ""
-"Aucun avis pour l'instant. Seuls les clients qui ont visité le salon "
-"peuvent en rédiger un."
+"Aucun avis pour l'instant. Seuls les clients qui ont visité le salon peuvent "
+"en rédiger un."
 
 msgid "Opening hours"
 msgstr "Heures d'ouverture"
@@ -1136,6 +1164,9 @@ msgstr "Conserver l'horaire actuel"
 
 msgid "Thank you for your review!"
 msgstr "Merci pour votre avis !"
+
+msgid "It appears on our page once we have read it."
+msgstr "Il apparaîtra sur notre page dès que nous l’aurons lu."
 
 #, python-format
 msgid "Your review is shown as “%(name)s”."
@@ -1235,8 +1266,11 @@ msgid ""
 "You have unconfirmed bookings. Please confirm them with the link in your "
 "email first."
 msgstr ""
-"Vous avez des réservations non confirmées. Veuillez d'abord les confirmer "
-"au moyen du lien reçu par e-mail."
+"Vous avez des réservations non confirmées. Veuillez d'abord les confirmer au "
+"moyen du lien reçu par e-mail."
+
+msgid "The time to pay for this booking has run out. Please book again."
+msgstr "Le délai de paiement de cette réservation est écoulé. Veuillez réserver à nouveau."
 
 msgid "Too many attempts. Please try again later."
 msgstr "Trop de tentatives. Veuillez réessayer plus tard."
@@ -1256,8 +1290,8 @@ msgstr[0] ""
 "%(count)d e-mail n'a pas pu être envoyé. Veuillez informer vous-même cette "
 "personne."
 msgstr[1] ""
-"%(count)d e-mails n'ont pas pu être envoyés. Veuillez informer vous-même "
-"ces personnes."
+"%(count)d e-mails n'ont pas pu être envoyés. Veuillez informer vous-même ces "
+"personnes."
 
 msgid "headcount"
 msgstr "nombre de participants"
@@ -1392,12 +1426,21 @@ msgstr "Prix d'entrée"
 msgid "Book"
 msgstr "Réserver"
 
-msgid "You are signed up"
-msgstr "Votre inscription est confirmée"
+msgid "Confirm your sign-up"
+msgstr "Confirmez votre inscription"
 
 #, python-format
 msgid "Signed up: %(adults)s adults, %(children)s children"
 msgstr "Inscription : %(adults)s adultes, %(children)s enfants"
+
+msgid "Confirm sign-up"
+msgstr "Confirmer l’inscription"
+
+msgid "If you did not sign up, simply close this page."
+msgstr "Si vous ne vous êtes pas inscrit, fermez simplement cette page."
+
+msgid "You are signed up"
+msgstr "Votre inscription est confirmée"
 
 msgid "Change or deregister"
 msgstr "Modifier ou se désinscrire"
@@ -1650,8 +1693,8 @@ msgstr "Adresse inconnue."
 msgid ""
 "Use lower-case letters, digits and hyphens; it becomes part of the address."
 msgstr ""
-"Utilisez des lettres minuscules, des chiffres et des traits d'union ; ce "
-"nom fera partie de l'adresse."
+"Utilisez des lettres minuscules, des chiffres et des traits d'union ; ce nom "
+"fera partie de l'adresse."
 
 msgid "Use a colour like #1f6f5c."
 msgstr "Indiquez une couleur comme #1f6f5c."
@@ -1797,6 +1840,12 @@ msgstr "0 = aucun rappel n'est envoyé."
 
 msgid "ask for a review after the visit"
 msgstr "demander un avis après la visite"
+
+msgid "check new reviews before they are shown"
+msgstr "vérifier les nouveaux avis avant de les afficher"
+
+msgid "New reviews stay hidden until you tick “shown on the page” in the back office."
+msgstr "Les nouveaux avis restent masqués jusqu’à ce que vous cochiez « affiché sur la page » dans le back-office."
 
 msgid "sell gift vouchers"
 msgstr "vendre des bons cadeaux"

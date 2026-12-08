@@ -31,15 +31,20 @@ The interface is in German, French, Italian and English; each salon chooses the 
 - The team, with photos, job titles and their own star rating.
 - Pictures (gallery).
 - Reviews: stars and comment, only from customers who actually visited
-  ("verified visit"), with the salon's replies; average rating and count.
+  ("verified visit"), with the salon's replies; average rating and count. A
+  visit counts a day after the appointment, so the team can mark no-shows
+  first; new reviews are shown once the salon has read them (can be switched
+  off).
 - Booking: services → team member or no preference → day (week view) → free
   times → details (name, email, mobile phone, message, promo code, gift voucher
   code, news by email, acceptance of the cancellation policy).
-- Confirmation by email link; until then the time is held for a configurable
-  number of minutes. Signed-in customers book without that step.
-- Their own booking page: details, add to calendar (.ics), choose another time,
-  cancel (online until the salon's free-cancellation deadline), pay online,
-  rate the visit.
+- Confirmation by email link (opening it shows a button; mail filters that open
+  links confirm nothing); until then the time is held for a configurable number
+  of minutes. Signed-in customers book without that step. Where payment in
+  advance is required, the payment follows the confirmation.
+- Their own booking page: details, add to calendar (.ics), choose another time
+  (up to three times), cancel (online until the salon's free-cancellation
+  deadline), pay online, rate the visit.
 - "My bookings": sign in with a one-time email link; upcoming and past bookings.
 - Gift vouchers: buy online (any amount from CHF 10 to 1000, personal message,
   name of the recipient), code by email, redeem online or at the salon, check
@@ -59,15 +64,15 @@ The interface is in German, French, Italian and English; each salon chooses the 
   working hours and absences, opening hours, holidays.
 - Customers with their booking history and notes; CSV download; deletion of
   personal data while keeping anonymous figures.
-- Reviews: reply, hide.
+- Reviews: read new ones (also by email), show, reply, hide.
 - Gift vouchers: sell at the counter, mark online orders paid, redeem at the
   counter; promo codes (percentage or amount, validity, maximum uses).
 - Reports: bookings, visits, no-shows, cancellations and revenue per month,
   per team member, most booked services, new customers.
 - Salon profile and booking rules: time grid, minimum notice, how far ahead,
   free-cancellation deadline and policy text, how long unconfirmed bookings
-  are held, payment in advance, reminders, review requests, gift vouchers,
-  colour, time zone, language of emails.
+  are held, payment in advance, reminders, review requests, checking reviews
+  before they are shown, gift vouchers, colour, time zone, language of emails.
 - Team access with three roles: owner (everything), manager (everything except
   team access), staff (calendar, bookings and customers).
 - Club events with sign-up, as before (see "Events" below).
@@ -155,7 +160,14 @@ SMS_BACKEND=modules.sms.TwilioSms
 TWILIO_ACCOUNT_SID=AC…
 TWILIO_AUTH_TOKEN=…
 TWILIO_FROM=+41…
+SMS_COUNTRY_CODES=41,423,49,43,33,39
 ```
+
+Texts go only to the number given with a booking whose email address was
+confirmed (or that the team entered), and only to the country calling codes in
+`SMS_COUNTRY_CODES` (default: Switzerland, Liechtenstein, Germany, Austria,
+France, Italy). Also restrict the countries in the Twilio console (Messaging →
+Geo permissions).
 
 ## Events
 
@@ -207,10 +219,19 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
   address a request claims.
 - Unknown host names are refused; certificates are only issued for known ones.
 - Links that grant access (confirm, manage, sign in) contain long random or
-  signed tokens; sign-in links work once, for 30 minutes.
-- Limits per visitor address on booking, sign-in links, voucher orders and
-  checks, reviews and back-office logins; per email address on sign-in links
-  and unconfirmed bookings.
+  signed tokens; sign-in links work once, for 30 minutes. Confirm links act
+  only when the button is pressed. The link to a booking is only ever sent to
+  its email address, never shown to whoever typed that address in.
+- Nothing typed into the booking form changes a customer's record (name, phone,
+  news consent) until the email address is confirmed.
+- An unpaid booking holds its time for at most an hour after confirmation plus
+  30 minutes at the checkout; opening links again does not extend it.
+- Limits per visitor address (IPv6: per /64 network) on booking, confirming,
+  moving, paying, sign-in links, voucher orders and checks, reviews and
+  back-office logins; per email address on sign-in links and unconfirmed or
+  unpaid bookings; per booking or voucher on moves and payments.
+- Back-office roles that may only look at something cannot run its bulk
+  actions either.
 - Strict Content-Security-Policy, no inline scripts, `X-Frame-Options: DENY`,
   `Referrer-Policy: same-origin`, HSTS and HTTPS redirect, secure cookies.
 - Uploaded pictures are size-limited, checked and re-encoded.
@@ -236,6 +257,7 @@ All settings are environment variables in `.env`.
 | `TIME_ZONE`, `LANGUAGE_CODE` | Defaults; each salon sets its own | `Europe/Zurich`, `de` |
 | `PAYMENT_BACKEND`, `STRIPE_*` | Online payment | pay at the salon |
 | `SMS_BACKEND`, `TWILIO_*` | SMS | off |
+| `SMS_COUNTRY_CODES` | Country calling codes texts may go to | `41,423,49,43,33,39` |
 | `SIGNUP_RETENTION_DAYS` | Days to keep event sign-ups | `365` |
 | `WEB_WORKERS` | Web server processes | `2` |
 | `DATABASE_URL` | Database location | SQLite file in `/data` |

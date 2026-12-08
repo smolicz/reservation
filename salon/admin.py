@@ -28,6 +28,8 @@ ERRORS = {
     rules.BAD_VOUCHER: _("This gift voucher code is not valid or has no value left."),
     rules.NOT_ALLOWED: _("This is not possible."),
     rules.TOO_MANY: _("Too many unconfirmed bookings."),
+    rules.PAY_EXPIRED: _("Too late to change."),
+    rules.TOO_OFTEN: _("Too late to change."),
 }
 
 
@@ -144,12 +146,20 @@ class CustomerAdmin(TenantScopedAdmin):
     def export_csv(self, request, queryset):
         return reports.customers_csv(queryset)
 
-    @admin.action(description=_("Delete personal data (keeps anonymous booking history)"))
+    @admin.action(description=_("Delete personal data (keeps anonymous booking history)"), permissions=["change"])
     def anonymise(self, request, queryset):
         if self._role(request) not in access.MANAGERS:
             raise Http404
-        count = queryset.update(name="–", email="", phone="", notes="", marketing_ok=False)
-        Booking.objects.filter(customer__in=queryset).update(note="")
+        # Take the ids first: the selection may come from a search on the very fields wiped here.
+        ids = list(queryset.values_list("pk", flat=True))
+        with transaction.atomic():
+            count = Customer.objects.filter(pk__in=ids, tenant=request.tenant).update(
+                name="–", email="", phone="", notes="", marketing_ok=False, login_at=None,
+            )
+            Booking.objects.filter(customer_id__in=ids, tenant=request.tenant).update(
+                note="", staff_note="", contact_name="", contact_phone="", wants_news=False,
+            )
+            Review.objects.filter(booking__customer_id__in=ids, tenant=request.tenant).update(author="–")
         messages.success(request, gettext("%(count)d customers anonymised.") % {"count": count})
 
 
@@ -229,9 +239,12 @@ class BookingAdmin(TenantScopedAdmin):
     search_fields = ["customer__name", "customer__email", "customer__phone"]
     date_hierarchy = "starts_at"
     form = BookingChangeForm
-    readonly_fields = ["customer", "ends_at", "price_details", "note", "source", "created_at", "confirmed_at", "cancelled_at", "customer_link"]
+    readonly_fields = [
+        "customer", "contact_name", "contact_phone", "ends_at", "price_details", "note", "source", "created_at",
+        "confirmed_at", "cancelled_at", "customer_link",
+    ]
     fieldsets = [
-        (None, {"fields": ["customer", "employee", "starts_at", "ends_at", "status"]}),
+        (None, {"fields": ["customer", "contact_name", "contact_phone", "employee", "starts_at", "ends_at", "status"]}),
         (_("Price"), {"fields": ["price_details", "payment"]}),
         (_("Notes"), {"fields": ["note", "staff_note"]}),
         (_("History"), {"fields": ["source", "created_at", "confirmed_at", "cancelled_at", "customer_link"]}),
@@ -383,6 +396,8 @@ class BookingAdmin(TenantScopedAdmin):
         try:
             day = date.fromisoformat(request.GET.get("date", ""))
         except ValueError:
+            day = timezone.localdate()
+        if not date(2000, 1, 1) <= day <= date(2100, 12, 31):
             day = timezone.localdate()
         team = list(Employee.objects.filter(tenant=tenant, is_active=True))
         windows = availability.opening_windows(tenant, day)
@@ -572,7 +587,7 @@ class VoucherAdmin(TenantScopedAdmin):
             if redeem:
                 VoucherUse.objects.create(voucher=obj, amount=redeem, note=gettext("at the salon"))
 
-    @admin.action(description=_("Mark as paid and send the code"))
+    @admin.action(description=_("Mark as paid and send the code"), permissions=["change"])
     def mark_paid(self, request, queryset):
         count = sum(vouchers.activate(v) for v in queryset.filter(status=Voucher.Status.PENDING))
         messages.success(request, gettext("%(count)d vouchers activated.") % {"count": count})

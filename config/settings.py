@@ -86,6 +86,8 @@ SMS_BACKEND = os.environ.get("SMS_BACKEND", "modules.sms.NoSms")
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")
 TWILIO_FROM = os.environ.get("TWILIO_FROM", "")
+# Texts go only to numbers with these country calling codes (Switzerland, Liechtenstein and neighbours).
+SMS_COUNTRY_CODES = os.environ.get("SMS_COUNTRY_CODES", "41,423,49,43,33,39").split(",")
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 

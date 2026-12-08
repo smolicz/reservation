@@ -159,7 +159,9 @@ def test_reminders_and_review_requests_are_sent_once():
     assert rules.send_reminders() == 1
     assert rules.send_reminders() == 0
     assert len(mail.outbox) == 1
-    after = booking.ends_at + timedelta(minutes=1)
+    # The team has a day to mark a no-show before the visit counts and a review is asked for.
+    assert rules.finish_past_bookings(now=booking.ends_at + timedelta(hours=2)) == 0
+    after = booking.ends_at + rules.VISIT_GRACE
     assert rules.finish_past_bookings(now=after) == 1
     booking.refresh_from_db()
     assert booking.status == Booking.Status.COMPLETED

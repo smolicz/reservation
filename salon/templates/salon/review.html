@@ -4,7 +4,7 @@
 <h1>{% translate "Rate your visit" %}</h1>
 {% include "salon/_booking_facts.html" %}
 {% if review %}
-  <p class="notice">{% translate "Thank you for your review!" %}</p>
+  <p class="notice">{% translate "Thank you for your review!" %}{% if not review.is_published %} {% translate "It appears on our page once we have read it." %}{% endif %}</p>
   <p class="rating">{{ review.rating|stars }}</p>{% if review.comment %}<p>{{ review.comment|linebreaksbr }}</p>{% endif %}
 {% else %}
   <form method="post" novalidate>{% csrf_token %}

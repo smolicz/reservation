@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 23:38+0100\n"
+"POT-Creation-Date: 2026-12-09 00:02+0100\n"
 "PO-Revision-Date: 2026-12-08 23:45+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -485,6 +485,12 @@ msgstr "confermata il"
 msgid "cancelled at"
 msgstr "annullata il"
 
+msgid "name given"
+msgstr "nome indicato"
+
+msgid "phone given"
+msgstr "telefono indicato"
+
 msgid "bookings"
 msgstr "prenotazioni"
 
@@ -822,6 +828,18 @@ msgstr[1] ""
 msgid "No email? Look in the spam folder."
 msgstr "Nessuna e-mail? Controlli la cartella dello spam."
 
+msgid "Confirm your booking"
+msgstr "Confermi la prenotazione"
+
+msgid "Confirm and pay"
+msgstr "Conferma e paga"
+
+msgid "Confirm booking"
+msgstr "Conferma prenotazione"
+
+msgid "If you did not book this, simply close this page."
+msgstr "Se non ha effettuato questa prenotazione, chiuda semplicemente questa pagina."
+
 msgid "Your booking is confirmed"
 msgstr "La Sua prenotazione è confermata"
 
@@ -902,6 +920,9 @@ msgstr "Un promemoria della Sua prenotazione:"
 msgid "Reminder: %(name)s, %(when)s"
 msgstr "Promemoria: %(name)s, %(when)s"
 
+msgid "Hello"
+msgstr "Buongiorno"
+
 msgid "Open this link to see your bookings. It works once, for 30 minutes:"
 msgstr ""
 "Apra questo link per vedere le Sue prenotazioni. Funziona una sola volta ed "
@@ -959,6 +980,13 @@ msgstr ""
 #, python-format
 msgid "Refund needed: %(when)s, %(name)s"
 msgstr "Rimborso necessario: %(when)s, %(name)s"
+
+msgid "A customer wrote a review. It is shown on your page once you tick “shown on the page” in the back office:"
+msgstr "Un cliente ha scritto una recensione. Appare sulla vostra pagina non appena spuntate «visibile sulla pagina» nel back office:"
+
+#, python-format
+msgid "New review to check: %(rating)s of 5, %(name)s"
+msgstr "Nuova recensione da verificare: %(rating)s su 5, %(name)s"
 
 msgid "Thank you! Here is your gift voucher:"
 msgstr "Grazie! Ecco il Suo buono regalo:"
@@ -1134,6 +1162,9 @@ msgstr "Mantieni l'orario attuale"
 msgid "Thank you for your review!"
 msgstr "Grazie per la Sua recensione!"
 
+msgid "It appears on our page once we have read it."
+msgstr "Apparirà sulla nostra pagina non appena l’avremo letta."
+
 #, python-format
 msgid "Your review is shown as “%(name)s”."
 msgstr "La Sua recensione viene pubblicata come «%(name)s»."
@@ -1234,6 +1265,9 @@ msgid ""
 msgstr ""
 "Ha delle prenotazioni non confermate. La preghiamo di confermarle prima con "
 "il link contenuto nella Sua e-mail."
+
+msgid "The time to pay for this booking has run out. Please book again."
+msgstr "Il tempo per pagare questa prenotazione è scaduto. Prenoti di nuovo."
 
 msgid "Too many attempts. Please try again later."
 msgstr "Troppi tentativi. La preghiamo di riprovare più tardi."
@@ -1392,12 +1426,21 @@ msgstr "Prezzo d'entrata"
 msgid "Book"
 msgstr "Prenota"
 
-msgid "You are signed up"
-msgstr "Iscrizione effettuata"
+msgid "Confirm your sign-up"
+msgstr "Confermi l’iscrizione"
 
 #, python-format
 msgid "Signed up: %(adults)s adults, %(children)s children"
 msgstr "Iscritti: %(adults)s adulti, %(children)s bambini"
+
+msgid "Confirm sign-up"
+msgstr "Conferma iscrizione"
+
+msgid "If you did not sign up, simply close this page."
+msgstr "Se non si è iscritto, chiuda semplicemente questa pagina."
+
+msgid "You are signed up"
+msgstr "Iscrizione effettuata"
 
 msgid "Change or deregister"
 msgstr "Modifica o annulla l'iscrizione"
@@ -1512,8 +1555,8 @@ msgid ""
 "Not confirmed yet. Please open the confirmation link in the email we sent "
 "you."
 msgstr ""
-"Non ancora confermata. La preghiamo di aprire il link di conferma "
-"nell'e-mail che Le abbiamo inviato."
+"Non ancora confermata. La preghiamo di aprire il link di conferma nell'e-"
+"mail che Le abbiamo inviato."
 
 msgid "You are deregistered from this session."
 msgstr "La Sua iscrizione a questo evento è stata annullata."
@@ -1796,6 +1839,12 @@ msgstr "Con 0 non viene inviato alcun promemoria."
 
 msgid "ask for a review after the visit"
 msgstr "chiedere una recensione dopo la visita"
+
+msgid "check new reviews before they are shown"
+msgstr "verificare le nuove recensioni prima di mostrarle"
+
+msgid "New reviews stay hidden until you tick “shown on the page” in the back office."
+msgstr "Le nuove recensioni restano nascoste finché non spuntate «visibile sulla pagina» nel back office."
 
 msgid "sell gift vouchers"
 msgstr "vendere buoni regalo"

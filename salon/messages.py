@@ -7,6 +7,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from modules.loader import get_notifier, get_sms
+from modules.sms import allowed as sms_allowed
 from modules.sms import normalise_phone
 from modules.notifications import Message, NotificationError
 
@@ -24,6 +25,7 @@ SALON_BOOKED = "salon_booked"
 SALON_CHANGED = "salon_changed"
 SALON_CANCELLED = "salon_cancelled"
 SALON_REFUND = "salon_refund"
+SALON_REVIEW = "salon_review"
 
 
 @dataclass(frozen=True)
@@ -79,13 +81,46 @@ def sms_text(booking, kind: str) -> str:
         ).split())
 
 
+@dataclass(frozen=True)
+class Contact:
+    """Who a booking is for, as given with that booking."""
+
+    name: str
+    email: str
+    phone: str
+
+
+def contact(booking) -> Contact:
+    customer = booking.customer
+    return Contact(
+        name=booking.contact_name or customer.name,
+        email=customer.email,
+        # The customer record only ever holds a phone from the team or a proven address.
+        phone=booking.contact_phone or customer.phone,
+    )
+
+
+def sms_phone(booking) -> str | None:
+    """The mobile number texts about this booking go to, if any.
+
+    Only the number given with this very booking, and only once its email
+    address is proven (or the team entered it): a stranger who types someone
+    else's address into the form never receives anything about their bookings.
+    """
+    if booking.email_verified_at is None and booking.source != booking.Source.STAFF:
+        return None
+    phone = normalise_phone(booking.contact_phone)
+    return phone if phone and sms_allowed(phone) else None
+
+
 def to_customer(booking, kind: str, *, quiet: bool = False) -> bool:
+    who = contact(booking)
     sent = send(
         booking.customer, kind, booking.tenant, quiet=quiet,
-        booking=booking, customer=booking.customer, urls=booking_urls(booking),
+        booking=booking, customer=who, urls=booking_urls(booking),
     )
-    phone = normalise_phone(booking.customer.phone)
-    if kind in SMS_KINDS and phone:
+    phone = sms_phone(booking) if kind in SMS_KINDS else None
+    if phone:
         get_sms().send(phone, sms_text(booking, kind))
     return sent
 
@@ -96,5 +131,14 @@ def to_salon(booking, kind: str) -> None:
     for address in sorted(addresses):
         send(
             Recipient(address), kind, booking.tenant, quiet=True,
-            booking=booking, customer=booking.customer, urls=booking_urls(booking),
+            booking=booking, customer=contact(booking), urls=booking_urls(booking),
         )
+
+
+def review_to_salon(review) -> None:
+    """A new review waits to be checked. Never raises."""
+    tenant = review.tenant
+    if not tenant.notify_email:
+        return
+    url = tenant.absolute(reverse("admin:salon_review_change", args=[review.pk]))
+    send(Recipient(tenant.notify_email), SALON_REVIEW, tenant, quiet=True, review=review, admin_url=url)
