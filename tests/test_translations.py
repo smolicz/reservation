@@ -9,11 +9,12 @@ from signups import services
 from tests.factories import make_session
 
 pytestmark = pytest.mark.django_db
-PO = pathlib.Path(__file__).resolve().parent.parent / "locale/de/LC_MESSAGES/django.po"
+LOCALE = pathlib.Path(__file__).resolve().parent.parent / "locale"
 
 
-def test_every_string_is_translated():
-    text = PO.read_text(encoding="utf-8")
+@pytest.mark.parametrize("language", ["de", "fr", "it"])
+def test_every_string_is_translated(language):
+    text = (LOCALE / language / "LC_MESSAGES/django.po").read_text(encoding="utf-8")
     entries = text.split("\n\n")[1:]  # skip the header entry
     untranslated = [
         e for e in entries

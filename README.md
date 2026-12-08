@@ -16,7 +16,7 @@ It runs in two ways:
   data and back office; nobody sees another salon's data. The platform's own
   address lists all salons with a search.
 
-The interface is in German and English.
+The interface is in German, French, Italian and English; each salon chooses the language of its emails.
 
 ## What it does
 
@@ -48,7 +48,7 @@ The interface is in German and English.
   request for a review after the visit. Optional SMS for the same.
 - Favourite salons (kept in the browser) and, on the platform's address, a
   search for salons by name, service and place.
-- Language switch (German, English).
+- Language switch (German, French, Italian, English).
 
 **For the salon, in the back office (`/admin/`)**
 
