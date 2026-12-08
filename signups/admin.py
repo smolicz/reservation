@@ -7,6 +7,8 @@ from django.utils.translation import ngettext
 from signups import services
 from signups.links import session_url
 from signups.models import Session, Signup
+from tenants import access
+from tenants.admin_base import TenantScopedAdmin, TenantScopedInline
 
 
 def _prepare_for_save(signup: Signup, is_new: bool) -> None:
@@ -44,14 +46,16 @@ class ConfirmedByDefaultMixin:
         return super().formfield_for_choice_field(db_field, request, **kwargs)
 
 
-class SignupInline(ConfirmedByDefaultMixin, admin.TabularInline):
+class SignupInline(TenantScopedInline, ConfirmedByDefaultMixin, admin.TabularInline):
+    roles = access.EVERYONE
     model = Signup
     fields = ["name", "email", "adults", "children", "status", "late_cancel", "no_show"]
     extra = 0
 
 
 @admin.register(Session)
-class SessionAdmin(admin.ModelAdmin):
+class SessionAdmin(TenantScopedAdmin):
+    roles = access.EVERYONE
     list_display = ["title", "starts_at", "place", "headcount_display", "max_people", "is_live"]
     search_fields = ["title", "place"]
     date_hierarchy = "starts_at"
@@ -124,7 +128,8 @@ class SessionAdmin(admin.ModelAdmin):
 
 
 @admin.register(Signup)
-class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
+class SignupAdmin(TenantScopedAdmin, ConfirmedByDefaultMixin, admin.ModelAdmin):
+    roles = access.EVERYONE
     list_display = [
         "name", "email", "session", "adults", "children", "status",
         "late_cancel", "no_show", "manual",

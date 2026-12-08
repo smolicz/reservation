@@ -1,6 +1,6 @@
 # Writing a module
 
-Three parts of the system can be swapped without touching the core. Each is a
+Four parts of the system can be swapped without touching the core. Each is a
 small Python class. You write a subclass, install it next to the application,
 and name it in the settings.
 
@@ -8,7 +8,8 @@ and name it in the settings.
 |---|---|---|
 | Identity: how a person proves a sign-up is theirs | `IDENTITY_BACKEND` | `modules.identity.EmailLinkIdentity` |
 | Notifications: how a message reaches a person | `NOTIFIER_BACKEND` | `modules.notifications.EmailNotifier` |
-| Payments: what must be paid to complete a sign-up | `PAYMENT_BACKEND` | `modules.payments.PayOnArrival` |
+| Payments: what must be paid, and how | `PAYMENT_BACKEND` | `modules.payments.PayOnArrival` (also: `modules.stripe.StripeCheckout`) |
+| SMS: text messages to customers | `SMS_BACKEND` | `modules.sms.NoSms` (also: `modules.sms.TwilioSms`) |
 
 Each setting holds the dotted path of a class, for example
 `PAYMENT_BACKEND=clubpay.gateway.ClubGateway`. The class is created without
@@ -118,3 +119,40 @@ in `start` and confirm directly.
   them, never by writing the field directly, so that the capacity and
   late-cancellation rules keep holding.
 - `signups.links.signup_urls(signup)` for the absolute confirm and manage links.
+
+## Salon payments
+
+Bookings that must be paid in advance and gift vouchers bought online use two
+more methods of the same payment class:
+
+```python
+class PaymentProvider:
+    online = True                      # this provider takes payments online
+
+    def start(self, payment, return_url: str) -> str: ...
+    def parse_webhook(self, request) -> WebhookResult | None: ...
+```
+
+`start` receives a `salon.models.Payment` (amount, currency, the booking or
+voucher, the tenant). Create a checkout at the provider, store its reference in
+`payment.provider_ref` and return the address to send the customer to. Raise
+`modules.payments.PaymentProviderError` when the provider cannot be reached.
+
+`parse_webhook` is called for every POST to `/payments/webhook/`. Check the
+provider's signature and return `WebhookResult(provider_ref, paid, amount_minor,
+currency)` only for a genuine, paid event; return `None` for anything else. The
+booking or voucher is then confirmed, provided the amount and currency match.
+`modules.stripe.StripeCheckout` is a complete example.
+
+## SMS
+
+```python
+from modules.sms import SmsSender
+
+class SmsSender:
+    def send(self, phone: str, text: str) -> None: ...
+```
+
+Name the class in `SMS_BACKEND`. `phone` is in international form
+(`+41791234567`). Failures should be logged, not raised: the email has already
+gone out. `modules.sms.TwilioSms` is a complete example.

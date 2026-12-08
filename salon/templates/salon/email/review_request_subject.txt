@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=tenant.name %}How was your visit at {{ name }}?{% endblocktranslate %}{% endautoescape %}

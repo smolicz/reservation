@@ -31,7 +31,7 @@ def test_home_lists_only_upcoming_live_sessions(client):
         ends_at=timezone.now() - timedelta(days=2),
     )
     make_session(title="Called off", cancelled_at=timezone.now())
-    body = client.get("/").content.decode()
+    body = client.get("/events/").content.decode()
     assert "Upcoming" in body and "Past" not in body and "Called off" not in body
 
 
@@ -86,7 +86,7 @@ def test_nonsense_numbers_rejected(client, adults, children):
 
 def test_email_failure_shows_message_and_retry_works(client):
     s = make_session()
-    with mock.patch("modules.notifications.send_mail", side_effect=OSError("down")):
+    with mock.patch("modules.notifications.EmailMessage.send", side_effect=OSError("down")):
         r = client.post(url(s), FORM, HTTP_ACCEPT_LANGUAGE="en")
     assert r.status_code == 200 and "could not send" in r.content.decode().lower()
     assert client.post(url(s), FORM).status_code == 302

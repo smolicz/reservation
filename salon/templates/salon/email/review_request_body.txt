@@ -1,0 +1,5 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}
+
+{% translate "Thank you for your visit. We would be glad to hear how you liked it:" %}
+{{ urls.review }}
+{% include "salon/email/_footer.txt" %}{% endautoescape %}

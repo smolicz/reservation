@@ -1,0 +1,68 @@
+from decimal import Decimal
+
+from django import forms
+from django.utils.translation import gettext_lazy as _
+
+from salon.vouchers import MAX_AMOUNT, MIN_AMOUNT
+
+
+class HoneypotMixin(forms.Form):
+    # Hidden from people; automated form fillers tend to complete it.
+    website = forms.CharField(required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["website"].widget.attrs.update({"tabindex": "-1", "autocomplete": "off"})
+
+    @property
+    def is_bot(self) -> bool:
+        return bool(self.cleaned_data.get("website"))
+
+
+class DetailsForm(HoneypotMixin):
+    name = forms.CharField(label=_("Name"), max_length=200)
+    email = forms.EmailField(label=_("Email"), max_length=254)
+    phone = forms.CharField(label=_("Mobile phone"), max_length=40, required=False)
+    note = forms.CharField(label=_("Message to the salon"), max_length=1000, required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    promo_code = forms.CharField(label=_("Promo code"), max_length=40, required=False)
+    voucher_code = forms.CharField(label=_("Gift voucher code"), max_length=24, required=False)
+    marketing_ok = forms.BooleanField(label=_("Send me news and offers by email."), required=False)
+    accept = forms.BooleanField(label=_("I accept the cancellation policy."), required=True)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["name"].widget.attrs["autocomplete"] = "name"
+        self.fields["email"].widget.attrs["autocomplete"] = "email"
+        self.fields["phone"].widget.attrs.update({"autocomplete": "tel", "inputmode": "tel"})
+
+    def clean_phone(self):
+        phone = self.cleaned_data["phone"].strip()
+        allowed = set("+0123456789 ()-/")
+        if phone and (not set(phone) <= allowed or sum(c.isdigit() for c in phone) < 6):
+            raise forms.ValidationError(_("Enter a phone number."))
+        return phone
+
+
+class LoginForm(HoneypotMixin):
+    email = forms.EmailField(label=_("Email"), max_length=254)
+
+
+class ReviewForm(forms.Form):
+    rating = forms.TypedChoiceField(
+        label=_("Your rating"), coerce=int, choices=[(i, "★" * i) for i in range(5, 0, -1)], widget=forms.RadioSelect,
+    )
+    comment = forms.CharField(label=_("Your comment (optional)"), max_length=2000, required=False, widget=forms.Textarea(attrs={"rows": 4}))
+
+
+class VoucherForm(HoneypotMixin):
+    amount = forms.DecimalField(
+        label=_("Value"), min_value=MIN_AMOUNT, max_value=MAX_AMOUNT, decimal_places=0, initial=Decimal("100"),
+    )
+    buyer_name = forms.CharField(label=_("Your name"), max_length=200)
+    buyer_email = forms.EmailField(label=_("Your email"), max_length=254, help_text=_("We send the voucher to this address."))
+    recipient_name = forms.CharField(label=_("For (name on the voucher)"), max_length=200, required=False)
+    message = forms.CharField(label=_("Personal message"), max_length=500, required=False, widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class VoucherCheckForm(forms.Form):
+    code = forms.CharField(label=_("Voucher code"), max_length=24)

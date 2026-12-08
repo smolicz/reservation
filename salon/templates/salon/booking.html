@@ -1,0 +1,28 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Your booking" %} – {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Your booking" %}</h1>
+{% if error %}<p class="notice notice-bad" role="alert">{{ error }}</p>{% endif %}
+{% include "salon/_booking_facts.html" %}
+{% if booking.status == "pending" and booking.payment == "open" %}
+  <p class="notice notice-warn">{% translate "Your booking is held for you. It is confirmed once you have paid." %}</p>
+  <form method="post">{% csrf_token %}<button type="submit" name="action" value="pay">{% translate "Pay now" %}</button></form>
+{% elif booking.status == "pending" %}
+  <p class="notice notice-warn">{% translate "Please confirm the booking with the link we sent you by email." %}</p>
+{% endif %}
+{% if booking.status == "confirmed" or booking.status == "pending" %}
+  <p><a class="button secondary" href="{% url 'salon:booking_ics' booking.token %}">{% translate "Add to calendar" %}</a></p>
+{% endif %}
+{% if may_change %}
+  <p><a class="button secondary" href="{% url 'salon:booking_move' booking.token %}">{% translate "Choose another time" %}</a></p>
+  <form method="post" class="confirm-cancel">{% csrf_token %}
+    <button type="submit" name="action" value="cancel" class="danger" data-confirm="{% translate 'Really cancel this booking?' %}">{% translate "Cancel booking" %}</button>
+  </form>
+  <p class="rule">{% blocktranslate with deadline=booking.cancel_deadline|date:"d.m.Y H:i" %}You can cancel or move this booking online until {{ deadline }}.{% endblocktranslate %}</p>
+{% elif booking.is_upcoming %}
+  <p class="rule">{% translate "This booking can no longer be changed online. Please call the salon." %}{% if tenant.phone %} <a href="tel:{{ tenant.phone|cut:' ' }}">{{ tenant.phone }}</a>{% endif %}</p>
+{% endif %}
+{% if may_review %}<p><a class="button" href="{% url 'salon:review' booking.token %}">{% translate "Rate your visit" %}</a></p>{% endif %}
+{% if booking.status == "cancelled" %}<p><a class="button" href="{% url 'salon:book' %}">{% translate "Book again" %}</a></p>{% endif %}
+{% endblock %}

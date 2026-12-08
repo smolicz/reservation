@@ -1,7 +1,6 @@
 """Text of the messages sent to members."""
-from django.conf import settings
 from django.template.loader import render_to_string
-from django.utils import translation
+from django.utils import timezone, translation
 
 from modules.notifications import Message
 from signups.links import signup_urls
@@ -17,9 +16,13 @@ def build_message(kind: str, signup) -> Message:
         "signup": signup,
         "session": signup.session,
         "urls": signup_urls(signup),
-        "club_name": settings.CLUB_NAME,
+        "club_name": signup.session.tenant.name,
     }
-    with translation.override(settings.LANGUAGE_CODE):
+    tenant = signup.session.tenant
+    with translation.override(tenant.language), timezone.override(tenant.zone):
         subject = render_to_string(f"signups/email/{kind}_subject.txt", context)
         body = render_to_string(f"signups/email/{kind}_body.txt", context)
-    return Message(kind=kind, subject=" ".join(subject.split()), body=body.strip() + "\n")
+    return Message(
+        kind=kind, subject=" ".join(subject.split()), body=body.strip() + "\n",
+        sender_name=tenant.name, reply_to=tenant.email,
+    )

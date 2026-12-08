@@ -72,7 +72,7 @@ def test_editing_only_the_description_sends_nothing(admin_client):
 def test_failed_emails_are_reported_to_the_organiser(admin_client):
     s = make_session(place="Hall A")
     make_signup(s)
-    with mock.patch("modules.notifications.send_mail", side_effect=OSError("down")):
+    with mock.patch("modules.notifications.EmailMessage.send", side_effect=OSError("down")):
         r = admin_client.post(change_url(s), session_post(s, place="Hall B"), follow=True, **EN)
     assert "1 email could not be sent" in r.content.decode()
 

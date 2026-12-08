@@ -1,0 +1,3 @@
+{% autoescape off %}
+{{ tenant.name }}{% if tenant.phone %} · {{ tenant.phone }}{% endif %}
+{{ urls.salon }}{% endautoescape %}

@@ -3,7 +3,7 @@ from django.urls import path
 from signups import views
 
 urlpatterns = [
-    path("", views.home, name="home"),
+    path("events/", views.home, name="home"),
     path("s/<str:public_id>/", views.session_detail, name="session_detail"),
     path("s/<str:public_id>/sent/", views.signup_sent, name="signup_sent"),
     path("c/<str:token>/", views.confirm, name="confirm"),

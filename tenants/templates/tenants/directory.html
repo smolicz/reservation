@@ -1,0 +1,22 @@
+{% extends "signups/base.html" %}
+{% load i18n salon_tags %}
+{% block robots %}index, follow{% endblock %}
+{% block title %}{{ platform_name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Find a salon and book online" %}</h1>
+<form method="get" class="search">
+  <div class="field"><label for="q">{% translate "Salon or service" %}</label><input type="text" id="q" name="q" value="{{ query }}" placeholder="{% translate 'e.g. haircut, manicure' %}"></div>
+  <div class="field"><label for="city">{% translate "Place or postal code" %}</label><input type="text" id="city" name="city" value="{{ city }}" list="cities"></div>
+  <datalist id="cities">{% for c in cities %}<option value="{{ c }}">{% endfor %}</datalist>
+  <button type="submit">{% translate "Search" %}</button>
+</form>
+<section class="favourites" hidden><h2>{% translate "Your favourites" %}</h2><ul class="session-list" data-favourites></ul></section>
+<ul class="session-list">
+{% for t in tenants %}
+  <li><a href="{{ t.base_url }}/">{{ t.name }}{% if t.reviews_count %} <span class="rating small">{{ t.avg|stars }} ({{ t.reviews_count }})</span>{% endif %}
+    <span>{% if t.category %}{{ t.category }} · {% endif %}{{ t.address_line }}</span></a></li>
+{% empty %}
+  <li class="muted">{% translate "No salons found." %}</li>
+{% endfor %}
+</ul>
+{% endblock %}

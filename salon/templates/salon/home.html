@@ -1,0 +1,159 @@
+{% extends "signups/base.html" %}
+{% load i18n salon_tags %}
+{% block robots %}index, follow{% endblock %}
+{% block title %}{{ tenant.name }}{% if tenant.city %} – {{ tenant.city }}{% endif %}{% endblock %}
+{% block meta %}<meta name="description" content="{{ tenant.tagline|default:tenant.description|truncatechars:160 }}">{% endblock %}
+{% block main_class %}wide{% endblock %}
+{% block content %}
+<section class="hero">
+  {% if tenant.cover %}<img class="cover" src="{{ tenant.cover.url }}" alt="">{% endif %}
+  <h1>{{ tenant.name }}</h1>
+  {% if tenant.category %}<p class="muted">{{ tenant.category }}</p>{% endif %}
+  {% if tenant.tagline %}<p class="tagline">{{ tenant.tagline }}</p>{% endif %}
+  <p class="meta">
+    {% if rating.count %}<a href="#reviews" class="rating"><span aria-hidden="true">{{ rating.avg|stars }}</span> {{ rating.avg }} ({% blocktranslate count n=rating.count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktranslate %})</a>{% endif %}
+    {% if tenant.address_line %}<span>{{ tenant.address_line }}</span>{% endif %}
+    <span class="{% if open_now %}open{% else %}closed{% endif %}">{% if open_now %}{% translate "Open now" %}{% else %}{% translate "Closed now" %}{% endif %}</span>
+  </p>
+  <div class="actions">
+    {% if tenant.booking_enabled %}<a class="button" href="{% url 'salon:book' %}">{% translate "Book an appointment" %}</a>{% endif %}
+    {% if tenant.phone %}<a class="button secondary" href="tel:{{ tenant.phone|cut:' ' }}">{% translate "Call" %}</a>{% endif %}
+    {% if tenant.map_url %}<a class="button secondary" href="{{ tenant.map_url }}" rel="noopener noreferrer" target="_blank">{% translate "Directions" %}</a>{% endif %}
+    <button type="button" class="secondary fav" data-fav="{{ tenant.slug }}" data-name="{{ tenant.name }}" hidden>{% translate "Save as favourite" %}</button>
+  </div>
+</section>
+
+<nav class="tabs" aria-label="{% translate 'Sections' %}">
+  <a href="#services">{% translate "Services" %}</a>
+  {% if team %}<a href="#team">{% translate "Team" %}</a>{% endif %}
+  {% if gallery %}<a href="#gallery">{% translate "Pictures" %}</a>{% endif %}
+  <a href="#reviews">{% translate "Reviews" %}</a>
+  <a href="#about">{% translate "About" %}</a>
+  {% if tenant.vouchers_enabled %}<a href="{% url 'salon:vouchers' %}">{% translate "Gift vouchers" %}</a>{% endif %}
+</nav>
+
+{% if closures %}
+<div class="notice notice-warn">
+  {% for c in closures %}<p>{% blocktranslate with start=c.start_date|date:"d.m.Y" end=c.end_date|date:"d.m.Y" %}Closed from {{ start }} to {{ end }}{% endblocktranslate %}{% if c.reason %}: {{ c.reason }}{% endif %}</p>{% endfor %}
+</div>
+{% endif %}
+
+<section id="services">
+  <h2>{% translate "Services" %}</h2>
+  <form method="get" action="{% url 'salon:book' %}" class="service-picker">
+  {% for category, services in grouped %}
+    <details class="category" {% if forloop.first %}open{% endif %}>
+      <summary><h3>{% if category %}{{ category.name }}{% else %}{% translate "More services" %}{% endif %}</h3> <span class="muted">{{ services|length }}</span></summary>
+      {% if category.description %}<p class="hint">{{ category.description }}</p>{% endif %}
+      <ul class="services">
+      {% for s in services %}
+        <li>
+          <div class="service-main">
+            <strong>{{ s.name }}</strong>
+            <span class="muted">{{ s.duration_minutes|duration }}</span>
+            {% if s.description %}<p class="hint">{{ s.description|linebreaksbr }}</p>{% endif %}
+          </div>
+          <div class="service-side">
+            {% if tenant.show_prices %}<span class="price">{% price s.price tenant s.price_is_from %}</span>{% endif %}
+            {% if s.online_bookable and tenant.booking_enabled %}
+              <label class="pick"><input type="checkbox" name="s" value="{{ s.pk }}"> <span>{% translate "Choose" %}</span></label>
+            {% else %}
+              <span class="hint">{% translate "by phone" %}</span>
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+      </ul>
+    </details>
+  {% empty %}
+    <p class="muted">{% translate "No services listed yet." %}</p>
+  {% endfor %}
+  {% if grouped and tenant.booking_enabled %}<div class="sticky-cta"><button type="submit">{% translate "Continue to booking" %}</button></div>{% endif %}
+  </form>
+</section>
+
+{% if team %}
+<section id="team">
+  <h2>{% translate "Team" %}</h2>
+  <ul class="team">
+  {% for m in team %}
+    <li>
+      {% if m.photo %}<img src="{{ m.photo.url }}" alt="" class="avatar">{% else %}<span class="avatar initials" aria-hidden="true">{{ m.name|slice:":1" }}</span>{% endif %}
+      <strong>{{ m.name }}</strong>
+      {% if m.title %}<span class="muted">{{ m.title }}</span>{% endif %}
+      {% if m.reviews_count %}<span class="rating small">{{ m.avg|stars }} ({{ m.reviews_count }})</span>{% endif %}
+      {% if m.bio %}<p class="hint">{{ m.bio|truncatechars:200 }}</p>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if gallery %}
+<section id="gallery">
+  <h2>{% translate "Pictures" %}</h2>
+  <div class="gallery">
+  {% for g in gallery %}<figure><a href="{{ g.image.url }}"><img src="{{ g.image.url }}" alt="{{ g.caption }}" loading="lazy"></a>{% if g.caption %}<figcaption>{{ g.caption }}</figcaption>{% endif %}</figure>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section id="reviews">
+  <h2>{% translate "Reviews" %}</h2>
+  {% if rating.count %}
+    <p class="big-rating"><span aria-hidden="true">{{ rating.avg|stars }}</span> <strong>{{ rating.avg }}</strong> / 5 · {% blocktranslate count n=rating.count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktranslate %}</p>
+    {% include "salon/_reviews.html" with reviews=reviews %}
+    {% if rating.count > reviews|length %}<p><a href="{% url 'salon:reviews' %}">{% translate "All reviews" %}</a></p>{% endif %}
+  {% else %}
+    <p class="muted">{% translate "No reviews yet. Only customers who visited the salon can write one." %}</p>
+  {% endif %}
+</section>
+
+<section id="about">
+  <h2>{% translate "About" %}</h2>
+  {% if tenant.description %}<div class="description">{{ tenant.description|linebreaks }}</div>{% endif %}
+  <div class="about-grid">
+    <div>
+      <h3>{% translate "Opening hours" %}</h3>
+      <table class="hours">
+      {% for number, label, hours in opening %}
+        <tr{% if number == today_weekday %} class="today"{% endif %}><th scope="row">{{ label }}</th><td>{% for h in hours %}{{ h.opens|time:"H:i" }}–{{ h.closes|time:"H:i" }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "closed" %}{% endfor %}</td></tr>
+      {% endfor %}
+      </table>
+    </div>
+    <div>
+      {% if tenant.address_line or tenant.phone or tenant.email or tenant.website or tenant.languages or tenant.payment_info or payment_online %}
+      <h3>{% translate "Contact" %}</h3>
+      <dl class="facts">
+        {% if tenant.address_line %}<div><dt>{% translate "Address" %}</dt><dd>{{ tenant.address_line }}{% if tenant.map_url %}<br><a href="{{ tenant.map_url }}" rel="noopener noreferrer" target="_blank">{% translate "Show on map" %}</a>{% endif %}</dd></div>{% endif %}
+        {% if tenant.phone %}<div><dt>{% translate "Phone" %}</dt><dd><a href="tel:{{ tenant.phone|cut:' ' }}">{{ tenant.phone }}</a></dd></div>{% endif %}
+        {% if tenant.email %}<div><dt>{% translate "Email" %}</dt><dd><a href="mailto:{{ tenant.email }}">{{ tenant.email }}</a></dd></div>{% endif %}
+        {% if tenant.website %}<div><dt>{% translate "Website" %}</dt><dd><a href="{{ tenant.website }}" rel="noopener noreferrer" target="_blank">{{ tenant.website }}</a></dd></div>{% endif %}
+        {% if tenant.languages %}<div><dt>{% translate "Languages" %}</dt><dd>{{ tenant.languages }}</dd></div>{% endif %}
+        {% if tenant.payment_info or payment_online %}<div><dt>{% translate "Payment" %}</dt><dd>{{ tenant.payment_info }}{% if payment_online %}{% if tenant.payment_info %}, {% endif %}{% translate "online" %}{% endif %}</dd></div>{% endif %}
+      </dl>
+      {% endif %}
+      <p class="social">
+        {% if tenant.instagram %}<a href="{{ tenant.instagram }}" rel="noopener noreferrer" target="_blank">Instagram</a>{% endif %}
+        {% if tenant.facebook %}<a href="{{ tenant.facebook }}" rel="noopener noreferrer" target="_blank">Facebook</a>{% endif %}
+        {% if tenant.tiktok %}<a href="{{ tenant.tiktok }}" rel="noopener noreferrer" target="_blank">TikTok</a>{% endif %}
+      </p>
+    </div>
+  </div>
+  {% if tenant.amenity_list %}
+    <h3>{% translate "Amenities" %}</h3>
+    <ul class="chips">{% for a in tenant.amenity_list %}<li>{{ a }}</li>{% endfor %}</ul>
+  {% endif %}
+  <h3>{% translate "Cancellation policy" %}</h3>
+  <p>{% blocktranslate count hours=tenant.cancel_hours %}Bookings can be cancelled or moved free of charge online up to {{ hours }} hour before the appointment.{% plural %}Bookings can be cancelled or moved free of charge online up to {{ hours }} hours before the appointment.{% endblocktranslate %}</p>
+  {% if tenant.cancellation_policy %}<div class="description">{{ tenant.cancellation_policy|linebreaks }}</div>{% endif %}
+</section>
+
+{% if tenant.vouchers_enabled %}
+<section class="voucher-cta">
+  <h2>{% translate "Gift vouchers" %}</h2>
+  <p>{% translate "Give someone a treat: a voucher for any service, valid for two years." %}</p>
+  <a class="button secondary" href="{% url 'salon:vouchers' %}">{% translate "Buy a gift voucher" %}</a>
+</section>
+{% endif %}
+{% endblock %}

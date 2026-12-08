@@ -1,0 +1,485 @@
+"""Services, team, opening hours, bookings, reviews and gift vouchers of a salon."""
+import secrets
+from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+
+from tenants.images import SafeImageField, upload_to
+from tenants.models import Tenant, color_validator
+
+WEEKDAYS = [
+    (0, _("Monday")), (1, _("Tuesday")), (2, _("Wednesday")), (3, _("Thursday")),
+    (4, _("Friday")), (5, _("Saturday")), (6, _("Sunday")),
+]
+MONEY = {"max_digits": 9, "decimal_places": 2, "validators": [MinValueValidator(Decimal("0"))]}
+
+
+def new_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def new_voucher_code() -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I to misread
+    raw = "".join(secrets.choice(alphabet) for _ in range(16))
+    return "-".join(raw[i : i + 4] for i in range(0, 16, 4))
+
+
+def _same_tenant(owner, field: str, other) -> None:
+    if other is not None and owner.tenant_id and other.tenant_id != owner.tenant_id:
+        raise ValidationError({field: _("Choose an entry of this salon.")})
+
+
+class TenantOwned(models.Model):
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, editable=False)
+    tenant_path = "tenant"
+
+    class Meta:
+        abstract = True
+
+
+class ServiceCategory(TenantOwned):
+    name = models.CharField(_("name"), max_length=120)
+    description = models.CharField(_("description"), max_length=300, blank=True)
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+
+    class Meta:
+        verbose_name = _("service category")
+        verbose_name_plural = _("service categories")
+        ordering = ["position", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Service(TenantOwned):
+    category = models.ForeignKey(
+        ServiceCategory, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="services", verbose_name=_("category"),
+    )
+    name = models.CharField(_("name"), max_length=160)
+    description = models.TextField(_("description"), blank=True)
+    duration_minutes = models.PositiveSmallIntegerField(
+        _("duration (minutes)"), default=30, validators=[MinValueValidator(5), MaxValueValidator(720)],
+    )
+    buffer_minutes = models.PositiveSmallIntegerField(
+        _("break afterwards (minutes)"), default=0, validators=[MaxValueValidator(240)],
+        help_text=_("Time to clean up; customers do not see it."),
+    )
+    price = models.DecimalField(_("price"), **MONEY)
+    price_is_from = models.BooleanField(
+        _("price is a starting price"), default=False, help_text=_("Shown as “from CHF …”."),
+    )
+    online_bookable = models.BooleanField(_("bookable online"), default=True)
+    is_active = models.BooleanField(_("offered"), default=True)
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+
+    class Meta:
+        verbose_name = _("service")
+        verbose_name_plural = _("services")
+        ordering = ["category__position", "position", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def clean(self):
+        _same_tenant(self, "category", self.category)
+
+
+class Employee(TenantOwned):
+    name = models.CharField(_("name"), max_length=120)
+    title = models.CharField(_("job title"), max_length=120, blank=True)
+    bio = models.TextField(_("about"), blank=True)
+    photo = SafeImageField(_("photo"), upload_to=upload_to, blank=True)
+    services = models.ManyToManyField(Service, blank=True, related_name="employees", verbose_name=_("services"))
+    email = models.EmailField(_("email"), blank=True, help_text=_("Receives a copy of their bookings."))
+    is_active = models.BooleanField(_("works here"), default=True)
+    bookable_online = models.BooleanField(_("bookable online"), default=True)
+    color = models.CharField(_("calendar colour"), max_length=7, default="#1f6f5c", validators=[color_validator])
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+
+    class Meta:
+        verbose_name = _("team member")
+        verbose_name_plural = _("team")
+        ordering = ["position", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class WorkingHours(models.Model):
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="working_hours")
+    weekday = models.PositiveSmallIntegerField(_("weekday"), choices=WEEKDAYS)
+    start = models.TimeField(_("from"))
+    end = models.TimeField(_("until"))
+    tenant_path = "employee__tenant"
+
+    class Meta:
+        verbose_name = _("working hours")
+        verbose_name_plural = _("working hours")
+        ordering = ["weekday", "start"]
+
+    def __str__(self) -> str:
+        return f"{self.get_weekday_display()} {self.start:%H:%M}–{self.end:%H:%M}"
+
+    def clean(self):
+        if self.start and self.end and self.start >= self.end:
+            raise ValidationError(_("The end must be after the start."))
+
+
+class Absence(models.Model):
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="absences")
+    starts_at = models.DateTimeField(_("from"))
+    ends_at = models.DateTimeField(_("until"))
+    reason = models.CharField(_("reason"), max_length=200, blank=True)
+    tenant_path = "employee__tenant"
+
+    class Meta:
+        verbose_name = _("absence")
+        verbose_name_plural = _("absences")
+        ordering = ["-starts_at"]
+
+    def __str__(self) -> str:
+        return self.reason or str(_("absence"))
+
+    def clean(self):
+        if self.starts_at and self.ends_at and self.starts_at >= self.ends_at:
+            raise ValidationError(_("The end must be after the start."))
+
+
+class OpeningHours(TenantOwned):
+    weekday = models.PositiveSmallIntegerField(_("weekday"), choices=WEEKDAYS)
+    opens = models.TimeField(_("opens"))
+    closes = models.TimeField(_("closes"))
+
+    class Meta:
+        verbose_name = _("opening hours")
+        verbose_name_plural = _("opening hours")
+        ordering = ["weekday", "opens"]
+
+    def __str__(self) -> str:
+        return f"{self.get_weekday_display()} {self.opens:%H:%M}–{self.closes:%H:%M}"
+
+    def clean(self):
+        if self.opens and self.closes and self.opens >= self.closes:
+            raise ValidationError(_("Closing time must be after opening time."))
+
+
+class Closure(TenantOwned):
+    start_date = models.DateField(_("from"))
+    end_date = models.DateField(_("until (inclusive)"))
+    reason = models.CharField(_("reason"), max_length=200, blank=True, help_text=_("Shown to customers."))
+
+    class Meta:
+        verbose_name = _("closed day")
+        verbose_name_plural = _("holidays and closed days")
+        ordering = ["start_date"]
+
+    def __str__(self) -> str:
+        return f"{self.start_date:%d.%m.%Y}–{self.end_date:%d.%m.%Y}"
+
+    def clean(self):
+        if self.start_date and self.end_date and self.start_date > self.end_date:
+            raise ValidationError(_("The end must not be before the start."))
+
+
+class Customer(TenantOwned):
+    name = models.CharField(_("name"), max_length=200)
+    email = models.EmailField(_("email"), blank=True)
+    phone = models.CharField(_("phone"), max_length=40, blank=True)
+    notes = models.TextField(_("notes (only the team sees these)"), blank=True)
+    marketing_ok = models.BooleanField(_("agrees to news by email"), default=False)
+    created_at = models.DateTimeField(_("customer since"), auto_now_add=True)
+    login_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = _("customer")
+        verbose_name_plural = _("customers")
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "email"], condition=~Q(email=""), name="one_customer_per_email"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} <{self.email}>" if self.email else self.name
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        email = (self.email or "").strip().lower()
+        if email and self.tenant_id:
+            others = Customer.objects.filter(tenant_id=self.tenant_id, email=email).exclude(pk=self.pk)
+            if others.exists():
+                raise ValidationError({"email": _("A customer with this email exists already.")})
+
+    @property
+    def public_name(self) -> str:
+        """First name and initial, as shown next to a review."""
+        parts = self.name.split()
+        if not parts:
+            return ""
+        return parts[0] + (f" {parts[-1][0]}." if len(parts) > 1 else "")
+
+
+class PromoCode(TenantOwned):
+    code = models.CharField(_("code"), max_length=40)
+    description = models.CharField(_("description"), max_length=200, blank=True)
+    percent_off = models.PositiveSmallIntegerField(
+        _("discount in percent"), null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(100)],
+    )
+    amount_off = models.DecimalField(_("discount as amount"), null=True, blank=True, **MONEY)
+    valid_from = models.DateField(_("valid from"), null=True, blank=True)
+    valid_until = models.DateField(_("valid until"), null=True, blank=True)
+    max_uses = models.PositiveIntegerField(_("may be used how often"), null=True, blank=True)
+    is_active = models.BooleanField(_("active"), default=True)
+
+    class Meta:
+        verbose_name = _("promo code")
+        verbose_name_plural = _("promo codes")
+        ordering = ["code"]
+        constraints = [models.UniqueConstraint(fields=["tenant", "code"], name="one_promo_code_per_tenant")]
+
+    def __str__(self) -> str:
+        return self.code
+
+    def save(self, *args, **kwargs):
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        if (self.percent_off is None) == (self.amount_off is None):
+            raise ValidationError(_("Give either a percentage or an amount."))
+        code = (self.code or "").strip().upper()
+        if self.tenant_id and PromoCode.objects.filter(tenant_id=self.tenant_id, code=code).exclude(pk=self.pk).exists():
+            raise ValidationError({"code": _("This code exists already.")})
+
+    def uses(self) -> int:
+        return self.bookings.exclude(status=Booking.Status.CANCELLED).count()
+
+    def usable(self, day) -> bool:
+        if not self.is_active:
+            return False
+        if self.valid_from and day < self.valid_from:
+            return False
+        if self.valid_until and day > self.valid_until:
+            return False
+        return self.max_uses is None or self.uses() < self.max_uses
+
+    def discount(self, total: Decimal) -> Decimal:
+        if self.percent_off is not None:
+            value = (total * Decimal(self.percent_off) / 100).quantize(Decimal("0.05"))
+        else:
+            value = self.amount_off or Decimal("0")
+        return min(value, total)
+
+
+class Booking(TenantOwned):
+    class Status(models.TextChoices):
+        PENDING = "pending", _("not yet confirmed")
+        CONFIRMED = "confirmed", _("confirmed")
+        COMPLETED = "completed", _("visited")
+        NO_SHOW = "no_show", _("did not turn up")
+        CANCELLED = "cancelled", _("cancelled")
+
+    class Source(models.TextChoices):
+        ONLINE = "online", _("online")
+        STAFF = "staff", _("entered by the team")
+
+    class Payment(models.TextChoices):
+        AT_SALON = "at_salon", _("pay at the salon")
+        OPEN = "open", _("waiting for online payment")
+        PAID = "paid", _("paid online")
+        REFUNDED = "refunded", _("refunded")
+
+    token = models.CharField(max_length=64, unique=True, default=new_token, editable=False)
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="bookings", verbose_name=_("customer"))
+    employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="bookings", verbose_name=_("team member"))
+    starts_at = models.DateTimeField(_("start"))
+    ends_at = models.DateTimeField(_("end"))
+    blocked_until = models.DateTimeField(editable=False)
+    status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.PENDING)
+    source = models.CharField(_("booked"), max_length=10, choices=Source.choices, default=Source.ONLINE)
+    note = models.TextField(_("message from the customer"), blank=True)
+    staff_note = models.TextField(_("internal note"), blank=True)
+    total = models.DecimalField(_("price"), default=Decimal("0"), **MONEY)
+    discount = models.DecimalField(_("discount"), default=Decimal("0"), **MONEY)
+    voucher_amount = models.DecimalField(_("paid with gift voucher"), default=Decimal("0"), **MONEY)
+    payment = models.CharField(_("payment"), max_length=10, choices=Payment.choices, default=Payment.AT_SALON)
+    promo = models.ForeignKey(
+        PromoCode, on_delete=models.SET_NULL, null=True, blank=True, related_name="bookings", verbose_name=_("promo code"),
+    )
+    hold_until = models.DateTimeField(null=True, blank=True, editable=False)
+    created_at = models.DateTimeField(_("booked at"), auto_now_add=True)
+    confirmed_at = models.DateTimeField(_("confirmed at"), null=True, blank=True, editable=False)
+    cancelled_at = models.DateTimeField(_("cancelled at"), null=True, blank=True, editable=False)
+    cancelled_by_salon = models.BooleanField(default=False, editable=False)
+    reminder_sent_at = models.DateTimeField(null=True, blank=True, editable=False)
+    review_requested_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = _("booking")
+        verbose_name_plural = _("bookings")
+        ordering = ["-starts_at"]
+        indexes = [models.Index(fields=["employee", "starts_at"]), models.Index(fields=["tenant", "starts_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.customer.name}, {timezone.localtime(self.starts_at):%d.%m.%Y %H:%M}"
+
+    @property
+    def amount_due(self) -> Decimal:
+        return max(self.total - self.discount - self.voucher_amount, Decimal("0"))
+
+    @property
+    def cancel_deadline(self):
+        from datetime import timedelta
+
+        return self.starts_at - timedelta(hours=self.tenant.cancel_hours)
+
+    def is_upcoming(self, now=None) -> bool:
+        return self.status in (self.Status.PENDING, self.Status.CONFIRMED) and self.starts_at > (now or timezone.now())
+
+    def customer_may_change(self, now=None) -> bool:
+        return self.is_upcoming(now) and (now or timezone.now()) < self.cancel_deadline
+
+    def service_names(self) -> str:
+        return ", ".join(item.name for item in self.items.all())
+
+    @classmethod
+    def blocking(cls, now=None):
+        """Bookings that occupy their time: everything except cancelled and expired holds."""
+        now = now or timezone.now()
+        return Q(status__in=[cls.Status.CONFIRMED, cls.Status.COMPLETED, cls.Status.NO_SHOW]) | Q(
+            status=cls.Status.PENDING, hold_until__gt=now
+        )
+
+
+class BookingItem(models.Model):
+    booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="items")
+    service = models.ForeignKey(Service, on_delete=models.SET_NULL, null=True, related_name="+")
+    name = models.CharField(_("service"), max_length=160)
+    duration_minutes = models.PositiveSmallIntegerField(_("duration (minutes)"))
+    price = models.DecimalField(_("price"), **MONEY)
+    price_is_from = models.BooleanField(default=False)
+    position = models.PositiveSmallIntegerField(default=0)
+    tenant_path = "booking__tenant"
+
+    class Meta:
+        verbose_name = _("service")
+        verbose_name_plural = _("services")
+        ordering = ["position"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Review(TenantOwned):
+    booking = models.OneToOneField(Booking, on_delete=models.CASCADE, related_name="review", editable=False)
+    employee = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, editable=False, related_name="reviews")
+    author = models.CharField(_("shown as"), max_length=120, editable=False)
+    rating = models.PositiveSmallIntegerField(
+        _("stars"), validators=[MinValueValidator(1), MaxValueValidator(5)], editable=False,
+    )
+    comment = models.TextField(_("comment"), blank=True, max_length=2000, editable=False)
+    created_at = models.DateTimeField(_("written at"), auto_now_add=True)
+    is_published = models.BooleanField(_("shown on the page"), default=True)
+    reply = models.TextField(_("our reply"), blank=True, max_length=2000)
+    replied_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        verbose_name = _("review")
+        verbose_name_plural = _("reviews")
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.rating}★ {self.author}"
+
+
+class GalleryImage(TenantOwned):
+    image = SafeImageField(_("picture"), upload_to=upload_to)
+    caption = models.CharField(_("caption"), max_length=200, blank=True)
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+
+    class Meta:
+        verbose_name = _("picture")
+        verbose_name_plural = _("pictures")
+        ordering = ["position", "pk"]
+
+    def __str__(self) -> str:
+        return self.caption or self.image.name
+
+
+class Voucher(TenantOwned):
+    class Status(models.TextChoices):
+        PENDING = "pending", _("not yet paid")
+        ACTIVE = "active", _("valid")
+        VOID = "void", _("cancelled")
+
+    code = models.CharField(_("code"), max_length=24, unique=True, default=new_voucher_code, editable=False)
+    token = models.CharField(max_length=64, unique=True, default=new_token, editable=False)
+    amount = models.DecimalField(_("value"), max_digits=9, decimal_places=2, validators=[MinValueValidator(Decimal("1"))])
+    balance = models.DecimalField(_("remaining value"), default=Decimal("0"), editable=False, **MONEY)
+    status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.PENDING)
+    buyer_name = models.CharField(_("bought by"), max_length=200, blank=True)
+    buyer_email = models.EmailField(_("email of the buyer"), blank=True)
+    recipient_name = models.CharField(_("for"), max_length=200, blank=True)
+    message = models.TextField(_("personal message"), blank=True, max_length=500)
+    valid_until = models.DateField(_("valid until"))
+    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
+    paid_at = models.DateTimeField(_("paid at"), null=True, blank=True, editable=False)
+    sold_online = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        verbose_name = _("gift voucher")
+        verbose_name_plural = _("gift vouchers")
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return self.code
+
+    def usable(self, day) -> bool:
+        return self.status == self.Status.ACTIVE and self.balance > 0 and day <= self.valid_until
+
+
+class VoucherUse(models.Model):
+    voucher = models.ForeignKey(Voucher, on_delete=models.CASCADE, related_name="uses")
+    booking = models.ForeignKey(Booking, on_delete=models.SET_NULL, null=True, blank=True, related_name="voucher_uses")
+    amount = models.DecimalField(_("amount"), max_digits=9, decimal_places=2)
+    note = models.CharField(_("note"), max_length=200, blank=True)
+    created_at = models.DateTimeField(_("at"), auto_now_add=True)
+    tenant_path = "voucher__tenant"
+
+    class Meta:
+        verbose_name = _("use of a gift voucher")
+        verbose_name_plural = _("uses of gift vouchers")
+        ordering = ["created_at"]
+
+
+class Payment(TenantOwned):
+    """One online payment attempt for a booking or a gift voucher."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", _("open")
+        PAID = "paid", _("paid")
+        FAILED = "failed", _("failed")
+
+    booking = models.ForeignKey(Booking, on_delete=models.CASCADE, null=True, blank=True, related_name="payments")
+    voucher = models.ForeignKey(Voucher, on_delete=models.CASCADE, null=True, blank=True, related_name="payments")
+    amount = models.DecimalField(_("amount"), **MONEY)
+    currency = models.CharField(max_length=3)
+    status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.OPEN)
+    provider_ref = models.CharField(max_length=200, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("online payment")
+        verbose_name_plural = _("online payments")
+        ordering = ["-created_at"]

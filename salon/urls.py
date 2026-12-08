@@ -1,0 +1,24 @@
+from django.urls import path
+
+from salon import views
+
+app_name = "salon"
+
+urlpatterns = [
+    path("", views.home, name="home"),
+    path("reviews/", views.reviews, name="reviews"),
+    path("book/", views.book, name="book"),
+    path("book/check-email/", views.booked_check_email, name="booked_check_email"),
+    path("b/<str:token>/", views.booking_detail, name="booking"),
+    path("b/<str:token>/confirm/", views.confirm, name="confirm"),
+    path("b/<str:token>/move/", views.booking_move, name="booking_move"),
+    path("b/<str:token>/calendar.ics", views.booking_ics, name="booking_ics"),
+    path("b/<str:token>/review/", views.review, name="review"),
+    path("me/", views.me, name="me"),
+    path("me/login/", views.login, name="login"),
+    path("me/login/<str:token>/", views.login_link, name="login_link"),
+    path("me/logout/", views.logout, name="logout"),
+    path("vouchers/", views.voucher_buy, name="vouchers"),
+    path("vouchers/check/", views.voucher_check, name="voucher_check"),
+    path("vouchers/<str:token>/", views.voucher_detail, name="voucher"),
+]

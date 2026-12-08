@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "reservation"
 version = "0.1.0"
-description = "Simple self-hosted sign-up system for clubs"
+description = "Online booking for salons and clubs: one salon per installation or many (multi-tenant)"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [
@@ -14,16 +14,19 @@ dependencies = [
     "whitenoise",
     "dj-database-url",
     "psycopg[binary]",
+    "pillow",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-django"]
 
 [tool.setuptools.packages.find]
-include = ["config*", "signups*", "modules*"]
+include = ["config*", "signups*", "modules*", "tenants*", "salon*"]
 
 [tool.setuptools.package-data]
 signups = ["templates/**/*", "static/**/*"]
+salon = ["templates/**/*", "static/**/*"]
+tenants = ["templates/**/*"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"

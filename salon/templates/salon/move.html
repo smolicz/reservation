@@ -1,0 +1,18 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1>{% translate "Choose another time" %}</h1>
+{% include "salon/_booking_facts.html" %}
+{% if error %}<p class="notice notice-bad" role="alert">{{ error }}</p>{% endif %}
+<div class="week scroll">
+{% for d in days %}<a class="day{% if d == day %} selected{% endif %}" href="?d={{ d|date:'Y-m-d' }}"><span>{{ d|date:"D" }}</span><strong>{{ d|date:"j" }}</strong><span>{{ d|date:"M" }}</span></a>{% endfor %}
+</div>
+<h3>{{ day|date:"l, d. F Y" }}</h3>
+<p class="hint">{% blocktranslate with name=booking.employee.name %}Free times with {{ name }}.{% endblocktranslate %}</p>
+<form method="post" class="slots">{% csrf_token %}
+  <input type="hidden" name="keep_employee" value="1">
+  {% for slot in slots %}<button type="submit" name="t" value="{{ slot.start|date:'Y-m-d' }}T{{ slot.start|time:'H:i' }}" class="slot">{{ slot.start|time:"H:i" }}</button>
+  {% empty %}<p class="muted">{% translate "No free times on this day." %}</p>{% endfor %}
+</form>
+<p><a href="{% url 'salon:booking' booking.token %}">{% translate "Keep the current time" %}</a></p>
+{% endblock %}

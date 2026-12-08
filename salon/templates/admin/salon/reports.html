@@ -1,0 +1,21 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> › <a href="{% url 'admin:salon_booking_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}</div>{% endblock %}
+{% block content %}
+<p><a href="?year={{ year|add:'-1' }}">‹ {{ year|add:"-1" }}</a> · <strong>{{ year }}</strong> · <a href="?year={{ year|add:'1' }}">{{ year|add:"1" }} ›</a></p>
+<div class="module">
+<table>
+  <thead><tr><th>{% translate "Month" %}</th><th>{% translate "Bookings" %}</th><th>{% translate "Visited" %}</th><th>{% translate "Did not turn up" %}</th><th>{% translate "Cancelled" %}</th><th>{% translate "Revenue" %} ({{ report.currency }})</th></tr></thead>
+  <tbody>
+  {% for m in report.months %}<tr><td>{{ m.month }}</td><td>{{ m.bookings }}</td><td>{{ m.visited }}</td><td>{{ m.no_show }}</td><td>{{ m.cancelled }}</td><td>{{ m.revenue|floatformat:2 }}</td></tr>{% endfor %}
+  <tr><th>{% translate "Total" %}</th><th>{{ report.totals.bookings }}</th><th>{{ report.totals.visited }}</th><th>{{ report.totals.no_show }}</th><th>{{ report.totals.cancelled }}</th><th>{{ report.totals.revenue|floatformat:2 }}</th></tr>
+  </tbody>
+</table>
+</div>
+<p>{% translate "New customers" %}: {{ report.new_customers }}</p>
+<div class="module"><h2>{% translate "Team" %}</h2>
+<table><thead><tr><th>{% translate "Name" %}</th><th>{% translate "Bookings" %}</th><th>{% translate "Revenue" %}</th></tr></thead>
+<tbody>{% for name, row in report.employees %}<tr><td>{{ name }}</td><td>{{ row.bookings }}</td><td>{{ row.revenue|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="module"><h2>{% translate "Most booked services" %}</h2>
+<table><tbody>{% for name, n in report.services %}<tr><td>{{ name }}</td><td>{{ n }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

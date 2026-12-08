@@ -1,0 +1,9 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}
+
+{% translate "Please confirm your booking by opening this link:" %}
+{{ urls.confirm }}
+
+{% include "salon/email/_booking.txt" %}
+
+{% blocktranslate count minutes=tenant.hold_minutes %}We keep the time for you for {{ minutes }} minute.{% plural %}We keep the time for you for {{ minutes }} minutes.{% endblocktranslate %} {% translate "If you did not book, ignore this email." %}
+{% include "salon/email/_footer.txt" %}{% endautoescape %}

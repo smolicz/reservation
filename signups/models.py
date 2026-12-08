@@ -7,6 +7,8 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from tenants.models import Tenant
+
 
 def new_public_id() -> str:
     return secrets.token_urlsafe(6)
@@ -19,6 +21,8 @@ def new_token() -> str:
 class Session(models.Model):
     """One event people sign up for."""
 
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="sessions", editable=False)
+    tenant_path = "tenant"
     public_id = models.CharField(max_length=16, unique=True, default=new_public_id, editable=False)
     title = models.CharField(_("title"), max_length=200)
     description = models.TextField(_("description"), blank=True)
@@ -85,6 +89,7 @@ class Session(models.Model):
 class Signup(models.Model):
     """One party's sign-up for one session."""
 
+    tenant_path = "session__tenant"
     class Status(models.TextChoices):
         PENDING = "pending", _("waiting for confirmation")
         CONFIRMED = "confirmed", _("confirmed")

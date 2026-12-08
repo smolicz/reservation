@@ -1,0 +1,16 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+{% if outcome == "confirmed" or outcome == "already" %}
+  <h1>{% translate "Your booking is confirmed" %}</h1>
+  {% include "salon/_booking_facts.html" %}
+  <p><a class="button" href="{% url 'salon:booking' booking.token %}">{% translate "Show my booking" %}</a></p>
+{% elif outcome == "cancelled" %}
+  <h1>{% translate "This booking was cancelled" %}</h1>
+  <p><a href="{% url 'salon:book' %}">{% translate "Book again" %}</a></p>
+{% else %}
+  <h1>{% translate "Too late to confirm" %}</h1>
+  <p>{% translate "Sorry, this time is no longer available. Please choose another one." %}</p>
+  <p><a class="button" href="{% url 'salon:book' %}">{% translate "Book again" %}</a></p>
+{% endif %}
+{% endblock %}

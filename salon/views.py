@@ -1,0 +1,511 @@
+"""Public pages of a salon: profile, booking, the customer's own bookings, reviews, gift vouchers."""
+from datetime import date, datetime, timedelta
+
+from django.core.paginator import Paginator
+from django.db.models import Avg, Count, Prefetch, Q
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.http import urlencode
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
+
+from modules.loader import get_payments
+from modules.notifications import NotificationError
+from modules.payments import PaymentProviderError
+from salon import availability, booking as rules, customer_auth, ics, vouchers
+from salon.forms import DetailsForm, LoginForm, ReviewForm, VoucherCheckForm, VoucherForm
+from salon.models import (
+    WEEKDAYS, Booking, Closure, Employee, GalleryImage, OpeningHours, Review, Service, ServiceCategory, Voucher,
+)
+from signups import ratelimit
+
+DAYS_SHOWN = 14
+ERRORS = {
+    rules.SLOT_TAKEN: gettext_lazy("Sorry, this time has just been taken. Please choose another one."),
+    rules.TOO_LATE: gettext_lazy("This booking can no longer be changed online. Please call the salon."),
+    rules.CLOSED: gettext_lazy("Online booking is closed at the moment."),
+    rules.BAD_PROMO: gettext_lazy("This promo code is not valid."),
+    rules.BAD_VOUCHER: gettext_lazy("This gift voucher code is not valid or has no value left."),
+    rules.NOT_ALLOWED: gettext_lazy("This is not possible."),
+    rules.TOO_MANY: gettext_lazy("You have unconfirmed bookings. Please confirm them with the link in your email first."),
+}
+
+
+def tenant_required(view):
+    def wrapper(request, *args, **kwargs):
+        if request.tenant is None:
+            raise Http404
+        return view(request, *args, **kwargs)
+
+    wrapper.__name__ = view.__name__
+    wrapper.__doc__ = view.__doc__
+    return wrapper
+
+
+def _too_many(request, scope: str, limit: int, window: int = 3600) -> bool:
+    return not ratelimit.allow(request, limit=limit, window=window, scope=scope)
+
+
+def rating_summary(tenant, employee=None):
+    qs = Review.objects.filter(tenant=tenant, is_published=True)
+    if employee is not None:
+        qs = qs.filter(employee=employee)
+    data = qs.aggregate(avg=Avg("rating"), count=Count("pk"))
+    data["avg"] = round(data["avg"], 1) if data["avg"] else None
+    return data
+
+
+def opening_table(tenant):
+    hours = OpeningHours.objects.filter(tenant=tenant)
+    table = []
+    for number, label in WEEKDAYS:
+        table.append((number, label, [h for h in hours if h.weekday == number]))
+    return table
+
+
+def open_now(tenant, now=None) -> bool:
+    now = timezone.localtime(now or timezone.now(), tenant.zone)
+    return any(start <= now < end for start, end in availability.opening_windows(tenant, now.date()))
+
+
+@require_safe
+@tenant_required
+def home(request):
+    tenant = request.tenant
+    services = Service.objects.filter(tenant=tenant, is_active=True)
+    categories = ServiceCategory.objects.filter(tenant=tenant).prefetch_related(
+        Prefetch("services", queryset=services.order_by("position", "name"))
+    )
+    grouped = [(c, list(c.services.all())) for c in categories]
+    grouped = [(c, s) for c, s in grouped if s]
+    uncategorised = list(services.filter(category__isnull=True).order_by("position", "name"))
+    if uncategorised:
+        grouped.append((None, uncategorised))
+    today = timezone.localdate()
+    team = Employee.objects.filter(tenant=tenant, is_active=True).annotate(
+        avg=Avg("reviews__rating", filter=Q(reviews__is_published=True)),
+        reviews_count=Count("reviews", filter=Q(reviews__is_published=True)),
+    )
+    context = {
+        "grouped": grouped,
+        "team": team,
+        "gallery": GalleryImage.objects.filter(tenant=tenant)[:12],
+        "reviews": Review.objects.filter(tenant=tenant, is_published=True).select_related("employee")[:5],
+        "rating": rating_summary(tenant),
+        "opening": opening_table(tenant),
+        "today_weekday": today.weekday(),
+        "open_now": open_now(tenant),
+        "closures": Closure.objects.filter(tenant=tenant, end_date__gte=today)[:5],
+        "customer": customer_auth.current(request),
+        "payment_online": get_payments().online,
+    }
+    return render(request, "salon/home.html", context)
+
+
+@require_safe
+@tenant_required
+def reviews(request):
+    tenant = request.tenant
+    qs = Review.objects.filter(tenant=tenant, is_published=True).select_related("employee")
+    page = Paginator(qs, 20).get_page(request.GET.get("page"))
+    return render(request, "salon/reviews.html", {"page": page, "rating": rating_summary(tenant)})
+
+
+# --- Booking -------------------------------------------------------------------------------
+
+
+def _ids(values) -> list[int]:
+    out = []
+    for value in values:
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            continue
+        if 0 < number < 2**62 and number not in out:
+            out.append(number)
+    return out[: rules.MAX_SERVICES]
+
+
+def _chosen_services(request, source):
+    tenant = request.tenant
+    ids = _ids(source.getlist("s"))
+    found = {s.pk: s for s in availability.bookable_services(tenant).filter(pk__in=ids)}
+    return [found[i] for i in ids if i in found]
+
+
+def _parse_day(value, tenant):
+    try:
+        day = date.fromisoformat(value or "")
+    except ValueError:
+        return None
+    return day
+
+
+def _parse_start(value, tenant):
+    try:
+        start = datetime.fromisoformat(value or "")
+    except ValueError:
+        return None
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=tenant.zone)
+    return start
+
+
+def _query(services, employee=None, day=None, start=None) -> str:
+    params = [("s", s.pk) for s in services]
+    params.append(("e", employee.pk if employee else "any"))
+    if day:
+        params.append(("d", day.isoformat()))
+    if start:
+        params.append(("t", timezone.localtime(start).isoformat(timespec="minutes")))
+    return urlencode(params)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def book(request):
+    """One page, several steps: services → team member → day and time → details."""
+    tenant = request.tenant
+    source = request.POST if request.method == "POST" else request.GET
+    services = _chosen_services(request, source)
+    all_services = availability.bookable_services(tenant)
+    customer = customer_auth.current(request)
+    context = {"services": services, "customer": customer}
+
+    if not tenant.booking_enabled:
+        return render(request, "salon/book_closed.html", status=200)
+    if not services:
+        categories = ServiceCategory.objects.filter(tenant=tenant)
+        context.update({"all_services": all_services, "categories": categories, "step": "services"})
+        return render(request, "salon/book.html", context)
+
+    duration, _busy = availability.total_minutes(services)
+    context["services_query"] = urlencode([("s", s.pk) for s in services])
+    context["duration"] = duration
+    context["total"] = sum(s.price for s in services)
+    context["from_price"] = any(s.price_is_from for s in services)
+    team = list(availability.candidates(tenant, services))
+    context["team"] = team
+    if not team:
+        context["step"] = "nobody"
+        return render(request, "salon/book.html", context)
+
+    choice = source.get("e")
+    employee = None
+    if choice and choice != "any":
+        employee = next((m for m in team if str(m.pk) == choice), None)
+    if choice is None or (choice != "any" and employee is None):
+        context.update({"step": "employee", "base_query": _query(services)})
+        return render(request, "salon/book.html", context)
+    context["employee"] = employee
+
+    today = timezone.localdate()
+    _earliest, last_day = availability.bookable_range(tenant)
+    day = _parse_day(source.get("d"), tenant)
+    start = _parse_start(source.get("t"), tenant)
+    if start is None:
+        # Choose a day and time.
+        week_start = _parse_day(source.get("from"), tenant) or today
+        week_start = min(max(week_start, today), last_day)
+        days = availability.days_with_slots(tenant, services, week_start, min(7, (last_day - week_start).days + 1), employee)
+        if day is None or not (today <= day <= last_day):
+            day = next((d for d, n in days if n), None)
+        slots = availability.free_slots(tenant, services, day, employee) if day else []
+        prev_from = week_start - timedelta(days=7)
+        context.update({
+            "step": "time",
+            "days": days,
+            "day": day,
+            "slots": slots,
+            "base_query": _query(services, employee),
+            "prev_from": prev_from if prev_from >= today - timedelta(days=6) and week_start > today else None,
+            "next_from": week_start + timedelta(days=7) if week_start + timedelta(days=7) <= last_day else None,
+        })
+        return render(request, "salon/book.html", context)
+
+    # Details and booking.
+    slot_ok = any(s.start == start for s in availability.free_slots(
+        tenant, services, timezone.localtime(start, tenant.zone).date(), employee))
+    context.update({"step": "details", "start": start, "query": _query(services, employee, start=start)})
+    if not slot_ok:
+        context["error"] = ERRORS[rules.SLOT_TAKEN]
+        context["step_back"] = reverse("salon:book") + "?" + _query(services, employee, day=timezone.localtime(start).date())
+    initial = {"name": customer.name, "email": customer.email, "phone": customer.phone} if customer else None
+    form = DetailsForm(request.POST if request.method == "POST" else None, initial=initial)
+    status = 200
+    if request.method == "POST" and slot_ok:
+        if _too_many(request, "book", limit=10):
+            form.is_valid()
+            form.add_error(None, _("Too many attempts. Please try again later."))
+            status = 429
+        elif form.is_valid():
+            if form.is_bot:
+                return redirect("salon:booked_check_email")
+            data = form.cleaned_data
+            verified = customer is not None and customer.email == data["email"].strip().lower()
+            try:
+                made = rules.create_booking(
+                    tenant, services, start, employee=employee,
+                    details=rules.CustomerDetails(data["name"], data["email"], data["phone"], data["marketing_ok"]),
+                    customer=customer if verified else None, note=data["note"],
+                    promo_code=data["promo_code"], voucher_code=data["voucher_code"], verified=verified,
+                )
+            except rules.BookingError as exc:
+                field = {"bad_promo": "promo_code", "bad_voucher": "voucher_code"}.get(exc.code)
+                form.add_error(field, ERRORS[exc.code])
+            except NotificationError:
+                form.add_error(None, _("We could not send the email. Please try again in a moment."))
+            else:
+                if made.status == Booking.Status.PENDING and made.payment != Booking.Payment.OPEN:
+                    return redirect("salon:booked_check_email")
+                return redirect("salon:booking", token=made.token)
+    context["form"] = form
+    return render(request, "salon/book.html", context, status=status)
+
+
+@require_safe
+@tenant_required
+def booked_check_email(request):
+    return render(request, "salon/check_email.html")
+
+
+def _booking_or_404(request, token) -> Booking:
+    return get_object_or_404(
+        Booking.objects.select_related("tenant", "customer", "employee").prefetch_related("items"),
+        token=token, tenant=request.tenant,
+    )
+
+
+@require_safe
+@tenant_required
+def confirm(request, token):
+    booking = _booking_or_404(request, token)
+    outcome = rules.confirm_booking(booking)
+    if outcome == "pay":
+        return redirect("salon:booking", token=booking.token)
+    booking.refresh_from_db()
+    return render(request, "salon/confirm_result.html", {"booking": booking, "outcome": outcome})
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def booking_detail(request, token):
+    booking = _booking_or_404(request, token)
+    error = None
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "cancel":
+                rules.cancel_booking(booking)
+                return redirect("salon:booking", token=booking.token)
+            if action == "pay" and booking.payment == Booking.Payment.OPEN and booking.status == Booking.Status.PENDING:
+                if _too_many(request, "pay", limit=20):
+                    return HttpResponse(_("Too many attempts. Please try again later."), status=429, content_type="text/plain; charset=utf-8")
+                if get_payments().online and booking.amount_due > 0:
+                    url = rules.start_payment(booking, request.tenant.absolute(reverse("salon:booking", args=[token])))
+                    return redirect(url)
+        except rules.BookingError as exc:
+            error = ERRORS[exc.code]
+        except PaymentProviderError:
+            error = _("The payment could not be started. Please try again in a moment.")
+        booking.refresh_from_db()
+    now = timezone.now()
+    context = {
+        "booking": booking,
+        "may_change": booking.customer_may_change(now),
+        "may_review": booking.status == Booking.Status.COMPLETED and not hasattr(booking, "review"),
+        "error": error,
+    }
+    return render(request, "salon/booking.html", context)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def booking_move(request, token):
+    booking = _booking_or_404(request, token)
+    tenant = request.tenant
+    if not booking.customer_may_change():
+        return redirect("salon:booking", token=token)
+    services = [i.service for i in booking.items.all()]
+    if any(s is None for s in services):
+        return redirect("salon:booking", token=token)
+    error = None
+    if request.method == "POST":
+        start = _parse_start(request.POST.get("t"), tenant)
+        keep = request.POST.get("keep_employee") == "1"
+        if start is None:
+            return HttpResponseBadRequest()
+        try:
+            rules.reschedule_booking(booking, start, employee=booking.employee if keep else None)
+            return redirect("salon:booking", token=token)
+        except rules.BookingError as exc:
+            error = ERRORS[exc.code]
+    today = timezone.localdate()
+    _earliest, last_day = availability.bookable_range(tenant)
+    day = _parse_day(request.GET.get("d"), tenant)
+    days = []
+    for i in range(DAYS_SHOWN):
+        d = today + timedelta(days=i)
+        if d > last_day:
+            break
+        days.append(d)
+    if day is None or day not in days:
+        day = today
+    slots = availability.free_slots(tenant, services, day, booking.employee, exclude_booking=booking)
+    return render(request, "salon/move.html", {
+        "booking": booking, "days": days, "day": day, "slots": slots, "error": error,
+    })
+
+
+@require_safe
+@tenant_required
+def booking_ics(request, token):
+    booking = _booking_or_404(request, token)
+    response = HttpResponse(ics.booking_calendar(booking), content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = 'attachment; filename="booking.ics"'
+    return response
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def review(request, token):
+    booking = _booking_or_404(request, token)
+    if booking.status != Booking.Status.COMPLETED:
+        return redirect("salon:booking", token=token)
+    existing = Review.objects.filter(booking=booking).first()
+    form = ReviewForm(request.POST or None)
+    if existing is None and request.method == "POST":
+        if _too_many(request, "review", limit=10):
+            return HttpResponse(_("Too many attempts. Please try again later."), status=429, content_type="text/plain; charset=utf-8")
+        if form.is_valid():
+            from django.db import IntegrityError, transaction
+
+            try:
+                with transaction.atomic():
+                    existing = Review.objects.create(
+                        tenant=booking.tenant, booking=booking, employee=booking.employee,
+                        author=booking.customer.public_name, rating=form.cleaned_data["rating"],
+                        comment=form.cleaned_data["comment"].strip(),
+                    )
+            except IntegrityError:
+                existing = Review.objects.get(booking=booking)
+            return redirect("salon:review", token=token)
+    return render(request, "salon/review.html", {"booking": booking, "review": existing, "form": form})
+
+
+# --- The customer's own page --------------------------------------------------------------
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def login(request):
+    form = LoginForm(request.POST or None)
+    sent = False
+    status = 200
+    if request.method == "POST":
+        if _too_many(request, "login", limit=5):
+            form.is_valid()
+            form.add_error(None, _("Too many attempts. Please try again later."))
+            status = 429
+        elif form.is_valid():
+            email = form.cleaned_data["email"].strip().lower()
+            per_address = ratelimit.allow_key(f"login-email:{request.tenant.pk}:{email}", limit=3, window=3600)
+            if not form.is_bot and per_address:
+                customer_auth.send_link(request.tenant, email)
+            sent = True
+    return render(request, "salon/login.html", {"form": form, "sent": sent}, status=status)
+
+
+@require_safe
+@tenant_required
+def login_link(request, token):
+    customer = customer_auth.use_token(request, token)
+    if customer is None:
+        return render(request, "salon/login.html", {"form": LoginForm(), "expired": True}, status=400)
+    return redirect("salon:me")
+
+
+@require_POST
+@tenant_required
+def logout(request):
+    customer_auth.sign_out(request)
+    return redirect("salon:home")
+
+
+@require_safe
+@tenant_required
+def me(request):
+    customer = customer_auth.current(request)
+    if customer is None:
+        return redirect("salon:login")
+    now = timezone.now()
+    bookings = customer.bookings.prefetch_related("items").select_related("employee").order_by("-starts_at")
+    upcoming = [b for b in bookings if b.is_upcoming(now)]
+    past = [b for b in bookings if not b.is_upcoming(now)]
+    return render(request, "salon/me.html", {"customer": customer, "upcoming": upcoming[::-1], "past": past[:50]})
+
+
+# --- Gift vouchers ------------------------------------------------------------------------
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def voucher_buy(request):
+    tenant = request.tenant
+    if not tenant.vouchers_enabled:
+        raise Http404
+    form = VoucherForm(request.POST or None)
+    status = 200
+    if request.method == "POST":
+        if _too_many(request, "voucher", limit=10):
+            form.is_valid()
+            form.add_error(None, _("Too many attempts. Please try again later."))
+            status = 429
+        elif form.is_valid():
+            if form.is_bot:
+                return redirect("salon:home")
+            data = form.cleaned_data
+            voucher = vouchers.order(
+                tenant, amount=data["amount"], buyer_name=data["buyer_name"], buyer_email=data["buyer_email"],
+                recipient_name=data["recipient_name"], message=data["message"],
+            )
+            return redirect("salon:voucher", token=voucher.token)
+    return render(request, "salon/voucher_buy.html", {
+        "form": form, "amounts": vouchers.AMOUNTS, "online": get_payments().online,
+    }, status=status)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def voucher_detail(request, token):
+    voucher = get_object_or_404(Voucher, token=token, tenant=request.tenant)
+    error = None
+    if request.method == "POST" and voucher.status == Voucher.Status.PENDING and get_payments().online:
+        try:
+            url = vouchers.start_payment(voucher, request.tenant.absolute(reverse("salon:voucher", args=[token])))
+            return redirect(url)
+        except PaymentProviderError:
+            error = _("The payment could not be started. Please try again in a moment.")
+    return render(request, "salon/voucher.html", {"voucher": voucher, "online": get_payments().online, "error": error})
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def voucher_check(request):
+    form = VoucherCheckForm(request.POST or None)
+    result = None
+    status = 200
+    if request.method == "POST":
+        if _too_many(request, "voucher-check", limit=10):
+            form.is_valid()
+            form.add_error(None, _("Too many attempts. Please try again later."))
+            status = 429
+        elif form.is_valid():
+            try:
+                result = rules.find_voucher(request.tenant, form.cleaned_data["code"], timezone.localdate())
+            except rules.BookingError:
+                form.add_error("code", ERRORS[rules.BAD_VOUCHER])
+    return render(request, "salon/voucher_check.html", {"form": form, "result": result}, status=status)

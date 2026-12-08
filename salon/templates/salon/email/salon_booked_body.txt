@@ -1,0 +1,5 @@
+{% load i18n %}{% autoescape off %}{% translate "New online booking:" %}
+
+{% include "salon/email/_booking.txt" %}
+{% translate "Customer" %}: {{ customer.name }} {{ customer.email }} {{ customer.phone }}{% if booking.note %}
+{% translate "Message" %}: {{ booking.note }}{% endif %}{% endautoescape %}

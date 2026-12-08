@@ -1,3 +1,4 @@
+# One salon on one server (for example at the client's premises). See README.
 services:
   app:
     build: .
@@ -5,8 +6,21 @@ services:
     env_file: .env
     environment:
       TRUST_PROXY: "1"
+      TENANCY_MODE: single
     volumes:
       - data:/data
+
+  jobs:
+    build: .
+    restart: unless-stopped
+    command: ["jobs"]
+    env_file: .env
+    environment:
+      TENANCY_MODE: single
+    volumes:
+      - data:/data
+    depends_on:
+      - app
 
   caddy:
     image: caddy:2

@@ -1,0 +1,10 @@
+{% load i18n salon_tags %}<ul class="reviews">
+{% for r in reviews %}
+  <li>
+    <p class="rating" aria-label="{% blocktranslate with n=r.rating %}{{ n }} of 5 stars{% endblocktranslate %}">{{ r.rating|stars }}</p>
+    {% if r.comment %}<p>{{ r.comment|linebreaksbr }}</p>{% endif %}
+    <p class="hint">{{ r.author }} · {{ r.created_at|date:"d.m.Y" }}{% if r.employee %} · {% blocktranslate with name=r.employee.name %}with {{ name }}{% endblocktranslate %}{% endif %} · <span class="verified">{% translate "verified visit" %}</span></p>
+    {% if r.reply %}<blockquote class="reply"><strong>{% translate "Reply from the salon" %}:</strong> {{ r.reply|linebreaksbr }}</blockquote>{% endif %}
+  </li>
+{% endfor %}
+</ul>

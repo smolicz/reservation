@@ -1,0 +1,102 @@
+"""Online payment through Stripe Checkout (cards, TWINT, Apple Pay, ...).
+
+Set PAYMENT_BACKEND=modules.stripe.StripeCheckout, STRIPE_SECRET_KEY and
+STRIPE_WEBHOOK_SECRET, and point a Stripe webhook for the event
+``checkout.session.completed`` at https://<your domain>/payments/webhook/.
+In multi-tenant mode each salon's Stripe account id (acct_...) goes into its
+"payment account" field; payments then go straight to that account.
+"""
+import hashlib
+import hmac
+import json
+import time
+import urllib.parse
+import urllib.request
+
+from django.conf import settings
+
+from modules.payments import PaymentProvider, PaymentProviderError, WebhookResult
+
+API = "https://api.stripe.com/v1/checkout/sessions"
+TOLERANCE_SECONDS = 300
+
+
+def _minor(amount) -> int:
+    return int((amount * 100).to_integral_value())
+
+
+class StripeCheckout(PaymentProvider):
+    online = True
+
+    def checkout_url(self, signup, return_url: str) -> str | None:
+        return None  # club sign-ups stay free of charge
+
+    def start(self, payment, return_url: str) -> str:
+        tenant = payment.tenant
+        label = (
+            f"{tenant.name}: " + (payment.booking.service_names() if payment.booking_id else str(payment.voucher))
+        )[:250]
+        fields = {
+            "mode": "payment",
+            "success_url": return_url,
+            "cancel_url": return_url,
+            "client_reference_id": str(payment.pk),
+            "line_items[0][quantity]": "1",
+            "line_items[0][price_data][currency]": payment.currency.lower(),
+            "line_items[0][price_data][unit_amount]": str(_minor(payment.amount)),
+            "line_items[0][price_data][product_data][name]": label,
+        }
+        headers = {
+            "Authorization": f"Bearer {settings.STRIPE_SECRET_KEY}",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Idempotency-Key": f"payment-{payment.pk}",
+        }
+        if tenant.payment_account:
+            headers["Stripe-Account"] = tenant.payment_account
+        request = urllib.request.Request(
+            API, data=urllib.parse.urlencode(fields).encode(), headers=headers, method="POST"
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:  # noqa: S310  # nosec B310 - fixed https URL
+                session = json.load(response)
+        except (OSError, ValueError) as exc:
+            raise PaymentProviderError(str(exc)) from exc
+        payment.provider_ref = session["id"]
+        payment.save(update_fields=["provider_ref"])
+        url = session.get("url", "")
+        if not url.startswith("https://"):
+            raise PaymentProviderError("Unexpected checkout address.")
+        return url
+
+    def parse_webhook(self, request) -> WebhookResult | None:
+        secret = settings.STRIPE_WEBHOOK_SECRET
+        header = request.headers.get("Stripe-Signature", "")
+        if not secret or not header:
+            return None
+        parts = {}
+        for item in header.split(","):
+            key, _, value = item.partition("=")
+            parts.setdefault(key.strip(), []).append(value.strip())
+        try:
+            stamp = int(parts.get("t", ["0"])[0])
+        except ValueError:
+            return None
+        if abs(time.time() - stamp) > TOLERANCE_SECONDS:
+            return None
+        payload = request.body
+        expected = hmac.new(secret.encode(), f"{stamp}.".encode() + payload, hashlib.sha256).hexdigest()
+        if not any(hmac.compare_digest(expected, sig) for sig in parts.get("v1", [])):
+            return None
+        try:
+            event = json.loads(payload)
+            if event.get("type") != "checkout.session.completed":
+                return None
+            obj = event["data"]["object"]
+            return WebhookResult(
+                provider_ref=str(obj["id"]),
+                paid=obj.get("payment_status") == "paid",
+                amount_minor=obj.get("amount_total"),
+                currency=(obj.get("currency") or "").upper() or None,
+            )
+        except (ValueError, KeyError, TypeError):
+            return None

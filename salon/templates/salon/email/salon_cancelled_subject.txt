@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with when=booking.starts_at|date:"d.m.Y H:i" name=customer.name %}Booking cancelled: {{ when }}, {{ name }}{% endblocktranslate %}{% endautoescape %}

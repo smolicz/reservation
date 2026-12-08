@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=tenant.name when=booking.starts_at|date:"d.m.Y H:i" %}New time for your booking: {{ name }}, {{ when }}{% endblocktranslate %}{% endautoescape %}

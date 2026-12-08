@@ -76,10 +76,33 @@ def test_notifier_skips_blank_email():
 
 def test_notifier_wraps_send_failures():
     su = make_signup(make_session())
-    with mock.patch("modules.notifications.send_mail", side_effect=OSError("down")):
+    with mock.patch("modules.notifications.EmailMessage.send", side_effect=OSError("down")):
         with pytest.raises(NotificationError):
             EmailNotifier().send(su, messages.build_message(messages.CONFIRM, su))
 
 
 def test_pay_on_arrival_needs_nothing():
     assert PayOnArrival().checkout_url(make_signup(make_session()), "https://x/") is None
+
+
+def test_sms_numbers_and_sending(settings):
+    from modules.sms import normalise_phone
+
+    assert normalise_phone("079 123 45 67") == "+41791234567"
+    assert normalise_phone("0049 151 2345678") == "+491512345678"
+    assert normalise_phone("abc") is None
+    settings.SMS_BACKEND = "tests.test_modules.RecordingSms"
+    from salon import booking as rules
+    from tests.salon_factories import make_salon, tomorrow_at
+
+    tenant, cut, *_ = make_salon()
+    RecordingSms.sent.clear()
+    rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), details=rules.CustomerDetails("E", "e@example.ch", "079 123 45 67"), verified=True)
+    assert RecordingSms.sent and RecordingSms.sent[0][0] == "+41791234567" and "/b/" in RecordingSms.sent[0][1]
+
+
+class RecordingSms:
+    sent = []
+
+    def send(self, phone, text):
+        self.sent.append((phone, text))

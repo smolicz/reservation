@@ -18,7 +18,7 @@ def test_rows():
     make_signup(s, name="Absent", no_show=True)
     make_signup(s, name="Fine")
     make_signup(make_session(cancelled_at=timezone.now()), name="Ignored", no_show=True)
-    rows = services.penalty_rows()
+    rows = services.penalty_rows(s.tenant)
     assert sorted((r.name, r.kind) for r in rows) == [("Absent", "no_show"), ("Late", "late")]
     assert rows[0].session_title == "Play"
 

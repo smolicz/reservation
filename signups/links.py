@@ -1,7 +1,6 @@
 """Absolute links, as they appear in emails and in the organiser area."""
 from dataclasses import dataclass
 
-from django.conf import settings
 from django.urls import reverse
 
 
@@ -13,12 +12,12 @@ class SignupUrls:
 
 
 def session_url(session) -> str:
-    return f"{settings.SITE_URL}/s/{session.public_id}/"
+    return session.tenant.absolute(reverse("session_detail", args=[session.public_id]))
 
 
 def signup_urls(signup) -> SignupUrls:
     return SignupUrls(
-        confirm=settings.SITE_URL + reverse("confirm", args=[signup.token]),
-        manage=settings.SITE_URL + reverse("manage", args=[signup.token]),
+        confirm=signup.session.tenant.absolute(reverse("confirm", args=[signup.token])),
+        manage=signup.session.tenant.absolute(reverse("manage", args=[signup.token])),
         session=session_url(signup.session),
     )

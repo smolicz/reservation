@@ -1,0 +1,7 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}
+
+{% translate "Open this link to see your bookings. It works once, for 30 minutes:" %}
+{{ url }}
+
+{% translate "If you did not ask for it, ignore this email." %}
+{{ tenant.name }}{% endautoescape %}

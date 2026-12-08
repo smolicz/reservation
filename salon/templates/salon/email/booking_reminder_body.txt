@@ -1,0 +1,9 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}
+
+{% translate "A reminder of your booking:" %}
+
+{% include "salon/email/_booking.txt" %}
+
+{% translate "See, move or cancel your booking:" %}
+{{ urls.manage }}
+{% include "salon/email/_footer.txt" %}{% endautoescape %}

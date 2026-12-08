@@ -1,0 +1,98 @@
+{% extends "signups/base.html" %}
+{% load i18n salon_tags %}
+{% block title %}{% translate "Book an appointment" %} – {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Book an appointment" %}</h1>
+<ol class="steps">
+  <li{% if step == "services" %} aria-current="step"{% endif %}>{% translate "Services" %}</li>
+  <li{% if step == "employee" %} aria-current="step"{% endif %}>{% translate "Team member" %}</li>
+  <li{% if step == "time" %} aria-current="step"{% endif %}>{% translate "Date and time" %}</li>
+  <li{% if step == "details" %} aria-current="step"{% endif %}>{% translate "Your details" %}</li>
+</ol>
+
+{% if step == "services" %}
+  <form method="get">
+    {% for s in all_services %}
+      {% ifchanged s.category_id %}<h2>{{ s.category.name|default:_("More services") }}</h2>{% endifchanged %}
+      <label class="choice"><input type="checkbox" name="s" value="{{ s.pk }}">
+        <span><strong>{{ s.name }}</strong> <span class="muted">· {{ s.duration_minutes|duration }}{% if tenant.show_prices %} · {% price s.price tenant s.price_is_from %}{% endif %}</span></span></label>
+    {% empty %}
+      <p class="muted">{% translate "No services can be booked online at the moment." %}</p>
+    {% endfor %}
+    {% if all_services %}<button type="submit">{% translate "Continue" %}</button>{% endif %}
+  </form>
+
+{% else %}
+  {% include "salon/_summary.html" %}
+  <p class="hint"><a href="{% url 'salon:book' %}">{% translate "Change services" %}</a></p>
+
+  {% if step == "nobody" %}
+    <p class="notice">{% translate "Nobody offers this combination of services online. Please book them separately or call the salon." %}</p>
+
+  {% elif step == "employee" %}
+    <h2>{% translate "With whom?" %}</h2>
+    <ul class="choices">
+      <li><a class="choice-link" href="?{{ services_query }}&amp;e=any">{% translate "No preference" %} <span class="hint">{% translate "the first free time with anyone" %}</span></a></li>
+      {% for m in team %}
+      <li><a class="choice-link" href="?{{ services_query }}&amp;e={{ m.pk }}">{% if m.photo %}<img src="{{ m.photo.url }}" alt="" class="avatar small">{% endif %}{{ m.name }}{% if m.title %} <span class="hint">{{ m.title }}</span>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+
+  {% elif step == "time" %}
+    <h2>{% translate "When?" %}</h2>
+    <p class="hint">{% if employee %}{% blocktranslate with name=employee.name %}Free times with {{ name }}.{% endblocktranslate %}{% else %}{% translate "Free times with anyone in the team." %}{% endif %} <a href="?{{ services_query }}">{% translate "Change" %}</a></p>
+    <div class="week">
+      {% if prev_from %}<a class="nav" href="?{{ base_query }}&amp;from={{ prev_from|date:'Y-m-d' }}" aria-label="{% translate 'Earlier' %}">‹</a>{% endif %}
+      {% for d, n in days %}
+        <a class="day{% if d == day %} selected{% endif %}{% if not n %} full{% endif %}" href="?{{ base_query }}&amp;from={{ days.0.0|date:'Y-m-d' }}&amp;d={{ d|date:'Y-m-d' }}"{% if d == day %} aria-current="date"{% endif %}>
+          <span>{{ d|date:"D" }}</span><strong>{{ d|date:"j" }}</strong><span>{{ d|date:"M" }}</span>
+        </a>
+      {% endfor %}
+      {% if next_from %}<a class="nav" href="?{{ base_query }}&amp;from={{ next_from|date:'Y-m-d' }}" aria-label="{% translate 'Later' %}">›</a>{% endif %}
+    </div>
+    {% if day %}
+      <h3>{{ day|date:"l, d. F Y" }}</h3>
+      <div class="slots">
+      {% for slot in slots %}
+        <a class="slot" href="?{{ base_query }}&amp;t={{ slot.start|date:'Y-m-d' }}T{{ slot.start|time:'H:i' }}">{{ slot.start|time:"H:i" }}</a>
+      {% empty %}
+        <p class="muted">{% translate "No free times on this day." %}</p>
+      {% endfor %}
+      </div>
+    {% else %}
+      <p class="muted">{% translate "No free times this week. Try the next week." %}</p>
+    {% endif %}
+
+  {% elif step == "details" %}
+    {% if error %}
+      <p class="notice notice-bad" role="alert">{{ error }}</p>
+      <p><a class="button secondary" href="{{ step_back }}">{% translate "Choose another time" %}</a></p>
+    {% else %}
+    <h2>{% translate "Your details" %}</h2>
+    {% if not customer %}<p class="hint">{% translate "Booked here before?" %} <a href="{% url 'salon:login' %}">{% translate "Sign in with your email" %}</a></p>{% endif %}
+    <form method="post" action="{% url 'salon:book' %}?{{ query }}" novalidate>
+      {% csrf_token %}
+      {% for s in services %}<input type="hidden" name="s" value="{{ s.pk }}">{% endfor %}
+      <input type="hidden" name="e" value="{% if employee %}{{ employee.pk }}{% else %}any{% endif %}">
+      <input type="hidden" name="t" value="{{ start|date:'Y-m-d' }}T{{ start|time:'H:i' }}">
+      {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <div class="field">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
+      <div class="field">{{ form.email.label_tag }}{{ form.email }}{{ form.email.errors }}
+        {% if not customer %}<p class="hint">{% translate "We send you a link to confirm the booking." %}</p>{% endif %}</div>
+      <div class="field">{{ form.phone.label_tag }}{{ form.phone }}{{ form.phone.errors }}</div>
+      <div class="field">{{ form.note.label_tag }}{{ form.note }}{{ form.note.errors }}</div>
+      <details class="codes"{% if form.promo_code.errors or form.voucher_code.errors %} open{% endif %}>
+        <summary>{% translate "Promo code or gift voucher" %}</summary>
+        <div class="field">{{ form.promo_code.label_tag }}{{ form.promo_code }}{{ form.promo_code.errors }}</div>
+        <div class="field">{{ form.voucher_code.label_tag }}{{ form.voucher_code }}{{ form.voucher_code.errors }}</div>
+      </details>
+      <div class="field check">{{ form.marketing_ok }} {{ form.marketing_ok.label_tag }}</div>
+      <div class="field check">{{ form.accept }} {{ form.accept.label_tag }}{{ form.accept.errors }}</div>
+      <p class="rule">{% blocktranslate count hours=tenant.cancel_hours %}Free cancellation online up to {{ hours }} hour before the appointment.{% plural %}Free cancellation online up to {{ hours }} hours before the appointment.{% endblocktranslate %} {{ tenant.cancellation_policy|truncatechars:300 }}</p>
+      <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
+      <button type="submit">{% translate "Book now" %}</button>
+    </form>
+    {% endif %}
+  {% endif %}
+{% endif %}
+{% endblock %}

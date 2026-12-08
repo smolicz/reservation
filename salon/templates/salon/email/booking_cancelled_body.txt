@@ -1,0 +1,10 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}
+
+{% if booking.cancelled_by_salon %}{% translate "We are sorry: the salon had to cancel this booking." %}{% else %}{% translate "Your booking has been cancelled." %}{% endif %}
+
+{% include "salon/email/_booking.txt" %}
+{% if booking.payment == "paid" %}
+{% translate "You paid online; the salon will refund you." %}{% endif %}
+
+{% translate "Book a new time:" %} {{ urls.salon }}
+{% include "salon/email/_footer.txt" %}{% endautoescape %}

@@ -1,28 +1,93 @@
 # reservation
 
-A small sign-up system for clubs. An organiser publishes a session and shares
-its link, for example in a WhatsApp group. Members sign up with a name and an
-email address and confirm through a link in an email; there are no accounts or
-passwords. The organiser sees how many people are coming and who cancelled
-late or did not turn up.
+Online booking for salons (hair, beauty, nails, massage, barbers) and clubs.
 
-Each club runs its own copy. The interface is in German and English.
+Customers open the salon's page, pick one or more services, a team member (or
+"no preference"), a day and a free time, and book with their name and email
+address. There are no customer passwords: a link in an email confirms the
+booking, and another link signs customers in to see all their bookings.
+
+It runs in two ways:
+
+- **One salon per installation** (`TENANCY_MODE=single`), for example on a
+  server at the client's premises. This is the default.
+- **Many salons on one installation** (`TENANCY_MODE=multi`). Each salon has its
+  own address (`<name>.<platform domain>` or its own domain), its own team,
+  data and back office; nobody sees another salon's data. The platform's own
+  address lists all salons with a search.
+
+The interface is in German and English.
+
+## What it does
+
+**For customers, on the salon's page**
+
+- Profile: name, kind of business, cover picture and logo, description,
+  address with a link to the map, phone, email, website, Instagram, Facebook,
+  TikTok, languages spoken, payment methods, amenities, "open now".
+- Opening hours for each day, holidays and closed days.
+- Services in categories, with duration, price or starting price ("from CHF …")
+  and description. Several services can be booked together.
+- The team, with photos, job titles and their own star rating.
+- Pictures (gallery).
+- Reviews: stars and comment, only from customers who actually visited
+  ("verified visit"), with the salon's replies; average rating and count.
+- Booking: services → team member or no preference → day (week view) → free
+  times → details (name, email, mobile phone, message, promo code, gift voucher
+  code, news by email, acceptance of the cancellation policy).
+- Confirmation by email link; until then the time is held for a configurable
+  number of minutes. Signed-in customers book without that step.
+- Their own booking page: details, add to calendar (.ics), choose another time,
+  cancel (online until the salon's free-cancellation deadline), pay online,
+  rate the visit.
+- "My bookings": sign in with a one-time email link; upcoming and past bookings.
+- Gift vouchers: buy online (any amount from CHF 10 to 1000, personal message,
+  name of the recipient), code by email, redeem online or at the salon, check
+  the remaining value.
+- Emails: confirmation, change, cancellation, reminder before the appointment,
+  request for a review after the visit. Optional SMS for the same.
+- Favourite salons (kept in the browser) and, on the platform's address, a
+  search for salons by name, service and place.
+- Language switch (German, English).
+
+**For the salon, in the back office (`/admin/`)**
+
+- Day calendar with one column per team member; click a free time to book.
+- Bookings entered by the team (phone, walk-in), moving, cancelling (the
+  customer is told), marking visited or did not turn up, internal notes.
+- Services and categories, team members with the services they offer, their
+  working hours and absences, opening hours, holidays.
+- Customers with their booking history and notes; CSV download; deletion of
+  personal data while keeping anonymous figures.
+- Reviews: reply, hide.
+- Gift vouchers: sell at the counter, mark online orders paid, redeem at the
+  counter; promo codes (percentage or amount, validity, maximum uses).
+- Reports: bookings, visits, no-shows, cancellations and revenue per month,
+  per team member, most booked services, new customers.
+- Salon profile and booking rules: time grid, minimum notice, how far ahead,
+  free-cancellation deadline and policy text, how long unconfirmed bookings
+  are held, payment in advance, reminders, review requests, gift vouchers,
+  colour, time zone, language of emails.
+- Team access with three roles: owner (everything), manager (everything except
+  team access), staff (calendar, bookings and customers).
+- Club events with sign-up, as before (see "Events" below).
 
 ## What you need
 
 - A server with Docker (any small Linux server will do).
-- A domain name pointing at that server, for example `anmeldung.example.ch`.
+- A domain name pointing at that server. For many salons: the platform domain
+  and `*.platform domain` (a wildcard DNS entry).
 - An email account that can send through SMTP (host, user name, password).
 
-## Install
+## Install: one salon
 
 ```sh
 git clone <this repository> reservation && cd reservation
 cp .env.example .env
 ```
 
-Open `.env` and fill in the domain, the site address, a secret key, the club
-name and the email details. Then start it and create the first organiser:
+Open `.env` and fill in `SITE_DOMAIN`, `SITE_URL`, `SALON_NAME`, a
+`SECRET_KEY` and the email details. Then start it and create the first user:
 
 ```sh
 docker compose up -d
@@ -30,55 +95,130 @@ docker compose exec app python manage.py createsuperuser
 ```
 
 The site is now reachable at your domain, with HTTPS set up automatically.
+Log in at `https://<your domain>/admin/` and fill in, in this order:
+**Salons** (your profile and booking rules), **Opening hours**, **Service
+categories**, **Services**, **Team** (tick the services each person offers;
+working hours are optional and default to the opening hours).
 
-## Your first session
+To try it with example data first: `docker compose exec app python manage.py demo_salon`.
 
-1. Log in at `https://<your domain>/admin/`.
-2. Under **Sessions**, add a session: title, place, start, end and, if you
-   like, the admission fee as text and a maximum number of people.
-3. Save, open the session again and copy the **link to share** into your group.
+## Install: many salons
 
-On the session's page you see the headcount and everyone who signed up. People
-who answer some other way can be added by hand in the same table. After the
-session, tick **did not turn up** where needed. **Late cancellations and
-no-shows**, at the top of the session list, shows them across all sessions
-and can be downloaded as a CSV file.
+In `.env`, set `PLATFORM_DOMAIN` (for example `salons.example.ch`),
+`PLATFORM_NAME`, `POSTGRES_PASSWORD`, a `SECRET_KEY` and the email details.
+In DNS, point both `salons.example.ch` and `*.salons.example.ch` at the server.
 
-To call a session off, select it in the list and choose **Cancel selected
-sessions**. Everyone signed up gets an email. Changing the time or place of a
-session also emails everyone signed up.
+```sh
+docker compose -f compose.multi.yaml up -d
+docker compose -f compose.multi.yaml exec app python manage.py createsuperuser
+docker compose -f compose.multi.yaml exec app python manage.py create_tenant beauty "Beauty Studio" --owner anna --email anna@example.ch
+```
 
-More organisers can be added under **Users**; tick **Staff status** and give
-them the permissions for sessions and sign-ups.
+The salon is now at `https://beauty.salons.example.ch/`; Anna logs in at
+`https://beauty.salons.example.ch/admin/` and only ever sees her salon. More
+salons: run `create_tenant` again, or add them as superuser at
+`https://salons.example.ch/admin/`.
+
+A salon can also use its own domain: as superuser, add the host name under the
+salon's **Domains** (tick "use in emailed links") and point the domain at the
+server. Certificates are fetched automatically, but only for host names that
+belong to an active salon.
+
+Owners give their team access under **Back-office access** (user name,
+password, role). Deactivating a salon (superuser, untick **active**) takes its
+pages offline at once.
+
+## Online payment
+
+Without further settings customers pay at the salon. To take payments online
+(cards, TWINT, Apple Pay … through Stripe Checkout), set in `.env`:
+
+```
+PAYMENT_BACKEND=modules.stripe.StripeCheckout
+STRIPE_SECRET_KEY=sk_live_…
+STRIPE_WEBHOOK_SECRET=whsec_…
+```
+
+and add a webhook in Stripe for `checkout.session.completed` pointing at
+`https://<your domain>/payments/webhook/`. Gift vouchers are then paid online;
+bookings are paid in advance where the salon ticks **payment in advance
+required**. With many salons, each salon's Stripe account (`acct_…`) goes into
+its **payment account** (superuser only) and receives its payments directly.
+
+## SMS
+
+Optional, in addition to email (confirmation, change, cancellation, reminder),
+for customers who give a mobile number:
+
+```
+SMS_BACKEND=modules.sms.TwilioSms
+TWILIO_ACCOUNT_SID=AC…
+TWILIO_AUTH_TOKEN=…
+TWILIO_FROM=+41…
+```
+
+## Events
+
+The earlier club sign-up is still included, per salon: events with a place,
+start, end, fee text and a maximum number of people, published at
+`/events/`. Members sign up with name and email and confirm by email; late
+cancellations and no-shows are listed and can be downloaded as CSV.
+
+## Background jobs
+
+The `jobs` container runs every 10 minutes: reminders, review requests after
+visits, removal of unconfirmed bookings whose time has passed, and deletion of
+event sign-ups older than `SIGNUP_RETENTION_DAYS`. Nothing has to be scheduled
+by hand.
 
 ## Update
 
 ```sh
 git pull
-docker compose up -d --build
+docker compose up -d --build        # or: docker compose -f compose.multi.yaml up -d --build
 ```
+
+Existing installations of the club sign-up keep their data: events are moved
+to the one salon, and existing staff users get manager access to it.
 
 ## Backup
 
-All data is in one file. Make a copy and take it off the server:
+One salon (SQLite): all data, including uploaded pictures, is in the `data`
+volume.
 
 ```sh
 docker compose exec app sqlite3 /data/db.sqlite3 ".backup /data/backup.sqlite3"
 docker compose cp app:/data/backup.sqlite3 ./backup.sqlite3
+docker compose cp app:/data/media ./media
 ```
 
-To restore, stop the application, copy the file back to `/data/db.sqlite3`
-and start it again.
+Many salons (PostgreSQL):
 
-## Deleting old data
-
-Names and email addresses of sign-ups are deleted once the session ended more
-than `SIGNUP_RETENTION_DAYS` days ago (365 by default). This happens when the
-following command runs, so schedule it daily on the server with `crontab -e`:
-
+```sh
+docker compose -f compose.multi.yaml exec db pg_dump -U reservation reservation > backup.sql
+docker compose -f compose.multi.yaml cp app:/data/media ./media
 ```
-15 3 * * * cd /path/to/reservation && docker compose exec -T app python manage.py purge_old_signups
-```
+
+## Security
+
+- Every row belongs to a salon; every page, link, back-office list, choice and
+  form is limited to the salon of the address it is opened at, and the user's
+  role there. Links in emails always use the salon's own address, never the
+  address a request claims.
+- Unknown host names are refused; certificates are only issued for known ones.
+- Links that grant access (confirm, manage, sign in) contain long random or
+  signed tokens; sign-in links work once, for 30 minutes.
+- Limits per visitor address on booking, sign-in links, voucher orders and
+  checks, reviews and back-office logins; per email address on sign-in links
+  and unconfirmed bookings.
+- Strict Content-Security-Policy, no inline scripts, `X-Frame-Options: DENY`,
+  `Referrer-Policy: same-origin`, HSTS and HTTPS redirect, secure cookies.
+- Uploaded pictures are size-limited, checked and re-encoded.
+- Payment callbacks are checked by signature, time and amount.
+- Spreadsheet downloads cannot start formulas.
+
+`HSTS_INCLUDE_SUBDOMAINS=1` and `HSTS_PRELOAD=1` can be set when every
+subdomain of the domain is served over HTTPS.
 
 ## Settings
 
@@ -86,63 +226,31 @@ All settings are environment variables in `.env`.
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `SITE_DOMAIN` | Domain the web server answers on | required |
-| `SITE_URL` | Full address, used in emailed links | required |
+| `TENANCY_MODE` | `single` or `multi` | `single` |
+| `SITE_DOMAIN`, `SITE_URL` | Domain and full address (single) | required in single mode |
+| `SALON_NAME` | Name of the one salon when it is first created (single) | `Salon` |
+| `PLATFORM_DOMAIN`, `PLATFORM_NAME` | Platform domain and its name (multi) | required in multi mode |
 | `SECRET_KEY` | Long random text; `openssl rand -hex 32` | required |
-| `CLUB_NAME` | Name shown on pages and in emails | `Verein` |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | Mail server | port `587`, TLS on |
-| `DEFAULT_FROM_EMAIL` | Sender address | `noreply@localhost` |
-| `TIME_ZONE` | Time zone for all dates | `Europe/Zurich` |
-| `LANGUAGE_CODE` | Language of emails and the default for pages (`de` or `en`) | `de` |
-| `SIGNUP_RETENTION_DAYS` | Days to keep sign-ups after a session | `365` |
+| `DEFAULT_FROM_EMAIL` | Sender address; the salon's name is shown as sender | `noreply@localhost` |
+| `TIME_ZONE`, `LANGUAGE_CODE` | Defaults; each salon sets its own | `Europe/Zurich`, `de` |
+| `PAYMENT_BACKEND`, `STRIPE_*` | Online payment | pay at the salon |
+| `SMS_BACKEND`, `TWILIO_*` | SMS | off |
+| `SIGNUP_RETENTION_DAYS` | Days to keep event sign-ups | `365` |
+| `WEB_WORKERS` | Web server processes | `2` |
 | `DATABASE_URL` | Database location | SQLite file in `/data` |
 
-Without `EMAIL_HOST`, emails are printed to the log (`docker compose logs app`)
-instead of being sent, which is useful for trying things out.
-
-### Using PostgreSQL
-
-SQLite is enough for a club. For a larger installation set
-`DATABASE_URL=postgres://user:password@host:5432/dbname` in `.env` and restart.
-Existing SQLite data is not moved over automatically.
-
-## Example: Google Cloud
-
-1. In Compute Engine, create a VM: machine type `e2-micro`, region
-   `europe-west6` (Zurich), Debian or Ubuntu image, 10 GB disk, and tick
-   **Allow HTTP traffic** and **Allow HTTPS traffic**.
-2. Under **VPC network → IP addresses**, reserve a static external address for
-   the VM, and point your domain's A record at it.
-3. Connect with SSH and install Docker: `curl -fsSL https://get.docker.com | sudo sh`.
-4. Follow **Install** above.
-
-Google Cloud blocks outgoing mail on port 25. Use your mail provider's port
-587, which is the default here.
-
-## Extending
-
-Sign-up identity, notifications and payments are replaceable modules; see
-[docs/modules.md](docs/modules.md).
+Without `EMAIL_HOST`, emails are printed to the log (`docker compose logs app`).
 
 ## Development
 
 ```sh
-python3.12 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-DEBUG=1 pytest
-DEBUG=1 python manage.py migrate
-DEBUG=1 python manage.py createsuperuser
+python -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]'
+DEBUG=1 python manage.py migrate && DEBUG=1 python manage.py demo_salon
 DEBUG=1 python manage.py runserver
+SECRET_KEY=test pytest
 ```
 
-After changing any text, update the German translation:
-
-```sh
-DEBUG=1 python manage.py makemessages -l de --ignore ".venv/*" --ignore "tests/*" --no-location
-# translate the new entries in locale/de/LC_MESSAGES/django.po, then
-DEBUG=1 python manage.py compilemessages -l de --ignore .venv
-```
-
-## Licence
-
-MIT, see [LICENSE](LICENSE).
+Writing your own payment, notification or identity module: see
+[docs/modules.md](docs/modules.md).

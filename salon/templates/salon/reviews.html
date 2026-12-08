@@ -1,0 +1,14 @@
+{% extends "signups/base.html" %}
+{% load i18n salon_tags %}
+{% block robots %}index, follow{% endblock %}
+{% block title %}{% translate "Reviews" %} – {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Reviews" %}</h1>
+{% if rating.count %}<p class="big-rating">{{ rating.avg|stars }} <strong>{{ rating.avg }}</strong> / 5 · {% blocktranslate count n=rating.count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktranslate %}</p>{% endif %}
+{% include "salon/_reviews.html" with reviews=page.object_list %}
+<p class="pager">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">{% translate "Newer" %}</a>{% endif %}
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">{% translate "Older" %}</a>{% endif %}
+</p>
+<p><a href="{% url 'salon:home' %}">{% translate "Back to the salon" %}</a></p>
+{% endblock %}

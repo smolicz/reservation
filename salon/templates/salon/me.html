@@ -1,0 +1,19 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1>{% translate "My bookings" %}</h1>
+<p class="hint">{% blocktranslate with name=customer.name email=customer.email %}Signed in as {{ name }} ({{ email }}).{% endblocktranslate %}</p>
+<p><a class="button" href="{% url 'salon:book' %}">{% translate "Book an appointment" %}</a></p>
+<h2>{% translate "Coming up" %}</h2>
+<ul class="session-list">
+{% for b in upcoming %}<li><a href="{% url 'salon:booking' b.token %}">{{ b.starts_at|date:"D d.m.Y H:i" }} · {{ b.service_names }}<span>{{ b.employee.name }} · {{ b.get_status_display }}</span></a></li>
+{% empty %}<li class="muted">{% translate "No upcoming bookings." %}</li>{% endfor %}
+</ul>
+{% if past %}
+<h2>{% translate "Earlier" %}</h2>
+<ul class="session-list">
+{% for b in past %}<li><a href="{% url 'salon:booking' b.token %}">{{ b.starts_at|date:"d.m.Y" }} · {{ b.service_names }}<span>{{ b.employee.name }} · {{ b.get_status_display }}</span></a></li>{% endfor %}
+</ul>
+{% endif %}
+<form method="post" action="{% url 'salon:logout' %}">{% csrf_token %}<button type="submit" class="secondary">{% translate "Sign out" %}</button></form>
+{% endblock %}

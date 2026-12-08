@@ -23,17 +23,29 @@ def _session_state(session, now) -> str:
     return "open"
 
 
+def tenant_required(view):
+    def wrapper(request, *args, **kwargs):
+        if request.tenant is None:
+            raise Http404
+        return view(request, *args, **kwargs)
+
+    wrapper.__name__ = view.__name__
+    return wrapper
+
+
 @require_safe
+@tenant_required
 def home(request):
     sessions = Session.objects.filter(
-        ends_at__gte=timezone.now(), cancelled_at__isnull=True
+        tenant=request.tenant, ends_at__gte=timezone.now(), cancelled_at__isnull=True
     ).order_by("starts_at")
     return render(request, "signups/home.html", {"sessions": sessions})
 
 
 @require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
 def session_detail(request, public_id):
-    session = get_object_or_404(Session, public_id=public_id)
+    session = get_object_or_404(Session, public_id=public_id, tenant=request.tenant)
     now = timezone.now()
     form = SignupForm()
     send_error = None
@@ -74,15 +86,17 @@ def session_detail(request, public_id):
 
 
 @require_safe
+@tenant_required
 def signup_sent(request, public_id):
-    session = get_object_or_404(Session, public_id=public_id)
+    session = get_object_or_404(Session, public_id=public_id, tenant=request.tenant)
     return render(request, "signups/signup_sent.html", {"session": session})
 
 
 @require_safe
+@tenant_required
 def confirm(request, token):
     signup = get_identity().resolve(token)
-    if signup is None:
+    if signup is None or signup.session.tenant_id != request.tenant.pk:
         raise Http404
     manage_path = reverse("manage", args=[signup.token])
     if signup.status == Signup.Status.CANCELLED:
@@ -112,8 +126,11 @@ def _would_be_late(signup, now) -> bool:
 
 
 @require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
 def manage(request, token):
-    signup = get_object_or_404(Signup.objects.select_related("session"), token=token)
+    signup = get_object_or_404(
+        Signup.objects.select_related("session"), token=token, session__tenant=request.tenant
+    )
     session = signup.session
     error = None
     numbers = None

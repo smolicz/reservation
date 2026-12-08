@@ -184,10 +184,11 @@ class PenaltyRow:
     kind: str  # "late" or "no_show"
 
 
-def penalty_rows() -> list[PenaltyRow]:
-    """Late cancellations and no-shows, newest session first. One row per flag."""
+def penalty_rows(tenant) -> list[PenaltyRow]:
+    """Late cancellations and no-shows of one tenant, newest session first. One row per flag."""
     flagged = (
-        Signup.objects.filter(Q(late_cancel=True) | Q(no_show=True))
+        Signup.objects.filter(session__tenant=tenant)
+        .filter(Q(late_cancel=True) | Q(no_show=True))
         .filter(session__cancelled_at__isnull=True)
         .select_related("session")
         .order_by("-session__starts_at", "name")

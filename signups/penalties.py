@@ -2,14 +2,14 @@
 import csv
 
 from django.contrib import admin
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from signups import services
 
-_FORMULA_STARTS = ("=", "+", "-", "@")
+_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 
 
 def _safe_cell(value: str) -> str:
@@ -18,7 +18,9 @@ def _safe_cell(value: str) -> str:
 
 
 def penalties_view(request):
-    rows = services.penalty_rows()
+    if request.tenant is None:
+        raise Http404
+    rows = services.penalty_rows(request.tenant)
     if request.GET.get("format") == "csv":
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = 'attachment; filename="penalties.csv"'

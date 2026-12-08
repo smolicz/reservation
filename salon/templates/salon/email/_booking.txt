@@ -1,0 +1,5 @@
+{% load i18n salon_tags %}{% autoescape off %}{% translate "When" %}: {{ booking.starts_at|date:"l, d.m.Y H:i" }}–{{ booking.ends_at|time:"H:i" }}
+{% translate "What" %}: {{ booking.service_names }}
+{% translate "With" %}: {{ booking.employee.name }}
+{% translate "Where" %}: {{ tenant.name }}{% if tenant.address_line %}, {{ tenant.address_line }}{% endif %}{% if tenant.show_prices %}
+{% translate "Price" %}: {% price booking.amount_due tenant %}{% endif %}{% endautoescape %}

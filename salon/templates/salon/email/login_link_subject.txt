@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=tenant.name %}Your link to sign in at {{ name }}{% endblocktranslate %}{% endautoescape %}

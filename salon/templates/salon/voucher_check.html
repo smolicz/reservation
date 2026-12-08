@@ -1,0 +1,11 @@
+{% extends "signups/base.html" %}
+{% load i18n salon_tags %}
+{% block content %}
+<h1>{% translate "Check a gift voucher" %}</h1>
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="field">{{ form.code.label_tag }}{{ form.code }}{{ form.code.errors }}</div>
+  <button type="submit">{% translate "Check" %}</button>
+</form>
+{% if result %}<p class="notice">{% blocktranslate with until=result.valid_until|date:"d.m.Y" %}Valid until {{ until }}.{% endblocktranslate %} {% translate "Remaining" %}: {% price result.balance tenant %}</p>{% endif %}
+{% endblock %}

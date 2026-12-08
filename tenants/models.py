@@ -1,0 +1,247 @@
+"""Who the data belongs to.
+
+A tenant is one business (a salon, a club) with its own services, staff,
+bookings and customers. One deployment serves one tenant
+(``TENANCY_MODE=single``, installed at the client's premises) or many
+(``TENANCY_MODE=multi``, one host name per tenant).
+"""
+import re
+import zoneinfo
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+
+from tenants.images import SafeImageField, upload_to
+
+slug_validator = RegexValidator(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
+    _("Use lower-case letters, digits and hyphens; it becomes part of the address."),
+)
+color_validator = RegexValidator(r"^#[0-9a-fA-F]{6}$", _("Use a colour like #1f6f5c."))
+_HOST_RE = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+
+RESERVED_SLUGS = {"www", "admin", "api", "static", "media", "mail", "app", "platform"}
+
+
+def timezone_choices():
+    return [(name, name) for name in sorted(zoneinfo.available_timezones()) if "/" in name]
+
+
+def validate_host(value: str) -> None:
+    if not _HOST_RE.match(value):
+        raise ValidationError(_("Enter a host name such as booking.example.ch."))
+
+
+def validate_slug(value: str) -> None:
+    slug_validator(value)
+    if value in RESERVED_SLUGS:
+        raise ValidationError(_("This name is reserved."))
+
+
+def validate_social_url(value: str) -> None:
+    if value and not value.startswith("https://"):
+        raise ValidationError(_("Enter an address starting with https://"))
+
+
+class Tenant(models.Model):
+    """One business and its public profile."""
+
+    slug = models.CharField(
+        _("short name"), max_length=63, unique=True, validators=[validate_slug],
+        help_text=_("In multi-tenant mode the salon is reachable at <short name>.<platform domain>."),
+    )
+    name = models.CharField(_("name"), max_length=200)
+    is_active = models.BooleanField(_("active"), default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    # Profile, as shown on the public page.
+    tagline = models.CharField(_("tagline"), max_length=200, blank=True)
+    description = models.TextField(_("about us"), blank=True)
+    category = models.CharField(
+        _("kind of business"), max_length=100, blank=True,
+        help_text=_("For example: hair salon, beauty salon, barber, nail studio, massage."),
+    )
+    street = models.CharField(_("street and number"), max_length=200, blank=True)
+    postal_code = models.CharField(_("postal code"), max_length=20, blank=True)
+    city = models.CharField(_("city"), max_length=100, blank=True)
+    country = models.CharField(_("country"), max_length=100, blank=True, default="Schweiz")
+    latitude = models.DecimalField(
+        _("latitude"), max_digits=9, decimal_places=6, null=True, blank=True,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.DecimalField(
+        _("longitude"), max_digits=9, decimal_places=6, null=True, blank=True,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
+    phone = models.CharField(_("phone"), max_length=40, blank=True)
+    email = models.EmailField(_("email"), blank=True, help_text=_("Shown to customers."))
+    notify_email = models.EmailField(
+        _("email for new bookings"), blank=True,
+        help_text=_("Receives a message for every booking, change and cancellation."),
+    )
+    website = models.URLField(_("website"), blank=True, validators=[validate_social_url])
+    instagram = models.URLField(_("Instagram"), blank=True, validators=[validate_social_url])
+    facebook = models.URLField(_("Facebook"), blank=True, validators=[validate_social_url])
+    tiktok = models.URLField(_("TikTok"), blank=True, validators=[validate_social_url])
+    languages = models.CharField(_("languages spoken"), max_length=200, blank=True)
+    amenities = models.TextField(
+        _("amenities"), blank=True,
+        help_text=_("One per line, for example: Wi-Fi, wheelchair accessible, parking."),
+    )
+    payment_info = models.CharField(
+        _("payment methods"), max_length=200, blank=True,
+        help_text=_("For example: cash, cards, TWINT."),
+    )
+    logo = SafeImageField(_("logo"), upload_to=upload_to, blank=True)
+    cover = SafeImageField(_("cover picture"), upload_to=upload_to, blank=True)
+    color = models.CharField(_("colour"), max_length=7, default="#1f6f5c", validators=[color_validator])
+
+    # Booking rules.
+    booking_enabled = models.BooleanField(_("online booking open"), default=True)
+    show_prices = models.BooleanField(_("show prices"), default=True)
+    currency = models.CharField(_("currency"), max_length=3, default="CHF")
+    time_zone = models.CharField(_("time zone"), max_length=64, default="Europe/Zurich", choices=timezone_choices)
+    language = models.CharField(_("language of emails"), max_length=8, choices=settings.LANGUAGES, default="de")
+    slot_minutes = models.PositiveSmallIntegerField(
+        _("time grid (minutes)"), default=15, validators=[MinValueValidator(5), MaxValueValidator(120)],
+    )
+    min_notice_minutes = models.PositiveIntegerField(
+        _("minimum notice (minutes)"), default=60, validators=[MaxValueValidator(60 * 24 * 30)],
+    )
+    max_advance_days = models.PositiveSmallIntegerField(
+        _("bookable up to (days ahead)"), default=90, validators=[MinValueValidator(1), MaxValueValidator(730)],
+    )
+    cancel_hours = models.PositiveSmallIntegerField(
+        _("free cancellation until (hours before)"), default=24, validators=[MaxValueValidator(24 * 30)],
+    )
+    cancellation_policy = models.TextField(_("cancellation policy"), blank=True)
+    hold_minutes = models.PositiveSmallIntegerField(
+        _("unconfirmed bookings are held for (minutes)"), default=30,
+        validators=[MinValueValidator(5), MaxValueValidator(24 * 60)],
+    )
+    require_prepayment = models.BooleanField(
+        _("payment in advance required"), default=False,
+        help_text=_("Only takes effect when an online payment provider is set up."),
+    )
+    reminder_hours = models.PositiveSmallIntegerField(
+        _("reminder (hours before)"), default=24, validators=[MaxValueValidator(24 * 14)],
+        help_text=_("0 sends no reminders."),
+    )
+    ask_for_reviews = models.BooleanField(_("ask for a review after the visit"), default=True)
+    vouchers_enabled = models.BooleanField(_("sell gift vouchers"), default=True)
+    voucher_valid_days = models.PositiveSmallIntegerField(
+        _("gift vouchers valid for (days)"), default=730, validators=[MinValueValidator(30)],
+    )
+    payment_account = models.CharField(
+        _("payment account"), max_length=100, blank=True,
+        help_text=_("Account at the payment provider that receives this salon's payments (for example acct_…)."),
+        validators=[RegexValidator(r"^[A-Za-z0-9_]*$")],
+    )
+
+    class Meta:
+        verbose_name = _("salon")
+        verbose_name_plural = _("salons")
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def zone(self) -> zoneinfo.ZoneInfo:
+        return zoneinfo.ZoneInfo(self.time_zone)
+
+    @property
+    def host(self) -> str:
+        """The host name links in emails point to."""
+        if settings.TENANCY_MODE != "multi":
+            return settings.SITE_HOST
+        primary = self.domains.filter(is_primary=True).first()
+        if primary:
+            return primary.domain
+        return f"{self.slug}.{settings.PLATFORM_DOMAIN}"
+
+    @property
+    def base_url(self) -> str:
+        """Absolute address of the tenant's site, never taken from the request."""
+        if settings.TENANCY_MODE != "multi":
+            return settings.SITE_URL
+        return f"{settings.PLATFORM_SCHEME}://{self.host}"
+
+    def absolute(self, path: str) -> str:
+        return self.base_url + path
+
+    @property
+    def address_line(self) -> str:
+        place = " ".join(p for p in (self.postal_code, self.city) if p)
+        return ", ".join(p for p in (self.street, place) if p)
+
+    @property
+    def amenity_list(self) -> list[str]:
+        return [line.strip() for line in self.amenities.splitlines() if line.strip()]
+
+    @property
+    def map_url(self) -> str:
+        if self.latitude is not None and self.longitude is not None:
+            return (
+                "https://www.openstreetmap.org/?mlat="
+                f"{self.latitude}&mlon={self.longitude}#map=17/{self.latitude}/{self.longitude}"
+            )
+        if self.address_line:
+            from urllib.parse import quote
+
+            return "https://www.openstreetmap.org/search?query=" + quote(f"{self.address_line}, {self.country}")
+        return ""
+
+
+class Domain(models.Model):
+    """An extra host name for a tenant, for example the salon's own domain."""
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="domains")
+    domain = models.CharField(_("host name"), max_length=253, unique=True, validators=[validate_host])
+    is_primary = models.BooleanField(_("use in emailed links"), default=False)
+
+    class Meta:
+        verbose_name = _("domain")
+        verbose_name_plural = _("domains")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant"], condition=models.Q(is_primary=True), name="one_primary_domain_per_tenant"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.domain
+
+    def save(self, *args, **kwargs):
+        self.domain = self.domain.strip().lower().rstrip(".")
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        domain = (self.domain or "").strip().lower()
+        platform = getattr(settings, "PLATFORM_DOMAIN", "")
+        if platform and (domain == platform or domain.endswith("." + platform)):
+            raise ValidationError({"domain": _("Addresses under the platform domain are assigned automatically.")})
+
+
+class Membership(models.Model):
+    """Gives a user access to one tenant's back office."""
+
+    class Role(models.TextChoices):
+        OWNER = "owner", _("owner (everything)")
+        MANAGER = "manager", _("manager (everything except team access)")
+        STAFF = "staff", _("staff (calendar, bookings and customers)")
+
+    tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="memberships")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships")
+    role = models.CharField(_("role"), max_length=10, choices=Role.choices, default=Role.STAFF)
+
+    class Meta:
+        verbose_name = _("back-office access")
+        verbose_name_plural = _("back-office access")
+        constraints = [models.UniqueConstraint(fields=["tenant", "user"], name="one_membership_per_user_and_tenant")]
+
+    def __str__(self) -> str:
+        return f"{self.user} @ {self.tenant} ({self.get_role_display()})"

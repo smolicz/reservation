@@ -1,0 +1,4 @@
+{% load i18n %}{% autoescape off %}{% translate "The customer cancelled this booking:" %}
+
+{% include "salon/email/_booking.txt" %}
+{% translate "Customer" %}: {{ customer.name }} {{ customer.email }} {{ customer.phone }}{% endautoescape %}

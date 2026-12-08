@@ -11,5 +11,9 @@ def get_identity():
     return import_string(settings.IDENTITY_BACKEND)()
 
 
+def get_sms():
+    return import_string(settings.SMS_BACKEND)()
+
+
 def get_payments():
     return import_string(settings.PAYMENT_BACKEND)()

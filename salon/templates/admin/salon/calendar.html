@@ -1,0 +1,37 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'salon/admin-calendar.css' %}">{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> › <a href="{% url 'admin:salon_booking_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}</div>{% endblock %}
+{% block content %}
+<div class="cal-head">
+  <a href="?date={{ prev|date:'Y-m-d' }}">‹ {{ prev|date:"D d.m." }}</a>
+  <form method="get"><input type="date" name="date" value="{{ day|date:'Y-m-d' }}"> <input type="submit" value="{% translate 'Show' %}"></form>
+  <strong>{{ day|date:"l, d. F Y" }}</strong>
+  <a href="?date={{ next|date:'Y-m-d' }}">{{ next|date:"D d.m." }} ›</a>
+  <a class="button" href="{% url 'admin:salon_booking_new' %}">{% translate "New booking" %}</a>
+</div>
+{% if closed %}<p class="errornote">{% translate "The salon is closed on this day." %} {{ closed.reason }}</p>{% endif %}
+<div class="cal">
+  <div class="cal-times" style="height: {{ height }}px">{% for h in hours %}<span style="top: {{ h.top }}px">{{ h.label }}</span>{% endfor %}</div>
+  {% for col in columns %}
+  <div class="cal-col">
+    <div class="cal-name">{{ col.employee.name }}</div>
+    <div class="cal-body" style="height: {{ height }}px">
+      {% for h in hours %}<a class="cal-free" style="top: {{ h.top }}px" href="{% url 'admin:salon_booking_new' %}?employee={{ col.employee.pk }}&amp;start={{ h.iso }}" title="{% translate 'New booking' %}"></a>{% endfor %}
+      {% for item in col.items %}
+        {% if item.booking %}
+        <a class="cal-item status-{{ item.booking.status }}" style="top: {{ item.top }}px; height: {{ item.height }}px; border-color: {{ col.employee.color }}" href="{% url 'admin:salon_booking_change' item.booking.pk %}">
+          <strong>{{ item.booking.starts_at|time:"H:i" }}–{{ item.booking.ends_at|time:"H:i" }} {{ item.booking.customer.name }}</strong>
+          <span>{{ item.booking.service_names }}</span>
+        </a>
+        {% else %}
+        <div class="cal-absent" style="top: {{ item.top }}px; height: {{ item.height }}px">{{ item.absence.reason|default:_("absent") }}</div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% empty %}
+  <p>{% translate "Add your team first." %} <a href="{% url 'admin:salon_employee_add' %}">{% translate "Add a team member" %}</a></p>
+  {% endfor %}
+</div>
+{% endblock %}

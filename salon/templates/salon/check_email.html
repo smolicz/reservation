@@ -1,0 +1,7 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1>{% translate "Almost done" %}</h1>
+<p>{% blocktranslate count minutes=tenant.hold_minutes %}We sent you an email. Please open the link in it within {{ minutes }} minute to confirm your booking; until then we keep the time for you.{% plural %}We sent you an email. Please open the link in it within {{ minutes }} minutes to confirm your booking; until then we keep the time for you.{% endblocktranslate %}</p>
+<p class="hint">{% translate "No email? Look in the spam folder." %}</p>
+{% endblock %}

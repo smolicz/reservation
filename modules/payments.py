@@ -1,8 +1,31 @@
-"""What must be paid to complete a sign-up. Built in: nothing, pay on arrival."""
+"""What must be paid, and how. Built in: nothing online, pay on arrival.
+
+Two uses:
+
+* club sign-ups call ``checkout_url(signup, return_url)``;
+* salon bookings and gift vouchers call ``start(payment, return_url)`` and
+  receive the provider's confirmation through ``parse_webhook(request)``.
+"""
+from dataclasses import dataclass
+
+
+class PaymentProviderError(Exception):
+    """The provider could not be reached or answered unexpectedly."""
+
+
+@dataclass(frozen=True)
+class WebhookResult:
+    provider_ref: str
+    paid: bool
+    amount_minor: int | None = None  # amount in cents as reported by the provider
+    currency: str | None = None
 
 
 class PaymentProvider:
     """Base class. Subclass it and name the subclass in PAYMENT_BACKEND."""
+
+    #: True when start() can take payments online.
+    online = False
 
     def checkout_url(self, signup, return_url: str) -> str | None:
         """Where to send the member to pay, or None when nothing is due now.
@@ -12,7 +35,21 @@ class PaymentProvider:
         """
         raise NotImplementedError
 
+    def start(self, payment, return_url: str) -> str:
+        """Create a checkout for a salon Payment and return the address to send the customer to.
+
+        Store the provider's reference in ``payment.provider_ref`` (and save).
+        """
+        raise NotImplementedError
+
+    def parse_webhook(self, request) -> WebhookResult | None:
+        """Check a callback from the provider. Return None unless it is genuine."""
+        return None
+
 
 class PayOnArrival(PaymentProvider):
     def checkout_url(self, signup, return_url: str) -> str | None:
         return None
+
+    def start(self, payment, return_url: str) -> str:
+        raise NotImplementedError("Online payment is not set up.")

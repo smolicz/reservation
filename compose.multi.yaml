@@ -1,0 +1,58 @@
+# Many salons on one installation, each under its own address. See README.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: reservation
+      POSTGRES_USER: reservation
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TRUST_PROXY: "1"
+      TENANCY_MODE: multi
+      DATABASE_URL: postgres://reservation:${POSTGRES_PASSWORD}@db:5432/reservation
+    volumes:
+      - data:/data
+    depends_on:
+      - db
+
+  jobs:
+    build: .
+    restart: unless-stopped
+    command: ["jobs"]
+    env_file: .env
+    environment:
+      TENANCY_MODE: multi
+      DATABASE_URL: postgres://reservation:${POSTGRES_PASSWORD}@db:5432/reservation
+    volumes:
+      - data:/data
+    depends_on:
+      - app
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PLATFORM_DOMAIN: ${PLATFORM_DOMAIN}
+    volumes:
+      - ./Caddyfile.multi:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  db:
+  data:
+  caddy_data:
+  caddy_config:

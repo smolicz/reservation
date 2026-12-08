@@ -1,0 +1,13 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}
+
+{% translate "Your booking is confirmed." %}
+
+{% include "salon/email/_booking.txt" %}
+
+{% translate "See, move or cancel your booking:" %}
+{{ urls.manage }}
+{% translate "Add it to your calendar:" %}
+{{ urls.ics }}
+
+{% blocktranslate count hours=tenant.cancel_hours %}Free cancellation online up to {{ hours }} hour before the appointment.{% plural %}Free cancellation online up to {{ hours }} hours before the appointment.{% endblocktranslate %}
+{% include "salon/email/_footer.txt" %}{% endautoescape %}

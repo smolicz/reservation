@@ -135,7 +135,7 @@ def test_session_changed_counts_failed_emails_and_carries_on():
     s = make_session()
     make_signup(s)
     make_signup(s)
-    with mock.patch("modules.notifications.send_mail", side_effect=OSError("down")):
+    with mock.patch("modules.notifications.EmailMessage.send", side_effect=OSError("down")):
         assert services.session_changed(s) == 2
 
 

@@ -1,0 +1,17 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1>{% translate "My bookings" %}</h1>
+{% if expired %}<p class="notice notice-bad">{% translate "This link has expired or was already used. Ask for a new one." %}</p>{% endif %}
+{% if sent %}
+  <p class="notice">{% translate "If we know this address, we have sent a link to sign in. It works once, for 30 minutes." %}</p>
+{% else %}
+  <p>{% translate "Enter the email address you booked with. We send you a link to sign in; there is no password." %}</p>
+  <form method="post" action="{% url 'salon:login' %}" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="field">{{ form.email.label_tag }}{{ form.email }}{{ form.email.errors }}</div>
+    <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
+    <button type="submit">{% translate "Send link" %}</button>
+  </form>
+{% endif %}
+{% endblock %}

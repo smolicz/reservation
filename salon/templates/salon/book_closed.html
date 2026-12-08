@@ -1,0 +1,6 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1>{% translate "Book an appointment" %}</h1>
+<p class="notice">{% translate "Online booking is closed at the moment." %}{% if tenant.phone %} {% translate "Please call us:" %} <a href="tel:{{ tenant.phone|cut:' ' }}">{{ tenant.phone }}</a>{% endif %}</p>
+{% endblock %}

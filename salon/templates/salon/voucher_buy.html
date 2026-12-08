@@ -1,0 +1,19 @@
+{% extends "signups/base.html" %}
+{% load i18n salon_tags %}
+{% block content %}
+<h1>{% translate "Gift voucher" %}</h1>
+<p>{% blocktranslate with name=tenant.name %}A voucher for any service at {{ name }}.{% endblocktranslate %}</p>
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="field">{{ form.amount.label_tag }}
+    <div class="amounts">{% for a in amounts %}<label class="pill"><input type="radio" name="amount" value="{{ a|floatformat:0 }}"{% if form.amount.value|stringformat:"s" == a|floatformat:0 %} checked{% endif %}> {% price a tenant %}</label>{% endfor %}</div>
+    <p class="hint">{% translate "Or another amount:" %}</p>{{ form.amount }}{{ form.amount.errors }}</div>
+  <div class="field">{{ form.recipient_name.label_tag }}{{ form.recipient_name }}{{ form.recipient_name.errors }}</div>
+  <div class="field">{{ form.message.label_tag }}{{ form.message }}{{ form.message.errors }}</div>
+  <div class="field">{{ form.buyer_name.label_tag }}{{ form.buyer_name }}{{ form.buyer_name.errors }}</div>
+  <div class="field">{{ form.buyer_email.label_tag }}{{ form.buyer_email }}{{ form.buyer_email.errors }}<p class="hint">{{ form.buyer_email.help_text }}</p></div>
+  <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
+  <button type="submit">{% if online %}{% translate "Continue to payment" %}{% else %}{% translate "Order voucher" %}{% endif %}</button>
+</form>
+<p><a href="{% url 'salon:voucher_check' %}">{% translate "Check the value left on a voucher" %}</a></p>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% load i18n salon_tags %}{% autoescape off %}{% blocktranslate with name=voucher.buyer_name %}Hello {{ name }}{% endblocktranslate %}
+
+{% translate "Thank you! Here is your gift voucher:" %}
+
+{% translate "Code" %}: {{ voucher.code }}
+{% translate "Value" %}: {% price voucher.amount tenant %}{% if voucher.recipient_name %}
+{% translate "For" %}: {{ voucher.recipient_name }}{% endif %}
+{% translate "Valid until" %}: {{ voucher.valid_until|date:"d.m.Y" }}
+{% if voucher.message %}
+{{ voucher.message }}
+{% endif %}
+{% translate "Enter the code when booking online or show it at the salon." %}
+
+{{ tenant.name }}{% if tenant.phone %} · {{ tenant.phone }}{% endif %}{% endautoescape %}

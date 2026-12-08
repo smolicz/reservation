@@ -4,16 +4,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
+  <meta name="robots" content="{% block robots %}noindex{% endblock %}">
   <title>{% block title %}{{ club_name }}{% endblock %}</title>
+  {% block meta %}{% endblock %}
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">
+  <link rel="stylesheet" href="{% static 'salon/salon.css' %}">
+  {% if tenant %}<style nonce="{{ request.csp_nonce }}">:root { --accent: {{ tenant.color }}; }</style>{% endif %}
+  <script src="{% static 'salon/salon.js' %}" defer></script>
 </head>
-<body>
+<body{% if platform_domain %} data-platform-domain="{{ platform_domain }}"{% endif %}>
   <header class="site-header">
-    <a href="{% url 'home' %}">{{ club_name }}</a>
+    <a class="brand" href="{% url 'root' %}">{% if tenant.logo %}<img src="{{ tenant.logo.url }}" alt="" class="logo">{% endif %}{{ club_name }}</a>
+    <nav class="site-nav">
+      {% if tenant %}
+        <a href="{% url 'salon:book' %}">{% translate "Book" %}</a>
+        <a href="{% url 'salon:me' %}">{% translate "My bookings" %}</a>
+      {% endif %}
+      <form action="{% url 'set_language' %}" method="post" class="lang">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% get_available_languages as LANGUAGES %}
+        {% for code, name in LANGUAGES %}{% if code != LANGUAGE_CODE %}<button type="submit" name="language" value="{{ code }}" class="link" lang="{{ code }}">{{ code|upper }}</button>{% endif %}{% endfor %}
+      </form>
+    </nav>
   </header>
-  <main>
+  <main class="{% block main_class %}{% endblock %}">
     {% block content %}{% endblock %}
   </main>
+  {% if tenant %}
+  <footer class="site-footer">
+    {{ tenant.name }}{% if tenant.address_line %} · {{ tenant.address_line }}{% endif %}{% if tenant.phone %} · <a href="tel:{{ tenant.phone|cut:' ' }}">{{ tenant.phone }}</a>{% endif %}
+  </footer>
+  {% endif %}
 </body>
 </html>
