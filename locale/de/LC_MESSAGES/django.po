@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 21:41+0100\n"
+"POT-Creation-Date: 2026-12-08 23:37+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -13,6 +13,1241 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "The team member already has a booking or is absent at that time."
+msgstr ""
+"Das Teammitglied hat zu dieser Zeit bereits eine Buchung oder ist abwesend."
+
+msgid "Too late to change."
+msgstr "Zu spät für eine Änderung."
+
+msgid "Online booking is closed."
+msgstr "Die Online-Buchung ist geschlossen."
+
+msgid "This promo code is not valid."
+msgstr "Dieser Aktionscode ist nicht gültig."
+
+msgid "This gift voucher code is not valid or has no value left."
+msgstr "Dieser Gutscheincode ist nicht gültig oder hat keinen Restwert mehr."
+
+msgid "This is not possible."
+msgstr "Das ist nicht möglich."
+
+msgid "Too many unconfirmed bookings."
+msgstr "Zu viele unbestätigte Buchungen."
+
+msgid "picture"
+msgstr "Bild"
+
+msgid "booking"
+msgstr "Buchung"
+
+msgid "visits"
+msgstr "Besuche"
+
+msgid "Download as CSV"
+msgstr "Als CSV herunterladen"
+
+msgid "Delete personal data (keeps anonymous booking history)"
+msgstr "Personendaten löschen (anonyme Buchungsgeschichte bleibt)"
+
+#, python-format
+msgid "%(count)d customers anonymised."
+msgstr "%(count)d Kundinnen und Kunden anonymisiert."
+
+msgid "existing customer"
+msgstr "bestehender Kunde"
+
+msgid "or new customer: name"
+msgstr "oder neuer Kunde: Name"
+
+msgid "email"
+msgstr "E-Mail"
+
+msgid "phone"
+msgstr "Telefon"
+
+msgid "services"
+msgstr "Leistungen"
+
+msgid "team member"
+msgstr "Teammitglied"
+
+msgid "day"
+msgstr "Tag"
+
+msgid "time"
+msgstr "Uhrzeit"
+
+msgid "internal note"
+msgstr "interne Notiz"
+
+msgid "gift voucher code"
+msgstr "Geschenkgutschein-Code"
+
+msgid "promo code"
+msgstr "Aktionscode"
+
+msgid "Choose a customer or enter a name."
+msgstr "Wählen Sie einen Kunden aus oder geben Sie einen Namen ein."
+
+msgid "Too many services for one booking."
+msgstr "Zu viele Leistungen für eine Buchung."
+
+msgid "Price"
+msgstr "Preis"
+
+msgid "Notes"
+msgstr "Notizen"
+
+msgid "History"
+msgstr "Verlauf"
+
+msgid "price"
+msgstr "Preis"
+
+msgid "gift voucher"
+msgstr "Geschenkgutschein"
+
+msgid "customer's page"
+msgstr "Kundenseite"
+
+msgctxt "link"
+msgid "open"
+msgstr "öffnen"
+
+msgid "Mark as visited"
+msgstr "Als erschienen markieren"
+
+msgid "Mark as did not turn up"
+msgstr "Als nicht erschienen markieren"
+
+msgid "Cancel and tell the customers"
+msgstr "Stornieren und Kundschaft benachrichtigen"
+
+msgid "The selected bookings were cancelled."
+msgstr "Die ausgewählten Buchungen wurden storniert."
+
+msgid "The booking was saved."
+msgstr "Die Buchung wurde gespeichert."
+
+msgid "New booking"
+msgstr "Neue Buchung"
+
+msgid "Calendar"
+msgstr "Kalender"
+
+msgid "Reports"
+msgstr "Auswertungen"
+
+msgid "comment"
+msgstr "Kommentar"
+
+msgid "replied"
+msgstr "beantwortet"
+
+msgid "redeem at the salon now"
+msgstr "jetzt im Salon einlösen"
+
+msgid "Amount paid with this voucher at the counter."
+msgstr "Betrag, der an der Kasse mit diesem Gutschein bezahlt wird."
+
+msgid "More than the remaining value."
+msgstr "Mehr als der Restwert."
+
+msgid "The voucher is not valid."
+msgstr "Der Gutschein ist nicht gültig."
+
+msgid "The value of a paid voucher cannot change."
+msgstr "Der Wert eines bezahlten Gutscheins kann nicht geändert werden."
+
+msgid "at the salon"
+msgstr "im Salon"
+
+msgid "Mark as paid and send the code"
+msgstr "Als bezahlt markieren und Code senden"
+
+#, python-format
+msgid "%(count)d vouchers activated."
+msgstr "%(count)d Gutscheine aktiviert."
+
+msgid "Salon"
+msgstr "Salon"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Email"
+msgstr "E-Mail"
+
+msgid "Mobile phone"
+msgstr "Mobiltelefon"
+
+msgid "Message to the salon"
+msgstr "Nachricht an den Salon"
+
+msgid "Promo code"
+msgstr "Aktionscode"
+
+msgid "Gift voucher code"
+msgstr "Geschenkgutschein-Code"
+
+msgid "Send me news and offers by email."
+msgstr "Senden Sie mir Neuigkeiten und Angebote per E-Mail."
+
+msgid "I accept the cancellation policy."
+msgstr "Ich akzeptiere die Stornierungsbedingungen."
+
+msgid "Enter a phone number."
+msgstr "Bitte geben Sie eine Telefonnummer an."
+
+msgid "Your rating"
+msgstr "Ihre Bewertung"
+
+msgid "Your comment (optional)"
+msgstr "Ihr Kommentar (optional)"
+
+msgid "Value"
+msgstr "Wert"
+
+msgid "Your name"
+msgstr "Ihr Name"
+
+msgid "Your email"
+msgstr "Ihre E-Mail-Adresse"
+
+msgid "We send the voucher to this address."
+msgstr "Wir schicken den Gutschein an diese Adresse."
+
+msgid "For (name on the voucher)"
+msgstr "Für (Name auf dem Gutschein)"
+
+msgid "Personal message"
+msgstr "Persönliche Nachricht"
+
+msgid "Voucher code"
+msgstr "Gutscheincode"
+
+msgid "Monday"
+msgstr "Montag"
+
+msgid "Tuesday"
+msgstr "Dienstag"
+
+msgid "Wednesday"
+msgstr "Mittwoch"
+
+msgid "Thursday"
+msgstr "Donnerstag"
+
+msgid "Friday"
+msgstr "Freitag"
+
+msgid "Saturday"
+msgstr "Samstag"
+
+msgid "Sunday"
+msgstr "Sonntag"
+
+msgid "Choose an entry of this salon."
+msgstr "Wählen Sie einen Eintrag dieses Salons."
+
+msgid "name"
+msgstr "Name"
+
+msgid "description"
+msgstr "Beschreibung"
+
+msgid "order"
+msgstr "Reihenfolge"
+
+msgid "service category"
+msgstr "Leistungskategorie"
+
+msgid "service categories"
+msgstr "Leistungskategorien"
+
+msgid "category"
+msgstr "Kategorie"
+
+msgid "duration (minutes)"
+msgstr "Dauer (Minuten)"
+
+msgid "break afterwards (minutes)"
+msgstr "Pause danach (Minuten)"
+
+msgid "Time to clean up; customers do not see it."
+msgstr "Zeit zum Aufräumen; für die Kundschaft nicht sichtbar."
+
+msgid "price is a starting price"
+msgstr "Preis ist ein Ab-Preis"
+
+msgid "Shown as “from CHF …”."
+msgstr "Wird als «ab CHF …» angezeigt."
+
+msgid "bookable online"
+msgstr "online buchbar"
+
+msgid "offered"
+msgstr "im Angebot"
+
+msgid "service"
+msgstr "Leistung"
+
+msgid "job title"
+msgstr "Funktion"
+
+msgid "about"
+msgstr "Kurzporträt"
+
+msgid "photo"
+msgstr "Foto"
+
+msgid "Receives a copy of their bookings."
+msgstr "Erhält eine Kopie der eigenen Buchungen."
+
+msgid "works here"
+msgstr "arbeitet hier"
+
+msgid "calendar colour"
+msgstr "Kalenderfarbe"
+
+msgid "team"
+msgstr "Team"
+
+msgid "weekday"
+msgstr "Wochentag"
+
+msgid "from"
+msgstr "von"
+
+msgid "until"
+msgstr "bis"
+
+msgid "working hours"
+msgstr "Arbeitszeiten"
+
+msgid "The end must be after the start."
+msgstr "Das Ende muss nach dem Beginn liegen."
+
+msgid "reason"
+msgstr "Grund"
+
+msgid "absence"
+msgstr "Abwesenheit"
+
+msgid "absences"
+msgstr "Abwesenheiten"
+
+msgid "opens"
+msgstr "öffnet"
+
+msgid "closes"
+msgstr "schliesst"
+
+msgid "opening hours"
+msgstr "Öffnungszeiten"
+
+msgid "Closing time must be after opening time."
+msgstr "Die Schliesszeit muss nach der Öffnungszeit liegen."
+
+msgid "until (inclusive)"
+msgstr "bis (einschliesslich)"
+
+msgid "Shown to customers."
+msgstr "Wird der Kundschaft angezeigt."
+
+msgid "closed day"
+msgstr "Schliesstag"
+
+msgid "holidays and closed days"
+msgstr "Ferien und Schliesstage"
+
+msgid "The end must not be before the start."
+msgstr "Das Ende darf nicht vor dem Beginn liegen."
+
+msgid "notes (only the team sees these)"
+msgstr "Notizen (nur für das Team sichtbar)"
+
+msgid "agrees to news by email"
+msgstr "Neuigkeiten per E-Mail erwünscht"
+
+msgid "customer since"
+msgstr "Kunde seit"
+
+msgid "customer"
+msgstr "Kunde"
+
+msgid "customers"
+msgstr "Kunden"
+
+msgid "A customer with this email exists already."
+msgstr "Es gibt bereits einen Kundeneintrag mit dieser E-Mail-Adresse."
+
+msgid "code"
+msgstr "Code"
+
+msgid "discount in percent"
+msgstr "Rabatt in Prozent"
+
+msgid "discount as amount"
+msgstr "Rabatt als Betrag"
+
+msgid "valid from"
+msgstr "gültig ab"
+
+msgid "valid until"
+msgstr "gültig bis"
+
+msgid "may be used how often"
+msgstr "wie oft einlösbar"
+
+msgid "active"
+msgstr "aktiv"
+
+msgid "promo codes"
+msgstr "Aktionscodes"
+
+msgid "Give either a percentage or an amount."
+msgstr "Geben Sie entweder einen Prozentsatz oder einen Betrag an."
+
+msgid "This code exists already."
+msgstr "Diesen Code gibt es bereits."
+
+msgid "not yet confirmed"
+msgstr "noch nicht bestätigt"
+
+msgid "confirmed"
+msgstr "bestätigt"
+
+msgid "visited"
+msgstr "erschienen"
+
+msgid "did not turn up"
+msgstr "nicht erschienen"
+
+msgid "cancelled"
+msgstr "storniert"
+
+msgid "online"
+msgstr "online"
+
+msgid "entered by the team"
+msgstr "vom Team erfasst"
+
+msgid "pay at the salon"
+msgstr "Bezahlung im Salon"
+
+msgid "waiting for online payment"
+msgstr "wartet auf Online-Zahlung"
+
+msgid "paid online"
+msgstr "online bezahlt"
+
+msgid "refunded"
+msgstr "zurückerstattet"
+
+msgid "start"
+msgstr "Beginn"
+
+msgid "end"
+msgstr "Ende"
+
+msgid "status"
+msgstr "Status"
+
+msgid "booked"
+msgstr "gebucht"
+
+msgid "message from the customer"
+msgstr "Kundennachricht"
+
+msgid "discount"
+msgstr "Rabatt"
+
+msgid "paid with gift voucher"
+msgstr "mit Geschenkgutschein bezahlt"
+
+msgid "payment"
+msgstr "Zahlung"
+
+msgid "booked at"
+msgstr "gebucht am"
+
+msgid "confirmed at"
+msgstr "bestätigt am"
+
+msgid "cancelled at"
+msgstr "abgesagt am"
+
+msgid "bookings"
+msgstr "Buchungen"
+
+msgid "shown as"
+msgstr "angezeigt als"
+
+msgid "stars"
+msgstr "Sterne"
+
+msgid "written at"
+msgstr "verfasst am"
+
+msgid "shown on the page"
+msgstr "auf der Seite angezeigt"
+
+msgid "our reply"
+msgstr "unsere Antwort"
+
+msgid "review"
+msgstr "Bewertung"
+
+msgid "reviews"
+msgstr "Bewertungen"
+
+msgid "caption"
+msgstr "Bildlegende"
+
+msgid "pictures"
+msgstr "Bilder"
+
+msgid "not yet paid"
+msgstr "noch nicht bezahlt"
+
+msgid "valid"
+msgstr "gültig"
+
+msgid "value"
+msgstr "Wert"
+
+msgid "remaining value"
+msgstr "Restwert"
+
+msgid "bought by"
+msgstr "gekauft von"
+
+msgid "email of the buyer"
+msgstr "E-Mail des Käufers"
+
+msgid "for"
+msgstr "für"
+
+msgid "personal message"
+msgstr "persönliche Nachricht"
+
+msgid "created at"
+msgstr "erstellt am"
+
+msgid "paid at"
+msgstr "bezahlt am"
+
+msgid "gift vouchers"
+msgstr "Geschenkgutscheine"
+
+msgid "amount"
+msgstr "Betrag"
+
+msgid "note"
+msgstr "Notiz"
+
+msgid "at"
+msgstr "Zeitpunkt"
+
+msgid "use of a gift voucher"
+msgstr "Einlösung eines Geschenkgutscheins"
+
+msgid "uses of gift vouchers"
+msgstr "Einlösungen von Geschenkgutscheinen"
+
+msgid "open"
+msgstr "offen"
+
+msgid "paid"
+msgstr "bezahlt"
+
+msgid "failed"
+msgstr "fehlgeschlagen"
+
+msgid "online payment"
+msgstr "Online-Zahlung"
+
+msgid "online payments"
+msgstr "Online-Zahlungen"
+
+msgid "Home"
+msgstr "Start"
+
+msgid "Show"
+msgstr "Anzeigen"
+
+msgid "The salon is closed on this day."
+msgstr "Der Salon ist an diesem Tag geschlossen."
+
+msgid "absent"
+msgstr "abwesend"
+
+msgid "Add your team first."
+msgstr "Erfassen Sie zuerst Ihr Team."
+
+msgid "Add a team member"
+msgstr "Teammitglied hinzufügen"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Month"
+msgstr "Monat"
+
+msgid "Bookings"
+msgstr "Buchungen"
+
+msgid "Visited"
+msgstr "Erschienen"
+
+msgid "Did not turn up"
+msgstr "Nicht erschienen"
+
+msgid "Cancelled"
+msgstr "Storniert"
+
+msgid "Revenue"
+msgstr "Umsatz"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "New customers"
+msgstr "Neukunden"
+
+msgid "Team"
+msgstr "Team"
+
+msgid "Most booked services"
+msgstr "Meistgebuchte Leistungen"
+
+msgid "When"
+msgstr "Wann"
+
+msgid "What"
+msgstr "Was"
+
+msgid "With"
+msgstr "Bei"
+
+msgid "Where"
+msgstr "Wo"
+
+msgid "Status"
+msgstr "Status"
+
+#, python-format
+msgid "%(n)s of 5 stars"
+msgstr "%(n)s von 5 Sternen"
+
+#, python-format
+msgid "with %(name)s"
+msgstr "bei %(name)s"
+
+msgid "verified visit"
+msgstr "verifizierter Besuch"
+
+msgid "Reply from the salon"
+msgstr "Antwort des Salons"
+
+msgid "Book an appointment"
+msgstr "Termin buchen"
+
+msgid "Services"
+msgstr "Leistungen"
+
+msgid "Team member"
+msgstr "Teammitglied"
+
+msgid "Date and time"
+msgstr "Datum und Uhrzeit"
+
+msgid "Your details"
+msgstr "Ihre Angaben"
+
+msgid "More services"
+msgstr "Weitere Leistungen"
+
+msgid "No services can be booked online at the moment."
+msgstr "Zurzeit können keine Leistungen online gebucht werden."
+
+msgid "Continue"
+msgstr "Weiter"
+
+msgid "Change services"
+msgstr "Leistungen ändern"
+
+msgid ""
+"Nobody offers this combination of services online. Please book them "
+"separately or call the salon."
+msgstr ""
+"Diese Kombination von Leistungen bietet online niemand an. Bitte buchen Sie "
+"die Leistungen einzeln oder rufen Sie den Salon an."
+
+msgid "With whom?"
+msgstr "Bei wem?"
+
+msgid "No preference"
+msgstr "Keine Präferenz"
+
+msgid "the first free time with anyone"
+msgstr "erster freier Termin im ganzen Team"
+
+msgid "When?"
+msgstr "Wann?"
+
+#, python-format
+msgid "Free times with %(name)s."
+msgstr "Freie Termine bei %(name)s."
+
+msgid "Free times with anyone in the team."
+msgstr "Freie Termine im ganzen Team."
+
+msgid "Change"
+msgstr "Ändern"
+
+msgid "Earlier"
+msgstr "Früher"
+
+msgid "Later"
+msgstr "Später"
+
+msgid "No free times on this day."
+msgstr "An diesem Tag sind keine Termine frei."
+
+msgid "No free times this week. Try the next week."
+msgstr ""
+"In dieser Woche sind keine Termine frei. Versuchen Sie es in der nächsten "
+"Woche."
+
+msgid "Choose another time"
+msgstr "Andere Zeit wählen"
+
+msgid "Booked here before?"
+msgstr "Schon einmal hier gebucht?"
+
+msgid "Sign in with your email"
+msgstr "Mit Ihrer E-Mail-Adresse anmelden"
+
+msgid "We send you a link to confirm the booking."
+msgstr "Wir schicken Ihnen einen Link zur Bestätigung der Buchung."
+
+msgid "Promo code or gift voucher"
+msgstr "Aktionscode oder Geschenkgutschein"
+
+#, python-format
+msgid "Free cancellation online up to %(hours)s hour before the appointment."
+msgid_plural ""
+"Free cancellation online up to %(hours)s hours before the appointment."
+msgstr[0] "Online kostenlos stornierbar bis %(hours)s Stunde vor dem Termin."
+msgstr[1] "Online kostenlos stornierbar bis %(hours)s Stunden vor dem Termin."
+
+msgid "Book now"
+msgstr "Jetzt buchen"
+
+msgid "Online booking is closed at the moment."
+msgstr "Die Online-Buchung ist zurzeit geschlossen."
+
+msgid "Please call us:"
+msgstr "Bitte rufen Sie uns an:"
+
+msgid "Your booking"
+msgstr "Ihre Buchung"
+
+msgid "Your booking is held for you. It is confirmed once you have paid."
+msgstr ""
+"Ihre Buchung ist für Sie reserviert. Sie wird bestätigt, sobald Sie bezahlt "
+"haben."
+
+msgid "Pay now"
+msgstr "Jetzt bezahlen"
+
+msgid "Please confirm the booking with the link we sent you by email."
+msgstr ""
+"Bitte bestätigen Sie die Buchung mit dem Link, den wir Ihnen per E-Mail "
+"geschickt haben."
+
+msgid "Add to calendar"
+msgstr "Zum Kalender hinzufügen"
+
+msgid "Really cancel this booking?"
+msgstr "Diese Buchung wirklich stornieren?"
+
+msgid "Cancel booking"
+msgstr "Buchung stornieren"
+
+#, python-format
+msgid "You can cancel or move this booking online until %(deadline)s."
+msgstr ""
+"Sie können diese Buchung bis %(deadline)s online stornieren oder verschieben."
+
+msgid "This booking can no longer be changed online. Please call the salon."
+msgstr ""
+"Diese Buchung kann online nicht mehr geändert werden. Bitte rufen Sie den "
+"Salon an."
+
+msgid "Rate your visit"
+msgstr "Bewerten Sie Ihren Besuch"
+
+msgid "Book again"
+msgstr "Erneut buchen"
+
+msgid "Almost done"
+msgstr "Fast geschafft"
+
+#, python-format
+msgid ""
+"We sent you an email. Please open the link in it within %(minutes)s minute "
+"to confirm your booking; until then we keep the time for you."
+msgid_plural ""
+"We sent you an email. Please open the link in it within %(minutes)s minutes "
+"to confirm your booking; until then we keep the time for you."
+msgstr[0] ""
+"Wir haben Ihnen eine E-Mail geschickt. Bitte öffnen Sie den Link darin "
+"innert %(minutes)s Minute, um Ihre Buchung zu bestätigen; bis dahin halten "
+"wir den Termin für Sie frei."
+msgstr[1] ""
+"Wir haben Ihnen eine E-Mail geschickt. Bitte öffnen Sie den Link darin "
+"innert %(minutes)s Minuten, um Ihre Buchung zu bestätigen; bis dahin halten "
+"wir den Termin für Sie frei."
+
+msgid "No email? Look in the spam folder."
+msgstr "Keine E-Mail erhalten? Schauen Sie im Spam-Ordner nach."
+
+msgid "Your booking is confirmed"
+msgstr "Ihre Buchung ist bestätigt"
+
+msgid "Show my booking"
+msgstr "Meine Buchung anzeigen"
+
+msgid "This booking was cancelled"
+msgstr "Diese Buchung wurde storniert"
+
+msgid "Too late to confirm"
+msgstr "Zu spät für die Bestätigung"
+
+msgid "Sorry, this time is no longer available. Please choose another one."
+msgstr ""
+"Leider ist dieser Termin nicht mehr verfügbar. Bitte wählen Sie einen "
+"anderen."
+
+#, python-format
+msgid "Hello %(name)s"
+msgstr "Guten Tag %(name)s"
+
+msgid "We are sorry: the salon had to cancel this booking."
+msgstr "Es tut uns leid: Der Salon musste diese Buchung absagen."
+
+msgid "Your booking has been cancelled."
+msgstr "Ihre Buchung wurde storniert."
+
+msgid "You paid online; the salon will refund you."
+msgstr "Sie haben online bezahlt; der Salon erstattet Ihnen den Betrag zurück."
+
+msgid "Book a new time:"
+msgstr "Neuen Termin buchen:"
+
+#, python-format
+msgid "Booking cancelled: %(name)s, %(when)s"
+msgstr "Buchung storniert: %(name)s, %(when)s"
+
+msgid "Your booking now has a new time:"
+msgstr "Ihre Buchung wurde auf eine neue Zeit verschoben:"
+
+#, python-format
+msgid "New time for your booking: %(name)s, %(when)s"
+msgstr "Neue Zeit für Ihre Buchung: %(name)s, %(when)s"
+
+msgid "Please confirm your booking by opening this link:"
+msgstr "Bitte bestätigen Sie Ihre Buchung, indem Sie diesen Link öffnen:"
+
+#, python-format
+msgid "We keep the time for you for %(minutes)s minute."
+msgid_plural "We keep the time for you for %(minutes)s minutes."
+msgstr[0] "Wir halten den Termin %(minutes)s Minute für Sie frei."
+msgstr[1] "Wir halten den Termin %(minutes)s Minuten für Sie frei."
+
+msgid "If you did not book, ignore this email."
+msgstr "Falls Sie nicht gebucht haben, können Sie diese E-Mail ignorieren."
+
+#, python-format
+msgid "Please confirm your booking at %(name)s"
+msgstr "Bitte bestätigen Sie Ihre Buchung bei %(name)s"
+
+msgid "Your booking is confirmed."
+msgstr "Ihre Buchung ist bestätigt."
+
+msgid "See, move or cancel your booking:"
+msgstr "Hier können Sie Ihre Buchung ansehen, verschieben oder stornieren:"
+
+msgid "Add it to your calendar:"
+msgstr "In Ihren Kalender eintragen:"
+
+#, python-format
+msgid "Booking confirmed: %(name)s, %(when)s"
+msgstr "Buchung bestätigt: %(name)s, %(when)s"
+
+msgid "A reminder of your booking:"
+msgstr "Eine Erinnerung an Ihre Buchung:"
+
+#, python-format
+msgid "Reminder: %(name)s, %(when)s"
+msgstr "Erinnerung: %(name)s, %(when)s"
+
+msgid "Open this link to see your bookings. It works once, for 30 minutes:"
+msgstr ""
+"Öffnen Sie diesen Link, um Ihre Buchungen zu sehen. Er funktioniert einmal "
+"und ist 30 Minuten gültig:"
+
+msgid "If you did not ask for it, ignore this email."
+msgstr ""
+"Falls Sie diesen Link nicht angefordert haben, können Sie diese E-Mail "
+"ignorieren."
+
+#, python-format
+msgid "Your link to sign in at %(name)s"
+msgstr "Ihr Anmeldelink für %(name)s"
+
+msgid "Thank you for your visit. We would be glad to hear how you liked it:"
+msgstr ""
+"Vielen Dank für Ihren Besuch. Wir würden uns freuen zu erfahren, wie es "
+"Ihnen gefallen hat:"
+
+#, python-format
+msgid "How was your visit at %(name)s?"
+msgstr "Wie war Ihr Besuch bei %(name)s?"
+
+msgid "New online booking:"
+msgstr "Neue Online-Buchung:"
+
+msgid "Customer"
+msgstr "Kunde"
+
+msgid "Message"
+msgstr "Nachricht"
+
+#, python-format
+msgid "New booking: %(when)s, %(name)s"
+msgstr "Neue Buchung: %(when)s, %(name)s"
+
+msgid "The customer cancelled this booking:"
+msgstr "Der Kunde hat diese Buchung storniert:"
+
+#, python-format
+msgid "Booking cancelled: %(when)s, %(name)s"
+msgstr "Buchung storniert: %(when)s, %(name)s"
+
+msgid "A booking was moved to a new time:"
+msgstr "Eine Buchung wurde auf eine neue Zeit verschoben:"
+
+#, python-format
+msgid "Booking moved: %(when)s, %(name)s"
+msgstr "Buchung verschoben: %(when)s, %(name)s"
+
+msgid ""
+"A payment arrived after the time had been given to someone else. The booking "
+"was cancelled; please refund the customer."
+msgstr "Eine Zahlung ist eingegangen, nachdem der Termin bereits anderweitig vergeben war. Die Buchung wurde storniert; bitte erstatten Sie den Betrag zurück."
+
+#, python-format
+msgid "Refund needed: %(when)s, %(name)s"
+msgstr "Rückerstattung nötig: %(when)s, %(name)s"
+
+msgid "Thank you! Here is your gift voucher:"
+msgstr "Vielen Dank! Hier ist Ihr Geschenkgutschein:"
+
+msgid "Code"
+msgstr "Code"
+
+msgid "For"
+msgstr "Für"
+
+msgid "Valid until"
+msgstr "Gültig bis"
+
+msgid "Enter the code when booking online or show it at the salon."
+msgstr ""
+"Geben Sie den Code bei der Online-Buchung ein oder zeigen Sie ihn im Salon "
+"vor."
+
+#, python-format
+msgid "Your gift voucher for %(name)s"
+msgstr "Ihr Geschenkgutschein für %(name)s"
+
+#, python-format
+msgid "%(n)s review"
+msgid_plural "%(n)s reviews"
+msgstr[0] "%(n)s Bewertung"
+msgstr[1] "%(n)s Bewertungen"
+
+msgid "Open now"
+msgstr "Jetzt geöffnet"
+
+msgid "Closed now"
+msgstr "Jetzt geschlossen"
+
+msgid "Call"
+msgstr "Anrufen"
+
+msgid "Directions"
+msgstr "Route"
+
+msgid "Save as favourite"
+msgstr "Als Favorit speichern"
+
+msgid "Sections"
+msgstr "Bereiche"
+
+msgid "Pictures"
+msgstr "Bilder"
+
+msgid "Reviews"
+msgstr "Bewertungen"
+
+msgid "About"
+msgstr "Über uns"
+
+msgid "Gift vouchers"
+msgstr "Geschenkgutscheine"
+
+#, python-format
+msgid "Closed from %(start)s to %(end)s"
+msgstr "Geschlossen vom %(start)s bis %(end)s"
+
+msgid "Choose"
+msgstr "Auswählen"
+
+msgid "by phone"
+msgstr "telefonisch"
+
+msgid "No services listed yet."
+msgstr "Noch keine Leistungen erfasst."
+
+msgid "Continue to booking"
+msgstr "Weiter zur Buchung"
+
+msgid "All reviews"
+msgstr "Alle Bewertungen"
+
+msgid "No reviews yet. Only customers who visited the salon can write one."
+msgstr ""
+"Noch keine Bewertungen. Nur Kundinnen und Kunden, die den Salon besucht "
+"haben, können eine Bewertung schreiben."
+
+msgid "Opening hours"
+msgstr "Öffnungszeiten"
+
+msgid "closed"
+msgstr "geschlossen"
+
+msgid "Contact"
+msgstr "Kontakt"
+
+msgid "Address"
+msgstr "Adresse"
+
+msgid "Show on map"
+msgstr "Auf der Karte anzeigen"
+
+msgid "Phone"
+msgstr "Telefon"
+
+msgid "Website"
+msgstr "Website"
+
+msgid "Languages"
+msgstr "Sprachen"
+
+msgid "Payment"
+msgstr "Zahlung"
+
+msgid "Amenities"
+msgstr "Ausstattung"
+
+msgid "Cancellation policy"
+msgstr "Stornierungsbedingungen"
+
+#, python-format
+msgid ""
+"Bookings can be cancelled or moved free of charge online up to %(hours)s "
+"hour before the appointment."
+msgid_plural ""
+"Bookings can be cancelled or moved free of charge online up to %(hours)s "
+"hours before the appointment."
+msgstr[0] ""
+"Buchungen können bis %(hours)s Stunde vor dem Termin online kostenlos "
+"storniert oder verschoben werden."
+msgstr[1] ""
+"Buchungen können bis %(hours)s Stunden vor dem Termin online kostenlos "
+"storniert oder verschoben werden."
+
+msgid "Give someone a treat: a voucher for any service, valid for two years."
+msgstr ""
+"Machen Sie jemandem eine Freude: ein Gutschein für eine beliebige Leistung, "
+"zwei Jahre gültig."
+
+msgid "Buy a gift voucher"
+msgstr "Geschenkgutschein kaufen"
+
+msgid "My bookings"
+msgstr "Meine Buchungen"
+
+msgid "This link has expired or was already used. Ask for a new one."
+msgstr ""
+"Dieser Link ist abgelaufen oder wurde bereits verwendet. Fordern Sie einen "
+"neuen an."
+
+msgid ""
+"If we know this address, we have sent a link to sign in. It works once, for "
+"30 minutes."
+msgstr ""
+"Falls uns diese Adresse bekannt ist, haben wir Ihnen einen Anmeldelink "
+"geschickt. Er funktioniert einmal und ist 30 Minuten gültig."
+
+msgid ""
+"Enter the email address you booked with. We send you a link to sign in; "
+"there is no password."
+msgstr ""
+"Geben Sie die E-Mail-Adresse ein, mit der Sie gebucht haben. Wir schicken "
+"Ihnen einen Anmeldelink; ein Passwort gibt es nicht."
+
+msgid "Send link"
+msgstr "Link senden"
+
+#, python-format
+msgid "Signed in as %(name)s (%(email)s)."
+msgstr "Angemeldet als %(name)s (%(email)s)."
+
+msgid "Coming up"
+msgstr "Bevorstehend"
+
+msgid "No upcoming bookings."
+msgstr "Keine bevorstehenden Buchungen."
+
+msgid "Sign out"
+msgstr "Abmelden"
+
+msgid "Keep the current time"
+msgstr "Bisherige Zeit beibehalten"
+
+msgid "Thank you for your review!"
+msgstr "Vielen Dank für Ihre Bewertung!"
+
+#, python-format
+msgid "Your review is shown as “%(name)s”."
+msgstr "Ihre Bewertung wird als «%(name)s» angezeigt."
+
+msgid "Send review"
+msgstr "Bewertung senden"
+
+msgid "Newer"
+msgstr "Neuere"
+
+msgid "Older"
+msgstr "Ältere"
+
+msgid "Back to the salon"
+msgstr "Zurück zum Salon"
+
+msgid "booking confirmed"
+msgstr "Buchung bestätigt"
+
+msgid "new time"
+msgstr "neuer Termin"
+
+msgid "booking cancelled"
+msgstr "Buchung storniert"
+
+msgid "reminder"
+msgstr "Erinnerung"
+
+msgid "Gift voucher"
+msgstr "Geschenkgutschein"
+
+msgid "Remaining"
+msgstr "Restwert"
+
+msgid ""
+"Thank you for your order. Please pay the voucher at the salon; we then send "
+"you the code by email."
+msgstr ""
+"Vielen Dank für Ihre Bestellung. Bitte bezahlen Sie den Gutschein im Salon; "
+"danach schicken wir Ihnen den Code per E-Mail."
+
+msgid "Enter the code when you book online, or show it at the salon."
+msgstr ""
+"Geben Sie den Code bei der Online-Buchung ein oder zeigen Sie ihn im Salon "
+"vor."
+
+msgid "Print"
+msgstr "Drucken"
+
+#, python-format
+msgid "A voucher for any service at %(name)s."
+msgstr "Ein Gutschein für eine beliebige Leistung bei %(name)s."
+
+msgid "Or another amount:"
+msgstr "Oder ein anderer Betrag:"
+
+msgid "Continue to payment"
+msgstr "Weiter zur Zahlung"
+
+msgid "Order voucher"
+msgstr "Gutschein bestellen"
+
+msgid "Check the value left on a voucher"
+msgstr "Restwert eines Gutscheins prüfen"
+
+msgid "Check a gift voucher"
+msgstr "Geschenkgutschein prüfen"
+
+msgid "Check"
+msgstr "Prüfen"
+
+#, python-format
+msgid "Valid until %(until)s."
+msgstr "Gültig bis %(until)s."
+
+#, python-format
+msgid "from %(price)s"
+msgstr "ab %(price)s"
+
+#, python-format
+msgid "%(h)d h %(m)d min"
+msgstr "%(h)d Std. %(m)d Min."
+
+#, python-format
+msgid "%(h)d h"
+msgstr "%(h)d Std."
+
+#, python-format
+msgid "%(m)d min"
+msgstr "%(m)d Min."
+
+msgid "Sorry, this time has just been taken. Please choose another one."
+msgstr ""
+"Leider wurde dieser Termin soeben vergeben. Bitte wählen Sie einen anderen."
+
+msgid ""
+"You have unconfirmed bookings. Please confirm them with the link in your "
+"email first."
+msgstr "Sie haben unbestätigte Buchungen. Bitte bestätigen Sie diese zuerst mit dem Link in Ihrer E-Mail."
+
+msgid "Too many attempts. Please try again later."
+msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
+
+msgid "We could not send the email. Please try again in a moment."
+msgstr ""
+"Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch "
+"einmal."
+
+msgid "The payment could not be started. Please try again in a moment."
+msgstr ""
+"Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es gleich "
+"noch einmal."
+
 #, python-format
 msgid "%(count)d email could not be sent. Please tell that person yourself."
 msgid_plural ""
@@ -21,8 +1256,8 @@ msgstr[0] ""
 "%(count)d E-Mail konnte nicht gesendet werden. Bitte informieren Sie diese "
 "Person selbst."
 msgstr[1] ""
-"%(count)d E-Mails konnten nicht gesendet werden. Bitte informieren Sie diese"
-" Personen selbst."
+"%(count)d E-Mails konnten nicht gesendet werden. Bitte informieren Sie diese "
+"Personen selbst."
 
 msgid "headcount"
 msgstr "Teilnehmerzahl"
@@ -64,17 +1299,8 @@ msgstr "Kinder"
 msgid "Please enter at least one person."
 msgstr "Bitte geben Sie mindestens eine Person an."
 
-msgid "Name"
-msgstr "Name"
-
-msgid "Email"
-msgstr "E-Mail"
-
 msgid "title"
 msgstr "Titel"
-
-msgid "description"
-msgstr "Beschreibung"
 
 msgid "place"
 msgstr "Ort"
@@ -108,9 +1334,6 @@ msgstr ""
 "Wer sich später als so viele Stunden vor Beginn abmeldet, wird als späte "
 "Abmeldung vermerkt."
 
-msgid "cancelled at"
-msgstr "abgesagt am"
-
 msgid "session"
 msgstr "Anlass"
 
@@ -120,17 +1343,8 @@ msgstr "Anlässe"
 msgid "waiting for confirmation"
 msgstr "wartet auf Bestätigung"
 
-msgid "confirmed"
-msgstr "bestätigt"
-
 msgid "deregistered"
 msgstr "abgemeldet"
-
-msgid "name"
-msgstr "Name"
-
-msgid "email"
-msgstr "E-Mail"
 
 msgid "adults"
 msgstr "Erwachsene"
@@ -138,23 +1352,14 @@ msgstr "Erwachsene"
 msgid "children"
 msgstr "Kinder"
 
-msgid "status"
-msgstr "Status"
-
 msgid "entered by an organiser"
 msgstr "vom Organisationsteam erfasst"
 
 msgid "late cancellation"
 msgstr "späte Abmeldung"
 
-msgid "did not turn up"
-msgstr "nicht erschienen"
-
 msgid "signed up at"
 msgstr "angemeldet am"
-
-msgid "confirmed at"
-msgstr "bestätigt am"
 
 msgid "deregistered at"
 msgstr "abgemeldet am"
@@ -168,35 +1373,23 @@ msgstr "Anmeldungen"
 msgid "Late cancellations and no-shows"
 msgstr "Späte Abmeldungen und Nichterscheinen"
 
-msgid "Download as CSV"
-msgstr "Als CSV herunterladen"
-
 msgid "Session"
 msgstr "Anlass"
 
 msgid "Date"
 msgstr "Datum"
 
-msgid "What"
-msgstr "Was"
-
 msgid "Late cancellation"
 msgstr "Späte Abmeldung"
-
-msgid "Did not turn up"
-msgstr "Nicht erschienen"
 
 msgid "Nobody has cancelled late or missed a session."
 msgstr "Niemand hat sich spät abgemeldet oder einen Anlass verpasst."
 
-msgid "When"
-msgstr "Wann"
-
-msgid "Where"
-msgstr "Wo"
-
 msgid "Admission fee"
 msgstr "Eintritt"
+
+msgid "Book"
+msgstr "Buchen"
 
 msgid "You are signed up"
 msgstr "Sie sind angemeldet"
@@ -232,8 +1425,8 @@ msgid ""
 "This session has already started or was cancelled, so the sign-up could not "
 "be confirmed."
 msgstr ""
-"Dieser Anlass hat bereits begonnen oder wurde abgesagt. Die Anmeldung konnte"
-" deshalb nicht bestätigt werden."
+"Dieser Anlass hat bereits begonnen oder wurde abgesagt. Die Anmeldung konnte "
+"deshalb nicht bestätigt werden."
 
 #, python-format
 msgid "Hello %(name)s,"
@@ -333,9 +1526,6 @@ msgstr "Wieder anmelden"
 msgid "Change the numbers"
 msgstr "Personenzahl ändern"
 
-msgid "Save"
-msgstr "Speichern"
-
 msgid "Deregister"
 msgstr "Abmelden"
 
@@ -396,16 +1586,285 @@ msgstr ""
 msgid "Back to the session"
 msgstr "Zurück zum Anlass"
 
-msgid "Too many attempts. Please try again later."
-msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
-
-msgid "We could not send the email. Please try again in a moment."
-msgstr ""
-"Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch "
-"einmal."
-
 msgid "There are not enough places left for that many people."
 msgstr "Für so viele Personen sind nicht mehr genügend Plätze frei."
 
 msgid "This session can no longer be changed."
 msgstr "Dieser Anlass kann nicht mehr geändert werden."
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Address and contact"
+msgstr "Adresse und Kontakt"
+
+msgid "Good to know"
+msgstr "Gut zu wissen"
+
+msgid "Online booking"
+msgstr "Online-Buchung"
+
+msgid "Platform"
+msgstr "Plattform"
+
+msgid "address"
+msgstr "Adresse"
+
+msgid "user name"
+msgstr "Benutzername"
+
+msgid "password"
+msgstr "Passwort"
+
+msgid "This user name is taken. Choose another one."
+msgstr "Dieser Benutzername ist bereits vergeben. Wählen Sie einen anderen."
+
+msgid "new password"
+msgstr "neues Passwort"
+
+msgid "Leave empty to keep the current password."
+msgstr "Leer lassen, um das aktuelle Passwort zu behalten."
+
+msgid "Back office"
+msgstr "Backoffice"
+
+msgid "Overview"
+msgstr "Übersicht"
+
+msgid "Salons"
+msgstr "Salons"
+
+#, python-format
+msgid "The picture is too large (at most %(mb)d MB)."
+msgstr "Das Bild ist zu gross (höchstens %(mb)d MB)."
+
+msgid "Upload a JPEG, PNG, GIF or WebP picture."
+msgstr "Laden Sie ein Bild im Format JPEG, PNG, GIF oder WebP hoch."
+
+msgid "This file is not a picture we can use."
+msgstr "Diese Datei ist kein verwendbares Bild."
+
+msgid "Unknown address."
+msgstr "Unbekannte Adresse."
+
+msgid ""
+"Use lower-case letters, digits and hyphens; it becomes part of the address."
+msgstr ""
+"Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche; der Name wird Teil "
+"der Adresse."
+
+msgid "Use a colour like #1f6f5c."
+msgstr "Geben Sie eine Farbe wie #1f6f5c an."
+
+msgid "Enter a host name such as booking.example.ch."
+msgstr "Geben Sie einen Hostnamen wie booking.example.ch ein."
+
+msgid "This name is reserved."
+msgstr "Dieser Name ist reserviert."
+
+msgid "Enter an address starting with https://"
+msgstr "Geben Sie eine Adresse ein, die mit https:// beginnt"
+
+msgid "short name"
+msgstr "Kurzname"
+
+msgid ""
+"In multi-tenant mode the salon is reachable at this name followed by the "
+"platform domain."
+msgstr "Im Mehrmandantenbetrieb ist der Salon unter diesem Namen, gefolgt von der Plattform-Domain, erreichbar."
+
+msgid "tagline"
+msgstr "Slogan"
+
+msgid "about us"
+msgstr "Über uns"
+
+msgid "kind of business"
+msgstr "Art des Betriebs"
+
+msgid "For example: hair salon, beauty salon, barber, nail studio, massage."
+msgstr ""
+"Zum Beispiel: Coiffeursalon, Kosmetikstudio, Barbershop, Nagelstudio, "
+"Massage."
+
+msgid "street and number"
+msgstr "Strasse und Hausnummer"
+
+msgid "postal code"
+msgstr "PLZ"
+
+msgid "city"
+msgstr "Ort"
+
+msgid "country"
+msgstr "Land"
+
+msgid "latitude"
+msgstr "Breitengrad"
+
+msgid "longitude"
+msgstr "Längengrad"
+
+msgid "email for new bookings"
+msgstr "E-Mail für neue Buchungen"
+
+msgid "Receives a message for every booking, change and cancellation."
+msgstr "Erhält eine Nachricht bei jeder Buchung, Änderung und Stornierung."
+
+msgid "website"
+msgstr "Website"
+
+msgid "Instagram"
+msgstr "Instagram"
+
+msgid "Facebook"
+msgstr "Facebook"
+
+msgid "TikTok"
+msgstr "TikTok"
+
+msgid "languages spoken"
+msgstr "gesprochene Sprachen"
+
+msgid "amenities"
+msgstr "Ausstattung"
+
+msgid "One per line, for example: Wi-Fi, wheelchair accessible, parking."
+msgstr ""
+"Eine Angabe pro Zeile, zum Beispiel: WLAN, rollstuhlgängig, Parkplätze."
+
+msgid "payment methods"
+msgstr "Zahlungsmittel"
+
+msgid "For example: cash, cards, TWINT."
+msgstr "Zum Beispiel: Bargeld, Karten, TWINT."
+
+msgid "logo"
+msgstr "Logo"
+
+msgid "cover picture"
+msgstr "Titelbild"
+
+msgid "colour"
+msgstr "Farbe"
+
+msgid "online booking open"
+msgstr "Online-Buchung geöffnet"
+
+msgid "show prices"
+msgstr "Preise anzeigen"
+
+msgid "currency"
+msgstr "Währung"
+
+msgid "time zone"
+msgstr "Zeitzone"
+
+msgid "language of emails"
+msgstr "Sprache der E-Mails"
+
+msgid "time grid (minutes)"
+msgstr "Zeitraster (Minuten)"
+
+msgid "minimum notice (minutes)"
+msgstr "Mindestvorlaufzeit (Minuten)"
+
+msgid "bookable up to (days ahead)"
+msgstr "buchbar bis (Tage im Voraus)"
+
+msgid "free cancellation until (hours before)"
+msgstr "kostenlose Stornierung bis (Stunden vorher)"
+
+msgid "cancellation policy"
+msgstr "Stornierungsbedingungen"
+
+msgid "unconfirmed bookings are held for (minutes)"
+msgstr "unbestätigte Buchungen werden reserviert für (Minuten)"
+
+msgid "payment in advance required"
+msgstr "Vorauszahlung erforderlich"
+
+msgid "Only takes effect when an online payment provider is set up."
+msgstr "Wirkt nur, wenn ein Anbieter für Online-Zahlungen eingerichtet ist."
+
+msgid "reminder (hours before)"
+msgstr "Erinnerung (Stunden vorher)"
+
+msgid "0 sends no reminders."
+msgstr "Bei 0 werden keine Erinnerungen verschickt."
+
+msgid "ask for a review after the visit"
+msgstr "nach dem Besuch um eine Bewertung bitten"
+
+msgid "sell gift vouchers"
+msgstr "Geschenkgutscheine verkaufen"
+
+msgid "gift vouchers valid for (days)"
+msgstr "Geschenkgutscheine gültig für (Tage)"
+
+msgid "payment account"
+msgstr "Zahlungskonto"
+
+msgid ""
+"Account at the payment provider that receives this salon's payments (for "
+"example acct_…)."
+msgstr ""
+"Konto beim Zahlungsanbieter, auf das die Zahlungen dieses Salons gehen (zum "
+"Beispiel acct_…)."
+
+msgid "salon"
+msgstr "Salon"
+
+msgid "salons"
+msgstr "Salons"
+
+msgid "host name"
+msgstr "Hostname"
+
+msgid "use in emailed links"
+msgstr "in E-Mail-Links verwenden"
+
+msgid "domain"
+msgstr "Domain"
+
+msgid "domains"
+msgstr "Domains"
+
+msgid "Addresses under the platform domain are assigned automatically."
+msgstr "Adressen unter der Plattform-Domain werden automatisch vergeben."
+
+msgid "owner (everything)"
+msgstr "Inhaber/in (alles)"
+
+msgid "manager (everything except team access)"
+msgstr "Leitung (alles ausser Team-Zugänge)"
+
+msgid "staff (calendar, bookings and customers)"
+msgstr "Mitarbeitende (Kalender, Buchungen und Kundschaft)"
+
+msgid "role"
+msgstr "Rolle"
+
+msgid "back-office access"
+msgstr "Backoffice-Zugang"
+
+msgid "Find a salon and book online"
+msgstr "Salon finden und online buchen"
+
+msgid "Salon or service"
+msgstr "Salon oder Leistung"
+
+msgid "e.g. haircut, manicure"
+msgstr "z. B. Haarschnitt, Maniküre"
+
+msgid "Place or postal code"
+msgstr "Ort oder PLZ"
+
+msgid "Search"
+msgstr "Suchen"
+
+msgid "Your favourites"
+msgstr "Ihre Favoriten"
+
+msgid "No salons found."
+msgstr "Keine Salons gefunden."

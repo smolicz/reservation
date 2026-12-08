@@ -51,7 +51,7 @@ class Tenant(models.Model):
 
     slug = models.CharField(
         _("short name"), max_length=63, unique=True, validators=[validate_slug],
-        help_text=_("In multi-tenant mode the salon is reachable at <short name>.<platform domain>."),
+        help_text=_("In multi-tenant mode the salon is reachable at this name followed by the platform domain."),
     )
     name = models.CharField(_("name"), max_length=200)
     is_active = models.BooleanField(_("active"), default=True)

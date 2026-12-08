@@ -9,12 +9,13 @@ description = "Online booking for salons and clubs: one salon per installation o
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = [
-    "django>=5.2,<6",
-    "gunicorn",
-    "whitenoise",
-    "dj-database-url",
-    "psycopg[binary]",
-    "pillow",
+    # Lower bounds exclude releases with published security advisories.
+    "django>=5.2.20,<6",
+    "gunicorn>=23",
+    "whitenoise>=6.6",
+    "dj-database-url>=2",
+    "psycopg[binary]>=3.2",
+    "pillow>=12",
 ]
 
 [project.optional-dependencies]

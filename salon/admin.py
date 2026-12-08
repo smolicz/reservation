@@ -8,7 +8,7 @@ from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
-from django.utils.translation import gettext
+from django.utils.translation import gettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
 from salon import availability, reports, vouchers
@@ -271,7 +271,7 @@ class BookingAdmin(TenantScopedAdmin):
     @admin.display(description=_("customer's page"))
     def customer_link(self, obj):
         url = reverse("salon:booking", args=[obj.token])
-        return format_html('<a href="{}" rel="noopener">{}</a>', url, gettext("open"))
+        return format_html('<a href="{}" rel="noopener">{}</a>', url, pgettext("link", "open"))
 
     def get_urls(self):
         return [
