@@ -41,6 +41,8 @@ class StripeCheckout(PaymentProvider):
             "success_url": return_url,
             "cancel_url": return_url,
             "client_reference_id": str(payment.pk),
+            # As short as Stripe allows; the time is kept for about as long (salon.booking.CHECKOUT_HOLD).
+            "expires_at": str(int(time.time()) + 31 * 60),
             "line_items[0][quantity]": "1",
             "line_items[0][price_data][currency]": payment.currency.lower(),
             "line_items[0][price_data][unit_amount]": str(_minor(payment.amount)),

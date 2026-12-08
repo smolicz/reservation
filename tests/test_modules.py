@@ -86,6 +86,8 @@ def test_pay_on_arrival_needs_nothing():
 
 
 def test_sms_numbers_and_sending(settings):
+    from datetime import timedelta
+
     from modules.sms import normalise_phone
 
     assert normalise_phone("079 123 45 67") == "+41791234567"
@@ -97,7 +99,9 @@ def test_sms_numbers_and_sending(settings):
 
     tenant, cut, *_ = make_salon()
     RecordingSms.sent.clear()
-    rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), details=rules.CustomerDetails("E", "e@example.ch", "079 123 45 67"), verified=True)
+    booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), details=rules.CustomerDetails("E", "e@example.ch", "079 123 45 67"), verified=True)
+    assert not RecordingSms.sent  # nothing for what the customer just did themselves
+    rules.send_reminders(now=booking.starts_at - timedelta(hours=2))
     assert RecordingSms.sent and RecordingSms.sent[0][0] == "+41791234567" and "/b/" in RecordingSms.sent[0][1]
 
 

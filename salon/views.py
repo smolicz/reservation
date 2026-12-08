@@ -244,7 +244,9 @@ def book(request):
     if not slot_ok:
         context["error"] = ERRORS[rules.SLOT_TAKEN]
         context["step_back"] = reverse("salon:book") + "?" + _query(services, employee, day=timezone.localtime(start).date())
-    initial = {"name": customer.name, "email": customer.email, "phone": customer.phone} if customer else None
+    initial = None
+    if customer:
+        initial = {"name": customer.name, "email": customer.email, "phone": customer.phone if customer.verified_at else ""}
     form = DetailsForm(request.POST if request.method == "POST" else None, initial=initial)
     status = 200
     if request.method == "POST" and slot_ok:
@@ -263,6 +265,7 @@ def book(request):
                     details=rules.CustomerDetails(data["name"], data["email"], data["phone"], data["marketing_ok"]),
                     customer=customer if verified else None, note=data["note"],
                     promo_code=data["promo_code"], voucher_code=data["voucher_code"], verified=verified,
+                    client=ratelimit.client_key(request),
                 )
             except rules.BookingError as exc:
                 field = {"bad_promo": "promo_code", "bad_voucher": "voucher_code"}.get(exc.code)
@@ -327,6 +330,8 @@ def booking_detail(request, token):
         action = request.POST.get("action")
         try:
             if action == "cancel":
+                if _too_many(request, "cancel", limit=10):
+                    return _slow_down()
                 rules.cancel_booking(booking)
                 return redirect("salon:booking", token=booking.token)
             if action == "pay" and booking.payment == Booking.Payment.OPEN and booking.status == Booking.Status.PENDING:
@@ -455,9 +460,17 @@ def login(request):
     return render(request, "salon/login.html", {"form": form, "sent": sent}, status=status)
 
 
-@require_safe
+@require_http_methods(["GET", "HEAD", "POST"])
 @tenant_required
 def login_link(request, token):
+    """The link from the sign-in email. Opening it shows a button; only pressing it signs in.
+
+    Mail filters open links to check them, which would use up a one-time link.
+    """
+    if request.method != "POST":
+        return render(request, "salon/login_link.html")
+    if _too_many(request, "customer-login-link", limit=20):
+        return _slow_down()
     customer = customer_auth.use_token(request, token)
     if customer is None:
         return render(request, "salon/login.html", {"form": LoginForm(), "expired": True}, status=400)

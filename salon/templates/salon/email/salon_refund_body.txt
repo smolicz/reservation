@@ -1,4 +1,4 @@
-{% load i18n %}{% autoescape off %}{% translate "A payment arrived after the time had been given to someone else. The booking was cancelled; please refund the customer." %}
+{% load i18n %}{% autoescape off %}{% translate "An online payment arrived that cannot be used: the booking had already ended, its time was given to someone else, or it was paid already. Please refund this payment to the customer." %}
 
 {% include "salon/email/_booking.txt" %}
 {% translate "Customer" %}: {{ customer.name }} {{ customer.email }} {{ customer.phone }}{% endautoescape %}

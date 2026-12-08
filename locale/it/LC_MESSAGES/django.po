@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 00:02+0100\n"
+"POT-Creation-Date: 2026-12-09 00:23+0100\n"
 "PO-Revision-Date: 2026-12-08 23:45+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -178,6 +178,9 @@ msgstr "%(count)d buoni attivati."
 
 msgid "Salon"
 msgstr "Salone"
+
+msgid "cancelled"
+msgstr "annullata"
 
 msgid "Name"
 msgstr "Nome"
@@ -430,9 +433,6 @@ msgstr "visita effettuata"
 
 msgid "did not turn up"
 msgstr "mancata presentazione"
-
-msgid "cancelled"
-msgstr "annullata"
 
 msgid "online"
 msgstr "online"
@@ -838,7 +838,8 @@ msgid "Confirm booking"
 msgstr "Conferma prenotazione"
 
 msgid "If you did not book this, simply close this page."
-msgstr "Se non ha effettuato questa prenotazione, chiuda semplicemente questa pagina."
+msgstr ""
+"Se non ha effettuato questa prenotazione, chiuda semplicemente questa pagina."
 
 msgid "Your booking is confirmed"
 msgstr "La Sua prenotazione è confermata"
@@ -860,6 +861,9 @@ msgstr ""
 #, python-format
 msgid "Hello %(name)s"
 msgstr "Buongiorno %(name)s"
+
+msgid "Hello"
+msgstr "Buongiorno"
 
 msgid "We are sorry: the salon had to cancel this booking."
 msgstr "Ci dispiace: il salone ha dovuto annullare questa prenotazione."
@@ -920,9 +924,6 @@ msgstr "Un promemoria della Sua prenotazione:"
 msgid "Reminder: %(name)s, %(when)s"
 msgstr "Promemoria: %(name)s, %(when)s"
 
-msgid "Hello"
-msgstr "Buongiorno"
-
 msgid "Open this link to see your bookings. It works once, for 30 minutes:"
 msgstr ""
 "Apra questo link per vedere le Sue prenotazioni. Funziona una sola volta ed "
@@ -969,20 +970,19 @@ msgstr "Una prenotazione è stata spostata a un nuovo orario:"
 msgid "Booking moved: %(when)s, %(name)s"
 msgstr "Prenotazione spostata: %(when)s, %(name)s"
 
-msgid ""
-"A payment arrived after the time had been given to someone else. The booking "
-"was cancelled; please refund the customer."
-msgstr ""
-"È arrivato un pagamento quando l'orario era già stato assegnato a qualcun "
-"altro. La prenotazione è stata annullata. La preghiamo di rimborsare il "
-"cliente."
+msgid "An online payment arrived that cannot be used: the booking had already ended, its time was given to someone else, or it was paid already. Please refund this payment to the customer."
+msgstr "È arrivato un pagamento online che non può essere utilizzato: la prenotazione era già terminata, l’orario era stato assegnato a qualcun altro oppure era già stata pagata. Rimborsate questo pagamento al cliente."
 
 #, python-format
 msgid "Refund needed: %(when)s, %(name)s"
 msgstr "Rimborso necessario: %(when)s, %(name)s"
 
-msgid "A customer wrote a review. It is shown on your page once you tick “shown on the page” in the back office:"
-msgstr "Un cliente ha scritto una recensione. Appare sulla vostra pagina non appena spuntate «visibile sulla pagina» nel back office:"
+msgid ""
+"A customer wrote a review. It is shown on your page once you tick “shown on "
+"the page” in the back office:"
+msgstr ""
+"Un cliente ha scritto una recensione. Appare sulla vostra pagina non appena "
+"spuntate «visibile sulla pagina» nel back office:"
 
 #, python-format
 msgid "New review to check: %(rating)s of 5, %(name)s"
@@ -1142,6 +1142,9 @@ msgstr ""
 
 msgid "Send link"
 msgstr "Invia link"
+
+msgid "Show my bookings"
+msgstr "Mostra le mie prenotazioni"
 
 #, python-format
 msgid "Signed in as %(name)s (%(email)s)."
@@ -1843,8 +1846,12 @@ msgstr "chiedere una recensione dopo la visita"
 msgid "check new reviews before they are shown"
 msgstr "verificare le nuove recensioni prima di mostrarle"
 
-msgid "New reviews stay hidden until you tick “shown on the page” in the back office."
-msgstr "Le nuove recensioni restano nascoste finché non spuntate «visibile sulla pagina» nel back office."
+msgid ""
+"New reviews stay hidden until you tick “shown on the page” in the back "
+"office."
+msgstr ""
+"Le nuove recensioni restano nascoste finché non spuntate «visibile sulla "
+"pagina» nel back office."
 
 msgid "sell gift vouchers"
 msgstr "vendere buoni regalo"

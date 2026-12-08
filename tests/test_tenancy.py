@@ -100,8 +100,8 @@ def test_customer_sign_in_does_not_carry_over(two):
     c = host("alpha")
     c.post("/me/login/", {"email": "e@example.ch"})
     path = re.search(r"https://alpha\.example\.test(/me/login/\S+/)", mail.outbox[-1].body).group(1)
-    assert host("beta").get(path).status_code == 400  # a link of one salon is worthless at another
-    assert c.get(path).status_code == 302
+    assert host("beta").post(path).status_code == 400  # a link of one salon is worthless at another
+    assert c.post(path).status_code == 302
     c.defaults["HTTP_HOST"] = "beta.example.test"
     assert c.get("/me/").status_code == 302  # not signed in at beta
 

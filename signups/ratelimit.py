@@ -1,4 +1,6 @@
 """A small per-address limit on form submissions, kept in the Django cache."""
+import hashlib
+import hmac
 import ipaddress
 
 from django.conf import settings
@@ -22,11 +24,14 @@ def client_address(request) -> str:
     return request.META.get("REMOTE_ADDR", "unknown")
 
 
-def bucket(address: str) -> str:
-    """What one visitor is counted as: an IPv4 address, or the /64 network of an IPv6 address.
+IPV6_PREFIX = 56
 
-    One internet connection usually gets a whole IPv6 /64, so counting single
-    addresses would let anyone dodge the limits by changing the last bits.
+
+def bucket(address: str) -> str:
+    """What one visitor is counted as: an IPv4 address, or the /56 network of an IPv6 address.
+
+    One internet connection usually gets a whole IPv6 /64 or /56, so counting
+    single addresses would let anyone dodge the limits by changing the last bits.
     """
     try:
         ip = ipaddress.ip_address(address)
@@ -35,8 +40,14 @@ def bucket(address: str) -> str:
     if ip.version == 6:
         if ip.ipv4_mapped:
             return str(ip.ipv4_mapped)
-        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+        return str(ipaddress.ip_network(f"{ip}/{IPV6_PREFIX}", strict=False))
     return str(ip)
+
+
+def client_key(request) -> str:
+    """A pseudonym for the visitor's network, to store with a booking (never the address itself)."""
+    raw = bucket(client_address(request)).encode()
+    return hmac.new(settings.SECRET_KEY.encode(), raw, hashlib.sha256).hexdigest()[:32]
 
 
 def allow(request, limit: int = 10, window: int = 3600, scope: str = "signup") -> bool:
@@ -53,8 +64,6 @@ def allow(request, limit: int = 10, window: int = 3600, scope: str = "signup") -
 
 def allow_key(key: str, limit: int, window: int) -> bool:
     """Like allow(), for a key other than the visitor's address (for example an email address)."""
-    import hashlib
-
     key = "ratelimit:key:" + hashlib.sha256(key.encode()).hexdigest()
     cache.add(key, 0, timeout=window)
     try:

@@ -50,7 +50,8 @@ The interface is in German, French, Italian and English; each salon chooses the 
   name of the recipient), code by email, redeem online or at the salon, check
   the remaining value.
 - Emails: confirmation, change, cancellation, reminder before the appointment,
-  request for a review after the visit. Optional SMS for the same.
+  request for a review after the visit. Optional SMS for reminders and for
+  changes or cancellations made by the salon.
 - Favourite salons (kept in the browser) and, on the platform's address, a
   search for salons by name, service and place.
 - Language switch (German, French, Italian, English).
@@ -152,8 +153,9 @@ its **payment account** (superuser only) and receives its payments directly.
 
 ## SMS
 
-Optional, in addition to email (confirmation, change, cancellation, reminder),
-for customers who give a mobile number:
+Optional, in addition to email, for customers who give a mobile number:
+reminders, and changes or cancellations made by the salon (never for what the
+customers just did themselves).
 
 ```
 SMS_BACKEND=modules.sms.TwilioSms
@@ -164,10 +166,10 @@ SMS_COUNTRY_CODES=41,423,49,43,33,39
 ```
 
 Texts go only to the number given with a booking whose email address was
-confirmed (or that the team entered), and only to the country calling codes in
-`SMS_COUNTRY_CODES` (default: Switzerland, Liechtenstein, Germany, Austria,
-France, Italy). Also restrict the countries in the Twilio console (Messaging →
-Geo permissions).
+confirmed (or that the team entered), at most four a day to any one number,
+and only to the country calling codes in `SMS_COUNTRY_CODES` (default:
+Switzerland, Liechtenstein, Germany, Austria, France, Italy). Also restrict the
+countries in the Twilio console (Messaging → Geo permissions).
 
 ## Events
 
@@ -219,17 +221,24 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
   address a request claims.
 - Unknown host names are refused; certificates are only issued for known ones.
 - Links that grant access (confirm, manage, sign in) contain long random or
-  signed tokens; sign-in links work once, for 30 minutes. Confirm links act
-  only when the button is pressed. The link to a booking is only ever sent to
+  signed tokens; sign-in links work once, for 30 minutes. Confirm and sign-in
+  links act only when the button is pressed. The link to a booking is only ever sent to
   its email address, never shown to whoever typed that address in.
 - Nothing typed into the booking form changes a customer's record (name, phone,
   news consent) until the email address is confirmed.
-- An unpaid booking holds its time for at most an hour after confirmation plus
-  30 minutes at the checkout; opening links again does not extend it.
-- Limits per visitor address (IPv6: per /64 network) on booking, confirming,
-  moving, paying, sign-in links, voucher orders and checks, reviews and
-  back-office logins; per email address on sign-in links and unconfirmed or
-  unpaid bookings; per booking or voucher on moves and payments.
+- An unpaid booking holds its time for at most 30 minutes after confirmation
+  plus 30 minutes at the checkout (checkouts expire as well); opening links
+  again does not extend it. A promo code used up meanwhile is not honoured.
+- Limits per visitor address (IPv6: per /56 network) on booking, confirming,
+  cancelling, moving, paying, sign-in links, voucher orders and checks, reviews
+  and back-office logins; per email address on sign-in links and unconfirmed or
+  unpaid bookings; per network on times held without confirmation or payment
+  (3 at once, 8 a day per salon); per booking or voucher on moves and payments.
+- Visits and no-shows are history: they cannot be cancelled, so gift voucher
+  value spent stays spent; only managers can cancel a booking that has begun.
+  Voucher uses are never deleted; a cancellation adds a counter-entry.
+- Upgrading from an earlier version keeps a customer's phone number for texts
+  only if no online booking could have set it.
 - Back-office roles that may only look at something cannot run its bulk
   actions either.
 - Strict Content-Security-Policy, no inline scripts, `X-Frame-Options: DENY`,

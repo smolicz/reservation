@@ -146,6 +146,12 @@ class CustomerAdmin(TenantScopedAdmin):
     def export_csv(self, request, queryset):
         return reports.customers_csv(queryset)
 
+    def save_model(self, request, obj, form, change):
+        # Details the team enters are trusted (texts may go to this phone for bookings the team makes).
+        if not change or {"phone", "email", "name"} & set(form.changed_data):
+            obj.verified_at = obj.verified_at or timezone.now()
+        super().save_model(request, obj, form, change)
+
     @admin.action(description=_("Delete personal data (keeps anonymous booking history)"), permissions=["change"])
     def anonymise(self, request, queryset):
         if self._role(request) not in access.MANAGERS:
@@ -153,8 +159,9 @@ class CustomerAdmin(TenantScopedAdmin):
         # Take the ids first: the selection may come from a search on the very fields wiped here.
         ids = list(queryset.values_list("pk", flat=True))
         with transaction.atomic():
+            # A new login_at also makes any sign-in link sent earlier useless.
             count = Customer.objects.filter(pk__in=ids, tenant=request.tenant).update(
-                name="–", email="", phone="", notes="", marketing_ok=False, login_at=None,
+                name="–", email="", phone="", notes="", marketing_ok=False, login_at=timezone.now(),
             )
             Booking.objects.filter(customer_id__in=ids, tenant=request.tenant).update(
                 note="", staff_note="", contact_name="", contact_phone="", wants_news=False,
@@ -315,9 +322,19 @@ class BookingAdmin(TenantScopedAdmin):
             self._set_status(request, Booking.objects.get(pk=obj.pk), new_status)
         obj.refresh_from_db()
 
+    def _may_cancel(self, request, booking) -> bool:
+        """Cancelling gives gift voucher value back, so only managers may cancel what has begun."""
+        return booking.starts_at > timezone.now() or self._role(request) in access.MANAGERS
+
     def _set_status(self, request, booking, status):
         if status == Booking.Status.CANCELLED:
-            rules.cancel_booking(booking, by_salon=True)
+            if not self._may_cancel(request, booking):
+                messages.error(request, ERRORS[rules.NOT_ALLOWED])
+                return
+            try:
+                rules.cancel_booking(booking, by_salon=True)
+            except rules.BookingError as exc:
+                messages.error(request, ERRORS[exc.code])
         elif status == Booking.Status.CONFIRMED and booking.status == Booking.Status.PENDING:
             if availability.conflicts(booking.employee, booking.starts_at, booking.blocked_until, exclude_booking=booking):
                 messages.error(request, ERRORS[rules.SLOT_TAKEN])
@@ -328,19 +345,31 @@ class BookingAdmin(TenantScopedAdmin):
         else:
             messages.error(request, ERRORS[rules.NOT_ALLOWED])
 
+    VISIT_STATES = [Booking.Status.CONFIRMED, Booking.Status.COMPLETED, Booking.Status.NO_SHOW]
+
     @admin.action(description=_("Mark as visited"))
     def mark_completed(self, request, queryset):
-        queryset.exclude(status=Booking.Status.CANCELLED).update(status=Booking.Status.COMPLETED)
+        queryset.filter(status__in=self.VISIT_STATES).update(status=Booking.Status.COMPLETED)
 
     @admin.action(description=_("Mark as did not turn up"))
     def mark_no_show(self, request, queryset):
-        queryset.exclude(status=Booking.Status.CANCELLED).update(status=Booking.Status.NO_SHOW)
+        queryset.filter(status__in=self.VISIT_STATES).update(status=Booking.Status.NO_SHOW)
 
     @admin.action(description=_("Cancel and tell the customers"))
     def cancel_bookings(self, request, queryset):
+        skipped = 0
         for booking in queryset:
-            rules.cancel_booking(booking, by_salon=True)
-        messages.success(request, gettext("The selected bookings were cancelled."))
+            if not self._may_cancel(request, booking):
+                skipped += 1
+                continue
+            try:
+                rules.cancel_booking(booking, by_salon=True)
+            except rules.BookingError:
+                skipped += 1
+        if skipped:
+            messages.error(request, ERRORS[rules.NOT_ALLOWED])
+        else:
+            messages.success(request, gettext("The selected bookings were cancelled."))
 
     @admin.action(description=_("Download as CSV"))
     def export_csv(self, request, queryset):

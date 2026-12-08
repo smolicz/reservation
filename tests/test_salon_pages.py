@@ -133,10 +133,11 @@ def test_customer_login_link_works_once_and_shows_bookings(client):
     assert r.status_code == 200 and not mail.outbox  # same answer, nothing sent
     client.post("/me/login/", {"email": "EVA@example.ch"})
     path = re.search(r"https?://[^/]+(/me/login/\S+/)", mail.outbox[-1].body).group(1)
-    assert client.get(path).status_code == 302
+    assert client.get(path).status_code == 200  # opening the link (as mail filters do) uses nothing up
+    assert client.post(path).status_code == 302
     assert "Haircut" in client.get("/me/").content.decode()
     other = client.__class__()
-    assert other.get(path).status_code == 400  # used up
+    assert other.post(path).status_code == 400  # used up
 
 
 def test_signed_in_customer_books_without_confirmation(client):

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 00:02+0100\n"
+"POT-Creation-Date: 2026-12-09 00:23+0100\n"
 "PO-Revision-Date: 2026-12-08 23:59+0100\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
@@ -176,6 +176,9 @@ msgstr "%(count)d bons activés."
 
 msgid "Salon"
 msgstr "Salon"
+
+msgid "cancelled"
+msgstr "annulé"
 
 msgid "Name"
 msgstr "Nom"
@@ -428,9 +431,6 @@ msgstr "honoré"
 
 msgid "did not turn up"
 msgstr "non honoré"
-
-msgid "cancelled"
-msgstr "annulé"
 
 msgid "online"
 msgstr "en ligne"
@@ -837,7 +837,8 @@ msgid "Confirm booking"
 msgstr "Confirmer la réservation"
 
 msgid "If you did not book this, simply close this page."
-msgstr "Si vous n’avez pas fait cette réservation, fermez simplement cette page."
+msgstr ""
+"Si vous n’avez pas fait cette réservation, fermez simplement cette page."
 
 msgid "Your booking is confirmed"
 msgstr "Votre réservation est confirmée"
@@ -858,6 +859,9 @@ msgstr ""
 #, python-format
 msgid "Hello %(name)s"
 msgstr "Bonjour %(name)s,"
+
+msgid "Hello"
+msgstr "Bonjour,"
 
 msgid "We are sorry: the salon had to cancel this booking."
 msgstr "Nous sommes désolés : le salon a dû annuler cette réservation."
@@ -918,9 +922,6 @@ msgstr "Un rappel de votre réservation :"
 msgid "Reminder: %(name)s, %(when)s"
 msgstr "Rappel : %(name)s, %(when)s"
 
-msgid "Hello"
-msgstr "Bonjour,"
-
 msgid "Open this link to see your bookings. It works once, for 30 minutes:"
 msgstr ""
 "Ouvrez ce lien pour voir vos réservations. Il ne fonctionne qu'une fois et "
@@ -969,20 +970,19 @@ msgstr "Une réservation a été déplacée à un nouvel horaire :"
 msgid "Booking moved: %(when)s, %(name)s"
 msgstr "Réservation déplacée : %(when)s, %(name)s"
 
-msgid ""
-"A payment arrived after the time had been given to someone else. The booking "
-"was cancelled; please refund the customer."
-msgstr ""
-"Un paiement est arrivé alors que le créneau avait déjà été attribué à "
-"quelqu'un d'autre. La réservation a été annulée ; veuillez rembourser le "
-"client."
+msgid "An online payment arrived that cannot be used: the booking had already ended, its time was given to someone else, or it was paid already. Please refund this payment to the customer."
+msgstr "Un paiement en ligne est arrivé qui ne peut pas être utilisé : la réservation était déjà terminée, le créneau avait été attribué à quelqu’un d’autre, ou elle était déjà payée. Veuillez rembourser ce paiement au client."
 
 #, python-format
 msgid "Refund needed: %(when)s, %(name)s"
 msgstr "Remboursement nécessaire : %(when)s, %(name)s"
 
-msgid "A customer wrote a review. It is shown on your page once you tick “shown on the page” in the back office:"
-msgstr "Un client a écrit un avis. Il apparaît sur votre page dès que vous cochez « affiché sur la page » dans le back-office :"
+msgid ""
+"A customer wrote a review. It is shown on your page once you tick “shown on "
+"the page” in the back office:"
+msgstr ""
+"Un client a écrit un avis. Il apparaît sur votre page dès que vous cochez « "
+"affiché sur la page » dans le back-office :"
 
 #, python-format
 msgid "New review to check: %(rating)s of 5, %(name)s"
@@ -1146,6 +1146,9 @@ msgstr ""
 msgid "Send link"
 msgstr "Envoyer le lien"
 
+msgid "Show my bookings"
+msgstr "Afficher mes réservations"
+
 #, python-format
 msgid "Signed in as %(name)s (%(email)s)."
 msgstr "Connecté en tant que %(name)s (%(email)s)."
@@ -1270,7 +1273,9 @@ msgstr ""
 "moyen du lien reçu par e-mail."
 
 msgid "The time to pay for this booking has run out. Please book again."
-msgstr "Le délai de paiement de cette réservation est écoulé. Veuillez réserver à nouveau."
+msgstr ""
+"Le délai de paiement de cette réservation est écoulé. Veuillez réserver à "
+"nouveau."
 
 msgid "Too many attempts. Please try again later."
 msgstr "Trop de tentatives. Veuillez réessayer plus tard."
@@ -1844,8 +1849,12 @@ msgstr "demander un avis après la visite"
 msgid "check new reviews before they are shown"
 msgstr "vérifier les nouveaux avis avant de les afficher"
 
-msgid "New reviews stay hidden until you tick “shown on the page” in the back office."
-msgstr "Les nouveaux avis restent masqués jusqu’à ce que vous cochiez « affiché sur la page » dans le back-office."
+msgid ""
+"New reviews stay hidden until you tick “shown on the page” in the back "
+"office."
+msgstr ""
+"Les nouveaux avis restent masqués jusqu’à ce que vous cochiez « affiché sur "
+"la page » dans le back-office."
 
 msgid "sell gift vouchers"
 msgstr "vendre des bons cadeaux"

@@ -335,6 +335,9 @@ class Booking(TenantOwned):
     wants_news = models.BooleanField(default=False, editable=False)
     email_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
     customer_moves = models.PositiveSmallIntegerField(default=0, editable=False)
+    # Pseudonym of the network an online booking came from (see signups.ratelimit.client_key),
+    # so one network cannot hold many times at once.
+    client = models.CharField(max_length=32, blank=True, editable=False, db_index=True)
 
     class Meta:
         verbose_name = _("booking")

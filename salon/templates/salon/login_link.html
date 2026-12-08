@@ -1,0 +1,8 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1>{% translate "My bookings" %}</h1>
+<form method="post">{% csrf_token %}
+  <button type="submit">{% translate "Show my bookings" %}</button>
+</form>
+{% endblock %}

@@ -103,6 +103,7 @@ def test_unproven_booking_does_not_touch_the_customer_record(client):
     own = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), customer=victim, verified=True,
                                details=rules.CustomerDetails(victim.name, victim.email))
     assert own.status == Booking.Status.CONFIRMED
+    rules.send_reminders(now=own.starts_at - timedelta(hours=2))
     assert [phone for phone, _ in SENT_SMS] == ["+41791111111"]
     # The stranger's unconfirmed booking never sends anything to the number typed with it.
     rules.cancel_booking(attackers, by_salon=True)
@@ -123,10 +124,10 @@ def test_new_address_gets_phone_and_consent_only_once_proven(client):
 @override_settings(SMS_BACKEND="tests.test_abuse_cases.CaptureSms")
 def test_texts_only_go_to_allowed_countries():
     tenant, cut, *_ = make_salon()
-    rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), verified=True,
-                         details=rules.CustomerDetails("P", "p@example.ch", "+882 1234 5678"))
-    rules.create_booking(tenant, [cut], tomorrow_at(tenant, 11), verified=True,
-                         details=rules.CustomerDetails("Q", "q@example.ch", "+41 79 333 33 33"))
+    for hour, phone in ((10, "+882 1234 5678"), (11, "+41 79 333 33 33")):
+        booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, hour), verified=True,
+                                       details=rules.CustomerDetails("P", f"p{hour}@example.ch", phone))
+        rules.cancel_booking(booking, by_salon=True)
     assert [phone for phone, _ in SENT_SMS] == ["+41793333333"]
 
 
@@ -154,7 +155,7 @@ def test_prepayment_booker_gets_no_link_and_holds_are_capped(client):
 
 @override_settings(PAYMENT_BACKEND="tests.test_abuse_cases.FakeCheckout")
 def test_prepayment_hold_is_not_renewed_by_opening_links_again(client):
-    tenant, cut, *_ = make_salon(require_prepayment=True, hold_minutes=30)
+    tenant, cut, *_ = make_salon(require_prepayment=True, hold_minutes=10)
     booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), details=rules.CustomerDetails("E", "e@example.ch"))
     assert booking.payment == Booking.Payment.OPEN and booking.email_verified_at is None
     with pytest.raises(rules.BookingError):
@@ -164,7 +165,7 @@ def test_prepayment_hold_is_not_renewed_by_opening_links_again(client):
     booking.refresh_from_db()
     assert booking.email_verified_at == now
 
-    later = now + timedelta(minutes=45)  # hold ran out
+    later = now + timedelta(minutes=15)  # hold ran out, still within the time to pay
     assert rules.confirm_booking(booking, now=later) == "pay"
     booking.refresh_from_db()
     assert booking.hold_until < later  # not held again
@@ -214,7 +215,7 @@ def test_a_booking_can_be_moved_only_a_few_times(client):
                     REMOTE_ADDR=f"10.0.2.{i}")
     booking.refresh_from_db()
     assert booking.customer_moves == Booking.MAX_CUSTOMER_MOVES
-    assert len(SENT_SMS) == Booking.MAX_CUSTOMER_MOVES
+    assert SENT_SMS == []  # the customer moved it themselves: no texts
     assert len([m for m in mail.outbox if m.to == ["owner@salon.example"]]) == Booking.MAX_CUSTOMER_MOVES
     with pytest.raises(rules.BookingError) as exc:
         rules.reschedule_booking(booking, tomorrow_at(tenant, 14))
@@ -295,10 +296,10 @@ def test_calendar_with_a_far_date_does_not_crash(client):
 def test_rate_limits_count_an_ipv6_network_as_one_visitor():
     rf = RequestFactory()
     results = [
-        ratelimit.allow(rf.post("/", REMOTE_ADDR=f"2001:db8:1:2::{i:x}"), limit=3, scope="t") for i in range(1, 6)
+        ratelimit.allow(rf.post("/", REMOTE_ADDR=f"2001:db8:1:{i:x}::1"), limit=3, scope="t") for i in range(1, 6)
     ]
-    assert results == [True, True, True, False, False]
-    assert ratelimit.allow(rf.post("/", REMOTE_ADDR="2001:db8:1:3::1"), limit=3, scope="t")
+    assert results == [True, True, True, False, False]  # all inside one /56
+    assert ratelimit.allow(rf.post("/", REMOTE_ADDR="2001:db8:1:100::1"), limit=3, scope="t")
 
 
 def test_customer_logins_do_not_lock_out_the_back_office(client):
@@ -329,3 +330,177 @@ def test_confirm_links_do_nothing_when_only_opened(client):
     client.post(f"/b/{booking.token}/confirm/")
     booking.refresh_from_db()
     assert booking.status == Booking.Status.CONFIRMED
+
+
+# --- Second review ----------------------------------------------------------------------------------
+
+
+def test_single_use_promo_code_cannot_be_reused_by_letting_holds_lapse(client):
+    tenant, cut, *_ = make_salon()
+    PromoCode.objects.create(tenant=tenant, code="HALF", percent_off=50, max_uses=1)
+    first = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), promo_code="HALF",
+                                 details=rules.CustomerDetails("E", "e@example.ch"))
+    Booking.objects.filter(pk=first.pk).update(hold_until=timezone.now() - timedelta(minutes=1))
+    second = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 11), promo_code="HALF",
+                                  details=rules.CustomerDetails("E", "e@example.ch"))
+    assert rules.confirm_booking(second) == "confirmed"
+    assert rules.confirm_booking(first) == "expired"  # the code was used up meanwhile
+    first.refresh_from_db()
+    assert first.status == Booking.Status.CANCELLED
+    assert PromoCode.objects.get().uses() == 1
+
+
+@override_settings(SMS_BACKEND="tests.test_abuse_cases.CaptureSms")
+def test_booking_and_cancelling_in_a_loop_sends_no_texts(client):
+    tenant, cut, *_ = make_salon()
+    customer = Customer.objects.create(tenant=tenant, name="M", email="m@example.ch", verified_at=timezone.now())
+    for hour in (9, 10, 11, 12):
+        booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, hour), customer=customer, verified=True,
+                                       details=rules.CustomerDetails("M", "m@example.ch", "+41 79 444 44 44"))
+        client.post(f"/b/{booking.token}/", {"action": "cancel"})
+        booking.refresh_from_db()
+        assert booking.status == Booking.Status.CANCELLED
+    assert SENT_SMS == []
+
+
+@override_settings(SMS_BACKEND="tests.test_abuse_cases.CaptureSms")
+def test_one_number_gets_only_a_few_texts_a_day():
+    from salon import messages
+
+    tenant, cut, *_ = make_salon()
+    for hour in range(9, 17):
+        booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, hour), verified=True,
+                                       details=rules.CustomerDetails("V", f"v{hour}@example.ch", "+41 79 555 55 55"))
+        rules.cancel_booking(booking, by_salon=True)
+    assert len(SENT_SMS) == messages.SMS_PER_NUMBER_PER_DAY
+
+
+def test_staff_cannot_give_back_spent_voucher_value(client):
+    tenant, cut, *_ = make_salon()
+    voucher = Voucher.objects.create(tenant=tenant, amount=Decimal("100"), balance=Decimal("100"), status=Voucher.Status.ACTIVE,
+                                     valid_until=timezone.localdate() + timedelta(days=90))
+    visit = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), voucher_code=voucher.code, verified=True,
+                                 details=rules.CustomerDetails("E", "e@example.ch"))
+    Booking.objects.filter(pk=visit.pk).update(status=Booking.Status.COMPLETED)
+    voucher.refresh_from_db()
+    spent = voucher.balance
+    client.force_login(make_member(tenant, role=Membership.Role.STAFF))
+    client.post("/admin/salon/booking/", {"action": "cancel_bookings", "_selected_action": [visit.pk], "index": 0})
+    with pytest.raises(rules.BookingError):
+        rules.cancel_booking(Booking.objects.get(pk=visit.pk), by_salon=True)
+    voucher.refresh_from_db()
+    visit.refresh_from_db()
+    assert voucher.balance == spent and visit.status == Booking.Status.COMPLETED
+    assert voucher.uses.count() == 1
+
+
+def test_cancelling_a_future_booking_gives_the_voucher_back_and_keeps_the_record():
+    tenant, cut, *_ = make_salon()
+    voucher = Voucher.objects.create(tenant=tenant, amount=Decimal("100"), balance=Decimal("100"), status=Voucher.Status.ACTIVE,
+                                     valid_until=timezone.localdate() + timedelta(days=90))
+    booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), voucher_code=voucher.code, verified=True,
+                                   details=rules.CustomerDetails("E", "e@example.ch"))
+    rules.cancel_booking(booking, by_salon=True)
+    rules.cancel_booking(booking, by_salon=True)  # twice changes nothing
+    voucher.refresh_from_db()
+    assert voucher.balance == Decimal("100")
+    assert sorted(u.amount for u in voucher.uses.all()) == [-cut.price, cut.price]
+
+
+@override_settings(SMS_BACKEND="tests.test_abuse_cases.CaptureSms")
+def test_upgrade_does_not_trust_phone_numbers_that_old_versions_let_strangers_set():
+    from importlib import import_module
+
+    from django.apps import apps
+
+    tenant, cut, colour, anna, ben = make_salon()
+    victim = Customer.objects.create(tenant=tenant, name="Vicky", email="vicky@example.ch", phone="+41 76 666 66 66")
+    own = Booking.objects.create(
+        tenant=tenant, customer=victim, employee=anna, starts_at=tomorrow_at(tenant, 10), ends_at=tomorrow_at(tenant, 11),
+        blocked_until=tomorrow_at(tenant, 11), status=Booking.Status.CONFIRMED, confirmed_at=timezone.now(), total=cut.price,
+    )
+    team_only = Customer.objects.create(tenant=tenant, name="Tom", email="tom@example.ch", phone="079 777 77 77")
+    import_module("salon.migrations.0002_security_review").fill_in(apps, None)
+    own.refresh_from_db()
+    victim.refresh_from_db()
+    team_only.refresh_from_db()
+    assert own.contact_phone == "" and victim.verified_at is None
+    assert team_only.verified_at is not None
+    rules.send_reminders(now=own.starts_at - timedelta(hours=2))
+    later = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 14), employee=anna, customer=victim, by_staff=True)
+    rules.cancel_booking(later, by_salon=True)
+    assert SENT_SMS == []
+
+
+@override_settings(PAYMENT_BACKEND="tests.test_abuse_cases.FakeCheckout")
+def test_one_network_cannot_keep_times_blocked_with_fresh_addresses(client):
+    tenant, cut, *_ = make_salon(require_prepayment=True)
+    made = 0
+    for i in range(12):
+        hour = 9 + i % 8
+        r = book(client, tenant, cut, hour, f"x{i}@catch-all.example", ip="203.0.113.7")
+        if r.status_code == 302:
+            made += 1
+            Booking.objects.filter(contact_name="Somebody", status=Booking.Status.PENDING).update(
+                hold_until=timezone.now() - timedelta(minutes=1))  # lapse at once, then try again
+    assert made == rules.MAX_NETWORK_UNFINISHED
+    other = book(client, tenant, cut, 16, "someone@else.example", ip="198.51.100.1")
+    assert other.status_code == 302
+
+
+@override_settings(PAYMENT_BACKEND="tests.test_abuse_cases.FakeCheckout")
+def test_payment_for_a_cancelled_booking_asks_the_salon_to_refund():
+    tenant, cut, *_ = make_salon(require_prepayment=True, notify_email="owner@salon.example")
+    booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), verified=True,
+                                   details=rules.CustomerDetails("E", "e@example.ch"))
+    rules.start_payment(booking, "https://x/")
+    payment = Payment.objects.get()
+    rules.cancel_booking(booking)
+    mail.outbox.clear()
+    assert rules.payment_received(payment, int(payment.amount * 100), tenant.currency)
+    booking.refresh_from_db()
+    assert booking.status == Booking.Status.CANCELLED
+    assert any(m.to == ["owner@salon.example"] for m in mail.outbox)
+
+
+def test_confirmation_email_does_not_greet_with_text_a_stranger_typed(client):
+    tenant, cut, *_ = make_salon()
+    book(client, tenant, cut, 10, "target@example.ch", name="URGENT visit evil.example now")
+    assert "evil.example" not in mail.outbox[-1].body
+
+
+def test_confirming_someone_elses_booking_keeps_your_phone():
+    tenant, cut, *_ = make_salon()
+    victim = Customer.objects.create(tenant=tenant, name="V", email="v@example.ch", phone="079 111 11 11",
+                                     verified_at=timezone.now())
+    booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10),
+                                   details=rules.CustomerDetails("X", "v@example.ch", "+41 76 666 66 66"))
+    rules.confirm_booking(booking)
+    victim.refresh_from_db()
+    assert victim.phone == "079 111 11 11"
+
+
+def test_strangers_holds_do_not_block_a_signed_in_customer():
+    tenant, cut, *_ = make_salon()
+    victim = Customer.objects.create(tenant=tenant, name="V", email="v@example.ch", verified_at=timezone.now())
+    for hour in (9, 10, 11):
+        rules.create_booking(tenant, [cut], tomorrow_at(tenant, hour), details=rules.CustomerDetails("X", "v@example.ch"))
+    with pytest.raises(rules.BookingError):
+        rules.create_booking(tenant, [cut], tomorrow_at(tenant, 12), details=rules.CustomerDetails("X", "v@example.ch"))
+    own = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 13), customer=victim, verified=True,
+                               details=rules.CustomerDetails("V", "v@example.ch"))
+    assert own.status == Booking.Status.CONFIRMED
+
+
+def test_anonymising_ends_sign_in_links_sent_before(client):
+    from salon import customer_auth
+
+    tenant, cut, *_ = make_salon()
+    booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), verified=True,
+                                   details=rules.CustomerDetails("Alice", "alice@example.ch"))
+    token = customer_auth.make_token(booking.customer)
+    owner = make_member(tenant)
+    staff_client = client.__class__()
+    staff_client.force_login(owner)
+    staff_client.post("/admin/salon/customer/", {"action": "anonymise", "_selected_action": [booking.customer_id], "index": 0})
+    assert client.post(f"/me/login/{token}/").status_code == 400

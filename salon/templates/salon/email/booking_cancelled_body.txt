@@ -1,4 +1,4 @@
-{% load i18n %}{% autoescape off %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}
+{% load i18n %}{% autoescape off %}{% if customer.proven %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}{% else %}{% translate "Hello" %}{% endif %}
 
 {% if booking.cancelled_by_salon %}{% translate "We are sorry: the salon had to cancel this booking." %}{% else %}{% translate "Your booking has been cancelled." %}{% endif %}
 

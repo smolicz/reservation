@@ -10,6 +10,7 @@ from modules.loader import get_notifier, get_sms
 from modules.sms import allowed as sms_allowed
 from modules.sms import normalise_phone
 from modules.notifications import Message, NotificationError
+from signups import ratelimit
 
 log = logging.getLogger(__name__)
 
@@ -70,7 +71,7 @@ def send(recipient, kind: str, tenant, *, quiet: bool = False, **context) -> boo
     return True
 
 
-SMS_KINDS = {BOOKING_CONFIRMED, BOOKING_CHANGED, BOOKING_CANCELLED, BOOKING_REMINDER}
+SMS_KINDS = {BOOKING_CHANGED, BOOKING_CANCELLED, BOOKING_REMINDER}
 
 
 def sms_text(booking, kind: str) -> str:
@@ -81,6 +82,9 @@ def sms_text(booking, kind: str) -> str:
         ).split())
 
 
+SMS_PER_NUMBER_PER_DAY = 4
+
+
 @dataclass(frozen=True)
 class Contact:
     """Who a booking is for, as given with that booking."""
@@ -88,6 +92,7 @@ class Contact:
     name: str
     email: str
     phone: str
+    proven: bool  # the email address was confirmed, or the team entered the booking
 
 
 def contact(booking) -> Contact:
@@ -95,17 +100,16 @@ def contact(booking) -> Contact:
     return Contact(
         name=booking.contact_name or customer.name,
         email=customer.email,
-        # The customer record only ever holds a phone from the team or a proven address.
-        phone=booking.contact_phone or customer.phone,
+        phone=booking.contact_phone or (customer.phone if customer.verified_at else ""),
+        proven=booking.email_verified_at is not None or booking.source == booking.Source.STAFF,
     )
 
 
 def sms_phone(booking) -> str | None:
-    """The mobile number texts about this booking go to, if any.
+    """The mobile number texts about this booking may go to, if any.
 
-    Only the number given with this very booking, and only once its email
-    address is proven (or the team entered it): a stranger who types someone
-    else's address into the form never receives anything about their bookings.
+    Only the number given with this very booking, only once its email address
+    is proven (or the team entered it), and only in the allowed countries.
     """
     if booking.email_verified_at is None and booking.source != booking.Source.STAFF:
         return None
@@ -113,15 +117,30 @@ def sms_phone(booking) -> str | None:
     return phone if phone and sms_allowed(phone) else None
 
 
-def to_customer(booking, kind: str, *, quiet: bool = False) -> bool:
-    who = contact(booking)
+def _text(booking, kind) -> None:
+    phone = sms_phone(booking)
+    if not phone:
+        return
+    # Nobody proves they own the number they type, so cap what any one number receives.
+    if not ratelimit.allow_key(f"sms:{phone}", limit=SMS_PER_NUMBER_PER_DAY, window=86400):
+        log.warning("SMS limit reached for a number; not sent (tenant %s)", booking.tenant_id)
+        return
+    get_sms().send(phone, sms_text(booking, kind))
+
+
+def to_customer(booking, kind: str, *, quiet: bool = False, sms: bool = False) -> bool:
+    """Email the customer; with ``sms``, also text them.
+
+    Texts are only for what the customer would otherwise miss: reminders, and
+    changes the salon made. Never for what they just did themselves, so that
+    booking and cancelling in a loop cannot be used to flood a phone.
+    """
     sent = send(
         booking.customer, kind, booking.tenant, quiet=quiet,
-        booking=booking, customer=who, urls=booking_urls(booking),
+        booking=booking, customer=contact(booking), urls=booking_urls(booking),
     )
-    phone = sms_phone(booking) if kind in SMS_KINDS else None
-    if phone:
-        get_sms().send(phone, sms_text(booking, kind))
+    if sms and kind in SMS_KINDS:
+        _text(booking, kind)
     return sent
 
 
