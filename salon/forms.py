@@ -3,7 +3,8 @@ from decimal import Decimal
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from salon.vouchers import MAX_AMOUNT, MIN_AMOUNT
+from salon.models import Voucher
+from tenants.models import VOUCHER_MAX, VOUCHER_MIN
 
 
 class HoneypotMixin(forms.Form):
@@ -88,12 +89,19 @@ class ReviewForm(forms.Form):
 
 class VoucherForm(HoneypotMixin):
     amount = forms.DecimalField(
-        label=_("Value"), min_value=MIN_AMOUNT, max_value=MAX_AMOUNT, decimal_places=0, initial=Decimal("100"),
+        label=_("Value"), min_value=VOUCHER_MIN, max_value=VOUCHER_MAX, decimal_places=0, initial=Decimal("100"),
     )
     buyer_name = forms.CharField(label=_("Your name"), max_length=200)
     buyer_email = forms.EmailField(label=_("Your email"), max_length=254, help_text=_("We send the voucher to this address."))
     recipient_name = forms.CharField(label=_("For (name on the voucher)"), max_length=200, required=False)
     message = forms.CharField(label=_("Personal message"), max_length=500, required=False, widget=forms.Textarea(attrs={"rows": 3}))
+    design = forms.ChoiceField(
+        label=_("Design"), choices=Voucher.Design.choices, initial=Voucher.Design.GIFT, widget=forms.RadioSelect,
+        required=False,
+    )
+
+    def clean_design(self):
+        return self.cleaned_data.get("design") or Voucher.Design.GIFT
 
 
 class PackageBuyForm(HoneypotMixin):

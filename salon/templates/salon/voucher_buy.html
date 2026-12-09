@@ -8,12 +8,20 @@
   <div class="field">{{ form.amount.label_tag }}
     <div class="amounts">{% for a in amounts %}<label class="pill"><input type="radio" name="amount" value="{{ a|floatformat:0 }}"{% if form.amount.value|stringformat:"s" == a|floatformat:0 %} checked{% endif %}> {% price a tenant %}</label>{% endfor %}</div>
     <p class="hint">{% translate "Or another amount:" %}</p>{{ form.amount }}{{ form.amount.errors }}</div>
+  <fieldset class="field designs"><legend>{{ form.design.label_tag|striptags }}</legend>
+    <div class="design-choices">{% for choice in form.design %}<label class="design-pick">{{ choice.tag }}<span class="voucher-swatch voucher-{{ choice.data.value }}" aria-hidden="true"></span> {{ choice.choice_label|capfirst }}</label>{% endfor %}</div>
+    {{ form.design.errors }}</fieldset>
   <div class="field">{{ form.recipient_name.label_tag }}{{ form.recipient_name }}{{ form.recipient_name.errors }}</div>
   <div class="field">{{ form.message.label_tag }}{{ form.message }}{{ form.message.errors }}</div>
   <div class="field">{{ form.buyer_name.label_tag }}{{ form.buyer_name }}{{ form.buyer_name.errors }}</div>
   <div class="field">{{ form.buyer_email.label_tag }}{{ form.buyer_email }}{{ form.buyer_email.errors }}<p class="hint">{{ form.buyer_email.help_text }}</p></div>
   <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
-  <button type="submit">{% if online %}{% translate "Continue to payment" %}{% else %}{% translate "Order voucher" %}{% endif %}</button>
+  {% if preview %}<section class="voucher-preview" aria-live="polite"><h2>{% translate "Preview" %}</h2>
+    {% include "salon/voucher_card.html" with voucher=preview show_message=True %}</section>{% endif %}
+  <div class="actions">
+    <button type="submit">{% if online %}{% translate "Continue to payment" %}{% else %}{% translate "Order voucher" %}{% endif %}</button>
+    <button type="submit" name="preview" value="1" class="secondary">{% translate "Show voucher" %}</button>
+  </div>
 </form>
 <p><a href="{% url 'salon:voucher_check' %}">{% translate "Check the value left on a voucher" %}</a></p>
 {% endblock %}

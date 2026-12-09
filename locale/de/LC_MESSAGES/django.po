@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 11:29+0100\n"
+"POT-Creation-Date: 2026-12-09 15:57+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -77,7 +77,7 @@ msgid "picture"
 msgstr "Bild"
 
 #: salon/admin.py:189 salon/admin.py:756 salon/models.py:456
-#: salon/models.py:592 salon/models.py:971
+#: salon/models.py:592 salon/models.py:980
 msgid "booking"
 msgstr "Buchung"
 
@@ -107,7 +107,7 @@ msgstr "Bitte geben Sie einen Grund an."
 
 #: salon/admin.py:254 salon/admin.py:449 salon/models.py:464
 #: salon/models.py:465 salon/templates/salon/_booking_facts.html:6
-#: tenants/models.py:190
+#: tenants/models.py:232
 msgid "loyalty points"
 msgstr "Treuepunkte"
 
@@ -142,28 +142,28 @@ msgid "or new customer: name"
 msgstr "oder neuer Kunde: Name"
 
 #: salon/admin.py:335 salon/models.py:267 salon/models.py:399
-#: salon/models.py:767 signups/models.py:102 tenants/admin.py:116
-#: tenants/models.py:83
+#: salon/models.py:776 signups/models.py:102 tenants/admin.py:116
+#: tenants/models.py:125
 msgid "email"
 msgstr "E-Mail"
 
-#: salon/admin.py:336 salon/models.py:400 salon/models.py:768
-#: tenants/models.py:82
+#: salon/admin.py:336 salon/models.py:400 salon/models.py:777
+#: tenants/models.py:124
 msgid "phone"
 msgstr "Telefon"
 
 #: salon/admin.py:337 salon/admin.py:433 salon/models.py:152
-#: salon/models.py:266 salon/models.py:677 salon/models.py:770
-#: salon/models.py:771
+#: salon/models.py:266 salon/models.py:677 salon/models.py:779
+#: salon/models.py:780
 msgid "services"
 msgstr "Leistungen"
 
 #: salon/admin.py:338 salon/models.py:274 salon/models.py:286
-#: salon/models.py:545 salon/models.py:773
+#: salon/models.py:545 salon/models.py:782
 msgid "team member"
 msgstr "Teammitglied"
 
-#: salon/admin.py:339 salon/models.py:769
+#: salon/admin.py:339 salon/models.py:778
 msgid "day"
 msgstr "Tag"
 
@@ -217,16 +217,16 @@ msgstr "auch mit"
 
 #: salon/admin.py:437 salon/admin.py:441 salon/models.py:124
 #: salon/models.py:212 salon/models.py:296 salon/models.py:561
-#: salon/models.py:670 salon/models.py:812 salon/models.py:869
+#: salon/models.py:670 salon/models.py:821 salon/models.py:878
 msgid "price"
 msgstr "Preis"
 
-#: salon/admin.py:447 salon/models.py:821 salon/models.py:863
+#: salon/admin.py:447 salon/models.py:830 salon/models.py:872
 #: salon/templates/salon/_booking_facts.html:6
 msgid "package"
 msgstr "Abo"
 
-#: salon/admin.py:451 salon/models.py:751
+#: salon/admin.py:451 salon/models.py:760
 #: salon/templates/salon/_booking_facts.html:6
 msgid "gift voucher"
 msgstr "Geschenkgutschein"
@@ -393,125 +393,128 @@ msgid "Salon"
 msgstr "Salon"
 
 #: salon/booking.py:378 salon/loyalty.py:127 salon/models.py:531
-#: salon/models.py:734 salon/models.py:861
+#: salon/models.py:734 salon/models.py:870
 msgid "cancelled"
 msgstr "storniert"
 
-#: salon/forms.py:23 salon/forms.py:54
+#: salon/forms.py:24 salon/forms.py:55
 #: salon/templates/admin/salon/reports.html:17 signups/forms.py:25
 #: signups/templates/admin/signups/penalties.html:8
 msgid "Name"
 msgstr "Name"
 
-#: salon/forms.py:24 salon/forms.py:55 salon/forms.py:68
+#: salon/forms.py:25 salon/forms.py:56 salon/forms.py:69
 #: salon/templates/salon/home.html:173 salon/templates/salon/legal.html:13
 #: signups/forms.py:26 signups/templates/admin/signups/penalties.html:8
 msgid "Email"
 msgstr "E-Mail"
 
-#: salon/forms.py:25 salon/forms.py:56
+#: salon/forms.py:26 salon/forms.py:57
 msgid "Mobile phone"
 msgstr "Mobiltelefon"
 
-#: salon/forms.py:26
+#: salon/forms.py:27
 msgid "Message to the salon"
 msgstr "Nachricht an den Salon"
 
-#: salon/forms.py:27
+#: salon/forms.py:28
 msgid "Promo code"
 msgstr "Aktionscode"
 
-#: salon/forms.py:28
+#: salon/forms.py:29
 msgid "Gift voucher code"
 msgstr "Geschenkgutschein-Code"
 
-#: salon/forms.py:29
+#: salon/forms.py:30
 msgid "Package code"
 msgstr "Abo-Code"
 
-#: salon/forms.py:31 salon/templates/salon/confirm.html:8
+#: salon/forms.py:32 salon/templates/salon/confirm.html:8
 msgid "Send me news and offers by email."
 msgstr "Senden Sie mir Neuigkeiten und Angebote per E-Mail."
 
-#: salon/forms.py:32
+#: salon/forms.py:33
 msgid "I accept the cancellation policy."
 msgstr "Ich akzeptiere die Stornierungsbedingungen."
 
-#: salon/forms.py:40
+#: salon/forms.py:41
 #, python-format
 msgid "Use my loyalty points: %(amount)s off"
 msgstr "Meine Treuepunkte einlösen: %(amount)s Rabatt"
 
-#: salon/forms.py:49
+#: salon/forms.py:50
 msgid "Enter a phone number."
 msgstr "Bitte geben Sie eine Telefonnummer an."
 
-#: salon/forms.py:55
+#: salon/forms.py:56
 msgid "We write to this address when a time frees up."
 msgstr "Wir schreiben an diese Adresse, sobald ein Termin frei wird."
 
-#: salon/forms.py:75 salon/templates/salon/_rating_summary.html:12
+#: salon/forms.py:76 salon/templates/salon/_rating_summary.html:12
 msgid "Overall"
 msgstr "Gesamt"
 
-#: salon/forms.py:77 salon/templates/admin/salon/reports.html:16
+#: salon/forms.py:78 salon/templates/admin/salon/reports.html:16
 #: salon/templates/salon/_rating_summary.html:13
 #: salon/templates/salon/_reviews.html:5 salon/templates/salon/home.html:39
 #: salon/templates/salon/home.html:120
 msgid "Team"
 msgstr "Team"
 
-#: salon/forms.py:80 salon/templates/salon/_rating_summary.html:14
+#: salon/forms.py:81 salon/templates/salon/_rating_summary.html:14
 #: salon/templates/salon/_reviews.html:5
 msgid "Ambience"
 msgstr "Ambiente"
 
-#: salon/forms.py:83
+#: salon/forms.py:84
 msgid "Would you come again?"
 msgstr "Würden Sie wiederkommen?"
 
-#: salon/forms.py:83
+#: salon/forms.py:84
 msgid "Yes"
 msgstr "Ja"
 
-#: salon/forms.py:83
+#: salon/forms.py:84
 msgid "No"
 msgstr "Nein"
 
-#: salon/forms.py:86
+#: salon/forms.py:87
 msgid "Your comment (optional)"
 msgstr "Ihr Kommentar (optional)"
 
-#: salon/forms.py:91 salon/templates/salon/email/voucher_issued_body.txt:6
-#: salon/templates/salon/voucher.html:7
+#: salon/forms.py:92 salon/templates/salon/email/voucher_issued_body.txt:6
 msgid "Value"
 msgstr "Wert"
 
-#: salon/forms.py:93 salon/forms.py:100
+#: salon/forms.py:94 salon/forms.py:108
 msgid "Your name"
 msgstr "Ihr Name"
 
-#: salon/forms.py:94 salon/forms.py:101
+#: salon/forms.py:95 salon/forms.py:109
 msgid "Your email"
 msgstr "Ihre E-Mail-Adresse"
 
-#: salon/forms.py:94
+#: salon/forms.py:95
 msgid "We send the voucher to this address."
 msgstr "Wir schicken den Gutschein an diese Adresse."
 
-#: salon/forms.py:95
+#: salon/forms.py:96
 msgid "For (name on the voucher)"
 msgstr "Für (Name auf dem Gutschein)"
 
-#: salon/forms.py:96
+#: salon/forms.py:97
 msgid "Personal message"
 msgstr "Persönliche Nachricht"
 
-#: salon/forms.py:101
+#: salon/forms.py:99
+msgid "Design"
+msgstr "Motiv"
+
+#: salon/forms.py:109
 msgid "We send the code to this address."
 msgstr "Wir senden den Code an diese Adresse."
 
-#: salon/forms.py:105
+#: salon/forms.py:113
 msgid "Voucher code"
 msgstr "Gutscheincode"
 
@@ -552,19 +555,19 @@ msgid "Choose an entry of this salon."
 msgstr "Wählen Sie einen Eintrag dieses Salons."
 
 #: salon/models.py:58 salon/models.py:78 salon/models.py:99 salon/models.py:262
-#: salon/models.py:398 salon/models.py:766 salon/models.py:802
-#: signups/models.py:101 tenants/models.py:59
+#: salon/models.py:398 salon/models.py:775 salon/models.py:811
+#: signups/models.py:101 tenants/models.py:101
 msgid "name"
 msgstr "Name"
 
 #: salon/models.py:59 salon/models.py:100 salon/models.py:474
-#: salon/models.py:803 signups/models.py:28
+#: salon/models.py:812 signups/models.py:28
 msgid "description"
 msgstr "Beschreibung"
 
 #: salon/models.py:60 salon/models.py:83 salon/models.py:137
 #: salon/models.py:217 salon/models.py:271 salon/models.py:719
-#: salon/models.py:818
+#: salon/models.py:827
 msgid "order"
 msgstr "Reihenfolge"
 
@@ -686,7 +689,7 @@ msgstr ""
 "Buchungen mit dieser Dienstleistung werden im Voraus online bezahlt. "
 "Erfordert einen Online-Zahlungsanbieter."
 
-#: salon/models.py:136 salon/models.py:817
+#: salon/models.py:136 salon/models.py:826
 msgid "offered"
 msgstr "im Angebot"
 
@@ -702,7 +705,7 @@ msgstr ""
 
 #: salon/models.py:151 salon/models.py:207 salon/models.py:232
 #: salon/models.py:288 salon/models.py:668 salon/models.py:676
-#: salon/models.py:804
+#: salon/models.py:813
 msgid "service"
 msgstr "Leistung"
 
@@ -711,7 +714,7 @@ msgid "The standby time must lie within the service's duration."
 msgstr "Die Wartezeit muss innerhalb der Dauer der Dienstleistung liegen."
 
 #: salon/models.py:208 salon/models.py:221 salon/models.py:290
-#: salon/models.py:807
+#: salon/models.py:816
 msgid "variant"
 msgstr "Variante"
 
@@ -800,7 +803,7 @@ msgstr "Dauer oder Preis für ein Teammitglied"
 msgid "times or prices for team members"
 msgstr "Dauer oder Preise für Teammitglieder"
 
-#: salon/models.py:316 salon/models.py:832
+#: salon/models.py:316 salon/models.py:841
 msgid "Choose a variant of this service."
 msgstr "Wählen Sie eine Variante dieser Dienstleistung."
 
@@ -848,7 +851,7 @@ msgstr "Die Schliesszeit muss nach der Öffnungszeit liegen."
 msgid "until (inclusive)"
 msgstr "bis (einschliesslich)"
 
-#: salon/models.py:382 tenants/models.py:83
+#: salon/models.py:382 tenants/models.py:125
 msgid "Shown to customers."
 msgstr "Wird der Kundschaft angezeigt."
 
@@ -912,7 +915,7 @@ msgstr "vom Team korrigiert"
 msgid "points"
 msgstr "Punkte"
 
-#: salon/models.py:460 salon/models.py:895 salon/models.py:909
+#: salon/models.py:460 salon/models.py:904 salon/models.py:918
 msgid "note"
 msgstr "Notiz"
 
@@ -920,7 +923,7 @@ msgstr "Notiz"
 msgid "date"
 msgstr "Datum"
 
-#: salon/models.py:473 salon/models.py:736 salon/models.py:864
+#: salon/models.py:473 salon/models.py:744 salon/models.py:873
 msgid "code"
 msgstr "Code"
 
@@ -936,7 +939,7 @@ msgstr "Rabatt als Betrag"
 msgid "valid from"
 msgstr "gültig ab"
 
-#: salon/models.py:480 salon/models.py:745 salon/models.py:872
+#: salon/models.py:480 salon/models.py:754 salon/models.py:881
 msgid "valid until"
 msgstr "gültig bis"
 
@@ -944,7 +947,7 @@ msgstr "gültig bis"
 msgid "may be used how often"
 msgstr "wie oft einlösbar"
 
-#: salon/models.py:482 tenants/models.py:60
+#: salon/models.py:482 tenants/models.py:102
 msgid "active"
 msgstr "aktiv"
 
@@ -1008,8 +1011,8 @@ msgstr "Beginn"
 msgid "end"
 msgstr "Ende"
 
-#: salon/models.py:557 salon/models.py:740 salon/models.py:866
-#: salon/models.py:934 salon/models.py:972 signups/models.py:106
+#: salon/models.py:557 salon/models.py:748 salon/models.py:875
+#: salon/models.py:943 salon/models.py:981 signups/models.py:106
 msgid "status"
 msgstr "Status"
 
@@ -1125,189 +1128,218 @@ msgstr "Bildlegende"
 msgid "pictures"
 msgstr "Bilder"
 
-#: salon/models.py:732 salon/models.py:859
+#: salon/models.py:732 salon/models.py:868
 msgid "not yet paid"
 msgstr "noch nicht bezahlt"
 
-#: salon/models.py:733 salon/models.py:860
+#: salon/models.py:733 salon/models.py:869
 msgid "valid"
 msgstr "gültig"
 
+#: salon/models.py:737
+msgid "gift"
+msgstr "Geschenk"
+
 #: salon/models.py:738
+msgid "flowers"
+msgstr "Blumen"
+
+#: salon/models.py:739
+msgid "birthday"
+msgstr "Geburtstag"
+
+#: salon/models.py:740
+msgid "love"
+msgstr "Liebe"
+
+#: salon/models.py:741
+msgid "winter"
+msgstr "Winter"
+
+#: salon/models.py:742
+msgid "Christmas"
+msgstr "Weihnachten"
+
+#: salon/models.py:746
 msgid "value"
 msgstr "Wert"
 
-#: salon/models.py:739
+#: salon/models.py:747
 msgid "remaining value"
 msgstr "Restwert"
 
-#: salon/models.py:741 salon/models.py:870
+#: salon/models.py:749 salon/models.py:879
 msgid "bought by"
 msgstr "gekauft von"
 
-#: salon/models.py:742 salon/models.py:871
+#: salon/models.py:750 salon/models.py:880
 msgid "email of the buyer"
 msgstr "E-Mail des Käufers"
 
-#: salon/models.py:743
+#: salon/models.py:751
 msgid "for"
 msgstr "für"
 
-#: salon/models.py:744
+#: salon/models.py:752
 msgid "personal message"
 msgstr "persönliche Nachricht"
 
-#: salon/models.py:746 salon/models.py:873
+#: salon/models.py:753
+msgid "design"
+msgstr "Motiv"
+
+#: salon/models.py:755 salon/models.py:882
 msgid "created at"
 msgstr "erstellt am"
 
-#: salon/models.py:747 salon/models.py:874
+#: salon/models.py:756 salon/models.py:883
 msgid "paid at"
 msgstr "bezahlt am"
 
-#: salon/models.py:752
+#: salon/models.py:761
 msgid "gift vouchers"
 msgstr "Geschenkgutscheine"
 
-#: salon/models.py:775
+#: salon/models.py:784
 msgid "added at"
 msgstr "eingetragen am"
 
-#: salon/models.py:776
+#: salon/models.py:785
 msgid "email confirmed at"
 msgstr "E-Mail bestätigt am"
 
-#: salon/models.py:777
+#: salon/models.py:786
 msgid "told about a free time at"
 msgstr "über freien Termin informiert am"
 
-#: salon/models.py:781
+#: salon/models.py:790
 msgid "waiting list entry"
 msgstr "Eintrag auf der Warteliste"
 
-#: salon/models.py:782 tenants/models.py:172
+#: salon/models.py:791 tenants/models.py:214
 msgid "waiting list"
 msgstr "Warteliste"
 
-#: salon/models.py:807
+#: salon/models.py:816
 msgid "Leave empty if the service has no variants."
 msgstr "Leer lassen, wenn die Dienstleistung keine Varianten hat."
 
-#: salon/models.py:810
+#: salon/models.py:819
 msgid "number of sessions"
 msgstr "Anzahl Sitzungen"
 
-#: salon/models.py:814
+#: salon/models.py:823
 msgid "valid for (months)"
 msgstr "gültig während (Monate)"
 
-#: salon/models.py:816
+#: salon/models.py:825
 msgid "sold online"
 msgstr "online verkauft"
 
-#: salon/models.py:822
+#: salon/models.py:831
 msgid "packages"
 msgstr "Abos"
 
-#: salon/models.py:834
+#: salon/models.py:843
 msgid "Choose which variant the package is for."
 msgstr "Wählen Sie, für welche Variante das Abo gilt."
 
-#: salon/models.py:867 salon/models.py:894 signups/models.py:49
+#: salon/models.py:876 salon/models.py:903 signups/models.py:49
 msgid "sessions"
 msgstr "Anlässe"
 
-#: salon/models.py:868
+#: salon/models.py:877
 msgid "sessions left"
 msgstr "verbleibende Sitzungen"
 
-#: salon/models.py:878
+#: salon/models.py:887
 msgid "sold package"
 msgstr "verkauftes Abo"
 
-#: salon/models.py:879
+#: salon/models.py:888
 msgid "sold packages"
 msgstr "verkaufte Abos"
 
-#: salon/models.py:896 salon/models.py:910
+#: salon/models.py:905 salon/models.py:919
 msgid "at"
 msgstr "Zeitpunkt"
 
-#: salon/models.py:900
+#: salon/models.py:909
 msgid "use of a package"
 msgstr "Einlösung eines Abos"
 
-#: salon/models.py:901
+#: salon/models.py:910
 msgid "uses of packages"
 msgstr "Einlösungen von Abos"
 
-#: salon/models.py:908 salon/models.py:932
+#: salon/models.py:917 salon/models.py:941
 msgid "amount"
 msgstr "Betrag"
 
-#: salon/models.py:914
+#: salon/models.py:923
 msgid "use of a gift voucher"
 msgstr "Einlösung eines Geschenkgutscheins"
 
-#: salon/models.py:915
+#: salon/models.py:924
 msgid "uses of gift vouchers"
 msgstr "Einlösungen von Geschenkgutscheinen"
 
-#: salon/models.py:923
+#: salon/models.py:932
 msgid "open"
 msgstr "offen"
 
-#: salon/models.py:924
+#: salon/models.py:933
 msgid "paid"
 msgstr "bezahlt"
 
-#: salon/models.py:925
+#: salon/models.py:934
 msgid "failed"
 msgstr "fehlgeschlagen"
 
-#: salon/models.py:936
+#: salon/models.py:945
 msgid "fee"
 msgstr "Gebühr"
 
-#: salon/models.py:942
+#: salon/models.py:951
 msgid "online payment"
 msgstr "Online-Zahlung"
 
-#: salon/models.py:943
+#: salon/models.py:952
 msgid "online payments"
 msgstr "Online-Zahlungen"
 
-#: salon/models.py:955
+#: salon/models.py:964
 msgid "Fee for a missed appointment"
 msgstr "Gebühr für einen verpassten Termin"
 
-#: salon/models.py:956
+#: salon/models.py:965
 msgid "Fee for a late cancellation"
 msgstr "Gebühr für eine späte Stornierung"
 
-#: salon/models.py:961 salon/templates/salon/home.html:28
+#: salon/models.py:970 salon/templates/salon/home.html:28
 #: salon/templates/salon/voucher.html:4
 #: salon/templates/salon/voucher_buy.html:4
+#: salon/templates/salon/voucher_card.html:3
 msgid "Gift voucher"
 msgstr "Geschenkgutschein"
 
-#: salon/models.py:968
+#: salon/models.py:977
 msgid "waiting for the card"
 msgstr "wartet auf die Karte"
 
-#: salon/models.py:969
+#: salon/models.py:978
 msgid "card saved"
 msgstr "Karte hinterlegt"
 
-#: salon/models.py:977
+#: salon/models.py:986
 msgid "saved at"
 msgstr "hinterlegt am"
 
-#: salon/models.py:980
+#: salon/models.py:989
 msgid "saved card"
 msgstr "hinterlegte Karte"
 
-#: salon/models.py:981
+#: salon/models.py:990
 msgid "saved cards"
 msgstr "hinterlegte Karten"
 
@@ -1419,7 +1451,7 @@ msgstr "Wo"
 
 #: salon/templates/salon/_booking_facts.html:7
 #: salon/templates/salon/package_pass.html:9
-#: salon/templates/salon/voucher.html:9
+#: salon/templates/salon/voucher.html:8
 msgid "Status"
 msgstr "Status"
 
@@ -1690,7 +1722,7 @@ msgstr ""
 
 #: salon/templates/salon/booking.html:14
 #: salon/templates/salon/package_pass.html:21
-#: salon/templates/salon/voucher.html:19
+#: salon/templates/salon/voucher.html:17
 msgid "Pay now"
 msgstr "Jetzt bezahlen"
 
@@ -1975,7 +2007,7 @@ msgstr "Vielen Dank! Hier ist Ihr Abo:"
 #: salon/templates/salon/email/package_issued_body.txt:6
 #: salon/templates/salon/email/voucher_issued_body.txt:5
 #: salon/templates/salon/package_pass.html:11
-#: salon/templates/salon/voucher.html:11
+#: salon/templates/salon/voucher.html:10
 msgid "Code"
 msgstr "Code"
 
@@ -1988,7 +2020,7 @@ msgstr "Sitzungen"
 #: salon/templates/salon/email/package_issued_body.txt:8
 #: salon/templates/salon/email/voucher_issued_body.txt:8
 #: salon/templates/salon/package_pass.html:13
-#: salon/templates/salon/voucher.html:13
+#: salon/templates/salon/voucher.html:12
 msgid "Valid until"
 msgstr "Gültig bis"
 
@@ -2120,7 +2152,6 @@ msgid "Thank you! Here is your gift voucher:"
 msgstr "Vielen Dank! Hier ist Ihr Geschenkgutschein:"
 
 #: salon/templates/salon/email/voucher_issued_body.txt:7
-#: salon/templates/salon/voucher.html:8
 msgid "For"
 msgstr "Für"
 
@@ -2639,7 +2670,7 @@ msgstr[0] "%(n)s Monat ab Zahlung"
 msgstr[1] "%(n)s Monate ab Zahlung"
 
 #: salon/templates/salon/package_buy.html:18
-#: salon/templates/salon/voucher_buy.html:16
+#: salon/templates/salon/voucher_buy.html:22
 msgid "Continue to payment"
 msgstr "Weiter zur Zahlung"
 
@@ -2743,12 +2774,12 @@ msgstr "Buchung storniert"
 msgid "reminder"
 msgstr "Erinnerung"
 
-#: salon/templates/salon/voucher.html:12
+#: salon/templates/salon/voucher.html:11
 #: salon/templates/salon/voucher_check.html:10
 msgid "Remaining"
 msgstr "Restwert"
 
-#: salon/templates/salon/voucher.html:21
+#: salon/templates/salon/voucher.html:19
 msgid ""
 "Thank you for your order. Please pay the voucher at the salon; we then send "
 "you the code by email."
@@ -2756,13 +2787,13 @@ msgstr ""
 "Vielen Dank für Ihre Bestellung. Bitte bezahlen Sie den Gutschein im Salon; "
 "danach schicken wir Ihnen den Code per E-Mail."
 
-#: salon/templates/salon/voucher.html:24
+#: salon/templates/salon/voucher.html:22
 msgid "Enter the code when you book online, or show it at the salon."
 msgstr ""
 "Geben Sie den Code bei der Online-Buchung ein oder zeigen Sie ihn im Salon "
 "vor."
 
-#: salon/templates/salon/voucher.html:25
+#: salon/templates/salon/voucher.html:23
 msgid "Print"
 msgstr "Drucken"
 
@@ -2775,13 +2806,26 @@ msgstr "Ein Gutschein für eine beliebige Leistung bei %(name)s."
 msgid "Or another amount:"
 msgstr "Oder ein anderer Betrag:"
 
-#: salon/templates/salon/voucher_buy.html:16
+#: salon/templates/salon/voucher_buy.html:19
+msgid "Preview"
+msgstr "Vorschau"
+
+#: salon/templates/salon/voucher_buy.html:22
 msgid "Order voucher"
 msgstr "Gutschein bestellen"
 
-#: salon/templates/salon/voucher_buy.html:18
+#: salon/templates/salon/voucher_buy.html:23
+msgid "Show voucher"
+msgstr "Gutschein anzeigen"
+
+#: salon/templates/salon/voucher_buy.html:26
 msgid "Check the value left on a voucher"
 msgstr "Restwert eines Gutscheins prüfen"
+
+#: salon/templates/salon/voucher_card.html:5
+#, python-format
+msgid "For %(name)s"
+msgstr "Für %(name)s"
 
 #: salon/templates/salon/voucher_check.html:4
 msgid "Check a gift voucher"
@@ -2916,7 +2960,7 @@ msgstr ""
 "Die Zeit zum Bezahlen dieser Buchung ist abgelaufen. Bitte buchen Sie erneut."
 
 #: salon/views.py:71 salon/views.py:352 salon/views.py:410 salon/views.py:640
-#: salon/views.py:715 salon/views.py:750 salon/views.py:812
+#: salon/views.py:728 salon/views.py:763 salon/views.py:825
 #: signups/ratelimit.py:189 signups/views.py:57 signups/views.py:114
 msgid "Too many attempts. Please try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
@@ -2955,13 +2999,13 @@ msgstr ""
 "Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch "
 "einmal."
 
-#: salon/views.py:530 salon/views.py:781 salon/views.py:799
+#: salon/views.py:530 salon/views.py:794 salon/views.py:812
 msgid "The payment could not be started. Please try again in a moment."
 msgstr ""
 "Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es gleich "
 "noch einmal."
 
-#: salon/views.py:779
+#: salon/views.py:792
 msgid ""
 "This order has expired or the offer is no longer available. Please order the "
 "package again."
@@ -3530,11 +3574,20 @@ msgstr "Dieser Name ist reserviert."
 msgid "Enter an address starting with https://"
 msgstr "Geben Sie eine Adresse ein, die mit https:// beginnt"
 
-#: tenants/models.py:56
+#: tenants/models.py:61
+msgid "Enter up to six whole amounts, separated by commas."
+msgstr "Geben Sie bis zu sechs ganze Beträge ein, durch Kommas getrennt."
+
+#: tenants/models.py:65
+#, python-format
+msgid "Each amount must be between %(low)s and %(high)s."
+msgstr "Jeder Betrag muss zwischen %(low)s und %(high)s liegen."
+
+#: tenants/models.py:98
 msgid "short name"
 msgstr "Kurzname"
 
-#: tenants/models.py:57
+#: tenants/models.py:99
 msgid ""
 "In multi-tenant mode the salon is reachable at this name followed by the "
 "platform domain."
@@ -3542,90 +3595,90 @@ msgstr ""
 "Im Mehrmandantenbetrieb ist der Salon unter diesem Namen, gefolgt von der "
 "Plattform-Domain, erreichbar."
 
-#: tenants/models.py:64
+#: tenants/models.py:106
 msgid "tagline"
 msgstr "Slogan"
 
-#: tenants/models.py:65
+#: tenants/models.py:107
 msgid "about us"
 msgstr "Über uns"
 
-#: tenants/models.py:67
+#: tenants/models.py:109
 msgid "kind of business"
 msgstr "Art des Betriebs"
 
-#: tenants/models.py:68
+#: tenants/models.py:110
 msgid "For example: hair salon, beauty salon, barber, nail studio, massage."
 msgstr ""
 "Zum Beispiel: Coiffeursalon, Kosmetikstudio, Barbershop, Nagelstudio, "
 "Massage."
 
-#: tenants/models.py:70
+#: tenants/models.py:112
 msgid "street and number"
 msgstr "Strasse und Hausnummer"
 
-#: tenants/models.py:71
+#: tenants/models.py:113
 msgid "postal code"
 msgstr "PLZ"
 
-#: tenants/models.py:72
+#: tenants/models.py:114
 msgid "city"
 msgstr "Ort"
 
-#: tenants/models.py:73
+#: tenants/models.py:115
 msgid "country"
 msgstr "Land"
 
-#: tenants/models.py:75
+#: tenants/models.py:117
 msgid "latitude"
 msgstr "Breitengrad"
 
-#: tenants/models.py:79
+#: tenants/models.py:121
 msgid "longitude"
 msgstr "Längengrad"
 
-#: tenants/models.py:85
+#: tenants/models.py:127
 msgid "email for new bookings"
 msgstr "E-Mail für neue Buchungen"
 
-#: tenants/models.py:86
+#: tenants/models.py:128
 msgid "Receives a message for every booking, change and cancellation."
 msgstr "Erhält eine Nachricht bei jeder Buchung, Änderung und Stornierung."
 
-#: tenants/models.py:88
+#: tenants/models.py:130
 msgid "website"
 msgstr "Website"
 
-#: tenants/models.py:89
+#: tenants/models.py:131
 msgid "Instagram"
 msgstr "Instagram"
 
-#: tenants/models.py:90
+#: tenants/models.py:132
 msgid "Facebook"
 msgstr "Facebook"
 
-#: tenants/models.py:91
+#: tenants/models.py:133
 msgid "TikTok"
 msgstr "TikTok"
 
-#: tenants/models.py:93
+#: tenants/models.py:135
 msgid "WhatsApp number"
 msgstr "WhatsApp-Nummer"
 
-#: tenants/models.py:94
+#: tenants/models.py:136
 msgid "Enter the number with the country code, for example +41 79 123 45 67."
 msgstr ""
 "Geben Sie die Nummer mit Landesvorwahl ein, zum Beispiel +41 79 123 45 67."
 
-#: tenants/models.py:95
+#: tenants/models.py:137
 msgid "With the country code, for example +41 79 123 45 67."
 msgstr "Mit Landesvorwahl, zum Beispiel +41 79 123 45 67."
 
-#: tenants/models.py:98
+#: tenants/models.py:140
 msgid "important information"
 msgstr "wichtige Informationen"
 
-#: tenants/models.py:99
+#: tenants/models.py:141
 msgid ""
 "Shown in a box at the top of the page, for example about parking or what to "
 "bring."
@@ -3633,68 +3686,68 @@ msgstr ""
 "Wird in einem Kasten oben auf der Seite gezeigt, zum Beispiel zu Parkplätzen "
 "oder was mitzubringen ist."
 
-#: tenants/models.py:101
+#: tenants/models.py:143
 msgid "languages spoken"
 msgstr "gesprochene Sprachen"
 
-#: tenants/models.py:103
+#: tenants/models.py:145
 msgid "amenities"
 msgstr "Ausstattung"
 
-#: tenants/models.py:104
+#: tenants/models.py:146
 msgid "One per line, for example: Wi-Fi, wheelchair accessible, parking."
 msgstr ""
 "Eine Angabe pro Zeile, zum Beispiel: WLAN, rollstuhlgängig, Parkplätze."
 
-#: tenants/models.py:107
+#: tenants/models.py:149
 msgid "payment methods"
 msgstr "Zahlungsmittel"
 
-#: tenants/models.py:108
+#: tenants/models.py:150
 msgid "For example: cash, cards, TWINT."
 msgstr "Zum Beispiel: Bargeld, Karten, TWINT."
 
-#: tenants/models.py:110
+#: tenants/models.py:152
 msgid "logo"
 msgstr "Logo"
 
-#: tenants/models.py:111
+#: tenants/models.py:153
 msgid "cover picture"
 msgstr "Titelbild"
 
-#: tenants/models.py:112
+#: tenants/models.py:154
 msgid "colour"
 msgstr "Farbe"
 
-#: tenants/models.py:115
+#: tenants/models.py:157
 msgid "online booking open"
 msgstr "Online-Buchung geöffnet"
 
-#: tenants/models.py:116
+#: tenants/models.py:158
 msgid "show prices"
 msgstr "Preise anzeigen"
 
-#: tenants/models.py:117
+#: tenants/models.py:159
 msgid "currency"
 msgstr "Währung"
 
-#: tenants/models.py:118
+#: tenants/models.py:160
 msgid "time zone"
 msgstr "Zeitzone"
 
-#: tenants/models.py:119
+#: tenants/models.py:161
 msgid "language of emails"
 msgstr "Sprache der E-Mails"
 
-#: tenants/models.py:121
+#: tenants/models.py:163
 msgid "time grid (minutes)"
 msgstr "Zeitraster (Minuten)"
 
-#: tenants/models.py:124
+#: tenants/models.py:166
 msgid "flexible start times"
 msgstr "flexible Startzeiten"
 
-#: tenants/models.py:125
+#: tenants/models.py:167
 msgid ""
 "Besides the times on the grid, offer the time right after a booking ends and "
 "the time that ends right when the next one begins, so no gap is left."
@@ -3703,24 +3756,24 @@ msgstr ""
 "einer Buchung und die Zeit, die genau beim Beginn der nächsten endet, "
 "angeboten, damit keine Lücke bleibt."
 
-#: tenants/models.py:129
+#: tenants/models.py:171
 msgid "free times shown"
 msgstr "angezeigte freie Zeiten"
 
-#: tenants/models.py:131
+#: tenants/models.py:173
 msgid "all free times"
 msgstr "alle freien Zeiten"
 
-#: tenants/models.py:132
+#: tenants/models.py:174
 msgid "only times that leave no gap too short for any service"
 msgstr ""
 "nur Zeiten, die keine Lücke lassen, die für jede Dienstleistung zu kurz ist"
 
-#: tenants/models.py:136
+#: tenants/models.py:178
 msgid "book others in standby time"
 msgstr "in der Wartezeit andere buchen"
 
-#: tenants/models.py:137
+#: tenants/models.py:179
 msgid ""
 "A team member's standby time within a service (for example while colour "
 "takes) can be booked for other customers."
@@ -3729,31 +3782,31 @@ msgstr ""
 "Dienstleistung (zum Beispiel während die Farbe einwirkt) kann für andere "
 "Kundinnen und Kunden gebucht werden."
 
-#: tenants/models.py:141
+#: tenants/models.py:183
 msgid "minimum notice (minutes)"
 msgstr "Mindestvorlaufzeit (Minuten)"
 
-#: tenants/models.py:144
+#: tenants/models.py:186
 msgid "bookable up to (days ahead)"
 msgstr "buchbar bis (Tage im Voraus)"
 
-#: tenants/models.py:147
+#: tenants/models.py:189
 msgid "free cancellation until (hours before)"
 msgstr "kostenlose Stornierung bis (Stunden vorher)"
 
-#: tenants/models.py:149
+#: tenants/models.py:191
 msgid "cancellation policy"
 msgstr "Stornierungsbedingungen"
 
-#: tenants/models.py:151
+#: tenants/models.py:193
 msgid "unconfirmed bookings are held for (minutes)"
 msgstr "unbestätigte Buchungen werden reserviert für (Minuten)"
 
-#: tenants/models.py:155
+#: tenants/models.py:197
 msgid "customers may pay online in advance"
 msgstr "Kundschaft darf im Voraus online bezahlen"
 
-#: tenants/models.py:156
+#: tenants/models.py:198
 msgid ""
 "Confirmed bookings show a “Pay online” button. Only takes effect when an "
 "online payment provider is set up."
@@ -3761,31 +3814,31 @@ msgstr ""
 "Bestätigte Buchungen zeigen eine Schaltfläche «Online bezahlen». Wirkt nur, "
 "wenn ein Online-Zahlungsanbieter eingerichtet ist."
 
-#: tenants/models.py:159
+#: tenants/models.py:201
 msgid "payment in advance required"
 msgstr "Vorauszahlung erforderlich"
 
-#: tenants/models.py:160
+#: tenants/models.py:202
 msgid "Only takes effect when an online payment provider is set up."
 msgstr "Wirkt nur, wenn ein Anbieter für Online-Zahlungen eingerichtet ist."
 
-#: tenants/models.py:163
+#: tenants/models.py:205
 msgid "reminder (hours before)"
 msgstr "Erinnerung (Stunden vorher)"
 
-#: tenants/models.py:164
+#: tenants/models.py:206
 msgid "0 sends no reminders."
 msgstr "Bei 0 werden keine Erinnerungen verschickt."
 
-#: tenants/models.py:166
+#: tenants/models.py:208
 msgid "ask for a review after the visit"
 msgstr "nach dem Besuch um eine Bewertung bitten"
 
-#: tenants/models.py:168
+#: tenants/models.py:210
 msgid "check new reviews before they are shown"
 msgstr "neue Bewertungen vor dem Anzeigen prüfen"
 
-#: tenants/models.py:169
+#: tenants/models.py:211
 msgid ""
 "New reviews stay hidden until you tick “shown on the page” in the back "
 "office."
@@ -3793,7 +3846,7 @@ msgstr ""
 "Neue Bewertungen bleiben verborgen, bis Sie im Backoffice „auf der Seite "
 "angezeigt“ ankreuzen."
 
-#: tenants/models.py:173
+#: tenants/models.py:215
 msgid ""
 "Customers can ask to be told by email when a time frees up on a fully booked "
 "day."
@@ -3801,11 +3854,11 @@ msgstr ""
 "Die Kundschaft kann sich per E-Mail benachrichtigen lassen, wenn an einem "
 "ausgebuchten Tag ein Termin frei wird."
 
-#: tenants/models.py:176
+#: tenants/models.py:218
 msgid "secure online bookings with a card"
 msgstr "Online-Buchungen mit Karte sichern"
 
-#: tenants/models.py:178
+#: tenants/models.py:220
 msgid ""
 "Customers save a card when they book; nothing is charged then. A fee below "
 "can be charged to it for a missed appointment or a late cancellation. Needs "
@@ -3816,21 +3869,21 @@ msgstr ""
 "kann eine der Gebühren unten belastet werden. Erfordert einen Online-"
 "Zahlungsanbieter."
 
-#: tenants/models.py:183
+#: tenants/models.py:225
 #, python-format
 msgid "fee for a missed appointment (% of the price)"
 msgstr "Gebühr für einen verpassten Termin (% des Preises)"
 
-#: tenants/models.py:186
+#: tenants/models.py:228
 #, python-format
 msgid "fee for a late cancellation (% of the price)"
 msgstr "Gebühr für eine späte Stornierung (% des Preises)"
 
-#: tenants/models.py:187
+#: tenants/models.py:229
 msgid "For cancellations after the free cancellation time."
 msgstr "Für Stornierungen nach Ablauf der kostenlosen Stornierungsfrist."
 
-#: tenants/models.py:191
+#: tenants/models.py:233
 msgid ""
 "Customers collect points for every visit and get money off once they have "
 "enough."
@@ -3838,47 +3891,59 @@ msgstr ""
 "Kundinnen und Kunden sammeln bei jedem Besuch Punkte und erhalten einen "
 "Rabatt, sobald sie genug haben."
 
-#: tenants/models.py:194
+#: tenants/models.py:236
 msgid "points per franc spent"
 msgstr "Punkte pro ausgegebenem Franken"
 
-#: tenants/models.py:197
+#: tenants/models.py:239
 msgid "points for a reward"
 msgstr "Punkte für eine Prämie"
 
-#: tenants/models.py:200
+#: tenants/models.py:242
 msgid "reward (money off)"
 msgstr "Prämie (Rabatt)"
 
-#: tenants/models.py:203
+#: tenants/models.py:245
 msgid "sell gift vouchers"
 msgstr "Geschenkgutscheine verkaufen"
 
-#: tenants/models.py:205
+#: tenants/models.py:247
 msgid "gift vouchers valid for (days)"
 msgstr "Geschenkgutscheine gültig für (Tage)"
 
-#: tenants/models.py:208
+#: tenants/models.py:250
+msgid "gift voucher amounts to choose from"
+msgstr "Gutscheinbeträge zur Auswahl"
+
+#: tenants/models.py:252
+msgid ""
+"Up to six whole amounts, separated by commas. Buyers can also enter another "
+"amount."
+msgstr ""
+"Bis zu sechs ganze Beträge, durch Kommas getrennt. Käufer können auch einen "
+"anderen Betrag eingeben."
+
+#: tenants/models.py:255
 msgid "imprint"
 msgstr "Impressum"
 
-#: tenants/models.py:208
+#: tenants/models.py:255
 msgid "Company name, owner, address, UID number."
 msgstr "Firmenname, Inhaberin oder Inhaber, Adresse, UID-Nummer."
 
-#: tenants/models.py:209
+#: tenants/models.py:256
 msgid "privacy policy"
 msgstr "Datenschutzerklärung"
 
-#: tenants/models.py:210
+#: tenants/models.py:257
 msgid "terms and conditions"
 msgstr "Allgemeine Geschäftsbedingungen"
 
-#: tenants/models.py:212
+#: tenants/models.py:259
 msgid "payment account"
 msgstr "Zahlungskonto"
 
-#: tenants/models.py:213
+#: tenants/models.py:260
 msgid ""
 "Account at the payment provider that receives this salon's payments (for "
 "example acct_…)."
@@ -3886,56 +3951,56 @@ msgstr ""
 "Konto beim Zahlungsanbieter, auf das die Zahlungen dieses Salons gehen (zum "
 "Beispiel acct_…)."
 
-#: tenants/models.py:218
+#: tenants/models.py:265
 msgid "salon"
 msgstr "Salon"
 
-#: tenants/models.py:219
+#: tenants/models.py:266
 msgid "salons"
 msgstr "Salons"
 
-#: tenants/models.py:286
-msgid "host name"
-msgstr "Hostname"
-
-#: tenants/models.py:287
-msgid "use in emailed links"
-msgstr "in E-Mail-Links verwenden"
-
-#: tenants/models.py:290
-msgid "domain"
-msgstr "Domain"
-
-#: tenants/models.py:291
-msgid "domains"
-msgstr "Domains"
-
-#: tenants/models.py:309
-msgid "Addresses under the platform domain are assigned automatically."
-msgstr "Adressen unter der Plattform-Domain werden automatisch vergeben."
-
-#: tenants/models.py:311
+#: tenants/models.py:274
 msgid "Set a fee for missed appointments or late cancellations."
 msgstr ""
 "Legen Sie eine Gebühr für verpasste Termine oder späte Stornierungen fest."
 
-#: tenants/models.py:318
+#: tenants/models.py:344
+msgid "host name"
+msgstr "Hostname"
+
+#: tenants/models.py:345
+msgid "use in emailed links"
+msgstr "in E-Mail-Links verwenden"
+
+#: tenants/models.py:348
+msgid "domain"
+msgstr "Domain"
+
+#: tenants/models.py:349
+msgid "domains"
+msgstr "Domains"
+
+#: tenants/models.py:367
+msgid "Addresses under the platform domain are assigned automatically."
+msgstr "Adressen unter der Plattform-Domain werden automatisch vergeben."
+
+#: tenants/models.py:374
 msgid "owner (everything)"
 msgstr "Inhaber/in (alles)"
 
-#: tenants/models.py:319
+#: tenants/models.py:375
 msgid "manager (everything except team access)"
 msgstr "Leitung (alles ausser Team-Zugänge)"
 
-#: tenants/models.py:320
+#: tenants/models.py:376
 msgid "staff (calendar, bookings and customers)"
 msgstr "Mitarbeitende (Kalender, Buchungen und Kundschaft)"
 
-#: tenants/models.py:324
+#: tenants/models.py:380
 msgid "role"
 msgstr "Rolle"
 
-#: tenants/models.py:327 tenants/models.py:328
+#: tenants/models.py:383 tenants/models.py:384
 msgid "back-office access"
 msgstr "Backoffice-Zugang"
 

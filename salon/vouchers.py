@@ -1,6 +1,5 @@
 """Selling gift vouchers."""
 from datetime import timedelta
-from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
@@ -9,16 +8,15 @@ from modules.loader import get_payments
 from salon import messages
 from salon.models import Payment, Voucher
 
-AMOUNTS = [Decimal(v) for v in ("50", "100", "150", "200")]
-MIN_AMOUNT, MAX_AMOUNT = Decimal("10"), Decimal("1000")
 
-
-def order(tenant, *, amount, buyer_name, buyer_email, recipient_name="", message="", now=None) -> Voucher:
+def order(
+    tenant, *, amount, buyer_name, buyer_email, recipient_name="", message="", design=Voucher.Design.GIFT, now=None,
+) -> Voucher:
     now = now or timezone.now()
     valid_until = timezone.localtime(now, tenant.zone).date() + timedelta(days=tenant.voucher_valid_days)
     return Voucher.objects.create(
         tenant=tenant, amount=amount, buyer_name=buyer_name, buyer_email=buyer_email.strip().lower(),
-        recipient_name=recipient_name, message=message, valid_until=valid_until, sold_online=True,
+        recipient_name=recipient_name, message=message, design=design, valid_until=valid_until, sold_online=True,
     )
 
 

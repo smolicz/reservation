@@ -32,7 +32,7 @@ PROFILE_FIELDSETS = [
     (_("Loyalty points"), {"fields": [
         "loyalty_enabled", "loyalty_points_per_chf", "loyalty_reward_points", "loyalty_reward_amount",
     ]}),
-    (_("Gift vouchers"), {"fields": ["vouchers_enabled", "voucher_valid_days"]}),
+    (_("Gift vouchers"), {"fields": ["vouchers_enabled", "voucher_valid_days", "voucher_amounts"]}),
     (_("Legal pages"), {"fields": ["imprint", "privacy_policy", "terms"]}),
 ]
 PLATFORM_ONLY_FIELDS = ["slug", "is_active", "payment_account"]

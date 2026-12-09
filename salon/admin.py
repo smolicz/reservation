@@ -783,7 +783,7 @@ class VoucherForm(forms.ModelForm):
 
     class Meta:
         model = Voucher
-        fields = ["amount", "recipient_name", "buyer_name", "buyer_email", "message", "valid_until", "status"]
+        fields = ["amount", "design", "recipient_name", "buyer_name", "buyer_email", "message", "valid_until", "status"]
 
     def clean_redeem(self):
         value = self.cleaned_data.get("redeem")
@@ -813,7 +813,7 @@ class VoucherAdmin(TenantScopedAdmin):
     actions = ["mark_paid"]
 
     def get_fields(self, request, obj=None):
-        fields = ["amount", "recipient_name", "buyer_name", "buyer_email", "message", "valid_until", "status"]
+        fields = ["amount", "design", "recipient_name", "buyer_name", "buyer_email", "message", "valid_until", "status"]
         if obj is not None:
             return ["code", "balance", "paid_at"] + fields + ["redeem"]
         return fields

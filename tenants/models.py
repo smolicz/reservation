@@ -50,6 +50,27 @@ def validate_social_url(value: str) -> None:
 
 
 
+VOUCHER_MIN, VOUCHER_MAX = Decimal("10"), Decimal("1000")
+DEFAULT_VOUCHER_AMOUNTS = "50, 100, 150, 200"
+
+
+def parse_voucher_amounts(value: str) -> list[Decimal]:
+    """The gift voucher amounts a salon offers, from "50, 75, 100": whole amounts, smallest first."""
+    parts = [part.strip() for part in value.split(",") if part.strip()]
+    if not parts or len(parts) > 6 or any(not re.fullmatch(r"\d{1,4}", part) for part in parts):
+        raise ValidationError(_("Enter up to six whole amounts, separated by commas."))
+    amounts = sorted({Decimal(part) for part in parts})
+    if amounts[0] < VOUCHER_MIN or amounts[-1] > VOUCHER_MAX:
+        raise ValidationError(
+            _("Each amount must be between %(low)s and %(high)s."), params={"low": VOUCHER_MIN, "high": VOUCHER_MAX},
+        )
+    return amounts
+
+
+def validate_voucher_amounts(value: str) -> None:
+    parse_voucher_amounts(value)
+
+
 class FormSafeClean:
     """Errors that clean() ties to a field the checking form leaves out are shown at the top of the form.
 
@@ -225,6 +246,11 @@ class Tenant(FormSafeClean, models.Model):
     voucher_valid_days = models.PositiveSmallIntegerField(
         _("gift vouchers valid for (days)"), default=730, validators=[MinValueValidator(30)],
     )
+    voucher_amounts = models.CharField(
+        _("gift voucher amounts to choose from"), max_length=40, default=DEFAULT_VOUCHER_AMOUNTS,
+        validators=[validate_voucher_amounts],
+        help_text=_("Up to six whole amounts, separated by commas. Buyers can also enter another amount."),
+    )
     # Legal pages. Left empty, a short default text built from the details above is shown.
     imprint = models.TextField(_("imprint"), blank=True, max_length=5000, help_text=_("Company name, owner, address, UID number."))
     privacy_policy = models.TextField(_("privacy policy"), blank=True, max_length=20000)
@@ -250,6 +276,13 @@ class Tenant(FormSafeClean, models.Model):
     @property
     def zone(self) -> zoneinfo.ZoneInfo:
         return zoneinfo.ZoneInfo(self.time_zone)
+
+    @property
+    def voucher_amount_choices(self) -> list[Decimal]:
+        try:
+            return parse_voucher_amounts(self.voucher_amounts)
+        except ValidationError:
+            return parse_voucher_amounts(DEFAULT_VOUCHER_AMOUNTS)
 
     @property
     def host(self) -> str:

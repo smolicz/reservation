@@ -1,0 +1,7 @@
+{% load i18n salon_tags %}<div class="voucher-card voucher-{{ voucher.design }}">
+  <p class="voucher-salon">{{ tenant.name }}</p>
+  <p class="voucher-title">{% translate "Gift voucher" %}</p>
+  <p class="voucher-value">{% price voucher.amount tenant %}</p>
+  {% if voucher.recipient_name %}<p class="voucher-for">{% blocktranslate with name=voucher.recipient_name %}For {{ name }}{% endblocktranslate %}</p>{% endif %}
+  {% if show_message and voucher.message %}<p class="voucher-message">{{ voucher.message|linebreaksbr }}</p>{% endif %}
+</div>

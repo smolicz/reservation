@@ -3,9 +3,8 @@
 {% block content %}
 <h1>{% translate "Gift voucher" %}</h1>
 {% if error %}<p class="notice notice-bad" role="alert">{{ error }}</p>{% endif %}
+{% if voucher.status == "active" %}{% include "salon/voucher_card.html" with show_message=True %}{% else %}{% include "salon/voucher_card.html" %}{% endif %}
 <dl class="facts">
-  <div><dt>{% translate "Value" %}</dt><dd>{% price voucher.amount tenant %}</dd></div>
-  {% if voucher.recipient_name %}<div><dt>{% translate "For" %}</dt><dd>{{ voucher.recipient_name }}</dd></div>{% endif %}
   <div><dt>{% translate "Status" %}</dt><dd class="status">{{ voucher.get_status_display }}</dd></div>
   {% if voucher.status == "active" %}
     <div><dt>{% translate "Code" %}</dt><dd><strong class="code">{{ voucher.code }}</strong></dd></div>
@@ -13,7 +12,6 @@
     <div><dt>{% translate "Valid until" %}</dt><dd>{{ voucher.valid_until|date:"d.m.Y" }}</dd></div>
   {% endif %}
 </dl>
-{% if voucher.message and voucher.status == "active" %}<blockquote>{{ voucher.message|linebreaksbr }}</blockquote>{% endif %}
 {% if voucher.status == "pending" %}
   {% if online %}
     <form method="post">{% csrf_token %}<button type="submit">{% translate "Pay now" %}</button></form>

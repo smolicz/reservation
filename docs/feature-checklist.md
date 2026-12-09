@@ -35,13 +35,15 @@ the salon's public page; "back office" is `/admin/`.
 | `employeeSelection = free` | Choose a team member or "no preference" |
 | `OBmaxWeeksIntoFuture = 24`, `OBminMinutesIntoFuture = 30` | "Bookable up to (days ahead)", "minimum notice (minutes)" |
 | `enableWaitingListCustomers = 1` | Waiting list for fully booked days |
-| `enableOnlineCoupons = 1` | Gift vouchers sold online |
-| `enablePromoCodes = 1` | Promo codes |
+| `enableOnlineCoupons = 1`; the gift-card page: designs in five themes, amounts 50, 75 and 100 CHF or another amount, a personal message, "Gutschein anzeigen" | Gift vouchers sold online: six designs (gift, flowers, birthday, love, winter, Christmas), the amounts the salon sets or another amount, recipient's name, personal message, a preview before ordering; the voucher page shows the design and can be printed |
+| `defaultCouponPurposeType = SINGLE_PURPOSE`, `couponConfig` without a default expiry | Vouchers are for any service of the salon; how long they are valid is a salon setting. How a voucher is booked for VAT is left to the salon's accounting (this system keeps no VAT) |
+| `enablePromoCodes = 1`, `isOnlinePromoCodeBookingEnabled` | Promo codes, entered when booking online |
 | `enableAbonnements = 1`, `enableOnlineAbonnements = 1` | Packages of sessions ("Abos"), sold online and at the salon |
 | `onlinePaymentsEnabled = 1`, prepayments active, optional | "Customers may pay online in advance"; "payment in advance required" for salons that want it |
 | `isLoginBeforeAvailabilityCheckRequired = 0` | Free times are shown without signing in |
 | WhatsApp enabled | WhatsApp number and button |
 | Several languages (de, fr, it, en) | German, French, Italian and English |
+| `POSEnabled = 1` | At the counter in the back office: visits marked as done (they count for the reports and loyalty points), vouchers and packages sold and redeemed, loyalty rewards given. A till for products, receipts and the daily cash count is not part of this system |
 | `POSLoyaltiesEnabled = 1` | Loyalty points: points per franc paid for a visit, money off with enough points (online when signed in, or at the counter), balance and history on "My bookings", corrections by managers |
 | `preferredPaymentStrategy = CARD_ON_FILE`, fee windows 0/12/24/48/72 hours | "Secure online bookings with a card": the card is saved when booking (nothing charged); fees in % of the price for a missed appointment and for a cancellation after the free-cancellation time (any number of hours), charged by a manager |
 | `enableDynamicPricingForServices = 1` (`dynamicPricing` on each variant) | Prices at certain times (weekdays and hours, % more or less) and a price per team member, per service or variant |

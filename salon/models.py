@@ -733,6 +733,14 @@ class Voucher(TenantOwned):
         ACTIVE = "active", _("valid")
         VOID = "void", _("cancelled")
 
+    class Design(models.TextChoices):
+        GIFT = "gift", _("gift")
+        FLOWERS = "flowers", _("flowers")
+        BIRTHDAY = "birthday", _("birthday")
+        LOVE = "love", _("love")
+        WINTER = "winter", _("winter")
+        CHRISTMAS = "christmas", _("Christmas")
+
     code = models.CharField(_("code"), max_length=24, unique=True, default=new_voucher_code, editable=False)
     token = models.CharField(max_length=64, unique=True, default=new_token, editable=False)
     amount = models.DecimalField(_("value"), max_digits=9, decimal_places=2, validators=[MinValueValidator(Decimal("1"))])
@@ -742,6 +750,7 @@ class Voucher(TenantOwned):
     buyer_email = models.EmailField(_("email of the buyer"), blank=True)
     recipient_name = models.CharField(_("for"), max_length=200, blank=True)
     message = models.TextField(_("personal message"), blank=True, max_length=500)
+    design = models.CharField(_("design"), max_length=10, choices=Design.choices, default=Design.GIFT)
     valid_until = models.DateField(_("valid until"))
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
     paid_at = models.DateTimeField(_("paid at"), null=True, blank=True, editable=False)

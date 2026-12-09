@@ -85,9 +85,10 @@ it was modelled on.
   salon offers it), rate the visit.
 - "My bookings": sign in with a one-time email link; upcoming and past
   bookings, with a link to rate past visits, and loyalty points.
-- Gift vouchers: buy online (any amount from CHF 10 to 1000, personal message,
-  name of the recipient), code by email, redeem online or at the salon, check
-  the remaining value.
+- Gift vouchers: buy online (one of the salon's amounts or any amount from
+  CHF 10 to 1000, a design such as birthday, love or Christmas, personal
+  message, name of the recipient, a preview before ordering), code by email,
+  redeem online or at the salon, check the remaining value, print.
 - Special offers: packages of several sessions of a service ("Abo", for
   example 6 laser sessions for the price of 5), with the saving shown; bought
   online or at the salon, valid for a set number of months, each visit booked
@@ -142,7 +143,8 @@ it was modelled on.
   requests, checking reviews before they are shown, waiting list, loyalty
   points (points per franc, points for a reward, money off), securing bookings
   with a card and the fees for missed appointments and late cancellations,
-  gift vouchers, important information, legal texts, colour, time zone,
+  gift vouchers (how long valid, amounts offered), important information,
+  legal texts, colour, time zone,
   language of emails.
 - Team access with three roles: owner (everything), manager (everything except
   team access), staff (calendar, bookings and customers).

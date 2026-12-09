@@ -709,7 +709,20 @@ def voucher_buy(request):
         raise Http404
     form = VoucherForm(request.POST or None)
     status = 200
-    if request.method == "POST":
+    preview = None
+    if request.method == "POST" and "preview" in request.POST:
+        # Shows the voucher as it will look; nothing is saved, so this does not count as an attempt.
+        # The buyer's details are not on the voucher and may still be missing.
+        form.is_valid()
+        if not form.is_bot and not {"amount", "design", "recipient_name", "message"} & set(form.errors):
+            for name in ("buyer_name", "buyer_email"):
+                form.errors.pop(name, None)
+            data = form.cleaned_data
+            preview = Voucher(
+                tenant=tenant, amount=data["amount"], recipient_name=data["recipient_name"],
+                message=data["message"], design=data["design"],
+            )
+    elif request.method == "POST":
         if _too_many(request, "voucher", limit=10):
             form.is_valid()
             form.add_error(None, _("Too many attempts. Please try again later."))
@@ -720,11 +733,11 @@ def voucher_buy(request):
             data = form.cleaned_data
             voucher = vouchers.order(
                 tenant, amount=data["amount"], buyer_name=data["buyer_name"], buyer_email=data["buyer_email"],
-                recipient_name=data["recipient_name"], message=data["message"],
+                recipient_name=data["recipient_name"], message=data["message"], design=data["design"],
             )
             return redirect("salon:voucher", token=voucher.token)
     return render(request, "salon/voucher_buy.html", {
-        "form": form, "amounts": vouchers.AMOUNTS, "online": get_payments().online,
+        "form": form, "amounts": tenant.voucher_amount_choices, "online": get_payments().online, "preview": preview,
     }, status=status)
 
 
