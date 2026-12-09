@@ -1,6 +1,7 @@
 """A saved card secures online bookings; fees for missed appointments and late cancellations go to it."""
 import io
 import json
+import re
 import urllib.error
 from datetime import timedelta
 from decimal import Decimal
@@ -64,7 +65,7 @@ def card_booking(client, tenant, service, hour=10):
     assert booking.status == Booking.Status.PENDING and booking.card_guarantee
     assert client.post(f"/b/{booking.token}/confirm/").url == f"/b/{booking.token}/"
     page = client.get(f"/b/{booking.token}/").content.decode()
-    assert 'value="pay"' in page and "50%" in page
+    assert 'value="pay"' in page and re.search(r"50\s?%", page)
     r = client.post(f"/b/{booking.token}/", {"action": "pay"})
     assert r.url.startswith("https://checkout.example/cs_setup_")
     guarantee = CardGuarantee.objects.get(booking=booking)
@@ -77,7 +78,7 @@ def card_booking(client, tenant, service, hour=10):
 @override_settings(PAYMENT_BACKEND=CARDS)
 def test_an_online_booking_is_confirmed_once_a_card_is_saved_and_nothing_is_charged(client):
     tenant, cut, *_ = make_salon(**GUARANTEE)
-    assert "50%" in client.get("/").content.decode()  # the terms are on the salon page
+    assert re.search(r"50\s?%", client.get("/").content.decode())  # the terms are on the salon page
     booking = card_booking(client, tenant, cut)
     assert booking.status == Booking.Status.CONFIRMED and booking.payment == Booking.Payment.AT_SALON
     assert CardGuarantee.objects.get().status == CardGuarantee.Status.SAVED
