@@ -151,7 +151,8 @@ def to_customer(booking, kind: str, *, quiet: bool = False, sms: bool = False) -
 
 def to_salon(booking, kind: str) -> None:
     """Tell the salon and the team member. Never raises: the customer's action already happened."""
-    addresses = {a for a in (booking.tenant.notify_email, booking.employee.email) if a}
+    team = [booking.employee, *booking.helpers.all()]
+    addresses = {a for a in (booking.tenant.notify_email, *(member.email for member in team)) if a}
     for address in sorted(addresses):
         send(
             Recipient(address), kind, booking.tenant, quiet=True,

@@ -50,15 +50,15 @@ the salon's public page; "back office" is `/admin/`.
 | `forceOnlinePayment` on each service | "Paid online when booked" per service |
 | `weekAvailabilities` on each service (`enableServiceDayRestrictions = 0` there) | "Bookable online on" weekdays per service |
 | `cleanupTime` on each service | "Break afterwards (minutes)" |
+| `standbyTime` on each service and variant, `considerStandbyTime` | "Standby time (minutes)" and "standby time starts after" per service, own standby time per variant; the salon setting "book others in standby time" lets other bookings use it |
+| `preprocessing` on each service | "Preparation beforehand (minutes)": the team member is taken before the customer's time |
+| `requiredNumberOfWorkers` on each service | "Team members needed": a booking takes that many team members at once (shown in the calendar and on the booking) |
+| `flexibleTimeslotsEnabled` | "Flexible start times": also the time right after a booking and the time ending right before the next one |
+| `gapQualityFilter = "all"` | "Free times shown": all, or only those that leave no gap too short for any service |
 
-## Not built, and why
-
-| On the reference | Reason |
-| --- | --- |
-| Standby time within a service (`considerStandbyTime = 0`, `standbyTime = 0` on every service) | Switched off at that salon and unused by every service |
-| Preparation time before a service (`preprocessing = 0` on all services) | Unused by every service |
-| Several team members for one service (`requiredNumberOfWorkers = 1` on all services) | Unused by every service |
-| Free start times off the grid (`flexibleTimeslotsEnabled = 0`) | Switched off at that salon |
+At that salon standby time, preparation time and flexible start times are
+switched off, and every service needs one team member; the defaults here
+are the same.
 
 ## How this was checked
 
@@ -68,5 +68,5 @@ on 9 December 2026; "every service" means every one of the salon's 60
 services in that data. To check again: open the page, view its source, and search for
 the key names. Each feature in the tables above has tests in `tests/`
 (for example `test_loyalty.py`, `test_card_guarantee.py`,
-`test_dynamic_pricing.py`, `test_waitlist.py`, `test_packages.py`,
+`test_dynamic_pricing.py`, `test_scheduling.py`, `test_waitlist.py`, `test_packages.py`,
 `test_variants.py`, `test_page_extras.py`).

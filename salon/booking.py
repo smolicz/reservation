@@ -149,8 +149,13 @@ def _promo_still_valid(booking, now, start=None) -> bool:
 def _hold_problem(booking, now) -> str | None:
     """Why a booking whose hold ran out cannot have its time back, if it cannot."""
     services = availability.booked_choices(booking)
-    if availability.conflicts(booking.employee, booking.starts_at, booking.blocked_until, now, booking, services=services):
-        return SLOT_TAKEN  # the team member, or a room or piece of equipment the services need
+    form = availability.booking_shape(booking)
+    workers = [booking.employee, *booking.helpers.all()]
+    if any(
+        availability.conflicts(booking.tenant, member, booking.starts_at, form, now, booking, services=services)
+        for member in workers
+    ):
+        return SLOT_TAKEN  # a team member, or a room or piece of equipment the services need
     if not _promo_still_valid(booking, now):
         return BAD_PROMO
     return None
@@ -217,8 +222,6 @@ def create_booking(
     duration, busy = availability.total_minutes(services)
     if not by_staff and busy > MAX_ONLINE_MINUTES:
         raise BookingError(LIMIT)
-    ends_at = start + timedelta(minutes=duration)
-    blocked_until = start + timedelta(minutes=busy)
     day = timezone.localtime(start, tenant.zone).date()
 
     with transaction.atomic():
@@ -227,22 +230,25 @@ def create_booking(
             if employee is None:
                 raise BookingError(NOT_ALLOWED)
             services = pricing.adjusted(services, employee, start, tenant.zone)
-            duration, busy = availability.total_minutes(services)
-            ends_at, blocked_until = start + timedelta(minutes=duration), start + timedelta(minutes=busy)
-            if availability.conflicts(employee, start, blocked_until, now, services=services):
+            form = availability.shape(services)
+            if availability.conflicts(tenant, employee, start, form, now, services=services):
                 raise BookingError(SLOT_TAKEN)
+            helpers = availability.helpers_for(tenant, services, start, form, employee, now)
+            if helpers is None:
+                raise BookingError(SLOT_TAKEN)  # not enough team members free for a service that needs several
         else:
             slots = availability.free_slots(tenant, services, day, employee, now)
             match = next((s for s in slots if s.start == start), None)
             if match is None:
                 raise BookingError(SLOT_TAKEN)
-            employee = match.employee
+            employee, helpers = match.employee, match.helpers
             # This team member's length and price, and the price at this time (free_slots used the same length).
             services = pricing.adjusted(services, employee, start, tenant.zone)
-            duration, busy = availability.total_minutes(services)
-            if busy > MAX_ONLINE_MINUTES:
+            form = availability.shape(services)
+            if form.busy > MAX_ONLINE_MINUTES:
                 raise BookingError(LIMIT)
-            ends_at, blocked_until = start + timedelta(minutes=duration), start + timedelta(minutes=busy)
+        busy = form.busy
+        ends_at, blocked_until = start + timedelta(minutes=form.duration), start + timedelta(minutes=form.busy)
         promo = find_promo(tenant, promo_code, day)
         voucher = find_voucher(tenant, voucher_code, day, lock=True)
         try:
@@ -280,7 +286,7 @@ def create_booking(
 
         booking = Booking.objects.create(
             tenant=tenant, customer=customer, employee=employee, starts_at=start, ends_at=ends_at,
-            blocked_until=blocked_until, note=note, total=total, discount=discount,
+            blocked_until=blocked_until, prep_minutes=form.prep, standby=[list(w) for w in form.standby], note=note, total=total, discount=discount,
             voucher_amount=voucher_amount, package_amount=package_amount, loyalty_amount=loyalty_amount, promo=promo,
             source=Booking.Source.STAFF if by_staff else Booking.Source.ONLINE,
             status=Booking.Status.CONFIRMED if confirmed and not online else Booking.Status.PENDING,
@@ -302,6 +308,8 @@ def create_booking(
             )
             for i, s in enumerate(services)
         )
+        if helpers:
+            booking.helpers.set(helpers)
         if voucher_amount:
             voucher.balance -= voucher_amount
             voucher.save(update_fields=["balance"])
@@ -741,12 +749,13 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
         if len(services) != len(items):
             raise BookingError(NOT_ALLOWED)  # a service was deleted since
         old_start = booking.starts_at
-        duration = sum(i.duration_minutes for i in items)
-        busy = duration + sum(s.buffer_minutes for s in services)
-        blocked_until = start + timedelta(minutes=busy)
+        form = availability.shape(services)  # the lengths as booked
         if by_salon:
             employee = employee or booking.employee
-            if availability.conflicts(employee, start, blocked_until, now, booking, services=services):
+            if availability.conflicts(tenant, employee, start, form, now, booking, services=services):
+                raise BookingError(SLOT_TAKEN)
+            helpers = availability.helpers_for(tenant, services, start, form, employee, now, exclude_booking=booking)
+            if helpers is None:
                 raise BookingError(SLOT_TAKEN)
         else:
             day = timezone.localtime(start, tenant.zone).date()
@@ -754,7 +763,7 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
             match = next((s for s in slots if s.start == start), None)
             if match is None:
                 raise BookingError(SLOT_TAKEN)
-            employee = match.employee
+            employee, helpers = match.employee, match.helpers
             if not _promo_still_valid(booking, now, start):
                 raise BookingError(BAD_PROMO)
             if not _vouchers_valid_on(booking, day):
@@ -762,15 +771,19 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
             if not _packages_valid_on(booking, day):
                 raise BookingError(BAD_PACKAGE)
         booking.starts_at = start
-        booking.ends_at = start + timedelta(minutes=duration)
-        booking.blocked_until = blocked_until
+        booking.ends_at = start + timedelta(minutes=form.duration)
+        booking.blocked_until = start + timedelta(minutes=form.busy)
+        booking.prep_minutes = form.prep
+        booking.standby = [list(w) for w in form.standby]
         booking.employee = employee
         booking.reminder_sent_at = None
         if not by_salon:
             booking.customer_moves += 1
         booking.save(update_fields=[
-            "starts_at", "ends_at", "blocked_until", "employee", "reminder_sent_at", "customer_moves",
+            "starts_at", "ends_at", "blocked_until", "prep_minutes", "standby", "employee", "reminder_sent_at",
+            "customer_moves",
         ])
+        booking.helpers.set(helpers)
     _tell_waiting_list(tenant, old_start, now)
     if booking.status == Booking.Status.CONFIRMED:
         messages.to_customer(booking, messages.BOOKING_CHANGED, quiet=True, sms=by_salon)

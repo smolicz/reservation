@@ -95,7 +95,7 @@ class ServiceCategoryAdmin(TenantScopedAdmin):
 class ServiceOptionInline(TenantScopedInline, admin.TabularInline):
     model = ServiceOption
     extra = 0
-    fields = ["name", "duration_minutes", "price", "position"]
+    fields = ["name", "duration_minutes", "price", "standby_minutes", "position"]
     verbose_name_plural = _("variants (optional: each with its own duration and price; customers choose one)")
 
 
@@ -384,8 +384,8 @@ class BookingChangeForm(forms.ModelForm):
         if start and employee and ({"starts_at", "employee"} & set(self.changed_data)):
             if booking.status not in (Booking.Status.PENDING, Booking.Status.CONFIRMED):
                 raise forms.ValidationError(ERRORS[rules.NOT_ALLOWED])
-            length = booking.blocked_until - booking.starts_at
-            if availability.conflicts(employee, start, start + length, exclude_booking=booking):
+            form = availability.booking_shape(booking)
+            if availability.conflicts(booking.tenant, employee, start, form, exclude_booking=booking):
                 raise forms.ValidationError(ERRORS[rules.SLOT_TAKEN])
         return cleaned
 
@@ -400,10 +400,12 @@ class BookingAdmin(TenantScopedAdmin):
     form = BookingChangeForm
     readonly_fields = [
         "customer", "contact_name", "contact_phone", "ends_at", "price_details", "note", "source", "created_at",
-        "confirmed_at", "cancelled_at", "customer_link", "card",
+        "confirmed_at", "cancelled_at", "customer_link", "card", "also_with",
     ]
     fieldsets = [
-        (None, {"fields": ["customer", "contact_name", "contact_phone", "employee", "starts_at", "ends_at", "status"]}),
+        (None, {"fields": [
+            "customer", "contact_name", "contact_phone", "employee", "also_with", "starts_at", "ends_at", "status",
+        ]}),
         (_("Price"), {"fields": ["price_details", "payment", "card"]}),
         (_("Notes"), {"fields": ["note", "staff_note"]}),
         (_("History"), {"fields": ["source", "created_at", "confirmed_at", "cancelled_at", "customer_link"]}),
@@ -412,10 +414,14 @@ class BookingAdmin(TenantScopedAdmin):
     actions = ["mark_completed", "mark_no_show", "cancel_bookings", "cancel_for_customer", "charge_fee", "export_csv"]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related("customer", "employee").prefetch_related("items")
+        return super().get_queryset(request).select_related("customer", "employee").prefetch_related("items", "helpers")
 
     def has_delete_permission(self, request, obj=None):
         return False  # bookings are cancelled, never deleted
+
+    @admin.display(description=_("also with"))
+    def also_with(self, obj):
+        return ", ".join(str(m) for m in obj.helpers.all()) or "–"
 
     def get_actions(self, request):
         actions = super().get_actions(request)
@@ -664,7 +670,7 @@ class BookingAdmin(TenantScopedAdmin):
         day_start = datetime.combine(day, time(0, 0), tzinfo=zone)
         bookings = Booking.objects.filter(
             tenant=tenant, starts_at__lt=day_start + timedelta(days=1), ends_at__gt=day_start,
-        ).exclude(status=Booking.Status.CANCELLED).select_related("customer", "employee").prefetch_related("items")
+        ).exclude(status=Booking.Status.CANCELLED).select_related("customer", "employee").prefetch_related("items", "helpers")
         first = min([first] + [b.starts_at for b in bookings])
         last = max([last] + [b.ends_at for b in bookings])
         first = first.replace(minute=0)
@@ -674,11 +680,12 @@ class BookingAdmin(TenantScopedAdmin):
         for member in team:
             items = []
             for b in bookings:
-                if b.employee_id != member.pk:
+                helping = any(h.pk == member.pk for h in b.helpers.all())
+                if b.employee_id != member.pk and not helping:
                     continue
                 top = (b.starts_at - first).total_seconds() / 60 * scale
                 height = max((b.ends_at - b.starts_at).total_seconds() / 60 * scale, 18)
-                items.append({"booking": b, "top": int(top), "height": int(height)})
+                items.append({"booking": b, "top": int(top), "height": int(height), "helping": helping})
             absences = Absence.objects.filter(employee=member, starts_at__lt=last, ends_at__gt=first)
             for a in absences:
                 start, end = max(a.starts_at, first), min(a.ends_at, last)

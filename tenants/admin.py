@@ -24,7 +24,7 @@ PROFILE_FIELDSETS = [
     (_("Good to know"), {"fields": ["important_info", "languages", "amenities", "payment_info"]}),
     (_("Online booking"), {"fields": [
         "booking_enabled", "show_prices", "currency", "time_zone", "language", "slot_minutes",
-        "min_notice_minutes", "max_advance_days", "hold_minutes", "cancel_hours", "cancellation_policy",
+        "flexible_slots", "gap_filter", "consider_standby", "min_notice_minutes", "max_advance_days", "hold_minutes", "cancel_hours", "cancellation_policy",
         "offer_online_payment", "require_prepayment", "reminder_hours", "ask_for_reviews", "review_approval",
         "waitlist_enabled",
     ]}),

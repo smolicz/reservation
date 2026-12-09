@@ -124,7 +124,9 @@ def test_team_books_variants_and_cannot_use_other_salons_rooms(client):
     assert response.status_code == 302
     assert Booking.objects.get().items.get().option == short
     client.post(f"/admin/salon/service/{service.pk}/change/", {
-        "name": "Facial", "duration_minutes": 60, "buffer_minutes": 0, "price": "130", "online_bookable": "on",
+        "name": "Facial", "duration_minutes": 60, "buffer_minutes": 0,
+        "preparation_minutes": 0, "standby_minutes": 0, "standby_after_minutes": 0, "workers_needed": 1,
+        "price": "130", "online_bookable": "on",
         "is_active": "on", "position": 0, "resources": [foreign_room.pk],
         "options-TOTAL_FORMS": 0, "options-INITIAL_FORMS": 0,
     })

@@ -42,7 +42,13 @@ it was modelled on.
   more or less at certain times (for example 20% less on weekday mornings),
   a team member can take a different time or price for it (for example a
   junior takes longer), it can be bookable online on some weekdays only, and
-  it can require payment in advance on its own.
+  it can require payment in advance on its own. A service can have
+  preparation time before it and standby time within it (for example while
+  colour takes), which the salon can let other customers book; and it can
+  need several team members at once (a massage with four hands), who are then
+  all taken. Free times follow the salon's grid, and with flexible start
+  times also begin right after a booking or end right before the next one;
+  the salon can hide times that would leave a gap too short for any service.
 - The team, with photos, job titles and their own star rating.
 - Pictures (gallery).
 - Reviews: overall stars, optional stars for the team and the ambience,
@@ -124,7 +130,13 @@ it was modelled on.
   counter; promo codes (percentage or amount, validity, maximum uses).
 - Reports: bookings, visits, no-shows, cancellations and revenue per month,
   per team member, most booked services, new customers.
-- Salon profile and booking rules: time grid, minimum notice, how far ahead,
+- Services: duration, break afterwards, preparation beforehand, standby time
+  within the service (for example while colour takes), how many team members
+  it needs at once, variants, prices at certain times, weekdays, rooms and
+  equipment.
+- Salon profile and booking rules: time grid, flexible start times, which
+  free times are shown (all, or none that leave too short a gap), booking
+  others in standby time, minimum notice, how far ahead,
   free-cancellation deadline and policy text, how long unconfirmed bookings
   are held, payment in advance (required or offered), reminders, review
   requests, checking reviews before they are shown, waiting list, loyalty

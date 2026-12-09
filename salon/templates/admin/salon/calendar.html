@@ -22,7 +22,7 @@
         {% if item.booking %}
         <a class="cal-item status-{{ item.booking.status }}" style="top: {{ item.top }}px; height: {{ item.height }}px; border-color: {{ col.employee.color }}" href="{% url 'admin:salon_booking_change' item.booking.pk %}">
           <strong>{{ item.booking.starts_at|time:"H:i" }}–{{ item.booking.ends_at|time:"H:i" }} {{ item.booking.customer.name }}</strong>
-          <span>{{ item.booking.service_names }}</span>
+          <span>{{ item.booking.service_names }}{% if item.helping %} ({% translate "assisting" %}){% endif %}</span>
         </a>
         {% else %}
         <div class="cal-absent" style="top: {{ item.top }}px; height: {{ item.height }}px">{{ item.absence.reason|default:_("absent") }}</div>

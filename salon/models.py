@@ -1,6 +1,7 @@
 """Services, team, opening hours, bookings, reviews and gift vouchers of a salon."""
 import copy
 import secrets
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -104,6 +105,22 @@ class Service(TenantOwned):
         _("break afterwards (minutes)"), default=0, validators=[MaxValueValidator(240)],
         help_text=_("Time to clean up; customers do not see it."),
     )
+    preparation_minutes = models.PositiveSmallIntegerField(
+        _("preparation beforehand (minutes)"), default=0, validators=[MaxValueValidator(240)],
+        help_text=_("The team member gets ready before the customer's time; customers do not see it."),
+    )
+    standby_minutes = models.PositiveSmallIntegerField(
+        _("standby time (minutes)"), default=0, validators=[MaxValueValidator(600)],
+        help_text=_("Time within the service when the team member is free, for example while colour takes. "
+                    "Other customers can be booked then if the salon allows it."),
+    )
+    standby_after_minutes = models.PositiveSmallIntegerField(
+        _("standby time starts after (minutes)"), default=0, validators=[MaxValueValidator(720)],
+    )
+    workers_needed = models.PositiveSmallIntegerField(
+        _("team members needed"), default=1, validators=[MinValueValidator(1), MaxValueValidator(5)],
+        help_text=_("For example 2 for a massage with four hands. They are all taken for the whole booking."),
+    )
     price = models.DecimalField(_("price"), **MONEY)
     price_is_from = models.BooleanField(
         _("price is a starting price"), default=False, help_text=_("Shown as “from CHF …”."),
@@ -140,6 +157,9 @@ class Service(TenantOwned):
 
     def clean(self):
         _same_tenant(self, "category", self.category)
+        if self.standby_minutes and self.duration_minutes is not None and self.standby_after_minutes is not None:
+            if self.standby_after_minutes + self.standby_minutes > self.duration_minutes:
+                raise ValidationError({"standby_minutes": _("The standby time must lie within the service's duration.")})
 
     def with_option(self, option):
         """This service as booked with one of its variants: a copy with the variant's name, length and price."""
@@ -150,6 +170,8 @@ class Service(TenantOwned):
             choice.duration_minutes = option.duration_minutes
             choice.price = option.price
             choice.price_is_from = False
+            if option.standby_minutes is not None:
+                choice.standby_minutes = option.standby_minutes
         return choice
 
     @property
@@ -188,6 +210,10 @@ class ServiceOption(models.Model):
         _("duration (minutes)"), validators=[MinValueValidator(5), MaxValueValidator(720)],
     )
     price = models.DecimalField(_("price"), **MONEY)
+    standby_minutes = models.PositiveSmallIntegerField(
+        _("standby time (minutes)"), null=True, blank=True, validators=[MaxValueValidator(600)],
+        help_text=_("Leave empty to use the service's."),
+    )
     position = models.PositiveSmallIntegerField(_("order"), default=0)
     tenant_path = "service__tenant"
 
@@ -520,6 +546,14 @@ class Booking(TenantOwned):
     starts_at = models.DateTimeField(_("start"))
     ends_at = models.DateTimeField(_("end"))
     blocked_until = models.DateTimeField(editable=False)
+    # The team member is taken from busy_from (preparation) until blocked_until (clean-up), except in
+    # the standby times: [from, to) in minutes after starts_at, free when the salon books others then.
+    prep_minutes = models.PositiveSmallIntegerField(default=0, editable=False)
+    busy_from = models.DateTimeField(editable=False, db_index=True)
+    standby = models.JSONField(default=list, blank=True, editable=False)
+    helpers = models.ManyToManyField(
+        Employee, blank=True, related_name="helping", verbose_name=_("also with"), editable=False,
+    )
     status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.PENDING)
     source = models.CharField(_("booked"), max_length=10, choices=Source.choices, default=Source.ONLINE)
     note = models.TextField(_("message from the customer"), blank=True)
@@ -571,9 +605,30 @@ class Booking(TenantOwned):
 
     @property
     def cancel_deadline(self):
-        from datetime import timedelta
-
         return self.starts_at - timedelta(hours=self.tenant.cancel_hours)
+
+    def save(self, *args, **kwargs):
+        # busy_from follows the start, whichever way the start was changed.
+        self.busy_from = self.starts_at - timedelta(minutes=self.prep_minutes)
+        fields = kwargs.get("update_fields")
+        if fields is not None and {"starts_at", "prep_minutes"} & set(fields):
+            kwargs["update_fields"] = list(set(fields) | {"busy_from"})
+        super().save(*args, **kwargs)
+
+    def busy_parts(self, standby_free: bool) -> list[tuple]:
+        """When the booking takes its team members: preparation to clean-up, without the standby
+        times if the salon books others then."""
+        parts = [(self.busy_from, self.blocked_until)]
+        if not standby_free:
+            return parts
+        for start, end in self.standby or []:
+            gap_start = self.starts_at + timedelta(minutes=start)
+            gap_end = self.starts_at + timedelta(minutes=end)
+            parts = [
+                piece for p_start, p_end in parts
+                for piece in ((p_start, min(p_end, gap_start)), (max(p_start, gap_end), p_end)) if piece[0] < piece[1]
+            ]
+        return parts
 
     def is_upcoming(self, now=None) -> bool:
         return self.status in (self.Status.PENDING, self.Status.CONFIRMED) and self.starts_at > (now or timezone.now())

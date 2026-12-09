@@ -136,7 +136,9 @@ def test_the_back_office_sets_times_prices_and_weekdays(client):
     other_variant = ServiceOption.objects.create(service=colour, name="Long", duration_minutes=120, price=Decimal("200"))
     client.force_login(make_member(tenant, role=Membership.Role.MANAGER))
     form = {
-        "name": cut.name, "duration_minutes": 60, "buffer_minutes": 0, "price": "80", "online_bookable": "on",
+        "name": cut.name, "duration_minutes": 60, "buffer_minutes": 0,
+        "preparation_minutes": 0, "standby_minutes": 0, "standby_after_minutes": 0, "workers_needed": 1,
+        "price": "80", "online_bookable": "on",
         "is_active": "on", "position": 0, "weekdays": ["0", "1", "2", "3", "4"],
         "options-TOTAL_FORMS": 0, "options-INITIAL_FORMS": 0,
         "price_rules-TOTAL_FORMS": 1, "price_rules-INITIAL_FORMS": 0,

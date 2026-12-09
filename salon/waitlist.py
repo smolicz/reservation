@@ -33,8 +33,11 @@ def fits_the_day(tenant, services, day) -> bool:
     """The services fit into one opening window of the day at all (otherwise no time can ever free up)."""
     if not all(s.offered_on(day) for s in services):
         return False
-    _duration, busy = availability.total_minutes(services)
-    return any((end - start).total_seconds() >= busy * 60 for start, end in availability.opening_windows(tenant, day))
+    form = availability.shape(services)
+    if len(availability.candidates(tenant, services)) < form.workers:
+        return False  # not enough team members for a service that needs several
+    needed = (form.prep + form.busy) * 60
+    return any((end - start).total_seconds() >= needed for start, end in availability.opening_windows(tenant, day))
 
 
 def join(tenant, services, day, *, employee=None, name: str, email: str, phone: str = "", client: str = "", now=None):

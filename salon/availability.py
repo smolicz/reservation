@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from salon import pricing
@@ -15,6 +15,53 @@ Interval = tuple[datetime, datetime]
 class Slot:
     start: datetime
     employee: Employee
+    #: Further team members the services need at the same time.
+    helpers: tuple = ()
+
+
+@dataclass(frozen=True)
+class Shape:
+    """How a booking takes its team members, in minutes from the customer's start."""
+
+    duration: int  # the customer is there
+    busy: int  # until the clean-up is done
+    prep: int = 0  # preparation before the start
+    standby: tuple = ()  # ((from, to), ...): free within the services
+    workers: int = 1  # team members needed at once
+
+    def parts(self, start: datetime, standby_free: bool) -> list[Interval]:
+        """The times the team members are taken; standby times are left out if the salon books others then."""
+        parts = [(start - timedelta(minutes=self.prep), start + timedelta(minutes=self.busy))]
+        if standby_free and self.standby:
+            parts = _subtract(parts, [(start + timedelta(minutes=a), start + timedelta(minutes=b)) for a, b in self.standby])
+        return parts
+
+
+def shape(services) -> Shape:
+    """The shape of a booking of these services, one after the other; clean-up comes at the end."""
+    offset, standby = 0, []
+    for service in services:
+        minutes = service.standby_minutes or 0
+        if minutes:
+            begin = offset + min(service.standby_after_minutes, service.duration_minutes)
+            end = min(begin + minutes, offset + service.duration_minutes)
+            if begin < end:
+                standby.append((begin, end))
+        offset += service.duration_minutes
+    duration, busy = total_minutes(services)
+    return Shape(
+        duration=duration, busy=busy, prep=sum(s.preparation_minutes for s in services), standby=tuple(standby),
+        workers=max((s.workers_needed for s in services), default=1),
+    )
+
+
+def booking_shape(booking) -> Shape:
+    """The shape of an existing booking, as it was booked."""
+    minutes = lambda moment: int((moment - booking.starts_at).total_seconds() // 60)  # noqa: E731
+    return Shape(
+        duration=minutes(booking.ends_at), busy=minutes(booking.blocked_until), prep=booking.prep_minutes,
+        standby=tuple(tuple(w) for w in booking.standby or ()), workers=1 + booking.helpers.count(),
+    )
 
 
 def bookable_services(tenant):
@@ -156,6 +203,29 @@ def opening_windows(tenant, day: date) -> list[Interval]:
     ]
 
 
+def _taken(tenant, employee, begin: datetime, end: datetime, now=None, exclude_booking=None) -> list[Interval]:
+    """Times between begin and end when the team member is away or taken by a booking (also as a helper)."""
+    helping = Booking.helpers.through.objects.filter(employee=employee).values("booking_id")
+    bookings = Booking.objects.filter(
+        Booking.blocking(now), Q(employee=employee) | Q(pk__in=helping), busy_from__lt=end, blocked_until__gt=begin,
+    )
+    if exclude_booking is not None:
+        bookings = bookings.exclude(pk=exclude_booking.pk)
+    absences = Absence.objects.filter(employee=employee, starts_at__lt=end, ends_at__gt=begin)
+    taken = [(a.starts_at, a.ends_at) for a in absences]
+    for booking in bookings:
+        taken.extend(booking.busy_parts(tenant.consider_standby))
+    return sorted(taken)
+
+
+def _inside(parts: list[Interval], windows: list[Interval]) -> bool:
+    return all(any(w_start <= p_start and p_end <= w_end for w_start, w_end in windows) for p_start, p_end in parts)
+
+
+def _overlaps(parts: list[Interval], taken: list[Interval]) -> bool:
+    return any(p_start < t_end and t_start < p_end for p_start, p_end in parts for t_start, t_end in taken)
+
+
 def employee_windows(tenant, employee, day: date, opening=None, now=None, exclude_booking=None) -> list[Interval]:
     """Times on this day when the team member is at work and not yet booked."""
     opening = opening_windows(tenant, day) if opening is None else opening
@@ -171,14 +241,7 @@ def employee_windows(tenant, employee, day: date, opening=None, now=None, exclud
     if not windows:
         return []
     day_start, day_end = windows[0][0], windows[-1][1]
-    absences = Absence.objects.filter(employee=employee, starts_at__lt=day_end, ends_at__gt=day_start)
-    bookings = Booking.objects.filter(
-        Booking.blocking(now), employee=employee, starts_at__lt=day_end, blocked_until__gt=day_start
-    )
-    if exclude_booking is not None:
-        bookings = bookings.exclude(pk=exclude_booking.pk)
-    busy = [(a.starts_at, a.ends_at) for a in absences] + [(b.starts_at, b.blocked_until) for b in bookings]
-    return _subtract(windows, sorted(busy))
+    return _subtract(windows, _taken(tenant, employee, day_start, day_end, now, exclude_booking))
 
 
 def bookable_range(tenant, now=None) -> tuple[datetime, date]:
@@ -189,8 +252,59 @@ def bookable_range(tenant, now=None) -> tuple[datetime, date]:
     return earliest, last_day
 
 
+def _shortest_booking(tenant) -> int:
+    """Minutes a team member needs for the shortest service bookable online."""
+    lengths = []
+    for service in bookable_services(tenant):
+        extra = service.buffer_minutes + service.preparation_minutes
+        options = list(service.options.all())
+        lengths += [o.duration_minutes + extra for o in options] or [service.duration_minutes + extra]
+    return min(lengths, default=0)
+
+
+def _short_gap(parts: list[Interval], windows: list[Interval], minutes: int) -> bool:
+    """Would the booking leave a free stretch before or after it too short for any service?"""
+    shortest = timedelta(minutes=minutes)
+    first, last = parts[0][0], parts[-1][1]
+    for w_start, w_end in windows:
+        if w_start <= first < w_end and timedelta(0) < first - w_start < shortest:
+            return True
+        if w_start < last <= w_end and timedelta(0) < w_end - last < shortest:
+            return True
+    return False
+
+
+def _starts(windows: list[Interval], form: Shape, step: timedelta, midnight: datetime, flexible: bool) -> list[datetime]:
+    """Start times to try: the salon's grid, counted from midnight; with flexible start times also the
+    times that begin right when a team member is free and that end right when they are taken again."""
+    first = windows[0][0] + timedelta(minutes=form.prep)
+    offset = (first - midnight) % step
+    start = first if not offset else first + (step - offset)
+    starts = []
+    while start < windows[-1][1]:
+        starts.append(start)
+        start += step
+    if flexible:
+        for w_start, w_end in windows:
+            starts += [w_start + timedelta(minutes=form.prep), w_end - timedelta(minutes=form.busy)]
+    return sorted(set(starts))
+
+
+def _helpers(team, main, parts: list[Interval], count: int, windows_of) -> tuple | None:
+    """The first further team members free for all these times, or None if there are not enough."""
+    if count <= 0:
+        return ()
+    chosen = []
+    for other in team:
+        if other.pk != main.pk and _inside(parts, windows_of(other)):
+            chosen.append(other)
+            if len(chosen) == count:
+                return tuple(chosen)
+    return None
+
+
 def free_slots(tenant, services, day: date, employee=None, now=None, exclude_booking=None, online=True) -> list[Slot]:
-    """Start times on one day, each with the team member who would do it."""
+    """Start times on one day, each with the team member who would do it (and any further ones needed)."""
     services = list(services)
     if not services:
         return []
@@ -200,32 +314,45 @@ def free_slots(tenant, services, day: date, employee=None, now=None, exclude_boo
         return []
     if online and not all(s.offered_on(day) for s in services):
         return []  # a service is bookable online only on some weekdays
-    step = timedelta(minutes=tenant.slot_minutes)
-    team = candidates(tenant, services, online=online)
-    if employee is not None:
-        team = team.filter(pk=employee.pk)
     opening = opening_windows(tenant, day)
     if not opening:
         return []
-    team = list(team)
+    team = list(candidates(tenant, services, online=online))
+    leads = [m for m in team if employee is None or m.pk == employee.pk]
+    if not leads:
+        return []
+    free: dict[int, list[Interval]] = {}
+
+    def windows_of(member):
+        if member.pk not in free:
+            free[member.pk] = employee_windows(tenant, member, day, opening, now, exclude_booking)
+        return free[member.pk]
+
     settings = pricing.member_settings(services, team)
     resources = needed_resources(services)
     busy = resource_bookings(resources, opening[0][0], opening[-1][1], now, exclude_booking) if resources else {}
-    found: dict[datetime, Employee] = {}
-    for member in team:
+    step = timedelta(minutes=tenant.slot_minutes)
+    midnight = _at(day, time(0, 0), tenant.zone)
+    shortest = _shortest_booking(tenant) if tenant.gap_filter == "no_short_gaps" else 0
+    found: dict[datetime, Slot] = {}
+    for member in leads:
         # Each team member's own length for these services (salon.pricing).
-        _duration, busy_minutes = total_minutes(pricing.for_member(services, member, settings[member.pk]))
-        length = timedelta(minutes=busy_minutes)
-        for w_start, w_end in employee_windows(tenant, member, day, opening, now, exclude_booking):
-            # Align to the salon's time grid, counted from midnight.
-            midnight = _at(day, time(0, 0), tenant.zone)
-            offset = (w_start - midnight) % step
-            start = (w_start if not offset else w_start + (step - offset)).astimezone(tenant.zone)
-            while start + length <= w_end:
-                if start >= earliest and start not in found and resources_free(resources, busy, start, start + length):
-                    found[start] = member
-                start += step
-    return [Slot(start, found[start]) for start in sorted(found)]
+        form = shape(pricing.for_member(services, member, settings[member.pk]))
+        windows = windows_of(member)
+        if not windows:
+            continue
+        for start in _starts(windows, form, step, midnight, tenant.flexible_slots):
+            if start < earliest or start in found:
+                continue
+            parts = form.parts(start, tenant.consider_standby)
+            if not _inside(parts, windows) or (shortest and _short_gap(parts, windows, shortest)):
+                continue
+            if resources and not resources_free(resources, busy, start, start + timedelta(minutes=form.busy)):
+                continue
+            helpers = _helpers(team, member, parts, form.workers - 1, windows_of)
+            if helpers is not None:
+                found[start] = Slot(start.astimezone(tenant.zone), member, helpers)
+    return [found[start] for start in sorted(found)]
 
 
 def days_with_slots(tenant, services, start_day: date, days: int, employee=None, now=None) -> list[tuple[date, int]]:
@@ -236,29 +363,31 @@ def days_with_slots(tenant, services, start_day: date, days: int, employee=None,
     ]
 
 
-def fits(tenant, services, start: datetime, employee, now=None, exclude_booking=None, online=True) -> bool:
-    """True when this exact start is free for this team member."""
-    day = timezone.localtime(start, tenant.zone).date()
-    return any(
-        slot.start == start and slot.employee.pk == employee.pk
-        for slot in free_slots(tenant, services, day, employee, now, exclude_booking, online)
-    )
-
-
-def conflicts(employee, start: datetime, blocked_until: datetime, now=None, exclude_booking=None, services=()) -> bool:
-    """Would this time overlap another booking or an absence of the team member, or a room or
+def conflicts(tenant, employee, start: datetime, form: Shape, now=None, exclude_booking=None, services=()) -> bool:
+    """Would this booking overlap another booking or an absence of the team member, or a room or
     piece of equipment the services need that is in use?"""
-    qs = Booking.objects.filter(
-        Booking.blocking(now), employee=employee, starts_at__lt=blocked_until, blocked_until__gt=start
-    )
-    if exclude_booking is not None:
-        qs = qs.exclude(pk=exclude_booking.pk)
-    absent = Absence.objects.filter(employee=employee, starts_at__lt=blocked_until, ends_at__gt=start)
-    if qs.exists() or absent.exists():
+    parts = form.parts(start, tenant.consider_standby)
+    if _overlaps(parts, _taken(tenant, employee, parts[0][0], parts[-1][1], now, exclude_booking)):
         return True
     resources = needed_resources(services)
-    busy = resource_bookings(resources, start, blocked_until, now, exclude_booking)
-    return not resources_free(resources, busy, start, blocked_until)
+    end = start + timedelta(minutes=form.busy)
+    busy = resource_bookings(resources, start, end, now, exclude_booking)
+    return not resources_free(resources, busy, start, end)
+
+
+def helpers_for(tenant, services, start: datetime, form: Shape, main, now=None, exclude_booking=None) -> tuple | None:
+    """Further team members for a booking the team enters: free then, preferably at work then."""
+    count = form.workers - 1
+    if count <= 0:
+        return ()
+    parts = form.parts(start, tenant.consider_standby)
+    day = timezone.localtime(start, tenant.zone).date()
+    opening = opening_windows(tenant, day)
+    others = [m for m in candidates(tenant, services, online=False) if m.pk != main.pk]
+    free = [m for m in others if not _overlaps(parts, _taken(tenant, m, parts[0][0], parts[-1][1], now, exclude_booking))]
+    at_work = [m for m in free if _inside(parts, employee_windows(tenant, m, day, opening, now, exclude_booking))]
+    chosen = (at_work + [m for m in free if m not in at_work])[:count]
+    return tuple(chosen) if len(chosen) == count else None
 
 
 def booked_choices(booking) -> list:

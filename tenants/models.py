@@ -120,6 +120,23 @@ class Tenant(models.Model):
     slot_minutes = models.PositiveSmallIntegerField(
         _("time grid (minutes)"), default=15, validators=[MinValueValidator(5), MaxValueValidator(120)],
     )
+    flexible_slots = models.BooleanField(
+        _("flexible start times"), default=False,
+        help_text=_("Besides the times on the grid, offer the time right after a booking ends and the time "
+                    "that ends right when the next one begins, so no gap is left."),
+    )
+    gap_filter = models.CharField(
+        _("free times shown"), max_length=16, default="all",
+        choices=[
+            ("all", _("all free times")),
+            ("no_short_gaps", _("only times that leave no gap too short for any service")),
+        ],
+    )
+    consider_standby = models.BooleanField(
+        _("book others in standby time"), default=False,
+        help_text=_("A team member's standby time within a service (for example while colour takes) can be "
+                    "booked for other customers."),
+    )
     min_notice_minutes = models.PositiveIntegerField(
         _("minimum notice (minutes)"), default=60, validators=[MaxValueValidator(60 * 24 * 30)],
     )
