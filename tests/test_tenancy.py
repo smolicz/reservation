@@ -1,11 +1,13 @@
 """One installation, many salons: nobody sees or changes another salon's data."""
+import io
 import re
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.forms import modelform_factory
 from django.core import mail
 from django.core.cache import cache
+from django.core.management import call_command
+from django.forms import modelform_factory
 from django.test import Client, override_settings
 
 from salon import booking as rules
@@ -241,3 +243,11 @@ def test_a_custom_domain_passes_the_checks(two):
     assert own.is_valid(), own.errors
     platform = form_class({"domain": "beta.example.test"}, instance=Domain(tenant=a))
     assert not platform.is_valid() and "domain" in platform.errors
+
+
+def test_create_tenant_with_its_own_domain():
+    owner = make_member(make_tenant())  # an existing user: the command does not ask for a password
+    call_command("create_tenant", "gamma", "Gamma", "--owner", owner.username, "--domain", "booking.salon-gamma.ch", stdout=io.StringIO())
+    domain = Domain.objects.get(domain="booking.salon-gamma.ch")
+    assert domain.is_primary and domain.tenant.slug == "gamma"
+    assert Membership.objects.get(tenant=domain.tenant).user == owner
