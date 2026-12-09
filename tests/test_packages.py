@@ -204,3 +204,13 @@ def test_package_purchases_are_rate_limited(client):
     codes = [client.post(f"/packages/{package.pk}/", {"buyer_name": "E", "buyer_email": "e@example.ch"}).status_code
              for _ in range(12)]
     assert codes.count(429) == 2 and PackagePass.objects.count() == 10
+
+
+@pytest.mark.parametrize("service", ["", "x'\"<>", "999999"])
+def test_a_package_without_a_valid_service_is_refused_at_the_field(client, service):
+    tenant, *_ = make_salon()
+    client.force_login(make_member(tenant, role=Membership.Role.MANAGER))
+    response = client.post("/admin/salon/package/add/", {"name": "10 x", "service": service, "sessions": 10, "price": "500"})
+    assert response.status_code == 200
+    assert "service" in response.context["adminform"].form.errors
+    assert not Package.objects.exists()

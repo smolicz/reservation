@@ -771,7 +771,8 @@ class Package(TenantOwned):
         return self.name
 
     def clean(self):
-        _same_tenant(self, "service", self.service)
+        if self.service_id:  # without one the form shows its own error at the field
+            _same_tenant(self, "service", self.service)
         if self.option is not None and self.service_id and self.option.service_id != self.service_id:
             raise ValidationError({"option": _("Choose a variant of this service.")})
         if self.service_id and self.option is None and self.service.options.exists():
