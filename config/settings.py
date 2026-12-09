@@ -147,7 +147,11 @@ DATABASES = {
 if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
     # Take the write lock when a transaction starts, so two requests arriving
     # together queue up instead of one failing with "database is locked".
-    DATABASES["default"].setdefault("OPTIONS", {})["transaction_mode"] = "IMMEDIATE"
+    # With the write-ahead log, pages are read while a booking is written, and
+    # a writer waits up to 20 seconds for the lock instead of 5.
+    DATABASES["default"].setdefault("OPTIONS", {}).update(
+        transaction_mode="IMMEDIATE", timeout=20, init_command="PRAGMA journal_mode=WAL;"
+    )
 if TESTING and DATABASES["default"]["ENGINE"].endswith("sqlite3"):
     # A real file, so tests can exercise two requests at the same moment.
     import tempfile
