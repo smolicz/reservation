@@ -14,8 +14,8 @@ Each tool, and how to run it again, is below. Severity names are the tool's own.
 | pip-audit | 2.10.1 | every installed package: the dependencies in `pyproject.toml` at their newest versions (Django 5.2.20, Pillow 13.0.0, gunicorn 27.0.1, psycopg 3.3.10, whitenoise 6.12.0, dj-database-url 3.1.2) and what they pull in | none |
 | semgrep | 1.188.0, rules from semgrep-rules at 8eb1ac1 (5 Dec 2026) | Python, templates, Dockerfile, nginx config | none (151 findings, each checked in the code; none is a vulnerability) |
 | Django `check --deploy` | Django 5.2 | settings, in single and multi mode | none |
-| wapiti | 3.3.6 | the running site, from outside (public pages) | scan in progress; see below |
-| Test suite | pytest | 278 tests, including tenant isolation and the rules in the README's security section | all pass |
+| wapiti | 3.3.6 | the running site from outside: the public pages, and the back office signed in as a superuser | none (two low findings about plain HTTP; three fixed, see below) |
+| Test suite | pytest | 284 tests, including tenant isolation and the rules in the README's security section | all pass |
 
 ## bandit
 
@@ -91,11 +91,60 @@ domain to HTTPS.
 
 ## wapiti (dynamic scan)
 
-The scan of the public pages was still running when this file was written; its
-results will be added here. So far the server answered more than 150,000 attack
-requests (SQL injection, cross-site scripting, command execution, file paths,
-header injection, open redirects, XXE, backups, methods, cookies and headers)
-without a single server error (HTTP 500) or error trace in its log.
+The app ran under gunicorn with a fresh database filled by `manage.py
+demo_salon`, plus a time-based price rule, a team member's own price and a
+service bookable on certain weekdays only, so those pages were part of the
+scan. Single-salon mode, plain HTTP on 127.0.0.1, request limits turned off
+(otherwise the scanner is blocked after a few attempts).
+
+**Public pages**
+
+```
+wapiti -u http://127.0.0.1:8765/ --scope folder -x "http://127.0.0.1:8765/admin/*" \
+  -m backup,cookieflags,crlf,csp,csrf,exec,file,htaccess,http_headers,information_disclosure,\
+inconsistent_redirection,ldap,methods,permanentxss,redirect,shellshock,sql,stacktrace_disclosure,\
+timesql,upload,xss,xxe --max-attack-time 400
+```
+
+269 pages and forms, about 156,000 requests. No injection, cross-site
+scripting, open redirect, file, command or XXE finding; no anomaly; no server
+error (HTTP 500) in the server's log.
+
+| Finding | Level | Result |
+|---|---|---|
+| Secure flag not set on `csrftoken` and `django_language` | 1 (low) | Only because the scan used plain HTTP. With an `https://` address the cookies are sent with `Secure`: checked on a response for `csrftoken` and `django_language` (both `Secure` and `HttpOnly`); the session cookie gets both from the settings (`SESSION_COOKIE_SECURE`, `SESSION_COOKIE_HTTPONLY`). |
+| Language cookie without `HttpOnly` | 1 (low) | Fixed in 21cdd79; found by an earlier run of this scan. |
+| No `X-Frame-Options` on static files | 1 (low) | Fixed in 21cdd79 (WhiteNoise serves static files before Django adds the header); found by an earlier run. |
+| `OPTIONS` answered with 405 | 0 (info) | Expected; only GET and POST are served. |
+
+**Back office, signed in**
+
+```
+wapiti -u http://127.0.0.1:8765/admin/ --scope folder \
+  --form-url http://127.0.0.1:8765/admin/login/ --form-user <superuser> --form-password <password> \
+  -x ".../admin/logout/" -x ".../admin/password_change/*" -x ".../admin/auth/user/*" -x ".../admin/*/delete/*" \
+  -m crlf,csrf,exec,file,inconsistent_redirection,permanentxss,redirect,sql,stacktrace_disclosure,\
+xss,xxe,ldap,timesql,information_disclosure --max-attack-time 300
+```
+
+Signed in for the whole scan; 4,399 pages and forms, about 137,000 requests.
+Logging out, password changes, user accounts and delete pages were left out
+so the scanner kept its session and the data stayed in place. No
+vulnerability and no anomaly reported.
+
+The server's log showed 59 server errors (HTTP 500), all from one bug: the
+package form crashed instead of showing a form error when the chosen
+service, or the row being edited in the list, did not exist. Only a signed-in
+manager can reach that form and nothing was disclosed, but it is fixed in
+f7dc9ce with tests (`test_a_package_without_a_valid_service_is_refused_at_the_field`,
+`test_the_package_list_refuses_an_unknown_row`), and the same requests sent
+to the fixed server get the form back with an error.
+
+**Limits of these runs.** The attack modules for cross-site scripting and
+time-based SQL injection on the public pages, and most attack modules in the
+back office, stopped at their time limit (400 and 300 seconds per module), so
+not every parameter of every page got every payload. A run without time
+limits (`--max-attack-time` left out) takes several hours.
 
 ## What these scans do not cover
 

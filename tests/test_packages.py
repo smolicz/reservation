@@ -214,3 +214,16 @@ def test_a_package_without_a_valid_service_is_refused_at_the_field(client, servi
     assert response.status_code == 200
     assert "service" in response.context["adminform"].form.errors
     assert not Package.objects.exists()
+
+
+@pytest.mark.parametrize("row", ["abc", "999999"])
+def test_the_package_list_refuses_an_unknown_row(client, row):
+    tenant, cut, *_ = make_salon()
+    package = offer(tenant, cut)
+    client.force_login(make_member(tenant, role=Membership.Role.MANAGER))
+    response = client.post("/admin/salon/package/", {
+        "form-TOTAL_FORMS": 1, "form-INITIAL_FORMS": 1, "form-0-id": row, "form-0-position": 1, "_save": "Save",
+    })
+    assert response.status_code == 200
+    package.refresh_from_db()
+    assert package.position == 0 and Package.objects.count() == 1
