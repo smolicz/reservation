@@ -78,8 +78,11 @@ class MemberServiceInline(TenantScopedInline, admin.TabularInline):
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "option":
             # Only this service's own variants.
-            service_id = (request.resolver_match.kwargs or {}).get("object_id")
-            kwargs["queryset"] = ServiceOption.objects.filter(service_id=service_id) if service_id else ServiceOption.objects.none()
+            service_id = str((request.resolver_match.kwargs or {}).get("object_id") or "")
+            kwargs["queryset"] = (
+                ServiceOption.objects.filter(service_id=int(service_id)) if service_id.isdigit()
+                else ServiceOption.objects.none()
+            )
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
