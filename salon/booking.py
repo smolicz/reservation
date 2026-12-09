@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from modules.loader import get_payments
-from salon import availability, messages
+from salon import availability, messages, vouchers
 from salon.models import Booking, BookingItem, Customer, Payment, PromoCode, Voucher, VoucherUse
 from tenants.models import Tenant
 
@@ -447,6 +447,7 @@ def payment_received(payment, amount_minor=None, currency=None, now=None) -> boo
         voucher = payment.voucher
         refund_needed = False
         confirmed = False
+        voucher_activated = False
         if booking is not None:
             booking.refresh_from_db()
             paid_before = booking.payment == Booking.Payment.PAID
@@ -464,9 +465,10 @@ def payment_received(payment, amount_minor=None, currency=None, now=None) -> boo
                 # An old checkout was finished after the booking had ended, or paid twice.
                 refund_needed = True
         if voucher is not None:
-            from salon import vouchers
-
-            vouchers.activate(voucher, now)
+            voucher_activated = vouchers.activate(voucher, now, notify=False)
+    # Emails only once the salon's lock is released.
+    if voucher_activated:
+        vouchers.send_code(voucher)
     if booking is not None and confirmed:
         messages.to_customer(booking, messages.BOOKING_CONFIRMED, quiet=True)
         messages.to_salon(booking, messages.SALON_BOOKED)
@@ -505,6 +507,15 @@ def cancel_booking(booking, *, by_salon: bool = False, now=None, notify: bool = 
         messages.to_salon(booking, messages.SALON_CANCELLED)
 
 
+def _vouchers_valid_on(booking, day) -> bool:
+    """A gift voucher pays only for visits up to its last valid day, also when the visit is moved."""
+    net = {}
+    for use in booking.voucher_uses.select_related("voucher"):
+        net.setdefault(use.voucher, Decimal("0"))
+        net[use.voucher] += use.amount
+    return all(day <= voucher.valid_until for voucher, amount in net.items() if amount > 0)
+
+
 def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False, now=None) -> None:
     """Move a booking to another time (and possibly another team member)."""
     now = now or timezone.now()
@@ -538,6 +549,8 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
             employee = match.employee
             if not _promo_still_valid(booking, now, start):
                 raise BookingError(BAD_PROMO)
+            if not _vouchers_valid_on(booking, day):
+                raise BookingError(BAD_VOUCHER)
         booking.starts_at = start
         booking.ends_at = start + timedelta(minutes=duration)
         booking.blocked_until = blocked_until

@@ -19,6 +19,9 @@ class WebhookResult:
     paid: bool
     amount_minor: int | None = None  # amount in cents as reported by the provider
     currency: str | None = None
+    # The salon's own account at the provider the payment went to ("" for the platform's own
+    # account); None when the provider has no such accounts. Must match the salon's payment account.
+    account: str | None = None
 
 
 class PaymentProvider:

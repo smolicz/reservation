@@ -150,7 +150,11 @@ and add a webhook in Stripe for `checkout.session.completed` and
 `https://<your domain>/payments/webhook/`. Gift vouchers are then paid online;
 bookings are paid in advance where the salon ticks **payment in advance
 required**. With many salons, each salon's Stripe account (`acct_…`) goes into
-its **payment account** (superuser only) and receives its payments directly.
+its **payment account** (superuser only) and receives its payments directly;
+add the same webhook once more with **Events on connected accounts** and put
+both signing secrets into `STRIPE_WEBHOOK_SECRET`, separated by a comma. A
+payment counts only if it reached the salon's own account, and only live
+payments count with a live key.
 
 ## SMS
 
@@ -242,16 +246,27 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
   event sign-ups and back-office logins; per email address on sign-in links,
   event sign-up emails and unconfirmed or unpaid bookings; per network on times
   held without confirmation or payment (3 at once, 8 a day per salon); per
-  booking or voucher on moves and payments. The counters are kept in the
-  database for the whole period, independent of any cache.
+  booking or voucher on moves and payments. Limits per email address count
+  `name+anything@` (and Gmail addresses with dots) as the same address. The
+  counters are kept in the database for the whole period, independent of any
+  cache.
+- Back-office logins: 10 attempts in 15 minutes per address (IPv6 /56) and 30
+  per /48; 10 wrong passwords an hour and 30 a day per user name, from any
+  network. A browser that has signed in to a user name before has its own
+  allowance, so guessing someone's password does not lock them out.
 - Online bookings are capped: one booking at most 8 hours; per customer at most
   4 upcoming bookings and 8 hours; per network 16 hours of upcoming bookings
   (three times that for neighbouring IPv6 networks of the same /48). The team can
   always book more.
 - Visits and no-shows are history: they cannot be cancelled, so gift voucher
   value spent stays spent; only managers can cancel or move a booking that has
-  begun, and record payments. A booking is marked visited only once confirmed;
-  confirming it in the back office checks its time and promo code again.
+  begun, record payments and open the customer's own booking page. A booking
+  is marked visited only once confirmed; confirming it in the back office
+  checks its time and promo code again. A customer cannot move a booking paid
+  with a gift voucher past the voucher's last day.
+- Deleting a customer's personal data also removes their review text, the
+  buyer details of gift vouchers they bought, their event sign-ups, and signs
+  out any browser signed in as them.
   Voucher uses are never deleted; a cancellation adds a counter-entry.
 - Upgrading from an earlier version keeps a customer's phone number for texts
   only if no online booking could have set it.

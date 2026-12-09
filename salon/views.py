@@ -455,7 +455,9 @@ def login(request):
             status = 429
         elif form.is_valid():
             email = form.cleaned_data["email"].strip().lower()
-            per_address = ratelimit.allow_key(f"login-email:{request.tenant.pk}:{email}", limit=3, window=3600)
+            per_address = ratelimit.allow_key(
+                f"login-email:{request.tenant.pk}:{ratelimit.mailbox(email)}", limit=3, window=3600
+            )
             if not form.is_bot and per_address:
                 customer_auth.send_link(request.tenant, email)
             sent = True

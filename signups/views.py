@@ -53,15 +53,15 @@ def session_detail(request, public_id):
 
     if request.method == "POST" and session.is_open(now):
         form = SignupForm(request.POST)
-        if not ratelimit.allow(request):
+        if not ratelimit.allow(request) or not ratelimit.allow_wide(request, limit=30, window=3600, scope="signup-wide"):
             form.add_error(None, _("Too many attempts. Please try again later."))
             status = 429
         elif form.is_valid():
             sent_url = reverse("signup_sent", args=[session.public_id])
             if form.cleaned_data["website"]:
                 return redirect(sent_url)
-            email = form.cleaned_data["email"].strip().lower()
-            if not ratelimit.allow_key(f"signup-email:{request.tenant.pk}:{email}", limit=3, window=3600):
+            mailbox = ratelimit.mailbox(form.cleaned_data["email"])
+            if not ratelimit.allow_key(f"signup-email:{request.tenant.pk}:{mailbox}", limit=3, window=3600):
                 return redirect(sent_url)  # same answer; no more emails to this address for now
             try:
                 services.request_signup(

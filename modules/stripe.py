@@ -71,9 +71,10 @@ class StripeCheckout(PaymentProvider):
         return url
 
     def parse_webhook(self, request) -> WebhookResult | None:
-        secret = settings.STRIPE_WEBHOOK_SECRET
+        # One secret per webhook endpoint, comma-separated (the platform's and the connected accounts').
+        secrets = [s.strip() for s in settings.STRIPE_WEBHOOK_SECRET.split(",") if s.strip()]
         header = request.headers.get("Stripe-Signature", "")
-        if not secret or not header:
+        if not secrets or not header:
             return None
         parts = {}
         for item in header.split(","):
@@ -86,13 +87,17 @@ class StripeCheckout(PaymentProvider):
         if abs(time.time() - stamp) > TOLERANCE_SECONDS:
             return None
         payload = request.body
-        expected = hmac.new(secret.encode(), f"{stamp}.".encode() + payload, hashlib.sha256).hexdigest()
-        if not any(hmac.compare_digest(expected, sig) for sig in parts.get("v1", [])):
+        expected = [hmac.new(s.encode(), f"{stamp}.".encode() + payload, hashlib.sha256).hexdigest() for s in secrets]
+        if not any(hmac.compare_digest(e, sig) for e in expected for sig in parts.get("v1", [])):
             return None
         try:
             event = json.loads(payload)
             # Card payments complete at once; bank methods report later with async_payment_succeeded.
             if event.get("type") not in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
+                return None
+            # Test-mode events never count for a live key (and the other way round).
+            live_key = settings.STRIPE_SECRET_KEY.startswith(("sk_live_", "rk_live_"))
+            if bool(event.get("livemode")) != live_key:
                 return None
             obj = event["data"]["object"]
             return WebhookResult(
@@ -100,6 +105,7 @@ class StripeCheckout(PaymentProvider):
                 paid=obj.get("payment_status") == "paid",
                 amount_minor=obj.get("amount_total"),
                 currency=(obj.get("currency") or "").upper() or None,
+                account=str(event.get("account") or ""),  # set for payments to a salon's own account
             )
         except (ValueError, KeyError, TypeError):
             return None

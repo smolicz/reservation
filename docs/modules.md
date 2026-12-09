@@ -140,8 +140,11 @@ voucher, the tenant). Create a checkout at the provider, store its reference in
 
 `parse_webhook` is called for every POST to `/payments/webhook/`. Check the
 provider's signature and return `WebhookResult(provider_ref, paid, amount_minor,
-currency)` only for a genuine, paid event; return `None` for anything else. The
-booking or voucher is then confirmed, provided the amount and currency match.
+currency, account)` only for a genuine, paid event; return `None` for anything
+else. `account` is the salon's own account at the provider that received the
+payment (`""` for the platform's account), or `None` if the provider has no such
+accounts. The booking or voucher is then confirmed, provided the amount, the
+currency and the account match.
 `modules.stripe.StripeCheckout` is a complete example.
 
 ## SMS

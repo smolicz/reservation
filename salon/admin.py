@@ -17,6 +17,7 @@ from salon.models import (
     Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, OpeningHours, Payment, PromoCode,
     Review, Service, ServiceCategory, Voucher, VoucherUse, WorkingHours,
 )
+from signups.models import Signup
 from tenants import access
 from tenants.admin_base import TenantScopedAdmin, TenantScopedInline
 
@@ -159,6 +160,7 @@ class CustomerAdmin(TenantScopedAdmin):
             raise Http404
         # Take the ids first: the selection may come from a search on the very fields wiped here.
         ids = list(queryset.values_list("pk", flat=True))
+        emails = [e for e in Customer.objects.filter(pk__in=ids, tenant=request.tenant).values_list("email", flat=True) if e]
         with transaction.atomic():
             # A new login_at also makes any sign-in link sent earlier useless.
             count = Customer.objects.filter(pk__in=ids, tenant=request.tenant).update(
@@ -167,7 +169,12 @@ class CustomerAdmin(TenantScopedAdmin):
             Booking.objects.filter(customer_id__in=ids, tenant=request.tenant).update(
                 note="", staff_note="", contact_name="", contact_phone="", wants_news=False,
             )
-            Review.objects.filter(booking__customer_id__in=ids, tenant=request.tenant).update(author="–")
+            Review.objects.filter(booking__customer_id__in=ids, tenant=request.tenant).update(author="–", comment="")
+            for email in emails:
+                Voucher.objects.filter(tenant=request.tenant, buyer_email__iexact=email).update(
+                    buyer_name="", buyer_email="", message="",
+                )
+                Signup.objects.filter(session__tenant=request.tenant, email__iexact=email).update(name="–", email="")
         messages.success(request, gettext("%(count)d customers anonymised.") % {"count": count})
 
 
@@ -337,6 +344,13 @@ class BookingAdmin(TenantScopedAdmin):
         if self._role(request) not in access.MANAGERS:
             fields.append("payment")  # what was paid is for managers to record
         return fields
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if self._role(request) in access.MANAGERS:
+            return fieldsets
+        # The customer's page acts for the customer (cancel, move, review): not for every team member.
+        return [(name, {**opts, "fields": [f for f in opts["fields"] if f != "customer_link"]}) for name, opts in fieldsets]
 
     def _may_cancel(self, request, booking) -> bool:
         """Cancelling gives gift voucher value back, so only managers may cancel what has begun."""

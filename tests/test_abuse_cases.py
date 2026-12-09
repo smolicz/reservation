@@ -731,3 +731,164 @@ def test_async_card_payments_are_recognised():
     with override_settings(STRIPE_WEBHOOK_SECRET="whsec_x"):
         result = StripeCheckout().parse_webhook(request)
     assert result is not None and result.paid and result.provider_ref == "cs_1"
+
+
+# --- Fourth review ----------------------------------------------------------------------------------
+
+
+def test_back_office_passwords_cannot_be_guessed_from_many_networks(client):
+    tenant, *_ = make_salon()
+    make_member(tenant, role=Membership.Role.OWNER, username="owner")
+    # Moving to the next /56 of the same /48 does not give new attempts for long.
+    codes = []
+    for net in range(8):
+        for _ in range(5):
+            codes.append(client.post("/admin/login/", {"username": f"guess{net}", "password": "x"},
+                                     REMOTE_ADDR=f"2001:db8:5:{net:x}00::1").status_code)
+    assert codes.count(429) >= 10 and codes[:30].count(429) == 0
+    # Wrong passwords for one user name from ever new networks are limited per user name.
+    codes = [client.post("/admin/login/", {"username": "Owner", "password": f"wrong{i}"},
+                         REMOTE_ADDR=f"198.51.100.{i}").status_code for i in range(12)]
+    assert codes[:10] == [200] * 10 and codes[10:] == [429, 429]
+    assert client.post("/admin/login/", {"username": "owner", "password": "a-Long-pass-123"},
+                       REMOTE_ADDR="198.51.100.99").status_code == 429
+
+
+def test_guessing_a_user_name_does_not_lock_out_a_browser_that_signed_in_before():
+    from django.test import Client
+
+    tenant, *_ = make_salon()
+    make_member(tenant, role=Membership.Role.OWNER, username="owner")
+    own = Client()
+    assert own.post("/admin/login/", {"username": "owner", "password": "a-Long-pass-123"},
+                    REMOTE_ADDR="203.0.113.5").status_code == 302
+    own.post("/admin/logout/", REMOTE_ADDR="203.0.113.5")
+    attacker = Client()
+    for i in range(40):
+        attacker.post("/admin/login/", {"username": "owner", "password": f"wrong{i}"}, REMOTE_ADDR=f"198.51.100.{i}")
+    assert attacker.post("/admin/login/", {"username": "owner", "password": "a-Long-pass-123"},
+                         REMOTE_ADDR="198.51.100.200").status_code == 429
+    assert own.post("/admin/login/", {"username": "owner", "password": "a-Long-pass-123"},
+                    REMOTE_ADDR="203.0.113.5").status_code == 302
+    # The remembered browser is only known for that user name, and the cookie cannot be made up.
+    forged = Client()
+    forged.cookies["known_login"] = "owner"
+    assert forged.post("/admin/login/", {"username": "owner", "password": "a-Long-pass-123"},
+                       REMOTE_ADDR="198.51.100.201").status_code == 429
+
+
+def test_mailbox_ignores_tags_and_gmail_dots():
+    assert ratelimit.mailbox("Victim+1@Example.ch") == "victim@example.ch"
+    assert ratelimit.mailbox("v.i.c.t.i.m+x@googlemail.com") == "victim@gmail.com"
+    assert ratelimit.mailbox("first.last@example.ch") == "first.last@example.ch"
+
+
+def test_event_signups_cannot_flood_one_inbox_with_tagged_addresses(client):
+    from signups.models import Session
+
+    tenant, *_ = make_salon()
+    session = Session.objects.create(tenant=tenant, title="Evening", place="Salon",
+                                     starts_at=timezone.now() + timedelta(days=5), ends_at=timezone.now() + timedelta(days=5, hours=2))
+    for i in range(60):
+        client.post(f"/s/{session.public_id}/", {"name": "N", "email": f"victim+{i}@example.ch", "adults": 1, "children": 0},
+                    REMOTE_ADDR=f"2001:db8:9:{i // 10:x}00::1")
+    assert len([m for m in mail.outbox if m.to[0].startswith("victim")]) == 3
+    statuses = [client.post(f"/s/{session.public_id}/", {"name": "N", "email": f"p{i}@example.ch", "adults": 1, "children": 0},
+                            REMOTE_ADDR=f"2001:db8:9:{i % 200:x}00::1").status_code for i in range(40)]
+    assert 429 in statuses  # the /48 has a limit of its own
+
+
+def test_moving_a_voucher_paid_booking_past_the_vouchers_last_day_is_refused():
+    tenant, cut, *_ = make_salon()
+    day = timezone.localtime(tomorrow_at(tenant, 10)).date()
+    voucher = Voucher.objects.create(tenant=tenant, amount=Decimal("50"), balance=Decimal("50"), status=Voucher.Status.ACTIVE,
+                                     valid_until=day)
+    booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), voucher_code=voucher.code, verified=True,
+                                   details=rules.CustomerDetails("E", "e@example.ch"))
+    with pytest.raises(rules.BookingError) as exc:
+        rules.reschedule_booking(booking, tomorrow_at(tenant, 10) + timedelta(days=2))
+    assert exc.value.code == rules.BAD_VOUCHER
+    rules.reschedule_booking(booking, tomorrow_at(tenant, 15))  # the same day is fine
+
+
+def test_only_managers_see_the_link_that_acts_for_the_customer(client):
+    tenant, cut, *_ = make_salon()
+    booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), verified=True,
+                                   details=rules.CustomerDetails("E", "e@example.ch"))
+    client.force_login(make_member(tenant, role=Membership.Role.STAFF))
+    assert booking.token not in client.get(f"/admin/salon/booking/{booking.pk}/change/").content.decode()
+    client.force_login(make_member(tenant, role=Membership.Role.MANAGER))
+    assert booking.token in client.get(f"/admin/salon/booking/{booking.pk}/change/").content.decode()
+
+
+def test_anonymising_removes_the_person_everywhere_and_signs_them_out(client):
+    from django.test import Client
+
+    from signups.models import Session, Signup
+
+    tenant, cut, *_ = make_salon()
+    booking = rules.create_booking(tenant, [cut], tomorrow_at(tenant, 10), verified=True,
+                                   details=rules.CustomerDetails("Alice Example", "alice@example.ch"))
+    Review.objects.create(tenant=tenant, booking=booking, author="Alice E.", rating=5, comment="Alice from Bern says hi")
+    voucher = Voucher.objects.create(tenant=tenant, amount=Decimal("50"), valid_until=timezone.localdate() + timedelta(days=30),
+                                     buyer_name="Alice Example", buyer_email="Alice@example.ch", message="For mum, love Alice")
+    event = Session.objects.create(tenant=tenant, title="Evening", place="Salon",
+                                   starts_at=timezone.now() + timedelta(days=5), ends_at=timezone.now() + timedelta(days=5, hours=2))
+    Signup.objects.create(session=event, name="Alice Example", email="alice@example.ch")
+    browser = Client()
+    session = browser.session
+    session[f"customer:{tenant.pk}"] = booking.customer_id
+    session.save()
+    browser.cookies["sessionid"] = session.session_key
+    assert "Alice" in browser.get("/me/").content.decode()
+
+    client.force_login(make_member(tenant, role=Membership.Role.MANAGER))
+    client.post("/admin/salon/customer/", {"action": "anonymise", "_selected_action": [booking.customer_id], "index": 0})
+    voucher.refresh_from_db()
+    assert (voucher.buyer_name, voucher.buyer_email, voucher.message) == ("", "", "")
+    assert not Signup.objects.filter(email__icontains="alice").exists()
+    assert Review.objects.get(booking=booking).comment == ""
+    assert "Alice" not in browser.get("/me/", follow=True).content.decode()
+
+
+def _stripe_event(body, secret="whsec_x"):
+    import hashlib as _h
+    import hmac as _hm
+    import json
+    import time
+
+    raw = json.dumps(body).encode()
+    stamp = int(time.time())
+    sig = _hm.new(secret.encode(), f"{stamp}.".encode() + raw, _h.sha256).hexdigest()
+    return RequestFactory().post("/payments/webhook/", raw, content_type="application/json",
+                                 HTTP_STRIPE_SIGNATURE=f"t={stamp},v1={sig}")
+
+
+def test_stripe_events_must_match_the_key_mode_and_the_salons_account(client):
+    from modules.stripe import StripeCheckout
+    from salon.models import Payment
+
+    paid = {"id": "cs_1", "payment_status": "paid", "amount_total": 5000, "currency": "chf"}
+    with override_settings(STRIPE_WEBHOOK_SECRET="whsec_a,whsec_x", STRIPE_SECRET_KEY="sk_live_abc"):
+        assert StripeCheckout().parse_webhook(_stripe_event({"type": "checkout.session.completed", "livemode": False,
+                                                             "data": {"object": paid}})) is None
+        result = StripeCheckout().parse_webhook(_stripe_event({"type": "checkout.session.completed", "livemode": True,
+                                                               "account": "acct_other", "data": {"object": paid}}))
+        assert result is not None and result.account == "acct_other"
+
+    tenant, *_ = make_salon()
+    tenant.payment_account = "acct_salon"
+    tenant.save()
+    voucher = Voucher.objects.create(tenant=tenant, amount=Decimal("50"), valid_until=timezone.localdate() + timedelta(days=30),
+                                     buyer_email="buyer@example.ch")
+    Payment.objects.create(tenant=tenant, voucher=voucher, amount=Decimal("50"), currency="CHF", provider_ref="cs_1")
+    for account, active in (("acct_other", False), ("", False), ("acct_salon", True)):
+        event = {"type": "checkout.session.completed", "livemode": True, "account": account, "data": {"object": paid}}
+        request = _stripe_event(event)
+        with override_settings(STRIPE_WEBHOOK_SECRET="whsec_x", STRIPE_SECRET_KEY="sk_live_abc",
+                               PAYMENT_BACKEND="modules.stripe.StripeCheckout"):
+            client.post("/payments/webhook/", request.body, content_type="application/json",
+                        HTTP_STRIPE_SIGNATURE=request.headers["Stripe-Signature"])
+        voucher.refresh_from_db()
+        assert (voucher.status == Voucher.Status.ACTIVE) is active
+    assert len([m for m in mail.outbox if m.to == ["buyer@example.ch"]]) == 1

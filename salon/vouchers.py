@@ -29,8 +29,13 @@ def start_payment(voucher, return_url: str) -> str:
     return get_payments().start(payment, return_url)
 
 
-def activate(voucher, now=None) -> bool:
-    """The voucher was paid: make it valid and send the code. Returns True when it changed."""
+def activate(voucher, now=None, *, notify: bool = True) -> bool:
+    """The voucher was paid: make it valid and send the code. Returns True when it changed.
+
+    Inside a longer transaction (holding the salon's lock), pass notify=False and
+    call send_code() once the transaction is over, so a slow mail server holds
+    nothing up.
+    """
     now = now or timezone.now()
     with transaction.atomic():
         locked = Voucher.objects.select_for_update().get(pk=voucher.pk)
@@ -41,9 +46,15 @@ def activate(voucher, now=None) -> bool:
         locked.paid_at = now
         locked.save(update_fields=["status", "balance", "paid_at"])
     voucher.refresh_from_db()
+    if notify:
+        send_code(voucher)
+    return True
+
+
+def send_code(voucher) -> None:
+    """Email the voucher code to its buyer."""
     if voucher.buyer_email:
         messages.send(
             messages.Recipient(voucher.buyer_email), messages.VOUCHER_ISSUED, voucher.tenant, quiet=True,
             voucher=voucher,
         )
-    return True

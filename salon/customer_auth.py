@@ -68,4 +68,5 @@ def current(request) -> Customer | None:
     pk = request.session.get(_session_key(tenant))
     if pk is None:
         return None
-    return Customer.objects.filter(pk=pk, tenant=tenant).first()
+    # An anonymised customer has no email address left: browsers signed in to it are signed out.
+    return Customer.objects.filter(pk=pk, tenant=tenant).exclude(email="").first()

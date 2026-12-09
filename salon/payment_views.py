@@ -16,7 +16,9 @@ def webhook(request):
     result = get_payments().parse_webhook(request)
     if result is None:
         return HttpResponseBadRequest()
-    payment = Payment.objects.filter(provider_ref=result.provider_ref).first()
+    payment = Payment.objects.filter(provider_ref=result.provider_ref).select_related("tenant").first()
+    if payment is not None and result.account is not None and result.account != (payment.tenant.payment_account or ""):
+        payment = None  # paid to another account than the salon's
     if payment is not None and result.paid:
         rules.payment_received(payment, result.amount_minor, result.currency)
     return HttpResponse("ok", content_type="text/plain")
