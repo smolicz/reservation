@@ -44,6 +44,20 @@ class DetailsForm(HoneypotMixin):
         return phone
 
 
+class WaitlistForm(HoneypotMixin):
+    name = forms.CharField(label=_("Name"), max_length=200)
+    email = forms.EmailField(label=_("Email"), max_length=254, help_text=_("We write to this address when a time frees up."))
+    phone = forms.CharField(label=_("Mobile phone"), max_length=40, required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["name"].widget.attrs["autocomplete"] = "name"
+        self.fields["email"].widget.attrs["autocomplete"] = "email"
+        self.fields["phone"].widget.attrs.update({"autocomplete": "tel", "inputmode": "tel"})
+
+    clean_phone = DetailsForm.clean_phone
+
+
 class LoginForm(HoneypotMixin):
     email = forms.EmailField(label=_("Email"), max_length=254)
 

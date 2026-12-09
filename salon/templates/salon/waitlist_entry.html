@@ -1,0 +1,33 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Waiting list" %} · {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Waiting list" %}</h1>
+{% if gone %}
+  <p>{% translate "This entry is no longer on the waiting list." %}</p>
+{% elif left %}
+  <p class="notice">{% translate "You have left the waiting list." %}</p>
+{% else %}
+  <dl class="facts">
+    <div><dt>{% translate "Day" %}</dt><dd>{{ entry.day|date:"l, d. F Y" }}</dd></div>
+    <div><dt>{% translate "Services" %}</dt><dd>{{ entry.service_names }}</dd></div>
+    {% if entry.employee %}<div><dt>{% translate "With" %}</dt><dd>{{ entry.employee.name }}</dd></div>{% endif %}
+  </dl>
+  {% if entry.notified_at %}
+    <p class="notice">{% translate "We have told you that a time became free on this day. Book it soon: whoever books first gets it." %}</p>
+    <p><a class="button" href="{% url 'salon:book' %}?{{ entry.book_query }}">{% translate "See the free times" %}</a></p>
+  {% elif entry.confirmed_at %}
+    <p class="notice">{% translate "You are on the waiting list. We write to you as soon as a time frees up on this day." %}</p>
+  {% else %}
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="confirm">
+      <button type="submit">{% translate "Confirm my place on the waiting list" %}</button>
+    </form>
+  {% endif %}
+  <form method="post" class="inline">{% csrf_token %}
+    <input type="hidden" name="action" value="leave">
+    <button type="submit" class="secondary">{% translate "Leave the waiting list" %}</button>
+  </form>
+{% endif %}
+<p><a href="{% url 'salon:home' %}">{% translate "Back to the salon" %}</a></p>
+{% endblock %}

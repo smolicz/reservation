@@ -70,6 +70,9 @@
         <p class="muted">{% translate "No free times on this day." %}</p>
       {% endfor %}
       </div>
+      {% if not slots and waitlist_open %}
+        <p><a class="button secondary" href="{% url 'salon:waitlist_join' %}?{{ base_query }}&amp;d={{ day|date:'Y-m-d' }}">{% translate "Join the waiting list for this day" %}</a></p>
+      {% endif %}
     {% else %}
       <p class="muted">{% translate "No free times this week. Try the next week." %}</p>
     {% endif %}

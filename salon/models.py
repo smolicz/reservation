@@ -8,6 +8,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
 from tenants.images import SafeImageField, upload_to
@@ -563,6 +564,43 @@ class Voucher(TenantOwned):
 
     def usable(self, day) -> bool:
         return self.status == self.Status.ACTIVE and self.balance > 0 and day <= self.valid_until
+
+
+class WaitlistEntry(TenantOwned):
+    """Someone who would like a time on a fully booked day, and is told by email when one frees up."""
+
+    token = models.CharField(max_length=64, unique=True, default=new_token, editable=False)
+    name = models.CharField(_("name"), max_length=200)
+    email = models.EmailField(_("email"))
+    phone = models.CharField(_("phone"), max_length=40, blank=True)
+    day = models.DateField(_("day"))
+    services = models.CharField(_("services"), max_length=200, editable=False)  # choice keys, as in booking links
+    service_names = models.CharField(_("services"), max_length=600)
+    employee = models.ForeignKey(
+        Employee, on_delete=models.CASCADE, null=True, blank=True, related_name="+", verbose_name=_("team member"),
+    )
+    created_at = models.DateTimeField(_("added at"), auto_now_add=True)
+    confirmed_at = models.DateTimeField(_("email confirmed at"), null=True, blank=True, editable=False)
+    notified_at = models.DateTimeField(_("told about a free time at"), null=True, blank=True, editable=False)
+    client = models.CharField(max_length=32, blank=True, editable=False, db_index=True)
+
+    class Meta:
+        verbose_name = _("waiting list entry")
+        verbose_name_plural = _("waiting list")
+        ordering = ["day", "created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.day:%d.%m.%Y} · {self.service_names}"
+
+    @property
+    def book_query(self) -> str:
+        """The booking page for these services and this day, as in the booking links."""
+        params = [("s", key) for key in self.services.split(",") if key]
+        params += [("e", self.employee_id or "any"), ("d", self.day.isoformat())]
+        return urlencode(params)
+
+    def __str__(self) -> str:
+        return f"{self.day:%d.%m.%Y} {self.service_names}"
 
 
 class Package(TenantOwned):

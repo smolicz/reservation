@@ -1,0 +1,21 @@
+{% extends "signups/base.html" %}
+{% load i18n salon_tags %}
+{% block title %}{% translate "Waiting list" %} · {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Waiting list" %}</h1>
+{% include "salon/_summary.html" %}
+<p>{% blocktranslate with day=day|date:"l, d. F Y" %}There is no free time on {{ day }} at the moment. Leave your email address and we write to you as soon as a time frees up.{% endblocktranslate %}</p>
+<p class="hint">{% translate "This does not reserve anything: whoever books first gets the time." %}</p>
+<form method="post" action="{% url 'salon:waitlist_join' %}?{{ query }}" novalidate>{% csrf_token %}
+  {% for s in services %}<input type="hidden" name="s" value="{{ s.choice_key }}">{% endfor %}
+  <input type="hidden" name="e" value="{% if employee %}{{ employee.pk }}{% else %}any{% endif %}">
+  <input type="hidden" name="d" value="{{ day|date:'Y-m-d' }}">
+  {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="field">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
+  <div class="field">{{ form.email.label_tag }}{{ form.email }}{{ form.email.errors }}<p class="hint">{{ form.email.help_text }}</p></div>
+  <div class="field">{{ form.phone.label_tag }}{{ form.phone }}{{ form.phone.errors }}</div>
+  <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
+  <button type="submit">{% translate "Join the waiting list" %}</button>
+</form>
+<p><a href="{% url 'salon:book' %}?{{ query }}">{% translate "Back to the free times" %}</a></p>
+{% endblock %}

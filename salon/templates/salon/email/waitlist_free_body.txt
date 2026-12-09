@@ -1,0 +1,13 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello" %}
+
+{% blocktranslate with day=entry.day|date:"l, d.m.Y" %}Good news: a time has become free on {{ day }}.{% endblocktranslate %}
+{% translate "Services" %}: {{ entry.service_names }}{% if entry.employee %}
+{% translate "With" %}: {{ entry.employee.name }}{% endif %}
+
+{% translate "Book it here. Whoever books first gets it:" %}
+{{ book_url }}
+
+{% translate "You no longer want to wait? Leave the waiting list here:" %}
+{{ url }}
+
+{{ tenant.name }}{% if tenant.phone %} · {{ tenant.phone }}{% endif %}{% endautoescape %}

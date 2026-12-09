@@ -25,7 +25,7 @@ PROFILE_FIELDSETS = [
     (_("Online booking"), {"fields": [
         "booking_enabled", "show_prices", "currency", "time_zone", "language", "slot_minutes",
         "min_notice_minutes", "max_advance_days", "hold_minutes", "cancel_hours", "cancellation_policy",
-        "require_prepayment", "reminder_hours", "ask_for_reviews", "review_approval",
+        "require_prepayment", "reminder_hours", "ask_for_reviews", "review_approval", "waitlist_enabled",
     ]}),
     (_("Gift vouchers"), {"fields": ["vouchers_enabled", "voucher_valid_days"]}),
 ]

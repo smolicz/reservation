@@ -16,7 +16,7 @@ from salon import booking as rules
 from salon.models import (
     Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, OpeningHours, Package, PackagePass,
     PackageUse, Payment, PromoCode, Resource, Review, Service, ServiceCategory, ServiceOption, Voucher, VoucherUse,
-    WorkingHours,
+    WaitlistEntry, WorkingHours,
 )
 from signups.models import Signup
 from tenants import access
@@ -195,6 +195,7 @@ class CustomerAdmin(TenantScopedAdmin):
                     buyer_name="", buyer_email="",
                 )
                 Signup.objects.filter(session__tenant=request.tenant, email__iexact=email).update(name="–", email="")
+                WaitlistEntry.objects.filter(tenant=request.tenant, email__iexact=email).delete()
         messages.success(request, gettext("%(count)d customers anonymised.") % {"count": count})
 
 
@@ -807,9 +808,11 @@ class PromoCodeAdmin(TenantScopedAdmin):
 
 @admin.register(Payment)
 class PaymentAdmin(TenantScopedAdmin):
-    list_display = ["created_at", "amount", "currency", "status", "booking", "voucher"]
+    list_display = ["created_at", "amount", "currency", "status", "booking", "voucher", "package_pass"]
     list_filter = ["status"]
-    readonly_fields = ["amount", "currency", "status", "booking", "voucher", "provider_ref", "created_at", "paid_at"]
+    readonly_fields = [
+        "amount", "currency", "status", "booking", "voucher", "package_pass", "provider_ref", "created_at", "paid_at",
+    ]
     fields = readonly_fields
 
     def has_add_permission(self, request):
@@ -819,4 +822,27 @@ class PaymentAdmin(TenantScopedAdmin):
         return False
 
     def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(WaitlistEntry)
+class WaitlistEntryAdmin(TenantScopedAdmin):
+    """People waiting for a time on a fully booked day. They add themselves on the booking page."""
+
+    roles = access.MANAGERS
+    readonly_roles = frozenset({access.STAFF})
+    list_display = ["day", "service_names", "employee", "name", "email", "phone", "confirmed", "notified_at"]
+    list_filter = ["day", "employee"]
+    search_fields = ["name", "email", "phone"]
+    fields = ["day", "service_names", "employee", "name", "email", "phone", "created_at", "confirmed_at", "notified_at"]
+    readonly_fields = fields
+
+    @admin.display(boolean=True, description=_("email confirmed"))
+    def confirmed(self, obj):
+        return obj.confirmed_at is not None
+
+    def has_add_permission(self, request, *args):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False

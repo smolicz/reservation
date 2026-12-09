@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=tenant.name day=entry.day|date:"d.m.Y" %}A time is free on {{ day }} at {{ name }}{% endblocktranslate %}{% endautoescape %}

@@ -1,4 +1,5 @@
 """The rules of booking. Views, the back office and commands call these; nothing else writes status."""
+import logging
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
@@ -8,11 +9,13 @@ from django.db.models import Q
 from django.utils import timezone
 
 from modules.loader import get_payments
-from salon import availability, messages, packages, vouchers
+from salon import availability, messages, packages, vouchers, waitlist
 from salon.models import Booking, BookingItem, Customer, Payment, PromoCode, Voucher, VoucherUse
 from tenants.models import Tenant
 
-MAX_SERVICES = 6
+log = logging.getLogger(__name__)
+
+MAX_SERVICES = availability.MAX_CHOICES
 MAX_OPEN_HOLDS = 3  # unconfirmed or unpaid bookings one email address may hold at a time
 # After the email address is proven, an unpaid booking may start a payment for this long.
 # Holds are never renewed by just opening a link again, so nobody can keep a time
@@ -513,6 +516,14 @@ def _cancel(booking, now, by_salon: bool) -> None:
     _give_back(booking)
 
 
+def _tell_waiting_list(tenant, start, now) -> None:
+    """A time was given up: tell whoever waits for that day. Never makes the change itself fail."""
+    try:
+        waitlist.notify_day(tenant, timezone.localtime(start, tenant.zone).date(), now)
+    except Exception:  # noqa: BLE001 – the booking change is already saved
+        log.exception("Could not check the waiting list of tenant %s", tenant.pk)
+
+
 def cancel_booking(booking, *, by_salon: bool = False, now=None, notify: bool = True) -> None:
     now = now or timezone.now()
     with transaction.atomic():
@@ -526,6 +537,7 @@ def cancel_booking(booking, *, by_salon: bool = False, now=None, notify: bool = 
             raise BookingError(TOO_LATE)
         was_pending = booking.status == Booking.Status.PENDING
         _cancel(booking, now, by_salon)
+    _tell_waiting_list(booking.tenant, booking.starts_at, now)
     if notify and not (was_pending and not by_salon):
         messages.to_customer(booking, messages.BOOKING_CANCELLED, quiet=True, sms=by_salon)
     if not by_salon and not was_pending:
@@ -566,6 +578,7 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
         services = availability.booked_choices(booking)
         if len(services) != len(items):
             raise BookingError(NOT_ALLOWED)  # a service was deleted since
+        old_start = booking.starts_at
         duration = sum(i.duration_minutes for i in items)
         busy = duration + sum(s.buffer_minutes for s in services)
         blocked_until = start + timedelta(minutes=busy)
@@ -596,6 +609,7 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
         booking.save(update_fields=[
             "starts_at", "ends_at", "blocked_until", "employee", "reminder_sent_at", "customer_moves",
         ])
+    _tell_waiting_list(tenant, old_start, now)
     if booking.status == Booking.Status.CONFIRMED:
         messages.to_customer(booking, messages.BOOKING_CHANGED, quiet=True, sms=by_salon)
         messages.to_salon(booking, messages.SALON_CHANGED)

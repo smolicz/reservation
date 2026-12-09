@@ -1,0 +1,13 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello" %}
+
+{% translate "Someone asked to put this address on the waiting list:" %}
+
+{% translate "Day" %}: {{ entry.day|date:"l, d.m.Y" }}
+{% translate "Services" %}: {{ entry.service_names }}{% if entry.employee %}
+{% translate "With" %}: {{ entry.employee.name }}{% endif %}
+
+{% translate "Open this link to confirm. We then write to you as soon as a time frees up on this day:" %}
+{{ url }}
+
+{% translate "If you did not ask for it, ignore this email." %}
+{{ tenant.name }}{% endautoescape %}

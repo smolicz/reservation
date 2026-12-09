@@ -15,11 +15,13 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from modules.loader import get_payments
 from modules.notifications import NotificationError
 from modules.payments import PaymentProviderError
-from salon import availability, booking as rules, customer_auth, ics, messages, packages, vouchers
-from salon.forms import DetailsForm, LoginForm, PackageBuyForm, ReviewForm, VoucherCheckForm, VoucherForm
+from salon import availability, booking as rules, customer_auth, ics, messages, packages, vouchers, waitlist
+from salon.forms import (
+    DetailsForm, LoginForm, PackageBuyForm, ReviewForm, VoucherCheckForm, VoucherForm, WaitlistForm,
+)
 from salon.models import (
     WEEKDAYS, Booking, Closure, Employee, GalleryImage, OpeningHours, PackagePass, Review, Service, ServiceCategory,
-    Voucher,
+    Voucher, WaitlistEntry,
 )
 from signups import ratelimit
 
@@ -132,51 +134,9 @@ def reviews(request):
 # --- Booking -------------------------------------------------------------------------------
 
 
-def _ids(values) -> list[int]:
-    out = []
-    for value in values:
-        try:
-            number = int(value)
-        except (TypeError, ValueError):
-            continue
-        if 0 < number < 2**62 and number not in out:
-            out.append(number)
-    return out[: rules.MAX_SERVICES]
-
-
-def _choice_keys(values) -> list[tuple[int, int | None]]:
-    """("12" or "12.34") → (service id, variant id or None); at most MAX_SERVICES, no repeats."""
-    out = []
-    for value in values:
-        service, _dot, option = str(value).partition(".")
-        ids = _ids([service])
-        if not ids:
-            continue
-        option_ids = _ids([option]) if option else [None]
-        if not option_ids:
-            continue
-        key = (ids[0], option_ids[0])
-        if key not in out:
-            out.append(key)
-    return out[: rules.MAX_SERVICES]
-
-
 def _chosen_services(request, source):
     """The services chosen, each with its variant. A service that has variants needs one chosen."""
-    tenant = request.tenant
-    keys = _choice_keys(source.getlist("s"))
-    found = {s.pk: s for s in availability.bookable_services(tenant).filter(pk__in=[k[0] for k in keys])}
-    chosen = []
-    for service_id, option_id in keys:
-        service = found.get(service_id)
-        if service is None:
-            continue
-        options = {o.pk: o for o in service.options.all()}
-        if option_id is None and not options:
-            chosen.append(service)
-        elif option_id in options:
-            chosen.append(service.with_option(options[option_id]))
-    return chosen
+    return availability.chosen(request.tenant, source.getlist("s"))
 
 
 def _parse_day(value, tenant):
@@ -263,6 +223,7 @@ def book(request):
             "days": days,
             "day": day,
             "slots": slots,
+            "waitlist_open": bool(day) and not slots and waitlist.can_wait_for(tenant, day),
             "base_query": _query(services, employee),
             "prev_from": prev_from if prev_from >= today - timedelta(days=6) and week_start > today else None,
             "next_from": week_start + timedelta(days=7) if week_start + timedelta(days=7) <= last_day else None,
@@ -314,6 +275,83 @@ def book(request):
                 return redirect("salon:booking", token=made.token)
     context["form"] = form
     return render(request, "salon/book.html", context, status=status)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def waitlist_join(request):
+    """Ask to be told when a time frees up on a fully booked day."""
+    tenant = request.tenant
+    source = request.POST if request.method == "POST" else request.GET
+    services = _chosen_services(request, source)
+    day = _parse_day(source.get("d"), tenant)
+    team = list(availability.candidates(tenant, services)) if services else []
+    choice = source.get("e") or "any"
+    employee = next((m for m in team if str(m.pk) == choice), None) if choice != "any" else None
+    if not team or day is None or (choice != "any" and employee is None) or not waitlist.can_wait_for(tenant, day):
+        raise Http404
+    form = WaitlistForm(request.POST if request.method == "POST" else None)
+    status = 200
+    if request.method == "POST":
+        email = request.POST.get("email", "").strip().lower()
+        if (
+            _too_many(request, "waitlist", limit=10)
+            or not ratelimit.allow_wide(request, limit=30, window=3600, scope="waitlist-wide")
+            or (email and _too_many_for(f"waitlist-email:{tenant.pk}:{ratelimit.mailbox(email)}", limit=3))
+        ):
+            form.is_valid()
+            form.add_error(None, _("Too many attempts. Please try again later."))
+            status = 429
+        elif form.is_valid():
+            if form.is_bot:
+                return redirect("salon:waitlist_sent")
+            data = form.cleaned_data
+            client, _client_wide = ratelimit.client_keys(request)
+            try:
+                waitlist.join(
+                    tenant, services, day, employee=employee, name=data["name"], email=data["email"],
+                    phone=data["phone"], client=client,
+                )
+            except waitlist.WaitlistError as exc:
+                if exc.args and exc.args[0] == "address":
+                    # Saying so would tell anyone whether an address is on the list.
+                    return redirect("salon:waitlist_sent")
+                form.add_error(None, _("Too many attempts. Please try again later."))
+            except NotificationError:
+                form.add_error(None, _("We could not send the email. Please try again in a moment."))
+            else:
+                # The same answer whether or not the address was on the list already.
+                return redirect("salon:waitlist_sent")
+    return render(request, "salon/waitlist_join.html", {
+        "form": form, "services": services, "employee": employee, "day": day,
+        "duration": availability.total_minutes(services)[0],
+        "total": sum(s.price for s in services), "from_price": any(s.price_is_from for s in services),
+        "query": _query(services, employee, day=day),
+    }, status=status)
+
+
+@require_safe
+@tenant_required
+def waitlist_sent(request):
+    return render(request, "salon/waitlist_sent.html")
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def waitlist_entry(request, token):
+    """The link in the emails: confirm the address, or leave the waiting list."""
+    entry = WaitlistEntry.objects.filter(tenant=request.tenant, token=token).select_related("employee").first()
+    if entry is None:
+        return render(request, "salon/waitlist_entry.html", {"gone": True}, status=404)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "confirm":
+            waitlist.confirm(entry)
+        elif action == "leave":
+            entry.delete()
+            return render(request, "salon/waitlist_entry.html", {"left": True})
+        return redirect("salon:waitlist_entry", token=entry.token)
+    return render(request, "salon/waitlist_entry.html", {"entry": entry})
 
 
 @require_safe

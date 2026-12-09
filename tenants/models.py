@@ -135,6 +135,10 @@ class Tenant(models.Model):
         _("check new reviews before they are shown"), default=True,
         help_text=_("New reviews stay hidden until you tick “shown on the page” in the back office."),
     )
+    waitlist_enabled = models.BooleanField(
+        _("waiting list"), default=True,
+        help_text=_("Customers can ask to be told by email when a time frees up on a fully booked day."),
+    )
     vouchers_enabled = models.BooleanField(_("sell gift vouchers"), default=True)
     voucher_valid_days = models.PositiveSmallIntegerField(
         _("gift vouchers valid for (days)"), default=730, validators=[MinValueValidator(30)],

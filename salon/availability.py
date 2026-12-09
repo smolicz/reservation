@@ -23,6 +23,48 @@ def bookable_services(tenant):
     )
 
 
+MAX_CHOICES = 6  # services in one booking (salon.booking.MAX_SERVICES)
+
+
+def _number(value):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if 0 < number < 2**62 else None
+
+
+def choice_keys(values) -> list[tuple[int, int | None]]:
+    """("12" or "12.34") → (service id, variant id or None); at most MAX_CHOICES, no repeats."""
+    out = []
+    for value in values:
+        service, dot, option = str(value).partition(".")
+        service_id = _number(service)
+        option_id = _number(option) if dot else None
+        if service_id is None or (dot and option_id is None):
+            continue
+        if (service_id, option_id) not in out:
+            out.append((service_id, option_id))
+    return out[:MAX_CHOICES]
+
+
+def chosen(tenant, values) -> list:
+    """The bookable services named by choice keys, each with its variant. A service that has variants needs one."""
+    keys = choice_keys(values)
+    found = {s.pk: s for s in bookable_services(tenant).filter(pk__in=[k[0] for k in keys])}
+    result = []
+    for service_id, option_id in keys:
+        service = found.get(service_id)
+        if service is None:
+            continue
+        options = {o.pk: o for o in service.options.all()}
+        if option_id is None and not options:
+            result.append(service)
+        elif option_id in options:
+            result.append(service.with_option(options[option_id]))
+    return result
+
+
 def needed_resources(services) -> list[Resource]:
     """The rooms and equipment a set of services needs, each once."""
     ids = {pk for s in services if s.pk for pk in s.resources.values_list("pk", flat=True)}

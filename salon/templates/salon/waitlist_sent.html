@@ -1,0 +1,9 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Waiting list" %} · {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Almost done" %}</h1>
+<p>{% translate "We sent you an email. Please open the link in it to confirm your place on the waiting list." %}</p>
+<p class="hint">{% translate "No email? Look in the spam folder." %}</p>
+<p><a href="{% url 'salon:home' %}">{% translate "Back to the salon" %}</a></p>
+{% endblock %}
