@@ -10,16 +10,19 @@ Each tool, and how to run it again, is below. Severity names are the tool's own.
 
 | Tool | Version | What it looked at | Critical / high / medium left |
 |---|---|---|---|
-| bandit | 1.9.4 | all Python code (11,125 lines, tests excluded) | none |
+| bandit | 1.9.4 | all Python code (11,858 lines, tests excluded) | none |
 | pip-audit | 2.10.1 | every installed package: the dependencies in `pyproject.toml` at their newest versions (Django 5.2.20, Pillow 13.0.0, gunicorn 27.0.1, psycopg 3.3.10, whitenoise 6.12.0, dj-database-url 3.1.2) and what they pull in | none |
-| semgrep | 1.188.0, rules from semgrep-rules at 8eb1ac1 (5 Dec 2026) | Python, templates, Dockerfile | none (159 findings, each checked in the code; none is a vulnerability) |
+| semgrep | 1.188.0, rules from semgrep-rules at 8eb1ac1 (5 Dec 2026) | Python, templates, Dockerfile | none (161 findings, each checked in the code; none is a vulnerability) |
 | Django `check --deploy` | Django 5.2 | settings, in single and multi mode | none |
 | wapiti, public pages | 3.3.6 | every public page and form, every attack module, no time limit | none (only notes about the scan's plain HTTP, see below) |
 | wapiti, public forms that save | 3.3.6 | booking, gift voucher order and review, with values that are accepted, so every payload reaches the code that saves | none |
 | wapiti, back office | 3.3.6 | every back-office page and form signed in as a superuser, every attack module, no time limit | none (only false positives and notes about the scan's plain HTTP, see below) |
 | wapiti through Caddy with TLS | 3.3.6, Caddy 2.11.9 with this repository's `Caddyfile` | the public pages and the back office over `https://`, and plain `http://` | none (low findings only, see below) |
 | Stored cross-site scripting sweep | `scripts/xss_sweep.py` | every free-text field of every record, read back on 573 public, customer and back-office pages | none |
-| Test suite | pytest | 337 tests, including tenant isolation and the rules in the README's security section | all pass |
+| pip-audit, Docker image | 2.10.1 | the Python packages installed in the image built from this repository's `Dockerfile` | none |
+| The Docker deployments, run live | `compose.yaml` and `compose.multi.yaml`, Caddy 2.11.9, PostgreSQL 17.12 | both started as shipped; every feature and booking setting used through its pages (80 checks); salon isolation checked signed in as three owners, a manager and a staff member | none (every check passed after the fixes below) |
+| wapiti on the many-salons deployment | 3.3.6 | a salon's public pages with the waiting list, the platform's pages, and a salon's back office signed in as its owner and as a staff member, over `https://`, every attack module, no time limit | none so far (one false positive and info only, see below); two runs still running |
+| Test suite | pytest | 348 tests, including tenant isolation and the rules in the README's security section | all pass |
 
 ## bandit
 
@@ -56,7 +59,7 @@ semgrep scan --metrics=off --config <rules>/python/django --config <rules>/pytho
   --exclude tests --exclude migrations --exclude locale .
 ```
 
-159 findings: 9 ERROR, 57 WARNING, 93 INFO. Each rule's findings were looked
+161 findings: 10 ERROR, 58 WARNING, 93 INFO. Each rule's findings were looked
 at in the code:
 
 | Rule | Count | Why it is not a vulnerability |
@@ -64,8 +67,9 @@ at in the code:
 | `csv-writer-injection` (ERROR) | 1 | Every cell of `signups/penalties.py` goes through `_safe_cell`, which stops formulas. |
 | `conflicting-path-assignment` (ERROR) | 3 | `config/urls.py`: `path("")` for the home page and `include("")` for the other pages share a prefix on purpose; Django tries them in order. |
 | `nontext-field-must-set-null-true` (ERROR) | 3 | Optional picture fields (`blank=True`); Django stores an empty name, not NULL, for file fields. |
+| `arbitrary-sleep` (ERROR) | 1 | `scripts/live/walkthrough.py` waits half a second between looks at the app's log while an email arrives; a test script, intended. |
 | `return-in-init` (ERROR) | 2 | `salon/admin_till.py`: a `lambda` assigned in `__init__` as the field's label function; the rule counts the lambda's value as a `return` in `__init__`. |
-| `is-function-without-parentheses` | 34 | The `is_...` names are model fields and properties (`is_active`, `user.is_authenticated`, `form.is_bot`), not methods. |
+| `is-function-without-parentheses` | 35 | The `is_...` names are model fields and properties (`is_active`, `user.is_authenticated`, `user.is_superuser`, `form.is_bot`), not methods. |
 | `var-in-href` | 11 | The links are built by the server (`reverse`, the map and WhatsApp addresses, uploaded picture addresses) or are the salon's website and social links, which must start with `https://` (`validate_social_url`). |
 | `django-no-csrf-token` | 2 | Both forms contain `{% csrf_token %}`, inside a template tag the rule does not parse. |
 | `unvalidated-password` | 2 | `tenants/admin.py`: the form's `clean` calls `validate_password` before `set_password`. |
@@ -493,6 +497,126 @@ fingerprints a booking and a waiting list entry keep for the request limits,
 and the list of service numbers a waiting list entry is for. Emails are sent as
 plain text only, so they cannot carry markup either.
 
+## The Docker deployments, run live
+
+Both compose files were started as shipped, from images built from this
+repository, and used through Caddy over `https://`:
+
+- `compose.yaml`, one salon: the app (gunicorn), the jobs container, Caddy,
+  SQLite in a volume;
+- `compose.multi.yaml`, many salons: the app, the jobs container, Caddy with
+  certificates on demand, PostgreSQL 17.12.
+
+Two things differed in the test environment, both outside the repository:
+
+- The test machine could not reach Debian's package mirrors, so the image was
+  built from the same Dockerfile without its `apt-get` step. The Python
+  packages in the image (Django 5.2.20, gunicorn 27.0.1, Pillow 13.0.0,
+  psycopg 3.3.10, whitenoise 6.12.0, dj-database-url 3.1.2, asgiref 3.13.0,
+  sqlparse 0.6.1): pip-audit, "No known vulnerabilities found". The operating
+  system packages of the base image were not scanned; the shipped Dockerfile
+  upgrades them on every build, so rebuild the image regularly.
+- No public certificate authority issues certificates for `.localhost`
+  names, so Caddy used its own (`issuer internal` added to the `on_demand`
+  block of a copy of the Caddyfile). The rest of both Caddyfiles was as
+  shipped.
+
+What was seen:
+
+- **One salon.** The certificate is valid for the configured name; plain
+  `http://` is redirected to `https://` (308); every page sends
+  `Strict-Transport-Security`, the content security policy,
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+  `Referrer-Policy` and `Cross-Origin-Opener-Policy`; the main pages answer
+  200; the jobs container runs.
+- **Many salons.** The database is created on PostgreSQL at start; three
+  salons, one under its own domain, each address serving its own salon.
+  Before Caddy requests a certificate it asks the app
+  (`/_internal/tls-check`): yes for the salons, their own domain and the
+  platform, no for any other name under the platform's domain, so no
+  certificate is issued and the connection fails for a name that belongs to
+  no salon.
+- **Every feature**, used through its pages as a customer, an owner and a
+  staff member, and every booking setting: see "Checked on a running
+  deployment" in `docs/feature-checklist.md` (67 and 13 checks, all passed).
+
+### Salon isolation, checked live
+
+`scripts/live/iso_check.py` on the many-salons deployment, signed in as each
+salon's owner, as a manager and as a staff member:
+
+| Check | Count | Result |
+|---|---|---|
+| Back-office pages read (every link reachable from the back office, 3 owners, a manager, a staff member) | 1,595 | none shows another salon's customers, bookings, team, vouchers or names; none answers with a server error |
+| Searches in the back office for another salon's records | 92 | nothing found |
+| Another salon's records opened by their number (change, history and delete pages) | 1,122 | all refused (302, 403 or 404) |
+| A salon's login cookie sent to another salon's address | 6 | not signed in |
+| An owner's password at another salon's address | 6 | refused like a wrong password |
+| Another salon's booking and gift voucher links at a salon's address | 24 | 404 |
+| Add forms posted with another salon's records as choices | 7 | refused, nothing saved |
+
+### wapiti on the many-salons deployment
+
+The same deployment (image, PostgreSQL, Caddy with its TLS and headers),
+with the app started through a scan-only entry point mounted into the
+container, as in the scans above: request limits and the hidden anti-bot
+field off, no emails sent. Every module, `-S paranoid`, no time limit,
+over `https://` through Caddy:
+
+```
+wapiti -u https://beauty.salons.localhost/ --scope folder -S paranoid -C "csrftoken=..." \
+  -s "https://beauty.salons.localhost/waitlist/?s=13&e=any&d=2026-12-12" -s <booking, vouchers, packages, reviews, sign-in> \
+  -x "https://beauty.salons.localhost/admin/*" -x "https://beauty.salons.localhost/me/logout/*" \
+  -m backup,cookieflags,crlf,csp,csrf,exec,file,htaccess,http_headers,information_disclosure,\
+inconsistent_redirection,ldap,methods,permanentxss,redirect,shellshock,sql,stacktrace_disclosure,\
+timesql,upload,xss,xxe,https_redirect,unsecure_password
+```
+
+The back office was crawled signed in (depth 5, without the log-out, the
+own password change, list filters carried along and addresses with three or
+more parameters), then cut to one target per page and form as described
+under "Back office, signed in", and attacked with `--skip-crawl`.
+
+| Run | Signed in as | Pages and forms | Findings |
+|---|---|---|---|
+| A salon's public pages, among them the waiting list for a fully booked day, the booking, gift voucher, package and review pages and the sign-in by email | nobody | 64 pages and forms | none; OPTIONS answered with 405 (info) |
+| The platform's pages (the salon directory with its search) | nobody | 6 | none; OPTIONS 405 (info) |
+| The second salon's back office | its owner (not a superuser) | crawled 1,678, attacked 332 (254 pages, 78 forms) | so far one false positive: "Information Disclosure - Full Path" (level 1, two, see below); OPTIONS answered (info). The sql, timesql and permanentxss modules are still running |
+| The first salon's back office | a staff member | crawled 1,330, attacked 198 (171 pages, 27 forms) | none; OPTIONS answered (info) |
+| The waiting list form with accepted values | nobody | 1 form | running |
+
+The first run of the platform's pages found the bug with NUL characters
+described below (a server error for `?q=/etc/passwd%00`); every run in the
+table ran on the fixed image. A second run, before the check was moved after
+the CSRF check, reported "LDAP injection" (level 4) in the language form's
+CSRF token: the payload with a NUL character got 400 and the others 403, and
+the scanner took that difference for a sign of injection. There is no LDAP in
+this app; since the move every one of them gets the same 403.
+
+The owner's and the staff member's sessions were still signed in at the end of
+their runs. The XXE module's out-of-band check (one request per run) could not
+reach its outside server and was skipped, as in the scans above. The staff
+member's xss module was run a second time, recording what it skipped: one
+request (a search of the sold packages list) lost its connection. Sent again by
+hand it got 200 in 40 ms, with the payload escaped everywhere on the page.
+
+**"Information Disclosure - Full Path" (level 1, owner's back office): the
+scanner's own input**, as in the single-salon scan above: the file module
+posted `C:\Windows\System32\drivers\etc\services` (and the same with
+`::$DATA`) as the services of a new team member; Django answered with the
+form and `„C:\Windows\System32\drivers\etc\services“ ist kein gültiger
+Wert.` (the value, escaped, is not a valid choice). Nothing was saved.
+Reproduced by hand.
+
+**"HTTP Methods" (info).** OPTIONS is answered: 405 on the salon's pages,
+200 with `Allow: GET, HEAD, OPTIONS` on the back office's translation script
+(`/admin/jsi18n/`). Nothing to fix.
+
+No answer with a status of 500 or above in the app's log during these runs.
+Django logged tracebacks for refused requests only: a changed
+`_to_field` parameter in the back office (400) and pages a staff member may
+not open (403).
+
 ## Bugs found and fixed by these scans
 
 | Bug | Found by | Fixed in |
@@ -503,6 +627,11 @@ plain text only, so they cannot carry markup either.
 | Under load, writes failed with "database is locked" after SQLite's five-second wait | back-office scan | 18da63f |
 | A client sending its request slowly kept one of the app's workers busy for as long as it liked | back-office scan | 0f1e927 |
 | Language cookie without `HttpOnly`; static files without `X-Frame-Options` | public scan | 21cdd79 |
+| gunicorn 27 failed to open its control socket (`/app` is read-only for the app user) | starting the deployment | 66cbfb1 |
+| An owner opening their own team access got a server error (Django was given no field list for the read-only page) | isolation check | 66cbfb1 |
+| A staff member opening a sold package got a server error (the read-only form has no package field) | isolation check | 66cbfb1 |
+| A team member could sign in at another salon's address; they had no access there, but a session was opened | isolation check | 66cbfb1 |
+| With PostgreSQL, a NUL character in a booking, voucher or package link, the salon directory's search or a form field ended in a server error (PostgreSQL refuses such text). Such requests are now answered with 400, after the CSRF check | scan of the platform pages | 66cbfb1, 3640d0d |
 
 ## What these scans do not cover
 
@@ -510,10 +639,13 @@ plain text only, so they cannot carry markup either.
   not by these tools; see `tests/test_tenancy.py` and the other tests.
 - Stripe and the SMS gateway were not called; their code was tested against
   recorded answers.
-- The scans ran against a local copy with the request limits turned off (so the
-  scanner was not blocked); the limits themselves are tested in the test suite.
-- The waiting list's sign-up form is offered only for a fully booked day, which
-  the scan's data did not have; its fields are covered by the stored cross-site
-  scripting sweep and the tests.
-- Multi-salon mode ran in the tests and the deploy check, not in the dynamic
-  scans; the pages and forms are the same in both modes.
+- The scans ran with the request limits turned off (so the scanner was not
+  blocked); the limits themselves are tested in the test suite.
+- The operating system packages of the Docker image were not scanned: the test
+  machine could not reach Debian's mirrors, so the image was built without its
+  `apt-get upgrade` step (see "The Docker deployments, run live"). Rebuild the
+  image regularly so that step picks up the base image's security updates.
+- Certificates from Let's Encrypt were not requested: the live test used
+  `.localhost` names and Caddy's own certificate authority. Which names get a
+  certificate was checked (`/_internal/tls-check`); the issuing itself is
+  Caddy's.
