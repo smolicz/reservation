@@ -1,4 +1,4 @@
-{% load i18n static %}<!doctype html>
+{% load i18n static salon_tags %}<!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
@@ -21,7 +21,7 @@
         <a href="{% url 'salon:me' %}">{% translate "My bookings" %}</a>
       {% endif %}
       <form action="{% url 'set_language' %}" method="post" class="lang">{% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input type="hidden" name="next" value="{{ request.get_full_path|without_lang }}">
         {% get_available_languages as LANGUAGES %}
         {% for code, name in LANGUAGES %}{% if code != LANGUAGE_CODE %}<button type="submit" name="language" value="{{ code }}" class="link" lang="{{ code }}">{{ code|upper }}</button>{% endif %}{% endfor %}
       </form>

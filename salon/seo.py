@@ -1,7 +1,9 @@
 """Structured data (schema.org JSON-LD) for search engines, built only from the salon's own details."""
 import json
 
+from django.conf import settings
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.utils.safestring import mark_safe
 
 DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -72,6 +74,14 @@ def salon_data(tenant, opening, rating) -> list[dict]:
     same_as = [u for u in (tenant.website, tenant.instagram, tenant.facebook, tenant.tiktok) if u]
     if same_as:
         business["sameAs"] = same_as
-    crumbs = [{"@type": "ListItem", "position": 1, "name": tenant.name, "item": home}]
+    crumbs = []
+    if settings.TENANCY_MODE == "multi":
+        # The platform's directory, then the salons of the same place, then the salon.
+        directory = f"{settings.PLATFORM_SCHEME}://{settings.PLATFORM_DOMAIN}/"
+        crumbs.append({"name": settings.PLATFORM_NAME, "item": directory})
+        if tenant.city:
+            crumbs.append({"name": tenant.city, "item": directory + "?" + urlencode({"city": tenant.city})})
+    crumbs.append({"name": tenant.name, "item": home})
+    crumbs = [{"@type": "ListItem", "position": n, **crumb} for n, crumb in enumerate(crumbs, 1)]
     breadcrumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": crumbs}
     return [business, breadcrumbs]

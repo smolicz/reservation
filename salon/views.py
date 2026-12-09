@@ -1,12 +1,13 @@
 """Public pages of a salon: profile, booking, the customer's own bookings, reviews, gift vouchers."""
 from datetime import date, datetime, timedelta
 
+from django.conf import settings
 from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Prefetch, Q
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.http import urlencode
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -133,7 +134,10 @@ def home(request):
         "offers": list(packages.offered(tenant, online=True)),
     }
     context["structured_data"] = seo.to_script(seo.salon_data(tenant, context["opening"], context["rating"]))
-    context["canonical"] = tenant.absolute(reverse("salon:home"))
+    address = tenant.absolute(reverse("salon:home"))
+    context["canonical"] = f"{address}?lang={translation.get_language()}"
+    context["alternates"] = [(code, f"{address}?lang={code}") for code, _name in settings.LANGUAGES]
+    context["default_address"] = address
     return render(request, "salon/home.html", context)
 
 

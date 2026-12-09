@@ -61,6 +61,7 @@ if TRUST_PROXY:
 if _https:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    LANGUAGE_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = int(os.environ.get("HSTS_SECONDS", "31536000"))
     # Every host under the platform domain is ours in multi mode; in single mode the salon's
     # domain may have other sites below it, so it is the deployer's choice.
@@ -110,6 +111,7 @@ MIDDLEWARE = [
     "config.security.ContentSecurityPolicy",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
+    "config.language.QueryLanguage",
     "django.middleware.common.CommonMiddleware",
     "signups.ratelimit.AdminLoginLimit",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -163,6 +165,7 @@ AUTH_PASSWORD_VALIDATORS = [
 LANGUAGE_CODE = os.environ.get("LANGUAGE_CODE", "de")
 LANGUAGES = [("de", "Deutsch"), ("fr", "Français"), ("it", "Italiano"), ("en", "English")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
+LANGUAGE_COOKIE_SAMESITE = "Lax"
 TIME_ZONE = os.environ.get("TIME_ZONE", "Europe/Zurich")
 USE_I18N = True
 USE_TZ = True

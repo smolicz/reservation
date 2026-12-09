@@ -76,7 +76,9 @@ The interface is in German, French, Italian and English; each salon chooses the 
   changes or cancellations made by the salon.
 - Favourite salons (kept in the browser) and, on the platform's address, a
   search for salons by name, service and place.
-- Language switch (German, French, Italian, English).
+- Language switch (German, French, Italian, English); a link can choose the
+  language with `?lang=de` (or `fr`, `it`, `en`), and search engines are told
+  about each language version.
 - Imprint, privacy policy and terms pages (the salon's own text, or a default
   built from its details), linked in the footer; search engines get the
   salon's details, opening hours and rating as schema.org data.

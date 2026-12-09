@@ -37,3 +37,11 @@ def duration(minutes) -> str:
     if hours:
         return _("%(h)d h") % {"h": hours}
     return _("%(m)d min") % {"m": rest}
+
+
+@register.filter
+def without_lang(path: str) -> str:
+    """The address without ?lang=…, so the language switch is not undone by the address it returns to."""
+    base, _sep, query = path.partition("?")
+    kept = [part for part in query.split("&") if part and not part.startswith("lang=")]
+    return base + ("?" + "&".join(kept) if kept else "")

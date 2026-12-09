@@ -162,3 +162,31 @@ def test_a_payment_finished_after_the_visit_is_flagged_for_refund():
     mail.outbox.clear()
     assert rules.payment_received(Payment.objects.get(), 8000, "CHF")
     assert mail.outbox  # the salon is told to check and refund
+
+
+def test_the_language_can_be_chosen_in_the_address(client):
+    make_salon()
+    page = client.get("/?lang=fr")
+    assert page.cookies["django_language"].value == "fr"
+    html = page.content.decode()
+    assert '<html lang="fr">' in html
+    assert re.search(r'<link rel="canonical" href="[^"]+/\?lang=fr">', html)
+    assert 'hreflang="it"' in html and 'hreflang="x-default"' in html
+    # The language switch does not return to an address that would undo it.
+    assert 'name="next" value="/"' in html
+    assert '<html lang="fr">' in client.get("/reviews/").content.decode()  # remembered
+    assert client.get("/?lang=xx").status_code == 200  # unknown codes are ignored
+    with_query = client.get("/reviews/?sort=newest&lang=it").content.decode()
+    assert 'name="next" value="/reviews/?sort=newest"' in with_query
+
+
+def test_breadcrumbs_lead_from_the_platform_in_multi_mode(settings):
+    from salon import seo, views
+
+    settings.TENANCY_MODE = "multi"
+    settings.PLATFORM_DOMAIN = "salons.example"
+    tenant, *_ = make_salon(city="Zürich")
+    _business, crumbs = seo.salon_data(tenant, views.opening_table(tenant), views.rating_summary(tenant))
+    names = [c["name"] for c in crumbs["itemListElement"]]
+    assert names == [settings.PLATFORM_NAME, "Zürich", tenant.name]
+    assert crumbs["itemListElement"][1]["item"] == "https://salons.example/?city=Z%C3%BCrich"
