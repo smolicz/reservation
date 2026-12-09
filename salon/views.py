@@ -1,5 +1,7 @@
 """Public pages of a salon: profile, booking, the customer's own bookings, reviews, gift vouchers."""
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.paginator import Paginator
@@ -16,7 +18,9 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from modules.loader import get_payments
 from modules.notifications import NotificationError
 from modules.payments import PaymentProviderError
-from salon import availability, booking as rules, customer_auth, ics, loyalty, messages, packages, seo, vouchers, waitlist
+from salon import (
+    availability, booking as rules, customer_auth, ics, loyalty, messages, packages, pricing, seo, vouchers, waitlist,
+)
 from salon.forms import (
     DetailsForm, LoginForm, PackageBuyForm, ReviewForm, VoucherCheckForm, VoucherForm, WaitlistForm,
 )
@@ -108,11 +112,13 @@ def home(request):
     tenant = request.tenant
     services = Service.objects.filter(tenant=tenant, is_active=True)
     categories = ServiceCategory.objects.filter(tenant=tenant).prefetch_related(
-        Prefetch("services", queryset=services.order_by("position", "name").prefetch_related("options"))
+        Prefetch("services", queryset=services.order_by("position", "name").prefetch_related("options", "price_rules"))
     )
     grouped = [(c, list(c.services.all())) for c in categories]
     grouped = [(c, s) for c, s in grouped if s]
-    uncategorised = list(services.filter(category__isnull=True).order_by("position", "name").prefetch_related("options"))
+    uncategorised = list(
+        services.filter(category__isnull=True).order_by("position", "name").prefetch_related("options", "price_rules")
+    )
     if uncategorised:
         grouped.append((None, uncategorised))
     today = timezone.localdate()
@@ -224,6 +230,27 @@ def _query(services, employee=None, day=None, start=None) -> str:
     return urlencode(params)
 
 
+@dataclass(frozen=True)
+class PricedSlot:
+    start: datetime
+    employee: object
+    price: Decimal | None  # set when it differs from the usual price
+
+
+def _with_prices(tenant, services, slots, usual) -> list[PricedSlot]:
+    """Slots with their price where it differs from the usual one (another team member, quiet hours)."""
+    if not slots:
+        return []
+    members = {s.employee.pk: s.employee for s in slots}
+    settings_by_member = pricing.member_settings(services, list(members.values()))
+    own = {pk: pricing.for_member(services, m, settings_by_member[pk]) for pk, m in members.items()}
+    result = []
+    for slot in slots:
+        price = pricing.total(pricing.at_time(own[slot.employee.pk], slot.start, tenant.zone))
+        result.append(PricedSlot(slot.start, slot.employee, price if price != usual else None))
+    return result
+
+
 @require_http_methods(["GET", "HEAD", "POST"])
 @tenant_required
 def book(request):
@@ -252,6 +279,12 @@ def book(request):
     if not team:
         context["step"] = "nobody"
         return render(request, "salon/book.html", context)
+    settings_by_member = pricing.member_settings(services, team)
+    for member in team:
+        own = pricing.for_member(services, member, settings_by_member[member.pk])
+        member.own_duration = availability.total_minutes(own)[0]
+        member.own_total = pricing.total(own)
+        member.own_terms = (member.own_duration, member.own_total) != (duration, context["total"])
 
     choice = source.get("e")
     employee = None
@@ -274,6 +307,7 @@ def book(request):
         if day is None or not (today <= day <= last_day):
             day = next((d for d, n in days if n), None)
         slots = availability.free_slots(tenant, services, day, employee) if day else []
+        slots = _with_prices(tenant, services, slots, context["total"])
         prev_from = week_start - timedelta(days=7)
         context.update({
             "step": "time",
@@ -291,8 +325,15 @@ def book(request):
         return render(request, "salon/book.html", context)
 
     # Details and booking.
-    slot_ok = any(s.start == start for s in availability.free_slots(
-        tenant, services, timezone.localtime(start, tenant.zone).date(), employee))
+    match = next((s for s in availability.free_slots(
+        tenant, services, timezone.localtime(start, tenant.zone).date(), employee) if s.start == start), None)
+    slot_ok = match is not None
+    if match is not None:
+        # What this time costs with whoever does it, and how long it takes.
+        priced = pricing.adjusted(services, match.employee, start, tenant.zone)
+        context.update({
+            "services": priced, "duration": availability.total_minutes(priced)[0], "total": pricing.total(priced),
+        })
     context.update({"step": "details", "start": start, "query": _query(services, employee, start=start)})
     if not slot_ok:
         context["error"] = ERRORS[rules.SLOT_TAKEN]

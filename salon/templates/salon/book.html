@@ -45,7 +45,7 @@
     <ul class="choices">
       <li><a class="choice-link" href="?{{ services_query }}&amp;e=any">{% translate "No preference" %} <span class="hint">{% translate "the first free time with anyone" %}</span></a></li>
       {% for m in team %}
-      <li><a class="choice-link" href="?{{ services_query }}&amp;e={{ m.pk }}">{% if m.photo %}<img src="{{ m.photo.url }}" alt="" class="avatar small">{% endif %}{{ m.name }}{% if m.title %} <span class="hint">{{ m.title }}</span>{% endif %}</a></li>
+      <li><a class="choice-link" href="?{{ services_query }}&amp;e={{ m.pk }}">{% if m.photo %}<img src="{{ m.photo.url }}" alt="" class="avatar small">{% endif %}{{ m.name }}{% if m.title %} <span class="hint">{{ m.title }}</span>{% endif %}{% if m.own_terms %} <span class="hint">{{ m.own_duration|duration }}{% if tenant.show_prices %} · {% price m.own_total tenant %}{% endif %}</span>{% endif %}</a></li>
       {% endfor %}
     </ul>
 
@@ -65,7 +65,7 @@
       <h3>{{ day|date:"l, d. F Y" }}</h3>
       <div class="slots">
       {% for slot in slots %}
-        <a class="slot" href="?{{ base_query }}&amp;t={{ slot.start|date:'Y-m-d' }}T{{ slot.start|time:'H:i' }}">{{ slot.start|time:"H:i" }}</a>
+        <a class="slot" href="?{{ base_query }}&amp;t={{ slot.start|date:'Y-m-d' }}T{{ slot.start|time:'H:i' }}">{{ slot.start|time:"H:i" }}{% if slot.price is not None and tenant.show_prices %} <span class="slot-price">{% price slot.price tenant %}</span>{% endif %}</a>
       {% empty %}
         <p class="muted">{% translate "No free times on this day." %}</p>
       {% endfor %}

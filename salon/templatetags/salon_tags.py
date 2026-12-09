@@ -53,3 +53,11 @@ def without_lang(path: str) -> str:
     base, _sep, query = path.partition("?")
     kept = [part for part in query.split("&") if part and not part.startswith("lang=")]
     return base + ("?" + "&".join(kept) if kept else "")
+
+
+@register.filter
+def weekdays(days) -> str:
+    """"01234" → "Mon, Tue, Wed, Thu, Fri"."""
+    from salon.models import weekdays_text
+
+    return weekdays_text(str(days or ""))

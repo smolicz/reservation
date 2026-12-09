@@ -4,7 +4,7 @@ import secrets
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -19,6 +19,15 @@ WEEKDAYS = [
     (4, _("Friday")), (5, _("Saturday")), (6, _("Sunday")),
 ]
 MONEY = {"max_digits": 9, "decimal_places": 2, "validators": [MinValueValidator(Decimal("0"))]}
+ALL_WEEKDAYS = "0123456"
+weekdays_validator = RegexValidator(r"^[0-6]{0,7}$", _("Choose weekdays."))
+
+
+def weekdays_text(days: str) -> str:
+    """"01234" → "Mon, Tue, Wed, Thu, Fri" in the active language."""
+    from django.utils.dates import WEEKDAYS_ABBR
+
+    return ", ".join(str(WEEKDAYS_ABBR[int(d)]) for d in sorted(set(days)) if d.isdigit() and int(d) < 7)
 
 
 def new_token() -> str:
@@ -100,6 +109,13 @@ class Service(TenantOwned):
         _("price is a starting price"), default=False, help_text=_("Shown as “from CHF …”."),
     )
     online_bookable = models.BooleanField(_("bookable online"), default=True)
+    weekdays = models.CharField(
+        _("bookable online on"), max_length=7, default=ALL_WEEKDAYS, validators=[weekdays_validator],
+    )
+    require_prepayment = models.BooleanField(
+        _("paid online when booked"), default=False,
+        help_text=_("Bookings with this service are paid online in advance. Needs an online payment provider."),
+    )
     is_active = models.BooleanField(_("offered"), default=True)
     position = models.PositiveSmallIntegerField(_("order"), default=0)
     resources = models.ManyToManyField(
@@ -109,6 +125,10 @@ class Service(TenantOwned):
 
     #: The chosen variant, on a copy made by with_option(); never saved.
     option = None
+    #: Set on a copy whose length or price was adjusted for a team member or a time (salon.pricing); never saved.
+    adjusted = False
+    #: Set on a copy describing an existing booking: its length stays as booked.
+    as_booked = False
 
     class Meta:
         verbose_name = _("service")
@@ -150,8 +170,11 @@ class Service(TenantOwned):
         """How this choice travels in links: the service, or service.variant."""
         return f"{self.pk}.{self.option.pk}" if self.option is not None else str(self.pk)
 
+    def offered_on(self, day) -> bool:
+        return str(day.weekday()) in self.weekdays
+
     def save(self, *args, **kwargs):
-        if self.option is not None:
+        if self.option is not None or self.adjusted or self.as_booked:
             raise ValueError("A service with a chosen variant is a copy for booking and cannot be saved.")
         super().save(*args, **kwargs)
 
@@ -177,6 +200,38 @@ class ServiceOption(models.Model):
         return f"{self.service.name} – {self.name}"
 
 
+class PriceRule(models.Model):
+    """A different price at certain times, for example less in quiet hours ("dynamic pricing")."""
+
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="price_rules", verbose_name=_("service"))
+    weekdays = models.CharField(_("on"), max_length=7, default="01234", validators=[weekdays_validator])
+    starts = models.TimeField(_("from"))
+    ends = models.TimeField(_("until"))
+    percent = models.SmallIntegerField(
+        _("price change (%)"), validators=[MinValueValidator(-90), MaxValueValidator(200)],
+        help_text=_("For example −20 for 20% less, 10 for 10% more."),
+    )
+    tenant_path = "service__tenant"
+
+    class Meta:
+        verbose_name = _("price at certain times")
+        verbose_name_plural = _("prices at certain times")
+        ordering = ["pk"]
+
+    def __str__(self) -> str:
+        return f"{weekdays_text(self.weekdays)} {self.starts:%H:%M}–{self.ends:%H:%M}: {self.percent:+d} %"
+
+    def clean(self):
+        if self.starts is not None and self.ends is not None and self.starts >= self.ends:
+            raise ValidationError(_("The end must be after the start."))
+        if self.percent == 0:
+            raise ValidationError({"percent": _("Enter a change other than 0.")})
+
+    def applies(self, weekday: int, at) -> bool:
+        """For a booking starting on this weekday at this local time."""
+        return str(weekday) in self.weekdays and self.starts <= at < self.ends
+
+
 class Employee(TenantOwned):
     name = models.CharField(_("name"), max_length=120)
     title = models.CharField(_("job title"), max_length=120, blank=True)
@@ -196,6 +251,45 @@ class Employee(TenantOwned):
 
     def __str__(self) -> str:
         return self.name
+
+
+class MemberService(models.Model):
+    """A team member takes a different time or price for a service ("dynamic duration")."""
+
+    employee = models.ForeignKey(
+        "Employee", on_delete=models.CASCADE, related_name="service_settings", verbose_name=_("team member"),
+    )
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="member_settings", verbose_name=_("service"))
+    option = models.ForeignKey(
+        ServiceOption, on_delete=models.CASCADE, null=True, blank=True, related_name="+", verbose_name=_("variant"),
+        help_text=_("Leave empty for the service and all its variants."),
+    )
+    duration_minutes = models.PositiveSmallIntegerField(
+        _("duration (minutes)"), null=True, blank=True, validators=[MinValueValidator(5), MaxValueValidator(720)],
+    )
+    price = models.DecimalField(_("price"), null=True, blank=True, **MONEY)
+    tenant_path = "service__tenant"
+
+    class Meta:
+        verbose_name = _("time or price for a team member")
+        verbose_name_plural = _("times or prices for team members")
+        constraints = [
+            models.UniqueConstraint(fields=["employee", "service", "option"], name="one_setting_per_member_service_option"),
+            models.UniqueConstraint(
+                fields=["employee", "service"], condition=Q(option__isnull=True), name="one_setting_per_member_service",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.employee} – {self.service}"
+
+    def clean(self):
+        if self.service_id and self.employee_id and self.employee.tenant_id != self.service.tenant_id:
+            raise ValidationError({"employee": _("Choose an entry of this salon.")})
+        if self.option_id and self.option.service_id != self.service_id:
+            raise ValidationError({"option": _("Choose a variant of this service.")})
+        if self.duration_minutes is None and self.price is None:
+            raise ValidationError(_("Enter a duration, a price or both."))
 
 
 class WorkingHours(models.Model):

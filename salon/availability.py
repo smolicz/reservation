@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timedelta
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from salon import pricing
 from salon.models import Absence, Booking, Closure, Employee, OpeningHours, Resource, Service, WorkingHours
 
 Interval = tuple[datetime, datetime]
@@ -197,8 +198,8 @@ def free_slots(tenant, services, day: date, employee=None, now=None, exclude_boo
     earliest, last_day = bookable_range(tenant, now)
     if day > last_day or day < timezone.localtime(now, tenant.zone).date():
         return []
-    _duration, busy_minutes = total_minutes(services)
-    length = timedelta(minutes=busy_minutes)
+    if online and not all(s.offered_on(day) for s in services):
+        return []  # a service is bookable online only on some weekdays
     step = timedelta(minutes=tenant.slot_minutes)
     team = candidates(tenant, services, online=online)
     if employee is not None:
@@ -206,10 +207,15 @@ def free_slots(tenant, services, day: date, employee=None, now=None, exclude_boo
     opening = opening_windows(tenant, day)
     if not opening:
         return []
+    team = list(team)
+    settings = pricing.member_settings(services, team)
     resources = needed_resources(services)
     busy = resource_bookings(resources, opening[0][0], opening[-1][1], now, exclude_booking) if resources else {}
     found: dict[datetime, Employee] = {}
     for member in team:
+        # Each team member's own length for these services (salon.pricing).
+        _duration, busy_minutes = total_minutes(pricing.for_member(services, member, settings[member.pk]))
+        length = timedelta(minutes=busy_minutes)
         for w_start, w_end in employee_windows(tenant, member, day, opening, now, exclude_booking):
             # Align to the salon's time grid, counted from midnight.
             midnight = _at(day, time(0, 0), tenant.zone)
@@ -263,5 +269,6 @@ def booked_choices(booking) -> list:
             continue
         choice = item.service.with_option(item.option)
         choice.duration_minutes = item.duration_minutes
+        choice.as_booked = True
         choices.append(choice)
     return choices

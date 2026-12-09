@@ -31,6 +31,8 @@ def can_wait_for(tenant, day, now=None) -> bool:
 
 def fits_the_day(tenant, services, day) -> bool:
     """The services fit into one opening window of the day at all (otherwise no time can ever free up)."""
+    if not all(s.offered_on(day) for s in services):
+        return False
     _duration, busy = availability.total_minutes(services)
     return any((end - start).total_seconds() >= busy * 60 for start, end in availability.opening_windows(tenant, day))
 

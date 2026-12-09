@@ -14,8 +14,8 @@ from django.utils.translation import gettext_lazy as _
 from salon import availability, loyalty, packages, reports, vouchers
 from salon import booking as rules
 from salon.models import (
-    Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, LoyaltyEntry, OpeningHours, Package,
-    PackagePass,
+    WEEKDAYS, Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, LoyaltyEntry, MemberService,
+    OpeningHours, Package, PackagePass, PriceRule,
     PackageUse, Payment, PromoCode, Resource, Review, Service, ServiceCategory, ServiceOption, Voucher, VoucherUse,
     WaitlistEntry, WorkingHours,
 )
@@ -38,6 +38,51 @@ ERRORS = {
 }
 
 
+class WeekdaysField(forms.MultipleChoiceField):
+    """Weekdays stored as digits ("01234" = Monday to Friday), chosen with checkboxes."""
+
+    widget = forms.CheckboxSelectMultiple
+
+    def __init__(self, **kwargs):
+        for key in ("max_length", "empty_value"):
+            kwargs.pop(key, None)
+        super().__init__(choices=[(str(n), label) for n, label in WEEKDAYS], **kwargs)
+
+    def prepare_value(self, value):
+        return list(value) if isinstance(value, str) else value
+
+    def clean(self, value):
+        return "".join(sorted(set(super().clean(value))))
+
+
+class WeekdaysMixin:
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "weekdays":
+            return WeekdaysField(label=db_field.verbose_name, help_text=db_field.help_text, initial=db_field.default)
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+
+class PriceRuleInline(WeekdaysMixin, TenantScopedInline, admin.TabularInline):
+    model = PriceRule
+    extra = 0
+    fields = ["weekdays", "starts", "ends", "percent"]
+    verbose_name_plural = _("prices at certain times (optional: for example less in quiet hours)")
+
+
+class MemberServiceInline(TenantScopedInline, admin.TabularInline):
+    model = MemberService
+    extra = 0
+    fields = ["employee", "option", "duration_minutes", "price"]
+    verbose_name_plural = _("times or prices for team members (optional: for example a junior takes longer)")
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "option":
+            # Only this service's own variants.
+            service_id = (request.resolver_match.kwargs or {}).get("object_id")
+            kwargs["queryset"] = ServiceOption.objects.filter(service_id=service_id) if service_id else ServiceOption.objects.none()
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+
 @admin.register(ServiceCategory)
 class ServiceCategoryAdmin(TenantScopedAdmin):
     list_display = ["name", "position"]
@@ -52,13 +97,13 @@ class ServiceOptionInline(TenantScopedInline, admin.TabularInline):
 
 
 @admin.register(Service)
-class ServiceAdmin(TenantScopedAdmin):
+class ServiceAdmin(WeekdaysMixin, TenantScopedAdmin):
     list_display = ["name", "category", "duration_minutes", "price", "price_is_from", "online_bookable", "is_active", "position"]
     list_editable = ["price", "online_bookable", "is_active", "position"]
     list_filter = ["category", "is_active", "online_bookable"]
     search_fields = ["name"]
     filter_horizontal = ["resources"]
-    inlines = [ServiceOptionInline]
+    inlines = [ServiceOptionInline, PriceRuleInline, MemberServiceInline]
 
 
 @admin.register(Resource)

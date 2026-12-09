@@ -152,6 +152,8 @@ def test_new_rows_belong_to_the_current_salon(two):
     c.post("/admin/salon/service/add/", {
         "name": "Beard trim", "duration_minutes": 20, "buffer_minutes": 0, "price": "25", "online_bookable": "on",
         "is_active": "on", "position": 0, "options-TOTAL_FORMS": 0, "options-INITIAL_FORMS": 0,
+        "weekdays": list("0123456"), "price_rules-TOTAL_FORMS": 0, "price_rules-INITIAL_FORMS": 0,
+        "member_settings-TOTAL_FORMS": 0, "member_settings-INITIAL_FORMS": 0,
     })
     assert Service.objects.get(name="Beard trim").tenant == a
 

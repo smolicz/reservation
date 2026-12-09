@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from modules.loader import get_payments
 from modules.payments import PaymentProviderError
-from salon import availability, loyalty, messages, packages, vouchers, waitlist
+from salon import availability, loyalty, messages, packages, pricing, vouchers, waitlist
 from salon.models import Booking, BookingItem, CardGuarantee, Customer, Payment, PromoCode, Voucher, VoucherUse
 from tenants.models import Tenant
 
@@ -181,8 +181,10 @@ def find_voucher(tenant, code: str, day, lock=False) -> Voucher | None:
     return voucher
 
 
-def needs_online_payment(tenant) -> bool:
-    return tenant.require_prepayment and get_payments().online
+def needs_online_payment(tenant, services=()) -> bool:
+    """Paid online in advance: everything at this salon, or these services."""
+    required = tenant.require_prepayment or any(s.require_prepayment for s in services)
+    return required and get_payments().online
 
 
 def needs_card_guarantee(tenant) -> bool:
@@ -224,6 +226,9 @@ def create_booking(
         if by_staff:
             if employee is None:
                 raise BookingError(NOT_ALLOWED)
+            services = pricing.adjusted(services, employee, start, tenant.zone)
+            duration, busy = availability.total_minutes(services)
+            ends_at, blocked_until = start + timedelta(minutes=duration), start + timedelta(minutes=busy)
             if availability.conflicts(employee, start, blocked_until, now, services=services):
                 raise BookingError(SLOT_TAKEN)
         else:
@@ -232,6 +237,12 @@ def create_booking(
             if match is None:
                 raise BookingError(SLOT_TAKEN)
             employee = match.employee
+            # This team member's length and price, and the price at this time (free_slots used the same length).
+            services = pricing.adjusted(services, employee, start, tenant.zone)
+            duration, busy = availability.total_minutes(services)
+            if busy > MAX_ONLINE_MINUTES:
+                raise BookingError(LIMIT)
+            ends_at, blocked_until = start + timedelta(minutes=duration), start + timedelta(minutes=busy)
         promo = find_promo(tenant, promo_code, day)
         voucher = find_voucher(tenant, voucher_code, day, lock=True)
         try:
@@ -262,9 +273,9 @@ def create_booking(
         voucher_amount = min(voucher.balance, rest - discount - loyalty_amount) if voucher else Decimal("0")
         confirmed = by_staff or verified
         due = rest - discount - loyalty_amount - voucher_amount
-        online = (not by_staff) and needs_online_payment(tenant) and due > 0
+        online = (not by_staff) and needs_online_payment(tenant, services) and due > 0
         # The card step works like a payment step, except that nothing is charged.
-        card = (not by_staff) and needs_card_guarantee(tenant) and due > 0
+        card = (not by_staff) and not online and needs_card_guarantee(tenant) and due > 0
         online = online or card
 
         booking = Booking.objects.create(

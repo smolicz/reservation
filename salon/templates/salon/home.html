@@ -79,6 +79,8 @@
             {% if options %}{% with r=s.duration_range %}<span class="muted">{% if r.0 == r.1 %}{{ r.0|duration }}{% else %}{{ r.0|duration }} – {{ r.1|duration }}{% endif %}</span>{% endwith %}
             {% else %}<span class="muted">{{ s.duration_minutes|duration }}</span>{% endif %}
             {% if s.description %}<p class="hint">{{ s.description|linebreaksbr }}</p>{% endif %}
+            {% if tenant.show_prices %}{% for rule in s.price_rules.all %}<p class="hint price-rule">{{ rule }}</p>{% endfor %}{% endif %}
+            {% if s.weekdays != "0123456" %}<p class="hint">{% blocktranslate with days=s.weekdays|weekdays %}Bookable online on {{ days }}{% endblocktranslate %}</p>{% endif %}
           </div>
           <div class="service-side">
             {% if tenant.show_prices %}<span class="price">{% if options %}{% price s.lowest_price tenant True %}{% else %}{% price s.price tenant s.price_is_from %}{% endif %}</span>{% endif %}

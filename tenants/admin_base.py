@@ -25,7 +25,9 @@ class ReservationAdminSite(admin.AdminSite):
 def _scope_field(db_field, request, kwargs):
     related = db_field.related_model
     if related is not None and hasattr(related, "tenant_path"):
-        base = kwargs.get("queryset") or related._default_manager.all()
+        base = kwargs.get("queryset")
+        if base is None:  # an empty queryset given on purpose must stay empty
+            base = related._default_manager.all()
         kwargs["queryset"] = access.scoped(base, getattr(request, "tenant", None))
 
 
