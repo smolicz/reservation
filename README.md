@@ -23,57 +23,89 @@ The interface is in German, French, Italian and English; each salon chooses the 
 **For customers, on the salon's page**
 
 - Profile: name, kind of business, cover picture and logo, description,
-  address with a link to the map, phone, email, website, Instagram, Facebook,
-  TikTok, languages spoken, payment methods, amenities, "open now".
+  address with a link to the map, phone, WhatsApp, email, website, Instagram,
+  Facebook, TikTok, languages spoken, payment methods, amenities, "open now",
+  an "Important information" box (parking, what to bring …) and a "New" badge
+  for the first three months.
 - Opening hours for each day, holidays and closed days.
-- Services in categories, with duration, price or starting price ("from CHF …")
-  and description. Several services can be booked together.
+- Services in categories (with tabs to show one category), with duration,
+  price or starting price ("from CHF …") and description. A service can have
+  variants, each with its own duration and price (for example "Cleansing,
+  60 min" and "with face massage, 90 min"); the page shows the lowest price.
+  Several services can be booked together. Services can need a room or a
+  piece of equipment (for example one laser): a booking uses it for its whole
+  time, so two team members never book the same laser at once. Services the
+  salon only books by phone are listed with "by phone".
 - The team, with photos, job titles and their own star rating.
 - Pictures (gallery).
-- Reviews: stars and comment, only from customers who actually visited
-  ("verified visit"), with the salon's replies; average rating and count. A
+- Reviews: overall stars, optional stars for the team and the ambience,
+  "would come again" and a comment, only from customers who actually visited
+  ("verified visit"), with the salon's replies; average rating and count,
+  stars per level, sorting (most relevant, newest, best, lowest), filtering by
+  stars, reviews the salon pinned shown first. A
   visit counts a day after the appointment, so the team can mark no-shows
   first; new reviews are shown once the salon has read them (can be switched
   off).
 - Booking: services → team member or no preference → day (week view) → free
   times → details (name, email, mobile phone, message, promo code, gift voucher
-  code, news by email, acceptance of the cancellation policy).
+  code, package code, news by email, acceptance of the cancellation policy).
+- Waiting list: on a day without free times, customers leave their email
+  address; once they confirm it, they are told once when a time frees up on
+  that day (a cancellation, a moved booking, an expired hold, a team member
+  back from absence). Whoever books first gets the time.
 - Confirmation by email link (opening it shows a button, and the tick box for
   news if it was chosen; mail filters that open links confirm nothing); until
   then the time is held for a configurable number of minutes. Signed-in customers book without that step. Where payment in
   advance is required, the payment follows the confirmation.
 - Their own booking page: details, add to calendar (.ics), choose another time
   (up to three times), cancel (online until the salon's free-cancellation
-  deadline), pay online, rate the visit.
-- "My bookings": sign in with a one-time email link; upcoming and past bookings.
+  deadline), pay online (also when payment in advance is not required, if the
+  salon offers it), rate the visit.
+- "My bookings": sign in with a one-time email link; upcoming and past
+  bookings, with a link to rate past visits.
 - Gift vouchers: buy online (any amount from CHF 10 to 1000, personal message,
   name of the recipient), code by email, redeem online or at the salon, check
   the remaining value.
+- Special offers: packages of several sessions of a service ("Abo", for
+  example 6 laser sessions for the price of 5), with the saving shown; bought
+  online or at the salon, valid for a set number of months, each visit booked
+  with the package code uses one session (given back if the booking is
+  cancelled).
 - Emails: confirmation, change, cancellation, reminder before the appointment,
   request for a review after the visit. Optional SMS for reminders and for
   changes or cancellations made by the salon.
 - Favourite salons (kept in the browser) and, on the platform's address, a
   search for salons by name, service and place.
 - Language switch (German, French, Italian, English).
+- Imprint, privacy policy and terms pages (the salon's own text, or a default
+  built from its details), linked in the footer; search engines get the
+  salon's details, opening hours and rating as schema.org data.
 
 **For the salon, in the back office (`/admin/`)**
 
 - Day calendar with one column per team member; click a free time to book.
 - Bookings entered by the team (phone, walk-in), moving, cancelling (the
   customer is told), marking visited or did not turn up, internal notes.
-- Services and categories, team members with the services they offer, their
-  working hours and absences, opening hours, holidays.
+- Services and categories, variants, rooms and equipment, team members with
+  the services they offer, their working hours and absences, opening hours,
+  holidays.
 - Customers with their booking history and notes; CSV download; deletion of
   personal data while keeping anonymous figures.
-- Reviews: read new ones (also by email), show, reply, hide.
+- Reviews: read new ones (also by email), show, reply, hide, pin.
+- Packages: offers (service, variant, sessions, price, validity, sold
+  online), sold packages with remaining sessions and every use, sell or
+  mark paid at the counter, use sessions at the counter.
+- Waiting list: who is waiting for which day (managers can remove entries).
 - Gift vouchers: sell at the counter, mark online orders paid, redeem at the
   counter; promo codes (percentage or amount, validity, maximum uses).
 - Reports: bookings, visits, no-shows, cancellations and revenue per month,
   per team member, most booked services, new customers.
 - Salon profile and booking rules: time grid, minimum notice, how far ahead,
   free-cancellation deadline and policy text, how long unconfirmed bookings
-  are held, payment in advance, reminders, review requests, checking reviews
-  before they are shown, gift vouchers, colour, time zone, language of emails.
+  are held, payment in advance (required or offered), reminders, review
+  requests, checking reviews before they are shown, waiting list, gift
+  vouchers, important information, legal texts, colour, time zone, language of
+  emails.
 - Team access with three roles: owner (everything), manager (everything except
   team access), staff (calendar, bookings and customers).
 - Club events with sign-up, as before (see "Events" below).
@@ -147,9 +179,12 @@ STRIPE_WEBHOOK_SECRET=whsec_…
 
 and add a webhook in Stripe for `checkout.session.completed` and
 `checkout.session.async_payment_succeeded` pointing at
-`https://<your domain>/payments/webhook/`. Gift vouchers are then paid online;
-bookings are paid in advance where the salon ticks **payment in advance
-required**. With many salons, each salon's Stripe account (`acct_…`) goes into
+`https://<your domain>/payments/webhook/`. Gift vouchers and packages are
+then paid online; bookings are paid in advance where the salon ticks
+**payment in advance required**, and customers may pay a confirmed booking
+online where it ticks **customers may pay online in advance** (otherwise they
+pay at the salon). If a paid booking is cancelled, or a payment arrives that
+cannot be used, the salon gets an email asking it to refund. With many salons, each salon's Stripe account (`acct_…`) goes into
 its **payment account** (superuser only) and receives its payments directly;
 add the same webhook once more with **Events on connected accounts** and put
 both signing secrets into `STRIPE_WEBHOOK_SECRET`, separated by a comma. A
@@ -186,8 +221,9 @@ cancellations and no-shows are listed and can be downloaded as CSV.
 ## Background jobs
 
 The `jobs` container runs every 10 minutes: reminders, review requests after
-visits, removal of unconfirmed bookings whose time has passed, and deletion of
-event sign-ups older than `SIGNUP_RETENTION_DAYS`. Nothing has to be scheduled
+visits, telling the waiting list about freed times, removal of unconfirmed
+bookings whose time has passed and of waiting list entries for past days, and
+deletion of event sign-ups older than `SIGNUP_RETENTION_DAYS`. Nothing has to be scheduled
 by hand.
 
 ## Update
@@ -263,9 +299,18 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
   begun, record payments and open the customer's own booking page. A booking
   is marked visited only once confirmed; confirming it in the back office
   checks its time and promo code again. A customer cannot move a booking paid
-  with a gift voucher past the voucher's last day.
+  with a gift voucher or a package past its last day.
+- A package pays only for the service and variant it is for, at most as many
+  visits as sessions are left; sessions are taken and given back under the
+  same lock as the booking, and every use is recorded.
+- Waiting list: the address is confirmed with a button on the emailed page
+  (link checkers confirm nothing); at most 5 days per address and 10 entries
+  per network a day, plus the usual request limits; the page answers the same
+  whether an address is already on the list or not; entries are deleted when
+  their day is over.
 - Deleting a customer's personal data also removes their review text, the
-  buyer details of gift vouchers they bought, their event sign-ups, and signs
+  buyer details of gift vouchers and packages they bought, their waiting list
+  entries, their event sign-ups, and signs
   out any browser signed in as them.
   Voucher uses are never deleted; a cancellation adds a counter-entry.
 - Upgrading from an earlier version keeps a customer's phone number for texts

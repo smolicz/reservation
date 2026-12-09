@@ -28,7 +28,8 @@ def to_script(data) -> str:
     """A <script type="application/ld+json"> block; < > & are escaped so the text cannot end the element."""
     text = json.dumps(data, ensure_ascii=False, default=str)
     text = text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
-    return mark_safe(f'<script type="application/ld+json">{text}</script>')  # nosec B308 B703 – escaped JSON
+    # The JSON is escaped above, so it is safe to put in the page as it is.
+    return mark_safe(f'<script type="application/ld+json">{text}</script>')  # nosec B308 B703
 
 
 def salon_data(tenant, opening, rating) -> list[dict]:
