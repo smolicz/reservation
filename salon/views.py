@@ -16,7 +16,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from modules.loader import get_payments
 from modules.notifications import NotificationError
 from modules.payments import PaymentProviderError
-from salon import availability, booking as rules, customer_auth, ics, messages, packages, seo, vouchers, waitlist
+from salon import availability, booking as rules, customer_auth, ics, loyalty, messages, packages, seo, vouchers, waitlist
 from salon.forms import (
     DetailsForm, LoginForm, PackageBuyForm, ReviewForm, VoucherCheckForm, VoucherForm, WaitlistForm,
 )
@@ -24,6 +24,7 @@ from salon.models import (
     WEEKDAYS, Booking, Closure, Employee, GalleryImage, OpeningHours, PackagePass, Review, Service, ServiceCategory,
     Voucher, WaitlistEntry,
 )
+from salon.templatetags import salon_tags
 from signups import ratelimit
 
 DAYS_SHOWN = 14
@@ -299,7 +300,10 @@ def book(request):
     initial = None
     if customer:
         initial = {"name": customer.name, "email": customer.email, "phone": customer.phone if customer.verified_at else ""}
-    form = DetailsForm(request.POST if request.method == "POST" else None, initial=initial)
+    points_reward = None
+    if customer is not None and loyalty.can_redeem(customer):
+        points_reward = salon_tags.price(tenant.loyalty_reward_amount, tenant)
+    form = DetailsForm(request.POST if request.method == "POST" else None, initial=initial, points_reward=points_reward)
     status = 200
     if request.method == "POST" and slot_ok:
         if _too_many(request, "book", limit=10):
@@ -319,7 +323,7 @@ def book(request):
                     customer=customer if verified else None, note=data["note"],
                     promo_code=data["promo_code"], voucher_code=data["voucher_code"],
                     package_code=data["package_code"], verified=verified,
-                    client=client, client_wide=client_wide,
+                    client=client, client_wide=client_wide, use_points=bool(data.get("use_points")),
                 )
             except rules.BookingError as exc:
                 field = {"bad_promo": "promo_code", "bad_voucher": "voucher_code", "bad_package": "package_code"}.get(exc.code)
@@ -641,7 +645,15 @@ def me(request):
     reviewed = set(Review.objects.filter(booking__in=[b.pk for b in past]).values_list("booking_id", flat=True))
     for b in past:
         b.may_review = b.status == Booking.Status.COMPLETED and b.pk not in reviewed
-    return render(request, "salon/me.html", {"customer": customer, "upcoming": upcoming[::-1], "past": past})
+    context = {"customer": customer, "upcoming": upcoming[::-1], "past": past}
+    if request.tenant.loyalty_enabled:
+        points = loyalty.balance(customer)
+        context.update({
+            "points": points,
+            "points_missing": max(request.tenant.loyalty_reward_points - points, 0),
+            "points_history": customer.loyalty_entries.all()[:20],
+        })
+    return render(request, "salon/me.html", context)
 
 
 # --- Gift vouchers ------------------------------------------------------------------------

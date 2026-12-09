@@ -8,6 +8,7 @@ bookings and customers. One deployment serves one tenant
 import re
 import zoneinfo
 from datetime import timedelta
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -153,6 +154,20 @@ class Tenant(models.Model):
     waitlist_enabled = models.BooleanField(
         _("waiting list"), default=True,
         help_text=_("Customers can ask to be told by email when a time frees up on a fully booked day."),
+    )
+    loyalty_enabled = models.BooleanField(
+        _("loyalty points"), default=False,
+        help_text=_("Customers collect points for every visit and get money off once they have enough."),
+    )
+    loyalty_points_per_chf = models.PositiveSmallIntegerField(
+        _("points per franc spent"), default=1, validators=[MinValueValidator(1), MaxValueValidator(100)],
+    )
+    loyalty_reward_points = models.PositiveIntegerField(
+        _("points for a reward"), default=100, validators=[MinValueValidator(10), MaxValueValidator(100000)],
+    )
+    loyalty_reward_amount = models.DecimalField(
+        _("reward (money off)"), max_digits=8, decimal_places=2, default=Decimal("10"),
+        validators=[MinValueValidator(Decimal("1")), MaxValueValidator(Decimal("1000"))],
     )
     vouchers_enabled = models.BooleanField(_("sell gift vouchers"), default=True)
     voucher_valid_days = models.PositiveSmallIntegerField(

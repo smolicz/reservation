@@ -101,6 +101,7 @@
         <div class="field">{{ form.voucher_code.label_tag }}{{ form.voucher_code }}{{ form.voucher_code.errors }}</div>
         <div class="field">{{ form.package_code.label_tag }}{{ form.package_code }}{{ form.package_code.errors }}</div>
       </details>
+      {% if form.use_points %}<div class="field check">{{ form.use_points }} {{ form.use_points.label_tag }}</div>{% endif %}
       <div class="field check">{{ form.marketing_ok }} {{ form.marketing_ok.label_tag }}</div>
       <div class="field check">{{ form.accept }} {{ form.accept.label_tag }}{{ form.accept.errors }}</div>
       <p class="rule">{% blocktranslate count hours=tenant.cancel_hours %}Free cancellation online up to {{ hours }} hour before the appointment.{% plural %}Free cancellation online up to {{ hours }} hours before the appointment.{% endblocktranslate %} {{ tenant.cancellation_policy|truncatechars:300 }}</p>

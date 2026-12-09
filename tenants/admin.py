@@ -28,6 +28,9 @@ PROFILE_FIELDSETS = [
         "offer_online_payment", "require_prepayment", "reminder_hours", "ask_for_reviews", "review_approval",
         "waitlist_enabled",
     ]}),
+    (_("Loyalty points"), {"fields": [
+        "loyalty_enabled", "loyalty_points_per_chf", "loyalty_reward_points", "loyalty_reward_amount",
+    ]}),
     (_("Gift vouchers"), {"fields": ["vouchers_enabled", "voucher_valid_days"]}),
     (_("Legal pages"), {"fields": ["imprint", "privacy_policy", "terms"]}),
 ]

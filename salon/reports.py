@@ -54,7 +54,7 @@ def _csv_response(filename: str):
 
 def bookings_csv(queryset):
     response, writer = _csv_response("bookings.csv")
-    writer.writerow(["start", "end", "customer", "email", "phone", "team member", "services", "status", "price", "discount", "voucher", "due"])
+    writer.writerow(["start", "end", "customer", "email", "phone", "team member", "services", "status", "price", "discount", "points", "voucher", "due"])
     for b in queryset.select_related("customer", "employee", "tenant").prefetch_related("items"):
         zone = b.tenant.zone
         writer.writerow([
@@ -62,7 +62,7 @@ def bookings_csv(queryset):
             timezone.localtime(b.ends_at, zone).strftime("%Y-%m-%d %H:%M"),
             _safe_cell(b.customer.name), _safe_cell(b.customer.email), _safe_cell(b.customer.phone),
             _safe_cell(b.employee.name), _safe_cell(b.service_names()), b.status,
-            b.total, b.discount, b.voucher_amount, b.amount_due,
+            b.total, b.discount, b.loyalty_amount, b.voucher_amount, b.amount_due,
         ])
     return response
 

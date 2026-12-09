@@ -199,6 +199,15 @@
 </section>
 {% endif %}
 
+{% if tenant.loyalty_enabled %}
+<section class="voucher-cta" id="loyalty">
+  <h2>{% translate "Loyalty points" %}</h2>
+  <p>{% blocktranslate count points=tenant.loyalty_points_per_chf with currency=tenant.currency %}Collect {{ points }} point for every {{ currency }} 1 you spend on a visit.{% plural %}Collect {{ points }} points for every {{ currency }} 1 you spend on a visit.{% endblocktranslate %}
+  {% blocktranslate with points=tenant.loyalty_reward_points amount=tenant.loyalty_reward_amount currency=tenant.currency %}With {{ points }} points you get {{ currency }} {{ amount }} off, online or at the salon.{% endblocktranslate %}</p>
+  <a class="button secondary" href="{% url 'salon:me' %}">{% translate "My points" %}</a>
+</section>
+{% endif %}
+
 {% if tenant.vouchers_enabled %}
 <section class="voucher-cta">
   <h2>{% translate "Gift vouchers" %}</h2>

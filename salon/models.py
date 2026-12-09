@@ -320,6 +320,35 @@ class Customer(TenantOwned):
         return parts[0] + (f" {parts[-1][0]}." if len(parts) > 1 else "")
 
 
+class LoyaltyEntry(TenantOwned):
+    """Points a customer earned or used. Entries are never changed or deleted; a correction is a new entry."""
+
+    class Kind(models.TextChoices):
+        EARNED = "earned", _("earned with a visit")
+        TAKEN_BACK = "taken_back", _("taken back (visit did not take place)")
+        REDEEMED = "redeemed", _("used for money off")
+        RETURNED = "returned", _("given back (booking cancelled)")
+        ADJUSTED = "adjusted", _("corrected by the team")
+
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="loyalty_entries", verbose_name=_("customer"))
+    booking = models.ForeignKey(
+        "Booking", on_delete=models.SET_NULL, null=True, blank=True, related_name="loyalty_entries",
+        verbose_name=_("booking"),
+    )
+    kind = models.CharField(_("kind"), max_length=12, choices=Kind.choices)
+    points = models.IntegerField(_("points"))
+    note = models.CharField(_("note"), max_length=200, blank=True)
+    created_at = models.DateTimeField(_("date"), auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("loyalty points")
+        verbose_name_plural = _("loyalty points")
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self) -> str:
+        return f"{self.points:+d}"
+
+
 class PromoCode(TenantOwned):
     code = models.CharField(_("code"), max_length=40)
     description = models.CharField(_("description"), max_length=200, blank=True)
@@ -405,6 +434,7 @@ class Booking(TenantOwned):
     discount = models.DecimalField(_("discount"), default=Decimal("0"), **MONEY)
     voucher_amount = models.DecimalField(_("paid with gift voucher"), default=Decimal("0"), **MONEY)
     package_amount = models.DecimalField(_("covered by a package"), default=Decimal("0"), **MONEY)
+    loyalty_amount = models.DecimalField(_("paid with points"), default=Decimal("0"), **MONEY)
     payment = models.CharField(_("payment"), max_length=10, choices=Payment.choices, default=Payment.AT_SALON)
     promo = models.ForeignKey(
         PromoCode, on_delete=models.SET_NULL, null=True, blank=True, related_name="bookings", verbose_name=_("promo code"),
@@ -439,7 +469,9 @@ class Booking(TenantOwned):
 
     @property
     def amount_due(self) -> Decimal:
-        return max(self.total - self.package_amount - self.discount - self.voucher_amount, Decimal("0"))
+        return max(
+            self.total - self.package_amount - self.discount - self.voucher_amount - self.loyalty_amount, Decimal("0"),
+        )
 
     @property
     def cancel_deadline(self):

@@ -69,4 +69,6 @@ class Command(BaseCommand):
         if not tenant.important_info:
             tenant.important_info = "Bitte erscheinen Sie 5 Minuten vor Ihrem Termin. Parkplatz vor dem Haus."
             tenant.save(update_fields=["important_info"])
+        tenant.loyalty_enabled = True
+        tenant.save(update_fields=["loyalty_enabled"])
         self.stdout.write(self.style.SUCCESS(f"Filled {tenant.name}."))

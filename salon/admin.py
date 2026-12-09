@@ -11,10 +11,11 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
-from salon import availability, packages, reports, vouchers
+from salon import availability, loyalty, packages, reports, vouchers
 from salon import booking as rules
 from salon.models import (
-    Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, OpeningHours, Package, PackagePass,
+    Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, LoyaltyEntry, OpeningHours, Package,
+    PackagePass,
     PackageUse, Payment, PromoCode, Resource, Review, Service, ServiceCategory, ServiceOption, Voucher, VoucherUse,
     WaitlistEntry, WorkingHours,
 )
@@ -143,14 +144,68 @@ class BookingInline(TenantScopedInline, admin.TabularInline):
         return format_html('<a href="{}">{}</a>', url, timezone.localtime(obj.starts_at).strftime("%d.%m.%Y %H:%M"))
 
 
+class LoyaltyEntryInline(TenantScopedInline, admin.TabularInline):
+    model = LoyaltyEntry
+    fields = ["created_at", "points", "kind", "booking", "note"]
+    readonly_fields = fields
+    extra = 0
+    can_delete = False
+    roles = access.EVERYONE
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_view_permission(self, request, obj=None):
+        return self._role(request) in self.roles and request.tenant.loyalty_enabled
+
+
+class CustomerForm(forms.ModelForm):
+    give_reward = forms.BooleanField(
+        label=_("give the loyalty reward at the salon now"), required=False,
+        help_text=_("Takes the points for one reward; give the money off at the counter."),
+    )
+    points_correction = forms.IntegerField(
+        label=_("correct the points"), required=False, min_value=-100000, max_value=100000,
+        help_text=_("Points to add (or take away with a minus sign)."),
+    )
+    correction_note = forms.CharField(label=_("reason for the correction"), required=False, max_length=200)
+
+    class Meta:
+        model = Customer
+        fields = ["name", "email", "phone", "notes", "marketing_ok"]
+
+    def clean(self):
+        data = super().clean()
+        if data.get("points_correction") and not (data.get("correction_note") or "").strip():
+            self.add_error("correction_note", _("Please give a reason."))
+        return data
+
+
 @admin.register(Customer)
 class CustomerAdmin(TenantScopedAdmin):
     roles = access.EVERYONE
     list_display = ["name", "email", "phone", "visits", "created_at"]
     search_fields = ["name", "email", "phone"]
-    fields = ["name", "email", "phone", "notes", "marketing_ok"]
-    inlines = [BookingInline]
+    form = CustomerForm
+    readonly_fields = ["loyalty_points"]
+    inlines = [BookingInline, LoyaltyEntryInline]
     actions = ["export_csv", "anonymise"]
+
+    def get_fields(self, request, obj=None):
+        fields = ["name", "email", "phone", "notes", "marketing_ok"]
+        if obj is None or not request.tenant.loyalty_enabled:
+            return fields
+        fields += ["loyalty_points", "give_reward"]
+        if self._role(request) in access.MANAGERS:
+            fields += ["points_correction", "correction_note"]  # what a visit earns is for managers to change
+        return fields
+
+    @admin.display(description=_("loyalty points"))
+    def loyalty_points(self, obj):
+        return loyalty.balance(obj)
 
     @admin.display(description=_("visits"))
     def visits(self, obj):
@@ -170,6 +225,14 @@ class CustomerAdmin(TenantScopedAdmin):
         if not change or {"phone", "email", "name"} & set(form.changed_data):
             obj.verified_at = obj.verified_at or timezone.now()
         super().save_model(request, obj, form, change)
+        if not change or not request.tenant.loyalty_enabled:
+            return
+        data = form.cleaned_data
+        correction = data.get("points_correction")
+        if correction and self._role(request) in access.MANAGERS:
+            loyalty.adjust(obj, correction, data.get("correction_note", "").strip())
+        if data.get("give_reward") and not loyalty.redeem_at_counter(obj):
+            messages.error(request, gettext("Not enough loyalty points for a reward."))
 
     @admin.action(description=_("Delete personal data (keeps anonymous booking history)"), permissions=["change"])
     def anonymise(self, request, queryset):
@@ -196,6 +259,7 @@ class CustomerAdmin(TenantScopedAdmin):
                 )
                 Signup.objects.filter(session__tenant=request.tenant, email__iexact=email).update(name="–", email="")
                 WaitlistEntry.objects.filter(tenant=request.tenant, email__iexact=email).delete()
+            LoyaltyEntry.objects.filter(customer_id__in=ids, tenant=request.tenant).delete()
         messages.success(request, gettext("%(count)d customers anonymised.") % {"count": count})
 
 
@@ -325,6 +389,8 @@ class BookingAdmin(TenantScopedAdmin):
             parts.append(f"− {obj.discount:.2f} ({obj.promo})")
         if obj.package_amount:
             parts.append(f"− {obj.package_amount:.2f} " + gettext("package"))
+        if obj.loyalty_amount:
+            parts.append(f"− {obj.loyalty_amount:.2f} " + gettext("loyalty points"))
         if obj.voucher_amount:
             parts.append(f"− {obj.voucher_amount:.2f} " + gettext("gift voucher"))
         parts.append(f"= {obj.amount_due:.2f} {obj.tenant.currency}")
@@ -401,7 +467,7 @@ class BookingAdmin(TenantScopedAdmin):
             elif status == Booking.Status.CONFIRMED and booking.status == Booking.Status.PENDING:
                 rules.confirm_by_salon(booking)
             elif status in (Booking.Status.COMPLETED, Booking.Status.NO_SHOW) and booking.status in self.VISIT_STATES:
-                Booking.objects.filter(pk=booking.pk).update(status=status)
+                rules.set_visit_status(booking, status)
             else:
                 raise rules.BookingError(rules.NOT_ALLOWED)
         except rules.BookingError as exc:
@@ -411,11 +477,13 @@ class BookingAdmin(TenantScopedAdmin):
 
     @admin.action(description=_("Mark as visited"))
     def mark_completed(self, request, queryset):
-        queryset.filter(status__in=self.VISIT_STATES).update(status=Booking.Status.COMPLETED)
+        for booking in queryset.filter(status__in=self.VISIT_STATES).select_related("tenant", "customer"):
+            rules.set_visit_status(booking, Booking.Status.COMPLETED)
 
     @admin.action(description=_("Mark as did not turn up"))
     def mark_no_show(self, request, queryset):
-        queryset.filter(status__in=self.VISIT_STATES).update(status=Booking.Status.NO_SHOW)
+        for booking in queryset.filter(status__in=self.VISIT_STATES).select_related("tenant", "customer"):
+            rules.set_visit_status(booking, Booking.Status.NO_SHOW)
 
     @admin.action(description=_("Cancel and tell the customers"))
     def cancel_bookings(self, request, queryset):

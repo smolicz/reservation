@@ -9,7 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from modules.loader import get_payments
-from salon import availability, messages, packages, vouchers, waitlist
+from salon import availability, loyalty, messages, packages, vouchers, waitlist
 from salon.models import Booking, BookingItem, Customer, Payment, PromoCode, Voucher, VoucherUse
 from tenants.models import Tenant
 
@@ -187,14 +187,15 @@ def needs_online_payment(tenant) -> bool:
 def create_booking(
     tenant, services, start, *, employee=None, details: CustomerDetails = None, customer=None,
     note: str = "", promo_code: str = "", voucher_code: str = "", package_code: str = "", verified: bool = False,
-    by_staff: bool = False, client: str = "", client_wide: str = "", now=None,
+    by_staff: bool = False, client: str = "", client_wide: str = "", use_points: bool = False, now=None,
 ) -> Booking:
     """Book services for one start time.
 
     ``verified`` means the customer's email address is known to be theirs (they
     are signed in), so no confirmation email is needed. Bookings by the team
     are confirmed at once and may lie outside the online booking hours, but
-    never overlap another booking.
+    never overlap another booking. ``use_points`` spends loyalty points for
+    money off, only for a signed-in customer.
     """
     now = now or timezone.now()
     services = list(services)
@@ -245,14 +246,20 @@ def create_booking(
         total = sum((s.price for s in services), Decimal("0"))
         rest = total - package_amount
         discount = promo.discount(rest) if promo else Decimal("0")
-        voucher_amount = min(voucher.balance, rest - discount) if voucher else Decimal("0")
+        # Points only for whoever proved the address is theirs: anyone can type an address.
+        loyalty_amount = (
+            loyalty.reward_for(customer, rest - discount) if use_points and verified and not by_staff else Decimal("0")
+        )
+        voucher_amount = min(voucher.balance, rest - discount - loyalty_amount) if voucher else Decimal("0")
         confirmed = by_staff or verified
-        online = (not by_staff) and needs_online_payment(tenant) and rest - discount - voucher_amount > 0
+        online = (
+            (not by_staff) and needs_online_payment(tenant) and rest - discount - loyalty_amount - voucher_amount > 0
+        )
 
         booking = Booking.objects.create(
             tenant=tenant, customer=customer, employee=employee, starts_at=start, ends_at=ends_at,
             blocked_until=blocked_until, note=note, total=total, discount=discount,
-            voucher_amount=voucher_amount, package_amount=package_amount, promo=promo,
+            voucher_amount=voucher_amount, package_amount=package_amount, loyalty_amount=loyalty_amount, promo=promo,
             source=Booking.Source.STAFF if by_staff else Booking.Source.ONLINE,
             status=Booking.Status.CONFIRMED if confirmed and not online else Booking.Status.PENDING,
             confirmed_at=now if confirmed and not online else None,
@@ -276,6 +283,8 @@ def create_booking(
             voucher.balance -= voucher_amount
             voucher.save(update_fields=["balance"])
             VoucherUse.objects.create(voucher=voucher, booking=booking, amount=voucher_amount)
+        if loyalty_amount:
+            loyalty.spend(customer, booking)
         if package_pass is not None:
             items = list(booking.items.select_related("service", "option"))
             packages.use(package_pass, booking, items)
@@ -353,6 +362,18 @@ def _give_back(booking) -> None:
     if booking.voucher_amount:
         booking.voucher_amount = Decimal("0")
         booking.save(update_fields=["voucher_amount"])
+    loyalty.give_back(booking)
+
+
+def set_visit_status(booking, status) -> bool:
+    """The team marks a visit as having taken place or not; loyalty points follow. False when not possible."""
+    visit_states = [Booking.Status.CONFIRMED, Booking.Status.COMPLETED, Booking.Status.NO_SHOW]
+    if status not in (Booking.Status.COMPLETED, Booking.Status.NO_SHOW):
+        return False
+    changed = Booking.objects.filter(pk=booking.pk, status__in=visit_states).update(status=status)
+    if changed:
+        loyalty.settle(booking)
+    return bool(changed)
 
 
 def start_payment(booking, return_url: str, now=None) -> str:
@@ -678,6 +699,7 @@ def finish_past_bookings(now=None) -> int:
         )
         if claimed:
             count += 1
+            loyalty.settle(booking)
             if booking.tenant.ask_for_reviews and booking.customer.email and booking.tenant.is_active:
                 messages.to_customer(booking, messages.REVIEW_REQUEST, quiet=True)
     # Unconfirmed bookings are dropped once their time has passed or a day after the hold ran out;

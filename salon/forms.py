@@ -27,11 +27,17 @@ class DetailsForm(HoneypotMixin):
     promo_code = forms.CharField(label=_("Promo code"), max_length=40, required=False)
     voucher_code = forms.CharField(label=_("Gift voucher code"), max_length=24, required=False)
     package_code = forms.CharField(label=_("Package code"), max_length=24, required=False)
+    use_points = forms.BooleanField(required=False)
     marketing_ok = forms.BooleanField(label=_("Send me news and offers by email."), required=False)
     accept = forms.BooleanField(label=_("I accept the cancellation policy."), required=True)
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, points_reward=None, **kwargs):
+        """``points_reward``: the money off a signed-in customer may take with their loyalty points (else no choice)."""
         super().__init__(*args, **kwargs)
+        if points_reward is None:
+            del self.fields["use_points"]
+        else:
+            self.fields["use_points"].label = _("Use my loyalty points: %(amount)s off") % {"amount": points_reward}
         self.fields["name"].widget.attrs["autocomplete"] = "name"
         self.fields["email"].widget.attrs["autocomplete"] = "email"
         self.fields["phone"].widget.attrs.update({"autocomplete": "tel", "inputmode": "tel"})

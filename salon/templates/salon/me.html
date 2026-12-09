@@ -15,5 +15,14 @@
 {% for b in past %}<li><a href="{% if b.may_review %}{% url 'salon:review' b.token %}{% else %}{% url 'salon:booking' b.token %}{% endif %}">{{ b.starts_at|date:"d.m.Y" }} · {{ b.service_names }}<span>{{ b.employee.name }} · {{ b.get_status_display }}{% if b.may_review %} · <strong>{% translate "Rate your visit" %}</strong>{% endif %}</span></a></li>{% endfor %}
 </ul>
 {% endif %}
+{% if points is not None %}
+<h2>{% translate "Loyalty points" %}</h2>
+<p><strong>{% blocktranslate count points=points %}{{ points }} point{% plural %}{{ points }} points{% endblocktranslate %}</strong>
+{% if points_missing %}<span class="hint">{% blocktranslate with missing=points_missing amount=tenant.loyalty_reward_amount currency=tenant.currency %}{{ missing }} more for {{ currency }} {{ amount }} off.{% endblocktranslate %}</span>
+{% else %}<span class="hint">{% blocktranslate with amount=tenant.loyalty_reward_amount currency=tenant.currency %}Enough for {{ currency }} {{ amount }} off: tick the box when you book, or ask at the salon.{% endblocktranslate %}</span>{% endif %}</p>
+{% if points_history %}<ul class="session-list">
+{% for entry in points_history %}<li><div>{{ entry.created_at|date:"d.m.Y" }} · {{ entry.points|stringformat:"+d" }}<span>{{ entry.get_kind_display }}{% if entry.note %} · {{ entry.note }}{% endif %}</span></div></li>{% endfor %}
+</ul>{% endif %}
+{% endif %}
 <form method="post" action="{% url 'salon:logout' %}">{% csrf_token %}<button type="submit" class="secondary">{% translate "Sign out" %}</button></form>
 {% endblock %}
