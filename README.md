@@ -20,6 +20,9 @@ The interface is in German, French, Italian and English; each salon chooses the 
 
 ## What it does
 
+`docs/feature-checklist.md` compares it, point by point, with the salon page
+it was modelled on.
+
 **For customers, on the salon's page**
 
 - Profile: name, kind of business, cover picture and logo, description,
