@@ -15,7 +15,7 @@ from salon import availability, reports, vouchers
 from salon import booking as rules
 from salon.models import (
     Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, OpeningHours, Payment, PromoCode,
-    Review, Service, ServiceCategory, Voucher, VoucherUse, WorkingHours,
+    Resource, Review, Service, ServiceCategory, ServiceOption, Voucher, VoucherUse, WorkingHours,
 )
 from signups.models import Signup
 from tenants import access
@@ -41,12 +41,27 @@ class ServiceCategoryAdmin(TenantScopedAdmin):
     list_editable = ["position"]
 
 
+class ServiceOptionInline(TenantScopedInline, admin.TabularInline):
+    model = ServiceOption
+    extra = 0
+    fields = ["name", "duration_minutes", "price", "position"]
+    verbose_name_plural = _("variants (optional: each with its own duration and price; customers choose one)")
+
+
 @admin.register(Service)
 class ServiceAdmin(TenantScopedAdmin):
     list_display = ["name", "category", "duration_minutes", "price", "price_is_from", "online_bookable", "is_active", "position"]
     list_editable = ["price", "online_bookable", "is_active", "position"]
     list_filter = ["category", "is_active", "online_bookable"]
     search_fields = ["name"]
+    filter_horizontal = ["resources"]
+    inlines = [ServiceOptionInline]
+
+
+@admin.register(Resource)
+class ResourceAdmin(TenantScopedAdmin):
+    list_display = ["name", "kind", "capacity", "position"]
+    list_editable = ["capacity", "position"]
 
 
 class WorkingHoursInline(TenantScopedInline, admin.TabularInline):
@@ -201,7 +216,7 @@ class NewBookingForm(forms.Form):
     name = forms.CharField(label=_("or new customer: name"), max_length=200, required=False)
     email = forms.EmailField(label=_("email"), required=False)
     phone = forms.CharField(label=_("phone"), max_length=40, required=False)
-    services = forms.ModelMultipleChoiceField(label=_("services"), queryset=Service.objects.none())
+    services = forms.MultipleChoiceField(label=_("services"), widget=forms.SelectMultiple(attrs={"size": 10}))
     employee = forms.ModelChoiceField(label=_("team member"), queryset=Employee.objects.none())
     day = forms.DateField(label=_("day"), widget=forms.DateInput(attrs={"type": "date"}))
     start = forms.TimeField(label=_("time"), widget=forms.TimeInput(attrs={"type": "time"}))
@@ -213,8 +228,18 @@ class NewBookingForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.tenant = tenant
         self.fields["customer"].queryset = Customer.objects.filter(tenant=tenant)
-        self.fields["services"].queryset = Service.objects.filter(tenant=tenant, is_active=True)
+        self._choices = {}
+        for service in Service.objects.filter(tenant=tenant, is_active=True).prefetch_related("options"):
+            options = list(service.options.all())
+            for choice in [service.with_option(o) for o in options] or [service]:
+                self._choices[choice.choice_key] = choice
+        self.fields["services"].choices = [
+            (key, f"{c.name} ({c.duration_minutes} min)") for key, c in self._choices.items()
+        ]
         self.fields["employee"].queryset = Employee.objects.filter(tenant=tenant, is_active=True)
+
+    def clean_services(self):
+        return [self._choices[key] for key in self.cleaned_data["services"]]
 
     def clean(self):
         cleaned = super().clean()
@@ -432,7 +457,7 @@ class BookingAdmin(TenantScopedAdmin):
                 details = rules.CustomerDetails(data["customer"].name, data["customer"].email, data["phone"])
             try:
                 booking = rules.create_booking(
-                    tenant, list(data["services"]), form.start_at(), employee=data["employee"],
+                    tenant, data["services"], form.start_at(), employee=data["employee"],
                     details=details, customer=data["customer"], by_staff=True,
                     promo_code=data["promo_code"], voucher_code=data["voucher_code"],
                 )

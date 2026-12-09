@@ -25,6 +25,11 @@ details.category summary { display: flex; justify-content: space-between; align-
 details.category summary h3 { margin: 0; font-size: 1.05rem; }
 ul.services, ul.plain, ul.reviews, ul.team, ul.choices, ul.chips { list-style: none; margin: 0; padding: 0; }
 ul.services li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+ul.services > li:has(> ul.variants) { flex-wrap: wrap; }
+ul.variants { list-style: none; margin: 0; padding: 0 0 0 12px; flex-basis: 100%; border-left: 2px solid var(--line); }
+ul.services ul.variants li { padding: 8px 0; border-top: 0; align-items: center; }
+ul.variants .service-side { flex-direction: row; align-items: center; }
+fieldset.variants { border: 0; padding: 0; margin: 0 0 8px; }
 .service-main strong { display: block; }
 .service-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; white-space: nowrap; }
 .price { font-weight: 650; }

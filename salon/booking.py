@@ -209,7 +209,7 @@ def create_booking(
         if by_staff:
             if employee is None:
                 raise BookingError(NOT_ALLOWED)
-            if availability.conflicts(employee, start, blocked_until, now):
+            if availability.conflicts(employee, start, blocked_until, now, services=services):
                 raise BookingError(SLOT_TAKEN)
         else:
             slots = availability.free_slots(tenant, services, day, employee, now)
@@ -251,7 +251,7 @@ def create_booking(
         )
         BookingItem.objects.bulk_create(
             BookingItem(
-                booking=booking, service=s, name=s.name, duration_minutes=s.duration_minutes,
+                booking=booking, service=s, option=s.option, name=s.name, duration_minutes=s.duration_minutes,
                 price=s.price, price_is_from=s.price_is_from, position=i,
             )
             for i, s in enumerate(services)
@@ -530,15 +530,15 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
         if booking.status not in (Booking.Status.PENDING, Booking.Status.CONFIRMED):
             raise BookingError(NOT_ALLOWED)
         items = list(booking.items.select_related("service"))
-        services = [i.service for i in items]
-        if any(s is None for s in services):
-            raise BookingError(NOT_ALLOWED)
+        services = availability.booked_choices(booking)
+        if len(services) != len(items):
+            raise BookingError(NOT_ALLOWED)  # a service was deleted since
         duration = sum(i.duration_minutes for i in items)
         busy = duration + sum(s.buffer_minutes for s in services)
         blocked_until = start + timedelta(minutes=busy)
         if by_salon:
             employee = employee or booking.employee
-            if availability.conflicts(employee, start, blocked_until, now, booking):
+            if availability.conflicts(employee, start, blocked_until, now, booking, services=services):
                 raise BookingError(SLOT_TAKEN)
         else:
             day = timezone.localtime(start, tenant.zone).date()

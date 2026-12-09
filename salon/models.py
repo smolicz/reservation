@@ -1,4 +1,5 @@
 """Services, team, opening hours, bookings, reviews and gift vouchers of a salon."""
+import copy
 import secrets
 from decimal import Decimal
 
@@ -56,6 +57,29 @@ class ServiceCategory(TenantOwned):
         return self.name
 
 
+class Resource(TenantOwned):
+    """A room or a piece of equipment that only so many bookings can use at once (a laser, a cabin)."""
+
+    class Kind(models.TextChoices):
+        ROOM = "room", _("room")
+        EQUIPMENT = "equipment", _("equipment")
+
+    name = models.CharField(_("name"), max_length=120)
+    kind = models.CharField(_("kind"), max_length=10, choices=Kind.choices, default=Kind.EQUIPMENT)
+    capacity = models.PositiveSmallIntegerField(
+        _("how many at once"), default=1, validators=[MinValueValidator(1), MaxValueValidator(50)],
+    )
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+
+    class Meta:
+        verbose_name = _("room or equipment")
+        verbose_name_plural = _("rooms and equipment")
+        ordering = ["position", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Service(TenantOwned):
     category = models.ForeignKey(
         ServiceCategory, on_delete=models.SET_NULL, null=True, blank=True,
@@ -77,6 +101,13 @@ class Service(TenantOwned):
     online_bookable = models.BooleanField(_("bookable online"), default=True)
     is_active = models.BooleanField(_("offered"), default=True)
     position = models.PositiveSmallIntegerField(_("order"), default=0)
+    resources = models.ManyToManyField(
+        Resource, blank=True, related_name="services", verbose_name=_("needs room or equipment"),
+        help_text=_("A booking uses these for its whole time; others needing them wait."),
+    )
+
+    #: The chosen variant, on a copy made by with_option(); never saved.
+    option = None
 
     class Meta:
         verbose_name = _("service")
@@ -88,6 +119,61 @@ class Service(TenantOwned):
 
     def clean(self):
         _same_tenant(self, "category", self.category)
+
+    def with_option(self, option):
+        """This service as booked with one of its variants: a copy with the variant's name, length and price."""
+        choice = copy.copy(self)
+        choice.option = option
+        if option is not None:
+            choice.name = f"{self.name} – {option.name}"
+            choice.duration_minutes = option.duration_minutes
+            choice.price = option.price
+            choice.price_is_from = False
+        return choice
+
+    @property
+    def lowest_price(self):
+        """The price shown in lists: the cheapest variant if there are variants."""
+        options = list(self.options.all())
+        return min((o.price for o in options), default=self.price)
+
+    @property
+    def duration_range(self) -> tuple[int, int]:
+        options = list(self.options.all())
+        if not options:
+            return self.duration_minutes, self.duration_minutes
+        return min(o.duration_minutes for o in options), max(o.duration_minutes for o in options)
+
+    @property
+    def choice_key(self) -> str:
+        """How this choice travels in links: the service, or service.variant."""
+        return f"{self.pk}.{self.option.pk}" if self.option is not None else str(self.pk)
+
+    def save(self, *args, **kwargs):
+        if self.option is not None:
+            raise ValueError("A service with a chosen variant is a copy for booking and cannot be saved.")
+        super().save(*args, **kwargs)
+
+
+class ServiceOption(models.Model):
+    """One way to have a service, with its own length and price (for example with or without massage)."""
+
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="options", verbose_name=_("service"))
+    name = models.CharField(_("variant"), max_length=120)
+    duration_minutes = models.PositiveSmallIntegerField(
+        _("duration (minutes)"), validators=[MinValueValidator(5), MaxValueValidator(720)],
+    )
+    price = models.DecimalField(_("price"), **MONEY)
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+    tenant_path = "service__tenant"
+
+    class Meta:
+        verbose_name = _("variant")
+        verbose_name_plural = _("variants")
+        ordering = ["position", "price", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.service.name} – {self.name}"
 
 
 class Employee(TenantOwned):
@@ -389,7 +475,8 @@ class Booking(TenantOwned):
 class BookingItem(models.Model):
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="items")
     service = models.ForeignKey(Service, on_delete=models.SET_NULL, null=True, related_name="+")
-    name = models.CharField(_("service"), max_length=160)
+    option = models.ForeignKey(ServiceOption, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    name = models.CharField(_("service"), max_length=300)
     duration_minutes = models.PositiveSmallIntegerField(_("duration (minutes)"))
     price = models.DecimalField(_("price"), **MONEY)
     price_is_from = models.BooleanField(default=False)

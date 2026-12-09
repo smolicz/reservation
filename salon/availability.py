@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta
 from django.db.models import Prefetch
 from django.utils import timezone
 
-from salon.models import Absence, Booking, Closure, Employee, OpeningHours, Service, WorkingHours
+from salon.models import Absence, Booking, Closure, Employee, OpeningHours, Resource, Service, WorkingHours
 
 Interval = tuple[datetime, datetime]
 
@@ -17,7 +17,39 @@ class Slot:
 
 
 def bookable_services(tenant):
-    return Service.objects.filter(tenant=tenant, is_active=True, online_bookable=True).select_related("category")
+    return (
+        Service.objects.filter(tenant=tenant, is_active=True, online_bookable=True)
+        .select_related("category").prefetch_related("options")
+    )
+
+
+def needed_resources(services) -> list[Resource]:
+    """The rooms and equipment a set of services needs, each once."""
+    ids = {pk for s in services if s.pk for pk in s.resources.values_list("pk", flat=True)}
+    return list(Resource.objects.filter(pk__in=ids))
+
+
+def resource_bookings(resources, start: datetime, end: datetime, now=None, exclude_booking=None) -> dict[int, list[Interval]]:
+    """For each resource: the times other bookings use it between start and end.
+
+    A booking uses the rooms and equipment of its services for its whole time.
+    """
+    busy = {}
+    for resource in resources:
+        qs = Booking.objects.filter(
+            Booking.blocking(now), items__service__resources=resource, starts_at__lt=end, blocked_until__gt=start,
+        ).distinct()
+        if exclude_booking is not None:
+            qs = qs.exclude(pk=exclude_booking.pk)
+        busy[resource.pk] = list(qs.values_list("starts_at", "blocked_until"))
+    return busy
+
+
+def resources_free(resources, busy: dict[int, list[Interval]], start: datetime, end: datetime) -> bool:
+    return all(
+        sum(1 for b_start, b_end in busy.get(r.pk, []) if b_start < end and b_end > start) < r.capacity
+        for r in resources
+    )
 
 
 def total_minutes(services) -> tuple[int, int]:
@@ -132,6 +164,8 @@ def free_slots(tenant, services, day: date, employee=None, now=None, exclude_boo
     opening = opening_windows(tenant, day)
     if not opening:
         return []
+    resources = needed_resources(services)
+    busy = resource_bookings(resources, opening[0][0], opening[-1][1], now, exclude_booking) if resources else {}
     found: dict[datetime, Employee] = {}
     for member in team:
         for w_start, w_end in employee_windows(tenant, member, day, opening, now, exclude_booking):
@@ -140,7 +174,7 @@ def free_slots(tenant, services, day: date, employee=None, now=None, exclude_boo
             offset = (w_start - midnight) % step
             start = (w_start if not offset else w_start + (step - offset)).astimezone(tenant.zone)
             while start + length <= w_end:
-                if start >= earliest and start not in found:
+                if start >= earliest and start not in found and resources_free(resources, busy, start, start + length):
                     found[start] = member
                 start += step
     return [Slot(start, found[start]) for start in sorted(found)]
@@ -163,12 +197,29 @@ def fits(tenant, services, start: datetime, employee, now=None, exclude_booking=
     )
 
 
-def conflicts(employee, start: datetime, blocked_until: datetime, now=None, exclude_booking=None) -> bool:
-    """Would this time overlap another booking or an absence of the team member?"""
+def conflicts(employee, start: datetime, blocked_until: datetime, now=None, exclude_booking=None, services=()) -> bool:
+    """Would this time overlap another booking or an absence of the team member, or a room or
+    piece of equipment the services need that is in use?"""
     qs = Booking.objects.filter(
         Booking.blocking(now), employee=employee, starts_at__lt=blocked_until, blocked_until__gt=start
     )
     if exclude_booking is not None:
         qs = qs.exclude(pk=exclude_booking.pk)
     absent = Absence.objects.filter(employee=employee, starts_at__lt=blocked_until, ends_at__gt=start)
-    return qs.exists() or absent.exists()
+    if qs.exists() or absent.exists():
+        return True
+    resources = needed_resources(services)
+    busy = resource_bookings(resources, start, blocked_until, now, exclude_booking)
+    return not resources_free(resources, busy, start, blocked_until)
+
+
+def booked_choices(booking) -> list:
+    """The services of a booking as they were booked (variant, length), for finding another time."""
+    choices = []
+    for item in booking.items.select_related("service", "option"):
+        if item.service is None:
+            continue
+        choice = item.service.with_option(item.option)
+        choice.duration_minutes = item.duration_minutes
+        choices.append(choice)
+    return choices

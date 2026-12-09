@@ -89,11 +89,11 @@ def home(request):
     tenant = request.tenant
     services = Service.objects.filter(tenant=tenant, is_active=True)
     categories = ServiceCategory.objects.filter(tenant=tenant).prefetch_related(
-        Prefetch("services", queryset=services.order_by("position", "name"))
+        Prefetch("services", queryset=services.order_by("position", "name").prefetch_related("options"))
     )
     grouped = [(c, list(c.services.all())) for c in categories]
     grouped = [(c, s) for c, s in grouped if s]
-    uncategorised = list(services.filter(category__isnull=True).order_by("position", "name"))
+    uncategorised = list(services.filter(category__isnull=True).order_by("position", "name").prefetch_related("options"))
     if uncategorised:
         grouped.append((None, uncategorised))
     today = timezone.localdate()
@@ -141,11 +141,39 @@ def _ids(values) -> list[int]:
     return out[: rules.MAX_SERVICES]
 
 
+def _choice_keys(values) -> list[tuple[int, int | None]]:
+    """("12" or "12.34") → (service id, variant id or None); at most MAX_SERVICES, no repeats."""
+    out = []
+    for value in values:
+        service, _dot, option = str(value).partition(".")
+        ids = _ids([service])
+        if not ids:
+            continue
+        option_ids = _ids([option]) if option else [None]
+        if not option_ids:
+            continue
+        key = (ids[0], option_ids[0])
+        if key not in out:
+            out.append(key)
+    return out[: rules.MAX_SERVICES]
+
+
 def _chosen_services(request, source):
+    """The services chosen, each with its variant. A service that has variants needs one chosen."""
     tenant = request.tenant
-    ids = _ids(source.getlist("s"))
-    found = {s.pk: s for s in availability.bookable_services(tenant).filter(pk__in=ids)}
-    return [found[i] for i in ids if i in found]
+    keys = _choice_keys(source.getlist("s"))
+    found = {s.pk: s for s in availability.bookable_services(tenant).filter(pk__in=[k[0] for k in keys])}
+    chosen = []
+    for service_id, option_id in keys:
+        service = found.get(service_id)
+        if service is None:
+            continue
+        options = {o.pk: o for o in service.options.all()}
+        if option_id is None and not options:
+            chosen.append(service)
+        elif option_id in options:
+            chosen.append(service.with_option(options[option_id]))
+    return chosen
 
 
 def _parse_day(value, tenant):
@@ -167,7 +195,7 @@ def _parse_start(value, tenant):
 
 
 def _query(services, employee=None, day=None, start=None) -> str:
-    params = [("s", s.pk) for s in services]
+    params = [("s", s.choice_key) for s in services]
     params.append(("e", employee.pk if employee else "any"))
     if day:
         params.append(("d", day.isoformat()))
@@ -195,7 +223,7 @@ def book(request):
         return render(request, "salon/book.html", context)
 
     duration, _busy = availability.total_minutes(services)
-    context["services_query"] = urlencode([("s", s.pk) for s in services])
+    context["services_query"] = urlencode([("s", s.choice_key) for s in services])
     context["duration"] = duration
     context["total"] = sum(s.price for s in services)
     context["from_price"] = any(s.price_is_from for s in services)
@@ -365,8 +393,8 @@ def booking_move(request, token):
     tenant = request.tenant
     if not booking.customer_may_move():
         return redirect("salon:booking", token=token)
-    services = [i.service for i in booking.items.all()]
-    if any(s is None for s in services):
+    services = availability.booked_choices(booking)
+    if len(services) != booking.items.count():
         return redirect("salon:booking", token=token)
     error = None
     if request.method == "POST":

@@ -47,21 +47,37 @@
       {% if category.description %}<p class="hint">{{ category.description }}</p>{% endif %}
       <ul class="services">
       {% for s in services %}
+        {% with options=s.options.all %}
         <li>
           <div class="service-main">
             <strong>{{ s.name }}</strong>
-            <span class="muted">{{ s.duration_minutes|duration }}</span>
+            {% if options %}{% with r=s.duration_range %}<span class="muted">{% if r.0 == r.1 %}{{ r.0|duration }}{% else %}{{ r.0|duration }} – {{ r.1|duration }}{% endif %}</span>{% endwith %}
+            {% else %}<span class="muted">{{ s.duration_minutes|duration }}</span>{% endif %}
             {% if s.description %}<p class="hint">{{ s.description|linebreaksbr }}</p>{% endif %}
           </div>
           <div class="service-side">
-            {% if tenant.show_prices %}<span class="price">{% price s.price tenant s.price_is_from %}</span>{% endif %}
-            {% if s.online_bookable and tenant.booking_enabled %}
-              <label class="pick"><input type="checkbox" name="s" value="{{ s.pk }}"> <span>{% translate "Choose" %}</span></label>
-            {% else %}
+            {% if tenant.show_prices %}<span class="price">{% if options %}{% price s.lowest_price tenant True %}{% else %}{% price s.price tenant s.price_is_from %}{% endif %}</span>{% endif %}
+            {% if not s.online_bookable or not tenant.booking_enabled %}
               <span class="hint">{% translate "by phone" %}</span>
+            {% elif not options %}
+              <label class="pick"><input type="checkbox" name="s" value="{{ s.pk }}"> <span>{% translate "Choose" %}</span></label>
             {% endif %}
           </div>
+          {% if options %}
+          <ul class="variants">
+            {% for o in options %}
+            <li>
+              <span>{{ o.name }} <span class="muted">· {{ o.duration_minutes|duration }}</span></span>
+              <span class="service-side">
+                {% if tenant.show_prices %}<span class="price">{% price o.price tenant %}</span>{% endif %}
+                {% if s.online_bookable and tenant.booking_enabled %}<label class="pick"><input type="checkbox" name="s" value="{{ s.pk }}.{{ o.pk }}"> <span>{% translate "Choose" %}</span></label>{% endif %}
+              </span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
         </li>
+        {% endwith %}
       {% endfor %}
       </ul>
     </details>

@@ -129,7 +129,8 @@ def test_related_choices_and_posts_stay_inside_the_salon(two):
     r = c.get("/admin/salon/booking/new/")
     form = r.context["form"]
     assert set(form.fields["employee"].queryset) == {anna, ben}
-    assert cut_b not in form.fields["services"].queryset
+    offered = {key for key, _label in form.fields["services"].choices}
+    assert str(cut_a.pk) in offered and str(cut_b.pk) not in offered
     r = c.post("/admin/salon/booking/new/", {
         "name": "X", "services": [cut_b.pk], "employee": anna.pk,
         "day": tomorrow_at(a, 10).date().isoformat(), "start": "10:00",
@@ -150,7 +151,7 @@ def test_new_rows_belong_to_the_current_salon(two):
     c.force_login(owner)
     c.post("/admin/salon/service/add/", {
         "name": "Beard trim", "duration_minutes": 20, "buffer_minutes": 0, "price": "25", "online_bookable": "on",
-        "is_active": "on", "position": 0,
+        "is_active": "on", "position": 0, "options-TOTAL_FORMS": 0, "options-INITIAL_FORMS": 0,
     })
     assert Service.objects.get(name="Beard trim").tenant == a
 
