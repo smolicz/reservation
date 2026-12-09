@@ -182,7 +182,8 @@ class MembershipAdmin(admin.ModelAdmin):
             kwargs["fields"] = ["tenant", "user", "role"]
             return super().get_form(request, obj, change, **kwargs)
         kwargs["form"] = ChangeMemberForm if obj else NewMemberForm
-        kwargs["fields"] = None
+        # Always a list: on a read-only page (an owner's own access) Django excludes these fields.
+        kwargs["fields"] = self.get_fields(request, obj)
         return super().get_form(request, obj, change, **kwargs)
 
     def get_fields(self, request, obj=None):
@@ -190,6 +191,8 @@ class MembershipAdmin(admin.ModelAdmin):
             return ["tenant", "user", "role"]
         if obj is None:
             return ["username", "email", "password", "role"]
+        if not self.has_change_permission(request, obj):
+            return ["role"]  # shown read-only
         if self._may_set_password(request, obj):
             return ["role", "new_password"]
         return ["role"]

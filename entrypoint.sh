@@ -13,4 +13,5 @@ esac
 python manage.py migrate --noinput
 python manage.py createcachetable
 # The cache (rate limits) lives in the database, so several workers share it.
-exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers "${WEB_WORKERS:-2}" --threads 4 --access-logfile -
+# No control socket: nothing manages gunicorn at runtime, and /app is read-only for the app user.
+exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers "${WEB_WORKERS:-2}" --threads 4 --no-control-socket --access-logfile -

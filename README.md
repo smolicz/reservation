@@ -21,7 +21,8 @@ The interface is in German, French, Italian and English; each salon chooses the 
 ## What it does
 
 `docs/feature-checklist.md` compares it, point by point, with the salon page
-it was modelled on.
+it was modelled on, and records each feature used on a running installation
+(`scripts/live/` repeats that check on any many-salons deployment).
 
 **For customers, on the salon's page**
 

@@ -1,15 +1,34 @@
 """The back office: one admin site, every tenant sees only its own rows."""
 from django.contrib import admin
 from django.contrib.admin import RelatedOnlyFieldListFilter
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.utils.translation import gettext_lazy as _
 
 from tenants import access
+from tenants.models import Membership
+
+
+class SalonLoginForm(AdminAuthenticationForm):
+    """Only the salon's own team (and platform superusers) sign in at its address.
+
+    Anyone else gets the same answer as for a wrong password, so the form does not tell
+    whether the password was right, and no session is opened where it gives no access.
+    """
+
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if user.is_superuser:
+            return
+        tenant = getattr(self.request, "tenant", None)
+        if tenant is None or not Membership.objects.filter(user=user, tenant=tenant).exists():
+            raise self.get_invalid_login_error()
 
 
 class ReservationAdminSite(admin.AdminSite):
     site_header = _("Back office")
     site_title = _("Back office")
     index_title = _("Overview")
+    login_form = SalonLoginForm
 
     def has_permission(self, request):
         return access.role(request) is not None

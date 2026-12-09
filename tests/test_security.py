@@ -160,3 +160,35 @@ def test_late_payment_for_a_lost_time_does_not_double_book():
     rules.payment_received(payment, 8000, "CHF")
     first.refresh_from_db()
     assert first.status == Booking.Status.CANCELLED and other.status == Booking.Status.CONFIRMED
+
+
+@pytest.mark.parametrize("path, data", [
+    ("/b/abc\x00/", None),  # booking, voucher and package links: PostgreSQL refuses NUL in a query
+    ("/vouchers/abc\x00/", None),
+    ("/packages/p/abc\x00/", None),
+    ("/book/", {"s": "1\x00"}),
+    ("/reviews/", {"sort\x00": "new"}),
+    ("/_internal/tls-check", {"domain": "x.example\x00"}),
+])
+def test_nul_character_in_the_address_or_query_is_refused(client, path, data):
+    make_salon()
+    r = client.get(path, data)
+    assert r.status_code == 400
+    assert r["X-Frame-Options"] == "DENY" and "frame-ancestors 'none'" in r["Content-Security-Policy"]
+
+
+def test_nul_character_in_a_form_field_or_cookie_is_refused(client):
+    make_salon()
+    assert client.post("/me/login/", {"email": "a\x00@example.ch"}).status_code == 400
+    upload = SimpleUploadedFile("a.png", _png(), content_type="image/png")
+    assert client.post("/me/login/", {"email": "a@example.ch", "note\x00": "x", "picture": upload}).status_code == 400
+    # Python's cookie jar refuses such a value, so the header is written as it would arrive.
+    assert client.get("/", HTTP_COOKIE="sessionid=abc\x00").status_code == 400
+    assert client.get("/").status_code == 200
+    assert client.get("/book/", {"s": "1"}).status_code == 200
+
+
+def test_payment_callback_refuses_a_form_upload(client):
+    make_salon()
+    upload = SimpleUploadedFile("a.txt", b"x", content_type="text/plain")
+    assert client.post("/payments/webhook/", {"file": upload}).status_code == 400

@@ -194,6 +194,36 @@ def test_owner_adds_team_access_without_seeing_other_users(two):
     assert c.get(f"/admin/tenants/membership/{other.pk}/change/").status_code in (302, 404)
 
 
+def test_team_signs_in_only_at_its_own_salon(two):
+    (a, *_), (b, *_) = two
+    owner = make_member(a)
+    form = {"username": owner.username, "password": "a-Long-pass-123", "next": "/admin/"}
+    other = host("beta")
+    r = other.post("/admin/login/", form)
+    assert r.status_code == 200 and "_auth_user_id" not in other.session
+    wrong = host("beta").post("/admin/login/", {**form, "password": "wrong-Pass-999"})
+    # The same answer as for a wrong password.
+    assert r.context["form"].errors == wrong.context["form"].errors
+    own = host("alpha")
+    assert own.post("/admin/login/", form).status_code == 302 and "_auth_user_id" in own.session
+
+
+def test_owner_sees_own_access_read_only(two):
+    (a, *_), _b = two
+    owner = make_member(a)
+    own = Membership.objects.get(user=owner)
+    c = host("alpha")
+    c.force_login(owner)
+    r = c.get(f"/admin/tenants/membership/{own.pk}/change/")
+    assert r.status_code == 200
+    page = r.content.decode()
+    assert 'name="role"' not in page and 'name="new_password"' not in page
+    r = c.post(f"/admin/tenants/membership/{own.pk}/change/", {"role": "staff"})
+    assert r.status_code == 403
+    own.refresh_from_db()
+    assert own.role == Membership.Role.OWNER
+
+
 def test_owner_edits_only_own_profile(two):
     (a, *_), (b, *_) = two
     owner = make_member(a)

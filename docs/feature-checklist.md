@@ -62,6 +62,58 @@ At that salon standby time, preparation time and flexible start times are
 switched off, and every service needs one team member; the defaults here
 are the same.
 
+## Checked on a running deployment
+
+On 9 December 2026 the many-salons deployment (`compose.multi.yaml`: Caddy,
+the app, the jobs container and PostgreSQL 17) was started from an empty
+database with three demo salons, and every feature above was used through
+its real pages over `https://`, as a customer, as the salon's owner and as a
+staff member. Emails were read from the app's log (no mail server was set
+up). Two scripts did this, in one run each on that fresh installation; they
+are in `scripts/live/` with a README on how to run them.
+
+**`walkthrough.py`, 67 of 67 checks passed** (first salon):
+
+| Area | What was done and seen |
+| --- | --- |
+| Salon page | Name, slogan, address; "Neu" badge; buttons (book, gift voucher, special offers, call, WhatsApp, directions, favourite); "Wichtige Informationen" box; category tabs; "ab CHF 120.–" with "1 Std. – 1 Std. 30 Min." and "Auswählen"; two variants with their own price; a service shown as bookable by phone only; about text; opening hours with today marked and open/closed now; phone, website, Instagram, Facebook and map links; gallery picture; team with job titles; review summary with team and ambience stars, stars per level and "would come again"; terms, privacy and imprint pages (200); `?lang=fr` page with hreflang alternates and canonical link; JSON-LD with business and breadcrumbs |
+| Booking | Variant chosen, then team member or "no preference", then 33 free times without signing in; booking form with promo, voucher and package code fields and the cancellation policy; booked with promo code WINTER10 (CHF 160 less 10 %); confirmed by the emailed link (a button, POST only); calendar file (`text/calendar`); moved online to another day; cancelled online before the deadline |
+| Prices at certain times | The back massage, CHF 70, shown as CHF 84.– on Saturday (+20 %) |
+| Waiting list | A fully booked Saturday offers the waiting list; joined it (`/waitlist/sent/`); the entry is listed in the back office |
+| Gift vouchers | Six designs and the salon's amounts 50, 75 and 100; preview with name and message; ordered; marked paid by the owner; the voucher page shows design and code; balance check shows the value left |
+| Packages (Abos) | Listed with price; ordered; marked paid by the owner; the package page shows the code; a laser booking made online with that code took one session (5 / 6 left) and showed the package deduction |
+| Back office (owner) | Calendar, new booking by the team, reports, till, day's takings, promo codes, waiting list, rooms and equipment, products: all 200 |
+| Till | Today's visit, a product and part paid with the gift voucher, the rest in cash with change: receipt saved; day's takings per payment method (cash, card, gift voucher); the product's stock went down by one |
+| Customer account and loyalty | Signed in by emailed link; "Meine Buchungen" shows the 80 points the paid visit earned |
+| Reviews | Written for the paid visit with overall, team and ambience stars; held until the owner published it (the default); then shown as a verified visit with the salon's reply; sorting (newest, best, lowest) and the star filter work |
+| Roles | A staff member opens the calendar and the till (200) but not the service settings or team access (403) |
+
+**`settings_check.py`, 13 of 13 checks passed** (second salon). Each check
+changes one setting, books what it needs as the team, reads the free times
+from the public booking page and puts the setting back:
+
+| Setting | Seen on the booking page |
+| --- | --- |
+| Online booking open | 36 free times when open, none when closed |
+| Show prices | "CHF 65.–" shown, then hidden |
+| Bookable up to (days ahead) | Limit 7 days: times in 2 days, none in 12 days |
+| Minimum notice | 30 days: none in 12 days; 1 hour: 36 |
+| Bookable online on (weekdays) | Monday off: no times on Monday, 35 on Tuesday; back on: times again |
+| Break afterwards | Manicure 10:00–10:45 with 30 minutes' break: next time 11:15 (without: 10:45) |
+| Preparation beforehand | Gel nails at 14:00 with 15 minutes' preparation: latest manicure before it 13:00 (without: 13:15) |
+| Team members needed | A lash tint needing two took Lea and Mia; Mia's other times skip it |
+| Rooms and equipment | Laser legs with Lea 11:00–12:00: Mia offered laser armpits only from 12:00, other services at 11:00 |
+| Standby time | Gel nails 10:00–11:30 with standby 10:30–11:00: a lash tint at 10:30 offered only with "book others in standby time" on |
+| Flexible start times | Lash tint 10:00–10:20 on a 30-minute grid: 10:20 and 09:15 offered only with the setting on |
+| Free times shown | Manicure at 10:00: 09:35 (leaving 5 minutes) hidden with "no short gaps", 09:40 kept |
+| Time and price per team member | The team step shows Lea "1 Std. 30 Min. · CHF 200.–"; booked: Lea 90 minutes for CHF 200, Mia 75 minutes for CHF 180 |
+
+Not used live, because they need an account with an outside service:
+paying online (in advance, required per service, or optional), the card
+saved when booking and the fees charged to it (Stripe), and text messages
+(SMS gateway). Their code is tested against recorded answers from those
+services (for example `test_card_guarantee.py`, `test_dynamic_pricing.py`, `test_modules.py`, `test_abuse_cases.py`).
+
 ## How this was checked
 
 The reference page carries its data as JSON in the page source (the salon's

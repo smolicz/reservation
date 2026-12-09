@@ -895,7 +895,8 @@ class PackagePassForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if self.instance.pk:
+        # Read-only roles get the form without these fields.
+        if self.instance.pk and "package" in self.fields:
             self.fields["package"].disabled = True
         if "valid_until" in self.fields:
             self.fields["valid_until"].required = False

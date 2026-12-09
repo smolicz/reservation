@@ -1,5 +1,6 @@
 """Callbacks from the online payment provider."""
 from django.http import HttpResponse, HttpResponseBadRequest
+from django.http.request import RawPostDataException
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
@@ -11,7 +12,11 @@ from salon.models import CardGuarantee, Payment
 @csrf_exempt  # authenticated by the provider's signature instead
 @require_POST
 def webhook(request):
-    if len(request.body) > 256_000:
+    try:
+        body = request.body
+    except RawPostDataException:  # a form upload, already read for the request checks; the provider sends JSON
+        return HttpResponseBadRequest()
+    if len(body) > 256_000:
         return HttpResponseBadRequest()
     result = get_payments().parse_webhook(request)
     if result is None or not result.provider_ref:

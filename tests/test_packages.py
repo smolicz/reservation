@@ -190,6 +190,9 @@ def test_lowest_role_cannot_activate_or_sell_packages(client):
     pending = packages.order(package, buyer_name="X", buyer_email="x@example.ch")
     client.force_login(make_member(tenant, role=Membership.Role.STAFF))
     assert client.get("/admin/salon/packagepass/").status_code == 200
+    # Staff may look at a sold package; the page is read-only.
+    page = client.get(f"/admin/salon/packagepass/{pending.pk}/change/")
+    assert page.status_code == 200 and 'name="status"' not in page.content.decode()
     client.post("/admin/salon/packagepass/", {"action": "mark_paid", "_selected_action": [pending.pk], "index": 0})
     client.post("/admin/salon/packagepass/add/", {"package": package.pk, "status": "active",
                                                   "uses-TOTAL_FORMS": 0, "uses-INITIAL_FORMS": 0})
