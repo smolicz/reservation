@@ -14,19 +14,21 @@ class RejectNullCharacters:
     """Answer 400 when the address, the query, a form field or a cookie contains a NUL character.
 
     No page has a use for one, and PostgreSQL refuses text containing it with an error, so such a value
-    reaching a database query (a booking link, a search) would otherwise end in a server error.
+    reaching a database query (a booking link, a search) would otherwise end in a server error. The check
+    runs just before the page's view, after the CSRF check (this middleware comes after Django's in
+    MIDDLEWARE), so a form posted from elsewhere is refused for that first, whatever it contains.
     """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if self._found(request):
-            response = HttpResponseBadRequest("Bad request.", content_type="text/plain; charset=utf-8")
-            response["X-Frame-Options"] = "DENY"
-            response["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
-            return response
         return self.get_response(request)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        if self._found(request):
+            return HttpResponseBadRequest("Bad request.", content_type="text/plain; charset=utf-8")
+        return None
 
     @staticmethod
     def _found(request) -> bool:

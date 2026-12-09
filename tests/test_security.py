@@ -8,7 +8,7 @@ from decimal import Decimal
 import pytest
 from django import forms
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import RequestFactory, override_settings
+from django.test import Client, RequestFactory, override_settings
 from PIL import Image
 
 from salon import booking as rules
@@ -186,6 +186,12 @@ def test_nul_character_in_a_form_field_or_cookie_is_refused(client):
     assert client.get("/", HTTP_COOKIE="sessionid=abc\x00").status_code == 400
     assert client.get("/").status_code == 200
     assert client.get("/book/", {"s": "1"}).status_code == 200
+
+
+def test_csrf_check_comes_before_the_nul_check():
+    make_salon()
+    strict = Client(enforce_csrf_checks=True)
+    assert strict.post("/me/login/", {"email": "a\x00@example.ch", "csrfmiddlewaretoken": "x\x00"}).status_code == 403
 
 
 def test_payment_callback_refuses_a_form_upload(client):
