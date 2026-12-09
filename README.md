@@ -373,6 +373,10 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
 `HSTS_INCLUDE_SUBDOMAINS=1` and `HSTS_PRELOAD=1` can be set when every
 subdomain of the domain is served over HTTPS.
 
+The results of automated security scans (bandit, pip-audit, semgrep, Django's
+deploy check and a wapiti scan of the running site), and how to run them
+again, are in [docs/security-scans.md](docs/security-scans.md).
+
 ## Settings
 
 All settings are environment variables in `.env`.
