@@ -352,16 +352,16 @@ class BookingAdmin(TenantScopedAdmin):
     form = BookingChangeForm
     readonly_fields = [
         "customer", "contact_name", "contact_phone", "ends_at", "price_details", "note", "source", "created_at",
-        "confirmed_at", "cancelled_at", "customer_link",
+        "confirmed_at", "cancelled_at", "customer_link", "card",
     ]
     fieldsets = [
         (None, {"fields": ["customer", "contact_name", "contact_phone", "employee", "starts_at", "ends_at", "status"]}),
-        (_("Price"), {"fields": ["price_details", "payment"]}),
+        (_("Price"), {"fields": ["price_details", "payment", "card"]}),
         (_("Notes"), {"fields": ["note", "staff_note"]}),
         (_("History"), {"fields": ["source", "created_at", "confirmed_at", "cancelled_at", "customer_link"]}),
     ]
     inlines = [BookingItemInline]
-    actions = ["mark_completed", "mark_no_show", "cancel_bookings", "export_csv"]
+    actions = ["mark_completed", "mark_no_show", "cancel_bookings", "cancel_for_customer", "charge_fee", "export_csv"]
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related("customer", "employee").prefetch_related("items")
@@ -372,6 +372,8 @@ class BookingAdmin(TenantScopedAdmin):
     def get_actions(self, request):
         actions = super().get_actions(request)
         actions.pop("delete_selected", None)
+        if self._role(request) not in access.MANAGERS:
+            actions.pop("charge_fee", None)
         return actions
 
     @admin.display(description=_("services"))
@@ -395,6 +397,16 @@ class BookingAdmin(TenantScopedAdmin):
             parts.append(f"− {obj.voucher_amount:.2f} " + gettext("gift voucher"))
         parts.append(f"= {obj.amount_due:.2f} {obj.tenant.currency}")
         return " ".join(parts)
+
+    @admin.display(description=_("card"))
+    def card(self, obj):
+        saved = rules.saved_card(obj)
+        parts = []
+        if saved is not None:
+            parts.append(gettext("saved on %(date)s") % {"date": timezone.localtime(saved.saved_at).strftime("%d.%m.%Y")})
+        for fee in obj.payments.filter(is_fee=True):
+            parts.append(f"{fee.description()}: {fee.currency} {fee.amount:.2f} ({fee.get_status_display()})")
+        return " · ".join(parts) or "–"
 
     @admin.display(description=_("customer's page"))
     def customer_link(self, obj):
@@ -500,6 +512,41 @@ class BookingAdmin(TenantScopedAdmin):
             messages.error(request, ERRORS[rules.NOT_ALLOWED])
         else:
             messages.success(request, gettext("The selected bookings were cancelled."))
+
+    @admin.action(description=_("Cancel at the customer's request (counts as their cancellation)"))
+    def cancel_for_customer(self, request, queryset):
+        skipped = 0
+        for booking in queryset:
+            if not self._may_cancel(request, booking):
+                skipped += 1
+                continue
+            try:
+                rules.cancel_booking(booking, by_salon=True, asked_by_customer=True)
+            except rules.BookingError:
+                skipped += 1
+        if skipped:
+            messages.error(request, ERRORS[rules.NOT_ALLOWED])
+        else:
+            messages.success(request, gettext("The selected bookings were cancelled."))
+
+    @admin.action(description=_("Charge the fee for a missed appointment or late cancellation to the saved card"))
+    def charge_fee(self, request, queryset):
+        if self._role(request) not in access.MANAGERS:
+            raise Http404  # taking money is for managers
+        results = {}
+        for booking in queryset.select_related("tenant"):
+            outcome = rules.charge_fee(booking)
+            results[outcome] = results.get(outcome, 0) + 1
+        if results.get("charged"):
+            messages.success(request, gettext("%(count)d fees charged.") % {"count": results["charged"]})
+        if results.get("declined"):
+            messages.error(request, gettext("%(count)d cards were declined.") % {"count": results["declined"]})
+        if results.get("already"):
+            messages.warning(request, gettext("%(count)d already charged.") % {"count": results["already"]})
+        if results.get("none"):
+            messages.warning(request, gettext(
+                "%(count)d without a fee: no saved card, not a missed appointment or late cancellation, or no fee set."
+            ) % {"count": results["none"]})
 
     @admin.action(description=_("Download as CSV"))
     def export_csv(self, request, queryset):
@@ -879,10 +926,11 @@ class PromoCodeAdmin(TenantScopedAdmin):
 
 @admin.register(Payment)
 class PaymentAdmin(TenantScopedAdmin):
-    list_display = ["created_at", "amount", "currency", "status", "booking", "voucher", "package_pass"]
-    list_filter = ["status"]
+    list_display = ["created_at", "amount", "currency", "status", "is_fee", "booking", "voucher", "package_pass"]
+    list_filter = ["status", "is_fee"]
     readonly_fields = [
-        "amount", "currency", "status", "booking", "voucher", "package_pass", "provider_ref", "created_at", "paid_at",
+        "amount", "currency", "status", "is_fee", "booking", "voucher", "package_pass", "provider_ref", "created_at",
+        "paid_at",
     ]
     fields = readonly_fields
 

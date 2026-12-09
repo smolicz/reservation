@@ -6,6 +6,14 @@ from django.utils.translation import gettext as _
 register = template.Library()
 
 
+@register.simple_tag
+def needs_card(tenant) -> bool:
+    """Online bookings at this salon are secured with a saved card."""
+    from salon.booking import needs_card_guarantee
+
+    return tenant is not None and needs_card_guarantee(tenant)
+
+
 @register.filter
 def stars(value) -> str:
     try:

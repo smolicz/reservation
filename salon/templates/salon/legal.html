@@ -33,6 +33,7 @@
   <h2>{% translate "Bookings" %}</h2>
   <p>{% translate "A booking made online is binding once it is confirmed by email." %}
      {% blocktranslate count hours=tenant.cancel_hours %}It can be cancelled or moved free of charge online up to {{ hours }} hour before the appointment.{% plural %}It can be cancelled or moved free of charge online up to {{ hours }} hours before the appointment.{% endblocktranslate %}</p>
+  {% include "salon/_fee_terms.html" %}
   {% if tenant.cancellation_policy %}<div class="description">{{ tenant.cancellation_policy|linebreaks }}</div>{% endif %}
   <h2>{% translate "Prices" %}</h2>
   <p>{% blocktranslate with currency=tenant.currency %}Prices are in {{ currency }}. Prices marked “from” depend on the effort and are agreed at the salon.{% endblocktranslate %}</p>

@@ -155,6 +155,20 @@ class Tenant(models.Model):
         _("waiting list"), default=True,
         help_text=_("Customers can ask to be told by email when a time frees up on a fully booked day."),
     )
+    card_guarantee = models.BooleanField(
+        _("secure online bookings with a card"), default=False,
+        help_text=_(
+            "Customers save a card when they book; nothing is charged then. A fee below can be charged to it "
+            "for a missed appointment or a late cancellation. Needs an online payment provider."
+        ),
+    )
+    no_show_fee_percent = models.PositiveSmallIntegerField(
+        _("fee for a missed appointment (% of the price)"), default=0, validators=[MaxValueValidator(100)],
+    )
+    late_cancel_fee_percent = models.PositiveSmallIntegerField(
+        _("fee for a late cancellation (% of the price)"), default=0, validators=[MaxValueValidator(100)],
+        help_text=_("For cancellations after the free cancellation time."),
+    )
     loyalty_enabled = models.BooleanField(
         _("loyalty points"), default=False,
         help_text=_("Customers collect points for every visit and get money off once they have enough."),
@@ -276,6 +290,8 @@ class Domain(models.Model):
         platform = getattr(settings, "PLATFORM_DOMAIN", "")
         if platform and (domain == platform or domain.endswith("." + platform)):
             raise ValidationError({"domain": _("Addresses under the platform domain are assigned automatically.")})
+        if self.card_guarantee and not (self.no_show_fee_percent or self.late_cancel_fee_percent):
+            raise ValidationError({"card_guarantee": _("Set a fee for missed appointments or late cancellations.")})
 
 
 class Membership(models.Model):

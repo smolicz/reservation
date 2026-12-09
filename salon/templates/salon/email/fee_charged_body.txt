@@ -1,0 +1,9 @@
+{% load i18n salon_tags %}{% autoescape off %}{% blocktranslate with name=customer.name %}Hello {{ name }}{% endblocktranslate %}
+
+{% if booking.status == "no_show" %}{% translate "You did not come to this appointment:" %}{% else %}{% translate "This appointment was cancelled after the free cancellation time:" %}{% endif %}
+
+{% include "salon/email/_booking.txt" %}
+
+{% price payment.amount tenant as amount %}{% blocktranslate %}As set out in our cancellation terms, we have charged {{ amount }} to the card you saved with the booking.{% endblocktranslate %}
+{% translate "If you think this is a mistake, please reply to this email." %}
+{% include "salon/email/_footer.txt" %}{% endautoescape %}

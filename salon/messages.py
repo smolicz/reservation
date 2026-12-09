@@ -31,6 +31,7 @@ SALON_CANCELLED = "salon_cancelled"
 SALON_REFUND = "salon_refund"
 SALON_ORDER_REFUND = "salon_order_refund"
 SALON_REVIEW = "salon_review"
+FEE_CHARGED = "fee_charged"
 
 
 @dataclass(frozen=True)
@@ -168,6 +169,14 @@ def payment_to_refund(payment) -> None:
             Recipient(address), SALON_ORDER_REFUND, tenant, quiet=True, payment=payment, item=item,
             buyer_name=getattr(item, "buyer_name", ""), buyer_email=getattr(item, "buyer_email", ""),
         )
+
+
+def fee_to_customer(booking, payment) -> None:
+    """Tell the customer a fee was charged to their saved card. Never raises."""
+    send(
+        booking.customer, FEE_CHARGED, booking.tenant, quiet=True,
+        booking=booking, customer=contact(booking), urls=booking_urls(booking), payment=payment,
+    )
 
 
 def review_to_salon(review) -> None:

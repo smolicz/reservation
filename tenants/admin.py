@@ -28,6 +28,7 @@ PROFILE_FIELDSETS = [
         "offer_online_payment", "require_prepayment", "reminder_hours", "ask_for_reviews", "review_approval",
         "waitlist_enabled",
     ]}),
+    (_("Missed appointments"), {"fields": ["card_guarantee", "no_show_fee_percent", "late_cancel_fee_percent"]}),
     (_("Loyalty points"), {"fields": [
         "loyalty_enabled", "loyalty_points_per_chf", "loyalty_reward_points", "loyalty_reward_amount",
     ]}),

@@ -9,8 +9,9 @@ from django.db.models import Q
 from django.utils import timezone
 
 from modules.loader import get_payments
+from modules.payments import PaymentProviderError
 from salon import availability, loyalty, messages, packages, vouchers, waitlist
-from salon.models import Booking, BookingItem, Customer, Payment, PromoCode, Voucher, VoucherUse
+from salon.models import Booking, BookingItem, CardGuarantee, Customer, Payment, PromoCode, Voucher, VoucherUse
 from tenants.models import Tenant
 
 log = logging.getLogger(__name__)
@@ -184,6 +185,14 @@ def needs_online_payment(tenant) -> bool:
     return tenant.require_prepayment and get_payments().online
 
 
+def needs_card_guarantee(tenant) -> bool:
+    """Online bookings are secured with a saved card (when nothing is paid in advance)."""
+    return (
+        tenant.card_guarantee and get_payments().card_setup and not needs_online_payment(tenant)
+        and bool(tenant.no_show_fee_percent or tenant.late_cancel_fee_percent)
+    )
+
+
 def create_booking(
     tenant, services, start, *, employee=None, details: CustomerDetails = None, customer=None,
     note: str = "", promo_code: str = "", voucher_code: str = "", package_code: str = "", verified: bool = False,
@@ -252,9 +261,11 @@ def create_booking(
         )
         voucher_amount = min(voucher.balance, rest - discount - loyalty_amount) if voucher else Decimal("0")
         confirmed = by_staff or verified
-        online = (
-            (not by_staff) and needs_online_payment(tenant) and rest - discount - loyalty_amount - voucher_amount > 0
-        )
+        due = rest - discount - loyalty_amount - voucher_amount
+        online = (not by_staff) and needs_online_payment(tenant) and due > 0
+        # The card step works like a payment step, except that nothing is charged.
+        card = (not by_staff) and needs_card_guarantee(tenant) and due > 0
+        online = online or card
 
         booking = Booking.objects.create(
             tenant=tenant, customer=customer, employee=employee, starts_at=start, ends_at=ends_at,
@@ -265,6 +276,7 @@ def create_booking(
             confirmed_at=now if confirmed and not online else None,
             hold_until=None if confirmed and not online else now + timedelta(minutes=tenant.hold_minutes),
             payment=Booking.Payment.OPEN if online else Booking.Payment.AT_SALON,
+            card_guarantee=card,
             contact_name=(details.name if details else "") or customer.name,
             contact_phone=(details.phone if details else "") or (customer.phone if customer.verified_at else ""),
             wants_news=bool(details and details.marketing_ok),
@@ -403,11 +415,16 @@ def start_payment(booking, return_url: str, now=None) -> str:
             # Keep the time while the customer is at the checkout.
             booking.hold_until = now + CHECKOUT_HOLD
             booking.save(update_fields=["hold_until"])
-            payment = Payment.objects.create(
-                tenant=booking.tenant, booking=booking, amount=booking.amount_due, currency=booking.tenant.currency
-            )
+            if booking.card_guarantee:
+                guarantee = CardGuarantee.objects.create(tenant=booking.tenant, booking=booking)
+            else:
+                payment = Payment.objects.create(
+                    tenant=booking.tenant, booking=booking, amount=booking.amount_due, currency=booking.tenant.currency
+                )
     if failed:
         raise BookingError(failed)
+    if booking.card_guarantee:
+        return get_payments().start_card_setup(guarantee, return_url)
     return get_payments().start(payment, return_url)
 
 
@@ -557,6 +574,85 @@ def payment_received(payment, amount_minor=None, currency=None, now=None) -> boo
     return True
 
 
+def card_saved(guarantee, setup_ref: str, now=None) -> bool:
+    """The provider reports a saved card (a genuine callback). Confirms the booking if its time is still free."""
+    now = now or timezone.now()
+    confirmed = cancelled = False
+    with transaction.atomic():
+        _lock_tenant(guarantee.tenant)
+        guarantee = CardGuarantee.objects.select_for_update().get(pk=guarantee.pk)
+        if guarantee.status == CardGuarantee.Status.SAVED:
+            return False
+        guarantee.status, guarantee.setup_ref, guarantee.saved_at = CardGuarantee.Status.SAVED, setup_ref[:200], now
+        guarantee.save(update_fields=["status", "setup_ref", "saved_at"])
+        booking = Booking.objects.select_related("tenant", "customer", "employee").get(pk=guarantee.booking_id)
+        if booking.status == Booking.Status.PENDING and booking.card_guarantee and booking.payment == Booking.Payment.OPEN:
+            if booking.starts_at <= now or _hold_problem(booking, now):
+                _cancel(booking, now, by_salon=False)  # too late: the time is gone; nothing was charged
+                cancelled = True
+            else:
+                booking.payment = Booking.Payment.AT_SALON
+                booking.save(update_fields=["payment"])
+                _mark_confirmed(booking, now)
+                confirmed = True
+    if confirmed:
+        messages.to_customer(booking, messages.BOOKING_CONFIRMED, quiet=True)
+        messages.to_salon(booking, messages.SALON_BOOKED)
+    if cancelled:
+        messages.to_customer(booking, messages.BOOKING_CANCELLED, quiet=True)
+    return True
+
+
+def saved_card(booking) -> CardGuarantee | None:
+    return booking.cards.filter(status=CardGuarantee.Status.SAVED).order_by("-saved_at").first()
+
+
+def fee_for(booking) -> Decimal:
+    """What the salon's terms allow it to charge for a missed appointment or a late cancellation (0: nothing)."""
+    tenant = booking.tenant
+    if booking.status == Booking.Status.NO_SHOW:
+        percent = tenant.no_show_fee_percent
+    elif (
+        booking.status == Booking.Status.CANCELLED and not booking.cancelled_by_salon and booking.confirmed_at
+        and booking.cancelled_at is not None and booking.cancelled_at >= booking.cancel_deadline
+    ):
+        percent = tenant.late_cancel_fee_percent
+    else:
+        return Decimal("0")
+    return (booking.amount_due * percent / 100).quantize(Decimal("0.01"))
+
+
+def charge_fee(booking, now=None) -> str:
+    """Charge the fee for a missed appointment or a late cancellation to the saved card.
+
+    Returns charged / declined / already / none. Never charges a booking twice.
+    """
+    now = now or timezone.now()
+    with transaction.atomic():
+        _lock_tenant(booking.tenant)
+        booking = Booking.objects.select_related("tenant", "customer").get(pk=booking.pk)
+        fee = fee_for(booking)
+        card = saved_card(booking)
+        if fee <= 0 or card is None or not get_payments().card_setup:
+            return "none"
+        if booking.payments.filter(is_fee=True, status__in=[Payment.Status.OPEN, Payment.Status.PAID]).exists():
+            return "already"
+        payment = Payment.objects.create(
+            tenant=booking.tenant, booking=booking, amount=fee, currency=booking.tenant.currency, is_fee=True,
+        )
+    try:
+        charged = get_payments().charge_saved_card(payment, card)
+    except PaymentProviderError:
+        log.warning("Could not charge a fee for booking %s", booking.pk)
+        charged = False
+    payment.status = Payment.Status.PAID if charged else Payment.Status.FAILED
+    payment.paid_at = now if charged else None
+    payment.save(update_fields=["status", "paid_at"])
+    if charged:
+        messages.fee_to_customer(booking, payment)
+    return "charged" if charged else "declined"
+
+
 def _cancel(booking, now, by_salon: bool) -> None:
     booking.status = Booking.Status.CANCELLED
     booking.cancelled_at = now
@@ -574,8 +670,13 @@ def _tell_waiting_list(tenant, start, now) -> None:
         log.exception("Could not check the waiting list of tenant %s", tenant.pk)
 
 
-def cancel_booking(booking, *, by_salon: bool = False, now=None, notify: bool = True) -> None:
+def cancel_booking(
+    booking, *, by_salon: bool = False, now=None, notify: bool = True, asked_by_customer: bool = False,
+) -> None:
+    """Cancel a booking. ``by_salon``: the team does it, at any time; ``asked_by_customer``: the team
+    does it because the customer asked (by phone, say), so it counts as the customer's cancellation."""
     now = now or timezone.now()
+    asked_by_customer = asked_by_customer and by_salon
     with transaction.atomic():
         _lock_tenant(booking.tenant)
         booking.refresh_from_db()
@@ -586,10 +687,10 @@ def cancel_booking(booking, *, by_salon: bool = False, now=None, notify: bool = 
         if not by_salon and not booking.customer_may_change(now):
             raise BookingError(TOO_LATE)
         was_pending = booking.status == Booking.Status.PENDING
-        _cancel(booking, now, by_salon)
+        _cancel(booking, now, by_salon and not asked_by_customer)
     _tell_waiting_list(booking.tenant, booking.starts_at, now)
     if notify and not (was_pending and not by_salon):
-        messages.to_customer(booking, messages.BOOKING_CANCELLED, quiet=True, sms=by_salon)
+        messages.to_customer(booking, messages.BOOKING_CANCELLED, quiet=True, sms=by_salon and not asked_by_customer)
     if not by_salon and not was_pending:
         messages.to_salon(booking, messages.SALON_CANCELLED)
 

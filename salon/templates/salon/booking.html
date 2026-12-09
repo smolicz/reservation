@@ -5,7 +5,11 @@
 <h1>{% translate "Your booking" %}</h1>
 {% if error %}<p class="notice notice-bad" role="alert">{{ error }}</p>{% endif %}
 {% include "salon/_booking_facts.html" %}
-{% if booking.status == "pending" and booking.payment == "open" %}
+{% if booking.status == "pending" and booking.payment == "open" and booking.card_guarantee %}
+  <p class="notice notice-warn">{% translate "Your booking is held for you. It is confirmed once you have saved a card. Nothing is charged now." %}</p>
+  <form method="post">{% csrf_token %}<button type="submit" name="action" value="pay">{% translate "Add card" %}</button></form>
+  {% include "salon/_fee_terms.html" %}
+{% elif booking.status == "pending" and booking.payment == "open" %}
   <p class="notice notice-warn">{% translate "Your booking is held for you. It is confirmed once you have paid." %}</p>
   <form method="post">{% csrf_token %}<button type="submit" name="action" value="pay">{% translate "Pay now" %}</button></form>
 {% elif booking.status == "pending" %}
@@ -18,6 +22,9 @@
   </form>
 {% elif booking.payment == "paid" %}
   <p class="notice">{% translate "Paid online. Thank you!" %}</p>
+{% endif %}
+{% if booking.card_guarantee and booking.status == "confirmed" %}
+  <p class="hint">{% translate "Secured with the card you saved. You pay at the salon as usual." %}</p>
 {% endif %}
 {% if booking.status == "confirmed" or booking.status == "pending" %}
   <p><a class="button secondary" href="{% url 'salon:booking_ics' booking.token %}">{% translate "Add to calendar" %}</a></p>

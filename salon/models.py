@@ -436,6 +436,8 @@ class Booking(TenantOwned):
     package_amount = models.DecimalField(_("covered by a package"), default=Decimal("0"), **MONEY)
     loyalty_amount = models.DecimalField(_("paid with points"), default=Decimal("0"), **MONEY)
     payment = models.CharField(_("payment"), max_length=10, choices=Payment.choices, default=Payment.AT_SALON)
+    # The online step of this booking saves a card instead of taking a payment (see CardGuarantee).
+    card_guarantee = models.BooleanField(_("secured with a card"), default=False, editable=False)
     promo = models.ForeignKey(
         PromoCode, on_delete=models.SET_NULL, null=True, blank=True, related_name="bookings", verbose_name=_("promo code"),
     )
@@ -780,6 +782,8 @@ class Payment(TenantOwned):
     amount = models.DecimalField(_("amount"), **MONEY)
     currency = models.CharField(max_length=3)
     status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.OPEN)
+    # A fee for a missed appointment or a late cancellation, charged to a saved card.
+    is_fee = models.BooleanField(_("fee"), default=False, editable=False)
     provider_ref = models.CharField(max_length=200, blank=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     paid_at = models.DateTimeField(null=True, blank=True)
@@ -795,8 +799,37 @@ class Payment(TenantOwned):
         from django.utils.translation import gettext
 
         if self.booking_id:
+            if self.is_fee:
+                with translation.override(self.tenant.language):
+                    if self.booking.status == Booking.Status.NO_SHOW:
+                        return gettext("Fee for a missed appointment")
+                    return gettext("Fee for a late cancellation")
             return self.booking.service_names()
         if self.package_pass_id:
             return self.package_pass.package.name
         with translation.override(self.tenant.language):
             return gettext("Gift voucher")
+
+
+class CardGuarantee(TenantOwned):
+    """A card the customer saved to secure a booking. Nothing is charged when it is saved."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", _("waiting for the card")
+        SAVED = "saved", _("card saved")
+
+    booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="cards", verbose_name=_("booking"))
+    status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.PENDING)
+    provider_ref = models.CharField(max_length=200, blank=True, db_index=True)  # the provider's checkout
+    customer_ref = models.CharField(max_length=200, blank=True)  # the customer at the provider
+    setup_ref = models.CharField(max_length=200, blank=True)  # what the provider saved the card under
+    created_at = models.DateTimeField(auto_now_add=True)
+    saved_at = models.DateTimeField(_("saved at"), null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("saved card")
+        verbose_name_plural = _("saved cards")
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return self.get_status_display()

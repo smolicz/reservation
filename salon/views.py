@@ -474,7 +474,8 @@ def booking_detail(request, token):
             if action == "pay" and booking.payment == Booking.Payment.OPEN and booking.status == Booking.Status.PENDING:
                 if _too_many(request, "pay", limit=20) or _too_many_for(f"pay:booking:{booking.pk}", limit=5):
                     return _slow_down()
-                if get_payments().online and booking.amount_due > 0:
+                provider = get_payments()
+                if (provider.card_setup if booking.card_guarantee else provider.online) and booking.amount_due > 0:
                     url = rules.start_payment(booking, request.tenant.absolute(reverse("salon:booking", args=[token])))
                     return redirect(url)
             if action == "pay_now" and rules.may_pay_online(booking):

@@ -188,6 +188,7 @@
   {% endif %}
   <h3>{% translate "Cancellation policy" %}</h3>
   <p>{% blocktranslate count hours=tenant.cancel_hours %}Bookings can be cancelled or moved free of charge online up to {{ hours }} hour before the appointment.{% plural %}Bookings can be cancelled or moved free of charge online up to {{ hours }} hours before the appointment.{% endblocktranslate %}</p>
+  {% include "salon/_fee_terms.html" %}
   {% if tenant.cancellation_policy %}<div class="description">{{ tenant.cancellation_policy|linebreaks }}</div>{% endif %}
 </section>
 
