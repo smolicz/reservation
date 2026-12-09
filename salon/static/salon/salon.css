@@ -89,3 +89,4 @@ details.codes summary { cursor: pointer; color: var(--accent); margin-bottom: 8p
 .pager { display: flex; gap: 16px; }
 @media (max-width: 40rem) { .search { grid-template-columns: 1fr; } }
 @media print { .site-header, .site-footer, button, form { display: none !important; } }
+.button.small, a.button.small { padding: 6px 12px; font-size: 0.9em; }

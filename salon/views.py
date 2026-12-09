@@ -15,10 +15,11 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from modules.loader import get_payments
 from modules.notifications import NotificationError
 from modules.payments import PaymentProviderError
-from salon import availability, booking as rules, customer_auth, ics, messages, vouchers
-from salon.forms import DetailsForm, LoginForm, ReviewForm, VoucherCheckForm, VoucherForm
+from salon import availability, booking as rules, customer_auth, ics, messages, packages, vouchers
+from salon.forms import DetailsForm, LoginForm, PackageBuyForm, ReviewForm, VoucherCheckForm, VoucherForm
 from salon.models import (
-    WEEKDAYS, Booking, Closure, Employee, GalleryImage, OpeningHours, Review, Service, ServiceCategory, Voucher,
+    WEEKDAYS, Booking, Closure, Employee, GalleryImage, OpeningHours, PackagePass, Review, Service, ServiceCategory,
+    Voucher,
 )
 from signups import ratelimit
 
@@ -29,6 +30,7 @@ ERRORS = {
     rules.CLOSED: gettext_lazy("Online booking is closed at the moment."),
     rules.BAD_PROMO: gettext_lazy("This promo code is not valid."),
     rules.BAD_VOUCHER: gettext_lazy("This gift voucher code is not valid or has no value left."),
+    rules.BAD_PACKAGE: gettext_lazy("This package code is not valid, has no sessions left or is for other services."),
     rules.NOT_ALLOWED: gettext_lazy("This is not possible."),
     rules.TOO_MANY: gettext_lazy("There are too many unconfirmed bookings for this email address or connection at the moment. Please try again later."),
     rules.LIMIT: gettext_lazy("You cannot book more appointments online at the moment. Please call the salon."),
@@ -113,6 +115,7 @@ def home(request):
         "closures": Closure.objects.filter(tenant=tenant, end_date__gte=today)[:5],
         "customer": customer_auth.current(request),
         "payment_online": get_payments().online,
+        "offers": list(packages.offered(tenant, online=True)),
     }
     return render(request, "salon/home.html", context)
 
@@ -294,11 +297,12 @@ def book(request):
                     tenant, services, start, employee=employee,
                     details=rules.CustomerDetails(data["name"], data["email"], data["phone"], data["marketing_ok"]),
                     customer=customer if verified else None, note=data["note"],
-                    promo_code=data["promo_code"], voucher_code=data["voucher_code"], verified=verified,
+                    promo_code=data["promo_code"], voucher_code=data["voucher_code"],
+                    package_code=data["package_code"], verified=verified,
                     client=client, client_wide=client_wide,
                 )
             except rules.BookingError as exc:
-                field = {"bad_promo": "promo_code", "bad_voucher": "voucher_code"}.get(exc.code)
+                field = {"bad_promo": "promo_code", "bad_voucher": "voucher_code", "bad_package": "package_code"}.get(exc.code)
                 form.add_error(field, ERRORS[exc.code])
             except NotificationError:
                 form.add_error(None, _("We could not send the email. Please try again in a moment."))
@@ -557,6 +561,60 @@ def voucher_buy(request):
     return render(request, "salon/voucher_buy.html", {
         "form": form, "amounts": vouchers.AMOUNTS, "online": get_payments().online,
     }, status=status)
+
+
+@require_safe
+@tenant_required
+def package_list(request):
+    """Special offers: packages of several sessions."""
+    offers = list(packages.offered(request.tenant, online=True))
+    if not offers:
+        raise Http404
+    return render(request, "salon/packages.html", {"offers": offers, "online": get_payments().online})
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def package_buy(request, pk):
+    package = get_object_or_404(packages.offered(request.tenant, online=True), pk=pk)
+    form = PackageBuyForm(request.POST or None)
+    status = 200
+    if request.method == "POST":
+        if _too_many(request, "package", limit=10):
+            form.is_valid()
+            form.add_error(None, _("Too many attempts. Please try again later."))
+            status = 429
+        elif form.is_valid():
+            if form.is_bot:
+                return redirect("salon:home")
+            data = form.cleaned_data
+            package_pass = packages.order(package, buyer_name=data["buyer_name"], buyer_email=data["buyer_email"])
+            return redirect("salon:package_pass", token=package_pass.token)
+    return render(request, "salon/package_buy.html", {
+        "package": package, "form": form, "online": get_payments().online,
+    }, status=status)
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+@tenant_required
+def package_pass(request, token):
+    package_pass = get_object_or_404(
+        PackagePass.objects.select_related("package__service", "package__option"), token=token, tenant=request.tenant,
+    )
+    error = None
+    if request.method == "POST" and package_pass.status == PackagePass.Status.PENDING and get_payments().online:
+        if _too_many(request, "pay", limit=20) or _too_many_for(f"pay:package:{package_pass.pk}", limit=5):
+            return _slow_down()
+        try:
+            url = packages.start_payment(
+                package_pass, request.tenant.absolute(reverse("salon:package_pass", args=[token]))
+            )
+            return redirect(url)
+        except PaymentProviderError:
+            error = _("The payment could not be started. Please try again in a moment.")
+    return render(request, "salon/package_pass.html", {
+        "package_pass": package_pass, "online": get_payments().online, "error": error,
+    })
 
 
 @require_http_methods(["GET", "HEAD", "POST"])

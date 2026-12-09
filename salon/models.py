@@ -403,6 +403,7 @@ class Booking(TenantOwned):
     total = models.DecimalField(_("price"), default=Decimal("0"), **MONEY)
     discount = models.DecimalField(_("discount"), default=Decimal("0"), **MONEY)
     voucher_amount = models.DecimalField(_("paid with gift voucher"), default=Decimal("0"), **MONEY)
+    package_amount = models.DecimalField(_("covered by a package"), default=Decimal("0"), **MONEY)
     payment = models.CharField(_("payment"), max_length=10, choices=Payment.choices, default=Payment.AT_SALON)
     promo = models.ForeignKey(
         PromoCode, on_delete=models.SET_NULL, null=True, blank=True, related_name="bookings", verbose_name=_("promo code"),
@@ -437,7 +438,7 @@ class Booking(TenantOwned):
 
     @property
     def amount_due(self) -> Decimal:
-        return max(self.total - self.discount - self.voucher_amount, Decimal("0"))
+        return max(self.total - self.package_amount - self.discount - self.voucher_amount, Decimal("0"))
 
     @property
     def cancel_deadline(self):
@@ -476,6 +477,10 @@ class BookingItem(models.Model):
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, related_name="items")
     service = models.ForeignKey(Service, on_delete=models.SET_NULL, null=True, related_name="+")
     option = models.ForeignKey(ServiceOption, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    package_pass = models.ForeignKey(
+        "PackagePass", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        verbose_name=_("covered by package"),
+    )
     name = models.CharField(_("service"), max_length=300)
     duration_minutes = models.PositiveSmallIntegerField(_("duration (minutes)"))
     price = models.DecimalField(_("price"), **MONEY)
@@ -560,6 +565,111 @@ class Voucher(TenantOwned):
         return self.status == self.Status.ACTIVE and self.balance > 0 and day <= self.valid_until
 
 
+class Package(TenantOwned):
+    """An offer of several sessions of one service at a price (for example 6 laser sessions)."""
+
+    name = models.CharField(_("name"), max_length=160)
+    description = models.TextField(_("description"), blank=True, max_length=1000)
+    service = models.ForeignKey(Service, on_delete=models.PROTECT, related_name="packages", verbose_name=_("service"))
+    option = models.ForeignKey(
+        ServiceOption, on_delete=models.PROTECT, null=True, blank=True, related_name="packages",
+        verbose_name=_("variant"), help_text=_("Leave empty if the service has no variants."),
+    )
+    sessions = models.PositiveSmallIntegerField(
+        _("number of sessions"), validators=[MinValueValidator(2), MaxValueValidator(50)],
+    )
+    price = models.DecimalField(_("price"), max_digits=9, decimal_places=2, validators=[MinValueValidator(Decimal("1"))])
+    valid_months = models.PositiveSmallIntegerField(
+        _("valid for (months)"), default=12, validators=[MinValueValidator(1), MaxValueValidator(60)],
+    )
+    sold_online = models.BooleanField(_("sold online"), default=True)
+    is_active = models.BooleanField(_("offered"), default=True)
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+
+    class Meta:
+        verbose_name = _("package")
+        verbose_name_plural = _("packages")
+        ordering = ["position", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def clean(self):
+        _same_tenant(self, "service", self.service)
+        if self.option is not None and self.service_id and self.option.service_id != self.service_id:
+            raise ValidationError({"option": _("Choose a variant of this service.")})
+        if self.service_id and self.option is None and self.service.options.exists():
+            raise ValidationError({"option": _("Choose which variant the package is for.")})
+
+    @property
+    def regular_price(self) -> Decimal:
+        single = self.option.price if self.option is not None else self.service.price
+        return single * self.sessions
+
+    @property
+    def savings_percent(self) -> int:
+        regular = self.regular_price
+        if regular <= self.price:
+            return 0
+        return int((regular - self.price) * 100 / regular)
+
+    def covers(self, item_service, item_option) -> bool:
+        """Does a booked service (with its variant) count as one session of this package?"""
+        if item_service is None or item_service.pk != self.service_id:
+            return False
+        return self.option_id is None or (item_option is not None and item_option.pk == self.option_id)
+
+
+class PackagePass(TenantOwned):
+    """A package someone bought: a code worth a number of sessions."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", _("not yet paid")
+        ACTIVE = "active", _("valid")
+        VOID = "void", _("cancelled")
+
+    package = models.ForeignKey(Package, on_delete=models.PROTECT, related_name="passes", verbose_name=_("package"))
+    code = models.CharField(_("code"), max_length=24, unique=True, default=new_voucher_code, editable=False)
+    token = models.CharField(max_length=64, unique=True, default=new_token, editable=False)
+    status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.PENDING)
+    sessions = models.PositiveSmallIntegerField(_("sessions"), editable=False)
+    remaining = models.PositiveSmallIntegerField(_("sessions left"), default=0, editable=False)
+    price = models.DecimalField(_("price"), max_digits=9, decimal_places=2, editable=False)
+    buyer_name = models.CharField(_("bought by"), max_length=200, blank=True)
+    buyer_email = models.EmailField(_("email of the buyer"), blank=True)
+    valid_until = models.DateField(_("valid until"))
+    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
+    paid_at = models.DateTimeField(_("paid at"), null=True, blank=True, editable=False)
+    sold_online = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        verbose_name = _("sold package")
+        verbose_name_plural = _("sold packages")
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return self.code
+
+    def usable(self, day) -> bool:
+        return self.status == self.Status.ACTIVE and self.remaining > 0 and day <= self.valid_until
+
+
+class PackageUse(models.Model):
+    package_pass = models.ForeignKey(PackagePass, on_delete=models.CASCADE, related_name="uses")
+    booking = models.ForeignKey(
+        "Booking", on_delete=models.SET_NULL, null=True, blank=True, related_name="package_uses",
+    )
+    sessions = models.SmallIntegerField(_("sessions"))
+    note = models.CharField(_("note"), max_length=200, blank=True)
+    created_at = models.DateTimeField(_("at"), auto_now_add=True)
+    tenant_path = "package_pass__tenant"
+
+    class Meta:
+        verbose_name = _("use of a package")
+        verbose_name_plural = _("uses of packages")
+        ordering = ["created_at"]
+
+
 class VoucherUse(models.Model):
     voucher = models.ForeignKey(Voucher, on_delete=models.CASCADE, related_name="uses")
     booking = models.ForeignKey(Booking, on_delete=models.SET_NULL, null=True, blank=True, related_name="voucher_uses")
@@ -575,7 +685,7 @@ class VoucherUse(models.Model):
 
 
 class Payment(TenantOwned):
-    """One online payment attempt for a booking or a gift voucher."""
+    """One online payment attempt for a booking, a gift voucher or a package."""
 
     class Status(models.TextChoices):
         OPEN = "open", _("open")
@@ -584,6 +694,9 @@ class Payment(TenantOwned):
 
     booking = models.ForeignKey(Booking, on_delete=models.CASCADE, null=True, blank=True, related_name="payments")
     voucher = models.ForeignKey(Voucher, on_delete=models.CASCADE, null=True, blank=True, related_name="payments")
+    package_pass = models.ForeignKey(
+        PackagePass, on_delete=models.CASCADE, null=True, blank=True, related_name="payments",
+    )
     amount = models.DecimalField(_("amount"), **MONEY)
     currency = models.CharField(max_length=3)
     status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.OPEN)
@@ -595,3 +708,15 @@ class Payment(TenantOwned):
         verbose_name = _("online payment")
         verbose_name_plural = _("online payments")
         ordering = ["-created_at"]
+
+    def description(self) -> str:
+        """What is being paid for, as shown at the checkout (never a voucher or package code)."""
+        from django.utils import translation
+        from django.utils.translation import gettext
+
+        if self.booking_id:
+            return self.booking.service_names()
+        if self.package_pass_id:
+            return self.package_pass.package.name
+        with translation.override(self.tenant.language):
+            return gettext("Gift voucher")

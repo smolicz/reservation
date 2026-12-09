@@ -26,6 +26,7 @@ class DetailsForm(HoneypotMixin):
     note = forms.CharField(label=_("Message to the salon"), max_length=1000, required=False, widget=forms.Textarea(attrs={"rows": 3}))
     promo_code = forms.CharField(label=_("Promo code"), max_length=40, required=False)
     voucher_code = forms.CharField(label=_("Gift voucher code"), max_length=24, required=False)
+    package_code = forms.CharField(label=_("Package code"), max_length=24, required=False)
     marketing_ok = forms.BooleanField(label=_("Send me news and offers by email."), required=False)
     accept = forms.BooleanField(label=_("I accept the cancellation policy."), required=True)
 
@@ -62,6 +63,11 @@ class VoucherForm(HoneypotMixin):
     buyer_email = forms.EmailField(label=_("Your email"), max_length=254, help_text=_("We send the voucher to this address."))
     recipient_name = forms.CharField(label=_("For (name on the voucher)"), max_length=200, required=False)
     message = forms.CharField(label=_("Personal message"), max_length=500, required=False, widget=forms.Textarea(attrs={"rows": 3}))
+
+
+class PackageBuyForm(HoneypotMixin):
+    buyer_name = forms.CharField(label=_("Your name"), max_length=200)
+    buyer_email = forms.EmailField(label=_("Your email"), max_length=254, help_text=_("We send the code to this address."))
 
 
 class VoucherCheckForm(forms.Form):

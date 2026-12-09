@@ -11,11 +11,12 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
-from salon import availability, reports, vouchers
+from salon import availability, packages, reports, vouchers
 from salon import booking as rules
 from salon.models import (
-    Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, OpeningHours, Payment, PromoCode,
-    Resource, Review, Service, ServiceCategory, ServiceOption, Voucher, VoucherUse, WorkingHours,
+    Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, OpeningHours, Package, PackagePass,
+    PackageUse, Payment, PromoCode, Resource, Review, Service, ServiceCategory, ServiceOption, Voucher, VoucherUse,
+    WorkingHours,
 )
 from signups.models import Signup
 from tenants import access
@@ -27,6 +28,7 @@ ERRORS = {
     rules.CLOSED: _("Online booking is closed."),
     rules.BAD_PROMO: _("This promo code is not valid."),
     rules.BAD_VOUCHER: _("This gift voucher code is not valid or has no value left."),
+    rules.BAD_PACKAGE: _("This package code is not valid, has no sessions left or is for other services."),
     rules.NOT_ALLOWED: _("This is not possible."),
     rules.TOO_MANY: _("Too many unconfirmed bookings."),
     rules.LIMIT: _("This is not possible."),
@@ -189,6 +191,9 @@ class CustomerAdmin(TenantScopedAdmin):
                 Voucher.objects.filter(tenant=request.tenant, buyer_email__iexact=email).update(
                     buyer_name="", buyer_email="", message="",
                 )
+                PackagePass.objects.filter(tenant=request.tenant, buyer_email__iexact=email).update(
+                    buyer_name="", buyer_email="",
+                )
                 Signup.objects.filter(session__tenant=request.tenant, email__iexact=email).update(name="–", email="")
         messages.success(request, gettext("%(count)d customers anonymised.") % {"count": count})
 
@@ -222,6 +227,7 @@ class NewBookingForm(forms.Form):
     start = forms.TimeField(label=_("time"), widget=forms.TimeInput(attrs={"type": "time"}))
     note = forms.CharField(label=_("internal note"), required=False, widget=forms.Textarea(attrs={"rows": 2}))
     voucher_code = forms.CharField(label=_("gift voucher code"), max_length=24, required=False)
+    package_code = forms.CharField(label=_("package code"), max_length=24, required=False)
     promo_code = forms.CharField(label=_("promo code"), max_length=40, required=False)
 
     def __init__(self, tenant, *args, **kwargs):
@@ -316,6 +322,8 @@ class BookingAdmin(TenantScopedAdmin):
         parts = [f"{obj.total:.2f}"]
         if obj.discount:
             parts.append(f"− {obj.discount:.2f} ({obj.promo})")
+        if obj.package_amount:
+            parts.append(f"− {obj.package_amount:.2f} " + gettext("package"))
         if obj.voucher_amount:
             parts.append(f"− {obj.voucher_amount:.2f} " + gettext("gift voucher"))
         parts.append(f"= {obj.amount_due:.2f} {obj.tenant.currency}")
@@ -459,7 +467,7 @@ class BookingAdmin(TenantScopedAdmin):
                 booking = rules.create_booking(
                     tenant, data["services"], form.start_at(), employee=data["employee"],
                     details=details, customer=data["customer"], by_staff=True,
-                    promo_code=data["promo_code"], voucher_code=data["voucher_code"],
+                    promo_code=data["promo_code"], voucher_code=data["voucher_code"], package_code=data["package_code"],
                 )
             except rules.BookingError as exc:
                 form.add_error(None, ERRORS[exc.code])
@@ -676,6 +684,119 @@ class VoucherAdmin(TenantScopedAdmin):
     def mark_paid(self, request, queryset):
         count = sum(vouchers.activate(v) for v in queryset.filter(status=Voucher.Status.PENDING))
         messages.success(request, gettext("%(count)d vouchers activated.") % {"count": count})
+
+
+@admin.register(Package)
+class PackageAdmin(TenantScopedAdmin):
+    roles = access.MANAGERS
+    readonly_roles = frozenset({access.STAFF})
+    list_display = ["name", "service", "option", "sessions", "price", "valid_months", "sold_online", "is_active", "position"]
+    list_editable = ["sold_online", "is_active", "position"]
+    fields = ["name", "description", "service", "option", "sessions", "price", "valid_months", "sold_online", "is_active", "position"]
+
+    def has_delete_permission(self, request, obj=None):
+        return False  # sold packages refer to it; switch "offered" off instead
+
+
+class PackageUseInline(TenantScopedInline, admin.TabularInline):
+    model = PackageUse
+    fields = ["created_at", "sessions", "booking", "note"]
+    readonly_fields = fields
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+class PackagePassForm(forms.ModelForm):
+    use_now = forms.IntegerField(
+        label=_("use sessions at the salon now"), required=False, min_value=1, max_value=50,
+        help_text=_("Sessions used at the counter, for visits not booked with the code."),
+    )
+
+    class Meta:
+        model = PackagePass
+        fields = ["package", "buyer_name", "buyer_email", "valid_until", "status"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields["package"].disabled = True
+        if "valid_until" in self.fields:
+            self.fields["valid_until"].required = False
+
+    def clean_use_now(self):
+        value = self.cleaned_data.get("use_now")
+        if value and (self.instance.pk is None or self.instance.status != PackagePass.Status.ACTIVE):
+            raise forms.ValidationError(_("The package is not valid."))
+        if value and value > self.instance.remaining:
+            raise forms.ValidationError(_("More sessions than are left."))
+        return value
+
+
+@admin.register(PackagePass)
+class PackagePassAdmin(TenantScopedAdmin):
+    roles = access.MANAGERS
+    readonly_roles = frozenset({access.STAFF})
+    list_display = ["code", "package", "remaining", "sessions", "status", "buyer_name", "valid_until", "created_at"]
+    list_filter = ["status", "package"]
+    search_fields = ["code", "buyer_name", "buyer_email"]
+    form = PackagePassForm
+    inlines = [PackageUseInline]
+    actions = ["mark_paid"]
+
+    def get_fields(self, request, obj=None):
+        if obj is None:
+            return ["package", "buyer_name", "buyer_email", "status"]
+        return ["code", "package", "sessions", "remaining", "price", "paid_at", "buyer_name", "buyer_email",
+                "valid_until", "status", "use_now"]
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        return fields + (["code", "sessions", "remaining", "price", "paid_at"] if obj is not None else [])
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        initial.setdefault("status", PackagePass.Status.ACTIVE)
+        return initial
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        with transaction.atomic():
+            if not change:
+                now = timezone.now()
+                obj.tenant = request.tenant
+                obj.sessions, obj.price = obj.package.sessions, obj.package.price
+                obj.valid_until = packages.valid_until_for(obj.package, now)
+                obj.buyer_email = obj.buyer_email.strip().lower()
+                if obj.status == PackagePass.Status.ACTIVE:
+                    obj.remaining, obj.paid_at = obj.sessions, now
+                obj.save()
+                return
+            locked = PackagePass.objects.select_for_update().get(pk=obj.pk)
+            obj.remaining, obj.paid_at, obj.sessions, obj.price = locked.remaining, locked.paid_at, locked.sessions, locked.price
+            if obj.valid_until is None:
+                obj.valid_until = locked.valid_until
+            if obj.status == PackagePass.Status.ACTIVE and locked.status == PackagePass.Status.PENDING:
+                obj.remaining, obj.paid_at = obj.sessions, timezone.now()
+            use_now = form.cleaned_data.get("use_now")
+            if use_now:
+                if use_now > obj.remaining or obj.status != PackagePass.Status.ACTIVE:
+                    messages.error(request, gettext("More sessions than are left."))
+                    use_now = None
+                else:
+                    obj.remaining -= use_now
+            obj.save()
+            if use_now:
+                PackageUse.objects.create(package_pass=obj, sessions=use_now, note=gettext("at the salon"))
+
+    @admin.action(description=_("Mark as paid and send the code"), permissions=["change"])
+    def mark_paid(self, request, queryset):
+        count = sum(packages.activate(p) for p in queryset.filter(status=PackagePass.Status.PENDING))
+        messages.success(request, gettext("%(count)d packages activated.") % {"count": count})
 
 
 @admin.register(PromoCode)

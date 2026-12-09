@@ -92,10 +92,11 @@
         {% if not customer %}<p class="hint">{% translate "We send you a link to confirm the booking." %}</p>{% endif %}</div>
       <div class="field">{{ form.phone.label_tag }}{{ form.phone }}{{ form.phone.errors }}</div>
       <div class="field">{{ form.note.label_tag }}{{ form.note }}{{ form.note.errors }}</div>
-      <details class="codes"{% if form.promo_code.errors or form.voucher_code.errors %} open{% endif %}>
-        <summary>{% translate "Promo code or gift voucher" %}</summary>
+      <details class="codes"{% if form.promo_code.errors or form.voucher_code.errors or form.package_code.errors %} open{% endif %}>
+        <summary>{% translate "Promo code, gift voucher or package" %}</summary>
         <div class="field">{{ form.promo_code.label_tag }}{{ form.promo_code }}{{ form.promo_code.errors }}</div>
         <div class="field">{{ form.voucher_code.label_tag }}{{ form.voucher_code }}{{ form.voucher_code.errors }}</div>
+        <div class="field">{{ form.package_code.label_tag }}{{ form.package_code }}{{ form.package_code.errors }}</div>
       </details>
       <div class="field check">{{ form.marketing_ok }} {{ form.marketing_ok.label_tag }}</div>
       <div class="field check">{{ form.accept }} {{ form.accept.label_tag }}{{ form.accept.errors }}</div>

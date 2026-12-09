@@ -1,0 +1,20 @@
+{% extends "signups/base.html" %}
+{% load i18n salon_tags %}
+{% block title %}{{ package.name }} · {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{{ package.name }}</h1>
+<dl class="facts">
+  <div><dt>{% translate "Service" %}</dt><dd>{{ package.service.name }}{% if package.option %} – {{ package.option.name }}{% endif %}</dd></div>
+  <div><dt>{% translate "Sessions" %}</dt><dd>{{ package.sessions }}</dd></div>
+  {% if tenant.show_prices %}<div><dt>{% translate "Price" %}</dt><dd>{% price package.price tenant %}{% if package.savings_percent %} <span class="hint">({% blocktranslate with n=package.savings_percent %}save {{ n }}%{% endblocktranslate %})</span>{% endif %}</dd></div>{% endif %}
+  <div><dt>{% translate "Valid" %}</dt><dd>{% blocktranslate count n=package.valid_months %}{{ n }} month from payment{% plural %}{{ n }} months from payment{% endblocktranslate %}</dd></div>
+</dl>
+{% if package.description %}<p>{{ package.description|linebreaksbr }}</p>{% endif %}
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="field">{{ form.buyer_name.label_tag }}{{ form.buyer_name }}{{ form.buyer_name.errors }}</div>
+  <div class="field">{{ form.buyer_email.label_tag }}{{ form.buyer_email }}{{ form.buyer_email.errors }}<p class="hint">{{ form.buyer_email.help_text }}</p></div>
+  <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
+  <button type="submit">{% if online %}{% translate "Continue to payment" %}{% else %}{% translate "Order package" %}{% endif %}</button>
+</form>
+{% endblock %}

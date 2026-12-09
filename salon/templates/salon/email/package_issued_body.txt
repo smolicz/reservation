@@ -1,0 +1,13 @@
+{% load i18n salon_tags %}{% autoescape off %}{% blocktranslate with name=package_pass.buyer_name %}Hello {{ name }}{% endblocktranslate %}
+
+{% translate "Thank you! Here is your package:" %}
+
+{{ package_pass.package.name }}
+{% translate "Code" %}: {{ package_pass.code }}
+{% translate "Sessions" %}: {{ package_pass.sessions }}
+{% translate "Valid until" %}: {{ package_pass.valid_until|date:"d.m.Y" }}
+
+{% translate "Enter the code when booking online, or show it at the salon. Each visit uses one session." %}
+{{ url }}
+
+{{ tenant.name }}{% if tenant.phone %} · {{ tenant.phone }}{% endif %}{% endautoescape %}

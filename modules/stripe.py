@@ -33,9 +33,7 @@ class StripeCheckout(PaymentProvider):
 
     def start(self, payment, return_url: str) -> str:
         tenant = payment.tenant
-        label = (
-            f"{tenant.name}: " + (payment.booking.service_names() if payment.booking_id else str(payment.voucher))
-        )[:250]
+        label = f"{tenant.name}: {payment.description()}"[:250]
         fields = {
             "mode": "payment",
             "success_url": return_url,

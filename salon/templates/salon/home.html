@@ -17,6 +17,8 @@
   </p>
   <div class="actions">
     {% if tenant.booking_enabled %}<a class="button" href="{% url 'salon:book' %}">{% translate "Book an appointment" %}</a>{% endif %}
+    {% if tenant.vouchers_enabled %}<a class="button secondary" href="{% url 'salon:vouchers' %}">{% translate "Gift voucher" %}</a>{% endif %}
+    {% if offers %}<a class="button secondary" href="#offers">{% translate "Special offers" %}</a>{% endif %}
     {% if tenant.phone %}<a class="button secondary" href="tel:{{ tenant.phone|cut:' ' }}">{% translate "Call" %}</a>{% endif %}
     {% if tenant.map_url %}<a class="button secondary" href="{{ tenant.map_url }}" rel="noopener noreferrer" target="_blank">{% translate "Directions" %}</a>{% endif %}
     <button type="button" class="secondary fav" data-fav="{{ tenant.slug }}" data-name="{{ tenant.name }}" hidden>{% translate "Save as favourite" %}</button>
@@ -29,6 +31,7 @@
   {% if gallery %}<a href="#gallery">{% translate "Pictures" %}</a>{% endif %}
   <a href="#reviews">{% translate "Reviews" %}</a>
   <a href="#about">{% translate "About" %}</a>
+  {% if offers %}<a href="#offers">{% translate "Special offers" %}</a>{% endif %}
   {% if tenant.vouchers_enabled %}<a href="{% url 'salon:vouchers' %}">{% translate "Gift vouchers" %}</a>{% endif %}
 </nav>
 
@@ -164,6 +167,14 @@
   <p>{% blocktranslate count hours=tenant.cancel_hours %}Bookings can be cancelled or moved free of charge online up to {{ hours }} hour before the appointment.{% plural %}Bookings can be cancelled or moved free of charge online up to {{ hours }} hours before the appointment.{% endblocktranslate %}</p>
   {% if tenant.cancellation_policy %}<div class="description">{{ tenant.cancellation_policy|linebreaks }}</div>{% endif %}
 </section>
+
+{% if offers %}
+<section id="offers">
+  <h2>{% translate "Special offers" %}</h2>
+  <p class="hint">{% translate "Packages of several sessions at a better price. Each visit uses one session." %}</p>
+  {% include "salon/_packages.html" %}
+</section>
+{% endif %}
 
 {% if tenant.vouchers_enabled %}
 <section class="voucher-cta">

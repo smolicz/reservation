@@ -1,0 +1,19 @@
+{% load i18n salon_tags %}
+<ul class="services packages">
+{% for p in offers %}
+  <li>
+    <div class="service-main">
+      <strong>{{ p.name }}</strong>
+      <span class="muted">{% blocktranslate count n=p.sessions with service=p.service.name %}{{ n }} session of {{ service }}{% plural %}{{ n }} sessions of {{ service }}{% endblocktranslate %}{% if p.option %} – {{ p.option.name }}{% endif %} · {% blocktranslate count n=p.valid_months %}valid {{ n }} month{% plural %}valid {{ n }} months{% endblocktranslate %}</span>
+      {% if p.description %}<p class="hint">{{ p.description|linebreaksbr }}</p>{% endif %}
+    </div>
+    <div class="service-side">
+      {% if tenant.show_prices %}
+        <span class="price">{% price p.price tenant %}</span>
+        {% if p.savings_percent %}<span class="hint"><s>{% price p.regular_price tenant %}</s> · {% blocktranslate with n=p.savings_percent %}save {{ n }}%{% endblocktranslate %}</span>{% endif %}
+      {% endif %}
+      <a class="button small" href="{% url 'salon:package_buy' p.pk %}">{% translate "Buy" %}</a>
+    </div>
+  </li>
+{% endfor %}
+</ul>

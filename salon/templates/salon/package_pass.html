@@ -1,0 +1,29 @@
+{% extends "signups/base.html" %}
+{% load i18n salon_tags %}
+{% block title %}{{ package_pass.package.name }} · {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{{ package_pass.package.name }}</h1>
+{% if error %}<p class="notice notice-bad" role="alert">{{ error }}</p>{% endif %}
+<dl class="facts">
+  <div><dt>{% translate "Service" %}</dt><dd>{{ package_pass.package.service.name }}{% if package_pass.package.option %} – {{ package_pass.package.option.name }}{% endif %}</dd></div>
+  <div><dt>{% translate "Status" %}</dt><dd class="status">{{ package_pass.get_status_display }}</dd></div>
+  {% if package_pass.status == "active" %}
+    <div><dt>{% translate "Code" %}</dt><dd><strong class="code">{{ package_pass.code }}</strong></dd></div>
+    <div><dt>{% translate "Sessions left" %}</dt><dd>{{ package_pass.remaining }} / {{ package_pass.sessions }}</dd></div>
+    <div><dt>{% translate "Valid until" %}</dt><dd>{{ package_pass.valid_until|date:"d.m.Y" }}</dd></div>
+  {% else %}
+    <div><dt>{% translate "Sessions" %}</dt><dd>{{ package_pass.sessions }}</dd></div>
+    {% if tenant.show_prices %}<div><dt>{% translate "Price" %}</dt><dd>{% price package_pass.price tenant %}</dd></div>{% endif %}
+  {% endif %}
+</dl>
+{% if package_pass.status == "pending" %}
+  {% if online %}
+    <form method="post">{% csrf_token %}<button type="submit">{% translate "Pay now" %}</button></form>
+  {% else %}
+    <p class="notice">{% translate "Thank you for your order. Please pay the package at the salon; we then send you the code by email." %}</p>
+  {% endif %}
+{% elif package_pass.status == "active" %}
+  <p class="hint">{% translate "Enter the code when you book online, or show it at the salon. Each visit uses one session." %}</p>
+  {% if package_pass.remaining and tenant.booking_enabled %}<p><a class="button" href="{% url 'salon:book' %}?s={{ package_pass.package.service.pk }}{% if package_pass.package.option %}.{{ package_pass.package.option.pk }}{% endif %}">{% translate "Book a session" %}</a></p>{% endif %}
+{% endif %}
+{% endblock %}

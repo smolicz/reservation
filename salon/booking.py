@@ -8,7 +8,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from modules.loader import get_payments
-from salon import availability, messages, vouchers
+from salon import availability, messages, packages, vouchers
 from salon.models import Booking, BookingItem, Customer, Payment, PromoCode, Voucher, VoucherUse
 from tenants.models import Tenant
 
@@ -50,6 +50,7 @@ TOO_LATE = "too_late"
 CLOSED = "closed"
 BAD_PROMO = "bad_promo"
 BAD_VOUCHER = "bad_voucher"
+BAD_PACKAGE = "bad_package"
 NOT_ALLOWED = "not_allowed"
 TOO_MANY = "too_many"
 PAY_EXPIRED = "pay_expired"
@@ -181,7 +182,7 @@ def needs_online_payment(tenant) -> bool:
 
 def create_booking(
     tenant, services, start, *, employee=None, details: CustomerDetails = None, customer=None,
-    note: str = "", promo_code: str = "", voucher_code: str = "", verified: bool = False,
+    note: str = "", promo_code: str = "", voucher_code: str = "", package_code: str = "", verified: bool = False,
     by_staff: bool = False, client: str = "", client_wide: str = "", now=None,
 ) -> Booking:
     """Book services for one start time.
@@ -219,6 +220,16 @@ def create_booking(
             employee = match.employee
         promo = find_promo(tenant, promo_code, day)
         voucher = find_voucher(tenant, voucher_code, day, lock=True)
+        try:
+            package_pass = packages.find(tenant, package_code, day, lock=True)
+        except LookupError:
+            raise BookingError(BAD_PACKAGE) from None
+        package_amount = Decimal("0")
+        if package_pass is not None:
+            covered = [s for s in services if package_pass.package.covers(s, s.option)][: package_pass.remaining]
+            if not covered:
+                raise BookingError(BAD_PACKAGE)  # the package is for another service
+            package_amount = sum((s.price for s in covered), Decimal("0"))
         trusted = by_staff or verified
         if customer is None:
             customer = find_customer(tenant, details, trusted=trusted, now=now)
@@ -228,15 +239,16 @@ def create_booking(
             _check_limits(tenant, customer, verified, client, client_wide, busy, now)
 
         total = sum((s.price for s in services), Decimal("0"))
-        discount = promo.discount(total) if promo else Decimal("0")
-        voucher_amount = min(voucher.balance, total - discount) if voucher else Decimal("0")
+        rest = total - package_amount
+        discount = promo.discount(rest) if promo else Decimal("0")
+        voucher_amount = min(voucher.balance, rest - discount) if voucher else Decimal("0")
         confirmed = by_staff or verified
-        online = (not by_staff) and needs_online_payment(tenant) and total - discount - voucher_amount > 0
+        online = (not by_staff) and needs_online_payment(tenant) and rest - discount - voucher_amount > 0
 
         booking = Booking.objects.create(
             tenant=tenant, customer=customer, employee=employee, starts_at=start, ends_at=ends_at,
             blocked_until=blocked_until, note=note, total=total, discount=discount,
-            voucher_amount=voucher_amount, promo=promo,
+            voucher_amount=voucher_amount, package_amount=package_amount, promo=promo,
             source=Booking.Source.STAFF if by_staff else Booking.Source.ONLINE,
             status=Booking.Status.CONFIRMED if confirmed and not online else Booking.Status.PENDING,
             confirmed_at=now if confirmed and not online else None,
@@ -260,6 +272,9 @@ def create_booking(
             voucher.balance -= voucher_amount
             voucher.save(update_fields=["balance"])
             VoucherUse.objects.create(voucher=voucher, booking=booking, amount=voucher_amount)
+        if package_pass is not None:
+            items = list(booking.items.select_related("service", "option"))
+            packages.use(package_pass, booking, items)
 
     if booking.status == Booking.Status.CONFIRMED:
         messages.to_customer(booking, messages.BOOKING_CONFIRMED, quiet=by_staff)
@@ -310,11 +325,17 @@ def _check_limits(tenant, customer, verified, client, client_wide, minutes, now)
             raise BookingError(LIMIT)
 
 
-def _release_voucher(booking) -> None:
-    """Give back what the booking took from gift vouchers, and record that (uses are never deleted)."""
+def _give_back(booking) -> None:
+    """Give back what the booking took from gift vouchers and packages, and record that (uses are never deleted)."""
     from django.utils import translation
     from django.utils.translation import gettext
 
+    with translation.override(booking.tenant.language):
+        note = gettext("cancelled")
+    packages.release(booking, note)
+    if booking.package_amount:
+        booking.package_amount = Decimal("0")
+        booking.save(update_fields=["package_amount"])
     taken = {}
     for use in booking.voucher_uses.all():
         taken[use.voucher_id] = taken.get(use.voucher_id, Decimal("0")) + use.amount
@@ -324,8 +345,6 @@ def _release_voucher(booking) -> None:
         voucher = Voucher.objects.select_for_update().get(pk=voucher_id)
         voucher.balance += amount
         voucher.save(update_fields=["balance"])
-        with translation.override(booking.tenant.language):
-            note = gettext("cancelled")
         VoucherUse.objects.create(voucher=voucher, booking=booking, amount=-amount, note=note)
     if booking.voucher_amount:
         booking.voucher_amount = Decimal("0")
@@ -445,9 +464,11 @@ def payment_received(payment, amount_minor=None, currency=None, now=None) -> boo
         payment.save(update_fields=["status", "paid_at"])
         booking = payment.booking
         voucher = payment.voucher
+        package_pass = payment.package_pass
         refund_needed = False
         confirmed = False
         voucher_activated = False
+        package_activated = False
         if booking is not None:
             booking.refresh_from_db()
             paid_before = booking.payment == Booking.Payment.PAID
@@ -466,9 +487,13 @@ def payment_received(payment, amount_minor=None, currency=None, now=None) -> boo
                 refund_needed = True
         if voucher is not None:
             voucher_activated = vouchers.activate(voucher, now, notify=False)
+        if package_pass is not None:
+            package_activated = packages.activate(package_pass, now, notify=False)
     # Emails only once the salon's lock is released.
     if voucher_activated:
         vouchers.send_code(voucher)
+    if package_activated:
+        packages.send_code(package_pass)
     if booking is not None and confirmed:
         messages.to_customer(booking, messages.BOOKING_CONFIRMED, quiet=True)
         messages.to_salon(booking, messages.SALON_BOOKED)
@@ -485,7 +510,7 @@ def _cancel(booking, now, by_salon: bool) -> None:
     booking.cancelled_by_salon = by_salon
     booking.hold_until = None
     booking.save(update_fields=["status", "cancelled_at", "cancelled_by_salon", "hold_until"])
-    _release_voucher(booking)
+    _give_back(booking)
 
 
 def cancel_booking(booking, *, by_salon: bool = False, now=None, notify: bool = True) -> None:
@@ -514,6 +539,14 @@ def _vouchers_valid_on(booking, day) -> bool:
         net.setdefault(use.voucher, Decimal("0"))
         net[use.voucher] += use.amount
     return all(day <= voucher.valid_until for voucher, amount in net.items() if amount > 0)
+
+
+def _packages_valid_on(booking, day) -> bool:
+    """A package pays only for visits up to its last valid day, also when the visit is moved."""
+    sessions = {}
+    for use in booking.package_uses.select_related("package_pass"):
+        sessions[use.package_pass] = sessions.get(use.package_pass, 0) + use.sessions
+    return all(day <= package_pass.valid_until for package_pass, count in sessions.items() if count > 0)
 
 
 def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False, now=None) -> None:
@@ -551,6 +584,8 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
                 raise BookingError(BAD_PROMO)
             if not _vouchers_valid_on(booking, day):
                 raise BookingError(BAD_VOUCHER)
+            if not _packages_valid_on(booking, day):
+                raise BookingError(BAD_PACKAGE)
         booking.starts_at = start
         booking.ends_at = start + timedelta(minutes=duration)
         booking.blocked_until = blocked_until
