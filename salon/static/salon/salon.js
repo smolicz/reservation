@@ -9,6 +9,21 @@
     if (event.target.closest("button.print")) window.print();
   });
 
+  // Category tabs on the salon page: show one category (without this, the links jump to it).
+  var tabs = document.querySelectorAll(".category-tabs a[data-category]");
+  tabs.forEach(function (tab) {
+    tab.addEventListener("click", function (event) {
+      event.preventDefault();
+      var chosen = tab.getAttribute("data-category");
+      tabs.forEach(function (other) { other.setAttribute("aria-current", other === tab ? "true" : "false"); });
+      document.querySelectorAll("details.category").forEach(function (details) {
+        var show = !chosen || details.id === "cat-" + chosen;
+        details.hidden = !show;
+        if (chosen && show) details.open = true;
+      });
+    });
+  });
+
   // Favourite salons, kept only in this browser. Under the platform's domain a cookie shared by
   // all salon addresses is used, so the platform's start page can list them.
   var KEY = "favsalons";

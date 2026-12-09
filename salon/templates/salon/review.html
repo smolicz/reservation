@@ -5,10 +5,12 @@
 {% include "salon/_booking_facts.html" %}
 {% if review %}
   <p class="notice">{% translate "Thank you for your review!" %}{% if not review.is_published %} {% translate "It appears on our page once we have read it." %}{% endif %}</p>
-  <p class="rating">{{ review.rating|stars }}</p>{% if review.comment %}<p>{{ review.comment|linebreaksbr }}</p>{% endif %}
+  <p class="rating" aria-label="{% blocktranslate with n=review.rating %}{{ n }} of 5 stars{% endblocktranslate %}">{{ review.rating|stars }}</p>{% if review.comment %}<p>{{ review.comment|linebreaksbr }}</p>{% endif %}
 {% else %}
   <form method="post" novalidate>{% csrf_token %}
-    <fieldset class="field stars-input"><legend>{{ form.rating.label }}</legend>{% for radio in form.rating %}<label>{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}{{ form.rating.errors }}</fieldset>
+    {% for field in form %}{% if field.name != "comment" %}
+    <fieldset class="field stars-input"><legend>{{ field.label }}{% if not field.field.required %} <span class="hint">({% translate "optional" %})</span>{% endif %}</legend>{% for radio in field %}<label>{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}{{ field.errors }}</fieldset>
+    {% endif %}{% endfor %}
     <div class="field">{{ form.comment.label_tag }}{{ form.comment }}{{ form.comment.errors }}</div>
     <p class="hint">{% blocktranslate with name=booking.customer.public_name %}Your review is shown as “{{ name }}”.{% endblocktranslate %}</p>
     <button type="submit">{% translate "Send review" %}</button>

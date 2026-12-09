@@ -62,9 +62,20 @@ class LoginForm(HoneypotMixin):
     email = forms.EmailField(label=_("Email"), max_length=254)
 
 
+STARS = [(i, "★" * i) for i in range(5, 0, -1)]
+
+
 class ReviewForm(forms.Form):
-    rating = forms.TypedChoiceField(
-        label=_("Your rating"), coerce=int, choices=[(i, "★" * i) for i in range(5, 0, -1)], widget=forms.RadioSelect,
+    rating = forms.TypedChoiceField(label=_("Overall"), coerce=int, choices=STARS, widget=forms.RadioSelect)
+    rating_staff = forms.TypedChoiceField(
+        label=_("Team"), coerce=int, choices=STARS, widget=forms.RadioSelect, required=False, empty_value=None,
+    )
+    rating_ambience = forms.TypedChoiceField(
+        label=_("Ambience"), coerce=int, choices=STARS, widget=forms.RadioSelect, required=False, empty_value=None,
+    )
+    would_return = forms.TypedChoiceField(
+        label=_("Would you come again?"), choices=[("yes", _("Yes")), ("no", _("No"))],
+        coerce=lambda value: value == "yes", widget=forms.RadioSelect, required=False, empty_value=None,
     )
     comment = forms.CharField(label=_("Your comment (optional)"), max_length=2000, required=False, widget=forms.Textarea(attrs={"rows": 4}))
 

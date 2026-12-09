@@ -32,7 +32,12 @@
   </main>
   {% if tenant %}
   <footer class="site-footer">
-    {{ tenant.name }}{% if tenant.address_line %} · {{ tenant.address_line }}{% endif %}{% if tenant.phone %} · <a href="tel:{{ tenant.phone|cut:' ' }}">{{ tenant.phone }}</a>{% endif %}
+    <p>{{ tenant.name }}{% if tenant.address_line %} · {{ tenant.address_line }}{% endif %}{% if tenant.phone %} · <a href="tel:{{ tenant.phone|cut:' ' }}">{{ tenant.phone }}</a>{% endif %}</p>
+    <nav class="legal" aria-label="{% translate 'Legal' %}">
+      <a href="{% url 'salon:terms' %}">{% translate "Terms and conditions" %}</a>
+      <a href="{% url 'salon:privacy' %}">{% translate "Privacy policy" %}</a>
+      <a href="{% url 'salon:imprint' %}">{% translate "Imprint" %}</a>
+    </nav>
   </footer>
   {% endif %}
 </body>

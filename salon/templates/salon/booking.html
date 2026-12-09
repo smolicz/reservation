@@ -11,6 +11,14 @@
 {% elif booking.status == "pending" %}
   <p class="notice notice-warn">{% translate "Please confirm the booking with the link we sent you by email." %}</p>
 {% endif %}
+{% if may_pay_online %}
+  <form method="post" class="pay-now">{% csrf_token %}
+    <p class="hint">{% translate "You can pay at the salon, or online now." %}</p>
+    <button type="submit" name="action" value="pay_now">{% translate "Pay online now" %}</button>
+  </form>
+{% elif booking.payment == "paid" %}
+  <p class="notice">{% translate "Paid online. Thank you!" %}</p>
+{% endif %}
 {% if booking.status == "confirmed" or booking.status == "pending" %}
   <p><a class="button secondary" href="{% url 'salon:booking_ics' booking.token %}">{% translate "Add to calendar" %}</a></p>
 {% endif %}

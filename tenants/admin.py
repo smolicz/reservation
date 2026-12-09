@@ -19,15 +19,17 @@ PROFILE_FIELDSETS = [
     ]}),
     (_("Address and contact"), {"fields": [
         "street", "postal_code", "city", "country", "latitude", "longitude",
-        "phone", "email", "notify_email", "website", "instagram", "facebook", "tiktok",
+        "phone", "email", "notify_email", "whatsapp", "website", "instagram", "facebook", "tiktok",
     ]}),
-    (_("Good to know"), {"fields": ["languages", "amenities", "payment_info"]}),
+    (_("Good to know"), {"fields": ["important_info", "languages", "amenities", "payment_info"]}),
     (_("Online booking"), {"fields": [
         "booking_enabled", "show_prices", "currency", "time_zone", "language", "slot_minutes",
         "min_notice_minutes", "max_advance_days", "hold_minutes", "cancel_hours", "cancellation_policy",
-        "require_prepayment", "reminder_hours", "ask_for_reviews", "review_approval", "waitlist_enabled",
+        "offer_online_payment", "require_prepayment", "reminder_hours", "ask_for_reviews", "review_approval",
+        "waitlist_enabled",
     ]}),
     (_("Gift vouchers"), {"fields": ["vouchers_enabled", "voucher_valid_days"]}),
+    (_("Legal pages"), {"fields": ["imprint", "privacy_policy", "terms"]}),
 ]
 PLATFORM_ONLY_FIELDS = ["slug", "is_active", "payment_account"]
 

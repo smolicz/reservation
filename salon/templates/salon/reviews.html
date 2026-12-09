@@ -4,11 +4,22 @@
 {% block title %}{% translate "Reviews" %} – {{ tenant.name }}{% endblock %}
 {% block content %}
 <h1>{% translate "Reviews" %}</h1>
-{% if rating.count %}<p class="big-rating">{{ rating.avg|stars }} <strong>{{ rating.avg }}</strong> / 5 · {% blocktranslate count n=rating.count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktranslate %}</p>{% endif %}
+{% if rating.count %}{% include "salon/_rating_summary.html" %}{% endif %}
+<p class="hint">{% translate "Only customers who visited the salon can write a review: after the visit we send a link by email." %}
+  <a href="{% url 'salon:me' %}">{% translate "Write a review for a past visit" %}</a></p>
+{% if rating.count %}
+<form method="get" class="review-sort">
+  <label for="sort">{% translate "Sort by" %}</label>
+  <select name="sort" id="sort">{% for value, label in sorts %}<option value="{{ value }}"{% if value == sort %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  {% if stars %}<input type="hidden" name="stars" value="{{ stars }}">{% endif %}
+  <button type="submit" class="button small secondary">{% translate "Show" %}</button>
+</form>
+{% if stars %}<p class="hint">{% blocktranslate count n=stars|add:0 %}Only reviews with {{ n }} star.{% plural %}Only reviews with {{ n }} stars.{% endblocktranslate %} <a href="?{% if sort %}sort={{ sort }}{% endif %}">{% translate "Show all" %}</a></p>{% endif %}
+{% endif %}
 {% include "salon/_reviews.html" with reviews=page.object_list %}
 <p class="pager">
-  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">{% translate "Newer" %}</a>{% endif %}
-  {% if page.has_next %}<a href="?page={{ page.next_page_number }}">{% translate "Older" %}</a>{% endif %}
+  {% if page.has_previous %}<a href="?{% if keep %}{{ keep }}&amp;{% endif %}page={{ page.previous_page_number }}">{% translate "Previous" %}</a>{% endif %}
+  {% if page.has_next %}<a href="?{% if keep %}{{ keep }}&amp;{% endif %}page={{ page.next_page_number }}">{% translate "Next" %}</a>{% endif %}
 </p>
 <p><a href="{% url 'salon:home' %}">{% translate "Back to the salon" %}</a></p>
 {% endblock %}

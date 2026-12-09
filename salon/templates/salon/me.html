@@ -12,7 +12,7 @@
 {% if past %}
 <h2>{% translate "Earlier" %}</h2>
 <ul class="session-list">
-{% for b in past %}<li><a href="{% url 'salon:booking' b.token %}">{{ b.starts_at|date:"d.m.Y" }} · {{ b.service_names }}<span>{{ b.employee.name }} · {{ b.get_status_display }}</span></a></li>{% endfor %}
+{% for b in past %}<li><a href="{% if b.may_review %}{% url 'salon:review' b.token %}{% else %}{% url 'salon:booking' b.token %}{% endif %}">{{ b.starts_at|date:"d.m.Y" }} · {{ b.service_names }}<span>{{ b.employee.name }} · {{ b.get_status_display }}{% if b.may_review %} · <strong>{% translate "Rate your visit" %}</strong>{% endif %}</span></a></li>{% endfor %}
 </ul>
 {% endif %}
 <form method="post" action="{% url 'salon:logout' %}">{% csrf_token %}<button type="submit" class="secondary">{% translate "Sign out" %}</button></form>

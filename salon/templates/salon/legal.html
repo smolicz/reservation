@@ -1,0 +1,46 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block title %}{{ heading }} – {{ tenant.name }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if text %}
+  <div class="description">{{ text|linebreaks }}</div>
+{% elif page == "imprint" %}
+  <dl class="facts">
+    <div><dt>{% translate "Business" %}</dt><dd>{{ tenant.name }}</dd></div>
+    {% if tenant.address_line %}<div><dt>{% translate "Address" %}</dt><dd>{{ tenant.street }}<br>{{ tenant.postal_code }} {{ tenant.city }}{% if tenant.country %}<br>{{ tenant.country }}{% endif %}</dd></div>{% endif %}
+    {% if tenant.phone %}<div><dt>{% translate "Phone" %}</dt><dd><a href="tel:{{ tenant.phone|cut:' ' }}">{{ tenant.phone }}</a></dd></div>{% endif %}
+    {% if tenant.email %}<div><dt>{% translate "Email" %}</dt><dd><a href="mailto:{{ tenant.email }}">{{ tenant.email }}</a></dd></div>{% endif %}
+  </dl>
+{% elif page == "privacy" %}
+  <p>{% blocktranslate with name=tenant.name %}{{ name }} is responsible for the personal data processed on this page.{% endblocktranslate %}
+     {% if tenant.email %}{% blocktranslate with email=tenant.email %}Contact: {{ email }}.{% endblocktranslate %}{% endif %}</p>
+  <h2>{% translate "What we keep and why" %}</h2>
+  <ul>
+    <li>{% translate "When you book: your name, email address, phone number if given, your message, and the booked services and times. We need them to keep your appointment, to confirm it and to remind you." %}</li>
+    <li>{% translate "When you buy a gift voucher or a package: the buyer's name and email address, to send the code." %}</li>
+    <li>{% translate "When you join the waiting list: your name, email address and the day you wait for, until that day is over." %}</li>
+    <li>{% translate "When you write a review: your stars and comment, shown with your first name and the initial of your last name." %}</li>
+    <li>{% translate "News by email only if you ticked the box. Tell us at any time to stop it." %}</li>
+  </ul>
+  <h2>{% translate "Cookies" %}</h2>
+  <p>{% translate "Only cookies needed for the page to work: the chosen language, protection against forged forms, your sign-in if you sign in, and your favourite salons if you save any. No tracking and no advertising." %}</p>
+  <h2>{% translate "Who else sees your data" %}</h2>
+  <p>{% translate "The service that sends our emails and text messages." %}{% if payment_online %} {% translate "For online payments, the payment provider: card details are entered on its page and never reach us." %}{% endif %}</p>
+  <h2>{% translate "Your rights" %}</h2>
+  <p>{% translate "You can ask what we keep about you, have it corrected or deleted. Booking records the law requires us to keep are kept without your name." %}</p>
+{% else %}
+  <h2>{% translate "Bookings" %}</h2>
+  <p>{% translate "A booking made online is binding once it is confirmed by email." %}
+     {% blocktranslate count hours=tenant.cancel_hours %}It can be cancelled or moved free of charge online up to {{ hours }} hour before the appointment.{% plural %}It can be cancelled or moved free of charge online up to {{ hours }} hours before the appointment.{% endblocktranslate %}</p>
+  {% if tenant.cancellation_policy %}<div class="description">{{ tenant.cancellation_policy|linebreaks }}</div>{% endif %}
+  <h2>{% translate "Prices" %}</h2>
+  <p>{% blocktranslate with currency=tenant.currency %}Prices are in {{ currency }}. Prices marked “from” depend on the effort and are agreed at the salon.{% endblocktranslate %}</p>
+  {% if tenant.vouchers_enabled %}
+  <h2>{% translate "Gift vouchers and packages" %}</h2>
+  <p>{% blocktranslate count days=tenant.voucher_valid_days %}Gift vouchers are valid for {{ days }} day from purchase.{% plural %}Gift vouchers are valid for {{ days }} days from purchase.{% endblocktranslate %}
+     {% translate "Packages are valid for the time shown with the offer. Codes are not exchanged for cash." %}</p>
+  {% endif %}
+{% endif %}
+<p><a href="{% url 'salon:home' %}">{% translate "Back to the salon" %}</a></p>
+{% endblock %}

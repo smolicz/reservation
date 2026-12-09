@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from modules.loader import get_payments
 from modules.notifications import NotificationError
 from modules.payments import PaymentProviderError
-from salon import availability, booking as rules, customer_auth, ics, messages, packages, vouchers, waitlist
+from salon import availability, booking as rules, customer_auth, ics, messages, packages, seo, vouchers, waitlist
 from salon.forms import (
     DetailsForm, LoginForm, PackageBuyForm, ReviewForm, VoucherCheckForm, VoucherForm, WaitlistForm,
 )
@@ -66,11 +66,24 @@ def _slow_down():
 
 
 def rating_summary(tenant, employee=None):
+    """Average stars overall, for the team and the ambience, how many would come again, and stars per level."""
     qs = Review.objects.filter(tenant=tenant, is_published=True)
     if employee is not None:
         qs = qs.filter(employee=employee)
-    data = qs.aggregate(avg=Avg("rating"), count=Count("pk"))
-    data["avg"] = round(data["avg"], 1) if data["avg"] else None
+    data = qs.aggregate(
+        avg=Avg("rating"), count=Count("pk"), avg_staff=Avg("rating_staff"), avg_ambience=Avg("rating_ambience"),
+        answered_return=Count("pk", filter=Q(would_return__isnull=False)),
+        would_return=Count("pk", filter=Q(would_return=True)),
+        **{f"n{i}": Count("pk", filter=Q(rating=i)) for i in range(1, 6)},
+    )
+    for key in ("avg", "avg_staff", "avg_ambience"):
+        data[key] = round(data[key], 1) if data[key] else None
+    count = data["count"] or 0
+    levels = [(i, data.pop(f"n{i}")) for i in range(5, 0, -1)]
+    data["levels"] = [{"stars": i, "count": n, "percent": round(100 * n / count) if count else 0} for i, n in levels]
+    data["return_percent"] = (
+        round(100 * data["would_return"] / data["answered_return"]) if data["answered_return"] else None
+    )
     return data
 
 
@@ -119,16 +132,55 @@ def home(request):
         "payment_online": get_payments().online,
         "offers": list(packages.offered(tenant, online=True)),
     }
+    context["structured_data"] = seo.to_script(seo.salon_data(tenant, context["opening"], context["rating"]))
+    context["canonical"] = tenant.absolute(reverse("salon:home"))
     return render(request, "salon/home.html", context)
+
+
+LEGAL_PAGES = {
+    "imprint": gettext_lazy("Imprint"),
+    "privacy": gettext_lazy("Privacy policy"),
+    "terms": gettext_lazy("Terms and conditions"),
+}
+
+
+@require_safe
+@tenant_required
+def legal(request, page):
+    """Imprint, privacy policy and terms: the salon's own text, or a default built from its details."""
+    if page not in LEGAL_PAGES:
+        raise Http404
+    tenant = request.tenant
+    text = {"imprint": tenant.imprint, "privacy": tenant.privacy_policy, "terms": tenant.terms}[page]
+    return render(request, "salon/legal.html", {
+        "page": page, "heading": LEGAL_PAGES[page], "text": text, "payment_online": get_payments().online,
+    })
 
 
 @require_safe
 @tenant_required
 def reviews(request):
     tenant = request.tenant
-    qs = Review.objects.filter(tenant=tenant, is_published=True).select_related("employee")
+    orders = {
+        "": ["-is_pinned", "-created_at"],
+        "newest": ["-created_at"],
+        "best": ["-rating", "-created_at"],
+        "worst": ["rating", "-created_at"],
+    }
+    sort = request.GET.get("sort", "")
+    sort = sort if sort in orders else ""
+    stars = request.GET.get("stars", "")
+    qs = Review.objects.filter(tenant=tenant, is_published=True).select_related("employee").order_by(*orders[sort])
+    if stars in {"1", "2", "3", "4", "5"}:
+        qs = qs.filter(rating=int(stars))
+    else:
+        stars = ""
     page = Paginator(qs, 20).get_page(request.GET.get("page"))
-    return render(request, "salon/reviews.html", {"page": page, "rating": rating_summary(tenant)})
+    keep = urlencode([(k, v) for k, v in (("sort", sort), ("stars", stars)) if v])
+    return render(request, "salon/reviews.html", {
+        "page": page, "rating": rating_summary(tenant), "sort": sort, "stars": stars, "keep": keep,
+        "sorts": [("", _("Most relevant")), ("newest", _("Newest")), ("best", _("Best rating")), ("worst", _("Lowest rating"))],
+    })
 
 
 # --- Booking -------------------------------------------------------------------------------
@@ -412,6 +464,11 @@ def booking_detail(request, token):
                 if get_payments().online and booking.amount_due > 0:
                     url = rules.start_payment(booking, request.tenant.absolute(reverse("salon:booking", args=[token])))
                     return redirect(url)
+            if action == "pay_now" and rules.may_pay_online(booking):
+                if _too_many(request, "pay", limit=20) or _too_many_for(f"pay:booking:{booking.pk}", limit=5):
+                    return _slow_down()
+                url = rules.start_advance_payment(booking, request.tenant.absolute(reverse("salon:booking", args=[token])))
+                return redirect(url)
         except rules.BookingError as exc:
             error = ERRORS[exc.code]
         except PaymentProviderError:
@@ -423,6 +480,7 @@ def booking_detail(request, token):
         "may_change": booking.customer_may_change(now),
         "may_move": booking.customer_may_move(now),
         "may_review": booking.status == Booking.Status.COMPLETED and not hasattr(booking, "review"),
+        "may_pay_online": rules.may_pay_online(booking, now),
         "error": error,
     }
     return render(request, "salon/booking.html", context)
@@ -497,6 +555,9 @@ def review(request, token):
                     existing = Review.objects.create(
                         tenant=booking.tenant, booking=booking, employee=booking.employee,
                         author=booking.customer.public_name, rating=form.cleaned_data["rating"],
+                        rating_staff=form.cleaned_data["rating_staff"],
+                        rating_ambience=form.cleaned_data["rating_ambience"],
+                        would_return=form.cleaned_data["would_return"],
                         comment=form.cleaned_data["comment"].strip(),
                         is_published=not booking.tenant.review_approval,
                     )
@@ -567,8 +628,11 @@ def me(request):
     now = timezone.now()
     bookings = customer.bookings.prefetch_related("items").select_related("employee").order_by("-starts_at")
     upcoming = [b for b in bookings if b.is_upcoming(now)]
-    past = [b for b in bookings if not b.is_upcoming(now)]
-    return render(request, "salon/me.html", {"customer": customer, "upcoming": upcoming[::-1], "past": past[:50]})
+    past = [b for b in bookings if not b.is_upcoming(now)][:50]
+    reviewed = set(Review.objects.filter(booking__in=[b.pk for b in past]).values_list("booking_id", flat=True))
+    for b in past:
+        b.may_review = b.status == Booking.Status.COMPLETED and b.pk not in reviewed
+    return render(request, "salon/me.html", {"customer": customer, "upcoming": upcoming[::-1], "past": past})
 
 
 # --- Gift vouchers ------------------------------------------------------------------------

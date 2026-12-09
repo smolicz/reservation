@@ -7,11 +7,13 @@ bookings and customers. One deployment serves one tenant
 """
 import re
 import zoneinfo
+from datetime import timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from tenants.images import SafeImageField, upload_to
@@ -86,6 +88,15 @@ class Tenant(models.Model):
     instagram = models.URLField(_("Instagram"), blank=True, validators=[validate_social_url])
     facebook = models.URLField(_("Facebook"), blank=True, validators=[validate_social_url])
     tiktok = models.URLField(_("TikTok"), blank=True, validators=[validate_social_url])
+    whatsapp = models.CharField(
+        _("WhatsApp number"), max_length=20, blank=True,
+        validators=[RegexValidator(r"^\+[1-9][0-9 ]{6,18}$", _("Enter the number with the country code, for example +41 79 123 45 67."))],
+        help_text=_("With the country code, for example +41 79 123 45 67."),
+    )
+    important_info = models.TextField(
+        _("important information"), blank=True, max_length=2000,
+        help_text=_("Shown in a box at the top of the page, for example about parking or what to bring."),
+    )
     languages = models.CharField(_("languages spoken"), max_length=200, blank=True)
     amenities = models.TextField(
         _("amenities"), blank=True,
@@ -122,6 +133,10 @@ class Tenant(models.Model):
         _("unconfirmed bookings are held for (minutes)"), default=30,
         validators=[MinValueValidator(5), MaxValueValidator(24 * 60)],
     )
+    offer_online_payment = models.BooleanField(
+        _("customers may pay online in advance"), default=False,
+        help_text=_("Confirmed bookings show a “Pay online” button. Only takes effect when an online payment provider is set up."),
+    )
     require_prepayment = models.BooleanField(
         _("payment in advance required"), default=False,
         help_text=_("Only takes effect when an online payment provider is set up."),
@@ -143,6 +158,10 @@ class Tenant(models.Model):
     voucher_valid_days = models.PositiveSmallIntegerField(
         _("gift vouchers valid for (days)"), default=730, validators=[MinValueValidator(30)],
     )
+    # Legal pages. Left empty, a short default text built from the details above is shown.
+    imprint = models.TextField(_("imprint"), blank=True, max_length=5000, help_text=_("Company name, owner, address, UID number."))
+    privacy_policy = models.TextField(_("privacy policy"), blank=True, max_length=20000)
+    terms = models.TextField(_("terms and conditions"), blank=True, max_length=20000)
     payment_account = models.CharField(
         _("payment account"), max_length=100, blank=True,
         help_text=_("Account at the payment provider that receives this salon's payments (for example acct_…)."),
@@ -180,6 +199,16 @@ class Tenant(models.Model):
 
     def absolute(self, path: str) -> str:
         return self.base_url + path
+
+    @property
+    def whatsapp_url(self) -> str:
+        digits = "".join(c for c in self.whatsapp if c.isdigit())
+        return f"https://wa.me/{digits}" if digits else ""
+
+    @property
+    def is_new(self) -> bool:
+        """Shown with a “New” badge for the first three months."""
+        return self.created_at is not None and timezone.now() - self.created_at < timedelta(days=90)
 
     @property
     def address_line(self) -> str:

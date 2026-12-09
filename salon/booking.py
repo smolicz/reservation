@@ -389,6 +389,30 @@ def start_payment(booking, return_url: str, now=None) -> str:
     return get_payments().start(payment, return_url)
 
 
+def may_pay_online(booking, now=None) -> bool:
+    """A confirmed booking to be paid at the salon may be paid online beforehand, if the salon offers it."""
+    now = now or timezone.now()
+    return (
+        booking.tenant.offer_online_payment and get_payments().online
+        and booking.status == Booking.Status.CONFIRMED and booking.payment == Booking.Payment.AT_SALON
+        and booking.starts_at > now and booking.amount_due > 0
+    )
+
+
+def start_advance_payment(booking, return_url: str, now=None) -> str:
+    """Open a checkout for a confirmed booking the customer chose to pay online. The time is already theirs."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        _lock_tenant(booking.tenant)
+        booking.refresh_from_db()
+        if not may_pay_online(booking, now):
+            raise BookingError(NOT_ALLOWED)
+        payment = Payment.objects.create(
+            tenant=booking.tenant, booking=booking, amount=booking.amount_due, currency=booking.tenant.currency
+        )
+    return get_payments().start(payment, return_url)
+
+
 def confirm_booking(booking, now=None, news: bool = False) -> str:
     """The customer proved their email address. Returns confirmed / pay / expired / already / cancelled.
 
@@ -485,8 +509,9 @@ def payment_received(payment, amount_minor=None, currency=None, now=None) -> boo
                 else:
                     _mark_confirmed(booking, now)
                     confirmed = True
-            elif booking.status == Booking.Status.CANCELLED or paid_before:
-                # An old checkout was finished after the booking had ended, or paid twice.
+            elif booking.status != Booking.Status.CONFIRMED or paid_before:
+                # An old checkout was finished after the booking had ended or the visit was over
+                # (and paid at the salon), or it was paid twice.
                 refund_needed = True
         if voucher is not None:
             voucher_activated = vouchers.activate(voucher, now, notify=False)

@@ -2,8 +2,10 @@
 {% for r in reviews %}
   <li>
     <p class="rating" aria-label="{% blocktranslate with n=r.rating %}{{ n }} of 5 stars{% endblocktranslate %}">{{ r.rating|stars }}</p>
+    {% if r.rating_staff or r.rating_ambience %}<p class="hint sub-ratings-line">{% if r.rating_staff %}{% translate "Team" %} <span aria-label="{% blocktranslate with n=r.rating_staff %}{{ n }} of 5 stars{% endblocktranslate %}">{{ r.rating_staff|stars }}</span>{% endif %}{% if r.rating_staff and r.rating_ambience %} · {% endif %}{% if r.rating_ambience %}{% translate "Ambience" %} <span aria-label="{% blocktranslate with n=r.rating_ambience %}{{ n }} of 5 stars{% endblocktranslate %}">{{ r.rating_ambience|stars }}</span>{% endif %}</p>{% endif %}
     {% if r.comment %}<p>{{ r.comment|linebreaksbr }}</p>{% endif %}
-    <p class="hint">{{ r.author }} · {{ r.created_at|date:"d.m.Y" }}{% if r.employee %} · {% blocktranslate with name=r.employee.name %}with {{ name }}{% endblocktranslate %}{% endif %} · <span class="verified">{% translate "verified visit" %}</span></p>
+    {% if r.would_return %}<p class="hint">✓ {% translate "Would come again" %}</p>{% endif %}
+    <p class="hint">{{ r.author }} · {{ r.created_at|date:"d.m.Y" }}{% if r.employee %} · {% blocktranslate with name=r.employee.name %}with {{ name }}{% endblocktranslate %}{% endif %} · <span class="verified">✓ {% translate "verified visit" %}</span></p>
     {% if r.reply %}<blockquote class="reply"><strong>{% translate "Reply from the salon" %}:</strong> {{ r.reply|linebreaksbr }}</blockquote>{% endif %}
   </li>
 {% endfor %}

@@ -1,0 +1,18 @@
+{% load i18n salon_tags %}<div class="rating-summary">
+  <p class="big-rating"><span aria-hidden="true">{{ rating.avg|stars }}</span> <strong>{{ rating.avg }}</strong> / 5 · {% blocktranslate count n=rating.count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktranslate %}</p>
+  <ul class="histogram" aria-label="{% translate 'Reviews per number of stars' %}">
+  {% for level in rating.levels %}
+    <li><a href="{% url 'salon:reviews' %}?stars={{ level.stars }}"><span class="label">{% blocktranslate count n=level.stars %}{{ n }} star{% plural %}{{ n }} stars{% endblocktranslate %}</span>
+      <meter min="0" max="100" value="{{ level.percent }}" aria-hidden="true">{{ level.percent }}%</meter>
+      <span class="count">{{ level.count }}</span></a></li>
+  {% endfor %}
+  </ul>
+  {% if rating.avg_staff or rating.avg_ambience or rating.return_percent is not None %}
+  <dl class="sub-ratings">
+    <div><dt>{% translate "Overall" %}</dt><dd><span aria-hidden="true">{{ rating.avg|stars }}</span> {{ rating.avg }}</dd></div>
+    {% if rating.avg_staff %}<div><dt>{% translate "Team" %}</dt><dd><span aria-hidden="true">{{ rating.avg_staff|stars }}</span> {{ rating.avg_staff }}</dd></div>{% endif %}
+    {% if rating.avg_ambience %}<div><dt>{% translate "Ambience" %}</dt><dd><span aria-hidden="true">{{ rating.avg_ambience|stars }}</span> {{ rating.avg_ambience }}</dd></div>{% endif %}
+    {% if rating.return_percent is not None %}<div><dt>{% translate "Would come again" %}</dt><dd>{{ rating.return_percent }}%</dd></div>{% endif %}
+  </dl>
+  {% endif %}
+</div>

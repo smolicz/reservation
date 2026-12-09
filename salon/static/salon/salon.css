@@ -48,6 +48,18 @@ ul.team li { display: flex; flex-direction: column; align-items: center; text-al
 .rating { color: #c58a00; text-decoration: none; }
 .rating.small { font-size: .85rem; }
 .big-rating { font-size: 1.2rem; }
+.rating-summary { display: grid; gap: 8px 32px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; margin-bottom: 12px; }
+.rating-summary .big-rating { grid-column: 1 / -1; margin: 0; }
+ul.histogram { list-style: none; margin: 0; padding: 0; }
+ul.histogram a { display: grid; grid-template-columns: 5.5em 1fr 2.5em; gap: 8px; align-items: center; color: inherit; text-decoration: none; padding: 2px 0; }
+ul.histogram a:hover .label, ul.histogram a:focus .label { text-decoration: underline; }
+ul.histogram meter { width: 100%; height: 0.7em; }
+ul.histogram .count { text-align: right; color: var(--muted); }
+dl.sub-ratings { margin: 0; display: grid; gap: 4px; }
+dl.sub-ratings div { display: flex; justify-content: space-between; gap: 12px; }
+dl.sub-ratings dt { color: var(--muted); }
+dl.sub-ratings dd { margin: 0; }
+form.review-sort { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
 ul.reviews li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 ul.reviews p { margin: 4px 0; }
 .verified { color: var(--accent); }
@@ -90,3 +102,12 @@ details.codes summary { cursor: pointer; color: var(--accent); margin-bottom: 8p
 @media (max-width: 40rem) { .search { grid-template-columns: 1fr; } }
 @media print { .site-header, .site-footer, button, form { display: none !important; } }
 .button.small, a.button.small { padding: 6px 12px; font-size: 0.9em; }
+
+.badge { display: inline-block; vertical-align: middle; font-size: .8rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #fff; }
+.notice.important h2 { font-size: 1.05rem; margin: 0 0 4px; }
+.notice.important p { margin: 4px 0; }
+.category-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.category-tabs a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: inherit; }
+.category-tabs a[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.site-footer nav.legal { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; }
+.site-footer p { margin: 0; }

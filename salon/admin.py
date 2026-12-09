@@ -564,10 +564,13 @@ class BookingAdmin(TenantScopedAdmin):
 
 @admin.register(Review)
 class ReviewAdmin(TenantScopedAdmin):
-    list_display = ["created_at", "author", "rating", "employee", "short_comment", "is_published", "has_reply"]
-    list_filter = ["rating", "is_published", "employee"]
-    readonly_fields = ["author", "rating", "employee", "comment", "created_at", "booking_link"]
-    fields = ["author", "rating", "employee", "comment", "created_at", "booking_link", "is_published", "reply"]
+    list_display = ["created_at", "author", "rating", "employee", "short_comment", "is_published", "is_pinned", "has_reply"]
+    list_filter = ["rating", "is_published", "is_pinned", "employee"]
+    readonly_fields = [
+        "author", "rating", "rating_staff", "rating_ambience", "would_return", "employee", "comment", "created_at",
+        "booking_link",
+    ]
+    fields = readonly_fields + ["is_published", "is_pinned", "reply"]
 
     def has_add_permission(self, request):
         return False  # reviews come from customers after a visit

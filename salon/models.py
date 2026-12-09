@@ -505,16 +505,26 @@ class Review(TenantOwned):
     rating = models.PositiveSmallIntegerField(
         _("stars"), validators=[MinValueValidator(1), MaxValueValidator(5)], editable=False,
     )
+    rating_staff = models.PositiveSmallIntegerField(
+        _("team"), null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)], editable=False,
+    )
+    rating_ambience = models.PositiveSmallIntegerField(
+        _("ambience"), null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(5)], editable=False,
+    )
+    would_return = models.BooleanField(_("would come again"), null=True, blank=True, editable=False)
     comment = models.TextField(_("comment"), blank=True, max_length=2000, editable=False)
     created_at = models.DateTimeField(_("written at"), auto_now_add=True)
     is_published = models.BooleanField(_("shown on the page"), default=True)
+    is_pinned = models.BooleanField(
+        _("pinned"), default=False, help_text=_("Pinned reviews are shown first."),
+    )
     reply = models.TextField(_("our reply"), blank=True, max_length=2000)
     replied_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = _("review")
         verbose_name_plural = _("reviews")
-        ordering = ["-created_at"]
+        ordering = ["-is_pinned", "-created_at"]
 
     def __str__(self) -> str:
         return f"{self.rating}★ {self.author}"

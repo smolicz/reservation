@@ -2,12 +2,18 @@
 {% load i18n salon_tags %}
 {% block robots %}index, follow{% endblock %}
 {% block title %}{{ tenant.name }}{% if tenant.city %} – {{ tenant.city }}{% endif %}{% endblock %}
-{% block meta %}<meta name="description" content="{{ tenant.tagline|default:tenant.description|truncatechars:160 }}">{% endblock %}
+{% block meta %}<meta name="description" content="{{ tenant.tagline|default:tenant.description|truncatechars:160 }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <meta property="og:type" content="business.business">
+  <meta property="og:title" content="{{ tenant.name }}">
+  <meta property="og:url" content="{{ canonical }}">
+  {% if tenant.tagline or tenant.description %}<meta property="og:description" content="{{ tenant.tagline|default:tenant.description|truncatechars:200 }}">{% endif %}
+  {{ structured_data }}{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block content %}
 <section class="hero">
   {% if tenant.cover %}<img class="cover" src="{{ tenant.cover.url }}" alt="">{% endif %}
-  <h1>{{ tenant.name }}</h1>
+  <h1>{{ tenant.name }}{% if tenant.is_new %} <span class="badge">{% translate "New" %}</span>{% endif %}</h1>
   {% if tenant.category %}<p class="muted">{{ tenant.category }}</p>{% endif %}
   {% if tenant.tagline %}<p class="tagline">{{ tenant.tagline }}</p>{% endif %}
   <p class="meta">
@@ -20,6 +26,7 @@
     {% if tenant.vouchers_enabled %}<a class="button secondary" href="{% url 'salon:vouchers' %}">{% translate "Gift voucher" %}</a>{% endif %}
     {% if offers %}<a class="button secondary" href="#offers">{% translate "Special offers" %}</a>{% endif %}
     {% if tenant.phone %}<a class="button secondary" href="tel:{{ tenant.phone|cut:' ' }}">{% translate "Call" %}</a>{% endif %}
+    {% if tenant.whatsapp_url %}<a class="button secondary" href="{{ tenant.whatsapp_url }}" rel="noopener noreferrer" target="_blank">WhatsApp</a>{% endif %}
     {% if tenant.map_url %}<a class="button secondary" href="{{ tenant.map_url }}" rel="noopener noreferrer" target="_blank">{% translate "Directions" %}</a>{% endif %}
     <button type="button" class="secondary fav" data-fav="{{ tenant.slug }}" data-name="{{ tenant.name }}" hidden>{% translate "Save as favourite" %}</button>
   </div>
@@ -35,6 +42,13 @@
   {% if tenant.vouchers_enabled %}<a href="{% url 'salon:vouchers' %}">{% translate "Gift vouchers" %}</a>{% endif %}
 </nav>
 
+{% if tenant.important_info %}
+<aside class="notice important" aria-labelledby="important-heading">
+  <h2 id="important-heading">{% translate "Important information" %}</h2>
+  {{ tenant.important_info|linebreaks }}
+</aside>
+{% endif %}
+
 {% if closures %}
 <div class="notice notice-warn">
   {% for c in closures %}<p>{% blocktranslate with start=c.start_date|date:"d.m.Y" end=c.end_date|date:"d.m.Y" %}Closed from {{ start }} to {{ end }}{% endblocktranslate %}{% if c.reason %}: {{ c.reason }}{% endif %}</p>{% endfor %}
@@ -43,9 +57,15 @@
 
 <section id="services">
   <h2>{% translate "Services" %}</h2>
+  {% if grouped|length > 1 %}
+  <nav class="chips category-tabs" aria-label="{% translate 'Categories' %}">
+    <a href="#services" data-category="" aria-current="true">{% translate "All services" %}</a>
+    {% for category, services in grouped %}<a href="#cat-{% if category %}{{ category.pk }}{% else %}more{% endif %}" data-category="{% if category %}{{ category.pk }}{% else %}more{% endif %}">{% if category %}{{ category.name }}{% else %}{% translate "More services" %}{% endif %}</a>{% endfor %}
+  </nav>
+  {% endif %}
   <form method="get" action="{% url 'salon:book' %}" class="service-picker">
   {% for category, services in grouped %}
-    <details class="category" {% if forloop.first %}open{% endif %}>
+    <details class="category" id="cat-{% if category %}{{ category.pk }}{% else %}more{% endif %}" {% if forloop.first %}open{% endif %}>
       <summary><h3>{% if category %}{{ category.name }}{% else %}{% translate "More services" %}{% endif %}</h3> <span class="muted">{{ services|length }}</span></summary>
       {% if category.description %}<p class="hint">{{ category.description }}</p>{% endif %}
       <ul class="services">
@@ -120,7 +140,7 @@
 <section id="reviews">
   <h2>{% translate "Reviews" %}</h2>
   {% if rating.count %}
-    <p class="big-rating"><span aria-hidden="true">{{ rating.avg|stars }}</span> <strong>{{ rating.avg }}</strong> / 5 · {% blocktranslate count n=rating.count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktranslate %}</p>
+    {% include "salon/_rating_summary.html" %}
     {% include "salon/_reviews.html" with reviews=reviews %}
     {% if rating.count > reviews|length %}<p><a href="{% url 'salon:reviews' %}">{% translate "All reviews" %}</a></p>{% endif %}
   {% else %}
@@ -156,6 +176,7 @@
         {% if tenant.instagram %}<a href="{{ tenant.instagram }}" rel="noopener noreferrer" target="_blank">Instagram</a>{% endif %}
         {% if tenant.facebook %}<a href="{{ tenant.facebook }}" rel="noopener noreferrer" target="_blank">Facebook</a>{% endif %}
         {% if tenant.tiktok %}<a href="{{ tenant.tiktok }}" rel="noopener noreferrer" target="_blank">TikTok</a>{% endif %}
+        {% if tenant.whatsapp_url %}<a href="{{ tenant.whatsapp_url }}" rel="noopener noreferrer" target="_blank">WhatsApp</a>{% endif %}
       </p>
     </div>
   </div>
