@@ -1,6 +1,23 @@
+{
+	servers {
+		# Clients that send slowly are cut off: headers within 10 seconds, the body
+		# at 1 KB per second or more, without a pause longer than 30 seconds, and
+		# within 5 minutes in all.
+		timeouts {
+			read_header 10s
+			read_body 5m
+			read_body_idle 30s 1024
+		}
+	}
+}
+
 {$SITE_DOMAIN} {
 	request_body {
 		max_size 12MB
 	}
-	reverse_proxy app:8000
+	reverse_proxy app:8000 {
+		# The app serves a fixed number of requests at once. Caddy reads each
+		# upload in full first, so a slow sender only occupies Caddy.
+		request_buffers 12MB
+	}
 }

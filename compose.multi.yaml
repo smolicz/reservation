@@ -37,7 +37,8 @@ services:
       - app
 
   caddy:
-    image: caddy:2
+    # 2.11 or later: the Caddyfile sets a minimum upload rate (read_body_idle).
+    image: caddy:2.11
     restart: unless-stopped
     ports:
       - "80:80"

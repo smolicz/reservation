@@ -370,6 +370,11 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
 - Strict Content-Security-Policy, no inline scripts, `X-Frame-Options: DENY`,
   `Referrer-Policy: same-origin`, HSTS and HTTPS redirect, secure cookies.
 - Uploaded pictures are size-limited, checked and re-encoded.
+- The web server in front of the app cuts off clients that send slowly:
+  request headers must arrive within 10 seconds, and a request body at 1 KB
+  per second or more, with no pause longer than 30 seconds and within five
+  minutes in all. It reads each upload in full before passing it on, so a
+  slow sender cannot hold up the app's workers.
 - Payment callbacks are checked by signature, time and amount; a saved card
   counts only if it was saved with the salon's own account.
 - Fees go to a saved card only by a manager's action, only for a no-show or a
