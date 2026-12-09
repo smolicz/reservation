@@ -46,11 +46,32 @@ def sell_at_salon(package, *, buyer_name: str = "", buyer_email: str = "", now=N
     )
 
 
-def start_payment(package_pass, return_url: str) -> str:
-    payment = Payment.objects.create(
-        tenant=package_pass.tenant, package_pass=package_pass, amount=package_pass.price,
-        currency=package_pass.tenant.currency,
-    )
+ORDER_VALID = timedelta(hours=24)  # an order placed online can be paid for this long
+
+
+class OrderExpired(Exception):
+    """The order is too old, or the offer is withdrawn: it cannot be paid any more."""
+
+
+def start_payment(package_pass, return_url: str, now=None) -> str:
+    """Open a checkout for an order placed online, at what the offer costs today.
+
+    An order fixes nothing: the offer must still be sold online, and the price
+    and the number of sessions are those of the offer when the payment starts.
+    """
+    now = now or timezone.now()
+    with transaction.atomic():
+        locked = PackagePass.objects.select_for_update().get(pk=package_pass.pk)
+        package = offered(locked.tenant, online=True).filter(pk=locked.package_id).first()
+        if locked.status != PackagePass.Status.PENDING or package is None or now - locked.created_at > ORDER_VALID:
+            raise OrderExpired
+        if (locked.price, locked.sessions) != (package.price, package.sessions):
+            locked.price, locked.sessions = package.price, package.sessions
+            locked.save(update_fields=["price", "sessions"])
+        payment = Payment.objects.create(
+            tenant=locked.tenant, package_pass=locked, amount=locked.price, currency=locked.tenant.currency,
+        )
+    package_pass.refresh_from_db()
     return get_payments().start(payment, return_url)
 
 

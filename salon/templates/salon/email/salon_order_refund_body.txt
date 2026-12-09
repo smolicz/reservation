@@ -1,0 +1,6 @@
+{% load i18n salon_tags %}{% autoescape off %}{% translate "An online payment arrived that cannot be used: the order was paid already, or it is no longer valid. Please refund this payment to the buyer." %}
+
+{% translate "What" %}: {{ payment.description }}{% if item.code %} ({{ item.code }}){% endif %}
+{% translate "Amount" %}: {% price payment.amount tenant %}
+{% translate "Buyer" %}: {{ buyer_name }} {{ buyer_email }}
+{% translate "Payment reference" %}: {{ payment.provider_ref }}{% endautoescape %}

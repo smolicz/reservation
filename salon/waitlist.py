@@ -10,7 +10,8 @@ from salon.models import WaitlistEntry
 from signups import ratelimit
 
 MAX_PER_ADDRESS = 5  # days waited for at once, per email address and salon
-MAX_PER_NETWORK = 10  # entries added per network and salon in a day
+MAX_PER_NETWORK = 10  # attempts to join per network and salon in a day
+INLINE_CHECKS = 10  # combinations checked while a customer waits (the jobs check the rest)
 
 
 class WaitlistError(Exception):
@@ -22,40 +23,51 @@ def can_wait_for(tenant, day, now=None) -> bool:
     now = now or timezone.now()
     today = timezone.localtime(now, tenant.zone).date()
     _earliest, last_day = availability.bookable_range(tenant, now)
-    return tenant.booking_enabled and tenant.waitlist_enabled and today <= day <= last_day and bool(availability.opening_windows(tenant, day))
+    return (
+        tenant.booking_enabled and tenant.waitlist_enabled and today <= day <= last_day
+        and bool(availability.opening_windows(tenant, day))
+    )
+
+
+def fits_the_day(tenant, services, day) -> bool:
+    """The services fit into one opening window of the day at all (otherwise no time can ever free up)."""
+    _duration, busy = availability.total_minutes(services)
+    return any((end - start).total_seconds() >= busy * 60 for start, end in availability.opening_windows(tenant, day))
 
 
 def join(tenant, services, day, *, employee=None, name: str, email: str, phone: str = "", client: str = "", now=None):
-    """Add someone to the waiting list and ask them to confirm their address. Returns the entry."""
+    """Add someone to the waiting list and ask them to confirm their address. Returns the entry.
+
+    Every attempt from a network counts, whether or not the address is on the list
+    already, and every refusal looks the same to the caller: nothing here tells
+    anyone whether an address waits for something.
+    """
     now = now or timezone.now()
     email = email.strip().lower()
-    if not services or not can_wait_for(tenant, day, now):
+    if not services or not can_wait_for(tenant, day, now) or not fits_the_day(tenant, services, day):
         raise WaitlistError("day")
+    if client and not ratelimit.allow_key(f"waitlist-net:{tenant.pk}:{client}", limit=MAX_PER_NETWORK, window=86400):
+        raise WaitlistError("network")
     keys = ",".join(s.choice_key for s in services)
     today = timezone.localtime(now, tenant.zone).date()
     with transaction.atomic():
         waiting = WaitlistEntry.objects.select_for_update().filter(tenant=tenant, day__gte=today)
         mailbox = ratelimit.mailbox(email)
         same_address = [e for e in waiting if ratelimit.mailbox(e.email) == mailbox]
-        existing = next(
+        entry = next(
             (e for e in same_address if e.day == day and e.services == keys and e.employee_id == (employee.pk if employee else None)),
             None,
         )
-        if existing is not None:
-            if existing.confirmed_at is None:
-                _ask_to_confirm(existing)
-            return existing
-        if len(same_address) >= MAX_PER_ADDRESS:
-            raise WaitlistError("address")
-        if client and WaitlistEntry.objects.filter(
-            tenant=tenant, client=client, created_at__gt=now - timedelta(days=1)
-        ).count() >= MAX_PER_NETWORK:
-            raise WaitlistError("network")
-        entry = WaitlistEntry.objects.create(
-            tenant=tenant, name=name, email=email, phone=phone, day=day, services=keys,
-            service_names=", ".join(s.name for s in services)[:600], employee=employee, client=client[:32],
-        )
-    _ask_to_confirm(entry)
+        if entry is None:
+            if len(same_address) >= MAX_PER_ADDRESS:
+                raise WaitlistError("address")
+            entry = WaitlistEntry.objects.create(
+                tenant=tenant, name=name, email=email, phone=phone, day=day, services=keys,
+                service_names=", ".join(s.name for s in services)[:600], employee=employee, client=client[:32],
+            )
+    # The email goes out once the database is free again.
+    if entry.confirmed_at is None:
+        _ask_to_confirm(entry)
     return entry
 
 
@@ -73,35 +85,45 @@ def confirm(entry, now=None) -> None:
     if entry.confirmed_at is None:
         entry.confirmed_at = now
         entry.save(update_fields=["confirmed_at"])
-        notify_day(entry.tenant, entry.day, now)
+        if _has_time(entry.tenant, entry, entry.day, now):
+            _tell(entry, now)
 
 
 def _book_url(entry) -> str:
     return entry.tenant.absolute(reverse("salon:book")) + "?" + entry.book_query
 
 
-def notify_day(tenant, day, now=None) -> int:
-    """Tell everyone waiting for this day whose services now fit somewhere. Each entry is told once."""
+def _tell(entry, now) -> bool:
+    # Mark first, so that two runs never send the same news twice.
+    if not WaitlistEntry.objects.filter(pk=entry.pk, notified_at__isnull=True).update(notified_at=now):
+        return False
+    messages.send(
+        messages.Recipient(entry.email), messages.WAITLIST_FREE, entry.tenant, quiet=True, entry=entry,
+        book_url=_book_url(entry), url=entry_url(entry),
+    )
+    return True
+
+
+def notify_day(tenant, day, now=None, limit: int | None = None) -> int:
+    """Tell everyone waiting for this day whose services now fit somewhere. Each entry is told once.
+
+    ``limit``: at most this many combinations of services and team member are
+    checked (oldest entries first); the regular jobs check every entry.
+    """
     now = now or timezone.now()
     told = 0
     free = {}  # (services, team member) -> whether a time is free
     entries = WaitlistEntry.objects.filter(
         tenant=tenant, day=day, confirmed_at__isnull=False, notified_at__isnull=True,
-    )
+    ).order_by("created_at")
     for entry in entries:
         key = (entry.services, entry.employee_id)
         if key not in free:
+            if limit is not None and len(free) >= limit:
+                break
             free[key] = _has_time(tenant, entry, day, now)
-        if not free[key]:
-            continue
-        # Mark first, so that two runs never send the same news twice.
-        if not WaitlistEntry.objects.filter(pk=entry.pk, notified_at__isnull=True).update(notified_at=now):
-            continue
-        messages.send(
-            messages.Recipient(entry.email), messages.WAITLIST_FREE, tenant, quiet=True, entry=entry,
-            book_url=_book_url(entry), url=entry_url(entry),
-        )
-        told += 1
+        if free[key] and _tell(entry, now):
+            told += 1
     return told
 
 

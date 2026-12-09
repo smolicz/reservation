@@ -279,7 +279,10 @@ def book(request):
             "days": days,
             "day": day,
             "slots": slots,
-            "waitlist_open": bool(day) and not slots and waitlist.can_wait_for(tenant, day),
+            "waitlist_open": (
+                bool(day) and not slots and waitlist.can_wait_for(tenant, day)
+                and waitlist.fits_the_day(tenant, services, day)
+            ),
             "base_query": _query(services, employee),
             "prev_from": prev_from if prev_from >= today - timedelta(days=6) and week_start > today else None,
             "next_from": week_start + timedelta(days=7) if week_start + timedelta(days=7) <= last_day else None,
@@ -344,7 +347,10 @@ def waitlist_join(request):
     team = list(availability.candidates(tenant, services)) if services else []
     choice = source.get("e") or "any"
     employee = next((m for m in team if str(m.pk) == choice), None) if choice != "any" else None
-    if not team or day is None or (choice != "any" and employee is None) or not waitlist.can_wait_for(tenant, day):
+    if (
+        not team or day is None or (choice != "any" and employee is None)
+        or not waitlist.can_wait_for(tenant, day) or not waitlist.fits_the_day(tenant, services, day)
+    ):
         raise Http404
     form = WaitlistForm(request.POST if request.method == "POST" else None)
     status = 200
@@ -368,11 +374,10 @@ def waitlist_join(request):
                     tenant, services, day, employee=employee, name=data["name"], email=data["email"],
                     phone=data["phone"], client=client,
                 )
-            except waitlist.WaitlistError as exc:
-                if exc.args and exc.args[0] == "address":
-                    # Saying so would tell anyone whether an address is on the list.
-                    return redirect("salon:waitlist_sent")
-                form.add_error(None, _("Too many attempts. Please try again later."))
+            except waitlist.WaitlistError:
+                # The same answer as for a new entry: saying more would tell anyone
+                # whether an address is on the list.
+                return redirect("salon:waitlist_sent")
             except NotificationError:
                 form.add_error(None, _("We could not send the email. Please try again in a moment."))
             else:
@@ -716,6 +721,8 @@ def package_pass(request, token):
                 package_pass, request.tenant.absolute(reverse("salon:package_pass", args=[token]))
             )
             return redirect(url)
+        except packages.OrderExpired:
+            error = _("This order has expired or the offer is no longer available. Please order the package again.")
         except PaymentProviderError:
             error = _("The payment could not be started. Please try again in a moment.")
     return render(request, "salon/package_pass.html", {

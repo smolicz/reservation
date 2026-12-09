@@ -308,11 +308,19 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
 - A package pays only for the service and variant it is for, at most as many
   visits as sessions are left; sessions are taken and given back under the
   same lock as the booking, and every use is recorded.
+- A package ordered online can be paid for 24 hours, only while the offer is
+  still sold online, and at the offer's price and sessions when the payment
+  starts. A second payment for the same order, or one after the salon voided
+  it, is reported to the salon for refund (gift vouchers too).
+- Rooms and equipment are checked again whenever a booking whose hold ran
+  out is confirmed or paid late.
 - Waiting list: the address is confirmed with a button on the emailed page
-  (link checkers confirm nothing); at most 5 days per address and 10 entries
-  per network a day, plus the usual request limits; the page answers the same
-  whether an address is already on the list or not; entries are deleted when
-  their day is over.
+  (link checkers confirm nothing); at most 5 days per address and 10 attempts
+  per network a day (every attempt counts), plus the usual request limits;
+  every refusal gives the same answer as a new entry, so the page never tells
+  whether an address is on the list; services that cannot fit the day are
+  refused; a cancellation checks at most 10 combinations at once and the
+  regular jobs check the rest; entries are deleted when their day is over.
 - Deleting a customer's personal data also removes their review text, the
   buyer details of gift vouchers and packages they bought, their waiting list
   entries, their event sign-ups, and signs

@@ -147,8 +147,9 @@ def _promo_still_valid(booking, now, start=None) -> bool:
 
 def _hold_problem(booking, now) -> str | None:
     """Why a booking whose hold ran out cannot have its time back, if it cannot."""
-    if availability.conflicts(booking.employee, booking.starts_at, booking.blocked_until, now, booking):
-        return SLOT_TAKEN
+    services = availability.booked_choices(booking)
+    if availability.conflicts(booking.employee, booking.starts_at, booking.blocked_until, now, booking, services=services):
+        return SLOT_TAKEN  # the team member, or a room or piece of equipment the services need
     if not _promo_still_valid(booking, now):
         return BAD_PROMO
     return None
@@ -522,6 +523,9 @@ def payment_received(payment, amount_minor=None, currency=None, now=None) -> boo
         vouchers.send_code(voucher)
     if package_activated:
         packages.send_code(package_pass)
+    if (voucher is not None and not voucher_activated) or (package_pass is not None and not package_activated):
+        # Paid twice, or after the salon voided the order: the money must go back.
+        messages.payment_to_refund(payment)
     if booking is not None and confirmed:
         messages.to_customer(booking, messages.BOOKING_CONFIRMED, quiet=True)
         messages.to_salon(booking, messages.SALON_BOOKED)
@@ -544,7 +548,7 @@ def _cancel(booking, now, by_salon: bool) -> None:
 def _tell_waiting_list(tenant, start, now) -> None:
     """A time was given up: tell whoever waits for that day. Never makes the change itself fail."""
     try:
-        waitlist.notify_day(tenant, timezone.localtime(start, tenant.zone).date(), now)
+        waitlist.notify_day(tenant, timezone.localtime(start, tenant.zone).date(), now, limit=waitlist.INLINE_CHECKS)
     except Exception:  # noqa: BLE001 – the booking change is already saved
         log.exception("Could not check the waiting list of tenant %s", tenant.pk)
 

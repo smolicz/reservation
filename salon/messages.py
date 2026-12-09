@@ -29,6 +29,7 @@ SALON_BOOKED = "salon_booked"
 SALON_CHANGED = "salon_changed"
 SALON_CANCELLED = "salon_cancelled"
 SALON_REFUND = "salon_refund"
+SALON_ORDER_REFUND = "salon_order_refund"
 SALON_REVIEW = "salon_review"
 
 
@@ -154,6 +155,18 @@ def to_salon(booking, kind: str) -> None:
         send(
             Recipient(address), kind, booking.tenant, quiet=True,
             booking=booking, customer=contact(booking), urls=booking_urls(booking),
+        )
+
+
+def payment_to_refund(payment) -> None:
+    """A gift voucher or package payment cannot be used (paid twice, or the order was voided). Never raises."""
+    tenant = payment.tenant
+    address = tenant.notify_email or tenant.email
+    item = payment.voucher or payment.package_pass
+    if address:
+        send(
+            Recipient(address), SALON_ORDER_REFUND, tenant, quiet=True, payment=payment, item=item,
+            buyer_name=getattr(item, "buyer_name", ""), buyer_email=getattr(item, "buyer_email", ""),
         )
 
 
