@@ -550,7 +550,7 @@ class Booking(TenantOwned):
     # the standby times: [from, to) in minutes after starts_at, free when the salon books others then.
     prep_minutes = models.PositiveSmallIntegerField(default=0, editable=False)
     busy_from = models.DateTimeField(editable=False, db_index=True)
-    standby = models.JSONField(default=list, blank=True, editable=False)
+    standby = models.JSONField(default=list, editable=False)
     helpers = models.ManyToManyField(
         Employee, blank=True, related_name="helping", verbose_name=_("also with"), editable=False,
     )

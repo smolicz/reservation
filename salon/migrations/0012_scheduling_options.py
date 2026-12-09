@@ -77,7 +77,7 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name="booking",
             name="standby",
-            field=models.JSONField(blank=True, default=list, editable=False),
+            field=models.JSONField(default=list, editable=False),
         ),
         migrations.AddField(
             model_name="booking",
