@@ -2480,7 +2480,7 @@ msgstr "AGB"
 
 #: salon/views.py:182
 msgid "Most relevant"
-msgstr "Relevanteste zuerst"
+msgstr "Relevanz"
 
 #: salon/views.py:182
 msgid "Newest"

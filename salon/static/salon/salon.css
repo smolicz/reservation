@@ -4,7 +4,7 @@ main.wide { max-width: 60rem; }
 .logo { height: 32px; width: auto; border-radius: 6px; }
 .site-nav { display: flex; gap: 14px; align-items: center; }
 .site-nav a { font-weight: 500; }
-.lang { display: inline; margin: 0; }
+.lang { display: inline-flex; gap: 10px; margin: 0; }
 button.link { width: auto; padding: 0; background: none; border: 0; color: var(--accent); font-weight: 500; }
 .site-footer { max-width: 60rem; margin: 0 auto; padding: 16px; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--line); }
 .muted { color: var(--muted); }
@@ -60,6 +60,7 @@ dl.sub-ratings div { display: flex; justify-content: space-between; gap: 12px; }
 dl.sub-ratings dt { color: var(--muted); }
 dl.sub-ratings dd { margin: 0; }
 form.review-sort { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+form.review-sort button { width: auto; }
 ul.reviews li { padding: 12px 0; border-bottom: 1px solid var(--line); }
 ul.reviews p { margin: 4px 0; }
 .verified { color: var(--accent); }
