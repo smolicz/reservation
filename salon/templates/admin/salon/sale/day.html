@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'salon/till.css' %}">{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> › <a href="{% url 'admin:salon_sale_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}</div>{% endblock %}
+{% block content %}
+<p class="receipt-tools"><a href="?date={{ prev|date:'Y-m-d' }}">‹ {{ prev|date:"d.m.Y" }}</a> · <strong>{{ day|date:"l, d.m.Y" }}</strong> · <a href="?date={{ next|date:'Y-m-d' }}">{{ next|date:"d.m.Y" }} ›</a></p>
+<div class="module">
+<h2>{{ day|date:"d.m.Y" }}</h2>
+<table>
+  <tbody>
+  <tr><td>{% translate "Receipts" %}</td><td class="receipt-amount">{{ report.count }}</td></tr>
+  {% for label, amount in report.methods %}<tr><td>{{ label|capfirst }}</td><td class="receipt-amount">{{ amount|floatformat:2 }}</td></tr>{% endfor %}
+  <tr><td>{% translate "paid with gift voucher" %}</td><td class="receipt-amount">{{ report.vouchers|floatformat:2 }}</td></tr>
+  <tr><th>{% translate "Total" %} {{ report.currency }}</th><th class="receipt-amount">{{ report.total|floatformat:2 }}</th></tr>
+  <tr><th>{% translate "Cash in the till from sales" %}</th><th class="receipt-amount">{{ report.cash|floatformat:2 }}</th></tr>
+  </tbody>
+</table>
+</div>
+{% if report.products %}
+<div class="module"><h2>{% translate "Products sold" %}</h2>
+<table><tbody>{% for name, row in report.products %}<tr><td>{{ row.quantity }} × {{ name }}</td><td class="receipt-amount">{{ row.amount|floatformat:2 }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+<div class="module"><h2>{% translate "Receipts" %}</h2>
+<table>
+  <thead><tr><th>{% translate "receipt number" %}</th><th>{% translate "at" %}</th><th>{% translate "paid by" %}</th><th class="receipt-amount">{% translate "total" %}</th><th>{% translate "status" %}</th></tr></thead>
+  <tbody>{% for sale in report.sales %}<tr><td><a href="{% url 'admin:salon_sale_change' sale.pk %}">{{ sale.number }}</a></td><td>{{ sale.created_at|time:"H:i" }}</td><td>{{ sale.get_method_display }}</td><td class="receipt-amount">{{ sale.total|floatformat:2 }}</td><td>{{ sale.get_status_display }}</td></tr>{% empty %}<tr><td colspan="5">{% translate "No receipts on this day." %}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endblock %}

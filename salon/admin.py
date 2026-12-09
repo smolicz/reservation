@@ -1020,3 +1020,6 @@ class WaitlistEntryAdmin(TenantScopedAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+from salon import admin_till  # noqa: E402,F401  (registers the till's pages)

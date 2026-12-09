@@ -5,7 +5,9 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from salon.models import Employee, OpeningHours, Package, Resource, Service, ServiceCategory, ServiceOption
+from salon.models import (
+    Employee, OpeningHours, Package, Product, Resource, Service, ServiceCategory, ServiceOption,
+)
 from tenants.models import Tenant
 from tenants.resolve import default_tenant
 
@@ -66,6 +68,9 @@ class Command(BaseCommand):
             tenant=tenant, name="6 × Laser Beine komplett", service=laser_legs, sessions=6, price=Decimal("2250"),
             valid_months=18, description="Sechs Sitzungen zum Preis von fünf.",
         )
+        Product.objects.create(tenant=tenant, name="Feuchtigkeitscreme 50 ml", price=Decimal("48"), stock=12)
+        Product.objects.create(tenant=tenant, name="Nagelöl", price=Decimal("18.50"), stock=20)
+        Product.objects.create(tenant=tenant, name="Lippenpflege", price=Decimal("12"))
         if not tenant.important_info:
             tenant.important_info = "Bitte erscheinen Sie 5 Minuten vor Ihrem Termin. Parkplatz vor dem Haus."
             tenant.save(update_fields=["important_info"])

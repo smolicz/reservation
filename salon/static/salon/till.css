@@ -1,0 +1,13 @@
+/* Receipts and the day's takings in the back office. */
+.receipt { max-width: 22rem; padding: 1rem 1.25rem; border: 1px solid var(--hairline-color, #ccc); background: var(--body-bg, #fff); }
+.receipt p { margin: 0 0 .75rem; }
+.receipt-lines { width: 100%; }
+.receipt-amount { text-align: right; white-space: nowrap; }
+.receipt-cancelled { text-decoration: line-through; opacity: .7; }
+.receipt-cancelled .errornote { text-decoration: none; }
+.receipt-thanks { margin-top: 1rem; text-align: center; }
+.receipt-tools { margin: 1rem 0; }
+@media print {
+  #header, .breadcrumbs, #nav-sidebar, .toggle-nav-sidebar, .messagelist, #footer, .receipt-tools, #content > h1 { display: none !important; }
+  .receipt { border: 0; max-width: none; padding: 0; }
+}

@@ -1,0 +1,6 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+{% block object-tools-items %}
+  <li><a href="{% url 'admin:salon_sale_day' %}">{% translate "Day's takings" %}</a></li>
+  <li><a href="{% url 'admin:salon_sale_till' %}" class="addlink">{% translate "Till" %}</a></li>
+{% endblock %}

@@ -4,6 +4,7 @@ import secrets
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
@@ -992,3 +993,103 @@ class CardGuarantee(TenantOwned):
 
     def __str__(self) -> str:
         return self.get_status_display()
+
+
+class Product(TenantOwned):
+    """Something sold at the counter, such as a care product."""
+
+    name = models.CharField(_("name"), max_length=120)
+    price = models.DecimalField(_("price"), **MONEY)
+    stock = models.PositiveIntegerField(
+        _("in stock"), null=True, blank=True, help_text=_("Leave empty if the stock is not counted."),
+    )
+    is_active = models.BooleanField(_("for sale"), default=True)
+
+    class Meta:
+        verbose_name = _("product")
+        verbose_name_plural = _("products")
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Sale(TenantOwned):
+    """A receipt from the till. Receipts are never deleted: a mistake is cancelled, and stays listed."""
+
+    class Method(models.TextChoices):
+        CASH = "cash", _("cash")
+        CARD = "card", _("card")
+        TWINT = "twint", _("TWINT")
+        OTHER = "other", _("other")
+
+    class Status(models.TextChoices):
+        PAID = "paid", _("paid")
+        CANCELLED = "cancelled", _("cancelled")
+
+    number = models.PositiveIntegerField(_("receipt number"), editable=False)
+    booking = models.ForeignKey(
+        Booking, on_delete=models.PROTECT, null=True, blank=True, related_name="sales", verbose_name=_("visit"),
+        editable=False,
+    )
+    customer = models.ForeignKey(
+        Customer, on_delete=models.PROTECT, null=True, blank=True, related_name="sales", verbose_name=_("customer"),
+        editable=False,
+    )
+    total = models.DecimalField(_("total"), editable=False, **MONEY)
+    voucher = models.ForeignKey(
+        Voucher, on_delete=models.PROTECT, null=True, blank=True, related_name="sales", verbose_name=_("gift voucher"),
+        editable=False,
+    )
+    voucher_amount = models.DecimalField(_("paid with gift voucher"), default=Decimal("0"), editable=False, **MONEY)
+    method = models.CharField(_("paid by"), max_length=10, choices=Method.choices, editable=False)
+    cash_given = models.DecimalField(_("cash given"), null=True, blank=True, editable=False, **MONEY)
+    status = models.CharField(_("status"), max_length=10, choices=Status.choices, default=Status.PAID, editable=False)
+    created_at = models.DateTimeField(_("at"), auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        verbose_name=_("served by"), editable=False,
+    )
+    cancelled_at = models.DateTimeField(_("cancelled at"), null=True, blank=True, editable=False)
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+        verbose_name=_("cancelled by"), editable=False,
+    )
+
+    class Meta:
+        verbose_name = _("receipt")
+        verbose_name_plural = _("till receipts")
+        ordering = ["-created_at"]
+        constraints = [models.UniqueConstraint(fields=["tenant", "number"], name="sale_number_per_tenant")]
+
+    def __str__(self) -> str:
+        return f"#{self.number}"
+
+    @property
+    def amount_paid(self) -> Decimal:
+        """What was paid by the payment method, after the gift voucher."""
+        return self.total - self.voucher_amount
+
+    @property
+    def change(self) -> Decimal | None:
+        if self.cash_given is None:
+            return None
+        return self.cash_given - self.amount_paid
+
+
+class SaleLine(models.Model):
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    description = models.CharField(_("item"), max_length=200)
+    quantity = models.PositiveSmallIntegerField(_("quantity"), default=1)
+    unit_price = models.DecimalField(_("price each"), **MONEY)
+    tenant_path = "sale__tenant"
+
+    class Meta:
+        verbose_name = _("receipt line")
+        verbose_name_plural = _("receipt lines")
+        ordering = ["pk"]
+
+    @property
+    def amount(self) -> Decimal:
+        return self.unit_price * self.quantity

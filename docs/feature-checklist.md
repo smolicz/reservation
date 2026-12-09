@@ -43,7 +43,7 @@ the salon's public page; "back office" is `/admin/`.
 | `isLoginBeforeAvailabilityCheckRequired = 0` | Free times are shown without signing in |
 | WhatsApp enabled | WhatsApp number and button |
 | Several languages (de, fr, it, en) | German, French, Italian and English |
-| `POSEnabled = 1` | At the counter in the back office: visits marked as done (they count for the reports and loyalty points), vouchers and packages sold and redeemed, loyalty rewards given. A till for products, receipts and the daily cash count is not part of this system |
+| `POSEnabled = 1` | Till in the back office: today's visits, products (with stock) and other items rung up; cash with change, card, TWINT or other, part with a gift voucher; numbered printable receipts; cancelling by managers; the day's takings per payment method for the cash count; CSV download. Also at the counter: visits marked as done (they count for the reports and loyalty points), vouchers and packages sold and redeemed, loyalty rewards given |
 | `POSLoyaltiesEnabled = 1` | Loyalty points: points per franc paid for a visit, money off with enough points (online when signed in, or at the counter), balance and history on "My bookings", corrections by managers |
 | `preferredPaymentStrategy = CARD_ON_FILE`, fee windows 0/12/24/48/72 hours | "Secure online bookings with a card": the card is saved when booking (nothing charged); fees in % of the price for a missed appointment and for a cancellation after the free-cancellation time (any number of hours), charged by a manager |
 | `enableDynamicPricingForServices = 1` (`dynamicPricing` on each variant) | Prices at certain times (weekdays and hours, % more or less) and a price per team member, per service or variant |
@@ -71,4 +71,4 @@ services in that data. To check again: open the page, view its source, and searc
 the key names. Each feature in the tables above has tests in `tests/`
 (for example `test_loyalty.py`, `test_card_guarantee.py`,
 `test_dynamic_pricing.py`, `test_scheduling.py`, `test_waitlist.py`, `test_packages.py`,
-`test_variants.py`, `test_page_extras.py`).
+`test_variants.py`, `test_page_extras.py`, `test_till.py`).

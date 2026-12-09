@@ -373,7 +373,7 @@ class Membership(models.Model):
     class Role(models.TextChoices):
         OWNER = "owner", _("owner (everything)")
         MANAGER = "manager", _("manager (everything except team access)")
-        STAFF = "staff", _("staff (calendar, bookings and customers)")
+        STAFF = "staff", _("staff (calendar, bookings, customers and the till)")
 
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="memberships")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships")

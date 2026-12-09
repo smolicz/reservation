@@ -1,0 +1,34 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> › <a href="{% url 'admin:salon_sale_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}</div>{% endblock %}
+{% block content %}
+<form method="post">{% csrf_token %}
+  {% if form.non_field_errors %}<p class="errornote">{{ form.non_field_errors|join:" " }}</p>{% endif %}
+  {% if lines.non_form_errors %}<p class="errornote">{{ lines.non_form_errors|join:" " }}</p>{% endif %}
+  <fieldset class="module aligned">
+    <h2>{% translate "What was sold" %}</h2>
+    {% with field=form.booking %}<div class="form-row{% if field.errors %} errors{% endif %}">{{ field.errors }}<div class="flex-container">{{ field.label_tag }} {{ field }}</div></div>{% endwith %}
+  </fieldset>
+  <div class="module">
+    <h2>{% translate "Products" %}</h2>
+    {{ lines.management_form }}
+    <table>
+      <thead><tr><th>{% translate "product" %}</th><th>{% translate "quantity" %}</th></tr></thead>
+      <tbody>
+      {% for line in lines %}
+        <tr>
+          <td>{{ line.product.errors }}{{ line.product }}</td>
+          <td>{{ line.quantity.errors }}{{ line.quantity }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <fieldset class="module aligned">
+    {% for field in form %}{% if field.name != "booking" %}
+    <div class="form-row{% if field.errors %} errors{% endif %}">{{ field.errors }}<div class="flex-container">{{ field.label_tag }} {{ field }}</div>{% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}</div>
+    {% endif %}{% endfor %}
+  </fieldset>
+  <div class="submit-row"><input type="submit" class="default" value="{% translate 'Save receipt' %}"></div>
+</form>
+{% endblock %}

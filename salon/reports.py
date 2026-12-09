@@ -76,3 +76,18 @@ def customers_csv(queryset):
             timezone.localtime(c.created_at).strftime("%Y-%m-%d"),
         ])
     return response
+
+
+def sales_csv(queryset):
+    response, writer = _csv_response("receipts.csv")
+    writer.writerow(["receipt", "date", "items", "total", "gift voucher", "paid", "paid by", "status"])
+    for sale in queryset.select_related("tenant").prefetch_related("lines").order_by("number"):
+        writer.writerow([
+            sale.number, timezone.localtime(sale.created_at, sale.tenant.zone).strftime("%Y-%m-%d %H:%M"),
+            _safe_cell(", ".join(
+                line.description if line.quantity == 1 else f"{line.description} × {line.quantity}"
+                for line in sale.lines.all()
+            )),
+            sale.total, sale.voucher_amount, sale.amount_paid, sale.method, sale.status,
+        ])
+    return response

@@ -131,6 +131,13 @@ it was modelled on.
   counter; promo codes (percentage or amount, validity, maximum uses).
 - Reports: bookings, visits, no-shows, cancellations and revenue per month,
   per team member, most booked services, new customers.
+- Till: ring up today's visits paid at the salon, products and other items;
+  pay by cash (with the change), card, TWINT or other, part with a gift
+  voucher; a printable receipt with a running number; products with a price
+  and, if wanted, the stock, which each sale counts down; managers cancel a
+  receipt (stock and voucher value go back; the receipt stays, marked
+  cancelled); the day's takings per payment method for the cash count; CSV
+  download of receipts.
 - Services: duration, break afterwards, preparation beforehand, standby time
   within the service (for example while colour takes), how many team members
   it needs at once, variants, prices at certain times, weekdays, rooms and
@@ -147,7 +154,7 @@ it was modelled on.
   legal texts, colour, time zone,
   language of emails.
 - Team access with three roles: owner (everything), manager (everything except
-  team access), staff (calendar, bookings and customers).
+  team access), staff (calendar, bookings, customers and the till).
 - Club events with sign-up, as before (see "Events" below).
 
 ## What you need
@@ -365,6 +372,9 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
   entries, their event sign-ups, and signs
   out any browser signed in as them.
   Voucher uses are never deleted; a cancellation adds a counter-entry.
+- Till receipts are never changed or deleted; only a manager can cancel one,
+  which puts the products back into stock and gives a gift voucher its value
+  back. Prices of products come from the product list, not from the form.
 - Upgrading from an earlier version keeps a customer's phone number for texts
   only if no online booking could have set it.
 - Back-office roles that may only look at something cannot run its bulk

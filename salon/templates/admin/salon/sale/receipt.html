@@ -1,0 +1,35 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'salon/till.css' %}">{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> › <a href="{% url 'admin:salon_sale_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}</div>{% endblock %}
+{% block content %}
+<div class="receipt{% if sale.status == 'cancelled' %} receipt-cancelled{% endif %}">
+  <p class="receipt-salon"><strong>{{ tenant.name }}</strong>{% if tenant.street %}<br>{{ tenant.street }}{% endif %}{% if tenant.city %}<br>{{ tenant.postal_code }} {{ tenant.city }}{% endif %}{% if tenant.phone %}<br>{{ tenant.phone }}{% endif %}</p>
+  <p>{% blocktranslate with number=sale.number %}Receipt {{ number }}{% endblocktranslate %} · {{ sale.created_at|date:"d.m.Y H:i" }}</p>
+  {% if sale.status == 'cancelled' %}<p class="errornote">{% blocktranslate with when=sale.cancelled_at|date:"d.m.Y H:i" %}Cancelled on {{ when }}{% endblocktranslate %}</p>{% endif %}
+  <table class="receipt-lines">
+    <tbody>
+    {% for line in lines %}
+      <tr><td>{{ line.quantity }} × {{ line.description }}</td><td class="receipt-amount">{{ line.amount|floatformat:2 }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr><th>{% translate "Total" %} {{ tenant.currency }}</th><th class="receipt-amount">{{ sale.total|floatformat:2 }}</th></tr>
+      {% if sale.voucher_amount %}<tr><td>{% translate "paid with gift voucher" %}</td><td class="receipt-amount">− {{ sale.voucher_amount|floatformat:2 }}</td></tr>{% endif %}
+      <tr><td>{{ sale.get_method_display|capfirst }}</td><td class="receipt-amount">{{ sale.amount_paid|floatformat:2 }}</td></tr>
+      {% if sale.cash_given is not None %}
+      <tr><td>{% translate "cash given" %}</td><td class="receipt-amount">{{ sale.cash_given|floatformat:2 }}</td></tr>
+      <tr><td>{% translate "change" %}</td><td class="receipt-amount">{{ sale.change|floatformat:2 }}</td></tr>
+      {% endif %}
+    </tfoot>
+  </table>
+  <p class="receipt-thanks">{% translate "Thank you for your visit." %}</p>
+</div>
+<p class="receipt-tools">{% translate "Print this page with your browser's print command; only the receipt is printed." %}</p>
+{% if may_cancel %}
+<form method="post" action="{% url 'admin:salon_sale_cancel' sale.pk %}" class="receipt-tools">{% csrf_token %}
+  <input type="submit" class="deletelink" value="{% translate 'Cancel this receipt' %}">
+  <span class="help">{% translate "The products go back into stock and a gift voucher gets its value back." %}</span>
+</form>
+{% endif %}
+{% endblock %}
