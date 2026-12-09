@@ -11,7 +11,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.utils import timezone
@@ -49,7 +49,28 @@ def validate_social_url(value: str) -> None:
         raise ValidationError(_("Enter an address starting with https://"))
 
 
-class Tenant(models.Model):
+
+class FormSafeClean:
+    """Errors that clean() ties to a field the checking form leaves out are shown at the top of the form.
+
+    A model form passes the fields it does not show as ``exclude``. Django refuses to attach an error to a
+    field the form lacks and fails with a server error instead, for example on a list page that edits
+    only a few columns of a row that has become invalid in another column.
+    """
+
+    def full_clean(self, exclude=None, validate_unique=True, validate_constraints=True):
+        try:
+            super().full_clean(exclude=exclude, validate_unique=validate_unique, validate_constraints=validate_constraints)
+        except ValidationError as error:
+            if not exclude or not hasattr(error, "error_dict"):
+                raise
+            shown = {}
+            for field, messages in error.error_dict.items():
+                shown.setdefault(NON_FIELD_ERRORS if field in exclude else field, []).extend(messages)
+            raise ValidationError(shown) from None
+
+
+class Tenant(FormSafeClean, models.Model):
     """One business and its public profile."""
 
     slug = models.CharField(
@@ -222,6 +243,10 @@ class Tenant(models.Model):
     def __str__(self) -> str:
         return self.name
 
+    def clean(self):
+        if self.card_guarantee and not (self.no_show_fee_percent or self.late_cancel_fee_percent):
+            raise ValidationError({"card_guarantee": _("Set a fee for missed appointments or late cancellations.")})
+
     @property
     def zone(self) -> zoneinfo.ZoneInfo:
         return zoneinfo.ZoneInfo(self.time_zone)
@@ -279,7 +304,7 @@ class Tenant(models.Model):
         return ""
 
 
-class Domain(models.Model):
+class Domain(FormSafeClean, models.Model):
     """An extra host name for a tenant, for example the salon's own domain."""
 
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, related_name="domains")
@@ -307,8 +332,6 @@ class Domain(models.Model):
         platform = getattr(settings, "PLATFORM_DOMAIN", "")
         if platform and (domain == platform or domain.endswith("." + platform)):
             raise ValidationError({"domain": _("Addresses under the platform domain are assigned automatically.")})
-        if self.card_guarantee and not (self.no_show_fee_percent or self.late_cancel_fee_percent):
-            raise ValidationError({"card_guarantee": _("Set a fee for missed appointments or late cancellations.")})
 
 
 class Membership(models.Model):

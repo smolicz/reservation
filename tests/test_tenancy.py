@@ -3,6 +3,7 @@ import re
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.forms import modelform_factory
 from django.core import mail
 from django.core.cache import cache
 from django.test import Client, override_settings
@@ -231,3 +232,12 @@ def test_sessions_of_other_salons_hidden_in_admin(two):
     html = c.get("/admin/signups/session/").content.decode()
     assert "Alpha workshop" in html and "Beta workshop" not in html
     assert Session.objects.count() == 2
+
+
+def test_a_custom_domain_passes_the_checks(two):
+    (a, *_), _ = two
+    form_class = modelform_factory(Domain, fields=["domain", "is_primary"])
+    own = form_class({"domain": "salon-alpha.ch"}, instance=Domain(tenant=a))
+    assert own.is_valid(), own.errors
+    platform = form_class({"domain": "beta.example.test"}, instance=Domain(tenant=a))
+    assert not platform.is_valid() and "domain" in platform.errors

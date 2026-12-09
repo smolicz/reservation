@@ -9,15 +9,17 @@ from unittest import mock
 
 import pytest
 from django.core import mail
+from django.core.exceptions import ValidationError
 from django.core.cache import cache
+from django.forms import modelform_factory
 from django.test import override_settings
 from django.utils import timezone
 
 from modules.payments import WebhookResult
 from salon import booking as rules
 from salon.models import Booking, CardGuarantee, Payment
-from tenants.models import Membership
-from tests.salon_factories import make_member, make_salon, tomorrow_at
+from tenants.models import Membership, Tenant
+from tests.salon_factories import make_member, make_salon, make_tenant, tomorrow_at
 from tests.test_abuse_cases import FakeCheckout, _stripe_event
 
 pytestmark = pytest.mark.django_db
@@ -293,3 +295,19 @@ def test_stripe_saves_and_charges_a_card_on_the_salons_account():
     guarantee.setup_ref = "seti_7/../../v1/refunds"
     with mock.patch("urllib.request.urlopen", side_effect=AssertionError("no request")):
         assert StripeCheckout().charge_saved_card(fee, guarantee) is False
+
+
+def test_a_card_guarantee_needs_a_fee():
+    tenant = make_tenant(card_guarantee=True)
+    with pytest.raises(ValidationError) as caught:
+        tenant.full_clean()
+    assert list(caught.value.error_dict) == ["card_guarantee"]
+    tenant.late_cancel_fee_percent = 20
+    tenant.full_clean()
+
+
+def test_a_form_without_the_field_shows_the_problem_at_the_top():
+    tenant = make_tenant(card_guarantee=True)
+    form = modelform_factory(Tenant, fields=["name"])({"name": "New name"}, instance=tenant)
+    assert not form.is_valid()
+    assert form.non_field_errors() and "card_guarantee" not in form.errors

@@ -13,7 +13,7 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
 from tenants.images import SafeImageField, upload_to
-from tenants.models import Tenant, color_validator
+from tenants.models import FormSafeClean, Tenant, color_validator
 
 WEEKDAYS = [
     (0, _("Monday")), (1, _("Tuesday")), (2, _("Wednesday")), (3, _("Thursday")),
@@ -46,7 +46,7 @@ def _same_tenant(owner, field: str, other) -> None:
         raise ValidationError({field: _("Choose an entry of this salon.")})
 
 
-class TenantOwned(models.Model):
+class TenantOwned(FormSafeClean, models.Model):
     tenant = models.ForeignKey(Tenant, on_delete=models.CASCADE, editable=False)
     tenant_path = "tenant"
 
@@ -226,7 +226,7 @@ class ServiceOption(models.Model):
         return f"{self.service.name} – {self.name}"
 
 
-class PriceRule(models.Model):
+class PriceRule(FormSafeClean, models.Model):
     """A different price at certain times, for example less in quiet hours ("dynamic pricing")."""
 
     service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="price_rules", verbose_name=_("service"))
@@ -279,7 +279,7 @@ class Employee(TenantOwned):
         return self.name
 
 
-class MemberService(models.Model):
+class MemberService(FormSafeClean, models.Model):
     """A team member takes a different time or price for a service ("dynamic duration")."""
 
     employee = models.ForeignKey(
@@ -318,7 +318,7 @@ class MemberService(models.Model):
             raise ValidationError(_("Enter a duration, a price or both."))
 
 
-class WorkingHours(models.Model):
+class WorkingHours(FormSafeClean, models.Model):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="working_hours")
     weekday = models.PositiveSmallIntegerField(_("weekday"), choices=WEEKDAYS)
     start = models.TimeField(_("from"))
@@ -338,7 +338,7 @@ class WorkingHours(models.Model):
             raise ValidationError(_("The end must be after the start."))
 
 
-class Absence(models.Model):
+class Absence(FormSafeClean, models.Model):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name="absences")
     starts_at = models.DateTimeField(_("from"))
     ends_at = models.DateTimeField(_("until"))

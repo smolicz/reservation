@@ -227,3 +227,19 @@ def test_the_package_list_refuses_an_unknown_row(client, row):
     assert response.status_code == 200
     package.refresh_from_db()
     assert package.position == 0 and Package.objects.count() == 1
+
+
+def test_the_package_list_shows_a_missing_variant_instead_of_failing(client):
+    """A variant added to the service later makes the package incomplete; the list cannot fix that itself."""
+    tenant, cut, *_ = make_salon()
+    package = offer(tenant, cut)
+    ServiceOption.objects.create(service=cut, name="Long hair", duration_minutes=60, price=Decimal("90"))
+    client.force_login(make_member(tenant, role=Membership.Role.MANAGER))
+    response = client.post("/admin/salon/package/", {
+        "form-TOTAL_FORMS": 1, "form-INITIAL_FORMS": 1, "form-0-id": package.pk, "form-0-position": 3,
+        "form-0-sold_online": "on", "form-0-is_active": "on", "_save": "Save",
+    })
+    assert response.status_code == 200
+    assert response.context["cl"].formset.forms[0].non_field_errors()
+    package.refresh_from_db()
+    assert package.position == 0
