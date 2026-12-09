@@ -42,11 +42,31 @@ the salon's public page; "back office" is `/admin/`.
 | `isLoginBeforeAvailabilityCheckRequired = 0` | Free times are shown without signing in |
 | WhatsApp enabled | WhatsApp number and button |
 | Several languages (de, fr, it, en) | German, French, Italian and English |
+| `POSLoyaltiesEnabled = 1` | Loyalty points: points per franc paid for a visit, money off with enough points (online when signed in, or at the counter), balance and history on "My bookings", corrections by managers |
+| `preferredPaymentStrategy = CARD_ON_FILE`, fee windows 0/12/24/48/72 hours | "Secure online bookings with a card": the card is saved when booking (nothing charged); fees in % of the price for a missed appointment and for a cancellation after the free-cancellation time (any number of hours), charged by a manager |
+| `enableDynamicPricingForServices = 1` (`dynamicPricing` on each variant) | Prices at certain times (weekdays and hours, % more or less) and a price per team member, per service or variant |
+| `dynamicServiceDurationEnabled = 1` (`dynamicDuration` on each variant) | Time per team member, per service or variant; free times use each member's own length |
+| `employeeTypesEnabled = 1` | Job title per team member, shown on the page, with their own time and price where set |
+| `forceOnlinePayment` on each service | "Paid online when booked" per service |
+| `weekAvailabilities` on each service (`enableServiceDayRestrictions = 0` there) | "Bookable online on" weekdays per service |
+| `cleanupTime` on each service | "Break afterwards (minutes)" |
 
 ## Not built, and why
 
 | On the reference | Reason |
 | --- | --- |
-| `POSLoyaltiesEnabled` (loyalty points at the till) | A till (point-of-sale) feature; it does not appear on the salon page |
-| Card kept on file for no-show fees (`preferredPaymentStrategy = CARD_ON_FILE`) | No fees are set for that salon (`revenueProtection = 0`, all fee windows 0); customers pay in advance or at the salon instead |
-| Dynamic pricing and duration, standby times, weekday restrictions | Switched off or unused by that salon's services |
+| Standby time within a service (`considerStandbyTime = 0`, `standbyTime = 0` on every service) | Switched off at that salon and unused by every service |
+| Preparation time before a service (`preprocessing = 0` on all services) | Unused by every service |
+| Several team members for one service (`requiredNumberOfWorkers = 1` on all services) | Unused by every service |
+| Free start times off the grid (`flexibleTimeslotsEnabled = 0`) | Switched off at that salon |
+
+## How this was checked
+
+The reference page carries its data as JSON in the page source (the salon's
+settings and every service). The keys named above were read from that data
+on 9 December 2026; "every service" means every one of the salon's 60
+services in that data. To check again: open the page, view its source, and search for
+the key names. Each feature in the tables above has tests in `tests/`
+(for example `test_loyalty.py`, `test_card_guarantee.py`,
+`test_dynamic_pricing.py`, `test_waitlist.py`, `test_packages.py`,
+`test_variants.py`, `test_page_extras.py`).

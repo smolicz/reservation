@@ -38,7 +38,11 @@ it was modelled on.
   Several services can be booked together. Services can need a room or a
   piece of equipment (for example one laser): a booking uses it for its whole
   time, so two team members never book the same laser at once. Services the
-  salon only books by phone are listed with "by phone".
+  salon only books by phone are listed with "by phone". A service can cost
+  more or less at certain times (for example 20% less on weekday mornings),
+  a team member can take a different time or price for it (for example a
+  junior takes longer), it can be bookable online on some weekdays only, and
+  it can require payment in advance on its own.
 - The team, with photos, job titles and their own star rating.
 - Pictures (gallery).
 - Reviews: overall stars, optional stars for the team and the ambience,
@@ -49,9 +53,18 @@ it was modelled on.
   visit counts a day after the appointment, so the team can mark no-shows
   first; new reviews are shown once the salon has read them (can be switched
   off).
-- Booking: services → team member or no preference → day (week view) → free
-  times → details (name, email, mobile phone, message, promo code, gift voucher
-  code, package code, news by email, acceptance of the cancellation policy).
+- Booking: services → team member or no preference (with each member's own
+  time and price where it differs) → day (week view) → free times (with the
+  price where a time costs less or more) → details (name, email, mobile
+  phone, message, promo code, gift voucher code, package code, loyalty points,
+  news by email, acceptance of the cancellation policy).
+- Loyalty points (if the salon uses them): points for every franc paid for a
+  visit; with enough points, money off when booking signed in, or at the
+  counter. "My bookings" shows the balance and every change.
+- Securing bookings with a card (if the salon uses it): customers save a card
+  when they book online, nothing is charged; the salon's fee for a missed
+  appointment or a late cancellation can later be charged to it. The terms
+  are shown on the salon page, in the booking form and on the terms page.
 - Waiting list: on a day without free times, customers leave their email
   address; once they confirm it, they are told once when a time frees up on
   that day (a cancellation, a moved booking, an expired hold, a team member
@@ -65,7 +78,7 @@ it was modelled on.
   deadline), pay online (also when payment in advance is not required, if the
   salon offers it), rate the visit.
 - "My bookings": sign in with a one-time email link; upcoming and past
-  bookings, with a link to rate past visits.
+  bookings, with a link to rate past visits, and loyalty points.
 - Gift vouchers: buy online (any amount from CHF 10 to 1000, personal message,
   name of the recipient), code by email, redeem online or at the salon, check
   the remaining value.
@@ -94,8 +107,14 @@ it was modelled on.
 - Services and categories, variants, rooms and equipment, team members with
   the services they offer, their working hours and absences, opening hours,
   holidays.
-- Customers with their booking history and notes; CSV download; deletion of
-  personal data while keeping anonymous figures.
+- Customers with their booking history, notes and loyalty points (give the
+  reward at the counter; managers correct points with a reason); CSV
+  download; deletion of personal data while keeping anonymous figures.
+- Missed appointments: cancel at a customer's request so it counts as their
+  cancellation; managers charge the fee for a no-show or a late cancellation
+  to the saved card (once per booking; the customer is told by email).
+- Services: prices at certain times, time and price per team member,
+  weekdays bookable online, payment in advance per service.
 - Reviews: read new ones (also by email), show, reply, hide, pin.
 - Packages: offers (service, variant, sessions, price, validity, sold
   online), sold packages with remaining sessions and every use, sell or
@@ -108,9 +127,11 @@ it was modelled on.
 - Salon profile and booking rules: time grid, minimum notice, how far ahead,
   free-cancellation deadline and policy text, how long unconfirmed bookings
   are held, payment in advance (required or offered), reminders, review
-  requests, checking reviews before they are shown, waiting list, gift
-  vouchers, important information, legal texts, colour, time zone, language of
-  emails.
+  requests, checking reviews before they are shown, waiting list, loyalty
+  points (points per franc, points for a reward, money off), securing bookings
+  with a card and the fees for missed appointments and late cancellations,
+  gift vouchers, important information, legal texts, colour, time zone,
+  language of emails.
 - Team access with three roles: owner (everything), manager (everything except
   team access), staff (calendar, bookings and customers).
 - Club events with sign-up, as before (see "Events" below).
@@ -189,7 +210,11 @@ then paid online; bookings are paid in advance where the salon ticks
 **payment in advance required**, and customers may pay a confirmed booking
 online where it ticks **customers may pay online in advance** (otherwise they
 pay at the salon). If a paid booking is cancelled, or a payment arrives that
-cannot be used, the salon gets an email asking it to refund. With many salons, each salon's Stripe account (`acct_…`) goes into
+cannot be used, the salon gets an email asking it to refund. Salons that tick
+**secure online bookings with a card** (and set a fee) have customers save a
+card through Stripe Checkout in setup mode instead; the same webhook reports
+it. Fees are charged to the saved card from the booking list (action "Charge
+the fee …"), as an off-session payment. With many salons, each salon's Stripe account (`acct_…`) goes into
 its **payment account** (superuser only) and receives its payments directly;
 add the same webhook once more with **Events on connected accounts** and put
 both signing secrets into `STRIPE_WEBHOOK_SECRET`, separated by a comma. A
@@ -333,7 +358,16 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
 - Strict Content-Security-Policy, no inline scripts, `X-Frame-Options: DENY`,
   `Referrer-Policy: same-origin`, HSTS and HTTPS redirect, secure cookies.
 - Uploaded pictures are size-limited, checked and re-encoded.
-- Payment callbacks are checked by signature, time and amount.
+- Payment callbacks are checked by signature, time and amount; a saved card
+  counts only if it was saved with the salon's own account.
+- Fees go to a saved card only by a manager's action, only for a no-show or a
+  cancellation after the free-cancellation deadline that the customer asked
+  for, never twice for one booking (an open or paid fee blocks another), with
+  an idempotency key at Stripe. Ids from Stripe are checked before they are
+  used in a request.
+- Loyalty points are spent only by a signed-in customer (or by the team), and
+  every change is an entry made with the customer's record locked, so points
+  cannot be spent twice; cancelled bookings give them back once.
 - Spreadsheet downloads cannot start formulas.
 
 `HSTS_INCLUDE_SUBDOMAINS=1` and `HSTS_PRELOAD=1` can be set when every
