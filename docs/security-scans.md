@@ -10,20 +10,24 @@ Each tool, and how to run it again, is below. Severity names are the tool's own.
 
 | Tool | Version | What it looked at | Critical / high / medium left |
 |---|---|---|---|
-| bandit | 1.9.4 | all Python code (9,744 lines, tests excluded) | none |
+| bandit | 1.9.4 | all Python code (11,125 lines, tests excluded) | none |
 | pip-audit | 2.10.1 | every installed package: the dependencies in `pyproject.toml` at their newest versions (Django 5.2.20, Pillow 13.0.0, gunicorn 27.0.1, psycopg 3.3.10, whitenoise 6.12.0, dj-database-url 3.1.2) and what they pull in | none |
-| semgrep | 1.188.0, rules from semgrep-rules at 8eb1ac1 (5 Dec 2026) | Python, templates, Dockerfile, nginx config | none (151 findings, each checked in the code; none is a vulnerability) |
+| semgrep | 1.188.0, rules from semgrep-rules at 8eb1ac1 (5 Dec 2026) | Python, templates, Dockerfile | none (159 findings, each checked in the code; none is a vulnerability) |
 | Django `check --deploy` | Django 5.2 | settings, in single and multi mode | none |
-| wapiti | 3.3.6 | the running site from outside: the public pages, and the back office signed in as a superuser | none (two low findings about plain HTTP; three fixed, see below) |
-| Test suite | pytest | 284 tests, including tenant isolation and the rules in the README's security section | all pass |
+| wapiti, public pages | 3.3.6 | every public page and form, every attack module, no time limit | none (only notes about the scan's plain HTTP, see below) |
+| wapiti, public forms that save | 3.3.6 | booking, gift voucher order and review, with values that are accepted, so every payload reaches the code that saves | none |
+| wapiti, back office | 3.3.6 | every back-office page and form signed in as a superuser, every attack module, no time limit | none (only false positives and notes about the scan's plain HTTP, see below) |
+| wapiti through Caddy with TLS | 3.3.6, Caddy 2.11.9 with this repository's `Caddyfile` | the public pages and the back office over `https://`, and plain `http://` | none (low findings only, see below) |
+| Stored cross-site scripting sweep | `scripts/xss_sweep.py` | every free-text field of every record, read back on 573 public, customer and back-office pages | none |
+| Test suite | pytest | 337 tests, including tenant isolation and the rules in the README's security section | all pass |
 
 ## bandit
 
 ```
-bandit -r . -x ./tests,./venv,./.venv
+bandit -r . -x ./tests,./venv,./.venv,./staticfiles
 ```
 
-No findings. Three lines carry a reasoned exception (`# nosec`):
+No findings. Three lines (four checks) carry a reasoned exception (`# nosec`):
 
 - `modules/stripe.py`, `modules/sms.py`: `urlopen` on a fixed `https://` address
   (B310 warns about `file://` addresses, which cannot occur here).
@@ -52,15 +56,16 @@ semgrep scan --metrics=off --config <rules>/python/django --config <rules>/pytho
   --exclude tests --exclude migrations --exclude locale .
 ```
 
-151 findings: 7 ERROR, 54 WARNING, 90 INFO. Each rule's findings were looked at
-in the code:
+159 findings: 9 ERROR, 57 WARNING, 93 INFO. Each rule's findings were looked
+at in the code:
 
 | Rule | Count | Why it is not a vulnerability |
 |---|---|---|
 | `csv-writer-injection` (ERROR) | 1 | Every cell of `signups/penalties.py` goes through `_safe_cell`, which stops formulas. |
 | `conflicting-path-assignment` (ERROR) | 3 | `config/urls.py`: `path("")` for the home page and `include("")` for the other pages share a prefix on purpose; Django tries them in order. |
 | `nontext-field-must-set-null-true` (ERROR) | 3 | Optional picture fields (`blank=True`); Django stores an empty name, not NULL, for file fields. |
-| `is-function-without-parentheses` | 31 | The `is_...` names are model fields and properties, not methods. |
+| `return-in-init` (ERROR) | 2 | `salon/admin_till.py`: a `lambda` assigned in `__init__` as the field's label function; the rule counts the lambda's value as a `return` in `__init__`. |
+| `is-function-without-parentheses` | 34 | The `is_...` names are model fields and properties (`is_active`, `user.is_authenticated`, `form.is_bot`), not methods. |
 | `var-in-href` | 11 | The links are built by the server (`reverse`, the map and WhatsApp addresses, uploaded picture addresses) or are the salon's website and social links, which must start with `https://` (`validate_social_url`). |
 | `django-no-csrf-token` | 2 | Both forms contain `{% csrf_token %}`, inside a template tag the rule does not parse. |
 | `unvalidated-password` | 2 | `tenants/admin.py`: the form's `clean` calls `validate_password` before `set_password`. |
@@ -70,11 +75,11 @@ in the code:
 | `return-not-in-function` | 2 | The rule misreads a `lambda` (a form field's `coerce`, an admin permission); there is no `return` outside a function. |
 | `avoid-apt-get-upgrade`, `remove-package-cache` | 2 | Dockerfile style: the upgrade is deliberate (it takes the base image's security fixes), and the apt cache is already removed in the same step. |
 | `dockerfile-source-not-pinned` | 1 | INFO. The base image is named by version, not by digest, so rebuilding picks up its security fixes. Pin a digest if builds must be reproducible. |
-| `template-blocktranslate-no-escape`, `template-translate-as-no-escape` | 87 | INFO. The translated sentence itself is not escaped (the variables in it are). The translations are files in this repository, not anything visitors or salons type, so only a change to the code could put markup there. |
+| `template-blocktranslate-no-escape`, `template-translate-as-no-escape` | 90 | INFO. The translated sentence itself is not escaped (the variables in it are). The translations are files in this repository, not anything visitors or salons type, so only a change to the code could put markup there. |
 | `use-defusedcsv` | 2 | INFO. Covered by `_safe_cell`. |
 
-semgrep could not parse 29 templates fully (custom template tags); bandit and the
-tests cover the Python side of those pages.
+semgrep could not parse 33 templates fully (custom template tags); bandit,
+the tests and the stored cross-site scripting sweep cover those pages.
 
 ## Django deploy check
 
@@ -91,60 +96,413 @@ domain to HTTPS.
 
 ## wapiti (dynamic scan)
 
-The app ran under gunicorn with a fresh database filled by `manage.py
-demo_salon`, plus a time-based price rule, a team member's own price and a
-service bookable on certain weekdays only, so those pages were part of the
-scan. Single-salon mode, plain HTTP on 127.0.0.1, request limits turned off
-(otherwise the scanner is blocked after a few attempts).
+### How the app ran
 
-**Public pages**
+gunicorn on 127.0.0.1, single-salon mode, SQLite, plain HTTP (the TLS run
+further down covers `https://`). Every run used every module it was given to
+the end: no `--max-attack-time`, `-S paranoid` (the scanner's most thorough
+setting). Three things were switched off in a scan-only WSGI entry point that
+is not part of the repository, so that the scanner's requests reach the code
+they are meant to test:
+
+- the request limits (`signups.ratelimit`); otherwise the scanner is blocked
+  after a few attempts. The limits themselves are tested in the test suite;
+- for the public pages, the hidden anti-bot field. The scanner fills every
+  field, so every booking, order and sign-up it sent was treated as a bot's and
+  quietly not saved;
+- sending emails (a dummy mail backend).
+
+The scanner was given a fixed CSRF cookie (`-C "csrftoken=..."`, plus the
+session cookie in the back office). Without it, the scanner's parallel first
+requests each get a different CSRF cookie, keep only the last one, and every
+form it then sends is refused with 403, which also produces a false
+"CSRF token not properly checked" finding (see below).
+
+The database held one row of each kind: a service with a variant, standby and
+preparation time and two team members, a time-based price rule, a team
+member's own price, a booking, a customer, a gift voucher (active), a promo
+code, a package and a sold package, a gallery picture, a review, a waiting
+list entry, an event with a sign-up, an absence, a closure, a payment, a staff
+account and a group; on the final code also a product, a till receipt and a
+visit today to settle at the till. So every list, add and change page existed,
+at its real size.
+
+### Public pages
 
 ```
-wapiti -u http://127.0.0.1:8765/ --scope folder -x "http://127.0.0.1:8765/admin/*" \
+wapiti -u http://127.0.0.1:8768/ --scope folder -S paranoid -C "csrftoken=..." \
+  -s <a booking's page> -s <a gift voucher's page> -s <a package's page> -s <a waiting list entry> \
+  -s <an event> -s <a sign-up's page> -s http://127.0.0.1:8768/events/ \
+  -x "http://127.0.0.1:8768/admin/*" -x "http://127.0.0.1:8768/me/logout/" \
   -m backup,cookieflags,crlf,csp,csrf,exec,file,htaccess,http_headers,information_disclosure,\
 inconsistent_redirection,ldap,methods,permanentxss,redirect,shellshock,sql,stacktrace_disclosure,\
-timesql,upload,xss,xxe --max-attack-time 400
+timesql,upload,xss,xxe,https_redirect,unsecure_password
 ```
 
-269 pages and forms, about 156,000 requests. No injection, cross-site
-scripting, open redirect, file, command or XXE finding; no anomaly; no server
-error (HTTP 500) in the server's log.
+On the final code: 86 pages and forms, every module to the end. The server
+answered 83,982 requests (200, 302, 403 for payloads in the CSRF token, 404
+for the backup and `.htaccess` probes, 405, 301) and none with a server error.
+73 requests with an address longer than 4,094 bytes were refused by gunicorn
+with 400 before the app saw them (see "Public forms that save"). One request
+was skipped: the XXE module's out-of-band check (see "What went wrong").
 
-| Finding | Level | Result |
+| Finding | Level | Count | What it is |
+|---|---|---|---|
+| Unencrypted Channels | 1 and 2 | 5 | The scan's plain HTTP; see "Through Caddy with TLS" |
+| Secure flag not set (`csrftoken`, `django_language`) | 1 | 2 | The same |
+| OPTIONS answered with 405 | 0 (info) | 21 | Expected; only GET and POST are served |
+
+### Public forms that save
+
+The scanner fills a form with its own values: a text field gets `default`,
+and of several submit buttons it takes the first. On the gift voucher form that
+is the preview button, and on the booking form `default` is not a valid
+promo, voucher or package code. So in the run above every booking and voucher
+order stopped at the form check, and the code that saves them was never
+reached. This run fixed that: the three forms that save what a visitor types
+(booking, gift voucher order, review after a visit) were given values that
+are accepted (no preview, empty codes, a real phone number, the terms
+accepted), and each module then puts its payloads into one field at a time.
+After each booking the scan's bookings were cancelled again and after each
+review the review was moved to a copy of the visit, so that the time stays
+free and the visit can be reviewed again. The booking rules that cap how many
+open, upcoming and unfinished bookings one customer and one network may hold
+(`salon/booking.py`) were raised as far as they go, for the same reason. All
+of this happens in the scan-only entry point, not in the app; the caps
+themselves are tested in the test suite.
+
+Modules: xss, permanentxss, sql, timesql, exec, file, crlf, ldap, csrf,
+redirect, stacktrace_disclosure.
+
+| Run | Forms | Modules | Saved during the run | Findings |
+|---|---|---|---|---|
+| pub2 | booking, gift voucher order, review | all eleven above | 1,592 voucher orders; 6 bookings, then the booking caps (not yet raised) refused the rest with a form message; the review form was not attacked (see below) | none |
+| pub2c | booking, review | all eleven above | about 2,600 bookings and 300 reviews | none |
+| pub2d | booking, gift voucher order, review | sql, csrf | 155 bookings, 118 voucher orders, 22 reviews; nothing skipped | none |
+
+What the first run showed, and what the next two changed:
+
+- **Booking caps.** After six bookings every further one was refused with a
+  form message, so the payloads stopped reaching the code that saves. For
+  pub2c the caps were raised as described above.
+- **The review form was skipped.** The crawl's own post of the review form had
+  been saved and redirected back to the same address. The scanner takes such
+  an answer for a redirect to a folder and does not attack the form. In
+  pub2c's copy of the crawl the stored answer was replaced with the form page.
+- **The unchanged form could not be sent.** The form bodies had been rewritten
+  with accepted values, but the stored requests kept the `Content-Length` of
+  the crawl's own values, so the scanner's HTTP client refused to send the
+  form unchanged (the body did not match the declared length). wapiti
+  counts that as "skipped due to network issues": two requests in the sql
+  module and two in the csrf module, in pub2, in pub2c and in a rerun of
+  those two modules after pub2 (pub2b). That unchanged request is the sql
+  module's reference for its blind (true or false) comparison, and without
+  it the module leaves that comparison out for the form; for the csrf module
+  it is the post with the right token. Every
+  request with a payload was sent. pub2d ran both modules again with the
+  header left out, so that the client works it out. The CSRF check of the
+  three forms was also tried by hand: with the right token the post is saved
+  (302), with the token `wapiti` it is refused (403).
+
+In pub2 and pub2c three of the xss module's requests had an address longer
+than 4,094 bytes, which gunicorn refuses with 400 before the app sees them.
+That is gunicorn's default limit, and gunicorn is also the server the app
+runs on in deployment (`entrypoint.sh`). wapiti records these as answered,
+not skipped.
+
+### Back office, signed in
+
+Signed in as a superuser, the role that sees every back-office page.
+
+**Crawl.** With the passive modules (cookieflags, csp, http_headers,
+information_disclosure, inconsistent_redirection, stacktrace_disclosure,
+https_redirect, unsecure_password): 2,135 pages and forms. The back office
+shows the same form under many addresses (sorting, filters, pop-ups, one page
+per row), so one of each was kept: one per address (with row numbers treated
+as the same address) and set of field names, each form with all its fields.
+That left 367 pages and forms.
+
+**Attacks.** Every attack module ran on those 367 (`--skip-crawl -m <modules>`),
+spread over several runs so they could run side by side:
+
+| Run | Modules | Skipped requests | Findings |
+|---|---|---|---|
+| A | crlf, redirect, csrf | none | none |
+| A2 | xss, permanentxss (run A's own pass at these skipped 280 requests, all in permanentxss) | none | none |
+| B | file | none | none |
+| B3 | exec (with the matching fix described below; B2 before it was stopped) | none | none |
+| C, then C3a to C3d | timesql: C covered the GET pages and the first 57 forms; C3a to C3d covered the other 28 forms and, again, the 104 GET pages C had covered during the overload | none in C3a to C3d (C was stopped before wapiti counts, see below) | none |
+| C2 | xxe, ldap | 1, the XXE module's out-of-band check (see below) | none |
+| E | backup, htaccess, methods, shellshock, upload | none | OPTIONS answered with 405 (info) |
+| F1 | sql | none | the `_facets` false positive (see below) |
+
+Each of these reports also repeats two notes from the crawl: "Secure flag not
+set" (level 1) on the session and CSRF cookies, which is about the scan's
+plain HTTP. Run C first also ran sql, xxe and ldap, during the worst of the
+overload; those passes were replaced by F1 and C2, which ran in full (see
+"Findings and what they were"). The timesql module sends one request at a
+time, so C's pass took hours. It was stopped at the 58th form and the rest was
+split over four runs side by side, together with the pages C had attacked
+while gunicorn's workers were being killed (14:26 to 14:36 UTC), in case a
+request was lost there. C3a to C3d attacked all 132 of their targets (each
+session's attack log lists every one), skipped nothing and reported nothing,
+and the server logged no error while they ran. Up to where it stopped, C had
+reported nothing for timesql (its session holds no timesql finding). wapiti
+counts skipped requests only at the end of a module, so C's count is not
+known; gunicorn logged no worker timeout outside 14:06 to 14:31 UTC, so no
+request was dropped by the server after that window.
+
+The pages added last (the till, products, gift voucher designs and the
+salon's own voucher amounts, and the team accounts' new role) were scanned
+again on the final code, each section with every module from its own crawl.
+So were the account pages, which the runs above leave out (see below), in
+three runs of their own with sessions kept in signed cookies (see "What went
+wrong"):
+
+| Run | Part | Pages and forms | Skipped requests | Findings |
+|---|---|---|---|---|
+| g1 | the public gift voucher pages, signed out | 10 | 1, the XXE module's out-of-band check | the CSRF false positive (see below); plain-HTTP notes; OPTIONS (info) |
+| g2 | the till: sales, receipts, cancelling, the day's takings | 195 | 1, the same | plain-HTTP notes; OPTIONS (info) |
+| g3 | products | 100 | 1, the same | plain-HTTP notes |
+| g4 | gift vouchers and their designs | 113 | 1, the same | plain-HTTP notes |
+| g5 | salon settings, with the voucher amounts | 137 | 1, the same | plain-HTTP notes |
+| g6 | team accounts and their roles | 42 | 1, the same | plain-HTTP notes |
+| d1 | the account list, the two other accounts and their password pages, the add form | 245 | 1, the same | plain-HTTP notes; the path false positive (see below) |
+| d3 | the scanner's own password page | 2 | 1, the same | plain-HTTP notes |
+| d2 | the sign-in page, signed out | 2 | 1, the same | plain-HTTP notes |
+
+"Plain-HTTP notes" are "Unencrypted Channels" (levels 1 and 2), "Secure flag
+not set" (level 1) and, on the password forms, "Cleartext Submission of
+Password" (level 3): all about the scan's plain HTTP, see "Through Caddy with
+TLS". In every signed-in run the scanner stayed signed in to the end (its
+last requests got the pages, not the sign-in page), and the server answered
+no request with a server error.
+
+Not attacked, and why:
+
+- Sign-out: it would end the scan's session.
+- The delete pages: Django's own delete view, where a POST deletes the row
+  that the other pages are tested with. Who may delete follows the same
+  permission checks as changing, which the tests cover
+  (`tests/test_admin.py`, `tests/test_tenancy.py`).
+- List addresses with three or more filters at once, and the "back to the
+  list" filter that change pages carry: the same list page with more values;
+  the list with no, one and two filters was attacked.
+- The scanner's own account (its password and its rights). The other
+  account, the account list, the add form, the scanner's own password page and
+  the sign-in page (signed out) were scanned in three separate runs with every
+  module, listed above.
+
+**Result.** Over all back-office runs, no finding is a vulnerability. The
+reports at level 2 or above are the `_facets` SQL injection false positive,
+run C's reports from the overload (each run again on its own: nothing), the
+CSRF false positive of g1 (on the public voucher pages), and the plain-HTTP
+notes; each is described under "Findings and what they were". The only
+server errors were the 24 answered while gunicorn's workers were killed
+during the overload and the package list bug fixed in 96b6420 (see "What went
+wrong"). Django refused what it cannot accept with 400 (a `_to_field` that
+names a field the pop-up may not use) and 403 (a wrong CSRF token); those are
+refusals, not errors.
+
+### Through Caddy with TLS
+
+The same app (final code) behind Caddy with this repository's `Caddyfile`,
+unchanged except for the address of the app and a local certificate
+authority, at `https://localhost`, with `TRUST_PROXY=1`. Passive modules
+(cookieflags, csp, http_headers, https_redirect, information_disclosure,
+inconsistent_redirection, unsecure_password, stacktrace_disclosure):
+
+| Run | Pages and forms | Findings |
 |---|---|---|
-| Secure flag not set on `csrftoken` and `django_language` | 1 (low) | Only because the scan used plain HTTP. With an `https://` address the cookies are sent with `Secure`: checked on a response for `csrftoken` and `django_language` (both `Secure` and `HttpOnly`); the session cookie gets both from the settings (`SESSION_COOKIE_SECURE`, `SESSION_COOKIE_HTTPONLY`). |
-| Language cookie without `HttpOnly` | 1 (low) | Fixed in 21cdd79; found by an earlier run of this scan. |
-| No `X-Frame-Options` on static files | 1 (low) | Fixed in 21cdd79 (WhiteNoise serves static files before Django adds the header); found by an earlier run. |
-| `OPTIONS` answered with 405 | 0 (info) | Expected; only GET and POST are served. |
+| `https://localhost/`, the public pages | 55 | none |
+| `https://localhost/admin/`, signed in | 2,504 | none |
+| the password change, set-password and sign-in forms over `https://`, each on its own | 3 | none |
+| `http://localhost/` | 1 | two, level 1 (low): the redirect has no `X-Frame-Options` and no `X-Content-Type-Options` |
 
-**Back office, signed in**
+(The add-account form was part of the signed-in run. A separate run on it
+alone started after the set-password run, which had saved a new password for
+the other account and so, as Django does, replaced the session: it was signed
+out, and its two findings, level 1, are about the empty, already expired
+`sessionid` cookie Django sends to remove a session that no longer exists.
+That cookie has no value to protect.)
+
+Plain `http://` is answered by Caddy with a permanent redirect (308) to
+`https://`, before the app is reached; that redirect is the one page of the
+last run, and it has no content to frame or to sniff. Every response from the
+app carries `Strict-Transport-Security`, both headers above and the content
+security policy, and every cookie it sets is `Secure` and `HttpOnly` (apart
+from the empty, expired one just described).
+
+This is why the plain-HTTP runs above report "Secure flag not set" (level 1)
+and "Unencrypted Channels" (level 2) on cookies, and "Cleartext Submission of
+Password" (level 3) on the password forms: they describe the scan's plain
+HTTP, not the app as it is run. Over `https://` none of them occurs.
+
+### Findings and what they were
+
+Every finding of every run, and what it was. wapiti's levels are 0 (info),
+1 (low), 2 (medium), 3 (high) and 4 (critical); every finding at level 2 or
+above turned out to be a false positive or a property of the scan's plain
+HTTP, which does not occur over HTTPS.
+
+**SQL injection through `_facets` (level 4, run F1): a false positive.** The
+scanner reported the list of services, posted to
+`/admin/salon/service/?_facets=" OR 56=56-- `. Django only checks whether
+`_facets` is present in the address (`django/contrib/admin/views/main.py`,
+`IS_FACETS_VAR in request.GET`); its value never reaches a query. The server's
+log shows why the scanner saw a difference: the "false" variants got the form
+back (its rows had just been changed by other attacks running at the same
+time), and the two "true" variants were sent a few seconds after other attacks
+had changed the rows back, so the form was valid and saved. Sent again to an
+idle copy, the original request, two "false" and two "true" variants got the
+same answer, word for word, and the sql module run alone on that address (one
+request at a time, 349 form posts) reported nothing.
+
+**SQL injection (level 4, five) and server errors in the XXE module (level 3,
+seven), run C.** Run C ran while the machine was most overloaded (see the next
+section): 16,970 of its SQL injection requests were given up by the scanner,
+and the seven server errors are seven of the 24 requests during which a
+gunicorn worker timed out reading the request from the scanner. Its sql, xxe
+and ldap modules were therefore run again in full (F1, C2) with nothing
+skipped: C2 found nothing but the plain-HTTP cookie notes, F1 only the
+`_facets` false positive above. In addition, each of C's five SQL injection
+reports was run again on its own, on an idle server with the final code
+(the sql module only, one request at a time). The four pages were the employee add form (the `_to_field` parameter),
+the employee change form (the name), the package add form (the price) and the
+service list (two `is_active` columns, one run). None was reported again and
+nothing was skipped. The server answered 2,487 requests without a server
+error. 46 were refused with 400, because `_to_field` named a field that does
+not exist (Django's `DisallowedModelAdminToField`, logged as a security
+warning). The rest got 200, 301, 302 or 403.
+
+**"CSRF token not properly checked" (level 2, run g1): a false positive.** In
+the first run on the gift voucher pages the scanner's parallel first requests
+each received a different CSRF cookie and it kept the last one, so 6,867 of
+its form posts were refused with 403 because the token did not match the
+cookie. The CSRF module compares a post with the right token to one with the
+token `wapiti`; both were refused, the answers were identical, and it reported
+the token as unchecked. Reproduced by hand: with matching cookie and token
+Django answers 200, with the token `wapiti` 403; with another cookie both get
+the same 403. With a fixed cookie the module reports nothing (all public runs
+above).
+
+**"Information Disclosure - Full Path" (level 1, two, run d1): the
+scanner's own input.** The file module had posted
+`C:\Windows\System32\drivers\etc\services` (and the same with `::$DATA`)
+as the groups of an account; Django answered with the form and the message
+`„C:\Windows\System32\drivers\etc\services“ ist kein gültiger Wert.` (the
+value, escaped, is not a valid choice), and the passive module saw a Windows
+path in it. Nothing was saved, and the app runs on Linux. Reproduced by hand.
+
+**"Unencrypted Channels" (level 2), "Cleartext Submission of Password"
+(level 3), "Secure flag not set" (level 1).** About plain HTTP, which the scans
+used; with TLS none of them occurs (previous section).
+
+**"Resource consumption" (level 2, run A): a request that timed out.** A post
+of a short cross-site scripting payload to the service form, during the
+overload (run A ended at 14:21 UTC, inside the period described in the next
+section). Run again in full (A2: xss and permanentxss on all 367 pages and
+forms, nothing skipped), it reported no timeout, and the server answered every
+request without a server error.
+
+**OPTIONS answered with 405 (level 0, info).** Expected; only GET and POST are
+served.
+
+Django answers some payloads with 400 (for example an unknown field name in
+the `_to_field` parameter of a pop-up) or 403 (a wrong CSRF token, a page the
+role may not see); these are refusals, not errors.
+
+### What went wrong during the scans, and what was done about it
+
+**The machine was overloaded.** The scans ran on four processor cores,
+several runs and servers side by side, at a load of 12 to 16. The scanner gives
+up on a request that takes longer than its timeout and counts it as "skipped
+due to network issues"; every run that skipped requests was run again in full
+(A2 for A's cross-site scripting, F1 and C2 for C's SQL injection, XXE and
+LDAP modules, and C3a to C3d for the part of C's timesql pass that ran during
+the overload). Between 14:06 and 14:31 UTC, gunicorn's workers (60-second
+timeout) were killed 52 times while still reading a request from the slowed
+scanner; 24 of those requests were answered with HTTP 500. The tracebacks end
+in reading the request (`gunicorn/http/body.py`, `unreader.py`), not in the
+app. In the server logs kept for these runs, the only other server error is
+one at 12:21 UTC, before 96b6420: the package list bug that commit fixed.
+
+**Writes failed with "database is locked".** Under the back-office scan's load
+SQLite gave up after its default five-second wait. Fixed in 18da63f
+(write-ahead log, 20-second wait); the runs were repeated afterwards.
+
+**A slow client kept a worker busy.** The same timeouts showed that a client
+sending its request slowly holds one of the app's workers as long as it
+likes. Fixed in 0f1e927: Caddy reads each request in full before passing it
+on and drops clients that send too slowly. The scans went straight to
+gunicorn, so they still show the effect; with Caddy in front, as deployed,
+they would not.
+
+**The scanner lost its session in the account pages.** When a superuser
+sets another account's password, Django gives the session a new key (so a
+stolen session cookie stops working); the old key is deleted. The scanner
+kept sending the old cookie, so after its first valid password post the rest
+of the run was signed out. The three account runs were repeated with sessions
+kept in signed cookies (a scan-only setting), where the old cookie stays
+valid.
+
+**Default values and the hidden anti-bot field kept forms from saving.**
+Described above under "Public forms that save"; fixed with the anti-bot field
+off and the separate run with accepted values.
+
+**The exec module spent seconds on every answer of a large page.** Two of
+its detection rules are regular expressions made only of lookaheads
+(`(?s)(?=.*PATH=...)(?=.*PWD=...)(?=.*HOME=...)`); wapiti searches them at
+every position of the answer, which takes 1.5 seconds on the 48 kB service
+form and 6 seconds on the 97 kB salon settings form, for each of 14 payloads
+and each field. Run B2 slowed to about one request a second and was stopped
+after two hours. In the copy of wapiti used here those two rules are matched
+at the start of the answer instead, which gives the same result (a pattern
+made only of lookaheads matches somewhere if and only if it matches at the
+start; checked on 8,000 samples, 151 of them matches) in a fraction of a
+millisecond. The exec module was then run again from the beginning (B3), and
+the final-code run of the salon settings (g5) was restarted with it.
+
+**The XXE module's out-of-band check could not run.** After its attacks the
+module asks its own server (`wapiti3.ovh`) whether a payload called it back;
+that server cannot be reached from the scan machine, which wapiti counts as
+"1 request skipped". The app parses no XML (no `xml`, `lxml`, `minidom` or
+`sax` import), so there is nothing such a payload could reach.
+
+## Stored cross-site scripting sweep
+
+The scanner can only look for stored payloads on pages it already knows, so a
+booking or a gift voucher made in a scan is never shown to it, and the back
+office is not part of the public scan. `scripts/xss_sweep.py` checks the
+other way round: it writes `"'><xz f=N>` (N names the field) into every
+free-text field of every record in a copy of the database, then follows the
+links of the public pages, the customer pages (signed in as a customer) and
+the whole back office (signed in as a superuser), and looks for the probe
+unescaped.
 
 ```
-wapiti -u http://127.0.0.1:8765/admin/ --scope folder \
-  --form-url http://127.0.0.1:8765/admin/login/ --form-user <superuser> --form-password <password> \
-  -x ".../admin/logout/" -x ".../admin/password_change/*" -x ".../admin/auth/user/*" -x ".../admin/*/delete/*" \
-  -m crlf,csrf,exec,file,inconsistent_redirection,permanentxss,redirect,sql,stacktrace_disclosure,\
-xss,xxe,ldap,timesql,information_disclosure --max-attack-time 300
+cp db.sqlite3 /tmp/sweep.sqlite3
+DATABASE_URL=sqlite:////tmp/sweep.sqlite3 python scripts/xss_sweep.py --overwrite-this-database
 ```
 
-Signed in for the whole scan; 4,399 pages and forms, about 137,000 requests.
-Logging out, password changes, user accounts and delete pages were left out
-so the scanner kept its session and the data stayed in place. No
-vulnerability and no anomaly reported.
+On a copy of the scan database (final code): 83 text fields probed, 573 pages
+fetched (33 public, 26 customer, 514 back office), no server error, and no
+probe unescaped. 79 of the 83 fields were shown, escaped, on at
+least one page. The four that were not shown on any page are internal: the
+fingerprints a booking and a waiting list entry keep for the request limits,
+and the list of service numbers a waiting list entry is for. Emails are sent as
+plain text only, so they cannot carry markup either.
 
-The server's log showed 59 server errors (HTTP 500), all from one bug: the
-package form crashed instead of showing a form error when the chosen
-service, or the row being edited in the list, did not exist. Only a signed-in
-manager can reach that form and nothing was disclosed, but it is fixed in
-f7dc9ce with tests (`test_a_package_without_a_valid_service_is_refused_at_the_field`,
-`test_the_package_list_refuses_an_unknown_row`), and the same requests sent
-to the fixed server get the form back with an error.
+## Bugs found and fixed by these scans
 
-**Limits of these runs.** The attack modules for cross-site scripting and
-time-based SQL injection on the public pages, and most attack modules in the
-back office, stopped at their time limit (400 and 300 seconds per module), so
-not every parameter of every page got every payload. A run without time
-limits (`--max-attack-time` left out) takes several hours.
+| Bug | Found by | Fixed in |
+|---|---|---|
+| The package form failed with a server error (HTTP 500) instead of showing a form error when the chosen service did not exist | back-office scan | f7dc9ce |
+| The package list failed with a server error when a row's check named a column the list does not edit | back-office scan | 96b6420 |
+| Adding a custom domain failed with a server error; the card guarantee's fee check sat in the wrong model | back-office scan | 96b6420 |
+| Under load, writes failed with "database is locked" after SQLite's five-second wait | back-office scan | 18da63f |
+| A client sending its request slowly kept one of the app's workers busy for as long as it liked | back-office scan | 0f1e927 |
+| Language cookie without `HttpOnly`; static files without `X-Frame-Options` | public scan | 21cdd79 |
 
 ## What these scans do not cover
 
@@ -152,5 +510,10 @@ limits (`--max-attack-time` left out) takes several hours.
   not by these tools; see `tests/test_tenancy.py` and the other tests.
 - Stripe and the SMS gateway were not called; their code was tested against
   recorded answers.
-- The scan ran against a local copy with the request limits turned off (so the
+- The scans ran against a local copy with the request limits turned off (so the
   scanner was not blocked); the limits themselves are tested in the test suite.
+- The waiting list's sign-up form is offered only for a fully booked day, which
+  the scan's data did not have; its fields are covered by the stored cross-site
+  scripting sweep and the tests.
+- Multi-salon mode ran in the tests and the deploy check, not in the dynamic
+  scans; the pages and forms are the same in both modes.

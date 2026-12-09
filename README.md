@@ -403,8 +403,9 @@ docker compose -f compose.multi.yaml cp app:/data/media ./media
 subdomain of the domain is served over HTTPS.
 
 The results of automated security scans (bandit, pip-audit, semgrep, Django's
-deploy check and a wapiti scan of the running site), and how to run them
-again, are in [docs/security-scans.md](docs/security-scans.md).
+deploy check, wapiti scans of the running site, also behind Caddy with TLS, and
+a stored cross-site scripting sweep, `scripts/xss_sweep.py`), and how to run
+them again, are in [docs/security-scans.md](docs/security-scans.md).
 
 ## Settings
 
