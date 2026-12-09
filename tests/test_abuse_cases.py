@@ -747,7 +747,8 @@ def test_back_office_passwords_cannot_be_guessed_from_many_networks(client):
                                      REMOTE_ADDR=f"2001:db8:5:{net:x}00::1").status_code)
     assert codes.count(429) >= 10 and codes[:30].count(429) == 0
     # Wrong passwords for one user name from ever new networks are limited per user name.
-    codes = [client.post("/admin/login/", {"username": "Owner", "password": f"wrong{i}"},
+    spellings = ["Owner", "ｏｗｎｅｒ", "OWNER"]  # the login form reads full-width letters as plain ones
+    codes = [client.post("/admin/login/", {"username": spellings[i % 3], "password": f"wrong{i}"},
                          REMOTE_ADDR=f"198.51.100.{i}").status_code for i in range(12)]
     assert codes[:10] == [200] * 10 and codes[10:] == [429, 429]
     assert client.post("/admin/login/", {"username": "owner", "password": "a-Long-pass-123"},

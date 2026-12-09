@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import ipaddress
+import unicodedata
 from datetime import timedelta
 
 from django.conf import settings
@@ -172,7 +173,8 @@ class AdminLoginLimit:
     def __call__(self, request):
         if request.method != "POST" or request.path != reverse("admin:login"):
             return self.get_response(request)
-        account = (request.POST.get("username") or "").strip().lower()[:150]
+        # As the login form reads it (NFKC), so that look-alike spellings share one allowance.
+        account = unicodedata.normalize("NFKC", request.POST.get("username") or "").strip().casefold()[:150]
         browser = self._known_browser(request, account)
         if browser:
             counters = [(f"admin-login-{name}:{browser}", limit, window) for name, limit, window in self.PER_KNOWN_BROWSER]
