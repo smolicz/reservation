@@ -168,6 +168,7 @@ def test_the_language_can_be_chosen_in_the_address(client):
     make_salon()
     page = client.get("/?lang=fr")
     assert page.cookies["django_language"].value == "fr"
+    assert page.cookies["django_language"]["httponly"]
     html = page.content.decode()
     assert '<html lang="fr">' in html
     assert re.search(r'<link rel="canonical" href="[^"]+/\?lang=fr">', html)
@@ -190,3 +191,11 @@ def test_breadcrumbs_lead_from_the_platform_in_multi_mode(settings):
     names = [c["name"] for c in crumbs["itemListElement"]]
     assert names == [settings.PLATFORM_NAME, "Zürich", tenant.name]
     assert crumbs["itemListElement"][1]["item"] == "https://salons.example/?city=Z%C3%BCrich"
+
+
+def test_static_files_may_not_be_framed():
+    from django.conf import settings
+
+    headers = {}
+    settings.WHITENOISE_ADD_HEADERS_FUNCTION(headers, "/srv/static/salon/salon.js", "/static/salon/salon.js")
+    assert headers["X-Frame-Options"] == "DENY"
