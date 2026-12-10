@@ -1,11 +1,12 @@
 import io
+import os
 from datetime import time
 from decimal import Decimal
 from django.core.files.base import ContentFile
 from PIL import Image
 from tenants.models import Tenant
 from salon.models import GalleryImage, PromoCode, Service, PriceRule
-t = Tenant.objects.get(slug="beauty")
+t = Tenant.objects.get(slug=os.environ.get("LIVE_SLUG", "beauty"))
 t.tagline = "Kosmetik, Nägel und Massagen"
 t.description = "Wir verwöhnen Sie seit 2015 mit Gesichtsbehandlungen, Laser-Haarentfernung und Massagen."
 t.category = "Kosmetikstudio"

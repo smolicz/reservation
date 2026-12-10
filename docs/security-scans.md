@@ -11,9 +11,9 @@ Each tool, and how to run it again, is below. Severity names are the tool's own.
 
 | Tool | Version | What it looked at | Critical / high / medium left |
 |---|---|---|---|
-| bandit | 1.9.4 | all Python code (11,858 lines, tests excluded) | none |
+| bandit | 1.9.4 | all Python code (11,862 lines, tests excluded; run again on the final code) | none |
 | pip-audit | 2.10.1 | every installed package: the dependencies in `pyproject.toml` at their newest versions (Django 5.2.20, Pillow 13.0.0, gunicorn 27.0.1, psycopg 3.3.10, whitenoise 6.12.0, dj-database-url 3.1.2) and what they pull in | none |
-| semgrep | 1.188.0, rules from semgrep-rules at 8eb1ac1 (5 Dec 2026) | Python, templates, Dockerfile | none (161 findings, each checked in the code; none is a vulnerability) |
+| semgrep | 1.188.0, rules from semgrep-rules at 8eb1ac1 (5 Dec 2026) | Python, templates, Dockerfile; run again on the final code (the same 161 findings, rule by rule) | none (161 findings, each checked in the code; none is a vulnerability) |
 | Django `check --deploy` | Django 5.2 | settings, in single and multi mode | none |
 | wapiti, public pages | 3.3.6 | every public page and form, every attack module, no time limit | none (only notes about the scan's plain HTTP, see below) |
 | wapiti, public forms that save | 3.3.6 | booking, gift voucher order and review, with values that are accepted, so every payload reaches the code that saves | none |
@@ -23,7 +23,7 @@ Each tool, and how to run it again, is below. Severity names are the tool's own.
 | pip-audit, Docker image | 2.10.1 | the Python packages installed in the image built from this repository's `Dockerfile` | none |
 | The Docker deployments, run live | `compose.yaml` and `compose.multi.yaml`, Caddy 2.11.9, PostgreSQL 17.12 | both started as shipped; every feature and booking setting used through its pages (80 checks); salon isolation checked signed in as three owners, a manager and a staff member | none (every check passed after the fixes below) |
 | wapiti on the many-salons deployment | 3.3.6 | a salon's public pages with the waiting list, the platform's pages, the pages behind a salon's links signed in as a customer, both salons' back offices signed in as their owners and as a staff member, and the platform's back office signed in as its operator, over `https://`, every attack module, no time limit | none (false positives and info only, see below) |
-| Test suite | pytest | 350 tests, including tenant isolation and the rules in the README's security section | all pass |
+| Test suite | pytest | 353 tests, including tenant isolation and the rules in the README's security section | all pass |
 
 ## bandit
 
@@ -600,6 +600,33 @@ Caddy after idle pauses of 2, 2.01, 59.99, 60.01, 74.99 and 75.01 seconds,
 four rounds, got 24 answers from the app (403, no CSRF token sent) and no 502;
 Caddy logged no error.
 
+**One salon, built again on the final code.** On 10 December the one-salon
+deployment (`compose.yaml`, project `single`, `SITE_DOMAIN=termine.localhost`,
+the Caddyfile as shipped) was built from the repository as committed
+(7376dd4) and started on an empty database: one salon (made by the
+migrations), no accounts, no bookings. `scripts/live/setup_single.sh` filled
+it, and the walkthrough (67 checks) and the booking settings check (13) were
+run with `LIVE_MODE=single`: all passed. The first such run found that the
+jobs container started its first round before the tables existed (fixed, see
+"Bugs found"); since then its first round runs without error. Plain
+`http://` is redirected to `https://` (308); TLS 1.3 and 1.2 are accepted and
+1.1 refused; the certificate is valid for the name; a connection for another
+name gets no certificate, and a request with another `Host` header gets
+Caddy's empty answer without reaching the app; the salon page and the review
+rules page carry the security headers listed above. Form posts sent through
+Caddy after idle pauses of 2, 2.01, 59.99, 60.01, 74.99 and 75.01 seconds,
+four rounds, with no other traffic: 24 answers from the app (403, no CSRF
+token sent), no 502.
+
+The two pages changed after the scans (the new review rules page, and the
+salon page, which now shows how many services are chosen) were scanned on
+that deployment over `https://` with the module list of the public run:
+574 requests, answered with 200, 400 (a NUL character in the address, see
+"Bugs found"), 403 (posts without a CSRF token), 404 (backup file probes) and
+405 (OPTIONS); no server error. Findings: OPTIONS answered with 405 (info).
+One request per page was skipped: the XXE module's out-of-band check, as in
+the public run.
+
 ### wapiti on the many-salons deployment
 
 The same deployment (image, PostgreSQL, Caddy with its TLS and headers),
@@ -912,6 +939,7 @@ opened without a service and a day.
 | A team member could sign in at another salon's address; they had no access there, but a session was opened | isolation check | 66cbfb1 |
 | With PostgreSQL, a NUL character in a booking, voucher or package link, the salon directory's search or a form field ended in a server error (PostgreSQL refuses such text). Such requests are now answered with 400, after the CSRF check | scan of the platform pages | 66cbfb1, 3640d0d |
 | Form posts sometimes failed with 502: Caddy kept idle connections to the app for two minutes, gunicorn closed them after two seconds, and a post sent on a connection gunicorn had just closed failed (Caddy does not send a post again) | scan of the many-salons deployment | 8a5fcc0 |
+| On a new installation the jobs container ran its first round before the app container had created the tables; that round failed, and reminders started only ten minutes later. It now waits until the migrations are applied | starting the one-salon deployment again on an empty database | 40e3d3a |
 
 ## What these scans do not cover
 

@@ -1,12 +1,14 @@
-"""Live check of the booking settings on the many-salons Docker deployment (second salon, "nails").
+"""Live check of the booking settings on a Docker deployment: the many-salons one's second salon ("nails"),
+or with LIVE_MODE=single the one-salon deployment at LIVE_HOST (default termine.localhost).
 
 Each check changes one setting the way the back office stores it, books what it needs as the team,
 then reads the free times from the public booking page over HTTPS, as a customer sees them.
 Every setting is put back afterwards. One line per check: PASS or FAIL with what was seen.
 
-usage: python settings_check.py <root.crt> <folder with compose.multi.yaml>   (see README.md)
+usage: python settings_check.py <root.crt> <folder with the compose file>   (see README.md)
 """
 import json
+import os
 import re
 import subprocess  # nosec B404 - fixed docker compose command only
 import sys
@@ -17,7 +19,9 @@ from urllib.parse import parse_qs
 import requests
 
 CA, MULTI_DIR = sys.argv[1], sys.argv[2]
-B = "https://nails.salons.localhost"
+SINGLE = os.environ.get("LIVE_MODE") == "single"
+B = "https://" + (os.environ.get("LIVE_HOST", "termine.localhost") if SINGLE else "nails.salons.localhost")
+COMPOSE = ["-p", "single", "-f", "compose.yaml"] if SINGLE else ["-p", "multi", "-f", "compose.multi.yaml"]
 results = []
 
 
@@ -27,7 +31,7 @@ def check(feature, ok, seen):
 
 
 def shell(code):
-    out = subprocess.run(["docker", "compose", "-p", "multi", "-f", "compose.multi.yaml", "exec", "-T", "app",  # nosec B603 B607 - fixed command, no shell
+    out = subprocess.run(["docker", "compose", *COMPOSE, "exec", "-T", "app",  # nosec B603 B607 - fixed command, no shell
                           "python", "manage.py", "shell", "-c", PRELUDE + code],
                          cwd=MULTI_DIR, capture_output=True, text=True)
     lines = [l for l in out.stdout.splitlines() if l.startswith("OUT ")]
@@ -43,7 +47,7 @@ from django.utils import timezone
 from tenants.models import Tenant
 from salon.models import Service, Employee, Booking, MemberService
 from salon import booking as rules
-t = Tenant.objects.get(slug='nails')
+t = Tenant.objects.get(slug='SALON')
 S = {s.name: s for s in Service.objects.filter(tenant=t)}
 E = {e.name: e for e in Employee.objects.filter(tenant=t)}
 def at(d, h, m=0):
@@ -58,7 +62,7 @@ def service(name, **kw):
     s = S[name]
     for k, v in kw.items(): setattr(s, k, v)
     s.save()
-"""
+""".replace("SALON", "default" if SINGLE else "nails")
 
 class Session(requests.Session):
     """Straight to the local Caddy (no proxy), with a time limit on every request."""

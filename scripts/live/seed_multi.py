@@ -1,5 +1,6 @@
 # Test data per salon, with names that show which salon they belong to.
 import json
+import os
 from datetime import timedelta, datetime, time
 from decimal import Decimal
 from django.utils import timezone
@@ -8,7 +9,10 @@ from salon.models import Service, Employee, Booking, Review, Product, Voucher
 from salon import booking as rules, till
 
 out = {}
-for slug, tag in (("beauty", "Beautykundin"), ("nails", "Nailkundin"), ("lash", "Lashkundin")):
+SALONS = (("beauty", "Beautykundin"), ("nails", "Nailkundin"), ("lash", "Lashkundin"))
+if os.environ.get("LIVE_SLUG"):  # one-salon deployment: only its salon
+    SALONS = ((os.environ["LIVE_SLUG"], "Beautykundin"),)
+for slug, tag in SALONS:
     t = Tenant.objects.get(slug=slug)
     zone = t.zone
     today = timezone.localdate()

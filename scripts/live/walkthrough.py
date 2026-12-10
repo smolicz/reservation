@@ -1,11 +1,16 @@
-"""Live walkthrough of the feature checklist on the many-salons Docker deployment.
+"""Live walkthrough of the feature checklist on a Docker deployment.
 
-usage: python walkthrough.py <root.crt> <folder with compose.multi.yaml> <passwords.txt>   (see README.md)
+usage: python walkthrough.py <root.crt> <folder with the compose file> <passwords.txt>   (see README.md)
+
+Many-salons deployment (compose.multi.yaml, project "multi"): its first salon, beauty.salons.localhost.
+With LIVE_MODE=single: the one-salon deployment (compose.yaml, project "single") at LIVE_HOST
+(default termine.localhost).
 
 Drives the real pages over HTTPS through Caddy, as a customer and as the salon's owner and staff,
 reads the emails the app prints to its log (no mail server is configured), and prints one line per
 checklist feature: PASS or FAIL with what was seen.
 """
+import os
 import re
 import subprocess  # nosec B404 - fixed docker compose command only
 import sys
@@ -18,7 +23,10 @@ import requests
 
 CA, MULTI_DIR, PWFILE = sys.argv[1], sys.argv[2], sys.argv[3]
 PW = dict(line.split() for line in open(PWFILE, encoding="utf-8"))
-HOST = "beauty.salons.localhost"
+SINGLE = os.environ.get("LIVE_MODE") == "single"
+HOST = os.environ.get("LIVE_HOST", "termine.localhost") if SINGLE else "beauty.salons.localhost"
+COMPOSE = ["-p", "single", "-f", "compose.yaml"] if SINGLE else ["-p", "multi", "-f", "compose.multi.yaml"]
+SLUG = "default" if SINGLE else "beauty"
 B = f"https://{HOST}"
 results = []
 POLL = 0.5  # seconds between looks at the app log
@@ -30,7 +38,7 @@ def check(feature, ok, seen):
 
 
 def dc(*args):
-    return subprocess.run(["docker", "compose", "-p", "multi", "-f", "compose.multi.yaml", *args],  # nosec B603 B607 - fixed command, no shell
+    return subprocess.run(["docker", "compose", *COMPOSE, *args],  # nosec B603 B607 - fixed command, no shell
                           cwd=MULTI_DIR, capture_output=True, text=True)
 
 
@@ -101,7 +109,9 @@ c = session()
 home = c.get(f"{B}/")
 h = home.text
 t = text(h)
-check("Name, slogan, address", "Beauty Studio" in h and "Kosmetik, Nägel und Massagen" in t and "Seefeldstrasse 10" in t, "name, tagline and street on the page")
+# One salon: its name is the one set in .env (SALON_NAME) when it was created.
+NAME = shell(f"from tenants.models import Tenant; print(Tenant.objects.get(slug='{SLUG}').name)").strip().splitlines()[-1]
+check("Name, slogan, address", NAME in h and "Kosmetik, Nägel und Massagen" in t and "Seefeldstrasse 10" in t, "name, tagline and street on the page")
 check("'Neu' badge", ">Neu<" in h, "badge shown for a salon created this month")
 for label in ("Termin buchen", "Geschenkgutschein", "Sonderangebote", "Anrufen", "WhatsApp", "Route", "Als Favorit speichern"):
     check(f"Button '{label}'", label in t, "present")
@@ -169,13 +179,13 @@ check("Customer cancels online before the deadline", "storniert" in r.text.lower
 
 # Prices at certain times: Saturday +20 % on the back massage.
 sat = day + timedelta(days=(5 - day.weekday()) % 7)
-svc = shell("from salon.models import Service; print(Service.objects.get(tenant__slug='beauty', name='Rückenmassage').pk)").strip().splitlines()[-1]
+svc = shell(f"from salon.models import Service; print(Service.objects.get(tenant__slug='{SLUG}', name='Rückenmassage').pk)").strip().splitlines()[-1]
 sat_page = c.get(f"{B}/book/", params={"s": svc, "e": "any", "d": sat.isoformat()}).text
 check("Prices at certain times (dynamic pricing)", "CHF 84" in sat_page, "back massage CHF 70 shows CHF 84.– on Saturday")
 
 # Waiting list on the fully booked Saturday (setup.sh books the masseur's whole next Saturday).
 full_day = (date.today() + timedelta(days=(5 - date.today().weekday()) % 7 or 7)).isoformat()
-full_svc = shell("from salon.models import Service; print(Service.objects.get(tenant__slug='beauty', name='Ganzkörpermassage').pk)").strip().splitlines()[-1]
+full_svc = shell(f"from salon.models import Service; print(Service.objects.get(tenant__slug='{SLUG}', name='Ganzkörpermassage').pk)").strip().splitlines()[-1]
 wl = c.get(f"{B}/book/", params={"s": full_svc, "e": "any", "d": full_day}).text
 check("Waiting list offered on a fully booked day", "Warteliste" in wl, "link on the booking page")
 since = stamp()
@@ -234,7 +244,7 @@ check("Voucher balance check", chk is not None and "75" in chk.text, "value left
 # The paid package: its page shows the code; booking with the code uses one session.
 pp = c.get(package_url).text
 pcode = re.search(r'<strong class="code">([^<]+)</strong>', pp)
-laser = shell("from salon.models import Service; print(Service.objects.get(tenant__slug='beauty', name='Laser Beine komplett').pk)").strip().splitlines()[-1]
+laser = shell(f"from salon.models import Service; print(Service.objects.get(tenant__slug='{SLUG}', name='Laser Beine komplett').pk)").strip().splitlines()[-1]
 lday = day + timedelta(days=1)
 lslots = re.findall(r'href="\?([^"]*t=[^"]+)"', c.get(f"{B}/book/", params={"s": laser, "e": "any", "d": lday.isoformat()}).text)
 used = None
@@ -253,11 +263,11 @@ check("Package code redeemed when booking online", used is not None and "Abo" in
 
 # A visit today rung up at the till with a product and part of the voucher; points earned.
 today = date.today()
-STOCK = "from salon.models import Product; print(Product.objects.get(tenant__slug='beauty', name='Feuchtigkeitscreme 50 ml').stock)"
+STOCK = f"from salon.models import Product; print(Product.objects.get(tenant__slug='{SLUG}', name='Feuchtigkeitscreme 50 ml').stock)"
 stock_before = int(shell(STOCK).strip().splitlines()[-1])
 # The team enters today's visit (the first free hour with Mia), as at the counter.
 print("   visit today:", shell("from datetime import datetime, time; from django.utils import timezone; from tenants.models import Tenant; from salon.models import Service, Employee; from salon import booking as r\n"
-      "t=Tenant.objects.get(slug='beauty'); s=Service.objects.get(tenant=t, name='Pediküre'); e=Employee.objects.get(tenant=t, name='Mia')\n"
+      f"t=Tenant.objects.get(slug='{SLUG}'); s=Service.objects.get(tenant=t, name='Pediküre'); e=Employee.objects.get(tenant=t, name='Mia')\n"
       "for h in range(8, 20):\n"
       "    try:\n"
       f"        b=r.create_booking(t,[s],timezone.make_aware(datetime.combine(timezone.localdate(), time(h,0)),t.zone),employee=e,by_staff=True,details=r.CustomerDetails('Kundin Eins','{email}')); print(b.pk, h); break\n"
