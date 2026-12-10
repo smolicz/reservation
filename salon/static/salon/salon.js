@@ -24,6 +24,17 @@
     });
   });
 
+  // How many services are chosen, next to the booking button (hidden without this file).
+  var picker = document.querySelector("form.service-picker");
+  var counter = document.querySelector("[data-chosen-count]");
+  if (picker && counter) {
+    var count = function () { counter.textContent = String(picker.querySelectorAll('input[name="s"]:checked').length); };
+    picker.addEventListener("change", count);
+    window.addEventListener("pageshow", count);
+    count();
+    counter.parentNode.hidden = false;
+  }
+
   // Favourite salons, kept only in this browser. Under the platform's domain a cookie shared by
   // all salon addresses is used, so the platform's start page can list them.
   var KEY = "favsalons";

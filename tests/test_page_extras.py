@@ -215,3 +215,11 @@ def test_static_files_may_not_be_framed():
     headers = {}
     settings.WHITENOISE_ADD_HEADERS_FUNCTION(headers, "/srv/static/salon/salon.js", "/static/salon/salon.js")
     assert headers["X-Frame-Options"] == "DENY"
+
+
+def test_the_chosen_services_count_is_shown_only_with_the_script(client):
+    make_salon()
+    home = client.get("/", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    # salon.js counts the ticked boxes and shows it; without the script the span stays hidden.
+    assert re.search(r'<span class="chosen-count" hidden[^>]*>Chosen services: <strong data-chosen-count>0</strong></span>', home)
+    assert 'name="s"' in home

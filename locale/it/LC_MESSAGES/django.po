@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 15:01+0100\n"
+"POT-Creation-Date: 2026-12-10 15:05+0100\n"
 "PO-Revision-Date: 2026-12-08 23:45+0100\n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2530,6 +2530,10 @@ msgid "No services listed yet."
 msgstr "Non sono ancora state inserite prestazioni."
 
 #: salon/templates/salon/home.html:114
+msgid "Chosen services:"
+msgstr "Prestazioni scelte:"
+
+#: salon/templates/salon/home.html:114
 msgid "Continue to booking"
 msgstr "Continua con la prenotazione"
 
@@ -2758,19 +2762,25 @@ msgstr ""
 msgid ""
 "Each visit can be reviewed once, and every review is marked as a verified "
 "visit."
-msgstr "Ogni visita può essere recensita una sola volta e ogni recensione è contrassegnata come visita verificata."
+msgstr ""
+"Ogni visita può essere recensita una sola volta e ogni recensione è "
+"contrassegnata come visita verificata."
 
 #: salon/templates/salon/legal.html:36
 msgid ""
 "You rate the visit as a whole and, if you like, the team and the ambience, "
 "from 1 to 5 stars, and may add a comment."
-msgstr "Lei valuta la visita nel complesso e, se lo desidera, il team e l'ambiente, da 1 a 5 stelle, e può aggiungere un commento."
+msgstr ""
+"Lei valuta la visita nel complesso e, se lo desidera, il team e l'ambiente, "
+"da 1 a 5 stelle, e può aggiungere un commento."
 
 #: salon/templates/salon/legal.html:37
 msgid ""
 "Your review is shown with your first name, the initial of your last name, "
 "the date and the team member who served you."
-msgstr "La Sua recensione viene mostrata con il Suo nome, l'iniziale del cognome, la data e il membro del team che L'ha servita."
+msgstr ""
+"La Sua recensione viene mostrata con il Suo nome, l'iniziale del cognome, la "
+"data e il membro del team che L'ha servita."
 
 #: salon/templates/salon/legal.html:38
 msgid "We read each new review before it is shown."
@@ -2781,11 +2791,15 @@ msgid ""
 "Reviews that insult or threaten anyone, contain other people's personal "
 "data, advertise or are not about the visit are not shown. A review is not "
 "hidden because it is critical."
-msgstr "Le recensioni che insultano o minacciano qualcuno, contengono dati personali di altre persone, fanno pubblicità o non riguardano la visita non vengono mostrate. Una recensione non viene nascosta perché è critica."
+msgstr ""
+"Le recensioni che insultano o minacciano qualcuno, contengono dati personali "
+"di altre persone, fanno pubblicità o non riguardano la visita non vengono "
+"mostrate. Una recensione non viene nascosta perché è critica."
 
 #: salon/templates/salon/legal.html:40
 msgid "We may reply to a review; the reply is shown below it."
-msgstr "Possiamo rispondere a una recensione; la risposta viene mostrata sotto."
+msgstr ""
+"Possiamo rispondere a una recensione; la risposta viene mostrata sotto."
 
 #: salon/templates/salon/legal.html:41
 msgid "To have your review removed, contact us."

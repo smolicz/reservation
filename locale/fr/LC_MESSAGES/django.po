@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 15:01+0100\n"
+"POT-Creation-Date: 2026-12-10 15:05+0100\n"
 "PO-Revision-Date: 2026-12-08 23:59+0100\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
@@ -2533,6 +2533,10 @@ msgid "No services listed yet."
 msgstr "Aucune prestation n'est encore répertoriée."
 
 #: salon/templates/salon/home.html:114
+msgid "Chosen services:"
+msgstr "Prestations choisies :"
+
+#: salon/templates/salon/home.html:114
 msgid "Continue to booking"
 msgstr "Continuer vers la réservation"
 
@@ -2768,19 +2772,25 @@ msgstr ""
 msgid ""
 "Each visit can be reviewed once, and every review is marked as a verified "
 "visit."
-msgstr "Chaque visite peut être évaluée une seule fois, et chaque avis est marqué comme visite vérifiée."
+msgstr ""
+"Chaque visite peut être évaluée une seule fois, et chaque avis est marqué "
+"comme visite vérifiée."
 
 #: salon/templates/salon/legal.html:36
 msgid ""
 "You rate the visit as a whole and, if you like, the team and the ambience, "
 "from 1 to 5 stars, and may add a comment."
-msgstr "Vous notez la visite dans son ensemble et, si vous le souhaitez, l'équipe et l'ambiance, de 1 à 5 étoiles, et pouvez ajouter un commentaire."
+msgstr ""
+"Vous notez la visite dans son ensemble et, si vous le souhaitez, l'équipe et "
+"l'ambiance, de 1 à 5 étoiles, et pouvez ajouter un commentaire."
 
 #: salon/templates/salon/legal.html:37
 msgid ""
 "Your review is shown with your first name, the initial of your last name, "
 "the date and the team member who served you."
-msgstr "Votre avis est affiché avec votre prénom, l'initiale de votre nom, la date et le membre de l'équipe qui vous a servi."
+msgstr ""
+"Votre avis est affiché avec votre prénom, l'initiale de votre nom, la date "
+"et le membre de l'équipe qui vous a servi."
 
 #: salon/templates/salon/legal.html:38
 msgid "We read each new review before it is shown."
@@ -2791,7 +2801,11 @@ msgid ""
 "Reviews that insult or threaten anyone, contain other people's personal "
 "data, advertise or are not about the visit are not shown. A review is not "
 "hidden because it is critical."
-msgstr "Les avis qui insultent ou menacent quelqu'un, contiennent des données personnelles d'autres personnes, font de la publicité ou ne portent pas sur la visite ne sont pas affichés. Un avis n'est pas masqué parce qu'il est critique."
+msgstr ""
+"Les avis qui insultent ou menacent quelqu'un, contiennent des données "
+"personnelles d'autres personnes, font de la publicité ou ne portent pas sur "
+"la visite ne sont pas affichés. Un avis n'est pas masqué parce qu'il est "
+"critique."
 
 #: salon/templates/salon/legal.html:40
 msgid "We may reply to a review; the reply is shown below it."

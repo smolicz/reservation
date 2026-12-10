@@ -21,9 +21,34 @@ the salon's public page; "back office" is `/admin/`.
 | Opening hours, phone, website, Facebook, Instagram | Opening hours with today marked, "open now", contact, social links, map |
 | Pictures (13) | Gallery |
 | Reviews: count, overall, staff and ambience stars, histogram, verified, sort by rating or date, "Bewertung hinzufügen" | Reviews with overall, team and ambience stars, "would come again", stars per level, verified visit, sort (relevance, newest, best, lowest), filter by stars, pinned first, replies, "write a review for a past visit" |
-| Footer: AGB, Datenschutz, Impressum | Terms, privacy policy and imprint pages (salon's own text or a default) |
+| Footer: AGB, Datenschutz, Cookie-Richtlinie with "Präferenzen", Inhaltsrichtlinie, Impressum | Terms, privacy policy (with a cookies section) and imprint pages (salon's own text or a default); review rules page (who may review, what is shown, what is not published, replies, removal). No cookie preferences: only cookies the page needs are set (language, form protection, sign-in, favourites), so there is nothing to choose |
 | `?lang=de` in the address, language alternates, canonical | Same: `?lang=`, hreflang alternates, canonical link |
 | schema.org data: business, breadcrumbs | Business (type from the kind of business), address, geo, hours, rating, breadcrumbs (platform › place › salon in multi mode) |
+
+## Compared again on 10 December 2026
+
+The reference page was read again on 10 December 2026 and each part it
+showed was compared with this system:
+
+| On the reference page that day | Here |
+| --- | --- |
+| "Caeles Beauty", tagline, address, review count, "Neu", cover, six pictures and "Mehr anzeigen" | Page header with name, tagline, address, stars and count, "New" badge, cover and logo; gallery |
+| "Geschenkgutschein", "Sonderangebote", "Termin buchen" | Same three buttons |
+| "Einloggen", "DE" | Customer sign-in by emailed link ("My bookings"); language choice (de, fr, it, en) |
+| "Wichtige Informationen": certified staff, parking, tram stop, payment methods (TWINT, card, cash), cancel 24 hours ahead | "Important information" box (the salon's own text); the cancellation deadline in hours and the policy text; the till takes cash, card, TWINT, other and gift vouchers |
+| Category tiles "Alle Dienstleistungen", "Gesichtsbehandlungen", "Körper", "Haarentfernung", "Nägel, Hände & Füße", "Massage & Spa", "Augenbrauen und Makeup" | Category tabs with "all services" |
+| Nine service groups; each service with its price, some "Ab", and "Auswählen"; "0 ausgewählte Dienste", "Weiter"; "Mehr anzeigen" on the permanent make-up services' texts | Categories with services, price or "from" price, duration, "Choose" boxes, the count of chosen services and "Continue to booking"; each service's own text shown under it |
+| "Beschreibung" | "About" section |
+| "Öffnungszeiten": Monday to Friday, Saturday, Sunday closed | Opening hours per day, today marked, open or closed now |
+| "Kontakt": address, phone, "Webseite öffnen", "Facebook öffnen", "Instagram öffnen" | Contact with address, phone, website, Facebook, Instagram, TikTok, WhatsApp and a map |
+| "Bewertungen (3)": "Gesamt 5", "Endergebnis", "Ambiente", "Personal", 5 to 1 stars with counts, "Verifiziert" on each, sort by rating or by date, "Mehr anzeigen", "Bewertung hinzufügen" | Reviews with overall, team and ambience stars, stars per level with counts, "verified visit", sort (relevance, newest, best, lowest), filter by stars, all reviews on their own page, "write a review for a past visit" |
+| Footer, salon part: AGB, Datenschutz, Cookie-Richtlinie with "Präferenzen", Inhaltsrichtlinie, Impressum | Terms, privacy policy (cookies section), imprint, review rules (see the table above) |
+| Footer, platform part: Support, Team & Jobs, "Ihr Geschäft hinzufügen", the platform's social links, countries, copyright | Pages of the company that runs the platform, not of the salon. In many-salons mode the platform's own page is the salon directory; the operator adds salons in the back office or with `create_tenant` |
+| Breadcrumb: Salonkee › Épilations › Canton de Zurich › Zurich › Caeles Beauty | Breadcrumb in the page data: platform › place › salon (many-salons mode); salon alone in one-salon mode |
+
+The review rules page was the only part missing; it was added on that day
+(40e3d3a). The data the page carries (the settings in the next table)
+was not read again.
 
 ## Booking and settings switched on for that salon
 

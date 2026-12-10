@@ -111,7 +111,7 @@
   {% empty %}
     <p class="muted">{% translate "No services listed yet." %}</p>
   {% endfor %}
-  {% if grouped and tenant.booking_enabled %}<div class="sticky-cta"><button type="submit">{% translate "Continue to booking" %}</button></div>{% endif %}
+  {% if grouped and tenant.booking_enabled %}<div class="sticky-cta"><span class="chosen-count" hidden aria-live="polite">{% translate "Chosen services:" %} <strong data-chosen-count>0</strong></span> <button type="submit">{% translate "Continue to booking" %}</button></div>{% endif %}
   </form>
 </section>
 
