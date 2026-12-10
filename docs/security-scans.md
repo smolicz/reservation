@@ -22,7 +22,7 @@ Each tool, and how to run it again, is below. Severity names are the tool's own.
 | Stored cross-site scripting sweep | `scripts/xss_sweep.py` | every free-text field of every record, read back on 573 public, customer and back-office pages | none |
 | pip-audit, Docker image | 2.10.1 | the Python packages installed in the image built from this repository's `Dockerfile` | none |
 | The Docker deployments, run live | `compose.yaml` and `compose.multi.yaml`, Caddy 2.11.9, PostgreSQL 17.12 | both started as shipped; every feature and booking setting used through its pages (80 checks); salon isolation checked signed in as three owners, a manager and a staff member | none (every check passed after the fixes below) |
-| wapiti on the many-salons deployment | 3.3.6 | a salon's public pages with the waiting list, the platform's pages, the pages behind a salon's links signed in as a customer, both salons' back offices signed in as their owners and as a staff member, and the platform's back office signed in as its operator, over `https://`, every attack module, no time limit | none so far (false positives and info only, see below); the last runs are still running |
+| wapiti on the many-salons deployment | 3.3.6 | a salon's public pages with the waiting list, the platform's pages, the pages behind a salon's links signed in as a customer, both salons' back offices signed in as their owners and as a staff member, and the platform's back office signed in as its operator, over `https://`, every attack module, no time limit | none (false positives and info only, see below) |
 | Test suite | pytest | 350 tests, including tenant isolation and the rules in the README's security section | all pass |
 
 ## bandit
@@ -624,7 +624,7 @@ in as a customer, and attacked the same way.
 | The first salon's back office | a staff member | crawled 1,330, attacked 198 (171 pages, 27 forms) | none; OPTIONS answered (info) |
 | The forms of that back office the scanner had passed over | the staff member | 7 forms | none |
 | The first salon's opening hours, closures, absences, reviews, events and sign-ups (records the second salon does not have) | its owner | 16 forms | none |
-| The platform's back office: accounts, groups, team memberships and salons | the platform's operator (a superuser) | crawled 3,737, attacked 103 (83 pages, 20 forms), and the change forms of an account, a team membership, a salon and a group made for the scan | still running |
+| The platform's back office: accounts, groups, team memberships and salons | the platform's operator (a superuser) | crawled 3,737, attacked 103 (83 pages, 20 forms), and the change forms of an account, a team membership, a salon and a group made for the scan | none |
 
 **The waiting list form, with values that are saved.** In the public run the
 scanner filled the form with its own values (`default` as the phone number),
@@ -632,16 +632,20 @@ so the form refused every post and nothing reached the code that saves. For
 this run the stored request was given a name, an address and a real phone
 number, and the scan-only entry point moved the scanner's earlier entry to
 another address before each new one (the list keeps one entry per address and
-day). 1,585 entries were saved during the run, 315 of them with a payload in
-the name; the phone and email fields refused every payload with a form
-message. wapiti's cross-site scripting modules only send their markup where
-they see their marker again, and a waiting list name is shown in the back
-office only, so every payload of wapiti's own list (`xssPayloads.ini`, 65
-payloads, each also behind `"></a>` and `'>`) was then posted into the name
-field by hand: 191 saved, 4 refused as longer than the field's 200
-characters. Signed in as the salon's owner, the waiting list and the page of
-each of the 1,779 entries were then opened (all 200): every one of the 362
-names with `<`, `>`, `"`, `'` or `&` is shown escaped, none as it was typed.
+day). Every module that puts its payloads into the form's fields was run (xss,
+permanentxss, sql, timesql, exec, file, crlf, ldap, csrf, redirect; xxe
+replaces the whole body and upload needs a file field, and both had run on
+this form in the public run). 1,585 entries were saved during the run, 315 of
+them with a payload in the name; the phone and email fields refused every
+payload with a form message. wapiti's cross-site scripting modules only send
+their markup where they see their marker again, and a waiting list name is
+shown in the back office only, so every payload of wapiti's own list
+(`xssPayloads.ini`, 65 payloads, each also behind `"></a>` and `'>`) was then
+posted into the name field by hand: 191 saved, 4 refused as longer than the
+field's 200 characters. Signed in as the salon's owner, the waiting list and
+the page of each of the 1,779 entries were then opened (all 200): every one of
+the 362 names with `<`, `>`, `"`, `'` or `&` is shown escaped, none as it was
+typed.
 
 The first run of the platform's pages found the bug with NUL characters
 described below (a server error for `?q=/etc/passwd%00`); every run in the
@@ -694,6 +698,16 @@ with two more fields; that copy was attacked on those two fields. A
 booking's move form sends its time field once for each free time on the page
 (35 times); the stored copies kept three of them (the first, the middle one,
 and the last one, which the app reads).
+
+The test machine restarted at 09:19 UTC, during the last runs. wapiti saves a
+module's progress only when the module ends, so the runs then in progress were
+started again from their saved sessions. The first attempt ran before the test
+host names were set up again on the machine: the runs could reach nothing, and
+three xss runs marked their six targets as attacked. They were stopped within
+four minutes, the six marks were removed, and every run was started again with
+the names in place. At the end, every stored target of every run had been
+attacked by every module meant for it, counted per target across all copies of
+each session.
 
 The owner's and the staff member's sessions were still signed in at the end of
 their runs. The XXE module's out-of-band check (one request per run) could not
@@ -786,8 +800,8 @@ runs. Django logged tracebacks for refused requests only: a changed
 not open (403).
 
 **Caddy answered 14 posts with 502.** Between 01:56 and 05:37 UTC, Caddy
-answered 14 form posts with "502 Bad Gateway" (the service add form, the
-till, the salon's settings and a sign-up's page), and wapiti reported them as
+answered 14 form posts with "502 Bad Gateway" (the service add form, the till,
+the salon's settings and a sign-up's page), and wapiti reported them as
 "Internal Server Error" (level 3). The app never saw them: Caddy kept idle
 connections to the app open for two minutes, gunicorn closed them after two
 seconds, and when Caddy sent a post on a connection gunicorn had closed a
@@ -799,8 +813,9 @@ Caddy closes idle connections to the app after 60 seconds and gunicorn after
 59.99, 60.01, 74.99 and 75.01 seconds apart all succeeded, and
 `tests/test_deploy_config.py` checks that the two values stay in that order.
 The scan's app ran with its own command line and kept gunicorn's two seconds,
-so from 05:42 UTC on its Caddy closed idle connections after one second; no
-502 after that.
+so from 05:42 UTC on its Caddy closed idle connections after one second; from
+then to the end of the last run (13:21 UTC), Caddy's log has no 502 and no
+other error.
 
 **The crawler deleted records and changed accounts.** The crawls on this
 deployment first ran without the delete pages excluded, as the single-salon
