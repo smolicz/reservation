@@ -1,5 +1,5 @@
 {% load i18n salon_tags %}{% autoescape off %}{% translate "When" %}: {{ booking.starts_at|date:"l, d.m.Y H:i" }}–{{ booking.ends_at|time:"H:i" }}
-{% translate "What" %}: {{ booking.service_names }}
+{% translate "What" %}: {% if booking.split %}{% for i in booking.items.all %}{{ i.name }}{% if i.employee %} ({{ i.employee.name }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{{ booking.service_names }}{% endif %}
 {% translate "With" %}: {{ booking.employee.name }}{% for helper in booking.helpers.all %}, {{ helper.name }}{% endfor %}
 {% translate "Where" %}: {{ tenant.name }}{% if tenant.address_line %}, {{ tenant.address_line }}{% endif %}{% if tenant.show_prices %}
 {% translate "Price" %}: {% price booking.amount_due tenant %}{% endif %}{% endautoescape %}

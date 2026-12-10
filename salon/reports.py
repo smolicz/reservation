@@ -7,15 +7,28 @@ from decimal import Decimal
 from django.http import HttpResponse
 from django.utils import timezone
 
+from salon import pricing
 from salon.models import Booking, BookingItem, Customer
 from signups.penalties import _safe_cell
+
+
+def _by_member(booking, amount) -> list[tuple[str, Decimal]]:
+    """Who earned what of a booking: when team members take turns, shared by the prices of their services."""
+    items = [i for i in booking.items.all() if i.employee is not None] if booking.split else []
+    if not items:
+        return [(booking.employee.name, amount)]
+    out: dict[str, Decimal] = {}
+    for item, part in zip(items, pricing.shares(amount, [i.price for i in items])):
+        out[item.employee.name] = out.get(item.employee.name, Decimal("0")) + part
+    return list(out.items())
 
 
 def yearly(tenant, year: int) -> dict:
     zone = tenant.zone
     start = datetime(year, 1, 1, tzinfo=zone)
     end = datetime(year + 1, 1, 1, tzinfo=zone)
-    bookings = Booking.objects.filter(tenant=tenant, starts_at__gte=start, starts_at__lt=end).select_related("employee")
+    bookings = Booking.objects.filter(tenant=tenant, starts_at__gte=start, starts_at__lt=end).select_related(
+        "employee").prefetch_related("items__employee")
     months = {m: {"month": m, "bookings": 0, "visited": 0, "no_show": 0, "cancelled": 0, "revenue": Decimal("0")} for m in range(1, 13)}
     by_employee = defaultdict(lambda: {"bookings": 0, "revenue": Decimal("0")})
     for b in bookings:
@@ -24,13 +37,15 @@ def yearly(tenant, year: int) -> dict:
         if b.status == Booking.Status.COMPLETED:
             row["visited"] += 1
             row["revenue"] += b.total - b.discount
-            by_employee[b.employee.name]["revenue"] += b.total - b.discount
+            for name, amount in _by_member(b, b.total - b.discount):
+                by_employee[name]["revenue"] += amount
         elif b.status == Booking.Status.NO_SHOW:
             row["no_show"] += 1
         elif b.status == Booking.Status.CANCELLED:
             row["cancelled"] += 1
         if b.status != Booking.Status.CANCELLED:
-            by_employee[b.employee.name]["bookings"] += 1
+            for name, _amount in _by_member(b, Decimal("0")):
+                by_employee[name]["bookings"] += 1
     services = Counter(
         BookingItem.objects.filter(booking__in=bookings.exclude(status=Booking.Status.CANCELLED)).values_list("name", flat=True)
     )

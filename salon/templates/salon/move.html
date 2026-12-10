@@ -8,7 +8,7 @@
 {% for d in days %}<a class="day{% if d == day %} selected{% endif %}" href="?d={{ d|date:'Y-m-d' }}"><span>{{ d|date:"D" }}</span><strong>{{ d|date:"j" }}</strong><span>{{ d|date:"M" }}</span></a>{% endfor %}
 </div>
 <h3>{{ day|date:"l, d. F Y" }}</h3>
-<p class="hint">{% blocktranslate with name=booking.employee.name %}Free times with {{ name }}.{% endblocktranslate %}</p>
+<p class="hint">{% if booking.split %}{% translate "Free times with the same team members." %}{% else %}{% blocktranslate with name=booking.employee.name %}Free times with {{ name }}.{% endblocktranslate %}{% endif %}</p>
 <form method="post" class="slots">{% csrf_token %}
   <input type="hidden" name="keep_employee" value="1">
   {% for slot in slots %}<button type="submit" name="t" value="{{ slot.start|date:'Y-m-d' }}T{{ slot.start|time:'H:i' }}" class="slot">{{ slot.start|time:"H:i" }}</button>

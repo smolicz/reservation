@@ -97,5 +97,10 @@ def adjusted(services, member, start, zone) -> list:
     return at_time(for_member(services, member), start, zone)
 
 
+def adjusted_turns(services, members, start, zone) -> list:
+    """The services as booked when team members take turns: each as its own team member does it."""
+    return [at_time(for_member([service], member), start, zone)[0] for service, member in zip(services, members)]
+
+
 def total(services) -> Decimal:
     return sum((s.price for s in services), Decimal("0"))

@@ -1,4 +1,5 @@
 """Public pages of a salon: profile, booking, the customer's own bookings, reviews, gift vouchers."""
+import copy
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -230,8 +231,10 @@ def _parse_start(value, tenant):
     return start
 
 
-def _query(services, employee=None, day=None, start=None) -> str:
+def _query(services, employee=None, day=None, start=None, members=None) -> str:
     params = [("s", key) for key in availability.keys_of(services)]
+    if members is not None:
+        params += [("m", m.pk if m else "any") for m in members]
     params.append(("e", employee.pk if employee else "any"))
     if day:
         params.append(("d", day.isoformat()))
@@ -256,9 +259,43 @@ def _with_prices(tenant, services, slots, usual) -> list[PricedSlot]:
     own = {pk: pricing.for_member(services, m, settings_by_member[pk]) for pk, m in members.items()}
     result = []
     for slot in slots:
-        price = pricing.total(pricing.at_time(own[slot.employee.pk], slot.start, tenant.zone))
+        if slot.turns:
+            price = pricing.total(pricing.adjusted_turns(services, slot.members(), slot.start, tenant.zone))
+        else:
+            price = pricing.total(pricing.at_time(own[slot.employee.pk], slot.start, tenant.zone))
         result.append(PricedSlot(slot.start, slot.employee, price if price != usual else None))
     return result
+
+
+def _members_chosen(values, pools) -> list | None:
+    """The team member asked for each service ("m", one per service: an id or "any"), or None if
+    none was asked for or the list does not fit the services."""
+    if not values or len(values) != len(pools):
+        return None
+    members = []
+    for value, pool in zip(values, pools):
+        if value == "any":
+            members.append(None)
+            continue
+        member = next((m for m in pool if str(m.pk) == value), None)
+        if member is None:
+            return None
+        members.append(member)
+    return members
+
+
+def _pool_terms(services, pools) -> list[dict]:
+    """For choosing a team member per service: who offers each one, with their own length and price."""
+    rows = []
+    everyone = list({m.pk: m for pool in pools for m in pool}.values())
+    settings = pricing.member_settings(services, everyone)
+    for service, pool in zip(services, pools):
+        terms = []
+        for member in pool:
+            own = pricing.for_member([service], member, settings[member.pk])[0]
+            terms.append({"member": member, "duration": own.duration_minutes, "price": own.price, "is_from": own.price_is_from})
+        rows.append({"service": service, "members": terms})
+    return rows
 
 
 @require_http_methods(["GET", "HEAD", "POST"])
@@ -289,9 +326,12 @@ def book(request):
     context["from_price"] = any(s.price_is_from for s in services)
     team = list(availability.candidates(tenant, services))
     context["team"] = team
-    if not team:
+    # With several services, each may have its own team member (they take turns).
+    pools = [list(availability.candidates(tenant, [s])) for s in services] if len(services) > 1 else []
+    if not team and not (pools and all(pools)):
         context["step"] = "nobody"
         return render(request, "salon/book.html", context)
+    members = _members_chosen(source.getlist("m"), pools)
     settings_by_member = pricing.member_settings(services, team)
     for member in team:
         own = pricing.for_member(services, member, settings_by_member[member.pk])
@@ -301,12 +341,17 @@ def book(request):
 
     choice = source.get("e")
     employee = None
-    if choice and choice != "any":
+    if members is None and choice and choice != "any":
         employee = next((m for m in team if str(m.pk) == choice), None)
-    if choice is None or (choice != "any" and employee is None):
-        context.update({"step": "employee", "base_query": _query(services)})
+    if members is None and (choice is None or (choice != "any" and employee is None)):
+        context.update({
+            "step": "employee", "base_query": _query(services), "pools": _pool_terms(services, pools),
+            "keys": availability.keys_of(services),
+        })
         return render(request, "salon/book.html", context)
     context["employee"] = employee
+    context["members"] = members
+    context["turns_choice"] = list(zip(services, members)) if members is not None else None
 
     today = timezone.localdate()
     _earliest, last_day = availability.bookable_range(tenant)
@@ -316,10 +361,12 @@ def book(request):
         # Choose a day and time.
         week_start = _parse_day(source.get("from"), tenant) or today
         week_start = min(max(week_start, today), last_day)
-        days = availability.days_with_slots(tenant, services, week_start, min(7, (last_day - week_start).days + 1), employee)
+        days = availability.days_with_slots(
+            tenant, services, week_start, min(7, (last_day - week_start).days + 1), employee, members=members,
+        )
         if day is None or not (today <= day <= last_day):
             day = next((d for d, n in days if n), None)
-        slots = availability.free_slots(tenant, services, day, employee) if day else []
+        slots = availability.free_slots(tenant, services, day, employee, members=members) if day else []
         slots = _with_prices(tenant, services, slots, context["total"])
         prev_from = week_start - timedelta(days=7)
         context.update({
@@ -331,7 +378,7 @@ def book(request):
                 bool(day) and not slots and waitlist.can_wait_for(tenant, day)
                 and waitlist.fits_the_day(tenant, services, day)
             ),
-            "base_query": _query(services, employee),
+            "base_query": _query(services, employee, members=members),
             "prev_from": prev_from if prev_from >= today - timedelta(days=6) and week_start > today else None,
             "next_from": week_start + timedelta(days=7) if week_start + timedelta(days=7) <= last_day else None,
         })
@@ -339,18 +386,30 @@ def book(request):
 
     # Details and booking.
     match = next((s for s in availability.free_slots(
-        tenant, services, timezone.localtime(start, tenant.zone).date(), employee) if s.start == start), None)
+        tenant, services, timezone.localtime(start, tenant.zone).date(), employee, members=members,
+    ) if s.start == start), None)
     slot_ok = match is not None
     if match is not None:
         # What this time costs with whoever does it, and how long it takes.
-        priced = pricing.adjusted(services, match.employee, start, tenant.zone)
+        if match.turns:
+            priced = []
+            for service, member in zip(pricing.adjusted_turns(services, match.members(), start, tenant.zone), match.members()):
+                service = copy.copy(service)
+                service.member = member
+                priced.append(service)
+        else:
+            priced = pricing.adjusted(services, match.employee, start, tenant.zone)
         context.update({
             "services": priced, "duration": availability.total_minutes(priced)[0], "total": pricing.total(priced),
         })
-    context.update({"step": "details", "start": start, "query": _query(services, employee, start=start)})
+    context.update({
+        "step": "details", "start": start, "query": _query(services, employee, start=start, members=members),
+    })
     if not slot_ok:
         context["error"] = ERRORS[rules.SLOT_TAKEN]
-        context["step_back"] = reverse("salon:book") + "?" + _query(services, employee, day=timezone.localtime(start).date())
+        context["step_back"] = reverse("salon:book") + "?" + _query(
+            services, employee, day=timezone.localtime(start).date(), members=members,
+        )
     initial = None
     if customer:
         initial = {"name": customer.name, "email": customer.email, "phone": customer.phone if customer.verified_at else ""}
@@ -372,7 +431,7 @@ def book(request):
             client, client_wide = ratelimit.client_keys(request)
             try:
                 made = rules.create_booking(
-                    tenant, services, start, employee=employee,
+                    tenant, services, start, employee=employee, members=members,
                     details=rules.CustomerDetails(data["name"], data["email"], data["phone"], data["marketing_ok"]),
                     customer=customer if verified else None, note=data["note"],
                     promo_code=data["promo_code"], voucher_code=data["voucher_code"],
@@ -589,7 +648,11 @@ def booking_move(request, token):
         days.append(d)
     if day is None or day not in days:
         day = today
-    slots = availability.free_slots(tenant, services, day, booking.employee, exclude_booking=booking)
+    if booking.split:  # the same team members, each for their services
+        members = [item.employee for item in booking.items.all()]
+        slots = availability.free_slots(tenant, services, day, exclude_booking=booking, members=members)
+    else:
+        slots = availability.free_slots(tenant, services, day, booking.employee, exclude_booking=booking)
     return render(request, "salon/move.html", {
         "booking": booking, "days": days, "day": day, "slots": slots, "error": error,
     })

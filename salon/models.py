@@ -548,6 +548,8 @@ class Booking(TenantOwned):
     token = models.CharField(max_length=64, unique=True, default=new_token, editable=False)
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="bookings", verbose_name=_("customer"))
     employee = models.ForeignKey(Employee, on_delete=models.PROTECT, related_name="bookings", verbose_name=_("team member"))
+    #: Team members take turns: each service has its own (BookingItem.employee), who is busy only for it.
+    split = models.BooleanField(_("a team member per service"), default=False, editable=False)
     starts_at = models.DateTimeField(_("start"))
     ends_at = models.DateTimeField(_("end"))
     blocked_until = models.DateTimeField(editable=False)
@@ -620,6 +622,18 @@ class Booking(TenantOwned):
             kwargs["update_fields"] = list(set(fields) | {"busy_from"})
         super().save(*args, **kwargs)
 
+    def turns(self) -> list[tuple]:
+        """When team members take turns: (team member, start, end, services) for each turn, in order."""
+        out, at = [], self.starts_at
+        for item in self.items.all():
+            end = at + timedelta(minutes=item.duration_minutes)
+            if out and out[-1][0] == item.employee:
+                out[-1] = (item.employee, out[-1][1], end, out[-1][3] + [item.name])
+            else:
+                out.append((item.employee, at, end, [item.name]))
+            at = end
+        return out
+
     def busy_parts(self, standby_free: bool) -> list[tuple]:
         """When the booking takes its team members: preparation to clean-up, without the standby
         times if the salon books others then."""
@@ -675,6 +689,14 @@ class BookingItem(models.Model):
     price = models.DecimalField(_("price"), **MONEY)
     price_is_from = models.BooleanField(default=False)
     position = models.PositiveSmallIntegerField(default=0)
+    # Only when team members take turns (Booking.split): who does this service, and when they are
+    # busy for their turn (preparation to clean-up; the same for the services of one turn).
+    employee = models.ForeignKey(
+        Employee, on_delete=models.PROTECT, null=True, blank=True, related_name="booked_items",
+        verbose_name=_("team member"), editable=False,
+    )
+    busy_from = models.DateTimeField(null=True, blank=True, editable=False)
+    blocked_until = models.DateTimeField(null=True, blank=True, editable=False)
     tenant_path = "booking__tenant"
 
     class Meta:

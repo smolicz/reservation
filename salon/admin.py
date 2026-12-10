@@ -346,7 +346,7 @@ class CustomerAdmin(TenantScopedAdmin):
 
 class BookingItemInline(TenantScopedInline, admin.TabularInline):
     model = BookingItem
-    fields = ["name", "duration_minutes", "price"]
+    fields = ["name", "duration_minutes", "price", "employee"]
     readonly_fields = fields
     extra = 0
     can_delete = False
@@ -423,6 +423,19 @@ class BookingChangeForm(forms.ModelForm):
         if start and employee and ({"starts_at", "employee"} & set(self.changed_data)):
             if booking.status not in (Booking.Status.PENDING, Booking.Status.CONFIRMED):
                 raise forms.ValidationError(ERRORS[rules.NOT_ALLOWED])
+            if booking.split:
+                # Each service has its own team member: only the time moves, with the same team members.
+                if "employee" in self.changed_data:
+                    raise forms.ValidationError(
+                        _("Each service of this booking has its own team member. Only the time can be changed here.")
+                    )
+                parts = list(zip([i.employee for i in booking.items.all()], availability.booked_choices(booking)))
+                if availability.turns_conflict(
+                    booking.tenant, availability.turns_at(start, parts), exclude_booking=booking,
+                    services=[p[1] for p in parts],
+                ):
+                    raise forms.ValidationError(ERRORS[rules.SLOT_TAKEN])
+                return cleaned
             form = availability.booking_shape(booking)
             if availability.conflicts(booking.tenant, employee, start, form, exclude_booking=booking):
                 raise forms.ValidationError(ERRORS[rules.SLOT_TAKEN])
@@ -709,7 +722,9 @@ class BookingAdmin(TenantScopedAdmin):
         day_start = datetime.combine(day, time(0, 0), tzinfo=zone)
         bookings = Booking.objects.filter(
             tenant=tenant, starts_at__lt=day_start + timedelta(days=1), ends_at__gt=day_start,
-        ).exclude(status=Booking.Status.CANCELLED).select_related("customer", "employee").prefetch_related("items", "helpers")
+        ).exclude(status=Booking.Status.CANCELLED).select_related("customer", "employee").prefetch_related(
+            "items__employee", "helpers",
+        )
         first = min([first] + [b.starts_at for b in bookings])
         last = max([last] + [b.ends_at for b in bookings])
         first = first.replace(minute=0)
@@ -719,12 +734,24 @@ class BookingAdmin(TenantScopedAdmin):
         for member in team:
             items = []
             for b in bookings:
+                if b.split:  # team members take turns: each sees their own turns
+                    for employee, start, end, names in b.turns():
+                        if employee is not None and employee.pk == member.pk:
+                            items.append({
+                                "booking": b, "start": start, "end": end, "names": names,
+                                "top": int((start - first).total_seconds() / 60 * scale),
+                                "height": int(max((end - start).total_seconds() / 60 * scale, 18)),
+                            })
+                    continue
                 helping = any(h.pk == member.pk for h in b.helpers.all())
                 if b.employee_id != member.pk and not helping:
                     continue
                 top = (b.starts_at - first).total_seconds() / 60 * scale
                 height = max((b.ends_at - b.starts_at).total_seconds() / 60 * scale, 18)
-                items.append({"booking": b, "top": int(top), "height": int(height), "helping": helping})
+                items.append({
+                    "booking": b, "start": b.starts_at, "end": b.ends_at, "top": int(top), "height": int(height),
+                    "helping": helping,
+                })
             absences = Absence.objects.filter(employee=member, starts_at__lt=last, ends_at__gt=first)
             for a in absences:
                 start, end = max(a.starts_at, first), min(a.ends_at, last)

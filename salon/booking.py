@@ -149,6 +149,10 @@ def _promo_still_valid(booking, now, start=None) -> bool:
 def _hold_problem(booking, now) -> str | None:
     """Why a booking whose hold ran out cannot have its time back, if it cannot."""
     services = availability.booked_choices(booking)
+    if booking.split:
+        if availability.turns_conflict(booking.tenant, availability.booked_turns(booking), now, booking, services=services):
+            return SLOT_TAKEN
+        return None if _promo_still_valid(booking, now) else BAD_PROMO
     form = availability.booking_shape(booking)
     workers = [booking.employee, *booking.helpers.all()]
     if any(
@@ -200,12 +204,24 @@ def needs_card_guarantee(tenant) -> bool:
     )
 
 
+def _turns_shape(start, services, turns) -> availability.Shape:
+    """The booking's own times when team members take turns: from the first preparation to the last clean-up."""
+    minutes = lambda moment: int((moment - start).total_seconds() // 60)  # noqa: E731
+    return availability.Shape(
+        duration=sum(s.duration_minutes for s in services), busy=max(minutes(t.blocked_until) for t in turns),
+        prep=-minutes(turns[0].busy_from),
+    )
+
+
 def create_booking(
     tenant, services, start, *, employee=None, details: CustomerDetails = None, customer=None,
     note: str = "", promo_code: str = "", voucher_code: str = "", package_code: str = "", verified: bool = False,
     by_staff: bool = False, client: str = "", client_wide: str = "", use_points: bool = False, now=None,
+    members=None,
 ) -> Booking:
     """Book services for one start time.
+
+    ``members`` (online only): a team member for each service, or None for anyone; they take turns.
 
     ``verified`` means the customer's email address is known to be theirs (they
     are signed in), so no confirmation email is needed. Bookings by the team
@@ -224,6 +240,7 @@ def create_booking(
         raise BookingError(LIMIT)
     day = timezone.localtime(start, tenant.zone).date()
 
+    turns = ()
     with transaction.atomic():
         tenant = _lock_tenant(tenant)
         if by_staff:
@@ -237,14 +254,19 @@ def create_booking(
             if helpers is None:
                 raise BookingError(SLOT_TAKEN)  # not enough team members free for a service that needs several
         else:
-            slots = availability.free_slots(tenant, services, day, employee, now)
+            slots = availability.free_slots(tenant, services, day, employee, now, members=members)
             match = next((s for s in slots if s.start == start), None)
             if match is None:
                 raise BookingError(SLOT_TAKEN)
-            employee, helpers = match.employee, match.helpers
-            # This team member's length and price, and the price at this time (free_slots used the same length).
-            services = pricing.adjusted(services, employee, start, tenant.zone)
-            form = availability.shape(services)
+            employee, helpers, turns = match.employee, match.helpers, match.turns
+            if turns:
+                # Each service as its own team member does it, and the price at this time.
+                services = pricing.adjusted_turns(services, match.members(), start, tenant.zone)
+                form = _turns_shape(start, services, turns)
+            else:
+                # This team member's length and price, and the price at this time (free_slots used the same length).
+                services = pricing.adjusted(services, employee, start, tenant.zone)
+                form = availability.shape(services)
             if form.busy > MAX_ONLINE_MINUTES:
                 raise BookingError(LIMIT)
         busy = form.busy
@@ -285,7 +307,7 @@ def create_booking(
         online = online or card
 
         booking = Booking.objects.create(
-            tenant=tenant, customer=customer, employee=employee, starts_at=start, ends_at=ends_at,
+            tenant=tenant, customer=customer, employee=employee, split=bool(turns), starts_at=start, ends_at=ends_at,
             blocked_until=blocked_until, prep_minutes=form.prep, standby=[list(w) for w in form.standby], note=note, total=total, discount=discount,
             voucher_amount=voucher_amount, package_amount=package_amount, loyalty_amount=loyalty_amount, promo=promo,
             source=Booking.Source.STAFF if by_staff else Booking.Source.ONLINE,
@@ -301,10 +323,13 @@ def create_booking(
             client="" if by_staff else client[:32],
             client_wide="" if by_staff else client_wide[:32],
         )
+        turn_of = {i: turn for turn in turns for i in turn.indices}
         BookingItem.objects.bulk_create(
             BookingItem(
                 booking=booking, service=s, option=s.option, name=s.name, duration_minutes=s.duration_minutes,
                 price=s.price, price_is_from=s.price_is_from, position=i,
+                **({"employee": turn_of[i].employee, "busy_from": turn_of[i].busy_from,
+                    "blocked_until": turn_of[i].blocked_until} if turns else {}),
             )
             for i, s in enumerate(services)
         )
@@ -750,20 +775,38 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
             raise BookingError(NOT_ALLOWED)  # a service was deleted since
         old_start = booking.starts_at
         form = availability.shape(services)  # the lengths as booked
-        if by_salon:
+        turns = ()
+        if booking.split:
+            # Team members take turns: the same ones, each for their services.
+            members = [item.employee for item in items]
+            if by_salon:
+                turns = availability.turns_at(start, list(zip(members, services)))
+                if availability.turns_conflict(tenant, turns, now, booking, services=services):
+                    raise BookingError(SLOT_TAKEN)
+            else:
+                day = timezone.localtime(start, tenant.zone).date()
+                slots = availability.free_slots(tenant, services, day, now=now, exclude_booking=booking, members=members)
+                match = next((s for s in slots if s.start == start), None)
+                if match is None:
+                    raise BookingError(SLOT_TAKEN)
+                turns = match.turns
+            employee, helpers = turns[0].employee, tuple({t.employee.pk: t.employee for t in turns[1:]}.values())
+            form = _turns_shape(start, services, turns)
+        if by_salon and not turns:
             employee = employee or booking.employee
             if availability.conflicts(tenant, employee, start, form, now, booking, services=services):
                 raise BookingError(SLOT_TAKEN)
             helpers = availability.helpers_for(tenant, services, start, form, employee, now, exclude_booking=booking)
             if helpers is None:
                 raise BookingError(SLOT_TAKEN)
-        else:
+        elif not by_salon:
             day = timezone.localtime(start, tenant.zone).date()
-            slots = availability.free_slots(tenant, services, day, employee, now, exclude_booking=booking)
-            match = next((s for s in slots if s.start == start), None)
-            if match is None:
-                raise BookingError(SLOT_TAKEN)
-            employee, helpers = match.employee, match.helpers
+            if not turns:
+                slots = availability.free_slots(tenant, services, day, employee, now, exclude_booking=booking)
+                match = next((s for s in slots if s.start == start), None)
+                if match is None:
+                    raise BookingError(SLOT_TAKEN)
+                employee, helpers = match.employee, match.helpers
             if not _promo_still_valid(booking, now, start):
                 raise BookingError(BAD_PROMO)
             if not _vouchers_valid_on(booking, day):
@@ -784,6 +827,10 @@ def reschedule_booking(booking, start, *, employee=None, by_salon: bool = False,
             "customer_moves",
         ])
         booking.helpers.set(helpers)
+        for turn in turns:
+            BookingItem.objects.filter(pk__in=[items[i].pk for i in turn.indices]).update(
+                busy_from=turn.busy_from, blocked_until=turn.blocked_until,
+            )
     _tell_waiting_list(tenant, old_start, now)
     if booking.status == Booking.Status.CONFIRMED:
         messages.to_customer(booking, messages.BOOKING_CHANGED, quiet=True, sms=by_salon)

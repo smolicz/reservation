@@ -51,16 +51,37 @@
 
   {% elif step == "employee" %}
     <h2>{% translate "With whom?" %}</h2>
+    {% if team %}
     <ul class="choices">
       <li><a class="choice-link" href="?{{ services_query }}&amp;e=any">{% translate "No preference" %} <span class="hint">{% translate "the first free time with anyone" %}</span></a></li>
       {% for m in team %}
       <li><a class="choice-link" href="?{{ services_query }}&amp;e={{ m.pk }}">{% if m.photo %}<img src="{{ m.photo.url }}" alt="" class="avatar small">{% endif %}{{ m.name }}{% if m.title %} <span class="hint">{{ m.title }}</span>{% endif %}{% if m.own_terms %} <span class="hint">{{ m.own_duration|duration }}{% if tenant.show_prices %} · {% price m.own_total tenant %}{% endif %}</span>{% endif %}</a></li>
       {% endfor %}
     </ul>
+    {% else %}
+    <p class="hint">{% translate "Nobody in the team does all these services, so each one is done by someone who offers it, one after the other." %}</p>
+    {% endif %}
+    {% if pools %}
+    <form method="get" class="per-service">
+      {% for key in keys %}<input type="hidden" name="s" value="{{ key }}">{% endfor %}
+      <input type="hidden" name="e" value="any">
+      <h3>{% if team %}{% translate "Or choose a team member for each service" %}{% else %}{% translate "Choose a team member for each service" %}{% endif %}</h3>
+      {% for row in pools %}
+      <div class="field"><label for="m{{ forloop.counter }}">{{ row.service.name }}</label>
+        <select name="m" id="m{{ forloop.counter }}">
+          <option value="any">{% translate "No preference" %}</option>
+          {% for t in row.members %}<option value="{{ t.member.pk }}">{{ t.member.name }} · {{ t.duration|duration }}{% if tenant.show_prices %} · {% price t.price tenant t.is_from %}{% endif %}</option>{% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+      <p class="hint">{% translate "Note: prices may vary by team member." %}</p>
+      <button type="submit">{% translate "Show free times" %}</button>
+    </form>
+    {% endif %}
 
   {% elif step == "time" %}
     <h2>{% translate "When?" %}</h2>
-    <p class="hint">{% if employee %}{% blocktranslate with name=employee.name %}Free times with {{ name }}.{% endblocktranslate %}{% else %}{% translate "Free times with anyone in the team." %}{% endif %} <a href="?{{ services_query }}">{% translate "Change" %}</a></p>
+    <p class="hint">{% if turns_choice %}{% translate "Free times with:" %} {% for s, m in turns_choice %}{{ s.name }} – {% if m %}{{ m.name }}{% else %}{% translate "anyone" %}{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.{% elif employee %}{% blocktranslate with name=employee.name %}Free times with {{ name }}.{% endblocktranslate %}{% else %}{% translate "Free times with anyone in the team." %}{% endif %} <a href="?{{ services_query }}">{% translate "Change" %}</a></p>
     <div class="week">
       {% if prev_from %}<a class="nav" href="?{{ base_query }}&amp;from={{ prev_from|date:'Y-m-d' }}" aria-label="{% translate 'Earlier' %}">‹</a>{% endif %}
       {% for d, n in days %}
@@ -97,6 +118,7 @@
       {% csrf_token %}
       {% for s in services %}<input type="hidden" name="s" value="{{ s.choice_key }}">{% endfor %}
       <input type="hidden" name="e" value="{% if employee %}{{ employee.pk }}{% else %}any{% endif %}">
+      {% for m in members %}<input type="hidden" name="m" value="{% if m %}{{ m.pk }}{% else %}any{% endif %}">{% endfor %}
       <input type="hidden" name="t" value="{{ start|date:'Y-m-d' }}T{{ start|time:'H:i' }}">
       {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{{ form.non_field_errors }}</div>{% endif %}
       <div class="field">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>

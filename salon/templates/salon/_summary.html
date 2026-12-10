@@ -1,4 +1,4 @@
 {% load i18n salon_tags %}<div class="summary">
-  <ul class="plain">{% for s in services %}<li>{{ s.name }} <span class="muted">· {{ s.duration_minutes|duration }}{% if tenant.show_prices %} · {% price s.price tenant s.price_is_from %}{% endif %}</span></li>{% endfor %}</ul>
+  <ul class="plain">{% for s in services %}<li>{{ s.name }} <span class="muted">{% if s.member %}· {{ s.member.name }} {% endif %}· {{ s.duration_minutes|duration }}{% if tenant.show_prices %} · {% price s.price tenant s.price_is_from %}{% endif %}</span></li>{% endfor %}</ul>
   <p class="hint">{% translate "Total" %}: {{ duration|duration }}{% if tenant.show_prices %} · {% price total tenant from_price %}{% endif %}{% if employee %} · {% blocktranslate with name=employee.name %}with {{ name }}{% endblocktranslate %}{% endif %}{% if start %} · {{ start|date:"l, d.m.Y H:i" }}{% endif %}</p>
 </div>
