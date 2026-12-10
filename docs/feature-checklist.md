@@ -48,8 +48,32 @@ showed was compared with this system:
 
 Two parts were missing and were added on that day: the review rules page
 (40e3d3a) and the number of chosen services next to the booking button
-(ea808ed). The data the page carries (the settings in the next table)
-was not read again.
+(ea808ed).
+
+## Compared a third time: the page as the browser builds it, and the booking flow
+
+The comparison above was made from the page as the server sends it. Parts
+of the page are built by its script, so on the same day the page was opened
+in a browser (Chromium), the data the script carries was read in full (67
+salon fields, 62 services, the reviews, the team), and the booking flow was
+followed up to the sign-in step, without booking anything:
+a bundle chosen, a variant chosen, the checkout page, the team member list, a day and a time.
+
+| On the reference page | Here | Commit |
+| --- | --- | --- |
+| Bundles (`isBundle`): "Manicure & Pedicure" with "Auswählen" opening "Wähle eine Option aus": "ohne Lack" 135 CHF and "mit Lack" 160 CHF, each with its services ("Manicure \| Pedicure") and total minutes; the note that prices are for the chosen services and may change if others are agreed | Bundles: one or more options, each with its services (and variants) and one price; listed in their category with each option's services, total time and price, a "Choose" box and the same note; booked as those services with the bundle price shared out; the team books them too | dbbac53 |
+| "Sonderangebote ansehen" under a service that has a package | "See the special offers" under each service with a package, leading to that offer | dbbac53 |
+| Checkout: each service listed with its own "Mitarbeiter auswählen", duration and "Entfernen"; the list offers "Freier Mitarbeiter" and only the people who do that service, each with their time; "Hinweis: Die Preise können je nach Mitarbeiter variieren." (`sameEmployeeRequired = 0`) | With several services: "No preference" or one person for all, or a team member for each service, each list showing only those who offer it with their own time and price, and the same note. Team members then take turns, each busy only for their own service; when nobody offers all chosen services they are shared out by themselves. Calendar, moving, emails and the yearly report follow each one's part | e80c1cd |
+| Texts in four languages (`slogan`, `description`, `salonMessage`, service and abo names and descriptions each as {en, fr, de, it}) | Tagline, description, important information, and names and descriptions of categories, services, variants, packages and bundles in German, French, Italian and English; the main text where one is empty | 6824566 |
+| Month calendar; times every 15 minutes | A week strip with the number of free times per day and arrows to other weeks; times on the salon's grid (15 minutes at that salon) | – |
+| A day without times: the salon's phone and "Warteliste" | The salon's phone and "Join the waiting list for this day" | 98d4900 |
+| After choosing a time, "Anmelden oder registrieren": e-mail, "Weiter mit Facebook", "Google", "Apple"; reCAPTCHA | Booking as a guest with email confirmation, or signed in by an emailed link; "Continue with Google / Facebook / Apple" for each provider whose keys the operator sets ([social-sign-in.md](social-sign-in.md)). No reCAPTCHA: rate limits, a honeypot field and the email confirmation do that job without third-party scripts | a369f2f |
+| Reviews: "visited" month on each | "visited 12.2026" on each review | 98d4900 |
+| Services in the list without their duration | Durations shown (more than the reference) | – |
+| `weekAvailabilities` on every service: all seven days | Weekdays per service | – |
+| `analyticsConfig`, `openingHoursDescription`: empty | Nothing to match | – |
+
+Nothing else on the page or in its data was found missing.
 
 ## Booking and settings switched on for that salon
 
@@ -59,6 +83,7 @@ was not read again.
 | `showPricesPublicly = 1` | "Show prices" |
 | `showBookingRules = 1`, `bookingWithdrawalEnabled = 1` | Cancellation policy shown; customers cancel or move online until the deadline |
 | `employeeSelection = free` | Choose a team member or "no preference" |
+| `sameEmployeeRequired = 0` | A team member per service; they take turns (see above) |
 | `OBmaxWeeksIntoFuture = 24`, `OBminMinutesIntoFuture = 30` | "Bookable up to (days ahead)", "minimum notice (minutes)" |
 | `enableWaitingListCustomers = 1` | Waiting list for fully booked days |
 | `enableOnlineCoupons = 1`; the gift-card page: designs in five themes, amounts 50, 75 and 100 CHF or another amount, a personal message, "Gutschein anzeigen" | Gift vouchers sold online: six designs (gift, flowers, birthday, love, winter, Christmas), the amounts the salon sets or another amount, recipient's name, personal message, a preview before ordering; the voucher page shows the design and can be printed |
