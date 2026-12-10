@@ -1,33 +1,38 @@
 """Public pages of a salon: profile, booking, the customer's own bookings, reviews, gift vouchers."""
 import copy
+import hmac
+import json
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.core import signing
 from django.core.paginator import Paginator
 from django.db.models import Avg, Count, Prefetch, Q
-from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseNotAllowed, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
-from django.utils.http import urlencode
+from django.utils.http import url_has_allowed_host_and_scheme, urlencode
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from modules.loader import get_payments
 from modules.notifications import NotificationError
 from modules.payments import PaymentProviderError
 from salon import (
-    availability, booking as rules, customer_auth, ics, loyalty, messages, packages, pricing, seo, vouchers, waitlist,
+    availability, booking as rules, customer_auth, ics, loyalty, messages, packages, pricing, seo, social, vouchers,
+    waitlist,
 )
 from salon.forms import (
     DetailsForm, LoginForm, PackageBuyForm, ReviewForm, VoucherCheckForm, VoucherForm, WaitlistForm,
 )
 from salon.models import (
-    WEEKDAYS, Booking, Closure, Employee, GalleryImage, OpeningHours, PackagePass, Review, Service, ServiceCategory,
-    Voucher, WaitlistEntry,
+    WEEKDAYS, Booking, Closure, Customer, Employee, GalleryImage, OpeningHours, PackagePass, Review, Service,
+    ServiceCategory, Voucher, WaitlistEntry,
 )
 from salon.templatetags import salon_tags
 from tenants.texts import localized
@@ -409,7 +414,9 @@ def book(request):
         })
     context.update({
         "step": "details", "start": start, "query": _query(services, employee, start=start, members=members),
+        "providers": social.configured(),
     })
+    context["social_next"] = reverse("salon:book") + "?" + context["query"]
     if not slot_ok:
         context["error"] = ERRORS[rules.SLOT_TAKEN]
         context["step_back"] = reverse("salon:book") + "?" + _query(
@@ -728,7 +735,115 @@ def login(request):
             if not form.is_bot and per_address:
                 customer_auth.send_link(request.tenant, email)
             sent = True
-    return render(request, "salon/login.html", {"form": form, "sent": sent}, status=status)
+    return render(request, "salon/login.html", {
+        "form": form, "sent": sent, "providers": social.configured(), "next": _safe_next(request, request.GET.get("next")),
+    }, status=status)
+
+
+def _safe_next(request, value) -> str:
+    """A page of this salon to go back to after signing in, or ""."""
+    value = value or ""
+    if value.startswith("/") and url_has_allowed_host_and_scheme(value, allowed_hosts={request.get_host()}):
+        return value[:1000]
+    return ""
+
+
+def _social_cookie(request) -> dict | None:
+    try:
+        saved = json.loads(request.get_signed_cookie(social.STATE_COOKIE, salt="salon.social-state", max_age=social.STATE_AGE))
+    except (KeyError, signing.BadSignature, ValueError):
+        return None
+    if not isinstance(saved, dict) or not all(isinstance(saved.get(k), str) for k in ("p", "s", "u")):
+        return None
+    return saved
+
+
+def _social_failed(request, message, status=400):
+    response = render(request, "salon/login.html", {
+        "form": LoginForm(), "social_error": message, "providers": social.configured(),
+    }, status=status)
+    response.delete_cookie(social.STATE_COOKIE, path="/me/login/")
+    return response
+
+
+@require_safe
+@tenant_required
+def social_start(request, provider):
+    """Off to Google, Facebook or Apple to sign in."""
+    try:
+        social.keys(provider)
+    except social.SocialError:
+        raise Http404 from None
+    if _too_many(request, "social", limit=20):
+        return _slow_down()
+    state = social.new_state()
+    back = request.tenant.absolute(reverse("salon:social_back", args=[provider]))
+    response = redirect(social.authorize_url(provider, state, back))
+    secure = request.is_secure()
+    response.set_signed_cookie(
+        social.STATE_COOKIE, json.dumps({"p": provider, "s": state, "u": _safe_next(request, request.GET.get("next"))}),
+        salt="salon.social-state", max_age=social.STATE_AGE, path="/me/login/", httponly=True, secure=secure,
+        # Apple comes back with a form post from its own site: only a SameSite=None cookie comes along.
+        samesite="None" if secure else "Lax",
+    )
+    return response
+
+
+@csrf_exempt  # the state, bound to this browser by its cookie, does the job of the CSRF token here
+@require_http_methods(["GET", "POST"])
+@tenant_required
+def social_back(request, provider):
+    """Back from the provider with a code (Apple: by a form post)."""
+    try:
+        social.keys(provider)
+    except social.SocialError:
+        raise Http404 from None
+    if request.method != ("POST" if provider == "apple" else "GET"):
+        return HttpResponseNotAllowed(["POST" if provider == "apple" else "GET"])
+    source = request.POST if provider == "apple" else request.GET
+    saved = _social_cookie(request)
+    state = source.get("state", "")
+    if saved is None or saved["p"] != provider or not hmac.compare_digest(saved["s"].encode(), state.encode()):
+        return _social_failed(request, _("The sign-in took too long or was started elsewhere. Please try again."))
+    code = source.get("code", "")
+    if source.get("error") or not code or len(code) > 2000:
+        return _social_failed(request, _("The sign-in was cancelled."), status=200)
+    if _too_many(request, "social-back", limit=20):
+        return _slow_down()
+    back = request.tenant.absolute(reverse("salon:social_back", args=[provider]))
+    try:
+        found = social.identity(provider, code, saved["s"], back, apple_user=source.get("user", "")[:2000])
+    except social.SocialError:
+        return _social_failed(request, _("We could not sign you in with %(provider)s. Please use your email address.")
+                              % {"provider": social.PROVIDERS[provider]["name"]})
+    token = social.done_token(request.tenant, provider, saved["s"], found, saved["u"])
+    response = HttpResponseRedirect(reverse("salon:social_done") + "?" + urlencode({"token": token}))
+    response.status_code = 303
+    return response
+
+
+@require_safe
+@tenant_required
+def social_done(request):
+    """Signs the customer in to this salon, in the browser that started the sign-in."""
+    saved = _social_cookie(request)
+    data = social.read_done_token(request.GET.get("token", ""), request.tenant, saved["s"] if saved else "")
+    if data is None:
+        return _social_failed(request, _("The sign-in took too long or was started elsewhere. Please try again."))
+    now = timezone.now()
+    customer = Customer.objects.filter(tenant=request.tenant, email=data["e"]).first()
+    if customer is None:
+        customer = Customer.objects.create(
+            tenant=request.tenant, email=data["e"], name=data["n"] or data["e"].split("@")[0], verified_at=now,
+        )
+    if customer.verified_at is None:
+        customer.verified_at = now
+    customer.login_at = now
+    customer.save(update_fields=["login_at", "verified_at"])
+    customer_auth.sign_in(request, customer)
+    response = redirect(_safe_next(request, data["u"]) or reverse("salon:me"))
+    response.delete_cookie(social.STATE_COOKIE, path="/me/login/")
+    return response
 
 
 @require_http_methods(["GET", "HEAD", "POST"])

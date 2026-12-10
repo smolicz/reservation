@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 16:21+0100\n"
+"POT-Creation-Date: 2026-12-10 16:25+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -26,15 +26,15 @@ msgstr "Zu spät für eine Änderung."
 msgid "Online booking is closed."
 msgstr "Die Online-Buchung ist geschlossen."
 
-#: salon/admin.py:31 salon/views.py:41
+#: salon/admin.py:31 salon/views.py:46
 msgid "This promo code is not valid."
 msgstr "Dieser Aktionscode ist nicht gültig."
 
-#: salon/admin.py:32 salon/till.py:95 salon/views.py:42
+#: salon/admin.py:32 salon/till.py:95 salon/views.py:47
 msgid "This gift voucher code is not valid or has no value left."
 msgstr "Dieser Gutscheincode ist nicht gültig oder hat keinen Restwert mehr."
 
-#: salon/admin.py:33 salon/views.py:43
+#: salon/admin.py:33 salon/views.py:48
 msgid ""
 "This package code is not valid, has no sessions left or is for other "
 "services."
@@ -43,7 +43,7 @@ msgstr ""
 "andere Dienstleistungen."
 
 #: salon/admin.py:34 salon/admin.py:36 salon/till.py:76 salon/till.py:80
-#: salon/views.py:44
+#: salon/views.py:49
 msgid "This is not possible."
 msgstr "Das ist nicht möglich."
 
@@ -1854,6 +1854,15 @@ msgstr "verifizierter Besuch"
 msgid "Reply from the salon"
 msgstr "Antwort des Salons"
 
+#: salon/templates/salon/_social.html:2
+msgid "Or continue with"
+msgstr "Oder weiter mit"
+
+#: salon/templates/salon/_social.html:3
+#, python-format
+msgid "Continue with %(name)s"
+msgstr "Weiter mit %(name)s"
+
 #: salon/templates/salon/book.html:3 salon/templates/salon/book.html:5
 #: salon/templates/salon/book_closed.html:4 salon/templates/salon/home.html:27
 #: salon/templates/salon/me.html:6
@@ -2005,15 +2014,15 @@ msgstr "Schon einmal hier gebucht?"
 msgid "Sign in with your email"
 msgstr "Mit Ihrer E-Mail-Adresse anmelden"
 
-#: salon/templates/salon/book.html:126
+#: salon/templates/salon/book.html:127
 msgid "We send you a link to confirm the booking."
 msgstr "Wir schicken Ihnen einen Link zur Bestätigung der Buchung."
 
-#: salon/templates/salon/book.html:130
+#: salon/templates/salon/book.html:131
 msgid "Promo code, gift voucher or package"
 msgstr "Aktionscode, Geschenkgutschein oder Abo"
 
-#: salon/templates/salon/book.html:138
+#: salon/templates/salon/book.html:139
 #: salon/templates/salon/email/booking_confirmed_body.txt:12
 #, python-format
 msgid "Free cancellation online up to %(hours)s hour before the appointment."
@@ -2022,11 +2031,11 @@ msgid_plural ""
 msgstr[0] "Online kostenlos stornierbar bis %(hours)s Stunde vor dem Termin."
 msgstr[1] "Online kostenlos stornierbar bis %(hours)s Stunden vor dem Termin."
 
-#: salon/templates/salon/book.html:141
+#: salon/templates/salon/book.html:142
 msgid "Book now"
 msgstr "Jetzt buchen"
 
-#: salon/templates/salon/book_closed.html:5 salon/views.py:40
+#: salon/templates/salon/book_closed.html:5 salon/views.py:45
 msgid "Online booking is closed at the moment."
 msgstr "Die Online-Buchung ist zurzeit geschlossen."
 
@@ -2103,7 +2112,7 @@ msgid "You can cancel or move this booking online until %(deadline)s."
 msgstr ""
 "Sie können diese Buchung bis %(deadline)s online stornieren oder verschieben."
 
-#: salon/templates/salon/booking.html:39 salon/views.py:39 salon/views.py:48
+#: salon/templates/salon/booking.html:39 salon/views.py:44 salon/views.py:53
 msgid "This booking can no longer be changed online. Please call the salon."
 msgstr ""
 "Diese Buchung kann online nicht mehr geändert werden. Bitte rufen Sie den "
@@ -3001,7 +3010,7 @@ msgstr ""
 "Dieser Link ist abgelaufen oder wurde bereits verwendet. Fordern Sie einen "
 "neuen an."
 
-#: salon/templates/salon/login.html:7
+#: salon/templates/salon/login.html:8
 msgid ""
 "If we know this address, we have sent a link to sign in. It works once, for "
 "30 minutes."
@@ -3009,7 +3018,7 @@ msgstr ""
 "Falls uns diese Adresse bekannt ist, haben wir Ihnen einen Anmeldelink "
 "geschickt. Er funktioniert einmal und ist 30 Minuten gültig."
 
-#: salon/templates/salon/login.html:9
+#: salon/templates/salon/login.html:10
 msgid ""
 "Enter the email address you booked with. We send you a link to sign in; "
 "there is no password."
@@ -3017,7 +3026,7 @@ msgstr ""
 "Geben Sie die E-Mail-Adresse ein, mit der Sie gebucht haben. Wir schicken "
 "Ihnen einen Anmeldelink; ein Passwort gibt es nicht."
 
-#: salon/templates/salon/login.html:14
+#: salon/templates/salon/login.html:15
 msgid "Send link"
 msgstr "Link senden"
 
@@ -3138,7 +3147,7 @@ msgid "Your review is shown as “%(name)s”."
 msgstr "Ihre Bewertung wird als «%(name)s» angezeigt."
 
 #: salon/templates/salon/review.html:15 salon/templates/salon/reviews.html:9
-#: salon/views.py:169 signups/templates/signups/base.html:40
+#: salon/views.py:174 signups/templates/signups/base.html:40
 msgid "Review rules"
 msgstr "Bewertungsregeln"
 
@@ -3387,12 +3396,12 @@ msgstr "Quittung %(number)s"
 msgid "receipt %(number)s cancelled"
 msgstr "Quittung %(number)s storniert"
 
-#: salon/views.py:38
+#: salon/views.py:43
 msgid "Sorry, this time has just been taken. Please choose another one."
 msgstr ""
 "Leider wurde dieser Termin soeben vergeben. Bitte wählen Sie einen anderen."
 
-#: salon/views.py:45
+#: salon/views.py:50
 msgid ""
 "There are too many unconfirmed bookings for this email address or connection "
 "at the moment. Please try again later."
@@ -3400,7 +3409,7 @@ msgstr ""
 "Für diese E-Mail-Adresse oder Verbindung gibt es im Moment zu viele "
 "unbestätigte Buchungen. Bitte versuchen Sie es später noch einmal."
 
-#: salon/views.py:46
+#: salon/views.py:51
 msgid ""
 "You cannot book more appointments online at the moment. Please call the "
 "salon."
@@ -3408,58 +3417,72 @@ msgstr ""
 "Sie können im Moment online keine weiteren Termine buchen. Bitte rufen Sie "
 "den Salon an."
 
-#: salon/views.py:47
+#: salon/views.py:52
 msgid "The time to pay for this booking has run out. Please book again."
 msgstr ""
 "Die Zeit zum Bezahlen dieser Buchung ist abgelaufen. Bitte buchen Sie erneut."
 
-#: salon/views.py:73 salon/views.py:429 salon/views.py:487 salon/views.py:721
-#: salon/views.py:809 salon/views.py:844 salon/views.py:906
+#: salon/views.py:78 salon/views.py:436 salon/views.py:494 salon/views.py:728
+#: salon/views.py:924 salon/views.py:959 salon/views.py:1021
 #: signups/ratelimit.py:189 signups/views.py:57 signups/views.py:114
 msgid "Too many attempts. Please try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
 
-#: salon/views.py:166 signups/templates/signups/base.html:39
+#: salon/views.py:171 signups/templates/signups/base.html:39
 msgid "Imprint"
 msgstr "Impressum"
 
-#: salon/views.py:167 signups/templates/signups/base.html:38
+#: salon/views.py:172 signups/templates/signups/base.html:38
 msgid "Privacy policy"
 msgstr "Datenschutz"
 
-#: salon/views.py:168 signups/templates/signups/base.html:37
+#: salon/views.py:173 signups/templates/signups/base.html:37
 msgid "Terms and conditions"
 msgstr "AGB"
 
-#: salon/views.py:209
+#: salon/views.py:214
 msgid "Most relevant"
 msgstr "Relevanz"
 
-#: salon/views.py:209
+#: salon/views.py:214
 msgid "Newest"
 msgstr "Neueste zuerst"
 
-#: salon/views.py:209
+#: salon/views.py:214
 msgid "Best rating"
 msgstr "Bewertung – hoch bis niedrig"
 
-#: salon/views.py:209
+#: salon/views.py:214
 msgid "Lowest rating"
 msgstr "Bewertung – niedrig bis hoch"
 
-#: salon/views.py:450 salon/views.py:504 signups/views.py:75
+#: salon/views.py:457 salon/views.py:511 signups/views.py:75
 msgid "We could not send the email. Please try again in a moment."
 msgstr ""
 "Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch "
 "einmal."
 
-#: salon/views.py:607 salon/views.py:875 salon/views.py:893
+#: salon/views.py:614 salon/views.py:990 salon/views.py:1008
 msgid "The payment could not be started. Please try again in a moment."
 msgstr ""
 "Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es gleich "
 "noch einmal."
 
-#: salon/views.py:873
+#: salon/views.py:807 salon/views.py:832
+msgid "The sign-in took too long or was started elsewhere. Please try again."
+msgstr "Die Anmeldung hat zu lange gedauert oder wurde anderswo begonnen. Bitte versuchen Sie es noch einmal."
+
+#: salon/views.py:810
+msgid "The sign-in was cancelled."
+msgstr "Die Anmeldung wurde abgebrochen."
+
+#: salon/views.py:817
+#, python-format
+msgid ""
+"We could not sign you in with %(provider)s. Please use your email address."
+msgstr "Die Anmeldung mit %(provider)s hat nicht geklappt. Bitte verwenden Sie Ihre E-Mail-Adresse."
+
+#: salon/views.py:988
 msgid ""
 "This order has expired or the offer is no longer available. Please order the "
 "package again."
@@ -3956,7 +3979,9 @@ msgstr "In anderen Sprachen"
 msgid ""
 "Your texts in the other languages of the page. Where one is empty, the main "
 "text is shown."
-msgstr "Ihre Texte in den anderen Sprachen der Seite. Wo einer leer ist, wird der Haupttext gezeigt."
+msgstr ""
+"Ihre Texte in den anderen Sprachen der Seite. Wo einer leer ist, wird der "
+"Haupttext gezeigt."
 
 #: tenants/admin.py:92
 msgid "Platform"

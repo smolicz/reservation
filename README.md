@@ -424,6 +424,7 @@ All settings are environment variables in `.env`.
 | `TIME_ZONE`, `LANGUAGE_CODE` | Defaults; each salon sets its own | `Europe/Zurich`, `de` |
 | `PAYMENT_BACKEND`, `STRIPE_*` | Online payment | pay at the salon |
 | `SMS_BACKEND`, `TWILIO_*` | SMS | off |
+| `SOCIAL_GOOGLE_*`, `SOCIAL_FACEBOOK_*`, `SOCIAL_APPLE_*` | Sign-in with Google, Facebook or Apple ([docs/social-sign-in.md](docs/social-sign-in.md)) | off |
 | `SMS_COUNTRY_CODES` | Country calling codes texts may go to | `41,423,49,43,33,39` |
 | `SIGNUP_RETENTION_DAYS` | Days to keep event sign-ups | `365` |
 | `WEB_WORKERS` | Web server processes | `2` |

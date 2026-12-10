@@ -1,0 +1,5 @@
+{% load i18n %}{% if providers %}<div class="social-login">
+  <p class="hint">{% translate "Or continue with" %}</p>
+  {% for key, name in providers %}<a class="button secondary" href="{% url 'salon:social_start' key %}{% if next %}?next={{ next|urlencode }}{% endif %}" rel="nofollow">{% blocktranslate %}Continue with {{ name }}{% endblocktranslate %}</a>
+  {% endfor %}
+</div>{% endif %}

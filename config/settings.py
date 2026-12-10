@@ -83,6 +83,15 @@ X_FRAME_OPTIONS = "DENY"
 IDENTITY_BACKEND = os.environ.get("IDENTITY_BACKEND", "modules.identity.EmailLinkIdentity")
 NOTIFIER_BACKEND = os.environ.get("NOTIFIER_BACKEND", "modules.notifications.EmailNotifier")
 PAYMENT_BACKEND = os.environ.get("PAYMENT_BACKEND", "modules.payments.PayOnArrival")
+
+# Sign-in with Google, Facebook or Apple (docs/social-sign-in.md); a provider is offered once its keys are set.
+SOCIAL_LOGIN = {
+    provider: {
+        "client_id": os.environ.get(f"SOCIAL_{provider.upper()}_CLIENT_ID", ""),
+        "client_secret": os.environ.get(f"SOCIAL_{provider.upper()}_CLIENT_SECRET", ""),
+    }
+    for provider in ("google", "facebook", "apple")
+}
 SMS_BACKEND = os.environ.get("SMS_BACKEND", "modules.sms.NoSms")
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID", "")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN", "")

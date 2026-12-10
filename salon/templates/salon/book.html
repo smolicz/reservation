@@ -113,7 +113,8 @@
       <p><a class="button secondary" href="{{ step_back }}">{% translate "Choose another time" %}</a></p>
     {% else %}
     <h2>{% translate "Your details" %}</h2>
-    {% if not customer %}<p class="hint">{% translate "Booked here before?" %} <a href="{% url 'salon:login' %}">{% translate "Sign in with your email" %}</a></p>{% endif %}
+    {% if not customer %}<p class="hint">{% translate "Booked here before?" %} <a href="{% url 'salon:login' %}">{% translate "Sign in with your email" %}</a></p>
+    {% include "salon/_social.html" with next=social_next %}{% endif %}
     <form method="post" action="{% url 'salon:book' %}?{{ query }}" novalidate>
       {% csrf_token %}
       {% for s in services %}<input type="hidden" name="s" value="{{ s.choice_key }}">{% endfor %}
