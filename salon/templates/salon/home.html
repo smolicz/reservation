@@ -62,13 +62,13 @@
   {% if grouped|length > 1 %}
   <nav class="chips category-tabs" aria-label="{% translate 'Categories' %}">
     <a href="#services" data-category="" aria-current="true">{% translate "All services" %}</a>
-    {% for category, services in grouped %}<a href="#cat-{% if category %}{{ category.pk }}{% else %}more{% endif %}" data-category="{% if category %}{{ category.pk }}{% else %}more{% endif %}">{% if category %}{{ category.name }}{% else %}{% translate "More services" %}{% endif %}</a>{% endfor %}
+    {% for category, services, bundles, count in grouped %}<a href="#cat-{% if category %}{{ category.pk }}{% else %}more{% endif %}" data-category="{% if category %}{{ category.pk }}{% else %}more{% endif %}">{% if category %}{{ category.name }}{% else %}{% translate "More services" %}{% endif %}</a>{% endfor %}
   </nav>
   {% endif %}
   <form method="get" action="{% url 'salon:book' %}" class="service-picker">
-  {% for category, services in grouped %}
+  {% for category, services, bundles, count in grouped %}
     <details class="category" id="cat-{% if category %}{{ category.pk }}{% else %}more{% endif %}" {% if forloop.first %}open{% endif %}>
-      <summary><h3>{% if category %}{{ category.name }}{% else %}{% translate "More services" %}{% endif %}</h3> <span class="muted">{{ services|length }}</span></summary>
+      <summary><h3>{% if category %}{{ category.name }}{% else %}{% translate "More services" %}{% endif %}</h3> <span class="muted">{{ count }}</span></summary>
       {% if category.description %}<p class="hint">{{ category.description }}</p>{% endif %}
       <ul class="services">
       {% for s in services %}
@@ -81,6 +81,7 @@
             {% if s.description %}<p class="hint">{{ s.description|linebreaksbr }}</p>{% endif %}
             {% if tenant.show_prices %}{% for rule in s.price_rules.all %}<p class="hint price-rule">{{ rule }}</p>{% endfor %}{% endif %}
             {% if s.weekdays != "0123456" %}<p class="hint">{% blocktranslate with days=s.weekdays|weekdays %}Bookable online on {{ days }}{% endblocktranslate %}</p>{% endif %}
+            {% with offer=offer_for|get_item:s.pk %}{% if offer %}<p class="hint"><a class="offer-link" href="#offer-{{ offer }}">{% translate "See the special offers" %}</a></p>{% endif %}{% endwith %}
           </div>
           <div class="service-side">
             {% if tenant.show_prices %}<span class="price">{% if options %}{% price s.lowest_price tenant True %}{% else %}{% price s.price tenant s.price_is_from %}{% endif %}</span>{% endif %}
@@ -105,6 +106,26 @@
           {% endif %}
         </li>
         {% endwith %}
+      {% endfor %}
+      {% for b in bundles %}
+        <li class="bundle">
+          <div class="service-main">
+            <strong>{{ b.name }}</strong> <span class="badge">{% translate "Bundle" %}</span>
+            {% if b.description %}<p class="hint">{{ b.description|linebreaksbr }}</p>{% endif %}
+          </div>
+          <ul class="variants">
+            {% for o in b.offered %}
+            <li>
+              <span>{% if o.option.name %}{{ o.option.name }} · {% endif %}<span class="muted">{{ o.names|join:" | " }} · {{ o.minutes|duration }}</span></span>
+              <span class="service-side">
+                {% if tenant.show_prices %}<span class="price">{% price o.option.price tenant %}</span>{% endif %}
+                {% if tenant.booking_enabled %}<label class="pick"><input type="checkbox" name="s" value="{{ o.option.choice_key }}"> <span>{% translate "Choose" %}</span></label>{% else %}<span class="hint">{% translate "by phone" %}</span>{% endif %}
+              </span>
+            </li>
+            {% endfor %}
+          </ul>
+          <p class="hint">{% translate "The prices shown are for the services chosen. If other, further or changed services are agreed at the salon, the price may change accordingly." %}</p>
+        </li>
       {% endfor %}
       </ul>
     </details>

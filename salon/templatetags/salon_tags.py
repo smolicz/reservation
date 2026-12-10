@@ -61,3 +61,12 @@ def weekdays(days) -> str:
     from salon.models import weekdays_text
 
     return weekdays_text(str(days or ""))
+
+
+@register.filter
+def get_item(mapping, key):
+    """mapping[key] in a template, or None."""
+    try:
+        return mapping.get(key)
+    except AttributeError:
+        return None

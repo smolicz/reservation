@@ -53,7 +53,7 @@ def join(tenant, services, day, *, employee=None, name: str, email: str, phone: 
         raise WaitlistError("day")
     if client and not ratelimit.allow_key(f"waitlist-net:{tenant.pk}:{client}", limit=MAX_PER_NETWORK, window=86400):
         raise WaitlistError("network")
-    keys = ",".join(s.choice_key for s in services)
+    keys = ",".join(availability.keys_of(services))
     today = timezone.localtime(now, tenant.zone).date()
     with transaction.atomic():
         waiting = WaitlistEntry.objects.select_for_update().filter(tenant=tenant, day__gte=today)

@@ -114,13 +114,17 @@ def home(request):
     categories = ServiceCategory.objects.filter(tenant=tenant).prefetch_related(
         Prefetch("services", queryset=services.order_by("position", "name").prefetch_related("options", "price_rules"))
     )
-    grouped = [(c, list(c.services.all())) for c in categories]
-    grouped = [(c, s) for c, s in grouped if s]
+    bundles: dict = {}
+    for bundle in availability.offered_bundles(tenant):
+        bundles.setdefault(bundle.category_id, []).append(bundle)
+    grouped = [(c, list(c.services.all()), bundles.get(c.pk, [])) for c in categories]
     uncategorised = list(
         services.filter(category__isnull=True).order_by("position", "name").prefetch_related("options", "price_rules")
     )
-    if uncategorised:
-        grouped.append((None, uncategorised))
+    known = {c.pk for c in categories}
+    loose = [b for key, found in bundles.items() if key not in known for b in found]
+    grouped.append((None, uncategorised, loose))
+    grouped = [(c, s, b, len(s) + len(b)) for c, s, b in grouped if s or b]
     today = timezone.localdate()
     team = Employee.objects.filter(tenant=tenant, is_active=True).annotate(
         avg=Avg("reviews__rating", filter=Q(reviews__is_published=True)),
@@ -140,6 +144,10 @@ def home(request):
         "payment_online": get_payments().online,
         "offers": list(packages.offered(tenant, online=True)),
     }
+    # Under each service, a link to the first package that covers it (as "Sonderangebote ansehen").
+    context["offer_for"] = {}
+    for offer in context["offers"]:
+        context["offer_for"].setdefault(offer.service_id, offer.pk)
     context["structured_data"] = seo.to_script(seo.salon_data(tenant, context["opening"], context["rating"]))
     address = tenant.absolute(reverse("salon:home"))
     context["canonical"] = f"{address}?lang={translation.get_language()}"
@@ -223,7 +231,7 @@ def _parse_start(value, tenant):
 
 
 def _query(services, employee=None, day=None, start=None) -> str:
-    params = [("s", s.choice_key) for s in services]
+    params = [("s", key) for key in availability.keys_of(services)]
     params.append(("e", employee.pk if employee else "any"))
     if day:
         params.append(("d", day.isoformat()))
@@ -268,11 +276,14 @@ def book(request):
         return render(request, "salon/book_closed.html", status=200)
     if not services:
         categories = ServiceCategory.objects.filter(tenant=tenant)
-        context.update({"all_services": all_services, "categories": categories, "step": "services"})
+        context.update({
+            "all_services": all_services, "categories": categories, "step": "services",
+            "bundles": availability.offered_bundles(tenant),
+        })
         return render(request, "salon/book.html", context)
 
     duration, _busy = availability.total_minutes(services)
-    context["services_query"] = urlencode([("s", s.choice_key) for s in services])
+    context["services_query"] = urlencode([("s", key) for key in availability.keys_of(services)])
     context["duration"] = duration
     context["total"] = sum(s.price for s in services)
     context["from_price"] = any(s.price_is_from for s in services)

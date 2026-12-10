@@ -6,7 +6,9 @@ from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from salon import pricing
-from salon.models import Absence, Booking, Closure, Employee, OpeningHours, Resource, Service, WorkingHours
+from salon.models import (
+    Absence, Booking, Bundle, BundleOption, Closure, Employee, OpeningHours, Resource, Service, WorkingHours,
+)
 
 Interval = tuple[datetime, datetime]
 
@@ -82,34 +84,119 @@ def _number(value):
     return number if 0 < number < 2**62 else None
 
 
-def choice_keys(values) -> list[tuple[int, int | None]]:
-    """("12" or "12.34") → (service id, variant id or None); at most MAX_CHOICES, no repeats."""
+def choice_keys(values) -> list[tuple]:
+    """("12", "12.34" or "b5") → (service id, variant id or None) or ("b", bundle option id).
+
+    At most MAX_CHOICES, no repeats.
+    """
     out = []
     for value in values:
-        service, dot, option = str(value).partition(".")
-        service_id = _number(service)
-        option_id = _number(option) if dot else None
-        if service_id is None or (dot and option_id is None):
-            continue
-        if (service_id, option_id) not in out:
-            out.append((service_id, option_id))
+        value = str(value)
+        if value[:1] == "b":
+            option_id = _number(value[1:])
+            key = ("b", option_id) if option_id is not None else None
+        else:
+            service, dot, option = value.partition(".")
+            service_id = _number(service)
+            option_id = _number(option) if dot else None
+            key = None if service_id is None or (dot and option_id is None) else (service_id, option_id)
+        if key is not None and key not in out:
+            out.append(key)
     return out[:MAX_CHOICES]
 
 
-def chosen(tenant, values) -> list:
-    """The bookable services named by choice keys, each with its variant. A service that has variants needs one."""
-    keys = choice_keys(values)
-    found = {s.pk: s for s in bookable_services(tenant).filter(pk__in=[k[0] for k in keys])}
-    result = []
-    for service_id, option_id in keys:
-        service = found.get(service_id)
+def keys_of(services) -> list[str]:
+    """The choice keys of chosen services, each once (the services of a bundle share one)."""
+    return list(dict.fromkeys(s.choice_key for s in services))
+
+
+def bundle_options(tenant):
+    return (
+        BundleOption.objects.filter(bundle__tenant=tenant, bundle__is_active=True)
+        .select_related("bundle").prefetch_related("parts")
+    )
+
+
+def bundle_choices(option, found: dict) -> list:
+    """A bundle option as the services it books, with its price shared out; [] if one of them is not offered."""
+    choices = []
+    for part in option.parts.all():
+        service = found.get(part.service_id)
         if service is None:
+            return []
+        variants = {o.pk: o for o in service.options.all()}
+        if part.service_option_id is not None and part.service_option_id not in variants:
+            return []
+        if part.service_option_id is None and variants:
+            return []
+        choices.append(service.with_option(variants.get(part.service_option_id)))
+    if not choices:
+        return []
+    for choice, share in zip(choices, pricing.shares(option.price, [c.price for c in choices])):
+        choice.bundle_option = option
+        choice.part_name = choice.name
+        choice.name = f"{choice.name} ({option})"
+        choice.price = share
+        choice.price_is_from = False
+    return choices
+
+
+@dataclass(frozen=True)
+class BundleChoice:
+    option: BundleOption
+    parts: list
+    minutes: int
+
+    @property
+    def names(self) -> list[str]:
+        return [p.part_name for p in self.parts]
+
+
+def offered_bundles(tenant) -> list[Bundle]:
+    """The bundles that can be booked online, each with ``offered``: its options as BundleChoice."""
+    options = list(bundle_options(tenant))
+    ids = {p.service_id for o in options for p in o.parts.all()}
+    found = {s.pk: s for s in bookable_services(tenant).filter(pk__in=ids)} if ids else {}
+    bundles: dict[int, Bundle] = {}
+    for option in options:
+        parts = bundle_choices(option, found)
+        if not parts:
             continue
-        options = {o.pk: o for o in service.options.all()}
-        if option_id is None and not options:
-            result.append(service)
-        elif option_id in options:
-            result.append(service.with_option(options[option_id]))
+        bundle = bundles.setdefault(option.bundle_id, option.bundle)
+        if not hasattr(bundle, "offered"):
+            bundle.offered = []
+        bundle.offered.append(BundleChoice(option, parts, total_minutes(parts)[0]))
+    return list(bundles.values())
+
+
+def chosen(tenant, values) -> list:
+    """The bookable services named by choice keys, each with its variant. A service that has variants needs one.
+
+    A bundle option stands for its services; all of them together stay within MAX_CHOICES.
+    """
+    keys = choice_keys(values)
+    bundle_ids = [k[1] for k in keys if k[0] == "b"]
+    options = {o.pk: o for o in bundle_options(tenant).filter(pk__in=bundle_ids)} if bundle_ids else {}
+    service_ids = {k[0] for k in keys if k[0] != "b"} | {p.service_id for o in options.values() for p in o.parts.all()}
+    found = {s.pk: s for s in bookable_services(tenant).filter(pk__in=service_ids)}
+    result = []
+    for first, second in keys:
+        if first == "b":
+            option = options.get(second)
+            add = bundle_choices(option, found) if option is not None else []
+        else:
+            service = found.get(first)
+            variants = {o.pk: o for o in service.options.all()} if service is not None else {}
+            if service is None:
+                add = []
+            elif second is None and not variants:
+                add = [service]
+            elif second in variants:
+                add = [service.with_option(variants[second])]
+            else:
+                add = []
+        if add and len(result) + len(add) <= MAX_CHOICES:
+            result.extend(add)
     return result
 
 

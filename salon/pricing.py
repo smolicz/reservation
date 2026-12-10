@@ -43,7 +43,7 @@ def for_member(services, member, settings=None) -> list:
         choice.adjusted = True
         if row.duration_minutes:
             choice.duration_minutes = row.duration_minutes
-        if row.price is not None:
+        if row.price is not None and service.bundle_option is None:  # a bundle keeps its own price
             choice.price = row.price
             choice.price_is_from = False
         result.append(choice)
@@ -68,7 +68,7 @@ def at_time(services, start, zone) -> list:
     result = []
     for service in services:
         rule = next((r for r in rules.get(service.pk, []) if r.applies(local.weekday(), local.time())), None)
-        if rule is None or service.as_booked:
+        if rule is None or service.as_booked or service.bundle_option is not None:
             result.append(service)
             continue
         choice = copy.copy(service)
@@ -76,6 +76,20 @@ def at_time(services, start, zone) -> list:
         choice.price = max(_round(service.price * (100 + rule.percent) / 100), Decimal("0"))
         result.append(choice)
     return result
+
+
+def shares(amount: Decimal, weights) -> list[Decimal]:
+    """``amount`` shared out by ``weights`` (equally if they are all 0), in five centimes; the shares add up to it."""
+    weights = [max(Decimal(w), Decimal("0")) for w in weights]
+    if not any(weights):
+        weights = [Decimal("1")] * len(weights)
+    whole, running, done, out = sum(weights), Decimal("0"), Decimal("0"), []
+    for i, weight in enumerate(weights):
+        running += weight
+        upto = amount if i == len(weights) - 1 else min(_round(amount * running / whole), amount)
+        out.append(upto - done)
+        done = upto
+    return out
 
 
 def adjusted(services, member, start, zone) -> list:

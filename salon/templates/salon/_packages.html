@@ -1,7 +1,7 @@
 {% load i18n salon_tags %}
 <ul class="services packages">
 {% for p in offers %}
-  <li>
+  <li id="offer-{{ p.pk }}">
     <div class="service-main">
       <strong>{{ p.name }}</strong>
       <span class="muted">{% blocktranslate count n=p.sessions with service=p.service.name %}{{ n }} session of {{ service }}{% plural %}{{ n }} sessions of {{ service }}{% endblocktranslate %}{% if p.option %} – {{ p.option.name }}{% endif %} · {% blocktranslate count n=p.valid_months %}valid {{ n }} month{% plural %}valid {{ n }} months{% endblocktranslate %}</span>

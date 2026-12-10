@@ -147,6 +147,8 @@ class Service(TenantOwned):
     adjusted = False
     #: Set on a copy describing an existing booking: its length stays as booked.
     as_booked = False
+    #: Set on a copy that is part of a bundle (salon.availability.chosen): the bundle option, whose price holds.
+    bundle_option = None
 
     class Meta:
         verbose_name = _("service")
@@ -191,13 +193,15 @@ class Service(TenantOwned):
     @property
     def choice_key(self) -> str:
         """How this choice travels in links: the service, or service.variant."""
+        if self.bundle_option is not None:
+            return self.bundle_option.choice_key
         return f"{self.pk}.{self.option.pk}" if self.option is not None else str(self.pk)
 
     def offered_on(self, day) -> bool:
         return str(day.weekday()) in self.weekdays
 
     def save(self, *args, **kwargs):
-        if self.option is not None or self.adjusted or self.as_booked:
+        if self.option is not None or self.adjusted or self.as_booked or self.bundle_option is not None:
             raise ValueError("A service with a chosen variant is a copy for booking and cannot be saved.")
         super().save(*args, **kwargs)
 
@@ -804,6 +808,89 @@ class WaitlistEntry(TenantOwned):
 
     def __str__(self) -> str:
         return f"{self.day:%d.%m.%Y} {self.service_names}"
+
+
+class Bundle(TenantOwned):
+    """Several services booked together at one price, for example "Manicure & Pedicure".
+
+    A bundle has one or more options (for example without or with polish); each option names its
+    services and its price. Booked, an option becomes its services, with the price shared out.
+    """
+
+    category = models.ForeignKey(
+        ServiceCategory, on_delete=models.SET_NULL, null=True, blank=True, related_name="bundles",
+        verbose_name=_("category"),
+    )
+    name = models.CharField(_("name"), max_length=120)
+    description = models.TextField(_("description"), blank=True, max_length=1000)
+    is_active = models.BooleanField(_("offered"), default=True)
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+
+    class Meta:
+        verbose_name = _("bundle")
+        verbose_name_plural = _("bundles")
+        ordering = ["position", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def clean(self):
+        _same_tenant(self, "category", self.category)
+
+
+class BundleOption(FormSafeClean, models.Model):
+    """One way to book a bundle: its services and its price."""
+
+    bundle = models.ForeignKey(Bundle, on_delete=models.CASCADE, related_name="options", verbose_name=_("bundle"))
+    name = models.CharField(
+        _("option"), max_length=120, blank=True, help_text=_("For example \"with polish\". May stay empty if there is one option."),
+    )
+    price = models.DecimalField(_("price"), **MONEY)
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+    tenant_path = "bundle__tenant"
+
+    class Meta:
+        verbose_name = _("bundle option")
+        verbose_name_plural = _("bundle options")
+        ordering = ["position", "price", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.bundle.name} – {self.name}" if self.name else self.bundle.name
+
+    @property
+    def choice_key(self) -> str:
+        return f"b{self.pk}"
+
+
+class BundlePart(FormSafeClean, models.Model):
+    """A service in a bundle option, with its variant if it has variants."""
+
+    option = models.ForeignKey(BundleOption, on_delete=models.CASCADE, related_name="parts", verbose_name=_("bundle option"))
+    service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="+", verbose_name=_("service"))
+    service_option = models.ForeignKey(
+        ServiceOption, on_delete=models.CASCADE, null=True, blank=True, related_name="+", verbose_name=_("variant"),
+        help_text=_("Leave empty if the service has no variants."),
+    )
+    position = models.PositiveSmallIntegerField(_("order"), default=0)
+    tenant_path = "option__bundle__tenant"
+
+    class Meta:
+        verbose_name = _("service in the bundle")
+        verbose_name_plural = _("services in the bundle")
+        ordering = ["position", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.service.name} – {self.service_option.name}" if self.service_option else self.service.name
+
+    def clean(self):
+        if not self.service_id or not self.option_id:
+            return
+        if self.service.tenant_id != self.option.bundle.tenant_id:
+            raise ValidationError({"service": _("Choose an entry of this salon.")})
+        if self.service_option is not None and self.service_option.service_id != self.service_id:
+            raise ValidationError({"service_option": _("Choose a variant of this service.")})
+        if self.service_option is None and self.service.options.exists():
+            raise ValidationError({"service_option": _("Choose which variant the bundle includes.")})
 
 
 class Package(TenantOwned):

@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from salon import availability, loyalty, packages, reports, vouchers
 from salon import booking as rules
 from salon.models import (
-    WEEKDAYS, Absence, Booking, BookingItem, Closure, Customer, Employee, GalleryImage, LoyaltyEntry, MemberService,
+    WEEKDAYS, Absence, Booking, BookingItem, Bundle, BundleOption, BundlePart, Closure, Customer, Employee, GalleryImage, LoyaltyEntry, MemberService,
     OpeningHours, Package, PackagePass, PriceRule,
     PackageUse, Payment, PromoCode, Resource, Review, Service, ServiceCategory, ServiceOption, Voucher, VoucherUse,
     WaitlistEntry, WorkingHours,
@@ -107,6 +107,39 @@ class ServiceAdmin(WeekdaysMixin, TenantScopedAdmin):
     search_fields = ["name"]
     filter_horizontal = ["resources"]
     inlines = [ServiceOptionInline, PriceRuleInline, MemberServiceInline]
+
+
+class BundleOptionInline(TenantScopedInline, admin.TabularInline):
+    model = BundleOption
+    extra = 1
+    fields = ["name", "price", "position"]
+    show_change_link = True
+    verbose_name_plural = _("options (save, then open each option to add its services)")
+
+
+@admin.register(Bundle)
+class BundleAdmin(TenantScopedAdmin):
+    list_display = ["name", "category", "is_active", "position"]
+    list_editable = ["is_active", "position"]
+    fields = ["name", "category", "description", "is_active", "position"]
+    inlines = [BundleOptionInline]
+
+
+class BundlePartInline(TenantScopedInline, admin.TabularInline):
+    model = BundlePart
+    extra = 2
+    fields = ["service", "service_option", "position"]
+
+
+@admin.register(BundleOption)
+class BundleOptionAdmin(TenantScopedAdmin):
+    """Reached from a bundle; not listed on its own."""
+
+    fields = ["bundle", "name", "price", "position"]
+    inlines = [BundlePartInline]
+
+    def has_module_permission(self, request):
+        return False
 
 
 @admin.register(Resource)
@@ -348,17 +381,23 @@ class NewBookingForm(forms.Form):
         self.tenant = tenant
         self.fields["customer"].queryset = Customer.objects.filter(tenant=tenant)
         self._choices = {}
+        found = {}
         for service in Service.objects.filter(tenant=tenant, is_active=True).prefetch_related("options"):
+            found[service.pk] = service
             options = list(service.options.all())
             for choice in [service.with_option(o) for o in options] or [service]:
-                self._choices[choice.choice_key] = choice
-        self.fields["services"].choices = [
-            (key, f"{c.name} ({c.duration_minutes} min)") for key, c in self._choices.items()
-        ]
+                self._choices[choice.choice_key] = [choice]
+        labels = {key: f"{c[0].name} ({c[0].duration_minutes} min)" for key, c in self._choices.items()}
+        for option in availability.bundle_options(tenant):
+            parts = availability.bundle_choices(option, found)
+            if parts:
+                self._choices[option.choice_key] = parts
+                labels[option.choice_key] = f"{option} ({availability.total_minutes(parts)[0]} min)"
+        self.fields["services"].choices = list(labels.items())
         self.fields["employee"].queryset = Employee.objects.filter(tenant=tenant, is_active=True)
 
     def clean_services(self):
-        return [self._choices[key] for key in self.cleaned_data["services"]]
+        return [choice for key in self.cleaned_data["services"] for choice in self._choices[key]]
 
     def clean(self):
         cleaned = super().clean()

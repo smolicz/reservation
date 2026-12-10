@@ -30,7 +30,16 @@
     {% empty %}
       <p class="muted">{% translate "No services can be booked online at the moment." %}</p>
     {% endfor %}
-    {% if all_services %}<button type="submit">{% translate "Continue" %}</button>{% endif %}
+    {% if bundles %}<h2>{% translate "Bundles" %}</h2>{% endif %}
+    {% for b in bundles %}
+      <fieldset class="variants"><legend><strong>{{ b.name }}</strong></legend>
+      {% for o in b.offered %}
+        <label class="choice"><input type="checkbox" name="s" value="{{ o.option.choice_key }}">
+          <span>{% if o.option.name %}{{ o.option.name }} · {% endif %}<span class="muted">{{ o.names|join:" | " }} · {{ o.minutes|duration }}{% if tenant.show_prices %} · {% price o.option.price tenant %}{% endif %}</span></span></label>
+      {% endfor %}
+      </fieldset>
+    {% endfor %}
+    {% if all_services or bundles %}<button type="submit">{% translate "Continue" %}</button>{% endif %}
   </form>
 
 {% else %}

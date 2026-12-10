@@ -246,3 +246,14 @@ def test_the_package_list_shows_a_missing_variant_instead_of_failing(client):
     assert response.context["cl"].formset.forms[0].non_field_errors()
     package.refresh_from_db()
     assert package.position == 0
+
+
+def test_a_service_with_a_package_links_to_its_offer(client):
+    tenant, cut, colour, *_ = make_salon()
+    package = offer(tenant, cut)
+    page = client.get("/", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert page.count('class="offer-link"') == 1
+    assert f'href="#offer-{package.pk}"' in page and f'<li id="offer-{package.pk}">' in page
+    assert "Sonderangebote ansehen" in client.get("/", HTTP_ACCEPT_LANGUAGE="de").content.decode()
+    Package.objects.update(sold_online=False)
+    assert 'class="offer-link"' not in client.get("/").content.decode()
