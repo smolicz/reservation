@@ -701,6 +701,13 @@ reach its outside server and was skipped, as in the scans above. The staff
 member's xss module was run a second time, recording what it skipped: one
 request (a search of the sold packages list) lost its connection. Sent again by
 hand it got 200 in 40 ms, with the payload escaped everywhere on the page.
+The owner's xss module skipped 15 requests in its first 25 minutes, while the
+app was busiest, and 13 of its posts got Caddy's 502 (see below). It was run
+again on every target it had attacked by then and on the two forms with those
+502s (the salon's settings and the till), recording what it skipped: one
+request (the services list sorted by a payload in `o`) lost its connection.
+Sent again by hand it got 200 in 0.4 s; the payload is on the page 11 times,
+each URL-encoded in a link, never as markup.
 
 **"Information Disclosure - Full Path" (level 1, owner's back office): the
 scanner's own input**, as in the single-salon scan above: the file module
@@ -750,8 +757,10 @@ character always gets 400 (see the bug with NUL characters below). Run alone,
 one request at a time, on a sign-up made for the check (120 requests: 28
 answered 200 or 302, 52 with 400 for a NUL character, 40 with 403 for a
 payload in the CSRF token), the ldap module skipped nothing and reported
-nothing; the same check on the move form of a booking no other run touched is
-still running.
+nothing. The same check on the two move forms (with and without `d`) of a
+booking no other run touched sent 227 requests (53 answered 200, 134 with
+400 for a NUL character or a time that is not a time, 40 with 403 for a
+payload in the CSRF token), skipped none and reported nothing.
 
 **"Internal Server Error" (level 3): Caddy's 502, see below.**
 
