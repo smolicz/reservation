@@ -121,6 +121,22 @@ def test_legal_pages_have_defaults_and_the_salons_own_text(client):
     assert "CHE-123.456.789" in client.get("/imprint/").content.decode()
 
 
+def test_review_rules_page_follows_the_salons_review_setting(client):
+    tenant, *_ = make_salon(email="info@salon.example")
+    tenant.review_approval = True
+    tenant.save()
+    home = client.get("/").content.decode()
+    assert 'href="/review-rules/"' in home
+    assert 'href="/review-rules/"' in client.get("/reviews/").content.decode()
+    page = client.get("/review-rules/", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert "verified visit" in page and "before it is shown" in page and "mailto:info@salon.example" in page
+    tenant.review_approval = False
+    tenant.save()
+    assert "before it is shown" not in client.get("/review-rules/", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    german = client.get("/review-rules/", HTTP_ACCEPT_LANGUAGE="de").content.decode()
+    assert "Bewertungsregeln" in german and "verifizierter Besuch" in german
+
+
 @override_settings(PAYMENT_BACKEND=CHECKOUT)
 def test_a_confirmed_booking_may_be_paid_online_when_the_salon_offers_it(client):
     tenant, cut, _colour, anna, _ben = make_salon(offer_online_payment=False)

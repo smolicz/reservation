@@ -27,6 +27,7 @@ urlpatterns = [
     path("imprint/", views.legal, {"page": "imprint"}, name="imprint"),
     path("privacy/", views.legal, {"page": "privacy"}, name="privacy"),
     path("terms/", views.legal, {"page": "terms"}, name="terms"),
+    path("review-rules/", views.legal, {"page": "reviews"}, name="review_rules"),
     path("vouchers/", views.voucher_buy, name="vouchers"),
     path("vouchers/check/", views.voucher_check, name="voucher_check"),
     path("vouchers/<str:token>/", views.voucher_detail, name="voucher"),

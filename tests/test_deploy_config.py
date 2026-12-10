@@ -26,3 +26,11 @@ def test_caddy_closes_idle_app_connections_before_gunicorn(name):
     found = re.findall(r"^\s*keepalive\s+(\S+)\s*$", (ROOT / name).read_text(), re.MULTILINE)
     assert len(found) == 1, f"{name} should set the reverse proxy's keepalive once"
     assert _seconds(found[0]) < _gunicorn_keep_alive()
+
+
+def test_jobs_wait_for_the_migrations():
+    # On a new install (or an upgrade) the jobs container starts with the app; its first round
+    # must not run before the app container has applied the migrations.
+    script = (ROOT / "entrypoint.sh").read_text()
+    jobs = script[script.index("jobs)"):script.index(";;")]
+    assert jobs.index("migrate --check") < jobs.index("run_jobs")

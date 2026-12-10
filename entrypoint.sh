@@ -2,7 +2,9 @@
 set -e
 case "$1" in
   jobs)
-    # Reminders, review requests and clean-up, every 10 minutes.
+    # Reminders, review requests and clean-up, every 10 minutes. The app container applies the
+    # migrations; wait for it, so the first round does not run against missing or old tables.
+    until python manage.py migrate --check > /dev/null 2>&1; do sleep 5; done
     while true; do
       python manage.py run_jobs || true
       python manage.py purge_old_signups || true

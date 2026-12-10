@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 16:16+0100\n"
+"POT-Creation-Date: 2026-12-10 15:01+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -350,11 +350,11 @@ msgstr "Der Gutschein ist nicht gültig."
 msgid "The value of a paid voucher cannot change."
 msgstr "Der Wert eines bezahlten Gutscheins kann nicht geändert werden."
 
-#: salon/admin.py:855 salon/admin.py:968 salon/loyalty.py:100
+#: salon/admin.py:855 salon/admin.py:969 salon/loyalty.py:100
 msgid "at the salon"
 msgstr "im Salon"
 
-#: salon/admin.py:857 salon/admin.py:970
+#: salon/admin.py:857 salon/admin.py:971
 msgid "Mark as paid and send the code"
 msgstr "Als bezahlt markieren und Code senden"
 
@@ -373,20 +373,20 @@ msgstr ""
 "Im Salon eingelöste Sitzungen, für Besuche, die nicht mit dem Code gebucht "
 "wurden."
 
-#: salon/admin.py:906
+#: salon/admin.py:907
 msgid "The package is not valid."
 msgstr "Das Abo ist nicht gültig."
 
-#: salon/admin.py:908 salon/admin.py:962
+#: salon/admin.py:909 salon/admin.py:963
 msgid "More sessions than are left."
 msgstr "Mehr Sitzungen als noch übrig sind."
 
-#: salon/admin.py:973
+#: salon/admin.py:974
 #, python-format
 msgid "%(count)d packages activated."
 msgstr "%(count)d Abos aktiviert."
 
-#: salon/admin.py:1014
+#: salon/admin.py:1015
 msgid "email confirmed"
 msgstr "E-Mail bestätigt"
 
@@ -1568,7 +1568,7 @@ msgstr "Monat"
 
 #: salon/templates/admin/salon/reports.html:8
 #: salon/templates/admin/salon/reports.html:17
-#: salon/templates/salon/legal.html:33
+#: salon/templates/salon/legal.html:44
 msgid "Bookings"
 msgstr "Buchungen"
 
@@ -2763,12 +2763,57 @@ msgstr ""
 "löschen lassen. Buchungsdaten, die wir von Gesetzes wegen aufbewahren "
 "müssen, bleiben ohne Ihren Namen erhalten."
 
-#: salon/templates/salon/legal.html:34
+#: salon/templates/salon/legal.html:34 salon/templates/salon/reviews.html:8
+msgid ""
+"Only customers who visited the salon can write a review: after the visit we "
+"send a link by email."
+msgstr ""
+"Nur Kundinnen und Kunden, die den Salon besucht haben, können eine Bewertung "
+"schreiben: Nach dem Besuch senden wir einen Link per E-Mail."
+
+#: salon/templates/salon/legal.html:35
+msgid ""
+"Each visit can be reviewed once, and every review is marked as a verified "
+"visit."
+msgstr "Jeder Besuch kann einmal bewertet werden, und jede Bewertung ist als verifizierter Besuch gekennzeichnet."
+
+#: salon/templates/salon/legal.html:36
+msgid ""
+"You rate the visit as a whole and, if you like, the team and the ambience, "
+"from 1 to 5 stars, and may add a comment."
+msgstr "Sie bewerten den Besuch insgesamt und, wenn Sie möchten, das Team und das Ambiente mit 1 bis 5 Sternen und können einen Kommentar schreiben."
+
+#: salon/templates/salon/legal.html:37
+msgid ""
+"Your review is shown with your first name, the initial of your last name, "
+"the date and the team member who served you."
+msgstr "Ihre Bewertung wird mit Ihrem Vornamen, dem ersten Buchstaben Ihres Nachnamens, dem Datum und der Person aus dem Team gezeigt, die Sie bedient hat."
+
+#: salon/templates/salon/legal.html:38
+msgid "We read each new review before it is shown."
+msgstr "Wir lesen jede neue Bewertung, bevor sie gezeigt wird."
+
+#: salon/templates/salon/legal.html:39
+msgid ""
+"Reviews that insult or threaten anyone, contain other people's personal "
+"data, advertise or are not about the visit are not shown. A review is not "
+"hidden because it is critical."
+msgstr "Bewertungen, die jemanden beleidigen oder bedrohen, Personendaten anderer enthalten, für etwas werben oder nicht den Besuch betreffen, werden nicht gezeigt. Eine Bewertung wird nicht ausgeblendet, weil sie kritisch ist."
+
+#: salon/templates/salon/legal.html:40
+msgid "We may reply to a review; the reply is shown below it."
+msgstr "Wir können auf eine Bewertung antworten; die Antwort steht darunter."
+
+#: salon/templates/salon/legal.html:41
+msgid "To have your review removed, contact us."
+msgstr "Wenn Sie Ihre Bewertung entfernen lassen möchten, kontaktieren Sie uns."
+
+#: salon/templates/salon/legal.html:45
 msgid "A booking made online is binding once it is confirmed by email."
 msgstr ""
 "Eine Online-Buchung ist verbindlich, sobald sie per E-Mail bestätigt ist."
 
-#: salon/templates/salon/legal.html:35
+#: salon/templates/salon/legal.html:46
 #, python-format
 msgid ""
 "It can be cancelled or moved free of charge online up to %(hours)s hour "
@@ -2783,11 +2828,11 @@ msgstr[1] ""
 "Sie kann bis %(hours)s Stunden vor dem Termin kostenlos online storniert "
 "oder verschoben werden."
 
-#: salon/templates/salon/legal.html:38
+#: salon/templates/salon/legal.html:49
 msgid "Prices"
 msgstr "Preise"
 
-#: salon/templates/salon/legal.html:39
+#: salon/templates/salon/legal.html:50
 #, python-format
 msgid ""
 "Prices are in %(currency)s. Prices marked “from” depend on the effort and "
@@ -2796,18 +2841,18 @@ msgstr ""
 "Preise in %(currency)s. Mit «ab» bezeichnete Preise hängen vom Aufwand ab "
 "und werden im Salon vereinbart."
 
-#: salon/templates/salon/legal.html:41
+#: salon/templates/salon/legal.html:52
 msgid "Gift vouchers and packages"
 msgstr "Geschenkgutscheine und Abos"
 
-#: salon/templates/salon/legal.html:42
+#: salon/templates/salon/legal.html:53
 #, python-format
 msgid "Gift vouchers are valid for %(days)s day from purchase."
 msgid_plural "Gift vouchers are valid for %(days)s days from purchase."
 msgstr[0] "Geschenkgutscheine sind ab Kauf %(days)s Tag gültig."
 msgstr[1] "Geschenkgutscheine sind ab Kauf %(days)s Tage gültig."
 
-#: salon/templates/salon/legal.html:43
+#: salon/templates/salon/legal.html:54
 msgid ""
 "Packages are valid for the time shown with the offer. Codes are not "
 "exchanged for cash."
@@ -2815,7 +2860,7 @@ msgstr ""
 "Abos sind während der beim Angebot angegebenen Zeit gültig. Codes werden "
 "nicht in bar ausbezahlt."
 
-#: salon/templates/salon/legal.html:46 salon/templates/salon/reviews.html:24
+#: salon/templates/salon/legal.html:57 salon/templates/salon/reviews.html:24
 #: salon/templates/salon/waitlist_entry.html:32
 #: salon/templates/salon/waitlist_sent.html:8
 msgid "Back to the salon"
@@ -2964,17 +3009,14 @@ msgstr "optional"
 msgid "Your review is shown as “%(name)s”."
 msgstr "Ihre Bewertung wird als «%(name)s» angezeigt."
 
+#: salon/templates/salon/review.html:15 salon/templates/salon/reviews.html:9
+#: salon/views.py:155 signups/templates/signups/base.html:40
+msgid "Review rules"
+msgstr "Bewertungsregeln"
+
 #: salon/templates/salon/review.html:16
 msgid "Send review"
 msgstr "Bewertung senden"
-
-#: salon/templates/salon/reviews.html:8
-msgid ""
-"Only customers who visited the salon can write a review: after the visit we "
-"send a link by email."
-msgstr ""
-"Nur Kundinnen und Kunden, die den Salon besucht haben, können eine Bewertung "
-"schreiben: Nach dem Besuch senden wir einen Link per E-Mail."
 
 #: salon/templates/salon/reviews.html:9
 msgid "Write a review for a past visit"
@@ -3243,8 +3285,8 @@ msgid "The time to pay for this booking has run out. Please book again."
 msgstr ""
 "Die Zeit zum Bezahlen dieser Buchung ist abgelaufen. Bitte buchen Sie erneut."
 
-#: salon/views.py:71 salon/views.py:352 salon/views.py:410 salon/views.py:640
-#: salon/views.py:728 salon/views.py:763 salon/views.py:825
+#: salon/views.py:71 salon/views.py:354 salon/views.py:412 salon/views.py:642
+#: salon/views.py:730 salon/views.py:765 salon/views.py:827
 #: signups/ratelimit.py:189 signups/views.py:57 signups/views.py:114
 msgid "Too many attempts. Please try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
@@ -3261,35 +3303,35 @@ msgstr "Datenschutz"
 msgid "Terms and conditions"
 msgstr "AGB"
 
-#: salon/views.py:193
+#: salon/views.py:195
 msgid "Most relevant"
 msgstr "Relevanz"
 
-#: salon/views.py:193
+#: salon/views.py:195
 msgid "Newest"
 msgstr "Neueste zuerst"
 
-#: salon/views.py:193
+#: salon/views.py:195
 msgid "Best rating"
 msgstr "Bewertung – hoch bis niedrig"
 
-#: salon/views.py:193
+#: salon/views.py:195
 msgid "Lowest rating"
 msgstr "Bewertung – niedrig bis hoch"
 
-#: salon/views.py:373 salon/views.py:427 signups/views.py:75
+#: salon/views.py:375 salon/views.py:429 signups/views.py:75
 msgid "We could not send the email. Please try again in a moment."
 msgstr ""
 "Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch "
 "einmal."
 
-#: salon/views.py:530 salon/views.py:794 salon/views.py:812
+#: salon/views.py:532 salon/views.py:796 salon/views.py:814
 msgid "The payment could not be started. Please try again in a moment."
 msgstr ""
 "Die Zahlung konnte nicht gestartet werden. Bitte versuchen Sie es gleich "
 "noch einmal."
 
-#: salon/views.py:792
+#: salon/views.py:794
 msgid ""
 "This order has expired or the offer is no longer available. Please order the "
 "package again."
@@ -3806,11 +3848,11 @@ msgstr "neues Passwort"
 msgid "Leave empty to keep the current password."
 msgstr "Leer lassen, um das aktuelle Passwort zu behalten."
 
-#: tenants/admin_base.py:10 tenants/admin_base.py:11
+#: tenants/admin_base.py:28 tenants/admin_base.py:29
 msgid "Back office"
 msgstr "Backoffice"
 
-#: tenants/admin_base.py:12
+#: tenants/admin_base.py:30
 msgid "Overview"
 msgstr "Übersicht"
 

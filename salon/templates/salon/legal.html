@@ -29,6 +29,17 @@
   <p>{% translate "The service that sends our emails and text messages." %}{% if payment_online %} {% translate "For online payments, the payment provider: card details are entered on its page and never reach us." %}{% endif %}</p>
   <h2>{% translate "Your rights" %}</h2>
   <p>{% translate "You can ask what we keep about you, have it corrected or deleted. Booking records the law requires us to keep are kept without your name." %}</p>
+{% elif page == "reviews" %}
+  <ul>
+    <li>{% translate "Only customers who visited the salon can write a review: after the visit we send a link by email." %}
+        {% translate "Each visit can be reviewed once, and every review is marked as a verified visit." %}</li>
+    <li>{% translate "You rate the visit as a whole and, if you like, the team and the ambience, from 1 to 5 stars, and may add a comment." %}</li>
+    <li>{% translate "Your review is shown with your first name, the initial of your last name, the date and the team member who served you." %}</li>
+    {% if tenant.review_approval %}<li>{% translate "We read each new review before it is shown." %}</li>{% endif %}
+    <li>{% translate "Reviews that insult or threaten anyone, contain other people's personal data, advertise or are not about the visit are not shown. A review is not hidden because it is critical." %}</li>
+    <li>{% translate "We may reply to a review; the reply is shown below it." %}</li>
+    <li>{% translate "To have your review removed, contact us." %}{% if tenant.email %} <a href="mailto:{{ tenant.email }}">{{ tenant.email }}</a>{% endif %}</li>
+  </ul>
 {% else %}
   <h2>{% translate "Bookings" %}</h2>
   <p>{% translate "A booking made online is binding once it is confirmed by email." %}

@@ -6,7 +6,7 @@
 <h1>{% translate "Reviews" %}</h1>
 {% if rating.count %}{% include "salon/_rating_summary.html" %}{% endif %}
 <p class="hint">{% translate "Only customers who visited the salon can write a review: after the visit we send a link by email." %}
-  <a href="{% url 'salon:me' %}">{% translate "Write a review for a past visit" %}</a></p>
+  <a href="{% url 'salon:me' %}">{% translate "Write a review for a past visit" %}</a> · <a href="{% url 'salon:review_rules' %}">{% translate "Review rules" %}</a></p>
 {% if rating.count %}
 <form method="get" class="review-sort">
   <label for="sort">{% translate "Sort by" %}</label>

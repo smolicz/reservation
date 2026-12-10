@@ -152,17 +152,19 @@ LEGAL_PAGES = {
     "imprint": gettext_lazy("Imprint"),
     "privacy": gettext_lazy("Privacy policy"),
     "terms": gettext_lazy("Terms and conditions"),
+    "reviews": gettext_lazy("Review rules"),
 }
 
 
 @require_safe
 @tenant_required
 def legal(request, page):
-    """Imprint, privacy policy and terms: the salon's own text, or a default built from its details."""
+    """Imprint, privacy policy and terms: the salon's own text, or a default built from its details.
+    The review rules have no text of the salon's own: they describe how reviews work here."""
     if page not in LEGAL_PAGES:
         raise Http404
     tenant = request.tenant
-    text = {"imprint": tenant.imprint, "privacy": tenant.privacy_policy, "terms": tenant.terms}[page]
+    text = {"imprint": tenant.imprint, "privacy": tenant.privacy_policy, "terms": tenant.terms, "reviews": ""}[page]
     return render(request, "salon/legal.html", {
         "page": page, "heading": LEGAL_PAGES[page], "text": text, "payment_online": get_payments().online,
     })

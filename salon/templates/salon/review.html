@@ -12,7 +12,7 @@
     <fieldset class="field stars-input"><legend>{{ field.label }}{% if not field.field.required %} <span class="hint">({% translate "optional" %})</span>{% endif %}</legend>{% for radio in field %}<label>{{ radio.tag }} {{ radio.choice_label }}</label>{% endfor %}{{ field.errors }}</fieldset>
     {% endif %}{% endfor %}
     <div class="field">{{ form.comment.label_tag }}{{ form.comment }}{{ form.comment.errors }}</div>
-    <p class="hint">{% blocktranslate with name=booking.customer.public_name %}Your review is shown as “{{ name }}”.{% endblocktranslate %}</p>
+    <p class="hint">{% blocktranslate with name=booking.customer.public_name %}Your review is shown as “{{ name }}”.{% endblocktranslate %} <a href="{% url 'salon:review_rules' %}">{% translate "Review rules" %}</a></p>
     <button type="submit">{% translate "Send review" %}</button>
   </form>
 {% endif %}
