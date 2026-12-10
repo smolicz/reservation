@@ -19,5 +19,10 @@
 		# The app serves a fixed number of requests at once. Caddy reads each
 		# upload in full first, so a slow sender only occupies Caddy.
 		request_buffers 12MB
+		transport http {
+			# Idle connections to the app are closed after 60 seconds, before gunicorn
+			# closes them (75 seconds, see entrypoint.sh).
+			keepalive 60s
+		}
 	}
 }

@@ -14,4 +14,7 @@ python manage.py migrate --noinput
 python manage.py createcachetable
 # The cache (rate limits) lives in the database, so several workers share it.
 # No control socket: nothing manages gunicorn at runtime, and /app is read-only for the app user.
-exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers "${WEB_WORKERS:-2}" --threads 4 --no-control-socket --access-logfile -
+# Idle connections stay open 75 seconds, longer than Caddy keeps them (60 seconds, see the
+# Caddyfile). Caddy then always closes an idle connection first and never sends a request on one
+# gunicorn has just closed; a form sent that way would fail with 502, as Caddy does not resend it.
+exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers "${WEB_WORKERS:-2}" --threads 4 --keep-alive 75 --no-control-socket --access-logfile -
