@@ -97,7 +97,7 @@
       {% for slot in slots %}
         <a class="slot" href="?{{ base_query }}&amp;t={{ slot.start|date:'Y-m-d' }}T{{ slot.start|time:'H:i' }}">{{ slot.start|time:"H:i" }}{% if slot.price is not None and tenant.show_prices %} <span class="slot-price">{% price slot.price tenant %}</span>{% endif %}</a>
       {% empty %}
-        <p class="muted">{% translate "No free times on this day." %}</p>
+        <p class="muted">{% translate "No free times on this day." %}{% if tenant.phone %} {% translate "Call us, perhaps we can still find a time:" %} <a href="tel:{{ tenant.phone|cut:' ' }}">{{ tenant.phone }}</a>{% endif %}</p>
       {% endfor %}
       </div>
       {% if not slots and waitlist_open %}

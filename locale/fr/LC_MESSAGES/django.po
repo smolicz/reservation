@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 16:25+0100\n"
+"POT-Creation-Date: 2026-12-10 16:26+0100\n"
 "PO-Revision-Date: 2026-12-08 23:59+0100\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
@@ -1843,6 +1843,11 @@ msgstr "Reviendrait"
 msgid "%(n)s of 5 stars"
 msgstr "%(n)s sur 5 étoiles"
 
+#: salon/templates/salon/_reviews.html:8
+#, python-format
+msgid "visited %(month)s"
+msgstr "visite %(month)s"
+
 #: salon/templates/salon/_reviews.html:8 salon/templates/salon/_summary.html:3
 #, python-format
 msgid "with %(name)s"
@@ -1992,6 +1997,10 @@ msgstr "Plus tard"
 #: salon/templates/salon/book.html:100 salon/templates/salon/move.html:15
 msgid "No free times on this day."
 msgstr "Aucun créneau libre ce jour-là."
+
+#: salon/templates/salon/book.html:100
+msgid "Call us, perhaps we can still find a time:"
+msgstr "Appelez-nous, nous trouverons peut-être quand même un créneau :"
 
 #: salon/templates/salon/book.html:104
 msgid "Join the waiting list for this day"
@@ -3458,7 +3467,9 @@ msgstr "Le paiement n'a pas pu être lancé. Veuillez réessayer dans un instant
 
 #: salon/views.py:807 salon/views.py:832
 msgid "The sign-in took too long or was started elsewhere. Please try again."
-msgstr "La connexion a pris trop de temps ou a été commencée ailleurs. Veuillez réessayer."
+msgstr ""
+"La connexion a pris trop de temps ou a été commencée ailleurs. Veuillez "
+"réessayer."
 
 #: salon/views.py:810
 msgid "The sign-in was cancelled."
@@ -3468,7 +3479,9 @@ msgstr "La connexion a été annulée."
 #, python-format
 msgid ""
 "We could not sign you in with %(provider)s. Please use your email address."
-msgstr "Nous n'avons pas pu vous connecter avec %(provider)s. Veuillez utiliser votre adresse e-mail."
+msgstr ""
+"Nous n'avons pas pu vous connecter avec %(provider)s. Veuillez utiliser "
+"votre adresse e-mail."
 
 #: salon/views.py:988
 msgid ""

@@ -141,7 +141,7 @@ def home(request):
         "grouped": grouped,
         "team": team,
         "gallery": GalleryImage.objects.filter(tenant=tenant)[:12],
-        "reviews": Review.objects.filter(tenant=tenant, is_published=True).select_related("employee")[:5],
+        "reviews": Review.objects.filter(tenant=tenant, is_published=True).select_related("employee", "booking")[:5],
         "rating": rating_summary(tenant),
         "opening": opening_table(tenant),
         "today_weekday": today.weekday(),
@@ -202,7 +202,7 @@ def reviews(request):
     sort = request.GET.get("sort", "")
     sort = sort if sort in orders else ""
     stars = request.GET.get("stars", "")
-    qs = Review.objects.filter(tenant=tenant, is_published=True).select_related("employee").order_by(*orders[sort])
+    qs = Review.objects.filter(tenant=tenant, is_published=True).select_related("employee", "booking").order_by(*orders[sort])
     if stars in {"1", "2", "3", "4", "5"}:
         qs = qs.filter(rating=int(stars))
     else:

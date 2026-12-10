@@ -223,3 +223,16 @@ def test_the_chosen_services_count_is_shown_only_with_the_script(client):
     # salon.js counts the ticked boxes and shows it; without the script the span stays hidden.
     assert re.search(r'<span class="chosen-count" hidden[^>]*>Chosen services: <strong data-chosen-count>0</strong></span>', home)
     assert 'name="s"' in home
+
+
+def test_reviews_show_the_month_of_the_visit_and_full_days_the_salon_phone(client):
+    tenant, cut, _colour, anna, _ben = make_salon(review_approval=False, phone="+41 44 123 45 67")
+    booking = visit(tenant, cut, anna)
+    review(booking, 5)
+    page = client.get("/", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert f"visited {timezone.localtime(booking.starts_at):%m.%Y}" in page
+    assert f"visited {timezone.localtime(booking.starts_at):%m.%Y}" in client.get("/reviews/", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    tenant.max_advance_days = 0  # nothing can be booked: every day is full
+    tenant.save()
+    page = client.get("/book/", {"s": cut.pk, "e": "any"}, HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert 'href="tel:+41441234567"' in page

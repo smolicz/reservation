@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 16:25+0100\n"
+"POT-Creation-Date: 2026-12-10 16:26+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1841,6 +1841,11 @@ msgstr "Würde wiederkommen"
 msgid "%(n)s of 5 stars"
 msgstr "%(n)s von 5 Sternen"
 
+#: salon/templates/salon/_reviews.html:8
+#, python-format
+msgid "visited %(month)s"
+msgstr "besucht %(month)s"
+
 #: salon/templates/salon/_reviews.html:8 salon/templates/salon/_summary.html:3
 #, python-format
 msgid "with %(name)s"
@@ -1990,6 +1995,10 @@ msgstr "Später"
 #: salon/templates/salon/book.html:100 salon/templates/salon/move.html:15
 msgid "No free times on this day."
 msgstr "An diesem Tag sind keine Termine frei."
+
+#: salon/templates/salon/book.html:100
+msgid "Call us, perhaps we can still find a time:"
+msgstr "Rufen Sie uns an, vielleicht finden wir trotzdem einen Termin:"
 
 #: salon/templates/salon/book.html:104
 msgid "Join the waiting list for this day"
@@ -3470,7 +3479,9 @@ msgstr ""
 
 #: salon/views.py:807 salon/views.py:832
 msgid "The sign-in took too long or was started elsewhere. Please try again."
-msgstr "Die Anmeldung hat zu lange gedauert oder wurde anderswo begonnen. Bitte versuchen Sie es noch einmal."
+msgstr ""
+"Die Anmeldung hat zu lange gedauert oder wurde anderswo begonnen. Bitte "
+"versuchen Sie es noch einmal."
 
 #: salon/views.py:810
 msgid "The sign-in was cancelled."
@@ -3480,7 +3491,9 @@ msgstr "Die Anmeldung wurde abgebrochen."
 #, python-format
 msgid ""
 "We could not sign you in with %(provider)s. Please use your email address."
-msgstr "Die Anmeldung mit %(provider)s hat nicht geklappt. Bitte verwenden Sie Ihre E-Mail-Adresse."
+msgstr ""
+"Die Anmeldung mit %(provider)s hat nicht geklappt. Bitte verwenden Sie Ihre "
+"E-Mail-Adresse."
 
 #: salon/views.py:988
 msgid ""
