@@ -838,6 +838,36 @@ form in that time was run again: the timesql module on the event pages, the
 xss module on the form. No other stored form of either deployment has a
 ticked "delete" box (checked in every scan session).
 
+**Every page read again as each role, after the attacks.** wapiti's cross-site
+scripting modules look for their markers only on the pages they know, and a
+payload saved by one role may be shown to another (a customer's name in a
+salon's back office, a salon's text on its public pages). So after the last
+run, every page stored by the crawls was read again signed in as each role,
+and searched for what only a payload shown unescaped can leave in a page:
+event handler attributes, `javascript:` addresses, `alert`, `prompt` or
+`confirm` in an attribute, scripts other than the app's own data blocks, and
+elements the app never uses:
+
+| Signed in as | Pages read | Answers | Payloads shown unescaped | Server errors |
+|---|---|---|---|---|
+| The platform's operator | 3,221 | 3,221 × 200 | none | none |
+| The second salon's owner | 248 | 240 × 200, 8 × 302 | none | none |
+| The first salon's owner | 2,307 | 914 × 200, 1,393 × 302 | none | none |
+| A staff member of the first salon | 171 | 166 × 200, 2 × 302, 2 × 403, 1 × 404 | none | none |
+| A customer | 97 | 96 × 200, 1 × 302 | none | none |
+| Nobody (signed out) | 56 | 52 × 200, 3 × 302, 1 × 404 | none | none |
+
+Delete, sign-out and password pages were left out. Most redirects are pages
+of records the crawls deleted (see above: the first salon's 27 reviews,
+opening hours, closure and absence, and five records of the second salon),
+which the back office answers with a redirect to its start page; the others
+are by design: the language switch, a signed-out customer's account page
+(to the sign-in), and the back office's add pages for bookings and sales
+(to the app's own booking page and the till). The 403 are two pages a staff
+member may not open (another team member's settings and a service), the 404
+the reports page, which only owners and managers see, and the waiting list
+opened without a service and a day.
+
 ## Bugs found and fixed by these scans
 
 | Bug | Found by | Fixed in |
