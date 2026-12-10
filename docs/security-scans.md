@@ -775,6 +775,13 @@ escaped in the search box or URL-encoded in the page's links, never as markup.
 200 requests to the same two lists from eight clients at once, with pauses of
 up to 5.2 seconds on kept-alive connections, all got 200.
 
+These are all of them, not a sample. wapiti does not say which requests it
+skipped, so each run that skipped any was run again on all its targets with a
+wrapper that records every request it fails to send; the seven requests those
+second runs recorded (one, one and five) are the ones above, and each was sent
+again by hand. The XXE module's out-of-band check is the only request left
+unsent, because it needs an outside server.
+
 **"Information Disclosure - Full Path" (level 1, owner's back office): the
 scanner's own input**, as in the single-salon scan above: the file module
 posted `C:\Windows\System32\drivers\etc\services` (and the same with
