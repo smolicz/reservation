@@ -623,7 +623,7 @@ in as a customer, and attacked the same way.
 | The forms of that back office the scanner had passed over (see below) | its owner | 20 forms | the same "Full Path" false positive |
 | The first salon's back office | a staff member | crawled 1,330, attacked 198 (171 pages, 27 forms) | none; OPTIONS answered (info) |
 | The forms of that back office the scanner had passed over | the staff member | 7 forms | none |
-| The first salon's opening hours, closures, absences, reviews, events and sign-ups (records the second salon does not have) | its owner | 16 forms | still running |
+| The first salon's opening hours, closures, absences, reviews, events and sign-ups (records the second salon does not have) | its owner | 16 forms | none |
 | The platform's back office: accounts, groups, team memberships and salons | the platform's operator (a superuser) | crawled 3,737, attacked 103 (83 pages, 20 forms), and the change forms of an account, a team membership, a salon and a group made for the scan | still running |
 
 **The waiting list form, with values that are saved.** In the public run the
@@ -699,15 +699,27 @@ The owner's and the staff member's sessions were still signed in at the end of
 their runs. The XXE module's out-of-band check (one request per run) could not
 reach its outside server and was skipped, as in the scans above. The staff
 member's xss module was run a second time, recording what it skipped: one
-request (a search of the sold packages list) lost its connection. Sent again by
-hand it got 200 in 40 ms, with the payload escaped everywhere on the page.
+request (a search of the sold packages list) lost its connection. Sent again
+by hand it got 200 in 40 ms, with the payload escaped everywhere on the page.
 The owner's xss module skipped 15 requests in its first 25 minutes, while the
 app was busiest, and 13 of its posts got Caddy's 502 (see below). It was run
 again on every target it had attacked by then and on the two forms with those
-502s (the salon's settings and the till), recording what it skipped: one
-request (the services list sorted by a payload in `o`) lost its connection.
-Sent again by hand it got 200 in 0.4 s; the payload is on the page 11 times,
-each URL-encoded in a link, never as markup.
+502s (the salon's settings and the till; the service add form, with the other
+502s, was attacked to the end only in a later run, which skipped nothing),
+recording what it skipped: one request (the services list sorted by a payload
+in `o`) lost its connection. Sent again by hand it got 200 in 0.4 s; the
+payload is on the page 11 times, each URL-encoded in a link, never as markup.
+The operator's xss module skipped 2 requests and was run again the same way on
+its targets (all but the three add forms of a salon, which a later run had
+attacked without skipping anything): it recorded 5 requests that lost their
+connection, four lists (the accounts list searched, sorted or paged by a
+payload, the salons list sorted by one) and a team membership's change form
+with a 3,804-character payload in `_changelist_filters`. The app's log shows a
+200 answer to the salons list request; neither Caddy nor the app logged an
+error. Sent again by hand, each got 200 in under 0.1 s, with the payload
+escaped in the search box or URL-encoded in the page's links, never as markup.
+200 requests to the same two lists from eight clients at once, with pauses of
+up to 5.2 seconds on kept-alive connections, all got 200.
 
 **"Information Disclosure - Full Path" (level 1, owner's back office): the
 scanner's own input**, as in the single-salon scan above: the file module
