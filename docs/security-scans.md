@@ -583,7 +583,24 @@ under "Back office, signed in", and attacked with `--skip-crawl`.
 | The platform's pages (the salon directory with its search) | nobody | 6 | none; OPTIONS 405 (info) |
 | The second salon's back office | its owner (not a superuser) | crawled 1,678, attacked 332 (254 pages, 78 forms) | so far one false positive: "Information Disclosure - Full Path" (level 1, two, see below); OPTIONS answered (info). The sql, timesql and permanentxss modules are still running |
 | The first salon's back office | a staff member | crawled 1,330, attacked 198 (171 pages, 27 forms) | none; OPTIONS answered (info) |
-| The waiting list form with accepted values | nobody | 1 form | running |
+| The waiting list form with accepted values (see below) | nobody | 1 form | none; nothing skipped |
+
+**The waiting list form, with values that are saved.** In the public run the
+scanner filled the form with its own values (`default` as the phone number),
+so the form refused every post and nothing reached the code that saves. For
+this run the stored request was given a name, an address and a real phone
+number, and the scan-only entry point moved the scanner's earlier entry to
+another address before each new one (the list keeps one entry per address and
+day). 1,585 entries were saved during the run, 315 of them with a payload in
+the name; the phone and email fields refused every payload with a form
+message. wapiti's cross-site scripting modules only send their markup where
+they see their marker again, and a waiting list name is shown in the back
+office only, so every payload of wapiti's own list (`xssPayloads.ini`, 65
+payloads, each also behind `"></a>` and `'>`) was then posted into the name
+field by hand: 191 saved, 4 refused as longer than the field's 200
+characters. Signed in as the salon's owner, the waiting list and the page of
+each of the 1,779 entries were then opened (all 200): every one of the 362
+names with `<`, `>`, `"`, `'` or `&` is shown escaped, none as it was typed.
 
 The first run of the platform's pages found the bug with NUL characters
 described below (a server error for `?q=/etc/passwd%00`); every run in the
