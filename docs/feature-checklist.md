@@ -46,8 +46,9 @@ showed was compared with this system:
 | Footer, platform part: Support, Team & Jobs, "Ihr Geschäft hinzufügen", the platform's social links, countries, copyright | Pages of the company that runs the platform, not of the salon. In many-salons mode the platform's own page is the salon directory; the operator adds salons in the back office or with `create_tenant` |
 | Breadcrumb: Salonkee › Épilations › Canton de Zurich › Zurich › Caeles Beauty | Breadcrumb in the page data: platform › place › salon (many-salons mode); salon alone in one-salon mode |
 
-The review rules page was the only part missing; it was added on that day
-(40e3d3a). The data the page carries (the settings in the next table)
+Two parts were missing and were added on that day: the review rules page
+(40e3d3a) and the number of chosen services next to the booking button
+(ea808ed). The data the page carries (the settings in the next table)
 was not read again.
 
 ## Booking and settings switched on for that salon
