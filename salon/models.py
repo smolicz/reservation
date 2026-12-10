@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy as _
 
 from tenants.images import SafeImageField, upload_to
 from tenants.models import FormSafeClean, Tenant, color_validator
+from tenants.texts import localized, texts_field
 
 WEEKDAYS = [
     (0, _("Monday")), (1, _("Tuesday")), (2, _("Wednesday")), (3, _("Thursday")),
@@ -58,6 +59,7 @@ class TenantOwned(FormSafeClean, models.Model):
 class ServiceCategory(TenantOwned):
     name = models.CharField(_("name"), max_length=120)
     description = models.CharField(_("description"), max_length=300, blank=True)
+    texts = texts_field()
     position = models.PositiveSmallIntegerField(_("order"), default=0)
 
     class Meta:
@@ -99,6 +101,7 @@ class Service(TenantOwned):
     )
     name = models.CharField(_("name"), max_length=160)
     description = models.TextField(_("description"), blank=True)
+    texts = texts_field()
     duration_minutes = models.PositiveSmallIntegerField(
         _("duration (minutes)"), default=30, validators=[MinValueValidator(5), MaxValueValidator(720)],
     )
@@ -149,6 +152,8 @@ class Service(TenantOwned):
     as_booked = False
     #: Set on a copy that is part of a bundle (salon.availability.chosen): the bundle option, whose price holds.
     bundle_option = None
+    #: On a copy: the service's own name, before the variant was added to it.
+    own_name = ""
 
     class Meta:
         verbose_name = _("service")
@@ -168,6 +173,7 @@ class Service(TenantOwned):
         """This service as booked with one of its variants: a copy with the variant's name, length and price."""
         choice = copy.copy(self)
         choice.option = option
+        choice.own_name = self.own_name or self.name
         if option is not None:
             choice.name = f"{self.name} – {option.name}"
             choice.duration_minutes = option.duration_minutes
@@ -176,6 +182,19 @@ class Service(TenantOwned):
             if option.standby_minutes is not None:
                 choice.standby_minutes = option.standby_minutes
         return choice
+
+    @property
+    def shown_part_name(self) -> str:
+        """The name in the visitor's language, with the chosen variant."""
+        name = localized(self, "name", base=self.own_name or self.name)
+        return f"{name} – {localized(self.option, 'name')}" if self.option is not None else name
+
+    @property
+    def shown_name(self) -> str:
+        """The name in the visitor's language, with the chosen variant and the bundle it belongs to."""
+        if self.bundle_option is not None:
+            return f"{self.shown_part_name} ({self.bundle_option.shown_name})"
+        return self.shown_part_name
 
     @property
     def lowest_price(self):
@@ -211,6 +230,7 @@ class ServiceOption(models.Model):
 
     service = models.ForeignKey(Service, on_delete=models.CASCADE, related_name="options", verbose_name=_("service"))
     name = models.CharField(_("variant"), max_length=120)
+    texts = texts_field()
     duration_minutes = models.PositiveSmallIntegerField(
         _("duration (minutes)"), validators=[MinValueValidator(5), MaxValueValidator(720)],
     )
@@ -847,6 +867,7 @@ class Bundle(TenantOwned):
     description = models.TextField(_("description"), blank=True, max_length=1000)
     is_active = models.BooleanField(_("offered"), default=True)
     position = models.PositiveSmallIntegerField(_("order"), default=0)
+    texts = texts_field()
 
     class Meta:
         verbose_name = _("bundle")
@@ -869,6 +890,7 @@ class BundleOption(FormSafeClean, models.Model):
     )
     price = models.DecimalField(_("price"), **MONEY)
     position = models.PositiveSmallIntegerField(_("order"), default=0)
+    texts = texts_field()
     tenant_path = "bundle__tenant"
 
     class Meta:
@@ -878,6 +900,12 @@ class BundleOption(FormSafeClean, models.Model):
 
     def __str__(self) -> str:
         return f"{self.bundle.name} – {self.name}" if self.name else self.bundle.name
+
+    @property
+    def shown_name(self) -> str:
+        """As __str__, in the visitor's language."""
+        bundle = localized(self.bundle, "name")
+        return f"{bundle} – {localized(self, 'name')}" if self.name else bundle
 
     @property
     def choice_key(self) -> str:
@@ -920,6 +948,7 @@ class Package(TenantOwned):
 
     name = models.CharField(_("name"), max_length=160)
     description = models.TextField(_("description"), blank=True, max_length=1000)
+    texts = texts_field()
     service = models.ForeignKey(Service, on_delete=models.PROTECT, related_name="packages", verbose_name=_("service"))
     option = models.ForeignKey(
         ServiceOption, on_delete=models.PROTECT, null=True, blank=True, related_name="packages",

@@ -1,8 +1,8 @@
 {% extends "signups/base.html" %}
 {% load i18n salon_tags %}
-{% block title %}{{ package_pass.package.name }} · {{ tenant.name }}{% endblock %}
+{% block title %}{{ package_pass.package|tr:"name" }} · {{ tenant.name }}{% endblock %}
 {% block content %}
-<h1>{{ package_pass.package.name }}</h1>
+<h1>{{ package_pass.package|tr:"name" }}</h1>
 {% if error %}<p class="notice notice-bad" role="alert">{{ error }}</p>{% endif %}
 <dl class="facts">
   <div><dt>{% translate "Service" %}</dt><dd>{{ package_pass.package.service.name }}{% if package_pass.package.option %} – {{ package_pass.package.option.name }}{% endif %}</dd></div>

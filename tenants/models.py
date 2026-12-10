@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from tenants.images import SafeImageField, upload_to
+from tenants.texts import texts_field
 
 slug_validator = RegexValidator(
     r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$",
@@ -104,6 +105,7 @@ class Tenant(FormSafeClean, models.Model):
 
     # Profile, as shown on the public page.
     tagline = models.CharField(_("tagline"), max_length=200, blank=True)
+    texts = texts_field()  # tagline, description and important information in other languages
     description = models.TextField(_("about us"), blank=True)
     category = models.CharField(
         _("kind of business"), max_length=100, blank=True,

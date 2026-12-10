@@ -10,9 +10,11 @@ from django.utils.translation import gettext_lazy as _
 
 from tenants import access
 from tenants.models import Domain, Membership, Tenant
+from tenants.texts import text_field_names, texts_form
 
 User = get_user_model()
 
+TRANSLATED = ["tagline", "description", "important_info"]
 PROFILE_FIELDSETS = [
     (_("Profile"), {"fields": [
         "name", "category", "tagline", "description", "logo", "cover", "color",
@@ -34,6 +36,11 @@ PROFILE_FIELDSETS = [
     ]}),
     (_("Gift vouchers"), {"fields": ["vouchers_enabled", "voucher_valid_days", "voucher_amounts"]}),
     (_("Legal pages"), {"fields": ["imprint", "privacy_policy", "terms"]}),
+    (_("In other languages"), {
+        "fields": text_field_names(TRANSLATED),
+        "description": _("Your texts in the other languages of the page. Where one is empty, the main text is shown."),
+        "classes": ["collapse"],
+    }),
 ]
 PLATFORM_ONLY_FIELDS = ["slug", "is_active", "payment_account"]
 
@@ -61,6 +68,8 @@ class PlatformMembershipInline(admin.TabularInline):
 @admin.register(Tenant)
 class TenantAdmin(admin.ModelAdmin):
     """Superusers manage every tenant; owners and managers edit their own profile."""
+
+    form = texts_form(Tenant, TRANSLATED)
 
     list_display = ["name", "slug", "city", "is_active", "address"]
     search_fields = ["name", "slug", "city"]

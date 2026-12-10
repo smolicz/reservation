@@ -12,12 +12,13 @@ from django.utils.translation import gettext, pgettext
 from django.utils.translation import gettext_lazy as _
 
 from salon import availability, loyalty, packages, reports, vouchers
+from tenants.texts import text_field_names, texts_form
 from salon import booking as rules
 from salon.models import (
-    WEEKDAYS, Absence, Booking, BookingItem, Bundle, BundleOption, BundlePart, Closure, Customer, Employee, GalleryImage, LoyaltyEntry, MemberService,
-    OpeningHours, Package, PackagePass, PriceRule,
-    PackageUse, Payment, PromoCode, Resource, Review, Service, ServiceCategory, ServiceOption, Voucher, VoucherUse,
-    WaitlistEntry, WorkingHours,
+    WEEKDAYS, Absence, Booking, BookingItem, Bundle, BundleOption, BundlePart, Closure, Customer, Employee,
+    GalleryImage, LoyaltyEntry, MemberService, OpeningHours, Package, PackagePass, PackageUse, Payment, PriceRule,
+    PromoCode, Resource, Review, Service, ServiceCategory, ServiceOption, Voucher, VoucherUse, WaitlistEntry,
+    WorkingHours,
 )
 from signups.models import Signup
 from tenants import access
@@ -88,19 +89,22 @@ class MemberServiceInline(TenantScopedInline, admin.TabularInline):
 
 @admin.register(ServiceCategory)
 class ServiceCategoryAdmin(TenantScopedAdmin):
+    form = texts_form(ServiceCategory, ["name", "description"])
     list_display = ["name", "position"]
     list_editable = ["position"]
 
 
 class ServiceOptionInline(TenantScopedInline, admin.TabularInline):
     model = ServiceOption
+    form = texts_form(ServiceOption, ["name"])
     extra = 0
-    fields = ["name", "duration_minutes", "price", "standby_minutes", "position"]
+    fields = ["name", "duration_minutes", "price", "standby_minutes", "position", *text_field_names(["name"])]
     verbose_name_plural = _("variants (optional: each with its own duration and price; customers choose one)")
 
 
 @admin.register(Service)
 class ServiceAdmin(WeekdaysMixin, TenantScopedAdmin):
+    form = texts_form(Service, ["name", "description"])
     list_display = ["name", "category", "duration_minutes", "price", "price_is_from", "online_bookable", "is_active", "position"]
     list_editable = ["price", "online_bookable", "is_active", "position"]
     list_filter = ["category", "is_active", "online_bookable"]
@@ -111,8 +115,9 @@ class ServiceAdmin(WeekdaysMixin, TenantScopedAdmin):
 
 class BundleOptionInline(TenantScopedInline, admin.TabularInline):
     model = BundleOption
+    form = texts_form(BundleOption, ["name"])
     extra = 1
-    fields = ["name", "price", "position"]
+    fields = ["name", "price", "position", *text_field_names(["name"])]
     show_change_link = True
     verbose_name_plural = _("options (save, then open each option to add its services)")
 
@@ -121,7 +126,8 @@ class BundleOptionInline(TenantScopedInline, admin.TabularInline):
 class BundleAdmin(TenantScopedAdmin):
     list_display = ["name", "category", "is_active", "position"]
     list_editable = ["is_active", "position"]
-    fields = ["name", "category", "description", "is_active", "position"]
+    form = texts_form(Bundle, ["name", "description"])
+    fields = ["name", "category", "description", "is_active", "position", *text_field_names(["name", "description"])]
     inlines = [BundleOptionInline]
 
 
@@ -135,7 +141,8 @@ class BundlePartInline(TenantScopedInline, admin.TabularInline):
 class BundleOptionAdmin(TenantScopedAdmin):
     """Reached from a bundle; not listed on its own."""
 
-    fields = ["bundle", "name", "price", "position"]
+    form = texts_form(BundleOption, ["name"])
+    fields = ["bundle", "name", "price", "position", *text_field_names(["name"])]
     inlines = [BundlePartInline]
 
     def has_module_permission(self, request):
@@ -932,7 +939,11 @@ class PackageAdmin(TenantScopedAdmin):
     readonly_roles = frozenset({access.STAFF})
     list_display = ["name", "service", "option", "sessions", "price", "valid_months", "sold_online", "is_active", "position"]
     list_editable = ["sold_online", "is_active", "position"]
-    fields = ["name", "description", "service", "option", "sessions", "price", "valid_months", "sold_online", "is_active", "position"]
+    form = texts_form(Package, ["name", "description"])
+    fields = [
+        "name", "description", "service", "option", "sessions", "price", "valid_months", "sold_online", "is_active",
+        "position", *text_field_names(["name", "description"]),
+    ]
 
     def has_delete_permission(self, request, obj=None):
         return False  # sold packages refer to it; switch "offered" off instead

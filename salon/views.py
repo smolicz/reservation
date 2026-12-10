@@ -30,6 +30,7 @@ from salon.models import (
     Voucher, WaitlistEntry,
 )
 from salon.templatetags import salon_tags
+from tenants.texts import localized
 from signups import ratelimit
 
 DAYS_SHOWN = 14
@@ -149,6 +150,10 @@ def home(request):
     context["offer_for"] = {}
     for offer in context["offers"]:
         context["offer_for"].setdefault(offer.service_id, offer.pk)
+    context.update({
+        "shown_tagline": localized(tenant, "tagline"), "shown_description": localized(tenant, "description"),
+        "shown_info": localized(tenant, "important_info"),
+    })
     context["structured_data"] = seo.to_script(seo.salon_data(tenant, context["opening"], context["rating"]))
     address = tenant.absolute(reverse("salon:home"))
     context["canonical"] = f"{address}?lang={translation.get_language()}"

@@ -101,7 +101,7 @@ def test_a_bundle_can_be_chosen_with_other_services_but_not_past_the_limit():
     tenant, cut, colour, anna, ben = make_salon()
     bundle, without, with_polish, *_ = nails(tenant, anna)
     chosen = availability.chosen(tenant, [str(cut.pk), f"b{without.pk}"])
-    assert [s.part_name if s.bundle_option else s.name for s in chosen] == ["Haircut", "Manicure", "Pedicure – plain"]
+    assert [s.shown_part_name for s in chosen] == ["Haircut", "Manicure", "Pedicure – plain"]
     assert availability.keys_of(chosen) == [str(cut.pk), f"b{without.pk}"]
     many = [Service.objects.create(tenant=tenant, name=f"S{i}", duration_minutes=5, price=1) for i in range(5)]
     chosen = availability.chosen(tenant, [str(s.pk) for s in many] + [f"b{without.pk}"])

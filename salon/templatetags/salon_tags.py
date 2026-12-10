@@ -70,3 +70,13 @@ def get_item(mapping, key):
         return mapping.get(key)
     except AttributeError:
         return None
+
+
+@register.filter
+def tr(obj, field: str) -> str:
+    """The salon's text in the visitor's language: {{ service|tr:"name" }}."""
+    from tenants.texts import localized
+
+    if obj is None:
+        return ""
+    return localized(obj, field)

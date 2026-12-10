@@ -13,18 +13,18 @@
 {% if step == "services" %}
   <form method="get">
     {% for s in all_services %}
-      {% ifchanged s.category_id %}<h2>{{ s.category.name|default:_("More services") }}</h2>{% endifchanged %}
+      {% ifchanged s.category_id %}<h2>{% if s.category %}{{ s.category|tr:"name" }}{% else %}{% translate "More services" %}{% endif %}</h2>{% endifchanged %}
       {% with options=s.options.all %}
       {% if options %}
-        <fieldset class="variants"><legend><strong>{{ s.name }}</strong></legend>
+        <fieldset class="variants"><legend><strong>{{ s|tr:"name" }}</strong></legend>
         {% for o in options %}
           <label class="choice"><input type="checkbox" name="s" value="{{ s.pk }}.{{ o.pk }}">
-            <span>{{ o.name }} <span class="muted">· {{ o.duration_minutes|duration }}{% if tenant.show_prices %} · {% price o.price tenant %}{% endif %}</span></span></label>
+            <span>{{ o|tr:"name" }} <span class="muted">· {{ o.duration_minutes|duration }}{% if tenant.show_prices %} · {% price o.price tenant %}{% endif %}</span></span></label>
         {% endfor %}
         </fieldset>
       {% else %}
       <label class="choice"><input type="checkbox" name="s" value="{{ s.pk }}">
-        <span><strong>{{ s.name }}</strong> <span class="muted">· {{ s.duration_minutes|duration }}{% if tenant.show_prices %} · {% price s.price tenant s.price_is_from %}{% endif %}</span></span></label>
+        <span><strong>{{ s|tr:"name" }}</strong> <span class="muted">· {{ s.duration_minutes|duration }}{% if tenant.show_prices %} · {% price s.price tenant s.price_is_from %}{% endif %}</span></span></label>
       {% endif %}
       {% endwith %}
     {% empty %}
@@ -32,10 +32,10 @@
     {% endfor %}
     {% if bundles %}<h2>{% translate "Bundles" %}</h2>{% endif %}
     {% for b in bundles %}
-      <fieldset class="variants"><legend><strong>{{ b.name }}</strong></legend>
+      <fieldset class="variants"><legend><strong>{{ b|tr:"name" }}</strong></legend>
       {% for o in b.offered %}
         <label class="choice"><input type="checkbox" name="s" value="{{ o.option.choice_key }}">
-          <span>{% if o.option.name %}{{ o.option.name }} · {% endif %}<span class="muted">{{ o.names|join:" | " }} · {{ o.minutes|duration }}{% if tenant.show_prices %} · {% price o.option.price tenant %}{% endif %}</span></span></label>
+          <span>{% if o.option.name %}{{ o.option|tr:"name" }} · {% endif %}<span class="muted">{{ o.names|join:" | " }} · {{ o.minutes|duration }}{% if tenant.show_prices %} · {% price o.option.price tenant %}{% endif %}</span></span></label>
       {% endfor %}
       </fieldset>
     {% endfor %}
@@ -67,7 +67,7 @@
       <input type="hidden" name="e" value="any">
       <h3>{% if team %}{% translate "Or choose a team member for each service" %}{% else %}{% translate "Choose a team member for each service" %}{% endif %}</h3>
       {% for row in pools %}
-      <div class="field"><label for="m{{ forloop.counter }}">{{ row.service.name }}</label>
+      <div class="field"><label for="m{{ forloop.counter }}">{{ row.service.shown_name }}</label>
         <select name="m" id="m{{ forloop.counter }}">
           <option value="any">{% translate "No preference" %}</option>
           {% for t in row.members %}<option value="{{ t.member.pk }}">{{ t.member.name }} · {{ t.duration|duration }}{% if tenant.show_prices %} · {% price t.price tenant t.is_from %}{% endif %}</option>{% endfor %}
@@ -81,7 +81,7 @@
 
   {% elif step == "time" %}
     <h2>{% translate "When?" %}</h2>
-    <p class="hint">{% if turns_choice %}{% translate "Free times with:" %} {% for s, m in turns_choice %}{{ s.name }} – {% if m %}{{ m.name }}{% else %}{% translate "anyone" %}{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.{% elif employee %}{% blocktranslate with name=employee.name %}Free times with {{ name }}.{% endblocktranslate %}{% else %}{% translate "Free times with anyone in the team." %}{% endif %} <a href="?{{ services_query }}">{% translate "Change" %}</a></p>
+    <p class="hint">{% if turns_choice %}{% translate "Free times with:" %} {% for s, m in turns_choice %}{{ s.shown_name }} – {% if m %}{{ m.name }}{% else %}{% translate "anyone" %}{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.{% elif employee %}{% blocktranslate with name=employee.name %}Free times with {{ name }}.{% endblocktranslate %}{% else %}{% translate "Free times with anyone in the team." %}{% endif %} <a href="?{{ services_query }}">{% translate "Change" %}</a></p>
     <div class="week">
       {% if prev_from %}<a class="nav" href="?{{ base_query }}&amp;from={{ prev_from|date:'Y-m-d' }}" aria-label="{% translate 'Earlier' %}">‹</a>{% endif %}
       {% for d, n in days %}

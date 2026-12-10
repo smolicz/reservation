@@ -153,7 +153,6 @@ def bundle_choices(option, found: dict) -> list:
         return []
     for choice, share in zip(choices, pricing.shares(option.price, [c.price for c in choices])):
         choice.bundle_option = option
-        choice.part_name = choice.name
         choice.name = f"{choice.name} ({option})"
         choice.price = share
         choice.price_is_from = False
@@ -168,7 +167,7 @@ class BundleChoice:
 
     @property
     def names(self) -> list[str]:
-        return [p.part_name for p in self.parts]
+        return [p.shown_part_name for p in self.parts]
 
 
 def offered_bundles(tenant) -> list[Bundle]:

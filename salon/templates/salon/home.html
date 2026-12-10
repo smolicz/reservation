@@ -2,14 +2,14 @@
 {% load i18n salon_tags %}
 {% block robots %}index, follow{% endblock %}
 {% block title %}{{ tenant.name }}{% if tenant.city %} – {{ tenant.city }}{% endif %}{% endblock %}
-{% block meta %}<meta name="description" content="{{ tenant.tagline|default:tenant.description|truncatechars:160 }}">
+{% block meta %}<meta name="description" content="{{ shown_tagline|default:shown_description|truncatechars:160 }}">
   <link rel="canonical" href="{{ canonical }}">
   {% for code, url in alternates %}<link rel="alternate" hreflang="{{ code }}" href="{{ url }}">
   {% endfor %}<link rel="alternate" hreflang="x-default" href="{{ default_address }}">
   <meta property="og:type" content="business.business">
   <meta property="og:title" content="{{ tenant.name }}">
   <meta property="og:url" content="{{ canonical }}">
-  {% if tenant.tagline or tenant.description %}<meta property="og:description" content="{{ tenant.tagline|default:tenant.description|truncatechars:200 }}">{% endif %}
+  {% if shown_tagline or shown_description %}<meta property="og:description" content="{{ shown_tagline|default:shown_description|truncatechars:200 }}">{% endif %}
   {{ structured_data }}{% endblock %}
 {% block main_class %}wide{% endblock %}
 {% block content %}
@@ -17,7 +17,7 @@
   {% if tenant.cover %}<img class="cover" src="{{ tenant.cover.url }}" alt="">{% endif %}
   <h1>{{ tenant.name }}{% if tenant.is_new %} <span class="badge">{% translate "New" %}</span>{% endif %}</h1>
   {% if tenant.category %}<p class="muted">{{ tenant.category }}</p>{% endif %}
-  {% if tenant.tagline %}<p class="tagline">{{ tenant.tagline }}</p>{% endif %}
+  {% if shown_tagline %}<p class="tagline">{{ shown_tagline }}</p>{% endif %}
   <p class="meta">
     {% if rating.count %}<a href="#reviews" class="rating"><span aria-hidden="true">{{ rating.avg|stars }}</span> {{ rating.avg }} ({% blocktranslate count n=rating.count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktranslate %})</a>{% endif %}
     {% if tenant.address_line %}<span>{{ tenant.address_line }}</span>{% endif %}
@@ -44,10 +44,10 @@
   {% if tenant.vouchers_enabled %}<a href="{% url 'salon:vouchers' %}">{% translate "Gift vouchers" %}</a>{% endif %}
 </nav>
 
-{% if tenant.important_info %}
+{% if shown_info %}
 <aside class="notice important" aria-labelledby="important-heading">
   <h2 id="important-heading">{% translate "Important information" %}</h2>
-  {{ tenant.important_info|linebreaks }}
+  {{ shown_info|linebreaks }}
 </aside>
 {% endif %}
 
@@ -62,23 +62,23 @@
   {% if grouped|length > 1 %}
   <nav class="chips category-tabs" aria-label="{% translate 'Categories' %}">
     <a href="#services" data-category="" aria-current="true">{% translate "All services" %}</a>
-    {% for category, services, bundles, count in grouped %}<a href="#cat-{% if category %}{{ category.pk }}{% else %}more{% endif %}" data-category="{% if category %}{{ category.pk }}{% else %}more{% endif %}">{% if category %}{{ category.name }}{% else %}{% translate "More services" %}{% endif %}</a>{% endfor %}
+    {% for category, services, bundles, count in grouped %}<a href="#cat-{% if category %}{{ category.pk }}{% else %}more{% endif %}" data-category="{% if category %}{{ category.pk }}{% else %}more{% endif %}">{% if category %}{{ category|tr:"name" }}{% else %}{% translate "More services" %}{% endif %}</a>{% endfor %}
   </nav>
   {% endif %}
   <form method="get" action="{% url 'salon:book' %}" class="service-picker">
   {% for category, services, bundles, count in grouped %}
     <details class="category" id="cat-{% if category %}{{ category.pk }}{% else %}more{% endif %}" {% if forloop.first %}open{% endif %}>
-      <summary><h3>{% if category %}{{ category.name }}{% else %}{% translate "More services" %}{% endif %}</h3> <span class="muted">{{ count }}</span></summary>
-      {% if category.description %}<p class="hint">{{ category.description }}</p>{% endif %}
+      <summary><h3>{% if category %}{{ category|tr:"name" }}{% else %}{% translate "More services" %}{% endif %}</h3> <span class="muted">{{ count }}</span></summary>
+      {% with d=category|tr:"description" %}{% if d %}<p class="hint">{{ d }}</p>{% endif %}{% endwith %}
       <ul class="services">
       {% for s in services %}
         {% with options=s.options.all %}
         <li>
           <div class="service-main">
-            <strong>{{ s.name }}</strong>
+            <strong>{{ s|tr:"name" }}</strong>
             {% if options %}{% with r=s.duration_range %}<span class="muted">{% if r.0 == r.1 %}{{ r.0|duration }}{% else %}{{ r.0|duration }} – {{ r.1|duration }}{% endif %}</span>{% endwith %}
             {% else %}<span class="muted">{{ s.duration_minutes|duration }}</span>{% endif %}
-            {% if s.description %}<p class="hint">{{ s.description|linebreaksbr }}</p>{% endif %}
+            {% with d=s|tr:"description" %}{% if d %}<p class="hint">{{ d|linebreaksbr }}</p>{% endif %}{% endwith %}
             {% if tenant.show_prices %}{% for rule in s.price_rules.all %}<p class="hint price-rule">{{ rule }}</p>{% endfor %}{% endif %}
             {% if s.weekdays != "0123456" %}<p class="hint">{% blocktranslate with days=s.weekdays|weekdays %}Bookable online on {{ days }}{% endblocktranslate %}</p>{% endif %}
             {% with offer=offer_for|get_item:s.pk %}{% if offer %}<p class="hint"><a class="offer-link" href="#offer-{{ offer }}">{% translate "See the special offers" %}</a></p>{% endif %}{% endwith %}
@@ -95,7 +95,7 @@
           <ul class="variants">
             {% for o in options %}
             <li>
-              <span>{{ o.name }} <span class="muted">· {{ o.duration_minutes|duration }}</span></span>
+              <span>{{ o|tr:"name" }} <span class="muted">· {{ o.duration_minutes|duration }}</span></span>
               <span class="service-side">
                 {% if tenant.show_prices %}<span class="price">{% price o.price tenant %}</span>{% endif %}
                 {% if s.online_bookable and tenant.booking_enabled %}<label class="pick"><input type="checkbox" name="s" value="{{ s.pk }}.{{ o.pk }}"> <span>{% translate "Choose" %}</span></label>{% endif %}
@@ -110,13 +110,13 @@
       {% for b in bundles %}
         <li class="bundle">
           <div class="service-main">
-            <strong>{{ b.name }}</strong> <span class="badge">{% translate "Bundle" %}</span>
-            {% if b.description %}<p class="hint">{{ b.description|linebreaksbr }}</p>{% endif %}
+            <strong>{{ b|tr:"name" }}</strong> <span class="badge">{% translate "Bundle" %}</span>
+            {% with d=b|tr:"description" %}{% if d %}<p class="hint">{{ d|linebreaksbr }}</p>{% endif %}{% endwith %}
           </div>
           <ul class="variants">
             {% for o in b.offered %}
             <li>
-              <span>{% if o.option.name %}{{ o.option.name }} · {% endif %}<span class="muted">{{ o.names|join:" | " }} · {{ o.minutes|duration }}</span></span>
+              <span>{% if o.option.name %}{{ o.option|tr:"name" }} · {% endif %}<span class="muted">{{ o.names|join:" | " }} · {{ o.minutes|duration }}</span></span>
               <span class="service-side">
                 {% if tenant.show_prices %}<span class="price">{% price o.option.price tenant %}</span>{% endif %}
                 {% if tenant.booking_enabled %}<label class="pick"><input type="checkbox" name="s" value="{{ o.option.choice_key }}"> <span>{% translate "Choose" %}</span></label>{% else %}<span class="hint">{% translate "by phone" %}</span>{% endif %}
@@ -175,7 +175,7 @@
 
 <section id="about">
   <h2>{% translate "About" %}</h2>
-  {% if tenant.description %}<div class="description">{{ tenant.description|linebreaks }}</div>{% endif %}
+  {% if shown_description %}<div class="description">{{ shown_description|linebreaks }}</div>{% endif %}
   <div class="about-grid">
     <div>
       <h3>{% translate "Opening hours" %}</h3>
