@@ -165,3 +165,20 @@ def test_the_waiting_list_keeps_the_bundle():
     entry = waitlist.join(tenant, services, day, name="Eva", email="eva@example.ch")
     assert entry.services == f"b{without.pk}"
     assert len(availability.chosen(tenant, entry.services.split(","))) == 2
+
+
+def test_demo_salon_has_a_bundle_and_texts_in_other_languages(client):
+    from django.core.management import call_command
+
+    from tenants.resolve import default_tenant
+    call_command("demo_salon")
+    tenant = default_tenant()
+    bundle = Bundle.objects.get(tenant=tenant)
+    assert [o.name for o in bundle.options.order_by("position")] == ["mit Lack", "mit Gel"]
+    assert all(o.parts.count() == 2 for o in bundle.options.all())
+    page = client.get("/", HTTP_ACCEPT_LANGUAGE="fr").content.decode()
+    assert "Mains et pieds complet" in page
+    assert "Merci d&#x27;arriver 5 minutes" in page or "Merci d'arriver 5 minutes" in page
+    option = bundle.options.get(name="mit Lack")
+    response = client.get(f"/book/?s=b{option.pk}&e=any")
+    assert response.status_code == 200

@@ -6,7 +6,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from salon.models import (
-    Employee, OpeningHours, Package, Product, Resource, Service, ServiceCategory, ServiceOption,
+    Bundle, BundleOption, BundlePart, Employee, OpeningHours, Package, Product, Resource, Service, ServiceCategory,
+    ServiceOption,
 )
 from tenants.models import Tenant
 from tenants.resolve import default_tenant
@@ -68,12 +69,31 @@ class Command(BaseCommand):
             tenant=tenant, name="6 × Laser Beine komplett", service=laser_legs, sessions=6, price=Decimal("2250"),
             valid_months=18, description="Sechs Sitzungen zum Preis von fünf.",
         )
+        # Two services as one offer: one price, booked together.
+        hands = ServiceCategory.objects.get(tenant=tenant, name="Hände & Füsse")
+        bundle = Bundle.objects.create(
+            tenant=tenant, category=hands, name="Hände & Füsse komplett",
+            description="Maniküre und Pediküre in einem Termin.",
+            texts={"fr": {"name": "Mains et pieds complet"}, "en": {"name": "Hands and feet complete"}},
+        )
+        pedicure = Service.objects.get(tenant=tenant, name="Pediküre")
+        for position, (option_name, first, price) in enumerate(
+            [("mit Lack", "Maniküre mit Lack", "130"), ("mit Gel", "Gel-Nägel Neumodellage", "180")], start=1,
+        ):
+            option = BundleOption.objects.create(bundle=bundle, name=option_name, price=Decimal(price), position=position)
+            BundlePart.objects.create(option=option, service=Service.objects.get(tenant=tenant, name=first), position=1)
+            BundlePart.objects.create(option=option, service=pedicure, position=2)
         Product.objects.create(tenant=tenant, name="Feuchtigkeitscreme 50 ml", price=Decimal("48"), stock=12)
         Product.objects.create(tenant=tenant, name="Nagelöl", price=Decimal("18.50"), stock=20)
         Product.objects.create(tenant=tenant, name="Lippenpflege", price=Decimal("12"))
         if not tenant.important_info:
             tenant.important_info = "Bitte erscheinen Sie 5 Minuten vor Ihrem Termin. Parkplatz vor dem Haus."
-            tenant.save(update_fields=["important_info"])
+            tenant.texts = {
+                "fr": {"important_info": "Merci d'arriver 5 minutes avant votre rendez-vous. Parking devant la maison."},
+                "it": {"important_info": "La preghiamo di arrivare 5 minuti prima dell'appuntamento. Parcheggio davanti alla casa."},
+                "en": {"important_info": "Please arrive 5 minutes before your appointment. Parking in front of the house."},
+            }
+            tenant.save(update_fields=["important_info", "texts"])
         tenant.loyalty_enabled = True
         tenant.save(update_fields=["loyalty_enabled"])
         self.stdout.write(self.style.SUCCESS(f"Filled {tenant.name}."))

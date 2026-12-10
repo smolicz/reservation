@@ -192,6 +192,55 @@ since = stamp()
 r = post(c, f"{B}/waitlist/?s={full_svc}&e=any&d={full_day}", {"s": full_svc, "e": "any", "d": full_day, "name": "Warte Kundin", "email": "warte@example.ch", "phone": ""})
 check("Joining the waiting list", "waitlist/sent" in r.url, r.url.replace(B, ""))
 
+# ---------------------------------------------------------------- bundles, a team member per service, texts
+def pk_of(query):
+    return shell(f"from salon.models import *; print({query}.pk)").strip().splitlines()[-1]
+
+
+def book_through(s, params, name, mail):
+    """The first free time on a weekday in the next two weeks, booked and confirmed by the email link: the booking page."""
+    for k in range(2, 16):
+        d = date.today() + timedelta(days=k)
+        if d.weekday() > 4:
+            continue
+        found = re.findall(r'href="\?([^"]*t=[^"]+)"', s.get(f"{B}/book/", params={**params, "d": d.isoformat()}).text)
+        if found:
+            break
+    else:
+        return None
+    q = unescape(found[0])
+    since = stamp()
+    post(s, f"{B}/book/?{q}", {**parse_qs(q), "name": name, "email": mail, "phone": "+41791234569", "accept": "on"})
+    confirm = mail_links(since, mail, rf"{B}/b/[\w-]+/confirm/")
+    if not confirm:
+        return None
+    post(s, confirm[0], {})
+    return text(s.get(re.sub(r"confirm/$", "", confirm[0])).text)
+
+
+reset_limits()
+check("Bundle on the salon page", "Hände & Füsse komplett" in t and "Paket" in t and "mit Gel" in t, "bundle with its badge and two options")
+lack = pk_of(f"BundleOption.objects.get(bundle__tenant__slug='{SLUG}', name='mit Lack')")
+bundle_page = book_through(c, {"s": f"b{lack}", "e": "any"}, "Paket Kundin", "paket@example.ch")
+check("Bundle booked online at its own price", bundle_page is not None and "Maniküre mit Lack" in bundle_page and "Pediküre" in bundle_page and "130" in bundle_page,
+      "Maniküre mit Lack + Pediküre for CHF 130.–" if bundle_page else "no booking")
+hydra = pk_of(f"Service.objects.get(tenant__slug='{SLUG}', name='Hydrafacial')")
+massage = pk_of(f"Service.objects.get(tenant__slug='{SLUG}', name='Rückenmassage')")
+lea_pk = pk_of(f"Employee.objects.get(tenant__slug='{SLUG}', name='Lea')")
+noah_pk = pk_of(f"Employee.objects.get(tenant__slug='{SLUG}', name='Noah')")
+pick = c.get(f"{B}/book/", params={"s": [hydra, massage]}).text
+per_service = pick.count('<select name="m"')
+check("A team member chosen for each service", per_service == 2, f"{per_service} choices, one per service")
+times = text(c.get(f"{B}/book/", params={"s": [hydra, massage], "m": [lea_pk, noah_pk], "e": "any"}).text)
+check("Free times with the chosen members", "Freie Termine mit:" in times and "Lea" in times and "Noah" in times, "Hydrafacial – Lea; Rückenmassage – Noah")
+team_page = book_through(c, {"s": [hydra, massage], "m": [lea_pk, noah_pk], "e": "any"}, "Team Kundin", "team@example.ch")
+check("Booked with a member per service, one after the other", team_page is not None and "Lea" in team_page and "Noah" in team_page,
+      "booking page names Lea and Noah" if team_page else "no booking")
+check("Salon texts in another language", "Mains et pieds complet" in fr and "Merci d" in unescape(fr), "French bundle name and important information")
+login_page = text(c.get(f"{B}/me/login/").text)
+check("Sign-in with Google, Facebook or Apple only when set up", "Weiter mit" not in login_page and c.get(f"{B}/me/login/with/google/").status_code == 404,
+      "no buttons and 404 without keys")
+
 # ---------------------------------------------------------------- gift vouchers
 vb = c.get(f"{B}/vouchers/").text
 designs = re.findall(r'name="design" value="(\w+)"', vb)

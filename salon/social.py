@@ -36,21 +36,21 @@ PROVIDERS = {
     "google": {
         "name": "Google",
         "authorize": "https://accounts.google.com/o/oauth2/v2/auth",
-        "token": "https://oauth2.googleapis.com/token",
+        "token": "https://oauth2.googleapis.com/token",  # nosec B105 - an address, not a password
         "userinfo": "https://openidconnect.googleapis.com/v1/userinfo",
         "scope": "openid email profile",
     },
     "facebook": {
         "name": "Facebook",
         "authorize": "https://www.facebook.com/v19.0/dialog/oauth",
-        "token": "https://graph.facebook.com/v19.0/oauth/access_token",
+        "token": "https://graph.facebook.com/v19.0/oauth/access_token",  # nosec B105 - an address, not a password
         "userinfo": "https://graph.facebook.com/v19.0/me?fields=id,name,email",
         "scope": "email public_profile",
     },
     "apple": {
         "name": "Apple",
         "authorize": "https://appleid.apple.com/auth/authorize",
-        "token": "https://appleid.apple.com/auth/token",
+        "token": "https://appleid.apple.com/auth/token",  # nosec B105 - an address, not a password
         "issuer": "https://appleid.apple.com",
         "scope": "name email",
     },
@@ -103,18 +103,27 @@ def authorize_url(provider: str, state: str, redirect_uri: str) -> str:
     return f"{info['authorize']}?{urllib.parse.urlencode(params)}"
 
 
+def _https(url: str) -> str:
+    """Only the providers' own https addresses above are ever opened."""
+    if not url.startswith("https://"):
+        raise SocialError("not an https address")
+    return url
+
+
 def _post_form(url: str, data: dict) -> dict:
     request = urllib.request.Request(
-        url, data=urllib.parse.urlencode(data).encode(), method="POST",
+        _https(url), data=urllib.parse.urlencode(data).encode(), method="POST",
         headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 (fixed https addresses)
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310  # nosec B310 - fixed https URL
         return json.loads(response.read(100_000))
 
 
 def _get_json(url: str, token: str) -> dict:
-    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 (fixed https addresses)
+    request = urllib.request.Request(
+        _https(url), headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310  # nosec B310 - fixed https URL
         return json.loads(response.read(100_000))
 
 

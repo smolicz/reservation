@@ -134,3 +134,10 @@ def test_only_pages_of_this_salon_are_gone_back_to_and_tokens_stay_with_their_sa
     token = social.done_token(other, "google", params["state"][0], {"email": "x@example.ch", "name": ""}, "")
     assert social.read_done_token(token, tenant, params["state"][0]) is None
     assert social.read_done_token(token, other, "another-state") is None
+
+
+def test_only_https_addresses_are_opened():
+    with pytest.raises(social.SocialError):
+        social._post_form("file:///etc/passwd", {})
+    with pytest.raises(social.SocialError):
+        social._get_json("http://example.com/", "t")
