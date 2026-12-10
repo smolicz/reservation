@@ -587,6 +587,19 @@ salon's owner, as a manager and as a staff member:
 | Another salon's booking and gift voucher links at a salon's address | 24 | 404 |
 | Add forms posted with another salon's records as choices | 7 | refused, nothing saved |
 
+**Built again after the scans.** On 10 December, after the last scan run, the
+many-salons deployment was built again from the repository as committed
+(6fd7210: the app's code is that of every run above; the deployment's only
+change since is the keep-alive fix, 8a5fcc0), with the shipped entry point,
+gunicorn settings (`--keep-alive 75`) and Caddyfile (`keepalive 60s` to the
+app; only `issuer internal` added), and started on an empty database.
+`scripts/live/setup.sh` filled it, and the three live checks were run again:
+the feature walkthrough (67 checks), the booking settings (13) and the
+isolation check above (the same counts), all passed. Form posts sent through
+Caddy after idle pauses of 2, 2.01, 59.99, 60.01, 74.99 and 75.01 seconds,
+four rounds, got 24 answers from the app (403, no CSRF token sent) and no 502;
+Caddy logged no error.
+
 ### wapiti on the many-salons deployment
 
 The same deployment (image, PostgreSQL, Caddy with its TLS and headers),
