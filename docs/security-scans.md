@@ -1,6 +1,7 @@
 # Security scans
 
-Results of automated security tools run against this code on 9 December 2026.
+Results of automated security tools run against this code on 9 and 10 December
+2026.
 They are tool output, not a human review: they find known patterns and
 known-vulnerable packages, and probe a running copy from outside. They do not
 prove the absence of logic flaws. An independent review by a person before
@@ -16,13 +17,13 @@ Each tool, and how to run it again, is below. Severity names are the tool's own.
 | Django `check --deploy` | Django 5.2 | settings, in single and multi mode | none |
 | wapiti, public pages | 3.3.6 | every public page and form, every attack module, no time limit | none (only notes about the scan's plain HTTP, see below) |
 | wapiti, public forms that save | 3.3.6 | booking, gift voucher order and review, with values that are accepted, so every payload reaches the code that saves | none |
-| wapiti, back office | 3.3.6 | every back-office page and form signed in as a superuser, every attack module, no time limit | none (only false positives and notes about the scan's plain HTTP, see below) |
+| wapiti, back office | 3.3.6 | every back-office page and form signed in as a superuser, every attack module, no time limit; 43 forms the scanner passed over were attacked on the many-salons deployment (see below) | none (only false positives and notes about the scan's plain HTTP, see below) |
 | wapiti through Caddy with TLS | 3.3.6, Caddy 2.11.9 with this repository's `Caddyfile` | the public pages and the back office over `https://`, and plain `http://` | none (low findings only, see below) |
 | Stored cross-site scripting sweep | `scripts/xss_sweep.py` | every free-text field of every record, read back on 573 public, customer and back-office pages | none |
 | pip-audit, Docker image | 2.10.1 | the Python packages installed in the image built from this repository's `Dockerfile` | none |
 | The Docker deployments, run live | `compose.yaml` and `compose.multi.yaml`, Caddy 2.11.9, PostgreSQL 17.12 | both started as shipped; every feature and booking setting used through its pages (80 checks); salon isolation checked signed in as three owners, a manager and a staff member | none (every check passed after the fixes below) |
-| wapiti on the many-salons deployment | 3.3.6 | a salon's public pages with the waiting list, the platform's pages, and a salon's back office signed in as its owner and as a staff member, over `https://`, every attack module, no time limit | none so far (one false positive and info only, see below); two runs still running |
-| Test suite | pytest | 348 tests, including tenant isolation and the rules in the README's security section | all pass |
+| wapiti on the many-salons deployment | 3.3.6 | a salon's public pages with the waiting list, the platform's pages, the pages behind a salon's links signed in as a customer, both salons' back offices signed in as their owners and as a staff member, and the platform's back office signed in as its operator, over `https://`, every attack module, no time limit | none so far (false positives and info only, see below); the last runs are still running |
+| Test suite | pytest | 350 tests, including tenant isolation and the rules in the README's security section | all pass |
 
 ## bandit
 
@@ -227,7 +228,12 @@ as the same address) and set of field names, each form with all its fields.
 That left 367 pages and forms.
 
 **Attacks.** Every attack module ran on those 367 (`--skip-crawl -m <modules>`),
-spread over several runs so they could run side by side:
+spread over several runs so they could run side by side. 33 of the 367 were
+passed over by every module without a request: forms that the crawl had posted
+and that answered with a redirect to their own address, which wapiti does not
+attack (see "The scanner passed over forms that redirect to themselves"
+under "What went wrong"). They were attacked later, on the many-salons
+deployment.
 
 | Run | Modules | Skipped requests | Findings |
 |---|---|---|---|
@@ -374,8 +380,12 @@ reports was run again on its own, on an idle server with the final code
 (the sql module only, one request at a time). The four pages were the employee add form (the `_to_field` parameter),
 the employee change form (the name), the package add form (the price) and the
 service list (two `is_active` columns, one run). None was reported again and
-nothing was skipped. The server answered 2,487 requests without a server
-error. 46 were refused with 400, because `_to_field` named a field that does
+nothing was skipped. The service list's form, though, was passed over without
+a request, like the forms described under "The scanner passed over forms that
+redirect to themselves"; it was attacked later on the many-salons deployment,
+with the same columns, signed in as a salon's owner, and the sql module
+reported nothing there either. The server answered 2,487 requests without a
+server error. 46 were refused with 400, because `_to_field` named a field that does
 not exist (Django's `DisallowedModelAdminToField`, logged as a security
 warning). The rest got 200, 301, 302 or 403.
 
@@ -466,6 +476,28 @@ made only of lookaheads matches somewhere if and only if it matches at the
 start; checked on 8,000 samples, 151 of them matches) in a fraction of a
 millisecond. The exec module was then run again from the beginning (B3), and
 the final-code run of the salon settings (g5) was restarted with it.
+
+**The scanner passed over forms that redirect to themselves.** Found after
+these runs, in wapiti's source. Before attacking a stored page or form, every
+module checks the answer the crawler got for it, and leaves the target out if
+that answer was a redirect to the same address (wapiti 3.3.6,
+`Attack.must_attack`, which takes it for a redirect to a folder). The crawler
+posts every form it finds, with the names of all its submit buttons, so in the
+back office a change form is saved as with "Save and continue editing" and
+comes back to its own address, and a list's action form does the same. The
+target is then still recorded as attacked in the session, and the report does
+not mention it. This is the same cause as the public review form under
+"Public forms that save", which was found and handled there but not looked for
+in the back office. In the back-office runs it hit 33 of the 367 targets: the
+action forms of 18 lists and 15 change forms. In the later runs it hit 10 more
+(the account list in d1, the till's sale list in g2, the product list and two
+product change forms in g3, the gift voucher list and a voucher's change form
+in g4, the team membership list and change form in g6, and the service list in
+the rerun of run C's SQL injection reports), and in the public run four (a
+booking's cancel form, a sign-up's two forms and the waiting list entry's
+leave form). Each of them was attacked with every module later, on the
+many-salons deployment, where the same code runs (see "Forms the scanner had
+passed over" there).
 
 **The XXE module's out-of-band check could not run.** After its attacks the
 module asks its own server (`wapiti3.ovh`) whether a payload called it back;
@@ -572,18 +604,27 @@ inconsistent_redirection,ldap,methods,permanentxss,redirect,shellshock,sql,stack
 timesql,upload,xss,xxe,https_redirect,unsecure_password
 ```
 
-The back office was crawled signed in (depth 5, without the log-out, the
+The back offices were crawled signed in (depth 5, without the log-out, the
 own password change, list filters carried along and addresses with three or
 more parameters), then cut to one target per page and form as described
-under "Back office, signed in", and attacked with `--skip-crawl`.
+under "Back office, signed in", and attacked with `--skip-crawl`. The pages
+behind the links a salon sends (a booking, a gift voucher, a sold package, a
+waiting list entry, an event sign-up) were crawled from those links, signed
+in as a customer, and attacked the same way.
 
 | Run | Signed in as | Pages and forms | Findings |
 |---|---|---|---|
 | A salon's public pages, among them the waiting list for a fully booked day, the booking, gift voucher, package and review pages and the sign-in by email | nobody | 64 pages and forms | none; OPTIONS answered with 405 (info) |
 | The platform's pages (the salon directory with its search) | nobody | 6 | none; OPTIONS 405 (info) |
-| The second salon's back office | its owner (not a superuser) | crawled 1,678, attacked 332 (254 pages, 78 forms) | so far one false positive: "Information Disclosure - Full Path" (level 1, two, see below); OPTIONS answered (info). The sql, timesql and permanentxss modules are still running |
-| The first salon's back office | a staff member | crawled 1,330, attacked 198 (171 pages, 27 forms) | none; OPTIONS answered (info) |
 | The waiting list form with accepted values (see below) | nobody | 1 form | none; nothing skipped |
+| The pages behind a salon's links: a booking with its move, review and calendar pages, a gift voucher, a sold package, a waiting list entry, an event's sign-up page with its confirmation and change pages; and the customer area | a customer | 81 (50 pages, 31 forms) | "SQL injection" (level 4, seven) and "LDAP injection" (level 4, two): false positives, see below; OPTIONS answered (info) |
+| The event pages again, after the event had been made again (see "The crawler deleted records and changed accounts") | a customer | 11 (5 pages, 6 forms) | "Internal Server Error" (level 3, one): Caddy's 502, see below |
+| The second salon's back office | its owner (not a superuser) | crawled 1,678, attacked 332 (254 pages, 78 forms) | "Information Disclosure - Full Path" (level 1, two): false positive, see below; "Internal Server Error" (level 3, 13): Caddy's 502, see below; OPTIONS answered (info) |
+| The forms of that back office the scanner had passed over (see below) | its owner | 20 forms | the same "Full Path" false positive |
+| The first salon's back office | a staff member | crawled 1,330, attacked 198 (171 pages, 27 forms) | none; OPTIONS answered (info) |
+| The forms of that back office the scanner had passed over | the staff member | 7 forms | none |
+| The first salon's opening hours, closures, absences, reviews, events and sign-ups (records the second salon does not have) | its owner | 16 forms | still running |
+| The platform's back office: accounts, groups, team memberships and salons | the platform's operator (a superuser) | crawled 3,737, attacked 103 (83 pages, 20 forms), and the change forms of an account, a team membership, a salon and a group made for the scan | still running |
 
 **The waiting list form, with values that are saved.** In the public run the
 scanner filled the form with its own values (`default` as the phone number),
@@ -610,6 +651,50 @@ CSRF token: the payload with a NUL character got 400 and the others 403, and
 the scanner took that difference for a sign of injection. There is no LDAP in
 this app; since the move every one of them gets the same 403.
 
+**Forms the scanner had passed over.** wapiti leaves out every stored form
+whose crawl answer was a redirect to its own address (see "The scanner passed
+over forms that redirect to themselves" under "What went wrong"). On this
+deployment that hit 20 forms of the second salon's back office, 7 of the
+staff member's and 8 of the link pages. Each of these sessions was copied,
+the stored crawl answer of those forms replaced with the page as it is now
+(fetched with GET), every other target marked as done, and every module run
+again on the copy, so only those forms were attacked. The same was done for
+the forms of the single-salon back office that had been passed over there and
+whose kind the runs above did not cover:
+
+- the first salon's opening hours, closures, absences, reviews, events and
+  sign-ups (list actions, change and add forms), signed in as its owner,
+  because the second salon has no such records; each change form on a record
+  made again after the crawl (see "The crawler deleted records and changed
+  accounts");
+- the platform's lists of accounts, groups, team memberships and salons, and
+  the change forms of an account, a team membership, a salon and a group,
+  signed in as the platform's operator; the change forms on records made for
+  the scan and used by nothing else.
+
+Every form passed over in the single-salon scans (43 in the back office, 4 on
+the public pages) is now covered, by kind: the change and list action forms
+of bookings, customers, team members, packages, products, resources, sales,
+services, service categories, gift vouchers and team memberships by the
+second salon's owner; opening hours, closures, absences, reviews, events and
+sign-ups by the first salon's owner; accounts, groups and team memberships by
+the operator; a booking's cancel form, an event sign-up's two forms and a
+waiting list entry's leave form in the link pages. The lists of promotion
+codes, sold packages, gallery pictures and the waiting list, and a gift
+voucher's change form, did not redirect to themselves here and were attacked
+in the owner's run.
+
+Some forms are large, and the timesql module sends its 217 payloads one
+after the other into each field, waiting up to 61 seconds for an answer that
+comes late. To finish in hours, the targets still open after the first runs
+were split into copies of one form each, with at most ten fields attacked
+per copy (the others left out with `--skip`), run side by side. The service
+add form also opens as a pop-up (`?_to_field=id&_popup=1`), the same form
+with two more fields; that copy was attacked on those two fields. A
+booking's move form sends its time field once for each free time on the page
+(35 times); the stored copies kept three of them (the first, the middle one,
+and the last one, which the app reads).
+
 The owner's and the staff member's sessions were still signed in at the end of
 their runs. The XXE module's out-of-band check (one request per run) could not
 reach its outside server and was skipped, as in the scans above. The staff
@@ -625,14 +710,112 @@ form and `„C:\Windows\System32\drivers\etc\services“ ist kein gültiger
 Wert.` (the value, escaped, is not a valid choice). Nothing was saved.
 Reproduced by hand.
 
+**SQL injection in the booking move form (level 4, seven, link pages run):
+a false positive.** The scanner reported the time (`t`) and the day (`d`) of
+`/b/<link>/move/`, where a customer moves their booking. The app reads both
+with Python's `datetime.fromisoformat` and `date.fromisoformat`
+(`_parse_start` and `_parse_day` in `salon/views.py`): a value that is not a
+date gets 400 (the time) or the page for today (the day), and only the parsed
+date reaches the database, through Django's ORM; the app has no raw SQL.
+While the scanner compared its "true" and "false" variants, six runs were
+moving the same two bookings at once, and the scan-only entry point put each
+booking back after every post, so the same request got different answers
+from one moment to the next. On a booking no run touched, with a time at
+which the salon is closed (so nothing moved), the original request, a "true"
+and a "false" variant were each sent three times: with the payload in the
+first copy of `t`, all nine answers were identical, word for word; with it in
+the last copy (the one the app reads), all six got 400. For `d`, the "true"
+and "false" answers differ only in the language form's hidden `next` field,
+which repeats the page's address, escaped. The sql module, run alone on that
+booking's two move forms (with and without `d`) one request at a time, sent
+229 requests (137 answered 200, 46 with 400 for a payload in the time, 46
+with 403 for a payload in the CSRF token), skipped none and reported nothing.
+
+**LDAP injection (level 4, two, link pages run): a false positive.** The
+app has no LDAP. The scanner reported the day (`d`) of a booking's move form
+and the `action` of an event sign-up's change form. Its ldap module first
+sends a harmless value (`nosuchvalue`) twice and goes on only if both answers
+are the same; then a payload counts as a hit when its answer differs from the
+harmless one. In the context "string equals" both payloads are "true" ones
+(`*` and `*)` with a NUL character), so two answers that differ from the
+harmless one are enough. A form page is never the same twice (Django masks
+its CSRF token differently on every page), so the module only got that far
+when the answer had no page: a redirect after the booking was moved, or after
+the sign-up form was sent. The next answers then differed because the record
+had changed in between: other runs were moving the same two bookings (as with
+the SQL injection report above), and the event and its sign-ups were deleted
+at 03:31 UTC, while this run was sending the payloads to the sign-up's form
+(see "The crawler deleted records and changed accounts"). A payload with a NUL
+character always gets 400 (see the bug with NUL characters below). Run alone,
+one request at a time, on a sign-up made for the check (120 requests: 28
+answered 200 or 302, 52 with 400 for a NUL character, 40 with 403 for a
+payload in the CSRF token), the ldap module skipped nothing and reported
+nothing; the same check on the move form of a booking no other run touched is
+still running.
+
+**"Internal Server Error" (level 3): Caddy's 502, see below.**
+
 **"HTTP Methods" (info).** OPTIONS is answered: 405 on the salon's pages,
 200 with `Allow: GET, HEAD, OPTIONS` on the back office's translation script
 (`/admin/jsi18n/`). Nothing to fix.
 
-No answer with a status of 500 or above in the app's log during these runs.
-Django logged tracebacks for refused requests only: a changed
+The app's log has no answer with a status of 500 or above during these
+runs. Django logged tracebacks for refused requests only: a changed
 `_to_field` parameter in the back office (400) and pages a staff member may
 not open (403).
+
+**Caddy answered 14 posts with 502.** Between 01:56 and 05:37 UTC, Caddy
+answered 14 form posts with "502 Bad Gateway" (the service add form, the
+till, the salon's settings and a sign-up's page), and wapiti reported them as
+"Internal Server Error" (level 3). The app never saw them: Caddy kept idle
+connections to the app open for two minutes, gunicorn closed them after two
+seconds, and when Caddy sent a post on a connection gunicorn had closed a
+moment before, the connection was reset; Caddy does not send a post a second
+time, so it answered 502. Reproduced outside the scan with the shipped
+settings: 2 of 25 posts sent 2.01 seconds apart failed. Fixed in 8a5fcc0:
+Caddy closes idle connections to the app after 60 seconds and gunicorn after
+75, so Caddy always closes first. With these values, 24 posts sent 2, 2.01,
+59.99, 60.01, 74.99 and 75.01 seconds apart all succeeded, and
+`tests/test_deploy_config.py` checks that the two values stay in that order.
+The scan's app ran with its own command line and kept gunicorn's two seconds,
+so from 05:42 UTC on its Caddy closed idle connections after one second; no
+502 after that.
+
+**The crawler deleted records and changed accounts.** The crawls on this
+deployment first ran without the delete pages excluded, as the single-salon
+crawls had them. The crawler posts every form it finds, Django's delete
+confirmations included. As the second salon's owner, five delete
+confirmations were stored and then attacked, and the first post of each
+deleted its record (a service category, a resource, a customer, a service and
+a product of that salon). The first salon's owner's crawl deleted that
+salon's opening hours, its closure, its absence, 27 reviews and its event
+with the sign-ups (03:31:50 to 03:32:08 UTC). Signed in as the platform's
+superuser, the crawler posted four accounts' change forms with every box
+ticked, which made those four accounts superusers from 03:33:15 to about
+03:36 UTC, and it deactivated a fifth account and created a group. Each of
+these is something the signed-in role may do (a salon's owner may delete the
+salon's records, the platform's superuser may change any account), not a way
+past a check. The crawls were stopped, the accounts were put back as they
+were and the group deleted, and the deleted records were made again: the
+event with the same link and its sign-ups, the opening hours, a closure and an
+absence (not the 27 reviews; 83 others remained). Every run that used those
+records or accounts in that time was run again. From then on the delete pages
+were excluded, and the change forms of accounts, team memberships, salons and
+groups were attacked only on records made for that and used by nothing else.
+The three change forms whose records had been deleted were attacked again on
+other records of the same salon.
+
+One more such case came to light later. The crawler ticks every box of a
+form, and an event's change form lists the event's sign-ups, each with a
+"delete" box. The stored form therefore deleted the event's sign-ups whenever
+a post of it was saved: at 06:02 UTC, in the first salon's owner's run, two
+sign-ups whose pages the customer's runs were attacking. Those pages answered
+404 until the sign-ups were put back as they were, at 06:51 UTC. The boxes
+were taken out of the stored form (with the row of a sign-up the scanner had
+made and that no longer existed), and what had run on those pages and on that
+form in that time was run again: the timesql module on the event pages, the
+xss module on the form. No other stored form of either deployment has a
+ticked "delete" box (checked in every scan session).
 
 ## Bugs found and fixed by these scans
 
@@ -649,6 +832,7 @@ not open (403).
 | A staff member opening a sold package got a server error (the read-only form has no package field) | isolation check | 66cbfb1 |
 | A team member could sign in at another salon's address; they had no access there, but a session was opened | isolation check | 66cbfb1 |
 | With PostgreSQL, a NUL character in a booking, voucher or package link, the salon directory's search or a form field ended in a server error (PostgreSQL refuses such text). Such requests are now answered with 400, after the CSRF check | scan of the platform pages | 66cbfb1, 3640d0d |
+| Form posts sometimes failed with 502: Caddy kept idle connections to the app for two minutes, gunicorn closed them after two seconds, and a post sent on a connection gunicorn had just closed failed (Caddy does not send a post again) | scan of the many-salons deployment | 8a5fcc0 |
 
 ## What these scans do not cover
 
