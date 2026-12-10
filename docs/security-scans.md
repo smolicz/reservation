@@ -600,6 +600,16 @@ Caddy after idle pauses of 2, 2.01, 59.99, 60.01, 74.99 and 75.01 seconds,
 four rounds, got 24 answers from the app (403, no CSRF token sent) and no 502;
 Caddy logged no error.
 
+It was built once more from the final code (33b3ff1: the jobs container's
+wait for the migrations, the review rules page, the count of chosen
+services, and the live scripts' one-salon mode), again on an empty
+database, and filled and checked with that commit's own scripts: the
+walkthrough (67), the booking settings (13) and the isolation check (the
+same counts: 1,595 back-office pages, 92 searches, 1,122 records by id, 6
+cookies, 6 sign-ins, 18 booking links, 6 voucher links, 7 forms) all passed.
+The app answered no request with a server error, Caddy logged no error, and
+the jobs container's first round ran without error.
+
 **One salon, built again on the final code.** On 10 December the one-salon
 deployment (`compose.yaml`, project `single`, `SITE_DOMAIN=termine.localhost`,
 the Caddyfile as shipped) was built from the repository as committed
