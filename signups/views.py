@@ -23,12 +23,31 @@ def _session_state(session, now) -> str:
     return "open"
 
 
+def _capacity(session) -> dict:
+    """Places taken by confirmed sign-ups and how full the bar is (0–100).
+
+    Both are None when the session has no maximum. Organisers can add people
+    beyond the maximum, so the bar is capped at 100.
+    """
+    if session.max_people is None:
+        return {"places_taken": None, "capacity_percent": None}
+    taken = sum(session.headcount())
+    return {
+        "places_taken": taken,
+        "capacity_percent": min(100, taken * 100 // session.max_people),
+    }
+
+
 @require_safe
 def home(request):
     sessions = Session.objects.filter(
         ends_at__gte=timezone.now(), cancelled_at__isnull=True
     ).order_by("starts_at")
-    return render(request, "signups/home.html", {"sessions": sessions})
+    return render(
+        request,
+        "signups/home.html",
+        {"sessions": [(session, session.places_left()) for session in sessions]},
+    )
 
 
 @require_http_methods(["GET", "HEAD", "POST"])
@@ -67,6 +86,7 @@ def session_detail(request, public_id):
         "session": session,
         "state": _session_state(session, timezone.now()),
         "places_left": session.places_left(),
+        **_capacity(session),
         "form": form,
         "send_error": send_error,
     }

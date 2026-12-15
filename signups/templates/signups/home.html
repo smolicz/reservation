@@ -1,20 +1,34 @@
 {% extends "signups/base.html" %}
 {% load i18n %}
 {% block content %}
+{% if theme.logo_url or theme.welcome_text %}
+<section class="card welcome">
+  {% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="">{% endif %}
+  {% if theme.welcome_text %}<p>{{ theme.welcome_text|linebreaksbr }}</p>{% endif %}
+</section>
+{% endif %}
 <h1>{% translate "Upcoming sessions" %}</h1>
 {% if sessions %}
 <ul class="session-list">
-  {% for session in sessions %}
+  {% for session, places_left in sessions %}
   <li>
-    <a href="{% url 'session_detail' session.public_id %}">
-      <strong>{{ session.title }}</strong>
-      <span>{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}</span>
-      <span>{{ session.place }}</span>
+    <a class="card session-card" href="{% url 'session_detail' session.public_id %}">
+      {% include "signups/_date_tile.html" with when=session.starts_at %}
+      <span class="session-text">
+        <strong>{{ session.title }}</strong>
+        <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>
+        <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
+        {% if places_left == 0 %}
+        <span class="chip chip-bad">{% include "signups/icons/circle-x.svg" %}{% translate "Full" %}</span>
+        {% elif places_left is not None %}
+        <span class="chip chip-ok">{% include "signups/icons/users.svg" %}{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</span>
+        {% endif %}
+      </span>
     </a>
   </li>
   {% endfor %}
 </ul>
 {% else %}
-<p class="notice">{% translate "There are no upcoming sessions at the moment." %}</p>
+<p class="notice">{% include "signups/icons/calendar.svg" %}<span>{% translate "There are no upcoming sessions at the moment." %}</span></p>
 {% endif %}
 {% endblock %}

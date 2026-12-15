@@ -1,20 +1,29 @@
 {% extends "signups/base.html" %}
-{% load i18n %}
+{% load i18n static %}
+{% block scripts %}{% if editable and signup.status != "cancelled" %}<script src="{% static 'signups/steppers.js' %}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 <h1>{% translate "Your sign-up" %}</h1>
-<p><strong>{{ session.title }}</strong></p>
-{% include "signups/_session_facts.html" %}
+<div class="card">
+  <p class="title">{{ session.title }}</p>
+  {% include "signups/_session_facts.html" %}
+  <div class="status">
+    {% if signup.status == "confirmed" %}
+    <span class="chip status-confirmed">{% include "signups/icons/check.svg" %}{% translate "Signed up" %}</span>
+    <p>{% blocktranslate with name=signup.name adults=signup.adults children=signup.children %}{{ name }}: signed up with {{ adults }} adults and {{ children }} children.{% endblocktranslate %}</p>
+    {% elif signup.status == "pending" %}
+    <span class="chip status-pending">{% include "signups/icons/clock.svg" %}{% translate "Waiting for confirmation" %}</span>
+    <p>{% translate "Not confirmed yet. Please open the confirmation link in the email we sent you." %}</p>
+    {% else %}
+    <span class="chip status-cancelled">{% include "signups/icons/circle-x.svg" %}{% translate "Deregistered" %}</span>
+    <p>{% translate "You are deregistered from this session." %}</p>
+    {% endif %}
+  </div>
+</div>
 
 {% if session.is_cancelled %}
-  <p class="notice notice-bad">{% translate "This session has been cancelled." %}</p>
+  <p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>
 {% endif %}
-{% if error %}<p class="notice notice-bad" role="alert" data-error>{{ error }}</p>{% endif %}
-
-<p class="status status-{{ signup.status }}">
-  {% if signup.status == "confirmed" %}{% blocktranslate with name=signup.name adults=signup.adults children=signup.children %}{{ name }}: signed up with {{ adults }} adults and {{ children }} children.{% endblocktranslate %}
-  {% elif signup.status == "pending" %}{% translate "Not confirmed yet. Please open the confirmation link in the email we sent you." %}
-  {% else %}{% translate "You are deregistered from this session." %}{% endif %}
-</p>
+{% if error %}<p class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}<span>{{ error }}</span></p>{% endif %}
 
 {% if editable %}
   {% if signup.status == "cancelled" %}
@@ -23,24 +32,24 @@
     </form>
   {% else %}
     <h2>{% translate "Change the numbers" %}</h2>
-    <form method="post" novalidate>{% csrf_token %}
-      {% if numbers.non_field_errors %}<div class="notice notice-bad" role="alert" data-error>{{ numbers.non_field_errors }}</div>{% endif %}
-      <div class="field-row">
-        <div class="field">{{ numbers.adults.label_tag }}{{ numbers.adults }}{{ numbers.adults.errors }}</div>
-        <div class="field">{{ numbers.children.label_tag }}{{ numbers.children }}{{ numbers.children.errors }}</div>
+    <form class="card" method="post" novalidate>{% csrf_token %}
+      {% if numbers.non_field_errors %}<div class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}{{ numbers.non_field_errors }}</div>{% endif %}
+      <div class="numbers">
+        <div class="field number">{{ numbers.adults.label_tag }}{{ numbers.adults }}{{ numbers.adults.errors }}</div>
+        <div class="field number">{{ numbers.children.label_tag }}{{ numbers.children }}{{ numbers.children.errors }}</div>
       </div>
       <button type="submit" name="action" value="update" class="secondary">{% translate "Save" %}</button>
     </form>
 
     <h2>{% translate "Deregister" %}</h2>
     {% if late_warning %}
-    <p class="notice notice-warn" data-late-warning>{% blocktranslate with hours=session.cutoff_hours %}The session starts in less than {{ hours }} hours. You can still deregister, but it will be recorded as a late cancellation.{% endblocktranslate %}</p>
+    <p class="notice notice-warn" data-late-warning>{% include "signups/icons/alert.svg" %}<span>{% blocktranslate with hours=session.cutoff_hours %}The session starts in less than {{ hours }} hours. You can still deregister, but it will be recorded as a late cancellation.{% endblocktranslate %}</span></p>
     {% endif %}
     <form method="post">{% csrf_token %}
       <button type="submit" name="action" value="cancel" class="danger">{% translate "Deregister" %}</button>
     </form>
   {% endif %}
 {% elif not session.is_cancelled %}
-  <p class="notice">{% translate "The session has started, so the sign-up can no longer be changed." %}</p>
+  <p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "The session has started, so the sign-up can no longer be changed." %}</span></p>
 {% endif %}
 {% endblock %}

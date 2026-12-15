@@ -3,15 +3,24 @@ from django.utils.translation import gettext_lazy as _
 
 from signups.services import MAX_PARTY
 
+# Labels for the − and + buttons that steppers.js puts around each number field.
+STEPPER_LABELS = {
+    "adults": (_("Fewer adults"), _("More adults")),
+    "children": (_("Fewer children"), _("More children")),
+}
+
 
 class NumbersForm(forms.Form):
     adults = forms.IntegerField(label=_("Adults"), min_value=0, max_value=MAX_PARTY, initial=1)
     children = forms.IntegerField(label=_("Children"), min_value=0, max_value=MAX_PARTY, initial=1)
 
     def __init__(self, *args, **kwargs):
+        kwargs.setdefault("label_suffix", "")
         super().__init__(*args, **kwargs)
-        for name in ("adults", "children"):
-            self.fields[name].widget.attrs.update({"inputmode": "numeric"})
+        for name, (less, more) in STEPPER_LABELS.items():
+            self.fields[name].widget.attrs.update(
+                {"inputmode": "numeric", "data-stepper": True, "data-less": less, "data-more": more}
+            )
 
     def clean(self):
         cleaned = super().clean()

@@ -1,0 +1,195 @@
+"""The refreshed member pages: layout, date tiles, capacity, steppers, budgets."""
+import re
+from pathlib import Path
+
+import pytest
+from django.urls import reverse
+
+from signups.models import Signup
+from tests.factories import make_session, make_signup
+from theming.models import Appearance
+from theming.palette import build_palettes, contrast
+from theming.presets import PRESETS
+
+pytestmark = pytest.mark.django_db
+ROOT = Path(__file__).resolve().parent.parent
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+STEPPERS_JS = ROOT / "signups/static/signups/steppers.js"
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+STATUS = ("bad", "warn", "ok")
+
+
+def page(client, path, **extra):
+    response = client.get(path, **{**EN, **extra})
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def session_page(client, session):
+    return page(client, reverse("session_detail", args=[session.public_id]))
+
+
+def test_layout_has_header_footer_and_language_switch(client):
+    html = page(client, "/")
+    assert 'class="site-header"' in html
+    assert 'class="site-footer"' in html
+    assert f'action="{reverse("set_language")}"' in html
+    assert '<input type="hidden" name="next" value="/">' in html
+    assert re.search(r'<button[^>]*name="language" value="de"[^>]*>Deutsch</button>', html)
+    assert re.search(
+        r'<button[^>]*name="language" value="en"[^>]*aria-current="true"[^>]*>English</button>', html
+    )
+    assert html.count('aria-current="true"') == 1
+
+
+def test_language_switch_sets_cookie_and_returns(client, settings):
+    settings.LANGUAGE_CODE = "de"
+    assert "Upcoming sessions" not in client.get("/").content.decode()
+    response = client.post(reverse("set_language"), {"language": "en", "next": "/"})
+    assert response.status_code == 302 and response["Location"] == "/"
+    assert response.cookies[settings.LANGUAGE_COOKIE_NAME].value == "en"
+    assert "Upcoming sessions" in client.get("/").content.decode()
+
+
+def test_session_page_has_date_tile(client):
+    html = session_page(client, make_session())
+    assert 'class="date-tile"' in html
+    assert '<time datetime="' in html
+
+
+def test_capacity_shows_taken_of_max(client):
+    s = make_session(max_people=20)
+    make_signup(s, adults=2, children=3)
+    make_signup(s, adults=4, children=4)
+    make_signup(s, adults=2, children=2, status=Signup.Status.PENDING)  # holds no place
+    html = session_page(client, s)
+    assert "13 of 20 places taken" in html
+    assert 'style="--fill:65%"' in html
+
+
+def test_capacity_caps_when_overbooked(client):
+    s = make_session(max_people=20)
+    make_signup(s, adults=10, children=12, manual=True)  # added by an organiser
+    html = session_page(client, s)
+    assert "22 of 20 places taken" in html
+    assert 'style="--fill:100%"' in html
+
+
+def test_no_capacity_without_maximum(client):
+    s = make_session()
+    make_signup(s)
+    html = session_page(client, s)
+    assert "places taken" not in html and "--fill" not in html
+
+
+def test_home_shows_welcome_text_and_places(client):
+    appearance = Appearance.load()
+    appearance.welcome_text = "Hallo <Familien>\nWillkommen"
+    appearance.save()
+    open_session = make_session(title="Open", max_people=10)
+    make_signup(open_session, adults=2, children=3)
+    full = make_session(title="Packed", max_people=2)
+    make_signup(full, adults=1, children=1)
+    make_session(title="No limit")
+    html = page(client, "/")
+    assert "Hallo &lt;Familien&gt;<br>Willkommen" in html and "<Familien>" not in html
+    assert "5 places left" in html
+    assert re.search(r'class="chip chip-bad">.*?Full</span>', html, re.S)
+    assert html.count('class="date-tile"') == 3
+    assert html.count('class="chip ') == 2  # nothing for the session without a maximum
+
+
+@pytest.mark.parametrize(
+    "status,label",
+    [
+        (Signup.Status.CONFIRMED, "Signed up"),
+        (Signup.Status.PENDING, "Waiting for confirmation"),
+        (Signup.Status.CANCELLED, "Deregistered"),
+    ],
+)
+def test_manage_page_status_label(client, status, label):
+    signup = make_signup(make_session(), status=status)
+    html = page(client, reverse("manage", args=[signup.token]))
+    chip = re.search(rf'<span class="chip status-{status}">(.*?)</span>', html, re.S)
+    assert chip and label in chip.group(1) and "<svg" in chip.group(1)
+
+
+def test_number_inputs_are_steppers(client):
+    s = make_session()
+    html = session_page(client, s)
+    assert html.count("data-stepper") == 2
+    assert 'data-less="Fewer adults" data-more="More adults"' in html
+    assert 'data-less="Fewer children" data-more="More children"' in html
+    assert re.search(r'<script src="[^"]*/signups/steppers\.js" defer></script>', html)
+    manage = page(client, reverse("manage", args=[make_signup(s).token]))
+    assert manage.count("data-stepper") == 2 and "steppers.js" in manage
+
+
+def test_static_budgets():
+    assert SITE_CSS.stat().st_size < 20_000
+    assert STEPPERS_JS.stat().st_size < 4_000
+
+
+def test_no_external_urls_in_static_or_templates():
+    files = [
+        *(ROOT / "signups/static").rglob("*.*"),
+        *(ROOT / "theming/static").rglob("*.*"),
+        *(ROOT / "signups/templates/signups").rglob("*.*"),
+    ]
+    assert files
+    offenders = []
+    for path in files:
+        text = re.sub(r"\{\{.*?\}\}", "", path.read_text(encoding="utf-8"))
+        if "http://" in text or "https://" in text:
+            offenders.append(path.relative_to(ROOT))
+    assert offenders == []
+
+
+def status_blocks(css):
+    """Every rule in ``css`` that sets status colours, as {name: colour}."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    blocks = []
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*--bad:[^{}]*)\}", css):
+        found = dict(re.findall(r"--((?:bad|warn|ok)(?:-bg)?):\s*(#[0-9a-f]{6})", body))
+        blocks.append((selector.strip(), found))
+    return blocks
+
+
+def test_status_colours_meet_contrast():
+    blocks = status_blocks(SITE_CSS.read_text(encoding="utf-8"))
+    assert [selector for selector, _ in blocks] == [
+        ":root", ':root:not([data-mode="light"])', ':root[data-mode="dark"]',
+    ]
+    light, dark, dark_preview = (found for _, found in blocks)
+    assert light == {
+        "bad": "#a3322b", "bad-bg": "#fbeceb", "warn": "#6b4e00",
+        "warn-bg": "#fdf3d8", "ok": "#1e6b3a", "ok-bg": "#e6f4ea",
+    }
+    assert dark == dark_preview == {
+        "bad": "#f0a39d", "bad-bg": "#3a201f", "warn": "#f1d38a",
+        "warn-bg": "#3a3118", "ok": "#8fd6a6", "ok-bg": "#173222",
+    }
+    for colours in (light, dark):
+        for name in STATUS:
+            assert contrast(colours[name], colours[f"{name}-bg"]) >= 4.5, name
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p["key"])
+@pytest.mark.parametrize("tinted", [False, True])
+def test_error_colour_is_readable_on_every_page_background(preset, tinted):
+    """Field errors and the deregister button use --bad on cards and the page."""
+    light, dark = build_palettes(preset["accent"], tinted=tinted)
+    blocks = dict(status_blocks(SITE_CSS.read_text(encoding="utf-8")))
+    for palette, colours in ((light, blocks[":root"]), (dark, blocks[':root[data-mode="dark"]'])):
+        assert contrast(colours["bad"], palette.card) >= 4.5
+        assert contrast(colours["bad"], palette.bg) >= 4.5
+
+
+def test_preview_sets_the_mode_for_fixed_colours(admin_client):
+    preview = "/admin/theming/appearance/preview/"
+    dark = admin_client.get(preview, {"mode": "dark"}).content.decode()
+    assert re.search(r'<html lang="[a-z-]+" data-mode="dark">', dark)
+    assert 'style="--fill:65%"' in dark  # the sample session is 13 of 20 full
+    light = admin_client.get(preview, {"mode": "light"}).content.decode()
+    assert 'data-mode="light"' in light
+    assert "data-mode" not in page(admin_client, "/")

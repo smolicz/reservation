@@ -62,6 +62,7 @@ def _sample_session() -> Session:
         starts_at=starts_at,
         ends_at=starts_at.replace(hour=16),
         fee_text="CHF 5",
+        max_people=20,
         public_id="preview",
     )
 
@@ -72,10 +73,13 @@ def preview_context(theme, mode: str) -> dict:
         "session": _sample_session(),
         "state": "open",
         "places_left": 7,
+        "places_taken": 13,
+        "capacity_percent": 65,
         "form": SignupForm(),
         "send_error": None,
         "theme": theme,
         "theme_css": theme.css_for_mode(mode),
+        "preview_mode": mode,
     }
 
 
