@@ -4,7 +4,7 @@
 {{ urls.confirm }}
 
 {% include "signups/email/_session.txt" %}
-{% blocktranslate with adults=signup.adults children=signup.children %}Signed up: {{ adults }} adults, {{ children }} children{% endblocktranslate %}
+{% blocktranslate with adults=signup.adults children=signup.children %}Adults: {{ adults }} · Children: {{ children }}{% endblocktranslate %}
 
 {% translate "If your plans change, deregister or change the numbers here:" %}
 {{ urls.manage }}
