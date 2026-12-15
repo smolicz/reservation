@@ -91,6 +91,19 @@ def test_font_and_corners_reach_css():
     assert "--radius-button:999px" in css
 
 
+def test_css_carries_the_edge_colour_in_both_modes():
+    set_appearance(accent="#f8c8dc")
+    theme = current_theme()
+    light, dark = theme.light, theme.dark
+    assert light.edge != light.accent
+    css = str(theme.css)
+    light_block, dark_block = css.split("@media", 1)
+    assert f"--accent-edge:{light.edge};" in light_block
+    assert f"--accent-edge:{dark.edge};" in dark_block
+    assert f"--accent-edge:{light.edge};" in theme.css_for_mode("light")
+    assert f"--accent-edge:{dark.edge};" in theme.css_for_mode("dark")
+
+
 def test_css_for_mode():
     theme = current_theme()
     assert theme.css_for_mode("dark").startswith(":root{color-scheme:dark;")

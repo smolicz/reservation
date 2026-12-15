@@ -72,6 +72,7 @@ class Palette:
     accent: str
     on_accent: str
     link: str
+    edge: str  # outline for buttons and date tiles: at least 3:1 on page and cards
     adjusted: bool
 
 
@@ -100,6 +101,7 @@ def _light(accent: str, tinted: bool) -> Palette:
     return Palette(
         bg=bg, card=LIGHT_CARD, text=LIGHT_TEXT, muted=LIGHT_MUTED,
         border=LIGHT_BORDER, accent=button, on_accent=on_accent, link=link,
+        edge=step_until(button, BLACK, [LIGHT_CARD, bg], UI_MIN),
         adjusted=button != accent or link != accent,
     )
 
@@ -110,6 +112,7 @@ def _dark(accent: str, tinted: bool) -> Palette:
     return Palette(
         bg=bg, card=DARK_CARD, text=DARK_TEXT, muted=DARK_MUTED,
         border=DARK_BORDER, accent=link, on_accent=_better_text(link), link=link,
+        edge=step_until(link, WHITE, [DARK_CARD, bg], UI_MIN),
         adjusted=link != accent,
     )
 

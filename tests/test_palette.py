@@ -44,6 +44,8 @@ def test_every_colour_gives_readable_palettes(accent, tinted):
             assert contrast(fg, p.bg) >= TEXT_MIN and contrast(fg, p.card) >= TEXT_MIN
         assert contrast(p.on_accent, p.accent) >= TEXT_MIN
         assert contrast(p.border, p.card) >= UI_MIN and contrast(p.border, p.bg) >= UI_MIN
+        # Buttons and date tiles keep a visible edge, however light the colour.
+        assert contrast(p.edge, p.card) >= UI_MIN and contrast(p.edge, p.bg) >= UI_MIN
 
 
 def test_plain_backgrounds_and_unchanged_light_buttons():
@@ -56,6 +58,38 @@ def test_sunshine_keeps_yellow_buttons_with_dark_text_and_darker_links():
     light, _ = build_palettes("#f2b705")
     assert light.accent == "#f2b705" and light.on_accent == INK
     assert light.link != "#f2b705" and light.adjusted is True
+
+
+def test_sunshine_buttons_get_a_darker_edge_in_light_mode():
+    light, dark = build_palettes("#f2b705", tinted=True)
+    assert light.accent == "#f2b705"  # the button itself stays yellow
+    assert light.edge != "#f2b705"
+    assert light.edge == step_until("#f2b705", BLACK, [light.card, light.bg], UI_MIN)
+    assert dark.edge == dark.accent  # the dark button colour already stands out
+
+
+def test_readable_colour_is_its_own_edge():
+    light, dark = build_palettes("#1f6f5c")
+    assert light.edge == light.accent and dark.edge == dark.accent
+
+
+def test_grey_that_fits_neither_text_colour_gets_a_darker_button():
+    """#777777 has 4.48:1 with white and less with ink, so the button is darkened."""
+    light, _ = build_palettes("#777777")
+    assert light.accent != "#777777"
+    assert light.on_accent == WHITE
+    assert contrast(WHITE, light.accent) >= TEXT_MIN
+    assert light.adjusted is True
+    steps = [mix(BLACK, "#777777", 0.02 * k) for k in range(51)]
+    # The button is the first 2 % step that white text is readable on.
+    button_step = steps.index(light.accent)
+    assert button_step >= 1 and contrast(WHITE, steps[button_step - 1]) < TEXT_MIN
+    # The link is the first step readable on both the page and the cards.
+    link_step = steps.index(light.link)
+    assert link_step >= 1
+    previous = steps[link_step - 1]
+    assert min(contrast(previous, LIGHT_BG), contrast(previous, WHITE)) < TEXT_MIN
+    assert min(contrast(light.link, LIGHT_BG), contrast(light.link, WHITE)) >= TEXT_MIN
 
 
 def test_tinted_background_carries_the_colour():

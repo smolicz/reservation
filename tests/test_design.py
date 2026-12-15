@@ -125,6 +125,21 @@ def test_number_inputs_are_steppers(client):
     assert manage.count("data-stepper") == 2 and "steppers.js" in manage
 
 
+def css_rule(css, selector):
+    """Body of the first rule whose selector list is exactly ``selector``."""
+    match = re.search(r"^" + re.escape(selector) + r"\s*\{([^{}]*)\}", css, re.M)
+    assert match, selector
+    return match.group(1)
+
+
+def test_club_colour_shapes_have_a_visible_edge():
+    """Light club colours (pastels, white, Sunshine) keep a 3:1 outline."""
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert "border: 1.5px solid var(--accent-edge)" in css_rule(css, "button, .button")
+    assert "inset 0 0 0 1.5px var(--accent-edge)" in css_rule(css, ".date-tile")
+    assert "inset 0 0 0 1.5px var(--accent-edge)" in css_rule(css, ".steps li::before")
+
+
 def test_static_budgets():
     assert SITE_CSS.stat().st_size < 20_000
     assert STEPPERS_JS.stat().st_size < 4_000

@@ -74,7 +74,7 @@ def _colours(palette: Palette) -> str:
         f"--bg:{palette.bg};--card:{palette.card};--text:{palette.text};"
         f"--muted:{palette.muted};--border:{palette.border};"
         f"--accent:{palette.accent};--on-accent:{palette.on_accent};"
-        f"--link:{palette.link};"
+        f"--accent-edge:{palette.edge};--link:{palette.link};"
     )
 
 
