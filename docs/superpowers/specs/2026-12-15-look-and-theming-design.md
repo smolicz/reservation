@@ -122,6 +122,7 @@ opens straight into the form, with no list and no delete). Fields:
 | Corners | square, soft, round | soft |
 | Logo | PNG, JPEG or WebP, at most 300 KB; can be removed | none |
 | Welcome text | plain text, shown at the top of the home page | empty |
+| Club name | text; blank uses the `CLUB_NAME` setting | blank |
 
 Above the fields, a row of **ready-made styles** fills the fields in one click
 (colour, background, letters, corners): Forest `#1f6f5c` plain/standard/soft,
@@ -240,6 +241,42 @@ defaulting to `DEFAULT_FROM_EMAIL`).
 - The logo is checked by its first bytes, not its name or the browser's word,
   and served with its real content type and `X-Content-Type-Options: nosniff`.
 - The appearance is read once and cached; saving clears the cache.
+
+## Settled after the builder check **(calls)**
+
+1. **Club name** moves into Appearance as an optional field. Blank means the
+   `CLUB_NAME` setting is used, so existing installations keep their name. One
+   function, `theming.club_name()`, is the only source: pages, emails, the
+   organiser area and link previews all use it.
+2. **Language switch** uses Django's `set_language` view (a small POST form, a
+   language cookie). URLs do not change; links already sent keep working. Link
+   previews come out in the installation's default language, because WhatsApp
+   sends no cookie.
+3. **Live preview** is for logged-in organisers only (inside the organiser
+   area's login). It renders one mode per frame (`mode=light` or `mode=dark`),
+   writing that mode's colours without a media query, so light and dark can sit
+   side by side in two frames. Unknown or invalid values fall back to defaults.
+4. **Organiser area colours:** header, branding, links and primary buttons
+   only, in light and dark mode, through the admin's own CSS custom properties.
+   No other admin pages or widgets are restyled.
+5. **Calendar:** UID is `<public_id>@<host of SITE_URL>`. The "Add to
+   calendar" link appears only while the session is not cancelled; the file
+   itself stays available and says `STATUS:CANCELLED` once it is.
+   **Attendance list:** confirmed sign-ups only (manual ones included), sorted
+   by name, with a line giving the number still waiting for confirmation. No
+   late or no-show marks: it is printed before the session.
+6. **Cache:** the appearance is cached for 60 seconds and the cache is cleared
+   on save. With the one worker the Docker image runs, changes show at once;
+   with several workers, within a minute.
+7. **Logo** is served as uploaded (no resizing, no new dependency). The 300 KB
+   limit keeps it within WhatsApp's preview limit. The 20 KB budget applies to
+   the static stylesheet; the generated colour block is extra and small.
+8. **Sunshine** keeps its yellow buttons with dark text and gets darker links.
+   That is the intended demonstration: the brand colour stays where it is
+   readable, and is adjusted only where it would not be.
+9. **Privacy page** says data is deleted `SIGNUP_RETENTION_DAYS` after the
+   session *ended*, which is what the purge command does. `PRIVACY_CONTACT`
+   is added to `.env.example` and the README settings table.
 
 ## Left to the builder
 
