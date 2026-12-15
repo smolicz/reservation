@@ -5,7 +5,7 @@ from django.conf import settings
 from django.utils.safestring import SafeString
 
 from theming.models import Appearance
-from theming.palette import Palette, build_palettes, normalize_hex
+from theming.palette import BLACK, WHITE, Palette, build_palettes, mix, normalize_hex
 
 DEFAULT_ACCENT = "#1f6f5c"
 
@@ -21,6 +21,34 @@ RADII = {
     "soft": ("10px", "10px"),
     "round": ("18px", "999px"),
 }
+
+
+def _declare(groups) -> str:
+    """``[(colour, (name, ...)), ...]`` as ``name:colour;`` declarations."""
+    return "".join(f"{name}:{colour};" for colour, names in groups for name in names)
+
+
+def _admin_light(palette: Palette) -> str:
+    return _declare([
+        (palette.link, ("--primary", "--secondary", "--header-bg", "--button-bg",
+                        "--default-button-bg", "--link-fg", "--link-selected-fg")),
+        (mix(BLACK, palette.link, 0.15), ("--breadcrumbs-bg", "--button-hover-bg",
+                                          "--default-button-hover-bg")),
+        (WHITE, ("--header-color", "--header-branding-color", "--header-link-color",
+                 "--breadcrumbs-fg", "--breadcrumbs-link-fg", "--button-fg", "--primary-fg")),
+        (palette.text, ("--link-hover-color",)),
+    ])
+
+
+def _admin_dark(palette: Palette) -> str:
+    # The header keeps its light colours (white on the light link colour).
+    return _declare([
+        (palette.link, ("--link-fg", "--link-selected-fg")),
+        (palette.text, ("--link-hover-color",)),
+        (palette.accent, ("--button-bg", "--default-button-bg", "--button-hover-bg",
+                          "--default-button-hover-bg")),
+        (palette.on_accent, ("--button-fg",)),
+    ])
 
 
 def _colours(palette: Palette) -> str:
@@ -66,6 +94,21 @@ class Theme:
         return SafeString(
             f":root{{color-scheme:light dark;{_colours(self.light)}{self._shape()}}}"
             f"@media (prefers-color-scheme: dark){{:root{{{_colours(self.dark)}}}}}"
+        )
+
+    @property
+    def admin_css(self) -> SafeString:
+        """Club colours for the organiser area, via the admin's own variables.
+
+        Django's admin sets its light and dark variables on ``:root`` and on
+        ``html[data-theme=…]`` (set by its colour-theme toggle), so the light
+        block matches both to win in every mode.
+        """
+        dark = _admin_dark(self.dark)
+        return SafeString(
+            f":root,html[data-theme]{{{_admin_light(self.light)}}}"
+            f'@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{{dark}}}}}'
+            f'html[data-theme="dark"]{{{dark}}}'
         )
 
     def css_for_mode(self, mode: str) -> SafeString:

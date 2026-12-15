@@ -1,0 +1,52 @@
+{% extends "admin/change_form.html" %}
+{% load i18n static %}
+
+{% block extrahead %}{{ block.super }}
+<script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}" defer></script>
+{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+.appearance-presets{margin:0 0 1.5rem}
+.appearance-presets h2{margin:0 0 .5rem;font-size:1rem}
+.appearance-preset-row{display:flex;flex-wrap:wrap;gap:.5rem}
+.appearance-preset{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .8rem;border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font:inherit;cursor:pointer}
+.appearance-preset:hover{border-color:var(--body-fg)}
+.appearance-swatch{display:inline-block;width:1rem;height:1rem;border-radius:50%;border:1px solid var(--body-quiet-color)}
+.appearance-picker{margin-inline-start:.5rem;inline-size:3rem;block-size:2rem;padding:0;vertical-align:middle;cursor:pointer}
+.appearance-previews{margin:1.5rem 0}
+.appearance-previews h2{margin:0 0 .5rem;font-size:1rem}
+.appearance-preview-row{display:flex;flex-wrap:wrap;gap:1rem}
+.appearance-preview{flex:1 1 320px;margin:0}
+.appearance-preview p{margin:0 0 .25rem;font-weight:600}
+.appearance-preview iframe{display:block;inline-size:100%;block-size:720px;border:1px solid var(--border-color);border-radius:4px}
+</style>
+{% endblock %}
+
+{% block field_sets %}
+<section class="appearance-presets" id="appearance-presets" aria-labelledby="appearance-presets-heading" hidden>
+  <h2 id="appearance-presets-heading">{% translate "Ready-made styles" %}</h2>
+  <div class="appearance-preset-row">
+  {% for preset in presets %}
+    <button type="button" class="appearance-preset" data-accent="{{ preset.accent }}" data-background="{{ preset.background }}" data-font="{{ preset.font }}" data-corners="{{ preset.corners }}">
+      <span class="appearance-swatch" style="background:{{ preset.accent }}" aria-hidden="true"></span>{{ preset.label }}
+    </button>
+  {% endfor %}
+  </div>
+</section>
+{{ block.super }}
+{% endblock %}
+
+{% block after_field_sets %}
+<section class="appearance-previews" aria-labelledby="appearance-previews-heading">
+  <h2 id="appearance-previews-heading">{% translate "Preview" %}</h2>
+  <div class="appearance-preview-row">
+  {% for preview in previews %}
+    <div class="appearance-preview">
+      <p>{{ preview.label }}</p>
+      <iframe src="{{ preview.url }}" title="{{ preview.title }}" data-preview-url="{{ preview.base_url }}" data-preview-mode="{{ preview.mode }}"></iframe>
+    </div>
+  {% endfor %}
+  </div>
+</section>
+{% endblock %}

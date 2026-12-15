@@ -1,0 +1,148 @@
+from datetime import timedelta
+from urllib.parse import urlencode
+
+from django.contrib import admin, messages
+from django.shortcuts import redirect, render
+from django.urls import path, reverse
+from django.utils import timezone
+from django.utils.html import format_html
+from django.utils.translation import gettext_lazy as _
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.decorators.http import require_safe
+
+from signups.forms import SignupForm
+from signups.models import Session
+from theming.forms import AppearanceForm
+from theming.models import Appearance
+from theming.palette import normalize_hex
+from theming.presets import PRESETS
+from theming.theme import theme_from
+
+LOOK = ("accent", "background", "font", "corners")
+_CHOICES = {
+    "background": Appearance.Background.values,
+    "font": Appearance.Font.values,
+    "corners": Appearance.Corners.values,
+}
+
+
+def _look_of(appearance: Appearance) -> dict:
+    return {name: getattr(appearance, name) for name in LOOK}
+
+
+def preview_appearance(params) -> Appearance:
+    """An unsaved copy of the saved appearance with the valid ``params`` applied."""
+    saved = Appearance.load()
+    preview = Appearance(
+        **_look_of(saved),
+        club_name=saved.club_name,
+        welcome_text=saved.welcome_text,
+        logo=saved.logo,
+        logo_type=saved.logo_type,
+        updated_at=saved.updated_at,
+    )
+    try:
+        preview.accent = normalize_hex(params.get("accent", ""))
+    except ValueError:
+        pass  # keep the saved colour
+    for name, allowed in _CHOICES.items():
+        if params.get(name) in allowed:
+            setattr(preview, name, params[name])
+    return preview
+
+
+def _sample_session() -> Session:
+    starts_at = (timezone.localtime() + timedelta(days=3)).replace(
+        hour=14, minute=0, second=0, microsecond=0
+    )
+    return Session(
+        title="Spielnachmittag",
+        place="Gemeinschaftsraum",
+        starts_at=starts_at,
+        ends_at=starts_at.replace(hour=16),
+        fee_text="CHF 5",
+        public_id="preview",
+    )
+
+
+def preview_context(theme, mode: str) -> dict:
+    """What ``signups/session_detail.html`` needs, for a sample session."""
+    return {
+        "session": _sample_session(),
+        "state": "open",
+        "places_left": 7,
+        "form": SignupForm(),
+        "send_error": None,
+        "theme": theme,
+        "theme_css": theme.css_for_mode(mode),
+    }
+
+
+@require_safe
+@xframe_options_sameorigin
+def preview_view(request):
+    theme = theme_from(preview_appearance(request.GET))
+    mode = "dark" if request.GET.get("mode") == "dark" else "light"
+    return render(request, "signups/session_detail.html", preview_context(theme, mode))
+
+
+@admin.register(Appearance)
+class AppearanceAdmin(admin.ModelAdmin):
+    form = AppearanceForm
+    readonly_fields = ["current_logo"]
+
+    def get_fields(self, request, obj=None):
+        logo = ["logo_upload"]
+        if obj is not None and obj.logo:
+            logo = ["current_logo", "logo_upload", "remove_logo"]
+        return [*LOOK, *logo, "club_name", "welcome_text"]
+
+    @admin.display(description=_("Current logo"))
+    def current_logo(self, obj):
+        return format_html('<img src="{}" alt="" height="48">', theme_from(obj).logo_url)
+
+    def get_urls(self):
+        return [
+            path(
+                "preview/",
+                self.admin_site.admin_view(preview_view),
+                name="theming_appearance_preview",
+            ),
+        ] + super().get_urls()
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        appearance = Appearance.load()
+        return redirect("admin:theming_appearance_change", appearance.pk)
+
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        preview_url = reverse("admin:theming_appearance_preview")
+        look = _look_of(obj)  # never None: there is no add page
+        context["presets"] = PRESETS
+        context["previews"] = [
+            {
+                "mode": mode,
+                "label": label,
+                "title": title,
+                "base_url": preview_url,
+                "url": f"{preview_url}?{urlencode({**look, 'mode': mode})}",
+            }
+            for mode, label, title in (
+                ("light", _("Light mode"), _("Preview, light mode")),
+                ("dark", _("Dark mode"), _("Preview, dark mode")),
+            )
+        ]
+        return super().render_change_form(request, context, add, change, form_url, obj)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if theme_from(obj).light.adjusted:
+            messages.info(
+                request,
+                _("Your colour was made a little darker for links, so that text stays readable."),
+            )

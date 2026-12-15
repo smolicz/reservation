@@ -1,0 +1,259 @@
+import re
+from html import unescape
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+
+from theming.logo import MAX_LOGO_BYTES
+from theming.models import Appearance
+from theming.palette import BLACK, build_palettes, contrast, mix
+from theming.presets import PRESETS
+from theming.theme import current_theme
+
+pytestmark = pytest.mark.django_db
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 10
+CHANGELIST_URL = "/admin/theming/appearance/"
+CHANGE_URL = "/admin/theming/appearance/1/change/"
+PREVIEW_URL = "/admin/theming/appearance/preview/"
+ADJUSTED = "Your colour was made a little darker for links, so that text stays readable."
+
+
+def set_appearance(**values):
+    appearance = Appearance.load()
+    for key, value in values.items():
+        setattr(appearance, key, value)
+    appearance.save()
+    return appearance
+
+
+def form_data(**changes):
+    data = {
+        "accent": "#1f6f5c", "background": "plain", "font": "standard",
+        "corners": "soft", "club_name": "", "welcome_text": "",
+    }
+    data.update(changes)
+    return data
+
+
+def upload(content, name="logo.png"):
+    return SimpleUploadedFile(name, content, content_type="image/png")
+
+
+def style_of(response):
+    return re.search(r"<style>(.*?)</style>", response.content.decode(), re.S).group(1)
+
+
+def test_changelist_opens_the_single_row(admin_client):
+    response = admin_client.get(CHANGELIST_URL)
+    assert response.status_code == 302
+    assert response["Location"] == CHANGE_URL
+    assert Appearance.objects.count() == 1
+
+
+def test_appearance_cannot_be_added_or_deleted(admin_client):
+    Appearance.load()
+    assert admin_client.get(CHANGELIST_URL + "add/").status_code == 403
+    response = admin_client.post(CHANGELIST_URL + "1/delete/", {"post": "yes"})
+    assert response.status_code == 403
+    assert Appearance.objects.count() == 1
+    index = admin_client.get("/admin/", **EN).content.decode()
+    assert CHANGELIST_URL in index
+    assert CHANGELIST_URL + "add/" not in index
+
+
+def test_bright_colour_is_saved_normalised_and_explained(admin_client):
+    Appearance.load()
+    response = admin_client.post(CHANGE_URL, form_data(accent="#F2B705"), follow=True, **EN)
+    assert response.status_code == 200
+    assert Appearance.objects.get().accent == "#f2b705"
+    assert ADJUSTED in response.content.decode()
+
+
+def test_readable_colour_is_saved_without_explanation(admin_client):
+    Appearance.load()
+    response = admin_client.post(CHANGE_URL, form_data(accent="#1f6f5c"), follow=True, **EN)
+    assert response.status_code == 200
+    assert "made a little darker" not in response.content.decode()
+
+
+def test_invalid_colour_is_refused(admin_client):
+    Appearance.load()
+    response = admin_client.post(CHANGE_URL, form_data(accent="red"), **EN)
+    assert response.status_code == 200
+    assert "Enter a colour as six hex digits" in response.content.decode()
+    assert Appearance.objects.get().accent == "#1f6f5c"
+
+
+def test_png_logo_is_stored(admin_client):
+    Appearance.load()
+    response = admin_client.post(CHANGE_URL, form_data(logo_upload=upload(PNG)))
+    assert response.status_code == 302
+    appearance = Appearance.objects.get()
+    assert bytes(appearance.logo) == PNG
+    assert appearance.logo_type == "image/png"
+
+
+def test_svg_named_png_is_refused(admin_client):
+    Appearance.load()
+    response = admin_client.post(
+        CHANGE_URL, form_data(logo_upload=upload(b"<svg onload=alert(1)>")), **EN
+    )
+    assert response.status_code == 200
+    assert "Please choose a PNG, JPEG or WebP picture." in response.content.decode()
+    appearance = Appearance.objects.get()
+    assert appearance.logo is None and appearance.logo_type == ""
+
+
+def test_too_large_logo_is_refused(admin_client):
+    Appearance.load()
+    too_big = PNG + b"0" * (MAX_LOGO_BYTES + 1 - len(PNG))
+    response = admin_client.post(CHANGE_URL, form_data(logo_upload=upload(too_big)), **EN)
+    assert response.status_code == 200
+    assert "The logo can be at most 300 KB." in response.content.decode()
+    assert Appearance.objects.get().logo is None
+
+
+def test_logo_at_the_limit_is_accepted(admin_client):
+    Appearance.load()
+    just_fits = PNG + b"0" * (MAX_LOGO_BYTES - len(PNG))
+    response = admin_client.post(CHANGE_URL, form_data(logo_upload=upload(just_fits)))
+    assert response.status_code == 302
+    assert len(Appearance.objects.get().logo) == MAX_LOGO_BYTES
+
+
+def test_logo_can_be_removed(admin_client):
+    set_appearance(logo=PNG, logo_type="image/png")
+    page = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert '<img src="/brand/logo?v=' in page
+    response = admin_client.post(CHANGE_URL, form_data(remove_logo="on"))
+    assert response.status_code == 302
+    appearance = Appearance.objects.get()
+    assert appearance.logo is None and appearance.logo_type == ""
+
+
+def test_new_logo_wins_over_remove(admin_client):
+    set_appearance(logo=b"\xff\xd8\xff\xe0old", logo_type="image/jpeg")
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(PNG), remove_logo="on"))
+    appearance = Appearance.objects.get()
+    assert bytes(appearance.logo) == PNG and appearance.logo_type == "image/png"
+
+
+def test_change_page_offers_presets_and_two_previews(admin_client):
+    set_appearance(accent="#a23b72", font="rounded")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    for preset in PRESETS:
+        assert str(preset["label"]) in html
+    assert 'data-accent="#f2b705"' in html
+    assert "Pages in dark mode use a lighter shade of this colour" in html
+    assert "theming/appearance-admin.js" in html
+    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    assert len(sources) == 2
+    assert all(src.startswith(PREVIEW_URL + "?") for src in sources)
+    queries = [parse_qs(urlsplit(src).query) for src in sources]
+    assert sorted(q["mode"][0] for q in queries) == ["dark", "light"]
+    assert all(q["accent"] == ["#a23b72"] and q["font"] == ["rounded"] for q in queries)
+    assert 'title="Preview, light mode"' in html
+    assert 'title="Preview, dark mode"' in html
+
+
+def test_preview_shows_dark_mode_without_media_query(admin_client):
+    response = admin_client.get(PREVIEW_URL, {"accent": "#1d5fa8", "mode": "dark"})
+    assert response.status_code == 200
+    assert response["X-Frame-Options"] == "SAMEORIGIN"
+    css = style_of(response)
+    dark = build_palettes("#1d5fa8")[1]
+    assert css.startswith(":root{color-scheme:dark;")
+    assert f"--link:{dark.link};" in css
+    assert "prefers-color-scheme" not in css
+    html = response.content.decode()
+    assert "Spielnachmittag" in html and "Gemeinschaftsraum" in html and "CHF 5" in html
+    assert Appearance.objects.get().accent == "#1f6f5c"  # nothing saved
+
+
+def test_preview_uses_valid_choices(admin_client):
+    response = admin_client.get(
+        PREVIEW_URL,
+        {"accent": "e4572e", "background": "tinted", "font": "classic", "corners": "round"},
+    )
+    css = style_of(response)
+    light = build_palettes("#e4572e", tinted=True)[0]
+    assert css.startswith(":root{color-scheme:light;")
+    assert f"--bg:{light.bg};" in css
+    assert "ui-serif" in css and "--radius-button:999px" in css
+
+
+def test_preview_falls_back_to_saved_values(admin_client):
+    set_appearance(accent="#3d4a5c", font="classic")
+    response = admin_client.get(
+        PREVIEW_URL,
+        {"accent": "red;}</style><script>", "background": "</style>",
+         "font": "x", "corners": "<b>", "mode": "<script>"},
+    )
+    assert response.status_code == 200
+    html = response.content.decode()
+    light = build_palettes("#3d4a5c")[0]
+    assert f"--accent:{light.accent};" in style_of(response)
+    assert "ui-serif" in style_of(response)
+    assert "<script>" not in html and "red;}" not in html
+    assert Appearance.objects.get().accent == "#3d4a5c"
+
+
+def test_preview_is_for_organisers_only(client):
+    response = client.get(PREVIEW_URL, {"mode": "dark"})
+    assert response.status_code == 302
+    assert response["Location"].startswith("/admin/login/")
+
+
+def test_organiser_area_carries_club_name_logo_and_colours(admin_client):
+    set_appearance(club_name='<b>&"Verein', logo=PNG, logo_type="image/png")
+    html = admin_client.get("/admin/", **EN).content.decode()
+    theme = current_theme()
+    assert "<title>Site administration | &lt;b&gt;&amp;&quot;Verein</title>" in html
+    assert "&lt;b&gt;&amp;&quot;Verein</a>" in html
+    assert "<b>&" not in html
+    assert f'<img src="{theme.logo_url}" alt="" height="32">' in html
+    assert f"--header-bg:{theme.light.link};" in html
+
+
+def test_admin_css_keeps_the_header_light_in_dark_mode():
+    theme = current_theme()
+    css = str(theme.admin_css)
+    light_block, dark_blocks = css.split("@media", 1)
+    assert f"--header-bg:{theme.light.link};" in light_block
+    assert "--header-branding-color:#ffffff;" in light_block
+    # The toggle sets data-theme on <html>; Django's own light and dark rules
+    # use html[data-theme=…], so ours must match it too to win.
+    assert light_block.startswith(":root,html[data-theme]{")
+    assert dark_blocks.startswith(' (prefers-color-scheme: dark){:root:not([data-theme="light"]){')
+    assert 'html[data-theme="dark"]{' in dark_blocks
+    assert "--header" not in dark_blocks
+    assert f"--link-fg:{theme.dark.link};" in dark_blocks
+    assert f"--button-bg:{theme.dark.accent};" in dark_blocks
+    assert f"--button-fg:{theme.dark.on_accent};" in dark_blocks
+
+
+def test_buttons_not_in_club_colour_keep_white_text(admin_client):
+    html = admin_client.get("/admin/", **EN).content.decode()
+    assert "--button-fg:#ffffff;--object-tools-fg:#ffffff}" in html
+    assert "#site-name a:link,#site-name a:visited{color:var(--header-branding-color)}" in html
+
+
+def test_presets_match_the_spec():
+    assert [(p["key"], p["accent"], p["background"], p["font"], p["corners"]) for p in PRESETS] == [
+        ("forest", "#1f6f5c", "plain", "standard", "soft"),
+        ("lake", "#1d5fa8", "plain", "standard", "soft"),
+        ("berry", "#a23b72", "tinted", "rounded", "round"),
+        ("sunshine", "#f2b705", "tinted", "rounded", "round"),
+        ("coral", "#e4572e", "tinted", "rounded", "round"),
+        ("slate", "#3d4a5c", "plain", "classic", "square"),
+    ]
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p["key"])
+def test_organiser_area_colours_are_readable(preset):
+    light, dark = build_palettes(preset["accent"], tinted=preset["background"] == "tinted")
+    assert contrast("#ffffff", light.link) >= 4.5
+    assert contrast("#ffffff", mix(BLACK, light.link, 0.15)) >= 4.5
+    assert contrast(dark.on_accent, dark.accent) >= 4.5
