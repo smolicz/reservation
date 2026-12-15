@@ -1,0 +1,123 @@
+import pytest
+from django.core import mail
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+
+from signups import services
+from tests.factories import make_session
+from theming.logo import sniff_image_type
+from theming.models import Appearance
+from theming.theme import club_name, current_theme
+
+pytestmark = pytest.mark.django_db
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 10
+
+
+@pytest.fixture(autouse=True)
+def _fresh_cache():
+    cache.clear()
+
+
+def set_appearance(**values):
+    appearance = Appearance.load()
+    for key, value in values.items():
+        setattr(appearance, key, value)
+    appearance.save()
+    return appearance
+
+
+def test_load_creates_one_row_with_defaults():
+    Appearance.load()
+    assert Appearance.load().accent == "#1f6f5c"
+    assert Appearance.objects.count() == 1
+
+
+def test_save_normalises_colour_and_clears_cache():
+    Appearance.load()
+    set_appearance(accent="#ABC")
+    assert Appearance.load().accent == "#aabbcc"
+
+
+def test_invalid_colour_fails_validation():
+    with pytest.raises(ValidationError) as error:
+        Appearance(accent="red").full_clean()
+    assert "accent" in error.value.message_dict
+
+
+def test_club_name_falls_back_to_setting(settings, client):
+    settings.CLUB_NAME = "Verein X"
+    assert club_name() == "Verein X"
+    set_appearance(club_name="Familienzentrum")
+    assert club_name() == "Familienzentrum"
+    assert "Familienzentrum" in client.get("/").content.decode()
+    signup, _created = services.request_signup(
+        make_session(), name="Ann", email="ann@example.ch", adults=1, children=0
+    )
+    assert "Familienzentrum" in mail.outbox[0].body
+
+
+def test_pages_carry_theme_variables(client):
+    html = client.get("/").content.decode()
+    assert "--accent:#1f6f5c" in html
+    assert "prefers-color-scheme: dark" in html
+    assert 'name="theme-color"' in html
+    assert 'href="/favicon.svg"' in html
+
+
+def test_font_and_corners_reach_css():
+    set_appearance(font="classic", corners="round")
+    css = current_theme().css
+    assert "ui-serif" in css
+    assert "--radius-button:999px" in css
+
+
+def test_css_for_mode():
+    theme = current_theme()
+    assert theme.css_for_mode("dark").startswith(":root{color-scheme:dark;")
+    assert theme.css_for_mode("light").startswith(":root{color-scheme:light;")
+    assert theme.css_for_mode("nonsense") == theme.css_for_mode("light")
+
+
+def test_sniff_image_type():
+    assert sniff_image_type(PNG) == "image/png"
+    assert sniff_image_type(b"\xff\xd8\xff\xe0abc") == "image/jpeg"
+    assert sniff_image_type(b"RIFF\x00\x00\x00\x00WEBPVP8 ") == "image/webp"
+    assert sniff_image_type(b"<svg") is None
+    assert sniff_image_type(b"<html") is None
+
+
+def test_logo_served_with_type_and_nosniff(client):
+    assert client.get("/brand/logo").status_code == 404
+    set_appearance(logo=PNG, logo_type="image/png")
+    response = client.get("/brand/logo")
+    assert response.status_code == 200
+    assert response["Content-Type"] == "image/png"
+    assert response["X-Content-Type-Options"] == "nosniff"
+    assert response.content == PNG
+    assert current_theme().icon_url.startswith("/brand/logo?v=")
+
+
+def test_favicon_is_escaped_letter_on_club_colour(client):
+    set_appearance(club_name="<b>&Co")
+    response = client.get("/favicon.svg")
+    body = response.content.decode()
+    assert response["Content-Type"].startswith("image/svg+xml")
+    assert "&lt;" in body
+    assert current_theme().light.accent in body
+    assert "<b>" not in body
+    set_appearance(club_name=" élan")
+    assert ">É<" in client.get("/favicon.svg").content.decode()
+
+
+def test_favicon_ico_redirects(client):
+    response = client.get("/favicon.ico")
+    assert response.status_code == 302
+    assert response["Location"] == "/favicon.svg"
+
+
+def test_club_name_html_is_escaped_on_pages(client):
+    set_appearance(club_name="<script>x</script>")
+    html = client.get("/").content.decode()
+    assert "&lt;script&gt;" in html
+    assert "<script>x" not in html

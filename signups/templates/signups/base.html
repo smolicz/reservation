@@ -6,6 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>{% block title %}{{ club_name }}{% endblock %}</title>
+  <meta name="theme-color" content="{{ theme.theme_color_light }}" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="{{ theme.theme_color_dark }}" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="{{ theme.icon_url }}">
+  <style>{{ theme_css }}</style>
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">
 </head>
 <body>

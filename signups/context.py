@@ -1,5 +1,5 @@
-from django.conf import settings
+from theming.theme import club_name
 
 
 def club(request):
-    return {"club_name": settings.CLUB_NAME}
+    return {"club_name": club_name()}

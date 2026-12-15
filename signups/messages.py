@@ -5,6 +5,7 @@ from django.utils import translation
 
 from modules.notifications import Message
 from signups.links import signup_urls
+from theming.theme import club_name
 
 CONFIRM = "confirm"
 MANAGE_LINK = "manage_link"
@@ -17,7 +18,7 @@ def build_message(kind: str, signup) -> Message:
         "signup": signup,
         "session": signup.session,
         "urls": signup_urls(signup),
-        "club_name": settings.CLUB_NAME,
+        "club_name": club_name(),
     }
     with translation.override(settings.LANGUAGE_CODE):
         subject = render_to_string(f"signups/email/{kind}_subject.txt", context)
