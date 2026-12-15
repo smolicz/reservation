@@ -20,10 +20,11 @@ dependencies = [
 dev = ["pytest", "pytest-django"]
 
 [tool.setuptools.packages.find]
-include = ["config*", "signups*", "modules*"]
+include = ["config*", "signups*", "modules*", "theming*"]
 
 [tool.setuptools.package-data]
 signups = ["templates/**/*", "static/**/*"]
+theming = ["templates/**/*", "static/**/*"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings"

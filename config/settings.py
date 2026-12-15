@@ -45,6 +45,7 @@ NOTIFIER_BACKEND = os.environ.get("NOTIFIER_BACKEND", "modules.notifications.Ema
 PAYMENT_BACKEND = os.environ.get("PAYMENT_BACKEND", "modules.payments.PayOnArrival")
 
 INSTALLED_APPS = [
+    "theming",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",

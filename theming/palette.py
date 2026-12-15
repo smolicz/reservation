@@ -1,0 +1,125 @@
+"""Accessible colour palettes derived from one club colour (WCAG 2.2 AA)."""
+
+import re
+from dataclasses import dataclass
+
+LIGHT_BG = "#f7f5f0"
+LIGHT_CARD = "#ffffff"
+LIGHT_TEXT = "#1b2327"
+LIGHT_MUTED = "#56636a"
+LIGHT_BORDER = "#7b878c"
+DARK_BG = "#121719"
+DARK_CARD = "#1b2225"
+DARK_TEXT = "#e7ecea"
+DARK_MUTED = "#a3b0b3"
+DARK_BORDER = "#7d8a8e"
+WHITE = "#ffffff"
+INK = "#0b0f10"
+BLACK = "#000000"
+TEXT_MIN = 4.5
+UI_MIN = 3.0
+
+_HEX_RE = re.compile(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
+_MAX_STEPS = 50  # 50 steps of 2 % reach pure black/white
+
+
+def normalize_hex(value: str) -> str:
+    """Return ``value`` as lowercase ``#rrggbb`` or raise ValueError."""
+    match = _HEX_RE.fullmatch(str(value).strip())
+    if not match:
+        raise ValueError(f"Not a hex colour: {value!r}")
+    digits = match.group(1).lower()
+    if len(digits) == 3:
+        digits = "".join(ch * 2 for ch in digits)
+    return "#" + digits
+
+
+def _channels(colour: str) -> tuple[int, int, int]:
+    return tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _luminance(colour: str) -> float:
+    def linear(c: int) -> float:
+        s = c / 255
+        return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (linear(c) for c in _channels(colour))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a: str, b: str) -> float:
+    """WCAG contrast ratio between two ``#rrggbb`` colours."""
+    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def mix(a: str, b: str, amount: float) -> str:
+    """Blend per channel; ``amount`` is the share of ``a``."""
+    parts = (
+        round(x * amount + y * (1 - amount))
+        for x, y in zip(_channels(a), _channels(b))
+    )
+    return "#%02x%02x%02x" % tuple(parts)
+
+
+@dataclass(frozen=True)
+class Palette:
+    bg: str
+    card: str
+    text: str
+    muted: str
+    border: str
+    accent: str
+    on_accent: str
+    link: str
+    adjusted: bool
+
+
+def _step(towards: str, accent: str, ok) -> str:
+    """First of accent, nudged towards ``towards`` in 2 % steps, that passes."""
+    for k in range(_MAX_STEPS + 1):
+        candidate = mix(towards, accent, 0.02 * k)
+        if ok(candidate):
+            return candidate
+    return towards
+
+
+def _better_text(background: str) -> str:
+    return WHITE if contrast(WHITE, background) >= contrast(INK, background) else INK
+
+
+def _light(accent: str, tinted: bool) -> Palette:
+    bg = mix(accent, WHITE, 0.06) if tinted else LIGHT_BG
+    if max(contrast(WHITE, accent), contrast(INK, accent)) >= TEXT_MIN:
+        button, on_accent = accent, _better_text(accent)
+    else:
+        button = _step(BLACK, accent, lambda c: contrast(WHITE, c) >= TEXT_MIN)
+        on_accent = WHITE
+    link = _step(
+        BLACK, accent,
+        lambda c: contrast(c, bg) >= TEXT_MIN and contrast(c, LIGHT_CARD) >= TEXT_MIN,
+    )
+    return Palette(
+        bg=bg, card=LIGHT_CARD, text=LIGHT_TEXT, muted=LIGHT_MUTED,
+        border=LIGHT_BORDER, accent=button, on_accent=on_accent, link=link,
+        adjusted=button != accent or link != accent,
+    )
+
+
+def _dark(accent: str, tinted: bool) -> Palette:
+    bg = mix(accent, DARK_BG, 0.08) if tinted else DARK_BG
+    link = _step(
+        WHITE, accent,
+        lambda c: contrast(c, bg) >= TEXT_MIN and contrast(c, DARK_CARD) >= TEXT_MIN,
+    )
+    return Palette(
+        bg=bg, card=DARK_CARD, text=DARK_TEXT, muted=DARK_MUTED,
+        border=DARK_BORDER, accent=link, on_accent=_better_text(link), link=link,
+        adjusted=link != accent,
+    )
+
+
+def build_palettes(accent: str, tinted: bool = False) -> tuple[Palette, Palette]:
+    """Return the (light, dark) palettes for a club colour."""
+    accent = normalize_hex(accent)
+    return _light(accent, tinted), _dark(accent, tinted)
