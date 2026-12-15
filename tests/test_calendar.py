@@ -1,0 +1,94 @@
+from datetime import datetime, timedelta, timezone as dt_tz
+from zoneinfo import ZoneInfo
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone
+
+from signups.calendar import session_ics
+from tests.factories import make_session, make_signup
+
+pytestmark = pytest.mark.django_db
+
+NOW = datetime(2026, 12, 1, 8, 30, 15, tzinfo=dt_tz.utc)
+
+
+def zurich(*args):
+    return datetime(*args, tzinfo=ZoneInfo("Europe/Zurich"))
+
+
+def unfold(text):
+    return text.replace("\r\n ", "")
+
+
+def test_required_lines_and_utc_times():
+    s = make_session(starts_at=zurich(2026, 12, 20, 14, 0), ends_at=zurich(2026, 12, 20, 16, 0),
+                     fee_text="CHF 5")
+    ics = session_ics(s, now=NOW)
+    lines = unfold(ics).split("\r\n")
+    for line in ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//reservation//sign-ups//EN",
+                 "METHOD:PUBLISH", "BEGIN:VEVENT", "DTSTAMP:20261201T083015Z",
+                 "DTSTART:20261220T130000Z", "DTEND:20261220T150000Z",
+                 "SUMMARY:Play afternoon", "LOCATION:Community hall",
+                 "STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR"]:
+        assert line in lines
+    assert f"UID:{s.public_id}@localhost" in lines
+    assert f"URL:http://localhost:8000/s/{s.public_id}/" in lines
+    desc = next(x for x in lines if x.startswith("DESCRIPTION:"))
+    assert desc.startswith("DESCRIPTION:CHF 5\\n") and desc.endswith(f"/s/{s.public_id}/")
+
+
+def test_escaping():
+    s = make_session(title="Kaffee, Kuchen; Spiele\\Basteln", description="Line one\nLine two")
+    ics = unfold(session_ics(s, now=NOW))
+    assert "SUMMARY:Kaffee\\, Kuchen\\; Spiele\\\\Basteln\r\n" in ics
+    assert "DESCRIPTION:Line one\\nLine two\\nhttp://localhost:8000/s/" in ics
+
+
+def test_folding_and_crlf():
+    s = make_session(title="ä" * 120)
+    ics = session_ics(s, now=NOW)
+    assert ics.endswith("\r\n")
+    assert "\n" not in ics.replace("\r\n", "")
+    assert "\r" not in ics.replace("\r\n", "")
+    for line in ics.split("\r\n"):
+        raw = line.encode("utf-8")
+        assert len(raw) <= 75
+        raw.decode("utf-8")
+    assert "SUMMARY:" + "ä" * 120 in unfold(ics)
+
+
+def test_cancelled_status():
+    s = make_session(cancelled_at=timezone.now())
+    assert "STATUS:CANCELLED\r\n" in session_ics(s, now=NOW)
+
+
+def test_view_headers_and_404(client):
+    s = make_session()
+    r = client.get(reverse("session_calendar", args=[s.public_id]))
+    assert r.status_code == 200
+    assert r["Content-Type"] == "text/calendar; charset=utf-8"
+    assert r["Content-Disposition"] == f'attachment; filename="{s.public_id}.ics"'
+    assert r.content.decode().startswith("BEGIN:VCALENDAR\r\n")
+    assert client.get(reverse("session_calendar", args=["nope"])).status_code == 404
+
+
+def test_links_on_pages(client):
+    s = make_session()
+    url = reverse("session_calendar", args=[s.public_id])
+    assert url in client.get(reverse("session_detail", args=[s.public_id])).content.decode()
+    su = make_signup(s)
+    assert url in client.get(reverse("confirm", args=[su.token])).content.decode()
+    assert url in client.get(reverse("manage", args=[su.token])).content.decode()
+
+
+def test_links_absent_when_cancelled_or_not_ok(client):
+    s = make_session(cancelled_at=timezone.now())
+    url = reverse("session_calendar", args=[s.public_id])
+    su = make_signup(s)
+    assert url not in client.get(reverse("session_detail", args=[s.public_id])).content.decode()
+    assert url not in client.get(reverse("manage", args=[su.token])).content.decode()
+    # confirm page that is not ok (session cancelled -> not confirmed)
+    pending = make_signup(s, status="pending", confirmed_at=None)
+    r = client.get(reverse("confirm", args=[pending.token]))
+    assert url not in r.content.decode()

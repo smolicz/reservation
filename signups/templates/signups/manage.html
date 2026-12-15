@@ -19,6 +19,7 @@
     {% endif %}
   </div>
 </div>
+{% if not session.is_cancelled %}<p><a class="button secondary" href="{% url 'session_calendar' session.public_id %}" download>{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>{% endif %}
 
 {% if session.is_cancelled %}
   <p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>

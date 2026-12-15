@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -10,6 +10,7 @@ from modules.loader import get_identity, get_payments
 from modules.notifications import NotificationError
 from signups import ratelimit, services
 from signups.forms import NumbersForm, SignupForm
+from signups.calendar import session_ics
 from signups.links import signup_urls
 from signups.models import Session, Signup
 
@@ -104,6 +105,14 @@ def session_detail(request, public_id):
         "send_error": send_error,
     }
     return render(request, "signups/session_detail.html", context, status=status)
+
+
+@require_safe
+def session_calendar(request, public_id):
+    session = get_object_or_404(Session, public_id=public_id)
+    response = HttpResponse(session_ics(session), content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{session.public_id}.ics"'
+    return response
 
 
 @require_safe
