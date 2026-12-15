@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  {% block meta %}{% translate "Upcoming sessions" as fallback %}{% firstof theme.welcome_text|truncatewords:200|truncatechars:200 fallback as home_description %}{% if request.resolver_match.url_name == "confirm" or request.resolver_match.url_name == "manage" %}{% url 'home' as page_path %}{% else %}{% firstof request.path as page_path %}{% endif %}{% include "signups/_meta.html" with title=club_name description=home_description path=page_path %}{% endblock %}
   <title>{% block title %}{{ club_name }}{% endblock %}</title>
   <meta name="theme-color" content="{{ theme.theme_color_light }}" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="{{ theme.theme_color_dark }}" media="(prefers-color-scheme: dark)">
@@ -21,7 +22,7 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer">
-    <p>{{ club_name }}</p>
+    <p>{{ club_name }} · <a href="{% url 'privacy' %}">{% translate "Privacy" %}</a></p>
     <form class="lang" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Language' %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">

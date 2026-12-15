@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -47,6 +48,18 @@ def home(request):
         request,
         "signups/home.html",
         {"sessions": [(session, session.places_left()) for session in sessions]},
+    )
+
+
+@require_safe
+def privacy(request):
+    return render(
+        request,
+        "signups/privacy.html",
+        {
+            "retention_days": settings.SIGNUP_RETENTION_DAYS,
+            "privacy_contact": settings.PRIVACY_CONTACT,
+        },
     )
 
 

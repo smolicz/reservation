@@ -1,0 +1,28 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Privacy" %} – {{ club_name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Privacy" %}</h1>
+<p>{% blocktranslate %}We keep as little about you as we can. Here is what {{ club_name }} stores and why.{% endblocktranslate %}</p>
+
+<h2>{% translate "What we store" %}</h2>
+<p>{% translate "When you sign up, we store your name and your email address. We also store how many adults and children are coming, the status of your sign-up, and the times of your actions, such as signing up, confirming and cancelling." %}</p>
+
+<h2>{% translate "Why we store it" %}</h2>
+<p>{% translate "We use this to organise the sessions and to count the places. We do not use it for anything else." %}</p>
+
+<h2>{% translate "Who sees it" %}</h2>
+<p>{% translate "Only the organisers of the club can see your sign-up. We do not pass it on to anyone else." %}</p>
+
+<h2>{% translate "When it is deleted" %}</h2>
+<p>{% blocktranslate count days=retention_days %}We delete your sign-up {{ days }} day after the session has ended.{% plural %}We delete your sign-up {{ days }} days after the session has ended.{% endblocktranslate %}</p>
+
+<h2>{% translate "Cookies and other servers" %}</h2>
+<p>{% translate "We only use technical cookies. One remembers your language. The other keeps the forms secure. We do not use tracking or advertising. These pages load nothing from other servers." %}</p>
+
+<h2>{% translate "Email" %}</h2>
+<p>{% translate "The emails we send you go out through the email provider of the club." %}</p>
+
+<h2>{% translate "Questions" %}</h2>
+<p>{% translate "If you have a question, or want your data deleted sooner, please write to us:" %} <a href="mailto:{{ privacy_contact }}">{{ privacy_contact }}</a></p>
+{% endblock %}
