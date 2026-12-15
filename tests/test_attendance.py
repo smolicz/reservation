@@ -1,11 +1,13 @@
 import pytest
 from django.contrib.auth.models import Permission, User
 from django.urls import reverse
+from django.utils import translation
 
 from signups.models import Signup
 from tests.factories import make_session, make_signup
 
 pytestmark = pytest.mark.django_db
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 
 
 def url(s):
@@ -18,7 +20,7 @@ def test_sorted_confirmed_only_totals_and_pending(admin_client):
     make_signup(s, name="anna", adults=1, children=3)
     make_signup(s, name="Pending Pete", status=Signup.Status.PENDING)
     make_signup(s, name="Cancelled Cara", status=Signup.Status.CANCELLED)
-    r = admin_client.get(url(s))
+    r = admin_client.get(url(s), **EN)
     assert r.status_code == 200
     assert [x.name for x in r.context["rows"]] == ["anna", "Bert"]
     assert (r.context["adults"], r.context["children"], r.context["total"]) == (3, 4, 7)
@@ -32,7 +34,7 @@ def test_sorted_confirmed_only_totals_and_pending(admin_client):
 
 def test_empty_state(admin_client):
     s = make_session()
-    html = admin_client.get(url(s)).content.decode()
+    html = admin_client.get(url(s), **EN).content.decode()
     assert "Nobody has signed up yet." in html
     assert "<table class=\"attendance-table\"" not in html
     assert "waiting for confirmation" not in html
@@ -82,12 +84,13 @@ def test_header_lines(admin_client):
 
     s = make_session(title="Play", place="Hall")
     make_signup(s, name="Bert", adults=2, children=1)
-    html = admin_client.get(url(s)).content.decode()
+    html = admin_client.get(url(s), **EN).content.decode()
     start, end = timezone.localtime(s.starts_at), timezone.localtime(s.ends_at)
-    line = (
-        f"{dformat(start, 'l')}, {date_format(start, 'DATE_FORMAT')}, "
-        f"{start:%H:%M}–{end:%H:%M}"
-    )
+    with translation.override("en"):
+        line = (
+            f"{dformat(start, 'l')}, {date_format(start, 'DATE_FORMAT')}, "
+            f"{start:%H:%M}–{end:%H:%M}"
+        )
     assert line in html
     assert "Hall" in html
     assert "Expected: 2 adults, 1 children, 3 in total" in html

@@ -6,7 +6,9 @@ email address and confirm through a link in an email; there are no accounts or
 passwords. The organiser sees how many people are coming and who cancelled
 late or did not turn up.
 
-Each club runs its own copy. The interface is in German and English.
+Each club runs its own copy, in its own colours and with its own logo. The
+interface is in German and English; members can switch at the bottom of every
+page. A session can be added to the phone's calendar with **Add to calendar**.
 
 ## Try it on your computer
 
@@ -68,10 +70,12 @@ The site is now reachable at your domain, with HTTPS set up automatically.
 3. Save, open the session again and copy the **link to share** into your group.
 
 On the session's page you see the headcount and everyone who signed up. People
-who answer some other way can be added by hand in the same table. After the
-session, tick **did not turn up** where needed. **Late cancellations and
-no-shows**, at the top of the session list, shows them across all sessions
-and can be downloaded as a CSV file.
+who answer some other way can be added by hand in the same table. Before the
+session, **Print attendance list** at the top of the same page gives you a
+list of everyone confirmed, sorted by name, with a box to tick as people
+arrive. After the session, tick **did not turn up** where needed. **Late
+cancellations and no-shows**, at the top of the session list, shows them
+across all sessions and can be downloaded as a CSV file.
 
 To call a session off, select it in the list and choose **Cancel selected
 sessions**. Everyone signed up gets an email. Changing the time or place of a
@@ -79,6 +83,30 @@ session also emails everyone signed up.
 
 More organisers can be added under **Users**; tick **Staff status** and give
 them the permissions for sessions and sign-ups.
+
+## Your club's look
+
+In the organiser area, open **Website → Appearance**.
+
+- **Ready-made styles:** six styles (Forest, Lake, Berry, Sunshine, Coral and
+  Slate) set the colour, background, letters and corners with one click.
+- **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
+  the colour picker. Text always stays readable, in light and in dark mode:
+  where your colour would be hard to read, the site uses a slightly darker
+  shade for links (in dark mode, a lighter one) and says so when it has
+  adjusted your colour.
+- **Background**, **Font** and **Corners:** a plain or lightly tinted
+  background, standard, rounded or classic letters, and square, soft or round
+  corners.
+- **Logo:** a PNG, JPEG or WebP picture of at most 300 KB. It appears at the top
+  of every page, in the organiser area and in link previews, for example in
+  WhatsApp.
+- **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
+- **Welcome text:** a few words at the top of the home page.
+
+The preview below the form shows a session page in light and dark mode side
+by side and follows your changes as you make them. Once you save, members see
+the new look straight away.
 
 ## Update
 
@@ -109,6 +137,14 @@ following command runs, so schedule it daily on the server with `crontab -e`:
 15 3 * * * cd /path/to/reservation && docker compose exec -T app python manage.py purge_old_signups
 ```
 
+## Privacy page
+
+Every page links to a privacy page at `/privacy/`. In plain words, it tells
+members what is stored, why, who sees it, when it is deleted and whom to
+write to with questions: the `PRIVACY_CONTACT` address, or `DEFAULT_FROM_EMAIL`
+if that is not set. It also says that the site uses only technical cookies and
+loads nothing from other servers.
+
 ## Settings
 
 All settings are environment variables in `.env`.
@@ -118,12 +154,13 @@ All settings are environment variables in `.env`.
 | `SITE_DOMAIN` | Domain the web server answers on | required |
 | `SITE_URL` | Full address, used in emailed links | required |
 | `SECRET_KEY` | Long random text; `openssl rand -hex 32` | required |
-| `CLUB_NAME` | Name shown on pages and in emails | `Verein` |
+| `CLUB_NAME` | Name shown on pages and in emails, unless one is set under **Appearance** | `Verein` |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | Mail server | port `587`, TLS on |
 | `DEFAULT_FROM_EMAIL` | Sender address | `noreply@localhost` |
 | `TIME_ZONE` | Time zone for all dates | `Europe/Zurich` |
 | `LANGUAGE_CODE` | Language of emails and the default for pages (`de` or `en`) | `de` |
 | `SIGNUP_RETENTION_DAYS` | Days to keep sign-ups after a session | `365` |
+| `PRIVACY_CONTACT` | Address for privacy questions, shown on the privacy page | `DEFAULT_FROM_EMAIL` |
 | `DATABASE_URL` | Database location | SQLite file in `/data` |
 
 Without `EMAIL_HOST`, emails are printed to the log (`docker compose logs app`)

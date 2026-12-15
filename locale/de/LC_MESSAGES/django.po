@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-11 21:41+0100\n"
+"POT-Creation-Date: 2026-12-15 23:06+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -21,8 +21,8 @@ msgstr[0] ""
 "%(count)d E-Mail konnte nicht gesendet werden. Bitte informieren Sie diese "
 "Person selbst."
 msgstr[1] ""
-"%(count)d E-Mails konnten nicht gesendet werden. Bitte informieren Sie diese"
-" Personen selbst."
+"%(count)d E-Mails konnten nicht gesendet werden. Bitte informieren Sie diese "
+"Personen selbst."
 
 msgid "headcount"
 msgstr "Teilnehmerzahl"
@@ -54,6 +54,18 @@ msgstr "Markierung «nicht erschienen» entfernen"
 
 msgid "Sign-ups"
 msgstr "Anmeldungen"
+
+msgid "Fewer adults"
+msgstr "Weniger Erwachsene"
+
+msgid "More adults"
+msgstr "Mehr Erwachsene"
+
+msgid "Fewer children"
+msgstr "Weniger Kinder"
+
+msgid "More children"
+msgstr "Mehr Kinder"
 
 msgid "Adults"
 msgstr "Erwachsene"
@@ -168,6 +180,38 @@ msgstr "Anmeldungen"
 msgid "Late cancellations and no-shows"
 msgstr "Späte Abmeldungen und Nichterscheinen"
 
+msgid "Too many attempts. Please try again later."
+msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
+
+msgid "Attendance list"
+msgstr "Anwesenheitsliste"
+
+#, python-format
+msgid "Expected: %(adults)s adults, %(children)s children, %(total)s in total"
+msgstr ""
+"Erwartet: %(adults)s Erwachsene, %(children)s Kinder, insgesamt %(total)s"
+
+msgid "Print"
+msgstr "Drucken"
+
+msgid "You can also use your browser's print command."
+msgstr "Sie können auch die Druckfunktion Ihres Browsers verwenden."
+
+#, python-format
+msgid "%(n)s sign-up is still waiting for confirmation."
+msgid_plural "%(n)s sign-ups are still waiting for confirmation."
+msgstr[0] "%(n)s Anmeldung wartet noch auf Bestätigung."
+msgstr[1] "%(n)s Anmeldungen warten noch auf Bestätigung."
+
+msgid "Arrived"
+msgstr "Anwesend"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "Nobody has signed up yet."
+msgstr "Noch niemand hat sich angemeldet."
+
 msgid "Download as CSV"
 msgstr "Als CSV herunterladen"
 
@@ -189,6 +233,13 @@ msgstr "Nicht erschienen"
 msgid "Nobody has cancelled late or missed a session."
 msgstr "Niemand hat sich spät abgemeldet oder einen Anlass verpasst."
 
+msgid "Print attendance list"
+msgstr "Anwesenheitsliste drucken"
+
+#, python-format
+msgid "%(taken)s of %(max)s places taken"
+msgstr "%(taken)s von %(max)s Plätzen belegt"
+
 msgid "When"
 msgstr "Wann"
 
@@ -198,12 +249,24 @@ msgstr "Wo"
 msgid "Admission fee"
 msgstr "Eintritt"
 
+msgid "Upcoming sessions"
+msgstr "Kommende Anlässe"
+
+msgid "Privacy"
+msgstr "Datenschutz"
+
+msgid "Language"
+msgstr "Sprache"
+
 msgid "You are signed up"
 msgstr "Sie sind angemeldet"
 
 #, python-format
 msgid "Signed up: %(adults)s adults, %(children)s children"
 msgstr "Angemeldet: %(adults)s Erwachsene, %(children)s Kinder"
+
+msgid "Add to calendar"
+msgstr "Zum Kalender hinzufügen"
 
 msgid "Change or deregister"
 msgstr "Ändern oder abmelden"
@@ -232,8 +295,8 @@ msgid ""
 "This session has already started or was cancelled, so the sign-up could not "
 "be confirmed."
 msgstr ""
-"Dieser Anlass hat bereits begonnen oder wurde abgesagt. Die Anmeldung konnte"
-" deshalb nicht bestätigt werden."
+"Dieser Anlass hat bereits begonnen oder wurde abgesagt. Die Anmeldung konnte "
+"deshalb nicht bestätigt werden."
 
 #, python-format
 msgid "Hello %(name)s,"
@@ -300,8 +363,14 @@ msgstr ""
 msgid "Changed: %(title)s"
 msgstr "Geändert: %(title)s"
 
-msgid "Upcoming sessions"
-msgstr "Kommende Anlässe"
+msgid "Full"
+msgstr "Ausgebucht"
+
+#, python-format
+msgid "%(n)s place left"
+msgid_plural "%(n)s places left"
+msgstr[0] "Noch %(n)s Platz frei"
+msgstr[1] "Noch %(n)s Plätze frei"
 
 msgid "There are no upcoming sessions at the moment."
 msgstr "Zurzeit sind keine Anlässe geplant."
@@ -309,13 +378,16 @@ msgstr "Zurzeit sind keine Anlässe geplant."
 msgid "Your sign-up"
 msgstr "Ihre Anmeldung"
 
-msgid "This session has been cancelled."
-msgstr "Dieser Anlass wurde abgesagt."
+msgid "Signed up"
+msgstr "Angemeldet"
 
 #, python-format
 msgid "%(name)s: signed up with %(adults)s adults and %(children)s children."
 msgstr ""
 "%(name)s: angemeldet mit %(adults)s Erwachsenen und %(children)s Kindern."
+
+msgid "Waiting for confirmation"
+msgstr "Wartet auf Bestätigung"
 
 msgid ""
 "Not confirmed yet. Please open the confirmation link in the email we sent "
@@ -324,8 +396,14 @@ msgstr ""
 "Noch nicht bestätigt. Bitte öffnen Sie den Bestätigungslink in der E-Mail, "
 "die wir Ihnen geschickt haben."
 
+msgid "Deregistered"
+msgstr "Abgemeldet"
+
 msgid "You are deregistered from this session."
 msgstr "Sie sind von diesem Anlass abgemeldet."
+
+msgid "This session has been cancelled."
+msgstr "Dieser Anlass wurde abgesagt."
 
 msgid "Sign up again"
 msgstr "Wieder anmelden"
@@ -351,6 +429,88 @@ msgid "The session has started, so the sign-up can no longer be changed."
 msgstr ""
 "Der Anlass hat begonnen. Die Anmeldung kann nicht mehr geändert werden."
 
+#, python-format
+msgid ""
+"We keep as little about you as we can. Here is what %(club_name)s stores and "
+"why."
+msgstr ""
+"Wir speichern so wenig über Sie wie möglich. Hier lesen Sie, was wir "
+"(%(club_name)s) speichern und warum."
+
+msgid "What we store"
+msgstr "Was wir speichern"
+
+msgid ""
+"When you sign up, we store your name and your email address. We also store "
+"how many adults and children are coming, the status of your sign-up, and the "
+"times of your actions, such as signing up, confirming and cancelling."
+msgstr ""
+"Wenn Sie sich anmelden, speichern wir Ihren Namen und Ihre E-Mail-Adresse. "
+"Ausserdem speichern wir, wie viele Erwachsene und Kinder kommen, den Status "
+"Ihrer Anmeldung sowie die Zeitpunkte von Anmeldung, Bestätigung und "
+"Abmeldung."
+
+msgid "Why we store it"
+msgstr "Wozu wir das speichern"
+
+msgid ""
+"We use this to organise the sessions and to count the places. We do not use "
+"it for anything else."
+msgstr ""
+"Wir brauchen diese Angaben, um die Anlässe zu organisieren und die Plätze zu "
+"zählen. Wir verwenden sie für nichts anderes."
+
+msgid "Who sees it"
+msgstr "Wer Ihre Angaben sieht"
+
+msgid ""
+"Only the organisers of the club can see your sign-up. We do not pass it on "
+"to anyone else."
+msgstr ""
+"Nur das Organisationsteam des Vereins kann Ihre Anmeldung sehen. Wir geben "
+"sie an niemanden weiter."
+
+msgid "When it is deleted"
+msgstr "Wann wir Ihre Angaben löschen"
+
+#, python-format
+msgid "We delete your sign-up %(days)s day after the session has ended."
+msgid_plural ""
+"We delete your sign-up %(days)s days after the session has ended."
+msgstr[0] "Wir löschen Ihre Anmeldung %(days)s Tag nach dem Ende des Anlasses."
+msgstr[1] ""
+"Wir löschen Ihre Anmeldung %(days)s Tage nach dem Ende des Anlasses."
+
+msgid "Cookies and other servers"
+msgstr "Cookies und andere Server"
+
+msgid ""
+"We only use technical cookies. One remembers your language. The other keeps "
+"the forms secure. We do not use tracking or advertising. These pages load "
+"nothing from other servers."
+msgstr ""
+"Wir verwenden nur technisch nötige Cookies. Eines merkt sich Ihre Sprache. "
+"Das andere schützt die Formulare vor Missbrauch. Wir verwenden weder "
+"Tracking noch Werbung. Diese Seiten laden nichts von anderen Servern."
+
+msgid "The emails we send you go out through the email provider of the club."
+msgstr ""
+"Die E-Mails, die wir Ihnen schicken, werden über den E-Mail-Anbieter des "
+"Vereins versendet."
+
+msgid "Questions"
+msgstr "Fragen"
+
+msgid ""
+"If you have a question, or want your data deleted sooner, please write to us:"
+msgstr ""
+"Wenn Sie eine Frage haben oder Ihre Angaben früher gelöscht haben möchten, "
+"schreiben Sie uns bitte:"
+
+#, python-format
+msgid "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
+msgstr "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
+
 msgid "Sign-up for this session is closed."
 msgstr "Die Anmeldung für diesen Anlass ist geschlossen."
 
@@ -359,12 +519,6 @@ msgstr "Dieser Anlass ist ausgebucht."
 
 msgid "Sign up"
 msgstr "Anmelden"
-
-#, python-format
-msgid "%(n)s place left"
-msgid_plural "%(n)s places left"
-msgstr[0] "Noch %(n)s Platz frei"
-msgstr[1] "Noch %(n)s Plätze frei"
 
 msgid "We send you one email with a link to confirm."
 msgstr "Wir schicken Ihnen eine E-Mail mit einem Link zur Bestätigung."
@@ -380,12 +534,13 @@ msgstr ""
 msgid "Check your email"
 msgstr "Bitte prüfen Sie Ihre E-Mails"
 
-msgid ""
-"We have sent you an email with a link. Your sign-up counts once you have "
-"opened that link."
+msgid "Open the email we have just sent you."
+msgstr "Öffnen Sie die E-Mail, die wir Ihnen soeben geschickt haben."
+
+msgid "Tap the link in it. Your sign-up counts once you have opened that link."
 msgstr ""
-"Wir haben Ihnen eine E-Mail mit einem Link geschickt. Ihre Anmeldung zählt, "
-"sobald Sie diesen Link geöffnet haben."
+"Tippen Sie auf den Link darin. Ihre Anmeldung zählt, sobald Sie diesen Link "
+"geöffnet haben."
 
 msgid ""
 "Nothing there after a few minutes? Check the spam folder, or sign up again."
@@ -395,9 +550,6 @@ msgstr ""
 
 msgid "Back to the session"
 msgstr "Zurück zum Anlass"
-
-msgid "Too many attempts. Please try again later."
-msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
 
 msgid "We could not send the email. Please try again in a moment."
 msgstr ""
@@ -409,3 +561,128 @@ msgstr "Für so viele Personen sind nicht mehr genügend Plätze frei."
 
 msgid "This session can no longer be changed."
 msgstr "Dieser Anlass kann nicht mehr geändert werden."
+
+msgid "Current logo"
+msgstr "Aktuelles Logo"
+
+msgid "Light mode"
+msgstr "Heller Modus"
+
+msgid "Preview, light mode"
+msgstr "Vorschau, heller Modus"
+
+msgid "Dark mode"
+msgstr "Dunkler Modus"
+
+msgid "Preview, dark mode"
+msgstr "Vorschau, dunkler Modus"
+
+msgid ""
+"Your colour was made a little darker for links, so that text stays readable."
+msgstr ""
+"Ihre Farbe wurde für Links etwas abgedunkelt, damit der Text gut lesbar "
+"bleibt."
+
+msgid "Website"
+msgstr "Website"
+
+msgid "Logo"
+msgstr "Logo"
+
+msgid "PNG, JPEG or WebP, at most 300 KB."
+msgstr "PNG, JPEG oder WebP, höchstens 300 KB."
+
+msgid "Remove logo"
+msgstr "Logo entfernen"
+
+msgid ""
+"Pages in dark mode use a lighter shade of this colour where needed, so that "
+"text stays readable."
+msgstr ""
+"Im dunklen Modus verwenden die Seiten wo nötig einen helleren Ton dieser "
+"Farbe, damit der Text gut lesbar bleibt."
+
+msgid "The logo can be at most 300 KB."
+msgstr "Das Logo darf höchstens 300 KB gross sein."
+
+msgid "Please choose a PNG, JPEG or WebP picture."
+msgstr "Bitte wählen Sie ein Bild im Format PNG, JPEG oder WebP."
+
+msgid "Enter a colour as six hex digits, for example #1f6f5c."
+msgstr ""
+"Geben Sie die Farbe als sechsstelligen Hex-Code ein, zum Beispiel #1f6f5c."
+
+msgid "Plain"
+msgstr "Schlicht"
+
+msgid "Tinted"
+msgstr "Leicht getönt"
+
+msgid "Standard"
+msgstr "Standard"
+
+msgid "Rounded"
+msgstr "Abgerundet"
+
+msgid "Classic"
+msgstr "Klassisch"
+
+msgid "Square"
+msgstr "Eckig"
+
+msgid "Soft"
+msgstr "Sanft"
+
+msgid "Round"
+msgstr "Rund"
+
+msgid "Club colour"
+msgstr "Vereinsfarbe"
+
+msgid "Background"
+msgstr "Hintergrund"
+
+msgid "Font"
+msgstr "Schrift"
+
+msgid "Corners"
+msgstr "Ecken"
+
+msgid "Club name"
+msgstr "Vereinsname"
+
+msgid "Welcome text"
+msgstr "Begrüssungstext"
+
+msgid "appearance"
+msgstr "Erscheinungsbild"
+
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
+msgid "Forest"
+msgstr "Wald"
+
+msgid "Lake"
+msgstr "See"
+
+msgid "Berry"
+msgstr "Beere"
+
+msgid "Sunshine"
+msgstr "Sonnenschein"
+
+msgid "Coral"
+msgstr "Koralle"
+
+msgid "Slate"
+msgstr "Schiefer"
+
+msgid "Pick the club colour"
+msgstr "Vereinsfarbe auswählen"
+
+msgid "Ready-made styles"
+msgstr "Vorlagen"
+
+msgid "Preview"
+msgstr "Vorschau"
