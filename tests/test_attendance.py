@@ -93,5 +93,27 @@ def test_header_lines(admin_client):
         )
     assert line in html
     assert "Hall" in html
-    assert "Expected: 2 adults, 1 children, 3 in total" in html
+    assert "Adults: 2 · Children: 1 · Total: 3" in html
     assert "<h2>Attendance list</h2>" in html
+
+
+def test_names_with_accents_sort_with_their_letter(admin_client):
+    s = make_session()
+    for name in ("Manage Me", "Bert", "Ärger Ömer", "anna", "Zoë", "Émile"):
+        make_signup(s, name=name)
+    r = admin_client.get(url(s), **EN)
+    assert [x.name for x in r.context["rows"]] == [
+        "anna", "Ärger Ömer", "Bert", "Émile", "Manage Me", "Zoë",
+    ]
+
+
+def test_print_button_appears_only_with_javascript(admin_client):
+    html = admin_client.get(url(make_session()), **EN).content.decode()
+    assert '<button type="button" class="button" data-print hidden>' in html
+    assert 'removeAttribute("hidden")' in html
+
+
+def test_printing_hides_the_sidebar_and_its_toggle(admin_client):
+    html = admin_client.get(url(make_session()), **EN).content.decode()
+    print_css = html.split("@media print{", 1)[1].split("</style>", 1)[0]
+    assert "#toggle-nav-sidebar" in print_css and "#nav-sidebar" in print_css

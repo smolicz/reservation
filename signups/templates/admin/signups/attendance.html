@@ -6,7 +6,8 @@
 .attendance-table .tick{display:inline-block;width:18px;height:18px;border:1px solid currentColor;vertical-align:middle}
 .attendance-table .num{text-align:right}
 @media print{
-#header,nav,.breadcrumbs,#footer,[data-print],.attendance-hint,.messagelist,.theme-toggle{display:none !important}
+#header,nav,#nav-sidebar,#toggle-nav-sidebar,.breadcrumbs,#footer,[data-print],.attendance-hint,.messagelist,.theme-toggle{display:none !important}
+.main{display:block}
 body,#container,#content{background:#fff;color:#000}
 #content{padding:0;margin:0}
 .attendance-table,.attendance-table th,.attendance-table td{border:1px solid #000;color:#000;background:#fff}
@@ -22,6 +23,7 @@ body,#container,#content{background:#fff;color:#000}
 document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll("[data-print]").forEach(function (b) {
     b.addEventListener("click", function () { window.print(); });
+    b.removeAttribute("hidden");
   });
 });
 </script>
@@ -31,8 +33,8 @@ document.addEventListener("DOMContentLoaded", function () {
 <h2>{% translate "Attendance list" %}</h2>
 <p>{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</p>
 <p>{{ session.place }}</p>
-<p>{% blocktranslate with adults=adults children=children total=total %}Expected: {{ adults }} adults, {{ children }} children, {{ total }} in total{% endblocktranslate %}</p>
-<p><button type="button" class="button" data-print>{% translate "Print" %}</button>
+<p>{% blocktranslate with adults=adults children=children total=total %}Adults: {{ adults }} · Children: {{ children }} · Total: {{ total }}{% endblocktranslate %}</p>
+<p><button type="button" class="button" data-print hidden>{% translate "Print" %}</button>
 <span class="attendance-hint">{% translate "You can also use your browser's print command." %}</span></p>
 {% if pending_count %}
 <p>{% blocktranslate count n=pending_count %}{{ n }} sign-up is still waiting for confirmation.{% plural %}{{ n }} sign-ups are still waiting for confirmation.{% endblocktranslate %}</p>

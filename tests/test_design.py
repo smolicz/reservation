@@ -114,6 +114,14 @@ def test_manage_page_status_label(client, status, label):
     assert chip and label in chip.group(1) and "<svg" in chip.group(1)
 
 
+def test_numbers_are_label_value_pairs(client):
+    signup = make_signup(make_session(), name="Anna Muster", adults=1, children=2)
+    confirmed = page(client, reverse("confirm", args=[signup.token]))
+    assert "Adults: 1 · Children: 2" in confirmed
+    manage = page(client, reverse("manage", args=[signup.token]))
+    assert "Anna Muster — Adults: 1 · Children: 2" in manage
+
+
 def test_number_inputs_are_steppers(client):
     s = make_session()
     html = session_page(client, s)
