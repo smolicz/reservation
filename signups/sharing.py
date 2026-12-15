@@ -25,7 +25,9 @@ def share_text(session) -> str:
             end=end.strftime("%H:%M"),
         )
         lines = [
-            f"*{title}*",
+            # Asterisks make the title bold in WhatsApp; a title made only of
+            # asterisks keeps its own text instead of an empty bold marker.
+            f"*{title}*" if title else _one_line(session.title),
             when,
             _one_line(session.place),
             f"{_('Sign up:')} {session_url(session)}",

@@ -4,6 +4,7 @@ from datetime import datetime, timezone as dt_timezone
 
 import pytest
 from django.urls import reverse
+from django.utils.html import escape
 from django.utils import timezone
 
 from signups.links import session_url
@@ -104,3 +105,22 @@ def test_posting_the_change_form_still_saves(admin_client):
     assert r.status_code == 302
     s.refresh_from_db()
     assert s.title == "Renamed"
+
+
+@pytest.mark.django_db
+def test_share_text_title_of_only_asterisks_has_no_empty_bold(settings):
+    settings.LANGUAGE_CODE = "en"
+    first = share_text(fixed_session(title="***")).split("\n")[0]
+    assert first != "**" and first.strip()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("title", ["Kinderfest 🎈 & Spiele", "Lange Veranstaltung " * 10])
+def test_admin_panel_handles_emoji_and_long_titles(admin_client, settings, title):
+    settings.LANGUAGE_CODE = "en"
+    s = fixed_session(title=title)
+    body = admin_client.get(
+        reverse("admin:signups_session_change", args=[s.pk]), HTTP_ACCEPT_LANGUAGE="en"
+    ).content.decode()
+    text = body.split('id="share-text"', 1)[1].split("</textarea>", 1)[0]
+    assert escape(" ".join(title.split())) in text

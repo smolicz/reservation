@@ -1,7 +1,11 @@
 {% extends "admin/change_form.html" %}
 {% load i18n static %}
 {% block extrahead %}{{ block.super }}<script src="{% static 'signups/admin-share.js' %}" defer></script>
-<style>.share-panel .form-row > * { vertical-align: middle; } .share-panel .form-row .button { margin: 4px 8px 4px 0; } .share-status { color: var(--body-quiet-color); margin: 0 10px 10px; min-height: 1.4em; }</style>
+<style>
+.share-panel .form-row > * { vertical-align: middle; }
+.share-panel .form-row .button { display: inline-block; margin: 4px 8px 4px 0; padding: 8px 14px; font-size: .8125rem; line-height: 1.2; }
+.share-status { color: var(--body-quiet-color); margin: 0; padding: 0 10px 10px; min-height: 1.4em; }
+</style>
 {% endblock %}
 {% block object-tools-items %}
 {% if original and change %}<li><a href="{% url 'admin:signups_session_attendance' original.pk %}">{% translate "Print attendance list" %}</a></li>{% endif %}
