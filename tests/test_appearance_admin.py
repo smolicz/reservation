@@ -126,7 +126,8 @@ def test_logo_at_the_limit_is_accepted(admin_client):
 def test_logo_can_be_removed(admin_client):
     set_appearance(logo=PNG, logo_type="image/png")
     page = admin_client.get(CHANGE_URL, **EN).content.decode()
-    assert '<img src="/brand/logo?v=' in page
+    assert re.search(r'<img src="/brand/logo\?v=\d+" alt="Current logo" height="48">', page)
+    assert 'name="remove_logo"' in page
     response = admin_client.post(CHANGE_URL, form_data(remove_logo="on"))
     assert response.status_code == 302
     appearance = Appearance.objects.get()
@@ -143,6 +144,7 @@ def test_new_logo_wins_over_remove(admin_client):
 def test_change_page_offers_presets_and_two_previews(admin_client):
     set_appearance(accent="#a23b72", font="rounded")
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert 'name="remove_logo"' not in html  # nothing to remove yet
     for preset in PRESETS:
         assert str(preset["label"]) in html
     assert 'data-accent="#f2b705"' in html

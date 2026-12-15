@@ -99,7 +99,9 @@ class AppearanceAdmin(admin.ModelAdmin):
 
     @admin.display(description=_("Current logo"))
     def current_logo(self, obj):
-        return format_html('<img src="{}" alt="" height="48">', theme_from(obj).logo_url)
+        return format_html(
+            '<img src="{}" alt="{}" height="48">', theme_from(obj).logo_url, _("Current logo")
+        )
 
     def get_urls(self):
         return [
