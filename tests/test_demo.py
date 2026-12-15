@@ -185,3 +185,19 @@ def test_admin_change_form_hint(admin_client):
     gym.is_example = False
     gym.save()
     assert "demo --remove" not in admin_client.get(url, **EN).content.decode()
+
+
+def test_remove_message_counts_one_session_in_the_singular():
+    demo.create_examples()
+    Session.objects.exclude(title="Parent-and-child gym").delete()
+    out = StringIO()
+    call_command("demo", "--remove", stdout=out)
+    assert "Removed 1 example session." in out.getvalue()
+
+
+def test_home_card_chips_share_one_row(client):
+    demo.create_examples()
+    body = client.get("/", **EN).content.decode()
+    gym_card = body.split("Parent-and-child gym", 1)[1].split("</a>", 1)[0]
+    row = gym_card.split('<span class="chips">', 1)[1]
+    assert "chip-neutral" in row and "chip-ok" in row
