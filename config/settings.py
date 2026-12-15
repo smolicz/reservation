@@ -99,9 +99,12 @@ if DATABASES["default"]["ENGINE"].endswith("sqlite3"):
     DATABASES["default"].setdefault("OPTIONS", {})["transaction_mode"] = "IMMEDIATE"
 if TESTING and DATABASES["default"]["ENGINE"].endswith("sqlite3"):
     # A real file, so tests can exercise two requests at the same moment.
+    # One file per test process, so two runs at once do not delete each other's.
     import tempfile
 
-    DATABASES["default"]["TEST"] = {"NAME": str(Path(tempfile.gettempdir()) / "reservation-test.sqlite3")}
+    DATABASES["default"]["TEST"] = {
+        "NAME": str(Path(tempfile.gettempdir()) / f"reservation-test-{os.getpid()}.sqlite3")
+    }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_PASSWORD_VALIDATORS = [
