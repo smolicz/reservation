@@ -8,6 +8,35 @@ late or did not turn up.
 
 Each club runs its own copy. The interface is in German and English.
 
+## Try it on your computer
+
+You can try everything on your own computer first, without a server, a domain
+or a mail account. Emails are not sent; they appear in the terminal instead,
+so you can open the confirmation links from there.
+
+With [Docker](https://docs.docker.com/get-docker/) installed, run this in the
+project folder:
+
+```sh
+docker build -t reservation .
+docker run --rm --name reservation -p 8000:8000 \
+  -e SECRET_KEY=try-it-out -e SITE_URL=http://localhost:8000 reservation
+```
+
+In a second terminal, create your organiser login:
+
+```sh
+docker exec -it reservation python manage.py createsuperuser
+```
+
+Then open <http://localhost:8000/admin/>, log in, and follow
+**Your first session** below. Open the session's link to sign up as a member;
+the email with the confirmation link is printed in the first terminal. Pages
+are in German or English, depending on your browser's language. Everything is
+deleted when you stop it with Ctrl+C.
+
+Without Docker, Python 3.12 works too; see **Development** at the end.
+
 ## What you need
 
 - A server with Docker (any small Linux server will do).
