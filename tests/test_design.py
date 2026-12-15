@@ -222,8 +222,10 @@ def test_home_shows_no_places_once_a_session_has_started(client):
 
 def test_stepper_announces_the_field_label_with_the_number():
     js = STEPPERS_JS.read_text(encoding="utf-8")
-    assert "input.labels" in js
-    assert re.search(r'status\.textContent = .*": " \+ value', js)
+    assert "var field = input.labels" in js
+    assert 'status.textContent = field ? field + ": " + value : value;' in js
+    # "label" is the buttons' own aria-label inside button(); do not shadow it.
+    assert "var label" not in js
 
 
 def test_static_budgets():
