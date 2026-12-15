@@ -478,3 +478,21 @@ Logos may be WebP, which some email clients do not show. The `alt` is always the
   - one sentence that emails carry the club's colours and logo;
   - fix any README sentence the round made untrue, for example about the language switch.
 - [ ] Run the full suite, `makemigrations --check`, size budgets, and confirm no `ß` in `locale/`. Commit: `feat: German for sharing, sample data and emails; docs`.
+
+---
+
+### Task 7: Polish from the previous round's deferred list
+
+These are the minors the look-and-theming round deferred. Each is small; do them in this order, each with a test first.
+
+**Files:** as needed in `signups/views.py`, `signups/static/signups/site.css`, `signups/templates/signups/privacy.html`, `theming/views.py` (favicon letter), `tests/`. Translate any new string into German in this task (same rules as Task 6) and recompile the `.mo`.
+
+1. **Home page queries.** The home page calls `places_left()` per session (one or more queries each). Annotate the confirmed headcount in the home queryset so the page uses a fixed number of queries whatever the number of sessions. Test with `django_assert_max_num_queries` for 1 and for 10 sessions (same bound).
+2. **Capacity bar and header stripe for pale colours.** The bar fill and the 4 px header stripe use `--accent`; for pale club colours that is about 1.4:1 against the page. Use `--accent-edge` (≥ 3:1 by construction, identical to the accent for most colours). Test: the CSS rules use `var(--accent-edge)`; Playwright screenshot of the home and session page with accent `#f8c8dc`.
+3. **Stepper row at 200 % text on a 320 px screen.** At 320 px viewport with 200 % text size (Chromium: set `html{font-size:200%}` via an injected style, or the page zoom), the adults/children stepper row is about 46 px wider than the card. Make the row wrap (label above the control when there is no room) without changing the 390 px layout. Verify with Playwright at 320 px + 200 % text: no element of `.numbers` is wider than its card, and no horizontal scrollbar on the page; screenshot it.
+4. **Privacy page preview.** `privacy.html` inherits the home page's link-preview title/description. Give it its own: title "Privacy" + club name; description one sentence ("What {club} stores when you sign up, and for how long."). Test both meta tags.
+5. **Favicon letter.** The favicon letter is `club_name[0].upper()`; for "ß" that is "SS". Use the first character of the upper-cased first letter. Test with a club named "ßeta" → one letter.
+6. **Test hygiene.** (a) `test_no_external_urls` (find it with grep) reads every static file as UTF-8; skip binary suffixes (`.png`, `.ico`, `.woff2`, `.jpg`, `.webp`) explicitly. (b) Add a test that every icon in `signups/templates/signups/icons/` has `aria-hidden="true"` and `focusable="false"`. (c) Calendar tests: a pure-ASCII 200-character title folds into lines ≤ 75 octets with a leading space on continuations; a place containing `;`, `,`, `\` and a newline is escaped in `LOCATION`; `DTSTAMP` is `YYYYMMDDTHHMMSSZ`.
+
+- [ ] One commit per item or two; the subject says what changed for the person using it (`fix: home page stays fast with many sessions`, etc.).
+- [ ] Full suite, budgets, `makemigrations --check`, `.po` without fuzzy/untranslated/ß.
