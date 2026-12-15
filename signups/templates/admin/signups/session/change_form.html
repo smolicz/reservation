@@ -1,0 +1,6 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+{% block object-tools-items %}
+{% if original and change %}<li><a href="{% url 'admin:signups_session_attendance' original.pk %}">{% translate "Print attendance list" %}</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}

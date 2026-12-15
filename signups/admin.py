@@ -86,10 +86,16 @@ class SessionAdmin(admin.ModelAdmin):
     def get_urls(self):
         from django.urls import path
 
+        from signups.attendance import attendance_view
         from signups.penalties import penalties_view
 
         return [
             path("penalties/", self.admin_site.admin_view(penalties_view), name="signups_penalties"),
+            path(
+                "<int:pk>/attendance/",
+                self.admin_site.admin_view(attendance_view),
+                name="signups_session_attendance",
+            ),
         ] + super().get_urls()
 
     def get_actions(self, request):

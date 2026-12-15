@@ -1,0 +1,68 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block extrastyle %}{{ block.super }}
+<style>
+.attendance-hint{color:var(--body-quiet-color)}
+.attendance-table .tick{display:inline-block;width:18px;height:18px;border:1px solid currentColor;vertical-align:middle}
+.attendance-table .num{text-align:right}
+@media print{
+#header,nav,.breadcrumbs,#footer,[data-print],.attendance-hint,.messagelist,.theme-toggle,#toggle-theme{display:none !important}
+body,#container,#content{background:#fff;color:#000}
+#content{padding:0;margin:0}
+.attendance-table,.attendance-table th,.attendance-table td{border:1px solid #000;color:#000;background:#fff}
+.attendance-table{border-collapse:collapse;width:100%}
+.attendance-table th,.attendance-table td{padding:6px 8px}
+.attendance-table tr{break-inside:avoid;page-break-inside:avoid}
+.attendance-table .tick{border:1px solid #000}
+}
+</style>
+{% endblock %}
+{% block extrahead %}{{ block.super }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("[data-print]").forEach(function (b) {
+    b.addEventListener("click", function () { window.print(); });
+  });
+});
+</script>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+<p>{{ session.starts_at|date:"l, DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</p>
+<p>{{ session.place }}</p>
+<p>{% blocktranslate with adults=adults children=children total=total %}Expected: {{ adults }} adults, {{ children }} children, {{ total }} in total{% endblocktranslate %}</p>
+<p><button type="button" class="button" data-print>{% translate "Print" %}</button>
+<span class="attendance-hint">{% translate "You can also use your browser's print command." %}</span></p>
+{% if pending_count %}
+<p>{% blocktranslate count n=pending_count %}{{ n }} sign-up is still waiting for confirmation.{% plural %}{{ n }} sign-ups are still waiting for confirmation.{% endblocktranslate %}</p>
+{% endif %}
+{% if rows %}
+<table class="attendance-table">
+  <thead><tr>
+    <th scope="col">{% translate "Name" %}</th>
+    <th scope="col" class="num">{% translate "Adults" %}</th>
+    <th scope="col" class="num">{% translate "Children" %}</th>
+    <th scope="col">{% translate "Arrived" %}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>{{ row.name }}</td>
+      <td class="num">{{ row.adults }}</td>
+      <td class="num">{{ row.children }}</td>
+      <td><span class="tick" aria-hidden="true"></span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot><tr>
+    <th scope="row">{% translate "Total" %}</th>
+    <td class="num">{{ adults }}</td>
+    <td class="num">{{ children }}</td>
+    <td></td>
+  </tr></tfoot>
+</table>
+{% else %}
+<p>{% translate "Nobody has signed up yet." %}</p>
+{% endif %}
+</div>
+{% endblock %}
