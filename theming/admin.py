@@ -2,6 +2,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone
@@ -90,6 +91,7 @@ def preview_view(request):
 class AppearanceAdmin(admin.ModelAdmin):
     form = AppearanceForm
     readonly_fields = ["current_logo"]
+    save_on_top = True
 
     def get_fields(self, request, obj=None):
         logo = ["logo_upload"]
@@ -107,10 +109,18 @@ class AppearanceAdmin(admin.ModelAdmin):
         return [
             path(
                 "preview/",
-                self.admin_site.admin_view(preview_view),
+                self.admin_site.admin_view(self.preview),
                 name="theming_appearance_preview",
             ),
         ] + super().get_urls()
+
+    def _require_view_or_change(self, request):
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+
+    def preview(self, request):
+        self._require_view_or_change(request)
+        return preview_view(request)
 
     def has_add_permission(self, request):
         return False
@@ -119,6 +129,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         return False
 
     def changelist_view(self, request, extra_context=None):
+        self._require_view_or_change(request)
         appearance = Appearance.load()
         return redirect("admin:theming_appearance_change", appearance.pk)
 
@@ -143,7 +154,8 @@ class AppearanceAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        if theme_from(obj).light.adjusted:
+        look_changed = {"accent", "background"} & set(form.changed_data)
+        if look_changed and theme_from(obj).light.adjusted:
             messages.info(
                 request,
                 _("Your colour was made a little darker for links, so that text stays readable."),

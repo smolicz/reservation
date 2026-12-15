@@ -4,6 +4,7 @@ from itertools import product
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from django.contrib.auth.models import Permission, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from theming.logo import MAX_LOGO_BYTES
@@ -79,6 +80,26 @@ def test_readable_colour_is_saved_without_explanation(admin_client):
     response = admin_client.post(CHANGE_URL, form_data(accent="#1f6f5c"), follow=True, **EN)
     assert response.status_code == 200
     assert "made a little darker" not in response.content.decode()
+
+
+def test_explanation_only_when_the_look_changes(admin_client):
+    set_appearance(accent="#f2b705")
+    response = admin_client.post(
+        CHANGE_URL, form_data(accent="#f2b705", club_name="Verein"), follow=True, **EN
+    )
+    assert response.status_code == 200
+    assert Appearance.objects.get().club_name == "Verein"
+    assert ADJUSTED not in response.content.decode()
+    response = admin_client.post(
+        CHANGE_URL, form_data(accent="#f2b705", background="tinted"), follow=True, **EN
+    )
+    assert ADJUSTED in response.content.decode()
+
+
+def test_save_buttons_also_on_top(admin_client):
+    Appearance.load()
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert html.count('name="_save"') == 2
 
 
 def test_invalid_colour_is_refused(admin_client):
@@ -211,6 +232,41 @@ def test_preview_is_for_organisers_only(client):
     assert response["Location"].startswith("/admin/login/")
 
 
+def staff_client(client, *codenames):
+    user = User.objects.create_user("helper", password="unused", is_staff=True)
+    user.user_permissions.add(
+        *Permission.objects.filter(content_type__app_label="theming", codename__in=codenames)
+    )
+    client.force_login(user)
+    return client
+
+
+def test_preview_needs_a_staff_account(client):
+    user = User.objects.create_user("member", password="unused")
+    client.force_login(user)
+    response = client.get(PREVIEW_URL)
+    assert response.status_code == 302
+    assert response["Location"].startswith("/admin/login/")
+
+
+def test_staff_without_appearance_permission_is_refused(client):
+    staff = staff_client(client)
+    assert staff.get(PREVIEW_URL).status_code == 403
+    assert staff.get(CHANGELIST_URL).status_code == 403
+    assert Appearance.objects.count() == 0  # refused before the row is created
+
+
+def test_view_only_staff_can_look_but_not_save(client):
+    Appearance.load()
+    staff = staff_client(client, "view_appearance")
+    assert staff.get(CHANGELIST_URL)["Location"] == CHANGE_URL
+    assert staff.get(CHANGE_URL, **EN).status_code == 200
+    assert staff.get(PREVIEW_URL).status_code == 200
+    response = staff.post(CHANGE_URL, form_data(accent="#f2b705"))
+    assert response.status_code == 403
+    assert Appearance.objects.get().accent == "#1f6f5c"
+
+
 def test_organiser_area_carries_club_name_logo_and_colours(admin_client):
     set_appearance(club_name='<b>&"Verein', logo=PNG, logo_type="image/png")
     html = admin_client.get("/admin/", **EN).content.decode()
@@ -245,6 +301,15 @@ def test_buttons_not_in_club_colour_keep_white_text(admin_client):
     html = admin_client.get("/admin/", **EN).content.decode()
     assert "--button-fg:#ffffff;--object-tools-fg:#ffffff}" in html
     assert "#site-name a:link,#site-name a:visited{color:var(--header-branding-color)}" in html
+
+
+def test_message_links_and_paginator_hover_stay_readable(admin_client):
+    html = admin_client.get("/admin/", **EN).content.decode()
+    # Links in messages take the message's own text colour (Django's dark
+    # message backgrounds are too dark for the link colour).
+    assert "ul.messagelist li a{color:inherit;text-decoration:underline}" in html
+    # Django puts white text on --link-hover-color, which is light in dark mode.
+    assert ".paginator a:focus,.paginator a:hover{color:var(--body-bg)}" in html
 
 
 def test_presets_match_the_spec():
