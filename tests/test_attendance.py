@@ -117,3 +117,13 @@ def test_printing_hides_the_sidebar_and_its_toggle(admin_client):
     html = admin_client.get(url(make_session()), **EN).content.decode()
     print_css = html.split("@media print{", 1)[1].split("</style>", 1)[0]
     assert "#toggle-nav-sidebar" in print_css and "#nav-sidebar" in print_css
+
+
+def test_printing_uses_the_full_page_width_and_black_totals(admin_client):
+    html = admin_client.get(url(make_session()), **EN).content.decode()
+    print_css = html.split("@media print{", 1)[1].split("</style>", 1)[0]
+    # Django's nav_sidebar.css keeps room for the hidden sidebar unless reset.
+    assert ".main.shifted > #nav-sidebar + .content" in print_css
+    assert "max-width:none" in print_css
+    # The totals row must not keep the admin's (possibly dark-mode) text colour on paper.
+    assert ".attendance-table tfoot th,.attendance-table tfoot td{color:#000}" in print_css

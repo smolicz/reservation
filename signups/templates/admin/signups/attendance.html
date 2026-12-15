@@ -9,6 +9,7 @@
 @media print{
 #header,nav,#nav-sidebar,#toggle-nav-sidebar,.breadcrumbs,#footer,[data-print],.attendance-hint,.messagelist,.theme-toggle{display:none !important}
 .main{display:block}
+.main.shifted > #nav-sidebar + .content,.main > #nav-sidebar + .content{max-width:none}
 body,#container,#content{background:#fff;color:#000}
 #content{padding:0;margin:0}
 .attendance-table,.attendance-table th,.attendance-table td{border:1px solid #000;color:#000;background:#fff}
@@ -16,6 +17,7 @@ body,#container,#content{background:#fff;color:#000}
 .attendance-table th,.attendance-table td{padding:6px 8px}
 .attendance-table tr{break-inside:avoid;page-break-inside:avoid}
 .attendance-table .tick{border:1px solid #000}
+.attendance-table tfoot th,.attendance-table tfoot td{color:#000}
 }
 </style>
 {% endblock %}
