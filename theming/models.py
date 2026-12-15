@@ -9,14 +9,18 @@ CACHE_KEY = "theming.appearance"
 CACHE_SECONDS = 60
 
 
+def _invalid_colour():
+    return ValidationError(
+        _("Enter a colour as six hex digits, for example #1f6f5c."),
+        code="invalid_colour",
+    )
+
+
 def validate_colour(value):
     try:
         normalize_hex(value)
     except ValueError:
-        raise ValidationError(
-            _("Enter a colour as six hex digits, for example #1f6f5c."),
-            code="invalid_colour",
-        ) from None
+        raise _invalid_colour() from None
 
 
 class Appearance(models.Model):
@@ -66,7 +70,8 @@ class Appearance(models.Model):
         try:
             self.accent = normalize_hex(self.accent)
         except ValueError:
-            pass  # full_clean() reports it; never store a half-valid colour silently
+            raise ValidationError({"accent": _invalid_colour()}) from None
+        self.club_name = self.club_name.strip()
         super().save(*args, **kwargs)
         cache.delete(CACHE_KEY)
 

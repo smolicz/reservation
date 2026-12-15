@@ -5,7 +5,9 @@ from django.conf import settings
 from django.utils.safestring import SafeString
 
 from theming.models import Appearance
-from theming.palette import Palette, build_palettes
+from theming.palette import Palette, build_palettes, normalize_hex
+
+DEFAULT_ACCENT = "#1f6f5c"
 
 FONT_STACKS = {
     "standard": 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
@@ -75,8 +77,13 @@ class Theme:
 
 
 def theme_from(appearance: Appearance) -> Theme:
+    try:
+        normalize_hex(appearance.accent)
+        accent = appearance.accent
+    except ValueError:
+        accent = DEFAULT_ACCENT  # a row written outside save()
     light, dark = build_palettes(
-        appearance.accent, tinted=appearance.background == Appearance.Background.TINTED
+        accent, tinted=appearance.background == Appearance.Background.TINTED
     )
     radius, button_radius = RADII.get(appearance.corners, RADII["soft"])
     logo_url = None

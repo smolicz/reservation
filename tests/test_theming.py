@@ -14,11 +14,6 @@ pytestmark = pytest.mark.django_db
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 10
 
 
-@pytest.fixture(autouse=True)
-def _fresh_cache():
-    cache.clear()
-
-
 def set_appearance(**values):
     appearance = Appearance.load()
     for key, value in values.items():
@@ -43,6 +38,30 @@ def test_invalid_colour_fails_validation():
     with pytest.raises(ValidationError) as error:
         Appearance(accent="red").full_clean()
     assert "accent" in error.value.message_dict
+
+
+def test_save_refuses_invalid_colour():
+    with pytest.raises(ValidationError) as error:
+        Appearance(accent="red").save()
+    assert "accent" in error.value.message_dict
+    assert Appearance.objects.count() == 0
+
+
+def test_unparseable_stored_values_fall_back_to_defaults(client):
+    Appearance.load()
+    Appearance.objects.filter(pk=1).update(
+        accent="red", font="x", corners="y", background="z"
+    )
+    cache.clear()
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "--accent:#1f6f5c" in response.content.decode()
+    assert client.get("/favicon.svg").status_code == 200
+
+
+def test_club_name_is_stripped_on_save():
+    set_appearance(club_name="  Verein  ")
+    assert Appearance.load().club_name == "Verein"
 
 
 def test_club_name_falls_back_to_setting(settings, client):
