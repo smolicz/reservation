@@ -11,9 +11,11 @@ from django.contrib.auth.models import Permission, User
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import SafeString
+from django.utils.text import Truncator
 
 from signups.links import session_url
-from signups.qr import qr_png, qr_svg
+from signups.poster import short_description
+from signups.qr import qr_modules, qr_png, qr_svg
 from tests.factories import make_session
 from theming.palette import contrast
 from theming.theme import current_theme
@@ -52,7 +54,12 @@ def staff(client, *codenames):
 
 
 def expected_qr(data):
-    return segno.make(data, error="m", micro=False, boost_error=False)
+    """M is the floor; segno may raise it when the size stays the same."""
+    return segno.make(data, error="m", micro=False)
+
+
+def link_paragraph(html):
+    return re.search(r'<p class="link"[^>]*>(.*?)</p>', html).group(0)
 
 
 # ---- URLs and permissions ----
@@ -105,7 +112,7 @@ def test_poster_shows_escaped_facts_link_and_qr(admin_client, settings):
     assert "Bring &lt;em&gt;socks&lt;/em&gt;." in html
     for raw in ("<b>games", "<i>B", "<script>alert", "<em>socks"):
         assert raw not in html
-    assert f"https://club.example/s/{s.public_id}/" in html
+    assert re.sub(r"<[^>]+>", "", link_paragraph(html)) == f"https://club.example/s/{s.public_id}/"
     assert re.search(r'<svg[^>]*class="qr"', html)
     assert 'class="qr-box" role="img" aria-label="QR code: link to sign up"' in html
     assert "Sign up now" in html
@@ -147,8 +154,10 @@ def test_poster_has_print_button_and_back_link(admin_client, settings):
 def test_poster_language_is_the_installation_language(admin_client, settings, language):
     settings.LANGUAGE_CODE = language
     r = admin_client.get(poster_url(make_session()), **EN)
-    assert f'<html lang="{language}"' in r.content.decode()
+    html = r.content.decode()
+    assert f'<html lang="{language}"' in html
     assert r["Content-Language"] == language
+    assert re.search(r'--qr-ratio:\d\.\d{4}"', html)  # a decimal point, never a comma
 
 
 def test_description_is_shortened_at_a_word(admin_client, settings):
@@ -237,16 +246,58 @@ def test_qr_svg_is_safe_markup_without_text():
     assert 'stroke="#000"' in svg and 'fill="#fff"' in svg
 
 
-def test_qr_svg_matches_segno_with_error_correction_exactly_m():
-    data = "https://club.example/s/abc123/"
+@pytest.mark.parametrize("data", [
+    "https://club.example/s/abc123/",  # segno raises this one to Q at the same size
+    "http://localhost:8000/s/AbCdEfGh/",
+    "https://anmeldung.elternverein-sonnenberg.example/s/AbCdEfGh/",
+])
+def test_qr_svg_matches_segno_with_error_correction_m_or_better(data):
     options = dict(scale=1, border=4, omitsize=True, dark="#000", light="#fff", svgclass="qr")
-    assert expected_qr(data).error == "M"
+    assert expected_qr(data).error in {"M", "Q", "H"}
     assert str(qr_svg(data)) == expected_qr(data).svg_inline(**options)
-    # segno would raise this one to level Q by itself; the spec asks for M.
-    boosted = segno.make(data, error="m", micro=False)
-    assert boosted.error == "Q"
-    assert str(qr_svg(data)) != boosted.svg_inline(**options)
-    assert boosted.symbol_size() == expected_qr(data).symbol_size()
+    unboosted = segno.make(data, error="m", micro=False, boost_error=False)
+    assert expected_qr(data).symbol_size() == unboosted.symbol_size()
+    assert qr_modules(data) == expected_qr(data).symbol_size(scale=1, border=0)[0]
+
+
+def test_qr_ratio_lets_css_size_the_visible_code(admin_client, settings):
+    settings.SITE_URL = "https://club.example"
+    s = make_session()
+    r = admin_client.get(poster_url(s), **EN)
+    modules = expected_qr(session_url(s)).symbol_size(scale=1, border=0)[0]
+    ratio = f"{(modules + 8) / modules:.4f}"
+    assert r.context["qr_ratio"] == ratio
+    assert f'style="--qr-ratio:{ratio}"' in r.content.decode()
+    template = POSTER_TEMPLATE.read_text(encoding="utf-8")
+    # The visible code: 8 cm at most, 5 cm at least.
+    assert "max-height: calc(8cm * var(--qr-ratio))" in template
+    assert "min-height: calc(5cm * var(--qr-ratio))" in template
+
+
+def test_link_under_the_qr_breaks_only_after_s(admin_client, settings):
+    settings.SITE_URL = "https://club.example"
+    s = make_session()
+    link = session_url(s)
+    paragraph = link_paragraph(admin_client.get(poster_url(s), **EN).content.decode())
+    assert re.sub(r"<[^>]+>", "", paragraph) == link
+    assert paragraph.count("<wbr>") == 1
+    assert "/s/</span><wbr><span>" in paragraph
+    assert f'style="--link-chars:{len(link)}"' in paragraph
+
+
+def test_description_of_one_overlong_word_is_cut_inside_it(admin_client):
+    word = "x" * 400
+    s = make_session(description=word)
+    description = admin_client.get(poster_url(s), **EN).context["description"]
+    assert description == Truncator(word).chars(300)
+    assert len(description) == 300 and description.startswith("xxx") and description.endswith("…")
+
+
+def test_short_description_function():
+    assert short_description("") == ""
+    assert short_description(" a\n b ") == "a b"
+    assert short_description("Hi " + "y" * 400) == "Hi…"
+    assert short_description("z" * 301).endswith("…")
 
 
 # ---- The share panel ----

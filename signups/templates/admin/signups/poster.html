@@ -9,7 +9,7 @@
 <style>{{ theme_css }}</style>
 {# Stand-alone on purpose: site.css's page layout, hyphenation and dark colours would fight print. #}
 <style>
-:root { --stamp: #a3322b; --qr: 240px; }
+:root { --stamp: #a3322b; }
 *, ::before, ::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -43,9 +43,9 @@ body {
   background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .12), 0 12px 40px rgb(0 0 0 / .16);
 }
 
-/* The poster */
+/* The poster: title and details at the top; the sign-up area takes the rest of the sheet. */
 .bar {
-  display: flex; align-items: center; min-height: 18mm; padding: 4mm 6mm;
+  display: flex; align-items: center; min-height: 16mm; padding: 3mm 6mm;
   border-radius: var(--radius); background: var(--accent); color: var(--on-accent);
   font-size: 1.625rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
@@ -53,70 +53,88 @@ body {
 .logo { display: inline-flex; padding: 2mm 3mm; border-radius: var(--radius); background: var(--card); }
 .logo img { display: block; width: auto; max-width: 100%; height: 12mm; }
 h1 {
-  margin: 9mm 0 0; font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 800; line-height: 1.08;
+  margin: 7mm 0 0; font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 800; line-height: 1.08;
   letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance;
 }
-.details {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr;
-  grid-template-areas: "facts signup" "desc signup"; column-gap: 9mm; align-items: start;
-  margin-top: auto; padding-block: 8mm;
+h1.long { font-size: clamp(1.75rem, 5vw, 2.5rem); }
+.info {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: 4mm 9mm; align-items: start;
+  margin-top: 6mm;
 }
-.facts { grid-area: facts; display: flex; flex-wrap: wrap; gap: 5mm; align-items: flex-start; margin: 0 0 6mm; }
+.facts { display: flex; flex-wrap: wrap; gap: 4mm 5mm; align-items: flex-start; }
+.facts:only-child { grid-column: 1 / -1; }
 /* The member date tile, outlined: on paper only the header bar carries the club colour. */
 .date-tile {
   flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  width: 6.75rem; padding: .65rem 0 .7rem; border: 2.5px solid var(--accent-edge); border-radius: var(--radius);
+  width: 6.25rem; padding: .55rem 0 .6rem; border: 2.5px solid var(--accent-edge); border-radius: var(--radius);
   line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums;
 }
-.date-tile .wd { font-size: 1.0625rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.date-tile .day { font-size: 3.5rem; font-weight: 800; line-height: 1; margin: .1rem 0 .15rem; }
-.date-tile .mon { font-size: 1.1875rem; font-weight: 600; }
+.date-tile .wd { font-size: 1rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.date-tile .day { font-size: 3.25rem; font-weight: 800; line-height: 1; margin: .1rem 0 .15rem; }
+.date-tile .mon { font-size: 1.125rem; font-weight: 600; }
 .facts dl {
-  flex: 1 1 10rem; min-width: 0; display: grid; gap: .45rem; margin: 0; padding-top: .35rem;
-  font-size: 1.5rem; font-weight: 600; line-height: 1.25;
+  flex: 1 1 9rem; min-width: 0; display: grid; gap: .4rem; margin: 0; padding-top: .3rem;
+  font-size: 1.375rem; font-weight: 600; line-height: 1.25;
 }
-.facts dd { display: flex; gap: .6rem; align-items: flex-start; margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.facts dd { display: flex; gap: .55rem; align-items: flex-start; margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .facts .icon { margin-top: .1em; color: var(--muted); }
 .facts .time { white-space: nowrap; }
-.description { grid-area: desc; margin: 0; font-size: 1.25rem; line-height: 1.5; overflow-wrap: break-word; }
+.description { margin: 0; padding-top: .3rem; font-size: 1.1875rem; line-height: 1.5; overflow-wrap: break-word; }
 .signup, .cancelled {
-  grid-area: signup; display: flex; flex-direction: column; align-items: center;
-  width: calc(var(--qr) + 2.5rem + 4px); padding: 1rem 1.25rem 1.1rem; text-align: center;
+  flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  margin-top: 6mm; text-align: center;
 }
-.signup { border: 2px solid var(--border); border-radius: var(--radius); }
-.signup h2 { margin: 0 0 .25rem; font-size: 2rem; font-weight: 800; line-height: 1.15; }
-.qr-box { width: var(--qr); max-width: 100%; aspect-ratio: 1; }
-.qr { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
-.link { max-width: 100%; margin: .25rem 0 0; font-size: 1.125rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
-.cancelled { justify-content: center; align-self: stretch; width: calc(var(--qr) + 6rem); min-height: 20rem; gap: 2rem; padding-inline: 0; }
+.signup { container-type: inline-size; gap: 3mm; }
+.signup h2 { margin: 0; font-size: 2.25rem; font-weight: 800; line-height: 1.1; }
+h1.long ~ .signup h2 { font-size: 1.75rem; }
+/* Takes the free height. --qr-ratio (whole symbol / visible code) comes from the view, so the
+   limits are for the visible code: 8 cm at most, 5 cm at least. */
+.qr-box {
+  flex: 1 1 0; align-self: stretch; display: flex; justify-content: center; contain: size;
+  min-height: calc(5cm * var(--qr-ratio)); max-height: calc(8cm * var(--qr-ratio));
+}
+.qr { flex: none; display: block; width: auto; height: 100%; aspect-ratio: 1; shape-rendering: crispEdges; }
+/* One line when it fits (down to 11pt); otherwise it breaks only after "/s/". The address
+   before it breaks only if it alone is wider than the page, rather than being cut off. */
+.link {
+  max-width: 100%; margin: 0; font-weight: 700; line-height: 1.25;
+  font-size: clamp(11pt, 100cqi / (var(--link-chars) * .62), 1.25rem);
+  overflow-wrap: break-word; word-break: keep-all;
+}
+.link span:last-child { white-space: nowrap; }
+.cancelled { gap: 10mm; }
 .stamp {
-  margin: 0; padding: .15em .4em; border: .12em solid var(--stamp); border-radius: var(--radius);
-  color: var(--stamp); font-size: 2.5rem; font-weight: 900; line-height: 1.1;
-  letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; transform: rotate(-5deg);
+  margin: 0; padding: .1em .35em; border: .1em solid var(--stamp); border-radius: var(--radius);
+  color: var(--stamp); font-size: 4.5rem; font-weight: 900; line-height: 1.05;
+  letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; transform: rotate(-6deg);
 }
-.cancelled p:last-child { margin: 0; font-size: 1.25rem; font-weight: 700; }
-.foot { padding-top: 4mm; border-top: 1px solid var(--border); color: var(--muted); font-size: 1rem; font-weight: 600; }
+.cancelled p:last-child { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.foot { margin-top: 5mm; padding-top: 4mm; border-top: 1px solid var(--border); color: var(--muted); font-size: 1rem; font-weight: 600; }
 
 @media (max-width: 40rem) {
-  .details { grid-template-columns: minmax(0, 1fr); grid-template-areas: "facts" "desc" "signup"; }
-  .signup, .cancelled { justify-self: center; max-width: 100%; margin-top: 7mm; }
+  .info { grid-template-columns: minmax(0, 1fr); }
+  .stamp { font-size: 2.5rem; }
 }
 
 @page { size: A4; margin: 15mm }
 @media print {
-  :root { --qr: 6cm; }
   body { background: none; }
   .toolbar { display: none !important; }
   /* Exactly the page's content box: the poster never runs onto a second page.
      position: relative keeps the hidden labels inside the clip too. */
-  .sheet > * { flex-shrink: 0; }
   .sheet {
     width: auto; height: 266mm; aspect-ratio: auto; margin: 0; padding: 0; overflow: hidden;
     background: none; box-shadow: none;
   }
+  .sheet > * { flex-shrink: 0; }
+  /* Last resort for absurd lengths: the details give way, never the QR code's minimum. */
+  .info { flex-shrink: 1; min-height: 0; overflow: hidden; }
   h1 { font-size: 44pt; }
   h1.long { font-size: 30pt; }
-  /* Only absurdly long texts reach these limits; the sign-up box stays whole. */
+}
+/* Line limits, on paper and in the on-screen preview of it. A long title leaves less room
+   for the description; the other limits only stop absurdly long texts. */
+@media print, (min-width: 40.01rem) {
   .club, h1, .facts dd > span, .description {
     display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
   }
@@ -125,7 +143,7 @@ h1 {
   h1.long { -webkit-line-clamp: 8; }
   .facts dd > span { -webkit-line-clamp: 3; }
   .description { -webkit-line-clamp: 9; }
-  .signup, .cancelled { break-inside: avoid; }
+  h1.long + .info .description { -webkit-line-clamp: 5; }
 }
 </style>
 <script>
@@ -147,7 +165,7 @@ document.addEventListener("DOMContentLoaded", function () {
     {% if theme.logo_url %}<span class="logo"><img src="{{ theme.logo_url }}" alt="{{ theme.club_name }}"></span>{% else %}<span class="club">{{ theme.club_name }}</span>{% endif %}
   </header>
   <h1{% if session.title|length > 60 %} class="long"{% endif %}>{{ session.title }}</h1>
-  <div class="details">
+  <div class="info">
     <div class="facts">
       {% include "signups/_date_tile.html" with when=session.starts_at %}
       <dl>
@@ -160,19 +178,19 @@ document.addEventListener("DOMContentLoaded", function () {
       </dl>
     </div>
     {% if description %}<p class="description">{{ description }}</p>{% endif %}
-    {% if qr %}
-    <section class="signup" aria-labelledby="signup-heading">
-      <h2 id="signup-heading">{% translate "Sign up now" %}</h2>
-      <div class="qr-box" role="img" aria-label="{% translate 'QR code: link to sign up' %}">{{ qr }}</div>
-      <p class="link">{{ link }}</p>
-    </section>
-    {% else %}
-    <section class="cancelled">
-      <p class="stamp">{% translate "Cancelled" %}</p>
-      <p>{% translate "This session has been cancelled." %}</p>
-    </section>
-    {% endif %}
   </div>
+  {% if qr %}
+  <section class="signup" aria-labelledby="signup-heading">
+    <h2 id="signup-heading">{% translate "Sign up now" %}</h2>
+    <div class="qr-box" role="img" aria-label="{% translate 'QR code: link to sign up' %}" style="--qr-ratio:{{ qr_ratio }}">{{ qr }}</div>
+    <p class="link" style="--link-chars:{{ link|length }}"><span>{{ link_head }}</span><wbr><span>{{ link_tail }}</span></p>
+  </section>
+  {% else %}
+  <section class="cancelled">
+    <p class="stamp">{% translate "Cancelled" %}</p>
+    <p>{% translate "This session has been cancelled." %}</p>
+  </section>
+  {% endif %}
   <footer class="foot">{{ theme.club_name }}</footer>
 </main>
 </body>
