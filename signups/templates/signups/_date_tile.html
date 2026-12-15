@@ -1,1 +1,1 @@
-<time datetime="{{ when|date:'c' }}" class="date-tile"><span class="wd">{{ when|date:"D" }}</span> <span class="day">{{ when|date:"j" }}</span> <span class="mon">{{ when|date:"M" }}</span></time>
+<time datetime="{{ when|date:'c' }}" class="date-tile"><span class="vh">{{ when|date:"l" }}, {{ when|date:"DATE_FORMAT" }}</span><span class="wd" aria-hidden="true">{{ when|date:"D" }}</span> <span class="day" aria-hidden="true">{{ when|date:"j" }}</span> <span class="mon" aria-hidden="true">{{ when|date:"M" }}</span></time>

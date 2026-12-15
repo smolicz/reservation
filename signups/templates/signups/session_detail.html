@@ -6,9 +6,9 @@
 {% block content %}
 <h1>{{ session.title }}</h1>
 {% include "signups/_session_facts.html" %}
+{% if state != "cancelled" %}<p class="add-to-calendar"><a class="cal-link" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>{% endif %}
 {% if session.description %}<div class="description">{{ session.description|linebreaks }}</div>{% endif %}
-{% if state != "cancelled" %}{% include "signups/_capacity.html" %}
-<p><a class="button secondary" href="{% url 'session_calendar' session.public_id %}" download>{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>{% endif %}
+{% if state != "cancelled" %}{% include "signups/_capacity.html" %}{% endif %}
 
 {% if state == "cancelled" %}
   <p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>

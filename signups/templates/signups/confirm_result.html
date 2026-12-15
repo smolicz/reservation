@@ -10,7 +10,7 @@
     {% include "signups/_session_facts.html" %}
     <p class="party">{% include "signups/icons/users.svg" %}<span>{% blocktranslate with adults=signup.adults children=signup.children %}Signed up: {{ adults }} adults, {{ children }} children{% endblocktranslate %}</span></p>
   </div>
-  <p><a class="button secondary" href="{% url 'session_calendar' session.public_id %}" download>{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>
+  <p><a class="button secondary" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>
   <p><a class="button" href="{{ manage_path }}">{% translate "Change or deregister" %}</a></p>
   <p class="hint">{% translate "The same link is in the email we sent you." %}</p>
 {% elif outcome == "full" %}

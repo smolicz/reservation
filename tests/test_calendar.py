@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone as dt_tz
 from zoneinfo import ZoneInfo
 
@@ -92,3 +93,47 @@ def test_links_absent_when_cancelled_or_not_ok(client):
     pending = make_signup(s, status="pending", confirmed_at=None)
     r = client.get(reverse("confirm", args=[pending.token]))
     assert url not in r.content.decode()
+
+
+def calendar_links(html, url):
+    return re.findall(r'<a [^>]*href="%s"[^>]*>' % re.escape(url), html)
+
+
+def test_calendar_links_open_the_file_directly(client):
+    """No download attribute: on iPhones it sends the file to Files instead of
+    the calendar."""
+    s = make_session()
+    url = reverse("session_calendar", args=[s.public_id])
+    su = make_signup(s)
+    pages = [
+        client.get(reverse("session_detail", args=[s.public_id])).content.decode(),
+        client.get(reverse("confirm", args=[su.token])).content.decode(),
+        client.get(reverse("manage", args=[su.token])).content.decode(),
+    ]
+    for html in pages:
+        links = calendar_links(html, url)
+        assert len(links) == 1
+        assert "download" not in links[0]
+
+
+def test_session_page_shows_calendar_as_a_link_after_the_facts(client):
+    s = make_session(max_people=20, description="Bring slippers.")
+    url = reverse("session_calendar", args=[s.public_id])
+    html = client.get(reverse("session_detail", args=[s.public_id])).content.decode()
+    (link,) = calendar_links(html, url)
+    assert 'class="cal-link"' in link and "button" not in link
+    facts_end = html.index("</dl>")
+    assert facts_end < html.index(link) < html.index("Bring slippers.")
+    assert html.index(link) < html.index('id="signup-heading"')
+    su = make_signup(s)
+    for name in ("confirm", "manage"):
+        page = client.get(reverse(name, args=[su.token])).content.decode()
+        (link,) = calendar_links(page, url)
+        assert 'class="button secondary"' in link
+
+
+def test_no_calendar_link_after_deregistering(client):
+    s = make_session()
+    url = reverse("session_calendar", args=[s.public_id])
+    su = make_signup(s, status="cancelled")
+    assert url not in client.get(reverse("manage", args=[su.token])).content.decode()

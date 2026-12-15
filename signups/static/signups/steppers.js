@@ -10,6 +10,8 @@
   }
 
   function stepper(input) {
+    // Announce "Adults: 3", not a bare number.
+    var label = input.labels && input.labels[0] ? input.labels[0].textContent.trim() : "";
     var status = document.createElement("span");
     status.className = "vh";
     status.setAttribute("aria-live", "polite");
@@ -30,7 +32,7 @@
         input.value = value;
         input.dispatchEvent(new Event("input", { bubbles: true }));
         input.dispatchEvent(new Event("change", { bubbles: true }));
-        status.textContent = value;
+        status.textContent = label ? label + ": " + value : value;
       });
       return b;
     }

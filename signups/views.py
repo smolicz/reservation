@@ -42,14 +42,16 @@ def _capacity(session) -> dict:
 
 @require_safe
 def home(request):
+    now = timezone.now()
     sessions = Session.objects.filter(
-        ends_at__gte=timezone.now(), cancelled_at__isnull=True
+        ends_at__gte=now, cancelled_at__isnull=True
     ).order_by("starts_at")
-    return render(
-        request,
-        "signups/home.html",
-        {"sessions": [(session, session.places_left()) for session in sessions]},
-    )
+    # Places left only while sign-up is open: none for a session under way.
+    listed = [
+        (session, None if session.has_started(now) else session.places_left())
+        for session in sessions
+    ]
+    return render(request, "signups/home.html", {"sessions": listed})
 
 
 @require_safe

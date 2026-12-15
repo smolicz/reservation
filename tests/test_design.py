@@ -140,6 +140,84 @@ def test_club_colour_shapes_have_a_visible_edge():
     assert "inset 0 0 0 1.5px var(--accent-edge)" in css_rule(css, ".steps li::before")
 
 
+def font_sizes(css):
+    """(selector, size in px at a 16 px root) for every font-size in ``css``."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    found = []
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        for value, unit in re.findall(r"font(?:-size)?:\s*([\d.]+)(rem|em|px)", body):
+            found.append((selector.strip(), float(value) * (1 if unit == "px" else 16)))
+    return found
+
+
+def test_running_text_is_at_least_16px():
+    """Only the date tile's captions (which carry a hidden full date) and the
+    error badge's "!" (an icon, silent for screen readers) may be smaller."""
+    smaller = {sel for sel, px in font_sizes(SITE_CSS.read_text(encoding="utf-8")) if px < 16}
+    assert smaller == {".date-tile .wd", ".date-tile .mon", ".errorlist li::before"}
+
+
+def test_long_words_wrap_without_breaking_short_ones():
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert "anywhere" not in css
+    body = css_rule(css, "body")
+    assert "overflow-wrap: break-word" in body and "hyphens: auto" in body
+    assert "flex-wrap: wrap" in css_rule(css, ".facts")
+    assert "flex-wrap: wrap" in css_rule(css, ".session-card")
+
+
+def test_error_badge_is_silent_for_screen_readers():
+    rule = css_rule(SITE_CSS.read_text(encoding="utf-8"), ".errorlist li::before")
+    # Browsers without alternative text for generated content keep the first.
+    assert re.search(r'content: "!"; content: "!" / "";', rule)
+
+
+def test_date_tile_carries_the_full_date_for_screen_readers(client):
+    from django.utils import formats, timezone
+    from django.utils.dateformat import format as dformat
+    from django.utils import translation
+
+    s = make_session()
+    start = timezone.localtime(s.starts_at)
+    with translation.override("en"):
+        full = f"{dformat(start, 'l')}, {formats.date_format(start, 'DATE_FORMAT')}"
+    signup = make_signup(s)
+    for html in (
+        session_page(client, s),
+        page(client, "/"),
+        page(client, reverse("manage", args=[signup.token])),
+        page(client, reverse("confirm", args=[signup.token])),
+    ):
+        tile = re.search(r'<time datetime="[^"]+" class="date-tile">(.*?)</time>', html, re.S).group(1)
+        assert f'<span class="vh">{full}</span>' in tile
+        for part in ("wd", "day", "mon"):
+            assert f'<span class="{part}" aria-hidden="true">' in tile
+
+
+def test_session_list_keeps_list_semantics(client):
+    make_session()
+    assert '<ul class="session-list" role="list">' in page(client, "/")
+
+
+def test_home_shows_no_places_once_a_session_has_started(client):
+    from datetime import timedelta
+    from django.utils import timezone
+
+    now = timezone.now()
+    running = make_session(title="Running", max_people=10,
+                           starts_at=now - timedelta(minutes=30), ends_at=now + timedelta(hours=1))
+    make_signup(running, adults=1, children=1)
+    html = page(client, "/")
+    assert "Running" in html
+    assert 'class="chip ' not in html
+
+
+def test_stepper_announces_the_field_label_with_the_number():
+    js = STEPPERS_JS.read_text(encoding="utf-8")
+    assert "input.labels" in js
+    assert re.search(r'status\.textContent = .*": " \+ value', js)
+
+
 def test_static_budgets():
     assert SITE_CSS.stat().st_size < 20_000
     assert STEPPERS_JS.stat().st_size < 4_000
