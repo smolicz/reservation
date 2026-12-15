@@ -5,7 +5,9 @@ from django.conf import settings
 from django.utils.safestring import SafeString
 
 from theming.models import Appearance
-from theming.palette import BLACK, WHITE, Palette, build_palettes, mix, normalize_hex
+from theming.palette import (
+    BLACK, WHITE, Palette, build_palettes, mix, normalize_hex, step_until,
+)
 
 DEFAULT_ACCENT = "#1f6f5c"
 
@@ -23,15 +25,31 @@ RADII = {
 }
 
 
+# Backgrounds that links sit on in Django 5.2's organiser area: --body-bg,
+# --darkened-bg, --selected-bg and --selected-row from admin/css/base.css
+# (light) and admin/css/dark_mode.css (dark).
+ADMIN_LIGHT_BACKGROUNDS = ("#ffffff", "#f8f8f8", "#e4e4e4", "#ffffcc")
+ADMIN_DARK_BACKGROUNDS = ("#121212", "#212121", "#1b1b1b", "#00363a")
+
+
+def admin_links(light: Palette, dark: Palette) -> tuple[str, str]:
+    """(light, dark) link colours readable on every organiser-area background."""
+    return (
+        step_until(light.link, BLACK, ADMIN_LIGHT_BACKGROUNDS),
+        step_until(dark.link, WHITE, ADMIN_DARK_BACKGROUNDS),
+    )
+
+
 def _declare(groups) -> str:
     """``[(colour, (name, ...)), ...]`` as ``name:colour;`` declarations."""
     return "".join(f"{name}:{colour};" for colour, names in groups for name in names)
 
 
-def _admin_light(palette: Palette) -> str:
+def _admin_light(palette: Palette, link: str) -> str:
     return _declare([
         (palette.link, ("--primary", "--secondary", "--header-bg", "--button-bg",
-                        "--default-button-bg", "--link-fg", "--link-selected-fg")),
+                        "--default-button-bg")),
+        (link, ("--link-fg", "--link-selected-fg")),
         (mix(BLACK, palette.link, 0.15), ("--breadcrumbs-bg", "--button-hover-bg",
                                           "--default-button-hover-bg")),
         (WHITE, ("--header-color", "--header-branding-color", "--header-link-color",
@@ -40,10 +58,10 @@ def _admin_light(palette: Palette) -> str:
     ])
 
 
-def _admin_dark(palette: Palette) -> str:
+def _admin_dark(palette: Palette, link: str) -> str:
     # The header keeps its light colours (white on the light link colour).
     return _declare([
-        (palette.link, ("--link-fg", "--link-selected-fg")),
+        (link, ("--link-fg", "--link-selected-fg")),
         (palette.text, ("--link-hover-color",)),
         (palette.accent, ("--button-bg", "--default-button-bg", "--button-hover-bg",
                           "--default-button-hover-bg")),
@@ -104,9 +122,10 @@ class Theme:
         ``html[data-theme=…]`` (set by its colour-theme toggle), so the light
         block matches both to win in every mode.
         """
-        dark = _admin_dark(self.dark)
+        light_link, dark_link = admin_links(self.light, self.dark)
+        dark = _admin_dark(self.dark, dark_link)
         return SafeString(
-            f":root,html[data-theme]{{{_admin_light(self.light)}}}"
+            f":root,html[data-theme]{{{_admin_light(self.light, light_link)}}}"
             f'@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{{dark}}}}}'
             f'html[data-theme="dark"]{{{dark}}}'
         )

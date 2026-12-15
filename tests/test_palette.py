@@ -3,8 +3,8 @@ from itertools import product
 import pytest
 
 from theming.palette import (
-    DARK_BG, LIGHT_BG, INK, WHITE, TEXT_MIN, UI_MIN,
-    build_palettes, contrast, mix, normalize_hex,
+    BLACK, DARK_BG, LIGHT_BG, INK, WHITE, TEXT_MIN, UI_MIN,
+    build_palettes, contrast, mix, normalize_hex, step_until,
 )
 
 PRESET_COLOURS = ["#1f6f5c", "#1d5fa8", "#a23b72", "#f2b705", "#e4572e", "#3d4a5c"]
@@ -66,3 +66,16 @@ def test_tinted_background_carries_the_colour():
 def test_dark_mode_lightens_a_dark_colour():
     _, dark = build_palettes("#1f6f5c")
     assert dark.link != "#1f6f5c" and dark.accent == dark.link and dark.adjusted is True
+
+
+def test_step_until_keeps_a_colour_that_already_passes():
+    assert step_until("#1f6f5c", BLACK, ["#ffffff"], TEXT_MIN) == "#1f6f5c"
+
+
+def test_step_until_moves_in_two_percent_steps_until_every_background_passes():
+    backgrounds = ["#ffffff", "#ffffcc"]
+    result = step_until("#f2b705", BLACK, backgrounds, TEXT_MIN)
+    assert all(contrast(result, bg) >= TEXT_MIN for bg in backgrounds)
+    steps = [mix(BLACK, "#f2b705", 0.02 * k) for k in range(51)]
+    previous = steps[steps.index(result) - 1]
+    assert not all(contrast(previous, bg) >= TEXT_MIN for bg in backgrounds)

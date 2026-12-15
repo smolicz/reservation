@@ -75,11 +75,12 @@ class Palette:
     adjusted: bool
 
 
-def _step(towards: str, accent: str, ok) -> str:
-    """First of accent, nudged towards ``towards`` in 2 % steps, that passes."""
+def step_until(colour: str, towards: str, backgrounds, minimum: float = TEXT_MIN) -> str:
+    """First of ``colour``, nudged towards ``towards`` in 2 % steps, that has
+    at least ``minimum`` contrast against every one of ``backgrounds``."""
     for k in range(_MAX_STEPS + 1):
-        candidate = mix(towards, accent, 0.02 * k)
-        if ok(candidate):
+        candidate = mix(towards, colour, 0.02 * k)
+        if all(contrast(candidate, bg) >= minimum for bg in backgrounds):
             return candidate
     return towards
 
@@ -93,12 +94,9 @@ def _light(accent: str, tinted: bool) -> Palette:
     if max(contrast(WHITE, accent), contrast(INK, accent)) >= TEXT_MIN:
         button, on_accent = accent, _better_text(accent)
     else:
-        button = _step(BLACK, accent, lambda c: contrast(WHITE, c) >= TEXT_MIN)
+        button = step_until(accent, BLACK, [WHITE])
         on_accent = WHITE
-    link = _step(
-        BLACK, accent,
-        lambda c: contrast(c, bg) >= TEXT_MIN and contrast(c, LIGHT_CARD) >= TEXT_MIN,
-    )
+    link = step_until(accent, BLACK, [bg, LIGHT_CARD])
     return Palette(
         bg=bg, card=LIGHT_CARD, text=LIGHT_TEXT, muted=LIGHT_MUTED,
         border=LIGHT_BORDER, accent=button, on_accent=on_accent, link=link,
@@ -108,10 +106,7 @@ def _light(accent: str, tinted: bool) -> Palette:
 
 def _dark(accent: str, tinted: bool) -> Palette:
     bg = mix(accent, DARK_BG, 0.08) if tinted else DARK_BG
-    link = _step(
-        WHITE, accent,
-        lambda c: contrast(c, bg) >= TEXT_MIN and contrast(c, DARK_CARD) >= TEXT_MIN,
-    )
+    link = step_until(accent, WHITE, [bg, DARK_CARD])
     return Palette(
         bg=bg, card=DARK_CARD, text=DARK_TEXT, muted=DARK_MUTED,
         border=DARK_BORDER, accent=link, on_accent=_better_text(link), link=link,

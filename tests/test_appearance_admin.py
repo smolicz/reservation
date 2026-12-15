@@ -1,5 +1,6 @@
 import re
 from html import unescape
+from itertools import product
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -7,9 +8,11 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 
 from theming.logo import MAX_LOGO_BYTES
 from theming.models import Appearance
-from theming.palette import BLACK, build_palettes, contrast, mix
+from theming.palette import BLACK, WHITE, build_palettes, contrast, mix
 from theming.presets import PRESETS
-from theming.theme import current_theme
+from theming.theme import (
+    ADMIN_DARK_BACKGROUNDS, ADMIN_LIGHT_BACKGROUNDS, admin_links, current_theme,
+)
 
 pytestmark = pytest.mark.django_db
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
@@ -231,7 +234,9 @@ def test_admin_css_keeps_the_header_light_in_dark_mode():
     assert dark_blocks.startswith(' (prefers-color-scheme: dark){:root:not([data-theme="light"]){')
     assert 'html[data-theme="dark"]{' in dark_blocks
     assert "--header" not in dark_blocks
-    assert f"--link-fg:{theme.dark.link};" in dark_blocks
+    light_link, dark_link = admin_links(theme.light, theme.dark)
+    assert f"--link-fg:{light_link};--link-selected-fg:{light_link};" in light_block
+    assert f"--link-fg:{dark_link};--link-selected-fg:{dark_link};" in dark_blocks
     assert f"--button-bg:{theme.dark.accent};" in dark_blocks
     assert f"--button-fg:{theme.dark.on_accent};" in dark_blocks
 
@@ -259,3 +264,23 @@ def test_organiser_area_colours_are_readable(preset):
     assert contrast("#ffffff", light.link) >= 4.5
     assert contrast("#ffffff", mix(BLACK, light.link, 0.15)) >= 4.5
     assert contrast(dark.on_accent, dark.accent) >= 4.5
+
+
+GRID = ["#%02x%02x%02x" % c for c in product(range(0, 256, 51), repeat=3)]
+
+
+@pytest.mark.parametrize("accent", [p["accent"] for p in PRESETS] + GRID)
+@pytest.mark.parametrize("tinted", [False, True])
+def test_organiser_area_links_are_readable_on_every_admin_background(accent, tinted):
+    light, dark = build_palettes(accent, tinted=tinted)
+    light_link, dark_link = admin_links(light, dark)
+    assert all(contrast(light_link, bg) >= 4.5 for bg in ADMIN_LIGHT_BACKGROUNDS)
+    assert all(contrast(dark_link, bg) >= 4.5 for bg in ADMIN_DARK_BACKGROUNDS)
+
+
+def test_admin_links_change_only_where_needed():
+    light, dark = build_palettes("#1f6f5c")
+    light_link, dark_link = admin_links(light, dark)
+    assert light_link == light.link  # already readable on Django's light backgrounds
+    assert contrast(dark.link, "#00363a") < 4.5  # Django's dark --selected-row
+    assert dark_link in [mix(WHITE, dark.link, 0.02 * k) for k in range(1, 51)]
