@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 23:06+0100\n"
+"POT-Creation-Date: 2026-12-15 23:42+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -187,9 +187,8 @@ msgid "Attendance list"
 msgstr "Anwesenheitsliste"
 
 #, python-format
-msgid "Expected: %(adults)s adults, %(children)s children, %(total)s in total"
-msgstr ""
-"Erwartet: %(adults)s Erwachsene, %(children)s Kinder, insgesamt %(total)s"
+msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
+msgstr "Erwachsene: %(adults)s · Kinder: %(children)s · Total: %(total)s"
 
 msgid "Print"
 msgstr "Drucken"
@@ -262,8 +261,8 @@ msgid "You are signed up"
 msgstr "Sie sind angemeldet"
 
 #, python-format
-msgid "Signed up: %(adults)s adults, %(children)s children"
-msgstr "Angemeldet: %(adults)s Erwachsene, %(children)s Kinder"
+msgid "Adults: %(adults)s · Children: %(children)s"
+msgstr "Erwachsene: %(adults)s · Kinder: %(children)s"
 
 msgid "Add to calendar"
 msgstr "Zum Kalender hinzufügen"
@@ -304,6 +303,10 @@ msgstr "Guten Tag %(name)s"
 
 msgid "Please confirm your sign-up by opening this link:"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung, indem Sie diesen Link öffnen:"
+
+#, python-format
+msgid "Signed up: %(adults)s adults, %(children)s children"
+msgstr "Angemeldet: %(adults)s Erwachsene, %(children)s Kinder"
 
 msgid "If your plans change, deregister or change the numbers here:"
 msgstr ""
@@ -382,9 +385,8 @@ msgid "Signed up"
 msgstr "Angemeldet"
 
 #, python-format
-msgid "%(name)s: signed up with %(adults)s adults and %(children)s children."
-msgstr ""
-"%(name)s: angemeldet mit %(adults)s Erwachsenen und %(children)s Kindern."
+msgid "%(name)s — Adults: %(adults)s · Children: %(children)s"
+msgstr "%(name)s — Erwachsene: %(adults)s · Kinder: %(children)s"
 
 msgid "Waiting for confirmation"
 msgstr "Wartet auf Bestätigung"
@@ -449,6 +451,14 @@ msgstr ""
 "Ausserdem speichern wir, wie viele Erwachsene und Kinder kommen, den Status "
 "Ihrer Anmeldung sowie die Zeitpunkte von Anmeldung, Bestätigung und "
 "Abmeldung."
+
+msgid ""
+"When you send the sign-up form, we keep the address of your device (IP "
+"address) for up to an hour to limit misuse of the form. Then it is forgotten."
+msgstr ""
+"Wenn Sie das Anmeldeformular senden, bewahren wir die Adresse Ihres Geräts "
+"(IP-Adresse) bis zu einer Stunde auf, um Missbrauch des Formulars zu "
+"begrenzen. Danach wird sie gelöscht."
 
 msgid "Why we store it"
 msgstr "Wozu wir das speichern"
@@ -655,9 +665,6 @@ msgid "Welcome text"
 msgstr "Begrüssungstext"
 
 msgid "appearance"
-msgstr "Erscheinungsbild"
-
-msgid "Appearance"
 msgstr "Erscheinungsbild"
 
 msgid "Forest"

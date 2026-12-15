@@ -91,10 +91,12 @@ In the organiser area, open **Website → Appearance**.
 - **Ready-made styles:** six styles (Forest, Lake, Berry, Sunshine, Coral and
   Slate) set the colour, background, letters and corners with one click.
 - **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
-  the colour picker. Text always stays readable, in light and in dark mode:
-  where your colour would be hard to read, the site uses a slightly darker
-  shade for links (in dark mode, a lighter one) and says so when it has
-  adjusted your colour.
+  the colour picker. Text always stays readable, in light and in dark mode.
+  Where your colour would be hard to read as a link, the site uses a slightly
+  darker shade for links and says so after you save. Dark mode uses a lighter
+  shade where needed, automatically (the note under the colour field says
+  so). Very light colours get a darker outline on buttons, so they keep their
+  shape.
 - **Background**, **Font** and **Corners:** a plain or lightly tinted
   background, standard, rounded or classic letters, and square, soft or round
   corners.

@@ -202,8 +202,10 @@ Every page carries Open Graph tags with absolute URLs: site name (club),
 title (session title, or club name on the home page), description (date, time
 and place for a session; the welcome text or "Upcoming sessions" on the home
 page), the page URL, and the logo as image when one is set. Pages also set
-`theme-color` (the club colour, light and dark), and an icon: the logo when set,
-otherwise a generated SVG with the club's first letter on the club colour.
+`theme-color` (light: the club colour; dark: the dark card colour, which
+matches the dark header, because a bright browser bar at night is unpleasant),
+and an icon: the logo when set, otherwise a generated SVG with the club's
+first letter on the club colour.
 
 ### Add to calendar
 
