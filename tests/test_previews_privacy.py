@@ -1,6 +1,10 @@
 """Link previews (Open Graph) and the privacy page."""
 import html as htmllib
+import os
 import re
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 from django.urls import reverse
@@ -11,6 +15,7 @@ from theming.models import Appearance
 pytestmark = pytest.mark.django_db
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 10
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def get(client, path):
@@ -106,10 +111,55 @@ def test_privacy_page(client, settings):
     assert "Familienzentrum" in page
 
 
-def test_privacy_contact_defaults_to_from_address():
-    from django.conf import settings
+def privacy_contact_with(**env):
+    """PRIVACY_CONTACT as the settings module computes it from ``env``."""
+    environ = {k: v for k, v in os.environ.items() if k not in ("PRIVACY_CONTACT", "DEFAULT_FROM_EMAIL")}
+    environ.update(DEBUG="1", DJANGO_SETTINGS_MODULE="config.settings", **env)
+    result = subprocess.run(
+        [sys.executable, "-c", "from django.conf import settings; print(settings.PRIVACY_CONTACT)"],
+        cwd=ROOT, env=environ, capture_output=True, text=True, check=True,
+    )
+    return result.stdout.strip()
 
-    assert settings.PRIVACY_CONTACT
+
+def test_privacy_contact_defaults_to_from_address():
+    assert privacy_contact_with(DEFAULT_FROM_EMAIL="x@y.ch") == "x@y.ch"
+    assert privacy_contact_with(DEFAULT_FROM_EMAIL="x@y.ch", PRIVACY_CONTACT="") == "x@y.ch"
+    assert privacy_contact_with(DEFAULT_FROM_EMAIL="x@y.ch", PRIVACY_CONTACT="p@y.ch") == "p@y.ch"
+
+
+def test_privacy_contact_with_a_name_links_to_the_address(client, settings):
+    settings.PRIVACY_CONTACT = "Club Office <office@example.ch>"
+    page = get(client, "/privacy/")
+    assert '<a href="mailto:office@example.ch">Club Office &lt;office@example.ch&gt;</a>' in page
+
+
+def test_privacy_contact_without_an_address_is_plain_text(client, settings):
+    settings.PRIVACY_CONTACT = "the club office"
+    page = get(client, "/privacy/")
+    assert "the club office" in page and "mailto:" not in page
+
+
+def test_privacy_page_explains_the_kept_device_address(client):
+    from signups.ratelimit import SIGNUP_WINDOW, allow
+
+    page = get(client, "/privacy/")
+    assert "IP address" in page and "up to an hour" in page
+    assert SIGNUP_WINDOW == 3600 and allow.__defaults__[1] == SIGNUP_WINDOW
+
+
+def test_hostile_club_name_and_welcome_text_are_escaped_in_the_head(client):
+    set_appearance(club_name='<b>&"', welcome_text='Hi <i> & "q"')
+    page = get(client, "/")
+    head = page.split("</head>")[0]
+    name = "&lt;b&gt;&amp;&quot;"
+    welcome = "Hi &lt;i&gt; &amp; &quot;q&quot;"
+    assert f'<meta property="og:site_name" content="{name}">' in head
+    assert f'<meta property="og:title" content="{name}">' in head
+    assert f'<meta property="og:description" content="{welcome}">' in head
+    assert f'<meta name="description" content="{welcome}">' in head
+    assert f"<title>{name}</title>" in head
+    assert "<b>" not in head and "<i>" not in head
 
 
 @pytest.mark.parametrize("path", ["/", "/privacy/"])

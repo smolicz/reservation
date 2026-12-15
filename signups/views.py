@@ -1,3 +1,5 @@
+from email.utils import parseaddr
+
 from django.conf import settings
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -56,12 +58,16 @@ def home(request):
 
 @require_safe
 def privacy(request):
+    contact = settings.PRIVACY_CONTACT
+    # "Club Office <office@example.ch>" links to the address and shows it all.
+    address = parseaddr(contact)[1]
     return render(
         request,
         "signups/privacy.html",
         {
             "retention_days": settings.SIGNUP_RETENTION_DAYS,
-            "privacy_contact": settings.PRIVACY_CONTACT,
+            "privacy_contact": contact,
+            "privacy_address": address if "@" in address else "",
         },
     )
 

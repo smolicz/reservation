@@ -5,6 +5,10 @@ from django.http import HttpResponse
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+# How long a device address is kept for the sign-up form's limit. The privacy
+# page says "up to an hour"; change both together.
+SIGNUP_WINDOW = 3600
+
 
 def client_address(request) -> str:
     if settings.TRUST_PROXY:
@@ -14,7 +18,7 @@ def client_address(request) -> str:
     return request.META.get("REMOTE_ADDR", "unknown")
 
 
-def allow(request, limit: int = 10, window: int = 3600, scope: str = "signup") -> bool:
+def allow(request, limit: int = 10, window: int = SIGNUP_WINDOW, scope: str = "signup") -> bool:
     """Count this request; False once the address has used up its allowance."""
     key = f"ratelimit:{scope}:{client_address(request)}"
     cache.add(key, 0, timeout=window)

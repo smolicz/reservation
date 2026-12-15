@@ -7,6 +7,7 @@
 
 <h2>{% translate "What we store" %}</h2>
 <p>{% translate "When you sign up, we store your name and your email address. We also store how many adults and children are coming, the status of your sign-up, and the times of your actions, such as signing up, confirming and cancelling." %}</p>
+<p>{% translate "When you send the sign-up form, we keep the address of your device (IP address) for up to an hour to limit misuse of the form. Then it is forgotten." %}</p>
 
 <h2>{% translate "Why we store it" %}</h2>
 <p>{% translate "We use this to organise the sessions and to count the places. We do not use it for anything else." %}</p>
@@ -24,5 +25,5 @@
 <p>{% translate "The emails we send you go out through the email provider of the club." %}</p>
 
 <h2>{% translate "Questions" %}</h2>
-<p>{% translate "If you have a question, or want your data deleted sooner, please write to us:" %} <a href="mailto:{{ privacy_contact }}">{{ privacy_contact }}</a></p>
+<p>{% translate "If you have a question, or want your data deleted sooner, please write to us:" %} {% if privacy_address %}<a href="mailto:{{ privacy_address }}">{{ privacy_contact }}</a>{% else %}{{ privacy_contact }}{% endif %}</p>
 {% endblock %}
