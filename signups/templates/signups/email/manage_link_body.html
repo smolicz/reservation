@@ -1,0 +1,7 @@
+{% extends "signups/email/base.html" %}{% load i18n %}
+{% block content %}
+<p style="margin:0 0 16px;">{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}</p>
+<p style="margin:0;">{% translate "You are already on the list for this session. View, change or cancel your sign-up here:" %}</p>
+{% translate "Manage my sign-up" as label %}{% include "signups/email/_button.html" with href=urls.manage label=label %}
+{% include "signups/email/_facts.html" %}
+{% endblock %}

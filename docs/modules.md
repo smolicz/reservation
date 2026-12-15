@@ -59,7 +59,11 @@ class Notifier:
     def send(self, signup, message: Message) -> None: ...
 ```
 
-`Message` has `kind`, `subject` and `body` (plain text). The kinds are
+`Message` has `kind`, `subject`, `body` (plain text) and `html`, an HTML
+version of the body in the club's colours (an empty string when there is
+none). `html` is the last field and has a default, so `Message(kind, subject,
+body)` still works, and a notifier that only sends text can ignore it; the
+built-in email notifier sends both parts. The kinds are
 `confirm`, `manage_link`, `session_changed` and `session_cancelled`. Raise
 `NotificationError` when the message cannot be handed over; the member or the
 organiser is then told that sending failed. A sign-up entered by an organiser

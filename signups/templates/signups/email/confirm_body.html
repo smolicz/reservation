@@ -1,0 +1,11 @@
+{% extends "signups/email/base.html" %}{% load i18n %}
+{% block content %}
+<p style="margin:0 0 16px;">{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}</p>
+<p style="margin:0;">{% translate "Please confirm your sign-up by opening this link:" %}</p>
+{% translate "Confirm sign-up" as label %}{% include "signups/email/_button.html" with href=urls.confirm label=label %}
+{% include "signups/email/_facts.html" with party=True %}
+<p style="margin:0 0 16px;">{% translate "If your plans change, deregister or change the numbers here:" %}<br>
+<a href="{{ urls.manage }}" style="color:{{ palette.link }};text-decoration:underline;">{% translate "Change or deregister" %}</a></p>
+<p style="margin:0 0 16px;">{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}</p>
+<p style="margin:0;">{% translate "If you did not sign up, you can ignore this email." %}</p>
+{% endblock %}

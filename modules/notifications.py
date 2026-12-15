@@ -10,7 +10,8 @@ from django.core.mail import send_mail
 class Message:
     kind: str
     subject: str
-    body: str
+    body: str  # plain text
+    html: str = ""  # optional HTML version of the body; notifiers may ignore it
 
 
 class NotificationError(Exception):
@@ -29,6 +30,9 @@ class EmailNotifier(Notifier):
         if not signup.email:
             return
         try:
-            send_mail(message.subject, message.body, settings.DEFAULT_FROM_EMAIL, [signup.email])
+            send_mail(
+                message.subject, message.body, settings.DEFAULT_FROM_EMAIL, [signup.email],
+                html_message=message.html or None,
+            )
         except (smtplib.SMTPException, OSError) as exc:
             raise NotificationError(str(exc)) from exc
