@@ -1,0 +1,117 @@
+"""A sample club week, so a new installation can be tried in a minute."""
+from datetime import date, datetime, time, timedelta
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone, translation
+from django.utils.translation import gettext as _
+
+from signups.models import Session, Signup
+
+
+class ExamplesExist(Exception):
+    """The database already has sessions; examples are never mixed into real data."""
+
+
+def _at(day: date, hour: int, minute: int = 0) -> datetime:
+    return timezone.make_aware(datetime.combine(day, time(hour, minute)))
+
+
+def _next_saturday(today: date) -> date:
+    return today + timedelta(days=(5 - today.weekday()) % 7 or 7)
+
+
+def _session(day, start, end, **values) -> Session:
+    return Session.objects.create(
+        starts_at=_at(day, *start), ends_at=_at(day, *end), is_example=True, **values
+    )
+
+
+def _signup(session, name, adults, children, status=Signup.Status.CONFIRMED, *,
+            confirmed_at=None, cancelled_at=None, late=False, no_show=False, manual=False):
+    first, last = name.lower().split()
+    if status == Signup.Status.CONFIRMED:
+        confirmed_at = confirmed_at or session.starts_at - timedelta(days=5)
+    return Signup.objects.create(
+        session=session, name=name, email="" if manual else f"{first}.{last}@example.org",
+        adults=adults, children=children, status=status, manual=manual,
+        confirmed_at=confirmed_at, cancelled_at=cancelled_at, late_cancel=late, no_show=no_show,
+    )
+
+
+def create_examples(now: datetime | None = None) -> list[Session]:
+    """Create the five example sessions. Raises ExamplesExist if any session exists."""
+    now = timezone.localtime(now or timezone.now())
+    today = now.date()
+    with translation.override(settings.LANGUAGE_CODE), transaction.atomic():
+        if Session.objects.exists():
+            raise ExamplesExist
+        cancelled, pending = Signup.Status.CANCELLED, Signup.Status.PENDING
+
+        gym = _session(
+            _next_saturday(today), (10, 0), (11, 30), max_people=20,
+            title=_("Parent-and-child gym"), place=_("School gym Sonnenberg"),
+            fee_text=_("CHF 5 per family, paid on arrival"),
+            description=_("Climbing, balancing and running games for children and their parents. "
+                          "Please bring indoor shoes."),
+        )
+        _signup(gym, "Anna Meier", 2, 1)
+        _signup(gym, "Luca Brunner", 1, 2)
+        _signup(gym, "Sara Keller", 2, 2)
+        _signup(gym, "Noah Huber", 2, 1)
+        _signup(gym, "Mia Schneider", 1, 1, pending)
+        _signup(gym, "Elias Weber", 2, 1, cancelled, cancelled_at=now - timedelta(days=2),
+                confirmed_at=now - timedelta(days=4))
+
+        forest = _session(
+            today + timedelta(days=10), (14, 0), (17, 0), max_people=15,
+            title=_("Forest afternoon with campfire"), place=_("Forest hut at the Weiher"),
+            fee_text=_("Free"),
+            description=_("We walk to the forest hut, light a campfire and grill sausages. "
+                          "Dress for the weather."),
+        )
+        _signup(forest, "Lea Fischer", 2, 2)
+        _signup(forest, "Jonas Graf", 2, 3)
+        _signup(forest, "Nina Baumann", 1, 2)
+        _signup(forest, "David Frei", 2, 1)
+
+        lantern = _session(
+            today + timedelta(weeks=3), (14, 0), (16, 30),
+            title=_("Lantern crafting"), place=_("Family centre, craft room"),
+            fee_text=_("CHF 3 per child for material"),
+            description=_("We make lanterns from paper and wire for the lantern walk."),
+        )
+        _signup(lantern, "Laura Moser", 1, 2)
+        _signup(lantern, "Tim Steiner", 1, 1)
+        _signup(lantern, "Lina Roth", 2, 1, manual=True)
+
+        past = _session(
+            today - timedelta(weeks=2), (15, 0), (17, 0),
+            title=_("Playground meet-up"), place=_("Playground Lindenhof"),
+            description=_("Free play and a chat for parents."),
+        )
+        _signup(past, "Leon Wyss", 1, 2, no_show=True)
+        _signup(past, "Emma Gerber", 1, 1, cancelled, late=True,
+                confirmed_at=past.starts_at - timedelta(days=6),
+                cancelled_at=past.starts_at - timedelta(hours=5))
+        _signup(past, "Ben Kunz", 2, 1)
+        _signup(past, "Anna Meier", 1, 1)
+
+        market = _session(
+            today + timedelta(weeks=2), (10, 0), (14, 0),
+            title=_("Children's flea market"), place=_("Schoolyard Sonnenberg"),
+            description=_("Children sell toys and books they no longer use."),
+            cancelled_at=now - timedelta(days=1),
+        )
+        _signup(market, "Sara Keller", 1, 2)
+        _signup(market, "Noah Huber", 1, 1)
+
+        return [gym, forest, lantern, past, market]
+
+
+def remove_examples() -> int:
+    """Delete the example sessions (and, by cascade, their sign-ups). Returns the session count."""
+    sessions = Session.objects.filter(is_example=True)
+    count = sessions.count()
+    sessions.delete()
+    return count

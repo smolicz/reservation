@@ -18,6 +18,9 @@
         <strong>{{ session.title }}</strong>
         <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>
         <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
+        {% if session.is_example %}
+        <span class="chip chip-neutral">{% include "signups/icons/info.svg" %}<span>{% translate "Example" %}</span></span>
+        {% endif %}
         {% if places_left == 0 %}
         <span class="chip chip-bad">{% include "signups/icons/circle-x.svg" %}{% translate "Full" %}</span>
         {% elif places_left is not None %}

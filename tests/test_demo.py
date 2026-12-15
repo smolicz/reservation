@@ -1,0 +1,187 @@
+from datetime import datetime, timedelta
+from io import StringIO
+
+import pytest
+from django.core import mail
+from django.core.management import CommandError, call_command
+from django.urls import reverse
+from django.utils import timezone
+
+from signups import demo
+from signups.links import session_url
+from signups.models import Session, Signup
+from signups.services import penalty_rows
+from tests.factories import make_session, make_signup
+
+pytestmark = pytest.mark.django_db
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+
+
+@pytest.fixture(autouse=True)
+def _english(settings):
+    settings.LANGUAGE_CODE = "en"
+
+
+def by_title(title):
+    return Session.objects.get(title=title)
+
+
+def test_creates_five_marked_sessions_in_english():
+    made = demo.create_examples()
+    assert len(made) == 5 and Session.objects.filter(is_example=True).count() == 5
+    assert {s.title for s in made} == {
+        "Parent-and-child gym", "Forest afternoon with campfire", "Lantern crafting",
+        "Playground meet-up", "Children's flea market",
+    }
+    assert mail.outbox == []
+
+
+def test_states_of_the_five():
+    demo.create_examples()
+    now = timezone.now()
+    assert by_title("Children's flea market").is_cancelled
+    assert by_title("Playground meet-up").starts_at < now
+    forest = by_title("Forest afternoon with campfire")
+    assert forest.places_left() == 0 and forest.max_people == 15
+    assert by_title("Lantern crafting").max_people is None
+
+
+def test_full_session_page_and_home_chip(client):
+    demo.create_examples()
+    forest = by_title("Forest afternoon with campfire")
+    page = client.get(reverse("session_detail", args=[forest.public_id]), **EN).content.decode()
+    assert "This session is full." in page and 'name="email"' not in page
+    assert "Full" in client.get("/", **EN).content.decode()
+
+
+def test_gym_is_next_saturday_at_ten():
+    demo.create_examples()
+    gym = by_title("Parent-and-child gym")
+    start = timezone.localtime(gym.starts_at)
+    assert start.weekday() == 5 and (start.hour, start.minute) == (10, 0)
+    assert gym.starts_at > timezone.now()
+    assert timezone.localtime(gym.ends_at).hour == 11
+    assert gym.max_people == 20
+
+
+def test_gym_is_a_week_later_when_today_is_saturday():
+    now = timezone.make_aware(datetime(2027, 1, 9, 8, 0))  # a Saturday
+    demo.create_examples(now)
+    start = timezone.localtime(by_title("Parent-and-child gym").starts_at)
+    assert start.date() == datetime(2027, 1, 16).date()
+
+
+def test_other_offsets():
+    now = timezone.make_aware(datetime(2027, 1, 12, 8, 0))
+    demo.create_examples(now)
+    day = lambda t: timezone.localtime(by_title(t).starts_at)  # noqa: E731
+    assert day("Forest afternoon with campfire").date() == datetime(2027, 1, 22).date()
+    assert day("Forest afternoon with campfire").hour == 14
+    assert day("Lantern crafting").date() == datetime(2027, 2, 2).date()
+    assert day("Playground meet-up").date() == datetime(2026, 12, 29).date()
+    assert day("Children's flea market").date() == datetime(2027, 1, 26).date()
+
+
+def test_gym_signups():
+    demo.create_examples()
+    gym = by_title("Parent-and-child gym")
+    confirmed = gym.signups.filter(status=Signup.Status.CONFIRMED)
+    assert confirmed.count() == 4 and sum(s.party_size for s in confirmed) == 13
+    assert gym.signups.filter(status=Signup.Status.PENDING).count() == 1
+    gone = gym.signups.get(status=Signup.Status.CANCELLED)
+    assert gone.cancelled_at is not None and gone.late_cancel is False
+
+
+def test_lantern_has_manual_signup_without_email():
+    demo.create_examples()
+    lantern = by_title("Lantern crafting")
+    assert lantern.signups.filter(status=Signup.Status.CONFIRMED).count() == 3
+    manual = lantern.signups.get(manual=True)
+    assert manual.email == ""
+
+
+def test_cancelled_session_has_two_confirmed():
+    demo.create_examples()
+    market = by_title("Children's flea market")
+    assert market.cancelled_at is not None
+    assert market.signups.filter(status=Signup.Status.CONFIRMED).count() == 2
+
+
+def test_names_unique_within_session_and_confirmed_have_timestamp():
+    demo.create_examples()
+    for s in Session.objects.all():
+        names = list(s.signups.values_list("name", flat=True))
+        assert len(names) == len(set(names))
+    for su in Signup.objects.filter(status=Signup.Status.CONFIRMED):
+        assert su.confirmed_at is not None
+    for su in Signup.objects.exclude(manual=True):
+        assert su.email.endswith("@example.org")
+
+
+def test_penalties_exactly_two_rows_from_the_past_session():
+    demo.create_examples()
+    rows = [r for r in penalty_rows() if r.session_title == "Playground meet-up"]
+    assert sorted(r.kind for r in rows) == ["late", "no_show"]
+    assert len(penalty_rows()) == 2
+    past = by_title("Playground meet-up")
+    assert past.signups.filter(status=Signup.Status.CONFIRMED).count() >= 3
+
+
+def test_refuses_when_a_session_exists_and_changes_nothing():
+    real = make_session()
+    with pytest.raises(demo.ExamplesExist):
+        demo.create_examples()
+    assert list(Session.objects.all()) == [real]
+
+
+def test_remove_leaves_real_sessions():
+    demo.create_examples()
+    real = make_session(title="Real")
+    su = make_signup(real)
+    assert demo.remove_examples() == 5
+    assert list(Session.objects.all()) == [real] and list(Signup.objects.all()) == [su]
+    assert Signup.objects.count() == 1
+
+
+def test_command_prints_links_then_refuses_then_removes():
+    out = StringIO()
+    call_command("demo", stdout=out)
+    for s in Session.objects.all():
+        assert session_url(s) in out.getvalue()
+    assert "--remove" in out.getvalue()
+    with pytest.raises(CommandError):
+        call_command("demo")
+    out = StringIO()
+    call_command("demo", "--remove", stdout=out)
+    assert "5" in out.getvalue() and Session.objects.count() == 0
+    call_command("demo", stdout=StringIO())
+    assert Session.objects.count() == 5
+
+
+def test_home_chip_only_on_examples(client):
+    demo.create_examples()
+    body = client.get("/", **EN).content.decode()
+    assert body.count("Example</span>") == 3  # gym, forest, lantern are listed
+    Session.objects.all().delete()
+    make_session(title="Real")
+    assert "Example" not in client.get("/", **EN).content.decode()
+
+
+def test_session_page_notice_only_on_examples(client):
+    demo.create_examples()
+    gym = by_title("Parent-and-child gym")
+    body = client.get(reverse("session_detail", args=[gym.public_id]), **EN).content.decode()
+    assert "data-example" in body and "nothing takes place" in body
+    real = make_session(title="Real")
+    body = client.get(reverse("session_detail", args=[real.public_id]), **EN).content.decode()
+    assert "data-example" not in body
+
+
+def test_admin_change_form_hint(admin_client):
+    demo.create_examples()
+    gym = by_title("Parent-and-child gym")
+    url = reverse("admin:signups_session_change", args=[gym.pk])
+    assert "demo --remove" in admin_client.get(url, **EN).content.decode()
+    gym.is_example = False
+    gym.save()
+    assert "demo --remove" not in admin_client.get(url, **EN).content.decode()

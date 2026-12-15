@@ -4,3 +4,7 @@
 {% if original and change %}<li><a href="{% url 'admin:signups_session_attendance' original.pk %}">{% translate "Print attendance list" %}</a></li>{% endif %}
 {{ block.super }}
 {% endblock %}
+{% block form_top %}
+{{ block.super }}
+{% if original.is_example %}<p class="help">{% translate "This is an example session. Remove all examples with: python manage.py demo --remove" %}</p>{% endif %}
+{% endblock %}

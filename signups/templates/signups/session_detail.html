@@ -5,6 +5,7 @@
 {% block scripts %}{% if state == "open" %}<script src="{% static 'signups/steppers.js' %}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 <h1>{{ session.title }}</h1>
+{% if session.is_example %}<p class="notice" data-example>{% include "signups/icons/info.svg" %}<span>{% translate "This is an example. It shows how the page looks; nothing takes place." %}</span></p>{% endif %}
 {% include "signups/_session_facts.html" %}
 {% if state != "cancelled" %}<p class="add-to-calendar"><a class="cal-link" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>{% endif %}
 {% if session.description %}<div class="description">{{ session.description|linebreaks }}</div>{% endif %}

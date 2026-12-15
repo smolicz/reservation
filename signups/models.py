@@ -39,6 +39,7 @@ class Session(models.Model):
         help_text=_("Deregistering later than this many hours before the start is recorded as late."),
     )
     cancelled_at = models.DateTimeField(_("cancelled at"), null=True, blank=True, editable=False)
+    is_example = models.BooleanField(_("example"), default=False, editable=False)
 
     class Meta:
         verbose_name = _("session")
