@@ -1,3 +1,6 @@
+import pickle
+from datetime import datetime, timezone as dt_timezone
+
 import pytest
 from django.core import mail
 from django.core.cache import cache
@@ -6,8 +9,8 @@ from django.core.exceptions import ValidationError
 from signups import services
 from tests.factories import make_session
 from theming.logo import sniff_image_type
-from theming.models import Appearance
-from theming.theme import club_name, current_theme
+from theming.models import CACHE_KEY, Appearance
+from theming.theme import club_name, current_theme, theme_from
 
 pytestmark = pytest.mark.django_db
 
@@ -81,7 +84,8 @@ def test_pages_carry_theme_variables(client):
     assert "--accent:#1f6f5c" in html
     assert "prefers-color-scheme: dark" in html
     assert 'name="theme-color"' in html
-    assert 'href="/favicon.svg"' in html
+    version = int(Appearance.load().updated_at.timestamp())
+    assert f'<link rel="icon" href="/favicon.svg?v={version}">' in html
 
 
 def test_font_and_corners_reach_css():
@@ -145,7 +149,64 @@ def test_favicon_is_escaped_letter_on_club_colour(client):
 def test_favicon_ico_redirects(client):
     response = client.get("/favicon.ico")
     assert response.status_code == 302
-    assert response["Location"] == "/favicon.svg"
+    assert response["Location"] == current_theme().icon_url
+    assert response["Location"].startswith("/favicon.svg?v=")
+
+
+def test_favicon_url_changes_when_the_appearance_changes():
+    Appearance.load()
+    Appearance.objects.filter(pk=1).update(updated_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc))
+    cache.clear()
+    before = current_theme().icon_url
+    set_appearance(accent="#a23b72")
+    after = current_theme().icon_url
+    assert before != after
+    assert after == f"/favicon.svg?v={int(Appearance.load().updated_at.timestamp())}"
+
+
+def test_cached_appearance_carries_no_logo_bytes(client):
+    set_appearance(logo=PNG, logo_type="image/png")
+    cache.clear()
+    theme = current_theme()
+    cached = cache.get(CACHE_KEY)
+    assert "logo" in cached.get_deferred_fields()
+    assert PNG not in pickle.dumps(cached)
+    assert cached.logo_type == "image/png"
+    assert theme.logo_url.startswith("/brand/logo?v=")
+    response = client.get(theme.logo_url)
+    assert response.status_code == 200 and response.content == PNG
+
+
+def test_saving_the_cached_appearance_keeps_the_logo():
+    set_appearance(logo=PNG, logo_type="image/png")
+    cache.clear()
+    Appearance.load()
+    set_appearance(club_name="Neu")  # loads the cached copy and saves it
+    assert bytes(Appearance.objects.get().logo) == PNG
+
+
+def test_theme_decides_on_the_logo_by_its_type():
+    appearance = Appearance.load()
+    appearance.logo_type = "image/png"
+    assert theme_from(appearance).logo_url.startswith("/brand/logo?v=")
+    appearance.logo_type = ""
+    assert theme_from(appearance).logo_url is None
+
+
+def test_logo_is_cached_for_good_only_under_its_current_version(client):
+    set_appearance(logo=PNG, logo_type="image/png")
+    current = client.get(current_theme().logo_url)
+    assert current["Cache-Control"] == "public, max-age=31536000, immutable"
+    for stale in ("/brand/logo?v=1", "/brand/logo", "/brand/logo?v=x"):
+        response = client.get(stale)
+        assert response.status_code == 200
+        assert response["Cache-Control"] == "no-cache"
+
+
+def test_appearance_is_named_after_the_club(settings):
+    settings.CLUB_NAME = "Verein X"
+    assert str(Appearance()) == "Verein X"
+    assert str(Appearance(club_name="Familienzentrum")) == "Familienzentrum"
 
 
 def test_club_name_html_is_escaped_on_pages(client):

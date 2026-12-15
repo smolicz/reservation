@@ -15,20 +15,21 @@
   {% block scripts %}{% endblock %}
 </head>
 <body>
-  <header class="site-header">
+  {# The organiser preview is a picture of the page: nothing in it can be used. #}
+  <header class="site-header"{% if preview_mode %} inert{% endif %}>
     <a class="brand" href="{% url 'home' %}">{% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="" height="40">{% endif %}<span>{{ club_name }}</span></a>
   </header>
-  <main>
+  <main{% if preview_mode %} inert{% endif %}>
     {% block content %}{% endblock %}
   </main>
-  <footer class="site-footer">
+  <footer class="site-footer"{% if preview_mode %} inert{% endif %}>
     <p>{{ club_name }} · <a href="{% url 'privacy' %}">{% translate "Privacy" %}</a></p>
-    <form class="lang" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Language' %}">
+    {% if not preview_mode %}<form class="lang" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Language' %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
       {% get_available_languages as LANGUAGES %}{% get_language_info_list for LANGUAGES as languages %}
       {% for language in languages %}<button type="submit" name="language" value="{{ language.code }}" lang="{{ language.code }}"{% if language.code == LANGUAGE_CODE %} aria-current="true"{% endif %}>{{ language.name_local }}</button>{% endfor %}
-    </form>
+    </form>{% endif %}
   </footer>
 </body>
 </html>

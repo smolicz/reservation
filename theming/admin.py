@@ -38,8 +38,7 @@ def preview_appearance(params) -> Appearance:
         **_look_of(saved),
         club_name=saved.club_name,
         welcome_text=saved.welcome_text,
-        logo=saved.logo,
-        logo_type=saved.logo_type,
+        logo_type=saved.logo_type,  # enough for the logo's URL; no bytes needed
         updated_at=saved.updated_at,
     )
     try:
@@ -99,7 +98,7 @@ class AppearanceAdmin(admin.ModelAdmin):
 
     def get_fields(self, request, obj=None):
         logo = ["logo_upload"]
-        if obj is not None and obj.logo:
+        if obj is not None and obj.logo_type:
             logo = ["current_logo", "logo_upload", "remove_logo"]
         return [*LOOK, *logo, "club_name", "welcome_text"]
 

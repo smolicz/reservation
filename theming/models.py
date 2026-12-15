@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -14,6 +15,15 @@ def _invalid_colour():
         _("Enter a colour as six hex digits, for example #1f6f5c."),
         code="invalid_colour",
     )
+
+
+def version_of(updated_at) -> int:
+    """A number that changes whenever the appearance is saved (for URLs)."""
+    return int(updated_at.timestamp()) if updated_at else 0
+
+
+def club_name_of(appearance: "Appearance") -> str:
+    return appearance.club_name.strip() or settings.CLUB_NAME
 
 
 def validate_colour(value):
@@ -63,7 +73,7 @@ class Appearance(models.Model):
         verbose_name_plural = _("appearance")
 
     def __str__(self):
-        return str(_("Appearance"))
+        return club_name_of(self)
 
     def save(self, *args, **kwargs):
         self.pk = 1
@@ -77,8 +87,12 @@ class Appearance(models.Model):
 
     @classmethod
     def load(cls) -> "Appearance":
+        """The appearance, cached. The logo's bytes are left out (deferred):
+        pages only need ``logo_type``, and the logo view reads the bytes from
+        the database. Saving the loaded copy keeps the stored logo."""
         appearance = cache.get(CACHE_KEY)
         if appearance is None:
-            appearance, _created = cls.objects.get_or_create(pk=1)
+            cls.objects.get_or_create(pk=1)  # the row may not exist yet
+            appearance = cls.objects.defer("logo").get(pk=1)
             cache.set(CACHE_KEY, appearance, CACHE_SECONDS)
         return appearance

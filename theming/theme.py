@@ -1,10 +1,9 @@
 """Turns the stored appearance into CSS custom properties."""
 from dataclasses import dataclass
 
-from django.conf import settings
 from django.utils.safestring import SafeString
 
-from theming.models import Appearance
+from theming.models import Appearance, club_name_of, version_of
 from theming.palette import (
     BLACK, WHITE, Palette, build_palettes, mix, normalize_hex, step_until,
 )
@@ -88,10 +87,11 @@ class Theme:
     radius: str
     button_radius: str
     logo_url: str | None
+    version: int = 0  # changes on every save; keeps browsers from old icons
 
     @property
     def icon_url(self) -> str:
-        return self.logo_url or "/favicon.svg"
+        return self.logo_url or f"/favicon.svg?v={self.version}"
 
     @property
     def theme_color_light(self) -> str:
@@ -148,9 +148,9 @@ def theme_from(appearance: Appearance) -> Theme:
         accent, tinted=appearance.background == Appearance.Background.TINTED
     )
     radius, button_radius = RADII.get(appearance.corners, RADII["soft"])
-    logo_url = None
-    if appearance.logo:
-        logo_url = f"/brand/logo?v={int(appearance.updated_at.timestamp())}"
+    version = version_of(appearance.updated_at)
+    # Decided by the type: the cached appearance carries no logo bytes.
+    logo_url = f"/brand/logo?v={version}" if appearance.logo_type else None
     return Theme(
         club_name=club_name_of(appearance),
         welcome_text=appearance.welcome_text,
@@ -160,11 +160,8 @@ def theme_from(appearance: Appearance) -> Theme:
         radius=radius,
         button_radius=button_radius,
         logo_url=logo_url,
+        version=version,
     )
-
-
-def club_name_of(appearance: Appearance) -> str:
-    return appearance.club_name.strip() or settings.CLUB_NAME
 
 
 def current_theme() -> Theme:

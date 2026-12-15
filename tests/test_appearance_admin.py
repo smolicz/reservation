@@ -1,15 +1,17 @@
 import re
 from html import unescape
+from pathlib import Path
 from itertools import product
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from django.contrib import admin
 from django.contrib.auth.models import Permission, User
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from theming.logo import MAX_LOGO_BYTES
 from theming.models import Appearance
-from theming.palette import BLACK, WHITE, build_palettes, contrast, mix
+from theming.palette import BLACK, WHITE, build_palettes, contrast, mix, normalize_hex
 from theming.presets import PRESETS
 from theming.theme import (
     ADMIN_DARK_BACKGROUNDS, ADMIN_LIGHT_BACKGROUNDS, admin_links, current_theme,
@@ -349,3 +351,42 @@ def test_admin_links_change_only_where_needed():
     assert light_link == light.link  # already readable on Django's light backgrounds
     assert contrast(dark.link, "#00363a") < 4.5  # Django's dark --selected-row
     assert dark_link in [mix(WHITE, dark.link, 0.02 * k) for k in range(1, 51)]
+
+
+def admin_css_values(path):
+    """The four link backgrounds from a Django admin stylesheet, per block."""
+    css = (Path(admin.__file__).parent / "static/admin/css" / path).read_text(encoding="utf-8")
+    names = ("--body-bg", "--darkened-bg", "--selected-bg", "--selected-row")
+    blocks = []
+    for body in re.findall(r"\{([^{}]*--body-bg:[^{}]*)\}", css):
+        found = dict(re.findall(r"(--[a-z-]+):\s*(#[0-9a-fA-F]{3,6})\b", body))
+        blocks.append(tuple(normalize_hex(found[name]) for name in names))
+    return blocks
+
+
+def test_admin_backgrounds_match_the_installed_django():
+    """Links are checked against these; a Django upgrade that changes them
+    must fail here rather than silently weaken the contrast guarantee."""
+    assert admin_css_values("base.css") == [ADMIN_LIGHT_BACKGROUNDS]
+    assert admin_css_values("dark_mode.css") == [ADMIN_DARK_BACKGROUNDS] * 2
+
+
+def test_preview_is_a_picture_not_a_page_to_use(admin_client):
+    html = admin_client.get(PREVIEW_URL, {"mode": "light"}).content.decode()
+    assert 'name="language"' not in html
+    assert re.search(r'<header class="site-header" inert>', html)
+    assert re.search(r'<main inert>', html)
+    assert re.search(r'<footer class="site-footer" inert>', html)
+    page = admin_client.get("/", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert "inert" not in page and 'name="language"' in page
+
+
+def test_saved_message_and_breadcrumb_name_the_club(admin_client):
+    set_appearance(club_name="Familienzentrum")
+    response = admin_client.post(
+        CHANGE_URL, form_data(club_name="Familienzentrum"), follow=True, HTTP_ACCEPT_LANGUAGE="de"
+    )
+    html = response.content.decode()
+    assert re.search(r"Erscheinungsbild „<a [^>]*>Familienzentrum</a>“ wurde", html)
+    assert "Erscheinungsbild</a>\n&rsaquo; Familienzentrum\n</div>" in html
+    assert ">Erscheinungsbild</a>“" not in html
