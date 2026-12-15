@@ -91,6 +91,7 @@ class SessionAdmin(admin.ModelAdmin):
 
         from signups.attendance import attendance_view
         from signups.penalties import penalties_view
+        from signups.poster import poster_view, qr_view
 
         return [
             path("penalties/", self.admin_site.admin_view(penalties_view), name="signups_penalties"),
@@ -99,6 +100,12 @@ class SessionAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(attendance_view),
                 name="signups_session_attendance",
             ),
+            path(
+                "<int:pk>/poster/",
+                self.admin_site.admin_view(poster_view),
+                name="signups_session_poster",
+            ),
+            path("<int:pk>/qr.png", self.admin_site.admin_view(qr_view), name="signups_session_qr"),
         ] + super().get_urls()
 
     def get_actions(self, request):

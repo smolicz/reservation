@@ -14,6 +14,7 @@ dependencies = [
     "whitenoise",
     "dj-database-url",
     "psycopg[binary]",
+    "segno>=1.6",
 ]
 
 [project.optional-dependencies]

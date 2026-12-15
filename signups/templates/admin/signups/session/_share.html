@@ -1,6 +1,7 @@
 {% load i18n %}
 {% if share_cancelled %}
-<p class="help">{% translate "This session is cancelled; there is nothing to share." %}</p>
+<p class="help">{% translate "This session is cancelled; there is nothing to share." %}
+<a href="{% url 'admin:signups_session_poster' original.pk %}">{% translate "Cancellation notice for the door (A4)" %}</a></p>
 {% else %}
 <fieldset class="module aligned share-panel" aria-labelledby="share-heading">
   <h2 id="share-heading">{% translate "Share" %}</h2>
@@ -15,7 +16,11 @@
     <button type="button" class="button" data-copy="share-text" data-done="{% translate 'Copied' %}" data-failed="{% translate 'Select the text and copy it' %}" hidden>{% translate "Copy text" %}</button>
     <a class="button" href="{{ share_whatsapp }}" target="_blank" rel="noopener noreferrer">{% translate "Open in WhatsApp" %}</a>
   </div>
-  {# Task 3 adds the poster and QR code row here. #}
+  <div class="form-row">
+    <span class="share-label">{% translate "Print" %}</span>
+    <a class="button" href="{% url 'admin:signups_session_poster' original.pk %}">{% translate "Poster (A4) with QR code" %}</a>
+    <a class="button" href="{% url 'admin:signups_session_qr' original.pk %}" download>{% translate "QR code (PNG)" %}</a>
+  </div>
   <p class="share-status" role="status" aria-live="polite"></p>
 </fieldset>
 {% endif %}

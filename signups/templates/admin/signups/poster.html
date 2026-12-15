@@ -1,0 +1,179 @@
+{% load i18n %}<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{ session.title }} – {{ theme.club_name }}</title>
+<style>{{ theme_css }}</style>
+{# Stand-alone on purpose: site.css's page layout, hyphenation and dark colours would fight print. #}
+<style>
+:root { --stamp: #a3322b; --qr: 240px; }
+*, ::before, ::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--text); font: 1rem/1.45 var(--font);
+  background: color-mix(in srgb, var(--text) 16%, var(--bg));
+}
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.vh {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.icon { flex: none; width: 1.15em; height: 1.15em; }
+
+/* Screen: a toolbar, then the sheet as a sheet of paper. */
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
+  padding: .5rem max(1rem, (100% - 210mm) / 2);
+  background: var(--card); border-bottom: 1px solid var(--border);
+}
+.toolbar a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 600; }
+.toolbar button {
+  min-height: 44px; padding: .5rem 1.5rem; border: 0; border-radius: var(--radius-button);
+  background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge);
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.sheet {
+  position: relative; display: flex; flex-direction: column;
+  width: min(210mm, 100% - 2rem); aspect-ratio: 210 / 297; margin: 1.5rem auto 3rem;
+  padding: clamp(1rem, 7.14%, 15mm);
+  background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .12), 0 12px 40px rgb(0 0 0 / .16);
+}
+
+/* The poster */
+.bar {
+  display: flex; align-items: center; min-height: 18mm; padding: 4mm 6mm;
+  border-radius: var(--radius); background: var(--accent); color: var(--on-accent);
+  font-size: 1.625rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.logo { display: inline-flex; padding: 2mm 3mm; border-radius: var(--radius); background: var(--card); }
+.logo img { display: block; width: auto; max-width: 100%; height: 12mm; }
+h1 {
+  margin: 9mm 0 0; font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 800; line-height: 1.08;
+  letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance;
+}
+.details {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr;
+  grid-template-areas: "facts signup" "desc signup"; column-gap: 9mm; align-items: start;
+  margin-top: auto; padding-block: 8mm;
+}
+.facts { grid-area: facts; display: flex; flex-wrap: wrap; gap: 5mm; align-items: flex-start; margin: 0 0 6mm; }
+/* The member date tile, outlined: on paper only the header bar carries the club colour. */
+.date-tile {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 6.75rem; padding: .65rem 0 .7rem; border: 2.5px solid var(--accent-edge); border-radius: var(--radius);
+  line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums;
+}
+.date-tile .wd { font-size: 1.0625rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.date-tile .day { font-size: 3.5rem; font-weight: 800; line-height: 1; margin: .1rem 0 .15rem; }
+.date-tile .mon { font-size: 1.1875rem; font-weight: 600; }
+.facts dl {
+  flex: 1 1 10rem; min-width: 0; display: grid; gap: .45rem; margin: 0; padding-top: .35rem;
+  font-size: 1.5rem; font-weight: 600; line-height: 1.25;
+}
+.facts dd { display: flex; gap: .6rem; align-items: flex-start; margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.facts .icon { margin-top: .1em; color: var(--muted); }
+.facts .time { white-space: nowrap; }
+.description { grid-area: desc; margin: 0; font-size: 1.25rem; line-height: 1.5; overflow-wrap: break-word; }
+.signup, .cancelled {
+  grid-area: signup; display: flex; flex-direction: column; align-items: center;
+  width: calc(var(--qr) + 2.5rem + 4px); padding: 1rem 1.25rem 1.1rem; text-align: center;
+}
+.signup { border: 2px solid var(--border); border-radius: var(--radius); }
+.signup h2 { margin: 0 0 .25rem; font-size: 2rem; font-weight: 800; line-height: 1.15; }
+.qr-box { width: var(--qr); max-width: 100%; aspect-ratio: 1; }
+.qr { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+.link { max-width: 100%; margin: .25rem 0 0; font-size: 1.125rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.cancelled { justify-content: center; align-self: stretch; width: calc(var(--qr) + 6rem); min-height: 20rem; gap: 2rem; padding-inline: 0; }
+.stamp {
+  margin: 0; padding: .15em .4em; border: .12em solid var(--stamp); border-radius: var(--radius);
+  color: var(--stamp); font-size: 2.5rem; font-weight: 900; line-height: 1.1;
+  letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; transform: rotate(-5deg);
+}
+.cancelled p:last-child { margin: 0; font-size: 1.25rem; font-weight: 700; }
+.foot { padding-top: 4mm; border-top: 1px solid var(--border); color: var(--muted); font-size: 1rem; font-weight: 600; }
+
+@media (max-width: 40rem) {
+  .details { grid-template-columns: minmax(0, 1fr); grid-template-areas: "facts" "desc" "signup"; }
+  .signup, .cancelled { justify-self: center; max-width: 100%; margin-top: 7mm; }
+}
+
+@page { size: A4; margin: 15mm }
+@media print {
+  :root { --qr: 6cm; }
+  body { background: none; }
+  .toolbar { display: none !important; }
+  /* Exactly the page's content box: the poster never runs onto a second page.
+     position: relative keeps the hidden labels inside the clip too. */
+  .sheet > * { flex-shrink: 0; }
+  .sheet {
+    width: auto; height: 266mm; aspect-ratio: auto; margin: 0; padding: 0; overflow: hidden;
+    background: none; box-shadow: none;
+  }
+  h1 { font-size: 44pt; }
+  h1.long { font-size: 30pt; }
+  /* Only absurdly long texts reach these limits; the sign-up box stays whole. */
+  .club, h1, .facts dd > span, .description {
+    display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .club { -webkit-line-clamp: 2; }
+  h1 { -webkit-line-clamp: 4; }
+  h1.long { -webkit-line-clamp: 8; }
+  .facts dd > span { -webkit-line-clamp: 3; }
+  .description { -webkit-line-clamp: 9; }
+  .signup, .cancelled { break-inside: avoid; }
+}
+</style>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("[data-print]").forEach(function (b) {
+    b.addEventListener("click", function () { window.print(); });
+    b.removeAttribute("hidden");
+  });
+});
+</script>
+</head>
+<body>
+<div class="toolbar">
+  <a href="{% url 'admin:signups_session_change' session.pk %}">{% translate "Back to the session" %}</a>
+  <button type="button" data-print hidden>{% translate "Print" %}</button>
+</div>
+<main class="sheet">
+  <header class="bar">
+    {% if theme.logo_url %}<span class="logo"><img src="{{ theme.logo_url }}" alt="{{ theme.club_name }}"></span>{% else %}<span class="club">{{ theme.club_name }}</span>{% endif %}
+  </header>
+  <h1{% if session.title|length > 60 %} class="long"{% endif %}>{{ session.title }}</h1>
+  <div class="details">
+    <div class="facts">
+      {% include "signups/_date_tile.html" with when=session.starts_at %}
+      <dl>
+        <div><dt class="vh">{% translate "When" %}</dt>
+          <dd>{% include "signups/icons/clock.svg" %}<span class="time">{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></dd></div>
+        <div><dt class="vh">{% translate "Where" %}</dt><dd>{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></dd></div>
+        {% if session.fee_text %}
+        <div><dt class="vh">{% translate "Admission fee" %}</dt><dd>{% include "signups/icons/ticket.svg" %}<span>{{ session.fee_text }}</span></dd></div>
+        {% endif %}
+      </dl>
+    </div>
+    {% if description %}<p class="description">{{ description }}</p>{% endif %}
+    {% if qr %}
+    <section class="signup" aria-labelledby="signup-heading">
+      <h2 id="signup-heading">{% translate "Sign up now" %}</h2>
+      <div class="qr-box" role="img" aria-label="{% translate 'QR code: link to sign up' %}">{{ qr }}</div>
+      <p class="link">{{ link }}</p>
+    </section>
+    {% else %}
+    <section class="cancelled">
+      <p class="stamp">{% translate "Cancelled" %}</p>
+      <p>{% translate "This session has been cancelled." %}</p>
+    </section>
+    {% endif %}
+  </div>
+  <footer class="foot">{{ theme.club_name }}</footer>
+</main>
+</body>
+</html>
