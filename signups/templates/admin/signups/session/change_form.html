@@ -1,5 +1,8 @@
 {% extends "admin/change_form.html" %}
-{% load i18n %}
+{% load i18n static %}
+{% block extrahead %}{{ block.super }}<script src="{% static 'signups/admin-share.js' %}" defer></script>
+<style>.share-panel .form-row > * { vertical-align: middle; } .share-panel .form-row .button { margin: 4px 8px 4px 0; } .share-status { color: var(--body-quiet-color); margin: 0 10px 10px; min-height: 1.4em; }</style>
+{% endblock %}
 {% block object-tools-items %}
 {% if original and change %}<li><a href="{% url 'admin:signups_session_attendance' original.pk %}">{% translate "Print attendance list" %}</a></li>{% endif %}
 {{ block.super }}
@@ -8,3 +11,4 @@
 {{ block.super }}
 {% if original.is_example %}<p class="help">{% translate "This is an example session. Remove all examples with: python manage.py demo --remove" %}</p>{% endif %}
 {% endblock %}
+{% block after_field_sets %}{{ block.super }}{% if change and original %}{% include "admin/signups/session/_share.html" %}{% endif %}{% endblock %}

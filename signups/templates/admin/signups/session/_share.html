@@ -1,0 +1,21 @@
+{% load i18n %}
+{% if share_cancelled %}
+<p class="help">{% translate "This session is cancelled; there is nothing to share." %}</p>
+{% else %}
+<fieldset class="module aligned share-panel" aria-labelledby="share-heading">
+  <h2 id="share-heading">{% translate "Share" %}</h2>
+  <div class="form-row">
+    <label for="share-link">{% translate "Link" %}</label>
+    <input id="share-link" type="text" readonly value="{{ share_link }}" class="vTextField">
+    <button type="button" class="button" data-copy="share-link" data-done="{% translate 'Copied' %}" data-failed="{% translate 'Select the text and copy it' %}" hidden>{% translate "Copy link" %}</button>
+  </div>
+  <div class="form-row">
+    <label for="share-text">{% translate "Message for WhatsApp" %}</label>
+    <textarea id="share-text" rows="5" readonly class="vLargeTextField">{{ share_text }}</textarea>
+    <button type="button" class="button" data-copy="share-text" data-done="{% translate 'Copied' %}" data-failed="{% translate 'Select the text and copy it' %}" hidden>{% translate "Copy text" %}</button>
+    <a class="button" href="{{ share_whatsapp }}" target="_blank" rel="noopener noreferrer">{% translate "Open in WhatsApp" %}</a>
+  </div>
+  {# Task 3 adds the poster and QR code row here. #}
+  <p class="share-status" role="status" aria-live="polite"></p>
+</fieldset>
+{% endif %}

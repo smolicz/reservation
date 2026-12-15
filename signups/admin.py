@@ -1,12 +1,12 @@
 from django.contrib import admin, messages
 from django.utils import timezone
-from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from signups import services
 from signups.links import session_url
 from signups.models import Session, Signup
+from signups.sharing import share_text, whatsapp_url
 
 
 def _prepare_for_save(signup: Signup, is_new: bool) -> None:
@@ -57,9 +57,9 @@ class SessionAdmin(admin.ModelAdmin):
     date_hierarchy = "starts_at"
     fields = [
         "title", "description", "place", "starts_at", "ends_at", "fee_text",
-        "max_people", "cutoff_hours", "public_link", "headcount_display", "cancelled_at",
+        "max_people", "cutoff_hours", "headcount_display", "cancelled_at",
     ]
-    readonly_fields = ["public_link", "headcount_display", "cancelled_at"]
+    readonly_fields = ["headcount_display", "cancelled_at"]
     inlines = [SignupInline]
     actions = ["cancel_sessions"]
 
@@ -72,12 +72,15 @@ class SessionAdmin(admin.ModelAdmin):
             "adults": adults, "children": children, "total": adults + children,
         }
 
-    @admin.display(description=_("link to share"))
-    def public_link(self, obj):
-        if obj is None or obj.pk is None:
-            return _("Available after saving.")
-        url = session_url(obj)
-        return format_html('<a href="{}">{}</a>', url, url)
+    def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
+        if obj is not None:
+            context["share_cancelled"] = obj.is_cancelled
+            if not obj.is_cancelled:
+                text = share_text(obj)
+                context["share_link"] = session_url(obj)
+                context["share_text"] = text
+                context["share_whatsapp"] = whatsapp_url(text)
+        return super().render_change_form(request, context, add, change, form_url, obj)
 
     @admin.display(description=_("taking place"), boolean=True)
     def is_live(self, obj):
