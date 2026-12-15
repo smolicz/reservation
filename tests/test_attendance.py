@@ -66,3 +66,29 @@ def test_change_page_has_link_add_page_not(admin_client):
     assert url(s) in change
     add = admin_client.get(reverse("admin:signups_session_add")).content.decode()
     assert "attendance" not in add
+
+
+def test_change_only_staff_ok(client):
+    u = User.objects.create_user("editor", password="x", is_staff=True)
+    u.user_permissions.add(Permission.objects.get(codename="change_session", content_type__app_label="signups"))
+    client.force_login(u)
+    assert client.get(url(make_session())).status_code == 200
+
+
+def test_header_lines(admin_client):
+    from django.utils import timezone
+    from django.utils.dateformat import format as dformat
+    from django.utils.formats import date_format
+
+    s = make_session(title="Play", place="Hall")
+    make_signup(s, name="Bert", adults=2, children=1)
+    html = admin_client.get(url(s)).content.decode()
+    start, end = timezone.localtime(s.starts_at), timezone.localtime(s.ends_at)
+    line = (
+        f"{dformat(start, 'l')}, {date_format(start, 'DATE_FORMAT')}, "
+        f"{start:%H:%M}–{end:%H:%M}"
+    )
+    assert line in html
+    assert "Hall" in html
+    assert "Expected: 2 adults, 1 children, 3 in total" in html
+    assert "<h2>Attendance list</h2>" in html

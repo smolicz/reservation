@@ -8,7 +8,8 @@ from signups.models import Session, Signup
 
 
 def attendance_view(request, pk: int):
-    if not request.user.has_perm("signups.view_session"):
+    user = request.user
+    if not (user.has_perm("signups.view_session") or user.has_perm("signups.change_session")):
         raise PermissionDenied
     session = get_object_or_404(Session, pk=pk)
     signups = session.signups.all()
@@ -21,7 +22,6 @@ def attendance_view(request, pk: int):
     context = {
         **admin.site.each_context(request),
         "title": session.title,
-        "subtitle": _("Attendance list"),
         "session": session,
         "rows": rows,
         "adults": adults,
