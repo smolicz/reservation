@@ -169,10 +169,11 @@ def test_the_background_is_even_and_the_pattern_none_half_the_time():
     looks = draws(GROUPS)
     background = Counter(look["background"] for look in looks)
     # Re-pinned by Rulings 1509 and 1534 (round 59): drawn evenly from the select's options as
-    # before, which now hold the soft glow too, so a third each instead of half.
-    assert set(background) == set(OPTIONS["background"]) == {"plain", "tinted", "glow"}
+    # before, which now hold the soft glow too, so a third each instead of half. Again by Ruling
+    # 2324 (round 67): paper too, so about a quarter each.
+    assert set(background) == set(OPTIONS["background"]) == {"plain", "tinted", "glow", "paper"}
     for value in OPTIONS["background"]:
-        assert 0.27 * len(looks) < background[value] < 0.40 * len(looks), background
+        assert 0.18 * len(looks) < background[value] < 0.32 * len(looks), background
     pattern = Counter(look["pattern"] for look in looks)
     assert 0.4 * len(looks) < pattern["none"] < 0.6 * len(looks)
     for value in ("dots", "waves", "confetti"):

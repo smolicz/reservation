@@ -63,6 +63,8 @@ _DIFFERENCES = {
         "tinted": pgettext_lazy("earlier look", "Tinted background"),
         # Translators: an earlier look's page background has two soft glows of its colours at the top corners.
         "glow": pgettext_lazy("earlier look", "Background with a soft glow"),  # Ruling 1530
+        # Translators: an earlier look's page background is the plain page colour with a fine grain, like paper.
+        "paper": pgettext_lazy("earlier look", "Paper background"),  # Ruling 2307
     },
     "corners": {
         "square": pgettext_lazy("earlier look", "Square corners"),

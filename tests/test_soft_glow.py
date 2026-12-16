@@ -678,10 +678,11 @@ ALPINE = {"accent": "#1f4e8c", "second_colour": "#d52b1e", "font": "modern", "he
 def test_soft_glow_is_the_third_background():
     field = Appearance._meta.get_field("background")
     assert Appearance.Background.GLOW == "glow"
-    assert Appearance.Background.values == ["plain", "tinted", "glow"]
+    # Re-pinned by Ruling 2324 (round 67): paper after it, so four.
+    assert Appearance.Background.values == ["plain", "tinted", "glow", "paper"]
     assert (field.max_length, field.default) == (10, "plain")
     with translation.override("en"):
-        assert [str(label) for label in Appearance.Background.labels] == ["Plain", "Tinted", "Soft glow"]
+        assert [str(label) for label in Appearance.Background.labels] == ["Plain", "Tinted", "Soft glow", "Paper"]
         assert str(field.verbose_name) == "Background"
 
 
@@ -712,8 +713,9 @@ def test_the_editor_offers_and_saves_it(admin_client):
     set_appearance()
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     select = re.search(r'<select name="background".*?</select>', html, re.S).group(0)
+    # Re-pinned by Ruling 2324 (round 67): paper after it.
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
-        ("plain", "Plain"), ("tinted", "Tinted"), ("glow", "Soft glow")]
+        ("plain", "Plain"), ("tinted", "Tinted"), ("glow", "Soft glow"), ("paper", "Paper")]
     response = admin_client.post(CHANGE_URL, form_data(background="glow"), **EN)
     assert response.status_code == 302
     assert Appearance.objects.get().background == "glow"
