@@ -36,7 +36,7 @@ from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, Sa
 from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
 from theming.presets import PRESETS
-from theming.theme import COVER_POSITIONS, Cover, second_colour_of, theme_from
+from theming.theme import COVER_POSITIONS, Cover, cover_style_of, second_colour_of, theme_from
 
 # A valid 1x1 transparent GIF: the editor's script fills in the chosen cover file.
 BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
@@ -339,6 +339,7 @@ def preview_appearance(params) -> Appearance:
         cover_small_width=saved.cover_small_width,
         cover_small_height=saved.cover_small_height,
         cover_focus=saved.cover_focus,
+        cover_style=saved.cover_style,
         updated_at=saved.updated_at,
     )
     try:
@@ -364,6 +365,8 @@ def preview_appearance(params) -> Appearance:
         preview.notice_text = " ".join(params["notice_text"].split())[:160]
     if params.get("cover_focus") in Appearance.CoverFocus.values:
         preview.cover_focus = params["cover_focus"]
+    if params.get("cover_style") in Appearance.CoverStyle.values:  # Ruling 1424
+        preview.cover_style = params["cover_style"]
     # Ruling 357: the script sends 1 or 0; without it (the email preview, a direct link) the saved tick.
     if params.get("logo_alone") in ("0", "1"):
         preview.logo_alone = params["logo_alone"] == "1"
@@ -442,9 +445,11 @@ def preview_view(request):
     if cover == "none":
         theme = replace(theme, cover=None)
     elif cover == "new":
-        # The chosen file never reaches the server: the editor's script puts it in.
+        # The chosen file never reaches the server: the editor's script puts it in. It sits as
+        # the form says, as a saved cover would (Ruling 1440e).
         position = COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"])
-        theme = replace(theme, cover=Cover(BLANK, BLANK, 640, 240, 640, 240, position))
+        theme = replace(theme, cover=Cover(BLANK, BLANK, 640, 240, 640, 240, position,
+                                           style=cover_style_of(appearance)))
     mode = "dark" if request.GET.get("mode") == "dark" else "light"
     if theme.mode in ("light", "dark"):
         mode = theme.mode  # each preview shows what a device in its mode gets (Ruling 656)
@@ -737,7 +742,8 @@ class AppearanceAdmin(admin.ModelAdmin):
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,
-                "cover_focus": obj.cover_focus, "logo_alone": "1" if obj.logo_alone else "0",
+                "cover_focus": obj.cover_focus, "cover_style": obj.cover_style,
+                "logo_alone": "1" if obj.logo_alone else "0",
                 "month_overview": "1" if obj.month_overview else "0"}
         # Each preview shows what a device in its mode gets; the one that shows the other mode's
         # page says so (Rulings 542, 656). From the form's value, like the note: it changes on

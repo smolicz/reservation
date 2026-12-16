@@ -171,7 +171,7 @@ def test_the_editor_shows_it_right_after_the_focus(admin_client, cover):
 def test_a_viewer_sees_no_style_field(client):
     with_cover(cover_style="tall")
     html = staff_client(client, "view_appearance").get(CHANGE_URL, **EN).content.decode()
-    assert "cover_style" not in html and LABEL not in html
+    assert 'name="cover_style"' not in html and "field-cover_style" not in html and LABEL not in html
 
 
 # --- not in the look (Rulings 1402, 1434) --------------------------------------------------------
@@ -531,3 +531,103 @@ def test_site_css_is_unchanged():
     assert SITE_CSS.stat().st_size == 20190
     assert sha256(SITE_CSS.read_bytes()).hexdigest() == (
         "11c36723a4a09893b771d7966b5ca8e92143ddca29d98fb892905089ce077633")
+
+
+# --- the editor's preview (Rulings 1409, 1424, 1425, 1433; plan task 3) ---------------------------
+
+from html import unescape  # noqa: E402
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from theming.admin import BLANK, preview_appearance  # noqa: E402
+
+SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+PREVIEW_URL = "/admin/theming/appearance/preview/"
+EMAIL_PREVIEW_URL = PREVIEW_URL + "email/"
+
+
+def test_the_preview_follows_a_valid_parameter_and_keeps_the_saved_style_otherwise():
+    assert preview_appearance({}).cover_style == "band"
+    with_cover(cover_style="tall")
+    assert preview_appearance({}).cover_style == "tall"  # the saved style
+    for style in ("band", "tall", "beside"):
+        assert preview_appearance({"cover_style": style}).cover_style == style
+    for odd in ("", "sideways", "TALL", "band "):
+        assert preview_appearance({"cover_style": odd}).cover_style == "tall", odd
+    assert stored().cover_style == "tall"  # nothing saved
+
+
+def preview(client, **params):
+    response = client.get(PREVIEW_URL, params, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def test_the_home_preview_shows_the_chosen_style(admin_client):
+    with_cover(welcome_text="Hello")
+    assert cover_div(preview(admin_client), "cover") and "cover.css" not in preview(admin_client)
+    html = preview(admin_client, cover_style="tall")
+    assert cover_div(html, "cover cover-tall") and SHEET in head(html)
+    html = preview(admin_client, cover_style="beside")
+    assert '<section class="card welcome welcome-beside">' in html and SHEET in head(html)
+    assert cover_div(welcome(html), "cover cover-beside")
+    # With the welcome text emptied in the form, beside has no card: the band (Ruling 1430).
+    html = preview(admin_client, cover_style="beside", welcome_text="")
+    assert cover_div(html, "cover") and "welcome" not in html.split("<main", 1)[1].split("</main>")[0]
+
+
+def test_a_new_file_shows_in_the_chosen_style(admin_client):
+    """Ruling 1440e: the picture chosen but not saved sits as the form says, as the saved one would."""
+    set_appearance(welcome_text="Hello")  # no saved cover: the first one
+    div = cover_div(preview(admin_client, cover="new", cover_style="tall"), "cover cover-tall")
+    assert div and f'src="{BLANK}"' in div
+    html = preview(admin_client, cover="new", cover_style="beside")
+    assert f'src="{BLANK}"' in cover_div(welcome(html), "cover cover-beside")
+    assert cover_div(preview(admin_client, cover="new", cover_style="beside", welcome_text=""), "cover")
+    assert cover_div(preview(admin_client, cover="new"), "cover")
+
+
+def preview_sources(html):
+    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    pages = [parse_qs(urlsplit(src).query) for src in sources if src.startswith(PREVIEW_URL + "?")]
+    emails = [parse_qs(urlsplit(src).query) for src in sources if src.startswith(EMAIL_PREVIEW_URL + "?")]
+    assert len(pages) == 2 and len(emails) == 1
+    return pages, emails[0]
+
+
+@pytest.mark.parametrize("style", ["band", "tall", "beside"])
+def test_the_previews_open_with_the_saved_style(admin_client, style):
+    with_cover(cover_style=style)
+    pages, email = preview_sources(admin_client.get(CHANGE_URL, **EN).content.decode())
+    assert all(query["cover_style"] == [style] for query in pages)
+    assert "cover_style" not in email  # the email preview does not change (Ruling 1409)
+
+
+def test_after_a_failed_save_the_previews_open_with_the_typed_style(admin_client):
+    with_cover()
+    response = admin_client.post(CHANGE_URL, form_data(cover_style="tall", accent="nonsense"), **EN)
+    assert response.status_code == 200
+    pages, _email = preview_sources(response.content.decode())
+    assert all(query["cover_style"] == ["tall"] for query in pages)
+    assert stored().cover_style == "band"
+
+
+def test_the_script_sends_the_style_and_follows_it_at_once():
+    """Ruling 1424: three additions, guarded for a page without the field."""
+    script = SCRIPT.read_text(encoding="utf-8")
+    assert "\n  const style = form.elements.cover_style; // not a look (Ruling 1402)\n" in script
+    pages_only = script[script.index('if (!frame.hasAttribute("data-fit-height")) {\n      params.set("page"'):]
+    pages_only = pages_only[:pages_only.index("\n    }\n")]
+    assert ('\n      params.set("cover_focus", focus.value);\n'
+            '      style && params.set("cover_style", style.value);\n') in pages_only
+    assert '\n  style?.addEventListener("change", reloadPreviews);\n' in script
+    assert script.count('"cover_style"') == 1 and script.count("cover_style") == 2
+    # The pinned lines stay as they were (tests/test_logo_alone.py).
+    assert ("const { club_name: clubName, welcome_text: welcome, notice_text: notice, cover_focus: focus, "
+            "remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;") in script
+    assert 'for (const field of [focus, remove, alone]) {\n    field?.addEventListener("change", reloadPreviews);' in script
+    # The look's list is unchanged: styles, earlier looks and ready-made styles leave the style alone.
+    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", "text_size", "dark_mode"];' in script
+
+
+def test_the_script_stays_within_its_new_cap():
+    assert len(SCRIPT.read_bytes()) <= 15800  # Ruling 1425

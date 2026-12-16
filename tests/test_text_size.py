@@ -351,7 +351,7 @@ def test_the_script_sends_it_after_the_layout():
     assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
     assert ("const value = button.dataset[name];\n          if (value === undefined) {\n"
             "            continue;") in SCRIPT
-    assert len(SCRIPT.encode()) <= 15600  # Ruling 915
+    assert len(SCRIPT.encode()) <= 15800  # Ruling 1425 (Ruling 915 before)
 
 
 def test_ready_made_styles_leave_the_text_size(admin_client):

@@ -122,4 +122,4 @@ def test_the_script_watches_the_choice_but_presets_leave_it_alone():
     # A value the browser restores on reload shows the note at once too.
     assert 'fields.dark_mode.addEventListener("change", syncNote);\n  syncNote();' in SCRIPT
     # Round 16 (earlier looks) raised the cap from 10240, round 27 (the second colour) from 12288.
-    assert len(SCRIPT.encode()) <= 15600  # Ruling 915
+    assert len(SCRIPT.encode()) <= 15800  # Ruling 1425 (Ruling 915 before)

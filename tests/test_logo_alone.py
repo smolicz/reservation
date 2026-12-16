@@ -451,4 +451,4 @@ def test_the_script_sends_the_tick_and_follows_it_at_once():
             '    field?.addEventListener("change", reloadPreviews);') in SCRIPT
     # Not a look: the styles and earlier looks leave it (Ruling 352).
     assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", "text_size", "dark_mode"];' in SCRIPT
-    assert len(SCRIPT.encode()) <= 15600  # Ruling 915
+    assert len(SCRIPT.encode()) <= 15800  # Ruling 1425 (Ruling 915 before)
