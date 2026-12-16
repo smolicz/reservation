@@ -106,6 +106,11 @@ Open **Website → Appearance**. The previews below the form follow every change
    **Expect:** a new form filled in, one week later; nothing is saved until you save.
 5. **Print programme** (on the start page).
    **Expect:** an A4 page with the coming sessions grouped by month and a QR code.
+6. **Categories**: open one and pick a **Colour** (for example Sky blue), then another
+   with a different colour.
+   **Expect:** the list of categories shows each colour; on the home page, the session
+   page and the filter row a small dot in that colour stands before the category's
+   name. The name always stays, so the colour is never the only sign.
 
 ## 4. As a family (best on a phone)
 
