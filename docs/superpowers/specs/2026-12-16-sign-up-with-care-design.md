@@ -307,3 +307,13 @@ contradicts one above, this section wins.
   after `.numbers`, it would touch the button.
 - **Ruling 626d — one more test changes.** test_fix_address.py pins the form's tag;
   it gains `action="#signup"`. Only that changes.
+- **Ruling 626e — the question's markup.** The first step's heading and button stay
+  as they were (`<h2>Deregister</h2>`, pinned), so `id="deregister"` goes on a plain
+  `<section>` around them. The question is `<section class="card confirm-leave"
+  id="deregister" aria-labelledby="deregister-heading">`, so it is named by its
+  question. Each of its two actions sits in a `<p>`, which spaces them without CSS;
+  «Yes, …» comes first, as in Ruling 603.
+- **Ruling 626f — one title for both questions.** Leaving the waiting list also
+  starts the title with «Deregister?» (Ruling 603 names one msgid; the German
+  «Wirklich abmelden?» fits both). Only the exact value `confirm=1` confirms; any
+  other value asks again.

@@ -137,7 +137,7 @@ def test_manage_cancel_update_rejoin(client):
     m = reverse("manage", args=[su.token])
     client.post(m, {"action": "update", "adults": 2, "children": 3})
     assert s.headcount() == (2, 3)
-    client.post(m, {"action": "cancel"})
+    client.post(m, {"action": "cancel", "confirm": "1"})
     assert s.headcount() == (0, 0)
     client.post(m, {"action": "rejoin"})
     assert s.headcount() == (2, 3)

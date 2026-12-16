@@ -1,5 +1,6 @@
 {% extends "signups/base.html" %}
-{% load i18n static %}
+{% load i18n static %}{# Translators: put before the page's title (followed by a space) while the page asks whether to deregister or leave the waiting list. #}
+{% block title %}{% if confirming %}{% translate "Deregister?" %} {% endif %}{{ club_name }}{% endblock %}
 {% block scripts %}{% if editable and signup.status != "cancelled" %}<script src="{% static 'signups/steppers.js' %}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 <h1>{% translate "Your sign-up" %}</h1>
@@ -49,19 +50,36 @@
       <button type="submit" name="action" value="update" class="secondary">{% translate "Save" %}</button>
     </form>
 
-    {% if signup.status == "waiting" %}
+    {% if confirming %}
+    {# The question before deregistering takes the section's place; steppers.js focuses its heading (Rulings 603, 604, 613, 617-619). #}
+    <section class="card confirm-leave" id="deregister" aria-labelledby="deregister-heading">{% if signup.status == "waiting" %}{# Translators: the question before leaving the waiting list, as a heading. The session's title goes between the quotes. #}
+      <h2 id="deregister-heading" tabindex="-1" data-focus>{% blocktranslate with session=session.title %}Leave the waiting list for “{{ session }}”?{% endblocktranslate %}</h2>{% else %}{# Translators: the question before deregistering, as a heading. The session's title goes between the quotes. #}
+      <h2 id="deregister-heading" tabindex="-1" data-focus>{% blocktranslate with session=session.title %}Deregister from “{{ session }}”?{% endblocktranslate %}</h2>{% endif %}
+      {% if late_warning %}<p class="notice notice-warn" data-late-warning>{% include "signups/icons/alert.svg" %}<span>{% blocktranslate with hours=session.cutoff_hours %}The session starts in less than {{ hours }} hours. You can still deregister, but it will be recorded as a late cancellation.{% endblocktranslate %}</span></p>{% endif %}
+      <p>{% if signup.status == "waiting" %}{% translate "You lose your number on the waiting list." %}{% elif signup.status == "pending" %}{# Translators: under the question before deregistering a sign-up not confirmed yet: what deregistering will do. #}
+        {% translate "Your sign-up is cancelled." %}{% elif places_go_on %}{% translate "Your places go to the next family on the waiting list. If you sign up again, you join the end of the waiting list." %}{% else %}{% translate "Your places become free for other families." %}{% endif %}</p>
+      <form method="post" action="#deregister">{% csrf_token %}<input type="hidden" name="confirm" value="1">
+        <p><button type="submit" name="action" value="cancel" class="danger">{% if signup.status == "waiting" %}{% translate "Yes, leave the waiting list" %}{% else %}{% translate "Yes, deregister" %}{% endif %}</button></p>
+      </form>{# Translators: a link back that changes nothing, under the question before deregistering. #}
+      <p><a class="button secondary" href="{% url 'manage' signup.token %}">{% if signup.status != "waiting" %}{% translate "Keep my sign-up" %}{% else %}{% translate "Stay on the waiting list" %}{% endif %}</a></p>
+    </section>
+    {% elif signup.status == "waiting" %}
+    <section id="deregister">
     <h2>{% translate "Leave the waiting list" %}</h2>
-    <form method="post">{% csrf_token %}
+    <form method="post" action="#deregister">{% csrf_token %}
       <button type="submit" name="action" value="cancel" class="danger">{% translate "Leave the waiting list" %}</button>
     </form>
+    </section>
     {% else %}
+    <section id="deregister">
     <h2>{% translate "Deregister" %}</h2>
     {% if late_warning %}
     <p class="notice notice-warn" data-late-warning>{% include "signups/icons/alert.svg" %}<span>{% blocktranslate with hours=session.cutoff_hours %}The session starts in less than {{ hours }} hours. You can still deregister, but it will be recorded as a late cancellation.{% endblocktranslate %}</span></p>
     {% endif %}
-    <form method="post">{% csrf_token %}
+    <form method="post" action="#deregister">{% csrf_token %}
       <button type="submit" name="action" value="cancel" class="danger">{% translate "Deregister" %}</button>
     </form>
+    </section>
     {% endif %}
   {% endif %}
 {% elif not session.is_cancelled %}

@@ -123,6 +123,11 @@ def fits_now(signup: Signup) -> bool:
     return _fits(signup.session, signup)
 
 
+def has_waiting(session: Session) -> bool:
+    """Someone is on the session's waiting list (for the question before deregistering)."""
+    return session.signups.filter(status=Signup.Status.WAITING).exists()
+
+
 def would_wait(signup: Signup) -> bool:
     """Confirming now would put the party on the waiting list: it fits into the
     session, but not into the places left."""

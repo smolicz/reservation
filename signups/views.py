@@ -330,12 +330,18 @@ def manage(request, token):
     session = signup.session
     error = None
     numbers = None
+    confirming = False
 
     if request.method == "POST" and session.is_open():
         action = request.POST.get("action")
         try:
             if action == "cancel":
-                services.cancel_signup(signup)
+                # Asked once first: without confirm=1 the page comes back with the question
+                # (Rulings 603, 617). A sign-up already cancelled has nothing to ask.
+                if request.POST.get("confirm") == "1" or signup.status == Signup.Status.CANCELLED:
+                    services.cancel_signup(signup)
+                else:
+                    confirming = True
             elif action == "rejoin":
                 rejoined = services.rejoin_signup(signup)
                 if rejoined == Signup.Status.PENDING:  # never had a place: the link asks for payment
@@ -348,7 +354,7 @@ def manage(request, token):
                     services.change_numbers(
                         signup, numbers.cleaned_data["adults"], numbers.cleaned_data["children"]
                     )
-            if numbers is None or numbers.is_valid():
+            if not confirming and (numbers is None or numbers.is_valid()):
                 return redirect(reverse("manage", args=[signup.token]))
         except services.NotEnoughPlaces:
             error = _("There are not enough places left for that many people.")
@@ -357,14 +363,21 @@ def manage(request, token):
         signup.refresh_from_db()
 
     now = timezone.now()
+    moves_up = services.moves_up_automatically()
     context = {
         "signup": signup,
         "session": session,
+        "confirming": confirming,
+        # The question's sentence: the places go on only to a family who gets them by itself.
+        "places_go_on": confirming
+        and signup.status == Signup.Status.CONFIRMED
+        and moves_up
+        and services.has_waiting(session),
         "editable": session.is_open(now),
         "late_warning": _would_be_late(signup, now),
         "error": error,
         "position": signup.position(),
-        "moves_up": services.moves_up_automatically(),
+        "moves_up": moves_up,
         "joined_waiting_list": bool(request.GET.get("waiting"))
         and signup.status == Signup.Status.WAITING,
         "numbers": numbers

@@ -165,7 +165,7 @@ def test_manage_page_of_a_waiting_signup(client):
 def test_leaving_the_waiting_list(client):
     s = full_session()
     su = make_signup(s, status=Signup.Status.WAITING)
-    r = client.post(manage_url(su), {"action": "cancel"}, **EN)
+    r = client.post(manage_url(su), {"action": "cancel", "confirm": "1"}, **EN)
     assert r.status_code == 302
     su.refresh_from_db()
     assert su.status == Signup.Status.CANCELLED and su.waiting_since is None and not su.late_cancel
@@ -204,7 +204,7 @@ def test_leaving_the_waiting_list_and_signing_up_again_goes_through_the_checkout
     s = make_session(max_people=2)
     holder = make_signup(s, adults=1, children=1)
     su = make_signup(s, status=Signup.Status.WAITING, adults=1, children=1)
-    client.post(manage_url(su), {"action": "cancel"}, **EN)  # "Leave the waiting list"
+    client.post(manage_url(su), {"action": "cancel", "confirm": "1"}, **EN)  # "Leave the waiting list"
     services.cancel_signup(Signup.objects.get(pk=holder.pk))  # a place frees; nobody moves up
     r = client.post(manage_url(su), {"action": "rejoin"}, **EN)  # "Sign up again"
     assert r.status_code == 302 and r.url == confirm_url(su)
