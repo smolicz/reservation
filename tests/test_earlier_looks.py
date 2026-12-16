@@ -392,8 +392,9 @@ def test_the_handler_keeps_its_guards():
            "            fields[name].value = value;" in handler
 
 
-def test_script_budget_is_twelve_kilobytes():
-    assert len(SCRIPT.encode()) <= 12288
+def test_script_budget_is_fifteen_kilobytes():
+    # Round 27 (the second colour's picker and suggestions) raised it from 12288.
+    assert len(SCRIPT.encode()) <= 15360
 
 
 def test_the_swatch_keeps_its_shape_when_the_label_wraps():

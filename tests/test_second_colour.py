@@ -516,3 +516,128 @@ def test_ready_made_styles_clear_it(admin_client):
 def test_the_first_steps_look_step_does_not_count_it(admin_client):
     save_appearance(second_colour="#e07a2e")
     assert progress(card(admin_client)) == ("0", "3")
+
+
+# --- the script (§8.8, §8.9) ----------------------------------------------------------
+
+import json  # noqa: E402
+import math  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+
+SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+HEX = re.compile(r"#[0-9a-f]{6}")
+
+
+def suggest_in_node(*calls):
+    """The script's suggestions(club, found) for each (club, found), run by node."""
+    code = (
+        "const {suggestions} = require(process.argv[1]);"
+        "console.log(JSON.stringify(JSON.parse(process.argv[2]).map(([club, found]) => suggestions(club, found))));"
+    )
+    out = subprocess.run(["node", "-e", code, str(SCRIPT), json.dumps(calls)],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+def oklch(colour):
+    """OKLCH of "#rrggbb" (Björn Ottosson's OKLab), written here apart from the script."""
+    def linear(c):
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (linear(int(colour[i:i + 2], 16)) for i in (1, 3, 5))
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    big_l = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+    a = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+    bb = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    return big_l, math.hypot(a, bb), math.degrees(math.atan2(bb, a)) % 360
+
+
+def apart(a, b):
+    d = abs(a - b) % 360
+    return min(d, 360 - d)
+
+
+@needs_node
+def test_three_suggestions_around_the_complement():
+    (made,) = suggest_in_node(["#1f6f5c", []])
+    assert len(made) == 3 and all(HEX.fullmatch(colour) for colour in made)
+    club_l, _club_c, club_h = oklch("#1f6f5c")
+    turns = [(oklch(colour)[2] - club_h) % 360 for colour in made]
+    for turn, expected in zip(turns, (180, 150, 210)):
+        assert abs(turn - expected) <= 4, turns
+    # At the club colour's lightness.
+    assert all(abs(oklch(colour)[0] - club_l) <= 0.01 for colour in made)
+
+
+@needs_node
+def test_the_suggestions_are_stable_and_take_capitals():
+    first, second, capitals = suggest_in_node(["#1f6f5c", ["#e07a2e"]], ["#1f6f5c", ["#e07a2e"]],
+                                              ["#1F6F5C", ["#e07a2e"]])
+    assert first == second == capitals
+
+
+@needs_node
+@pytest.mark.parametrize("grey", ["#777777", "#555555", "#3d4a5c", "#a0a0a0"])
+def test_a_grey_club_colour_gets_coloured_suggestions(grey):
+    (made,) = suggest_in_node([grey, []])
+    assert len(made) == 3 and all(HEX.fullmatch(colour) for colour in made)
+    assert all(oklch(colour)[1] >= 0.04 for colour in made), [oklch(c) for c in made]
+
+
+@needs_node
+def test_out_of_gamut_suggestions_keep_lightness_and_hue():
+    """Near white or black little chroma fits sRGB: it is lowered, never the lightness."""
+    for club in ("#f0f0f0", "#101010", "#f2b705"):
+        (made,) = suggest_in_node([club, []])
+        assert len(made) == 3 and all(HEX.fullmatch(colour) for colour in made)
+        club_l = oklch(club)[0]
+        assert all(abs(oklch(colour)[0] - club_l) <= 0.02 for colour in made), club
+
+
+@needs_node
+def test_picture_colours_come_first_when_they_differ_from_the_club_colour():
+    club = "#1f6f5c"  # hue 173.5: the complement is at 353.5, the split complement at 323.5 and 23.5
+    near = "#2a7a66"  # the club colour's hue
+    grey = "#808080"  # no chroma
+    orange, berry, yellow, red = "#e07a2e", "#a23b72", "#f2b705", "#c0392b"  # 53, 350.5, 85, 30
+    (made,) = suggest_in_node([club, [near, orange, grey, berry, orange, yellow, red]])
+    # At most three, in their order, each once.
+    assert made[:3] == [orange, berry, yellow]
+    assert near not in made and grey not in made and red not in made
+    # The complement is within 20 degrees of the berry colour: skipped.
+    (plain,) = suggest_in_node([club, []])
+    assert made[3:] == plain[1:]
+
+
+@needs_node
+def test_a_picture_colour_near_the_club_colour_is_not_offered():
+    (made,) = suggest_in_node(["#1f6f5c", ["#2a7a66", "#1f6f5c", "#3a8a50"]])
+    assert len(made) == 3
+    assert not {"#2a7a66", "#1f6f5c", "#3a8a50"} & set(made)
+
+
+def test_the_pure_functions_are_exported_for_node_only():
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert 'if (typeof module === "object") module.exports = { oklch, suggestions };' in text
+    assert text.index("module.exports") < text.index("document.currentScript")
+    assert 'if (typeof document === "undefined") return;' in text
+
+
+def test_the_script_handles_the_second_colour_apart_from_the_looks():
+    text = SCRIPT.read_text(encoding="utf-8")
+    # The looks array and its pinned strings stay as they are (§8.8).
+    assert 'const looks = [...names, "pattern", "layout", "dark_mode"];' in text
+    assert 'params.set("second_colour", second.value);' in text
+    assert ".appearance-second-none" in text
+    # A ready-made style clears it (data-second_colour=""), an earlier look sets its own.
+    handler = text[text.index("presets.querySelectorAll"):]
+    assert 'button.dataset.second_colour' in handler
+    assert handler.index("second_colour") < handler.index("syncPicker()")
+    # One swatch builder for every row, the suggestions included.
+    assert text.count('createElement("button")') == 1
+
