@@ -33,6 +33,17 @@ points to the coming ones. Every session page ends with **More sessions**: up
 to three other coming sessions of the club, those in the same category first,
 so a family who came from a shared link sees what else is on.
 
+A family that can no longer find its emails asks for them again on **My
+sign-ups** (`/my/`, linked at the bottom of every page): it types its email
+address and gets one email listing every sign-up for a session still to come,
+in date order, each with its own link to change or deregister it (or to
+confirm it, while that is still to do) and the number on the waiting list
+where there is one. There is still no account: the email goes only to the
+address typed, and the page answers the same whether the address is known or
+not, so nobody learns from it who has signed up. A device may ask 10 times an
+hour and an address gets at most 3 of these emails an hour; the example
+sessions of `manage.py demo` are never listed.
+
 ## Try it on your computer
 
 You can try everything on your own computer first, without a server, a domain
@@ -648,7 +659,9 @@ Every page links to a privacy page at `/privacy/`. In plain words, it tells
 members what is stored, why, who sees it, when it is deleted and whom to
 write to with questions: the `PRIVACY_CONTACT` address, or `DEFAULT_FROM_EMAIL`
 if that is not set. It also says that the site uses only technical cookies and
-loads nothing from other servers. The **Email for questions** under
+loads nothing from other servers, and what **My sign-ups** keeps for an hour
+to limit misuse: the device's address and a coded form of the email address
+typed. The **Email for questions** under
 **Appearance** does not change it: whoever runs the server names the person
 responsible for data protection, who may not be the one answering everyday
 questions.

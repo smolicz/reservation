@@ -232,9 +232,19 @@ narrower one they are below it, and **See the previews** at the top jumps there.
 8. **Add to calendar** and **Tell others** on the session page.
    **Expect:** at the end of the page, **More sessions**: up to three other coming
    sessions, those in the same category first, and a link **All sessions**.
-9. Switch the phone to dark mode.
+9. At the bottom of the page, tap **My sign-ups** («Meine Anmeldungen»). Type
+   `anna@gmial.com` first, then the address you signed up with, and tap **Send me my
+   sign-ups**.
+   **Expect:** the same "Did you mean …?" hint as on the sign-up form; then «Check your
+   email», with words that are the same whatever the address. In the terminal, one email
+   listing your sign-ups for sessions still to come, by date, each with its button: to
+   confirm one you have not confirmed yet, else to change or deregister, and the number
+   on the waiting list where you are on it. Opening a button leads to that sign-up.
+   Try an address that has not signed up, or one used only for the example sessions.
+   **Expect:** the same page, and no email.
+10. Switch the phone to dark mode.
    **Expect:** the pages follow (unless the look says always light).
-10. Choose **Deutsch** / **English** at the bottom of the page.
+11. Choose **Deutsch** / **English** at the bottom of the page.
 
 ## 5. Back as organiser
 

@@ -244,3 +244,100 @@ The round is built after round 54 lands: both touch `signups/templates/signups/b
 - **Ruling 1225 — left to right, light emails.** Both languages are left to right. The
   email follows `email/base.html`: inline styles, the club's palette, `_button.html`, and a
   compact entry per sign-up modelled on `_facts.html`.
+
+## 4. What was built (Rulings 1240a–1240o)
+
+Where the build differs from or adds to §2 and §3, these record what was done.
+
+**Files.**
+
+- New: `signups/mine.py` (`address_key`, `coming_signups`, `send_coming`);
+  `signups/templates/signups/my_signups.html` and `my_sent.html`;
+  `signups/templates/signups/email/my_signups_subject.txt`, `my_signups_body.html` and
+  `my_signups_body.txt`.
+- Changed: `signups/ratelimit.py` (`allow_key`, `allow` on top of it); `signups/messages.py`
+  (`MY_SIGNUPS`, its preheader, `render_html_email(..., lang=None)`, `Entry`,
+  `build_my_signups`); `signups/forms.py` (`MySignupsForm`; the email field's and the
+  honeypot's attributes shared with `SignupForm`); `signups/views.py` (`my_signups`,
+  `my_sent`); `signups/urls.py` (`my/`, `my/sent/`); `signups/templates/signups/base.html`
+  (the footer link); `signups/templates/signups/privacy.html` (the new paragraph);
+  `README.md`; `docs/test-tour.md` (§4, step 9).
+- `site.css` and `address.js` are not touched, and there is no migration.
+
+**Tests.** `tests/test_my_signups_query.py` (14: the limits, the HMAC, the query),
+`tests/test_my_signups_email.py` (15: the email in both languages, its entries, links,
+escaping, the 30 and the rest, its size and queries), `tests/test_my_signups_pages.py` (29:
+the addresses, the page, an invalid address, the same 303 for every case, both limits, the
+address kept nowhere and logged nowhere, a failed send, the notifier, the email's language,
+CSRF, the footer on every family page, the privacy paragraph).
+
+**Re-pinned for Ruling 1222**, each after a diff against the page before the round that
+shows only ` <a href="/my/">My sign-ups</a>` right before Privacy: the footer substring in
+`tests/test_friendly_edges_css.py`; the four footer lines in `tests/test_reach_the_club.py`
+(`MY_SIGNUPS`); the three hashes of `PAGES_BEFORE` (`tests/test_card_style.py`) and the other
+three of `PAGES_NONE` (`tests/test_motion.py`). §3's «nine» is these six: `PAGES_NONE`
+includes `PAGES_BEFORE`.
+
+**Rulings.**
+
+- **Ruling 1240a — the number of the rest.** `coming_signups` gives the first 30 and how
+  many more there are. It reads at most 31 rows; only when a 31st comes back does one COUNT
+  give the exact number, so 32 sign-ups say «2 more», not «1 more».
+- **Ruling 1240b — each entry's link and its words are the sign-up's own.** A pending one:
+  «Confirm sign-up» to its confirm link; a waiting one: «Change or leave the waiting list»;
+  a place: «Change or deregister»; each as a `_button.html`. All three are the catalogue's.
+- **Ruling 1240c — a compact entry.** When, Where and «Your sign-up» (in `_people.html`'s
+  words), without the map and the fee, which the session page has; the state as a bold line
+  under the rows; no bottom padding in the box, since the button's margin gives it.
+- **Ruling 1240d — the text part.** Each link is «words: address» on one line, and, like the
+  other emails, the text part has no "why" line.
+- **Ruling 1240e — the line for the rest is built with `ngettext`,** so its msgid is §3's
+  «%(n)d more sign-ups are not listed here.», with the singular «%(n)d more sign-up is not
+  listed here.».
+- **Ruling 1240f — the size.** 30 entries make about 73 KB of HTML (10 KB for three),
+  tested under 90 KB, below the 102 KB at which Gmail cuts an email.
+- **Ruling 1240g — the language is an argument.** `build_my_signups(signups, more, lang)`
+  and `send_coming(address, now, lang)`; the view passes `translation.get_language()`, the
+  page's.
+- **Ruling 1240h — the privacy sentence is its own paragraph** right after the
+  device-address one, which stays as it was; round 54's cookie paragraph (Ruling 1043) stays
+  where it is.
+- **Ruling 1240i — the page's sentence is the field's help line.** It carries
+  `id="email-help"`, so the field's `aria-describedby` is the sign-up form's own «email-help
+  mail-hint», and the field's markup is the sign-up form's byte for byte.
+- **Ruling 1240j — back with an error,** the field has `autofocus` and the title starts with
+  «Error:». With one field there is no error summary.
+- **Ruling 1240k — a failed send logs only the error's class** («Could not send the
+  my-sign-ups email (SMTPRecipientsRefused).»), not its text, which can name the recipient,
+  and not the sign-up's key.
+- **Ruling 1240l — the answer page.** The sent page's mail hero, the catalogue's «Check your
+  email» as its heading, the sentence, and the catalogue's «To the home page» as a secondary
+  button. Its title is «Check your email – My sign-ups – <club>».
+- **Ruling 1240m — what each limit counts.** The device limit counts every POST, an invalid
+  one too, and over it even an invalid address gets the 303 (Ruling 1220's order). The
+  address limit counts only valid requests without the honeypot, so a bot filling the
+  honeypot cannot use up a family's three. Its cache key is `ratelimit:my-address:<HMAC>`.
+- **Ruling 1240n — the link preview.** Both pages keep the base's (the club's name and
+  welcome), with their own path.
+- **Ruling 1240o — the browser check's own sessions.** The demo's sessions are examples, which
+  Ruling 1212 leaves out, so the check gave one demo address three real sessions (a place, the
+  second place on a waiting list, one not confirmed). A demo address with only example
+  sign-ups got the same answer page and no email.
+
+**The browser check** (port 8560, own SQLite file, `manage.py demo` plus the three real
+sessions, Chromium, German, 390 and 1280 px, light and dark): the footer link sits right
+before «Datenschutz» and is 44 px tall; `/my/` shows «Meinten Sie name@gmail.com?» for
+`name@gmial.com`, and the hint's button puts it in the field; an invalid address comes back
+with the German error, the focus in the field and «Fehler:» in the title; the known address,
+typed in capitals with spaces, gave one email in the console with the three entries in date
+order, «Auf der Warteliste: 2», and the confirm link for the pending one; its three links
+open the two manage pages and confirm the third; an unknown address and an example-only
+one gave the same page (3496 bytes each time) and no email; the server's log names only
+`/my/` and `/my/sent/`. No sideways scroll anywhere, the email included (its buttons 48 px
+tall); axe reports no violations on `/my/`, `/my/sent/`, the home page and the privacy page,
+in either scheme and width.
+
+**Not done here.** The German of the new msgids is the main session's (`locale/` is not
+touched), so the German pages show «My sign-ups» and the other new words in English until
+then; `tests/test_my_signups_email.py` checks the German subject through the catalogue, so it
+holds before and after. §2's line in the other emails stays dropped (Ruling 1218).
