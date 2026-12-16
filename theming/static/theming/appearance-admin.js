@@ -90,10 +90,10 @@
     return;
   }
   const names = ["accent", "background", "font", "corners", "header"];
-  // Ready-made styles set the heading font to "same" and carry none of the other three.
+  // Ready-made styles set the heading font too and carry none of the other three.
   const looks = [...names, "heading_font", "pattern", "layout", "dark_mode"];
   const fields = Object.fromEntries(looks.map((name) => [name, form.elements.namedItem(name)]));
-  const second = form.elements.namedItem("second_colour"); // apart: ready-made styles clear it
+  const second = form.elements.namedItem("second_colour"); // apart: blank means none
   if (looks.some((name) => !fields[name]) || !second || !form.elements.logo_upload) {
     return;
   }
@@ -351,7 +351,7 @@
             fields[name].value = value;
           }
         }
-        // A ready-made style carries an empty second colour (none), an earlier look its own.
+        // A button carries an empty second colour (none) or its own.
         const own = button.dataset.second_colour;
         if (own === "" || sixDigits.test(own)) {
           second.value = own;

@@ -222,3 +222,18 @@ def test_a_button_named_after_a_style_restores_all_of_it(admin_client):
     (button,) = row_buttons(editor_page(admin_client))
     for name, value in ALPINE.items():
         assert f'data-{name}="{value}"' in button
+
+
+# --- the script (§7.3) -------------------------------------------------------------------
+
+def test_the_script_takes_both_fields_from_any_button_and_says_so():
+    script = (ROOT / "theming/static/theming/appearance-admin.js").read_text(encoding="utf-8")
+    # No code change: the loop sets the heading font from data-heading_font, and the second
+    # colour is set when the button carries none ("") or six digits.
+    assert 'const looks = [...names, "heading_font", "pattern", "layout", "dark_mode"];' in script
+    assert 'if (own === "" || sixDigits.test(own)) {\n          second.value = own;' in script
+    # The comments no longer say that styles clear them.
+    assert "styles clear it" not in script
+    assert 'heading font to "same"' not in script
+    assert "A ready-made style carries an empty second colour" not in script
+    assert len(script.encode()) <= 15360
