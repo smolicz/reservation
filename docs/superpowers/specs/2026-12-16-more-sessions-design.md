@@ -82,4 +82,44 @@ upcoming sessions of the club, as rows that look like the home page's list, and 
 
 ## 6. Builder check
 
-(Filled in after the read-only builder check.)
+A read-only builder check compared the spec with the code (main and round 37's
+worktree). Its findings are decided here; where a ruling below differs from §3, this
+section wins. (Rulings 506–515 went to round 38's builder check, so this continues at
+516.)
+
+- **Ruling 516 — one shared row.** The contents of the home list's `<li>` move into
+  `signups/_session_row.html` with explicit variables: `cards` (picture-card branch,
+  passed by the home page as `theme.layout == "cards"`, never read inside the partial
+  from `theme`), `chips` (`"all"` on the home page, `"example"` on the session page),
+  `picture` (show the thumbnail; off on the session page) and `eager` (the home page's
+  rule for its first three pictures, computed in `home.html`, since the partial must not
+  use `forloop.parentloop`). The home page's HTML stays byte-identical (its tests pass
+  unchanged). Built on top of round 37, which moves the chips into
+  `_session_chips.html`; the row includes that.
+- **Ruling 517 — no pictures in the rows.** The rows on the session page show no
+  thumbnail: under 32rem the list layout puts a picture full width above the text, so
+  three rows would be three tall pictures under the form. The date tile carries the
+  row's colour. So Ruling 500's picture name does not apply; the date tile keeps
+  `date-<its public id>`.
+- **Ruling 518 — the Example chip stays.** Rows of example sessions show the «Example»
+  chip (as Ruling 472 decided for the spotlight: an example stays marked wherever it
+  shows); no day word, no places left.
+- **Ruling 519 — the function.** `more_sessions(session, now, limit=3)` in
+  `signups/views.py`: `upcoming_sessions(now)`, without the page's own session and those
+  already started, then a stable sort by (shares no category with the page's session,
+  start); the first three. A page whose session has no categories orders the rest by
+  date only. «Upcoming» is relative to the view's `now`, the same `now` the view
+  already has. It runs after the POST handling, so a redirect never pays for it.
+- **Ruling 520 — the page's own categories once.** `session_detail` loads
+  `list(session.categories.all())` once and gives it to the facts partial and to
+  `more_sessions`, so the section costs two queries and the page at most eight. A test
+  pins the ceiling.
+- **Ruling 521 — not in the preview.** `{% if more_sessions and not preview_mode %}`;
+  the editor's `preview_context` never passes `more_sessions`.
+- **Ruling 522 — print.** `.more-sessions` joins the `display: none` list in
+  `site.css`'s print block (a few bytes; the cap is handled with round 38's raise).
+- **Ruling 523 — tests that change.** `test_reach_the_club.py`'s «the contact line
+  ends main» becomes «the contact line comes before the section»;
+  `test_design.py`'s «one view-transition name on the session page» counts the own
+  date tile plus one `date-<id>` per row, each unique; `test_session_over.py`'s
+  `WAY_ON` checks stay valid (one session only) and new tests cover the replacement.
