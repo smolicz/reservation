@@ -87,3 +87,9 @@ def test_rendered_subscribe_links_both_have_svg(client, settings):
 
 def test_site_css_stays_within_budget():
     assert len(CSS.encode()) <= 14990
+
+
+def test_a_wrapped_footer_link_lines_up_with_the_club_name():
+    # The link's padding would indent it 4 px when it wraps onto its own line.
+    css = (Path(__file__).resolve().parent.parent / "signups/static/signups/site.css").read_text()
+    assert ".site-footer p a { margin-inline-start: -.25rem; }" in css

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 04:49+0100\n"
+"POT-Creation-Date: 2026-12-16 05:04+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -400,6 +400,27 @@ msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
 msgid "Sign up:"
 msgstr "Anmelden:"
 
+msgid "Page not found"
+msgstr "Seite nicht gefunden"
+
+msgid "This page does not exist"
+msgstr "Diese Seite gibt es nicht"
+
+msgid "The link may be incomplete, or the session was removed."
+msgstr "Vielleicht ist der Link unvollständig, oder der Anlass wurde entfernt."
+
+msgid "See upcoming sessions"
+msgstr "Kommende Anlässe ansehen"
+
+msgid "Something went wrong"
+msgstr "Etwas ist schiefgelaufen"
+
+msgid "Please try again in a few minutes."
+msgstr "Bitte versuchen Sie es in ein paar Minuten nochmals."
+
+msgid "To the home page"
+msgstr "Zur Startseite"
+
 msgid "Coming up"
 msgstr "Demnächst"
 
@@ -645,6 +666,21 @@ msgid ""
 msgstr ""
 "Dieser Anlass hat bereits begonnen oder wurde abgesagt. Die Anmeldung konnte "
 "deshalb nicht bestätigt werden."
+
+msgid "The form has expired"
+msgstr "Das Formular ist abgelaufen"
+
+msgid ""
+"This happens when a page stays open for a long time, or when your browser "
+"blocks cookies for this site. Open the page again and send the form once "
+"more."
+msgstr ""
+"Das passiert, wenn eine Seite lange offen bleibt oder Ihr Browser Cookies "
+"für diese Website blockiert. Öffnen Sie die Seite nochmals und senden Sie "
+"das Formular erneut."
+
+msgid "Open the page again"
+msgstr "Seite nochmals öffnen"
 
 msgid "Your sign-up"
 msgstr "Ihre Anmeldung"
