@@ -28,6 +28,8 @@ from theming.theme import club_name, current_theme
 def _session_state(session, now) -> str:
     if session.is_cancelled:
         return "cancelled"
+    if session.ends_at <= now:  # it has taken place (Ruling 277)
+        return "over"
     if session.has_started(now):
         return "closed"
     if session.places_left() == 0:
