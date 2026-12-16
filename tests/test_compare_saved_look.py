@@ -155,3 +155,330 @@ def test_no_other_admin_page_links_it(admin_client, url):
     response = admin_client.get(url, **EN)
     assert response.status_code == 200
     assert "compare.js" not in response.content.decode()
+
+
+# --- the script, read (Rulings 2403, 2404, 2407, 2421, 2426; plan task 3) --------------------------
+
+import json  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+
+SCRIPT = ROOT / "theming/static/theming/compare.js"
+PINNED = ["appearance-admin.js", "look-mix.js", "look-code.js", "pick.js"]
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+
+
+def test_the_script_is_small():
+    assert 0 < SCRIPT.stat().st_size <= 1500  # Ruling 2407
+
+
+def test_the_script_holds_no_words_of_its_own():
+    """Ruling 2405: the words are in the template. Every string is a name or a selector, or holds
+    no letter; no single-quoted or template strings, and nothing written into the page."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert text.startswith('"use strict";\n')
+    assert "'" not in text and "`" not in text
+    for writer in ("innerHTML", "outerHTML", "insertAdjacentHTML", "textContent", "innerText", ".append("):
+        assert writer not in text, writer
+    found = re.findall(r'"((?:[^"\\]|\\.)*)"', text)
+    assert found
+    for literal in found:
+        assert literal == "use strict" or name_or_selector(literal) or not re.search(r"[A-Za-z]", literal), literal
+
+
+def name_or_selector(literal):
+    """A name («src», «aria-pressed»), or a selector whose every part starts with #, . or [."""
+    parts = literal.split(" ")
+    if len(parts) == 1:
+        return re.fullmatch(r"[\w\[\]().:=#,-]+", literal)
+    return all(re.fullmatch(r"[#.\[][\w\[\]().:=#,-]*", part) for part in parts)
+
+
+def test_the_word_check_tells_selectors_from_words():
+    assert name_or_selector("#appearance-page-switch [aria-pressed=true]")
+    assert name_or_selector(".errornote,#id_remove_cover:checked") and name_or_selector("src")
+    assert not name_or_selector("Show the saved look") and not name_or_selector("Press again")
+
+
+def test_the_script_watches_the_frames_src_and_never_submits():
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "new MutationObserver(" in text and 'attributeFilter: ["src"]' in text and "subtree: true" in text
+    assert text.count(".observe(") == 1  # one observer, on the previews' row (Ruling 2421)
+    assert "new Map(" in text  # its own writes, not a flag (Ruling 2421)
+    assert '"aria-pressed"' in text
+    assert "submit" not in text and "requestSubmit" not in text and ".click()" not in text
+    assert "srcdoc" not in text and "reload" not in text
+    assert "dispatchEvent" not in text  # it tells the other scripts nothing
+
+
+def test_the_saved_address_keeps_only_mode_and_page():
+    """Ruling 2403: the base address and its mode; the page only for the two page previews."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "new URL(" in text and "location.href" in text  # Ruling 2426
+    assert re.findall(r'searchParams\.set\("(\w+)"', text) == ["mode", "page"]
+    assert '"data-fit-height"' in text  # the email preview gets no page (Ruling 2421)
+    assert '"#appearance-page-switch [aria-pressed=true]"' in text  # Ruling 2426
+
+
+def test_the_script_reaches_out_to_nothing():
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "http://" not in text and "https://" not in text and "fetch(" not in text
+    assert "XMLHttpRequest" not in text and "localStorage" not in text and "sessionStorage" not in text
+
+
+# --- the script, run on a stand-in editor (Rulings 2402-2404, 2421, 2422, 2426) --------------------
+
+# The editor: the button, the line, the page switch and the previews' row with its three frames.
+# Setting a frame's src records a mutation, delivered to the observer as a microtask, as a browser
+# does. «admin(...)» stands for appearance-admin.js reloading the previews; flush() lets the
+# observer run.
+PAGE = r"""
+const COMPARE_JS = process.argv[1];
+global.location = { href: "http://club.test/admin/theming/appearance/1/change/" };
+const observers = [];
+global.MutationObserver = class {
+  constructor(callback) { this.callback = callback; this.queue = []; observers.push(this); }
+  observe(target, options) { this.target = target; this.options = options; }
+};
+function changed(el, name) {
+  for (const o of observers) {
+    if (!o.options || !(o.options.attributeFilter || [name]).includes(name)) continue;
+    let inside = el === o.target;
+    for (let up = el.parentNode; !inside && o.options.subtree && up; up = up.parentNode) inside = up === o.target;
+    if (inside && o.queue.push({ type: "attributes", target: el, attributeName: name }) === 1) {
+      queueMicrotask(() => o.callback(o.queue.splice(0), o));
+    }
+  }
+}
+function element(props = {}) {
+  const attributes = {}, listeners = {};
+  const el = Object.assign({
+    hidden: false, dataset: {}, parentNode: null, focused: false,
+    getAttribute: name => name in attributes ? attributes[name] : null,
+    setAttribute(name, value) { attributes[name] = String(value); changed(el, name); },
+    hasAttribute: name => name in attributes,
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    fire(type) {
+      const event = { type, target: el, preventDefault() {} };
+      (listeners[type] || []).forEach(fn => fn(event));
+      if (el["on" + type]) el["on" + type](event);
+    },
+  }, props);
+  return el;
+}
+const BASE = "/admin/theming/appearance/preview/", EMAIL = BASE + "email/";
+const at = (base, query) => base + "?" + new URLSearchParams(query);
+function frame(base, mode, query, fit) {
+  const f = element({ dataset: { previewUrl: base, previewMode: mode } });
+  if (fit) f.setAttribute("data-fit-height", "");
+  f.setAttribute("src", at(base, query));
+  Object.defineProperty(f, "src", {
+    get: () => new URL(f.getAttribute("src"), location.href).href,
+    set: value => f.setAttribute("src", String(value)),
+  });
+  return f;
+}
+const LOOK = { accent: "#1f6f5c", club_name: "Chess" };
+let button, said, row, frames, light, dark, email, home, session, errornote = null, removeTick = null;
+function theEditor({ parts = ["button", "said", "row"], page = "home" } = {}) {
+  button = element({ hidden: true });
+  button.setAttribute("aria-pressed", "false");
+  said = element({ hidden: true });
+  row = element({});
+  light = frame(BASE, "light", { ...LOOK, mode: "light", page: "home" });
+  dark = frame(BASE, "dark", { ...LOOK, mode: "dark", page: "home" });
+  email = frame(EMAIL, "light", LOOK, true);
+  frames = [light, dark, email];
+  for (const f of frames) f.parentNode = element({ parentNode: row });
+  home = element({ dataset: { page: "home" } });
+  session = element({ dataset: { page: "session" } });
+  home.setAttribute("aria-pressed", String(page === "home"));
+  session.setAttribute("aria-pressed", String(page === "session"));
+  row.querySelectorAll = s => s === "iframe[data-preview-url]" ? frames : [];
+  const found = { ".appearance-compare": "button", ".appearance-compare-said": "said", ".appearance-preview-row": "row" };
+  const pressed = () => [home, session].find(b => b.getAttribute("aria-pressed") === "true") || null;
+  global.document = {
+    querySelector: s => s === ".errornote,#id_remove_cover:checked" ? errornote || (removeTick?.checked ? removeTick : null)
+      : s === "#appearance-page-switch [aria-pressed=true]" ? pressed()
+      : found[s] && parts.includes(found[s]) ? { button, said, row }[found[s]] : null,
+  };
+  require(COMPARE_JS);
+}
+// appearance-admin.js: every frame loads the look in the form.
+function admin(changes = {}) {
+  for (const f of frames) {
+    const query = { ...LOOK, ...changes, mode: f.dataset.previewMode };
+    if (f !== email) query.page = [home, session].find(b => b.getAttribute("aria-pressed") === "true").dataset.page;
+    f.src = at(f.dataset.previewUrl, query);
+  }
+}
+const flush = () => new Promise(resolve => setImmediate(resolve));
+const press = async () => { button.fire("click"); await flush(); };
+const state = () => ({ shown: !button.hidden, pressed: button.getAttribute("aria-pressed"), said: !said.hidden });
+const sources = () => frames.map(f => f.getAttribute("src"));
+(async function () { const result = await (async function () { SCENARIO })(); console.log(JSON.stringify(result)); })();
+"""
+
+SAVED = ["http://club.test/admin/theming/appearance/preview/?mode=light&page=home",
+         "http://club.test/admin/theming/appearance/preview/?mode=dark&page=home",
+         "http://club.test/admin/theming/appearance/preview/email/?mode=light"]
+
+
+def in_page(scenario):
+    """Run ``scenario`` (the body of an async JS function) on the stand-in editor; its result."""
+    out = subprocess.run(["node", "-e", PAGE.replace("SCENARIO", scenario), str(SCRIPT)],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+@needs_node
+def test_the_button_waits_for_a_change_to_compare():
+    """Ruling 2402, 2422: hidden at first; a reload to the address the page loaded with is no change."""
+    assert in_page("""
+        theEditor();
+        const before = state();
+        const first = sources();
+        for (const f of frames) f.src = f.getAttribute("src");  // the same address again
+        await flush();
+        const same = state();
+        admin({ accent: "#aa3355" }); await flush();
+        return [before, same, state(), sources().every((s, i) => s !== first[i])];
+    """) == [{"shown": False, "pressed": "false", "said": False}, {"shown": False, "pressed": "false", "said": False},
+             {"shown": True, "pressed": "false", "said": False}, True]
+
+
+@needs_node
+def test_a_press_loads_the_saved_look_and_a_second_brings_the_changes_back():
+    """Rulings 2403, 2426: only the base address, the mode and the page; then the very addresses
+    the frames had."""
+    result = in_page("""
+        theEditor();
+        admin({ accent: "#aa3355", club_name: "Draughts" }); await flush();
+        const changed = sources();
+        await press();
+        const pressed = [state(), sources()];
+        await press();
+        return [pressed, state(), sources(), changed];
+    """)
+    (pressed_state, pressed_sources), after_state, after_sources, changed = result
+    assert pressed_state == {"shown": True, "pressed": "true", "said": True}
+    assert pressed_sources == SAVED
+    assert after_state == {"shown": True, "pressed": "false", "said": False}
+    assert after_sources == changed and "accent=%23aa3355" in changed[0]
+
+
+@needs_node
+def test_the_page_comes_from_the_switch_and_the_email_never_gets_one():
+    assert in_page("""
+        theEditor({ page: "session" });
+        admin({ accent: "#aa3355" }); await flush();
+        await press();
+        return sources();
+    """) == [SAVED[0].replace("page=home", "page=session"), SAVED[1].replace("page=home", "page=session"), SAVED[2]]
+
+
+@needs_node
+def test_any_other_reload_ends_the_comparison_and_keeps_what_it_loaded():
+    """Ruling 2404: typing, a style, «Try a new look», the page switch: they all reload the frames."""
+    assert in_page("""
+        theEditor();
+        admin({ accent: "#aa3355" }); await flush();
+        await press();
+        admin({ accent: "#aa3355", club_name: "Draughts" }); await flush();
+        const typed = [state(), sources().map(s => s.includes("Draughts"))];
+        await press();
+        home.setAttribute("aria-pressed", "false"); session.setAttribute("aria-pressed", "true");
+        admin({ accent: "#aa3355" }); await flush();
+        return [typed, state(), sources().map(s => s.includes("page=session"))];
+    """) == [[{"shown": True, "pressed": "false", "said": False}, [True, True, True]],
+             {"shown": True, "pressed": "false", "said": False}, [True, True, False]]
+
+
+@needs_node
+def test_a_foreign_reload_to_the_remembered_address_still_ends_it():
+    """Ruling 2421: what tells its own writes apart is the address it set, not the address the
+    frame had: the page switch pressed on the page it shows reloads the same changes."""
+    assert in_page("""
+        theEditor();
+        admin({ accent: "#aa3355" }); await flush();
+        await press();
+        admin({ accent: "#aa3355" }); await flush();
+        return [state(), sources().every(s => s.includes("aa3355"))];
+    """) == [{"shown": True, "pressed": "false", "said": False}, True]
+
+
+@needs_node
+def test_the_button_stays_when_the_changes_are_undone_by_hand():
+    """Ruling 2402."""
+    assert in_page("""
+        theEditor();
+        const first = sources();
+        admin({ accent: "#aa3355" }); await flush();
+        frames.forEach((f, i) => { f.src = first[i]; }); await flush();
+        return state();
+    """) == {"shown": True, "pressed": "false", "said": False}
+
+
+@needs_node
+def test_its_own_writes_are_not_taken_for_anothers():
+    """Ruling 2421: the observer sees the script's own loads, a microtask later, and lets them be;
+    a press on, off and on again in a row keeps the pressed state each time."""
+    assert in_page("""
+        theEditor();
+        admin({ accent: "#aa3355" }); await flush();
+        const seen = [];
+        for (let n = 0; n < 3; n++) { await press(); seen.push(state().pressed); }
+        return [seen, sources()];
+    """) == [["true", "false", "true"], SAVED]
+
+
+@needs_node
+@pytest.mark.parametrize("start, shown", [("errornote = element({});", True),
+                                          ("removeTick = element({ checked: true });", True),
+                                          ("removeTick = element({ checked: false });", False)])
+def test_after_a_failed_save_or_with_the_remove_tick_it_shows_at_once(start, shown):
+    """Ruling 2422, as built (2450a): the form then differs from the saved look before the
+    script starts, and appearance-admin.js's reload for the tick ran before it."""
+    assert in_page(start + """
+        theEditor();
+        return state();
+    """) == {"shown": shown, "pressed": "false", "said": False}
+
+
+@needs_node
+@pytest.mark.parametrize("parts", [[], ["said", "row"], ["button", "row"], ["button", "said"]])
+def test_without_its_parts_it_does_nothing(parts):
+    """Ruling 2407: no error, no observer, nothing changed."""
+    assert in_page(f"""
+        theEditor({{ parts: {json.dumps(parts)} }});
+        const first = sources();
+        admin({{ accent: "#aa3355" }}); await flush();
+        button.fire("click"); await flush();
+        return [observers.length, state(), sources().every(s => s.includes("aa3355"))];
+    """) == [0, {"shown": False, "pressed": "false", "said": False}, True]
+
+
+@needs_node
+def test_the_focus_and_the_rest_of_the_page_are_left_alone():
+    """Ruling 2408: a real button keeps the focus; the script moves nothing and writes only the
+    button's state, the line's and the frames' addresses."""
+    assert in_page("""
+        theEditor();
+        admin({ accent: "#aa3355" }); await flush();
+        button.focused = true;
+        const touched = [];
+        for (const el of [button, said, home, session, row]) {
+          const set = el.setAttribute;
+          el.setAttribute = (name, value) => { touched.push(name); set.call(el, name, value); };
+        }
+        await press();
+        return [button.focused, touched];
+    """) == [True, ["aria-pressed"]]
+
+
+def test_the_pinned_scripts_are_not_named_or_changed():
+    """Ruling 2407: compare.js learns of the other scripts' reloads by watching, so they stay as
+    they were (their own tests pin their sizes and hashes)."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    for name in PINNED:
+        assert name not in text, name
