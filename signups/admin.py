@@ -289,6 +289,14 @@ class HttpsURLField(forms.URLField):
         super().__init__(**kwargs)
 
 
+class SpotlightFilter(admin.BooleanFieldListFilter):
+    """The yes/no filter titled «spotlight»: «By show in the spotlight» read oddly (Ruling 546)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.title = _("spotlight")
+
+
 class CategoryBoxes(forms.CheckboxSelectMultiple):
     """The session's categories: one group of boxes, named by the field's label (Ruling 300),
     each with the category's dot before its name, as the members see it (Ruling 433)."""
@@ -495,7 +503,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         "title", "description", "place", "map_link", "categories", "spotlight", "starts_at", "ends_at",
         "fee_text", "max_people", "cutoff_hours", "headcount_display", "cancelled_at",
     ]
-    list_filter = ["categories", "spotlight"]
+    list_filter = ["categories", ("spotlight", SpotlightFilter)]
     readonly_fields = ["headcount_display", "cancelled_at", "picture_previews"]
     inlines = [SignupInline]
     actions = ["cancel_sessions"]

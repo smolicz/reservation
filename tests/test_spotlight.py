@@ -112,7 +112,8 @@ def test_the_session_list_filters_by_the_tick_without_a_new_column(admin_client)
     make_session(title="Weekly gym")
     url = reverse("admin:signups_session_changelist")
     body = admin_client.get(url, **EN).content.decode()
-    assert "By show in the spotlight" in body
+    # Its own short title, not the tick's label (Ruling 546).
+    assert "By spotlight" in body and "By show in the spotlight" not in body
     assert "?spotlight__exact=1" in body and "?spotlight__exact=0" in body
     assert "column-spotlight" not in body
     ticked = admin_client.get(url, {"spotlight__exact": "1"}, **EN).content.decode()

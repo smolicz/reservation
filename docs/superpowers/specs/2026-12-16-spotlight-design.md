@@ -214,3 +214,11 @@ where a ruling below differs from §3, this section wins.
   `:focus-within`); the title keeps the site's focus ring. Still one link and nothing
   else to press; the name is the title and the description the date and chips, as
   Ruling 473 wanted.
+
+## 7. After the build
+
+- **Ruling 546 — the filter's title.** Django titles a yes/no filter by the field's label,
+  which gave «By show in the spotlight» («Nach im Rampenlicht zeigen»). The filter has its
+  own title, «spotlight» («Rampenlicht»): «By spotlight», «Nach Rampenlicht». German: the
+  heading «Nicht verpassen», the tick «Im Rampenlicht zeigen», the date line in the
+  session page's format.

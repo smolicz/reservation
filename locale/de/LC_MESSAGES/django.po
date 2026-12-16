@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 13:22+0100\n"
+"POT-Creation-Date: 2026-12-16 13:45+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -54,6 +54,9 @@ msgstr ""
 
 msgid "Delete"
 msgstr "Löschen"
+
+msgid "spotlight"
+msgstr "Rampenlicht"
 
 msgid "Picture"
 msgstr "Bild"
@@ -348,6 +351,16 @@ msgstr "Beispiel"
 
 msgid "categories"
 msgstr "Kategorien"
+
+msgid "show in the spotlight"
+msgstr "im Rampenlicht zeigen"
+
+msgid ""
+"The next session ticked like this appears large at the top of the home page, "
+"above the list."
+msgstr ""
+"Der nächste so markierte Anlass erscheint gross zuoberst auf der Startseite, "
+"über der Liste."
 
 msgid "session"
 msgstr "Anlass"
@@ -1052,8 +1065,31 @@ msgctxt "category filter"
 msgid "All"
 msgstr "Alle"
 
+msgid "Full, waiting list open"
+msgstr "Ausgebucht, Warteliste offen"
+
+#, python-format
+msgid "%(n)s place left"
+msgid_plural "%(n)s places left"
+msgstr[0] "Noch %(n)s Platz frei"
+msgstr[1] "Noch %(n)s Plätze frei"
+
 msgid "Open map"
 msgstr "Karte öffnen"
+
+msgid "Not to be missed"
+msgstr "Nicht verpassen"
+
+#. Translators: the date line of the session in the spotlight on the home page, e.g. "Saturday, 19 December 2026 · 10:00–11:30".
+#, python-format
+msgid "%(weekday)s, %(day)s · %(start)s–%(end)s"
+msgstr "%(weekday)s, %(day)s · %(start)s–%(end)s"
+
+msgid "Join the waiting list"
+msgstr "Auf die Warteliste setzen"
+
+msgid "Sign up"
+msgstr "Anmelden"
 
 #, python-format
 msgid ""
@@ -1293,15 +1329,6 @@ msgstr ""
 #, python-format
 msgid "Changed: %(title)s"
 msgstr "Geändert: %(title)s"
-
-msgid "Full, waiting list open"
-msgstr "Ausgebucht, Warteliste offen"
-
-#, python-format
-msgid "%(n)s place left"
-msgid_plural "%(n)s places left"
-msgstr[0] "Noch %(n)s Platz frei"
-msgstr[1] "Noch %(n)s Plätze frei"
 
 msgid "No sessions in this category right now."
 msgstr "In dieser Kategorie sind gerade keine Anlässe geplant."
@@ -1547,14 +1574,8 @@ msgstr ""
 msgid "Waiting list"
 msgstr "Warteliste"
 
-msgid "Sign up"
-msgstr "Anmelden"
-
 msgid "We send you one email with a link to confirm."
 msgstr "Wir schicken Ihnen eine E-Mail mit einem Link zur Bestätigung."
-
-msgid "Join the waiting list"
-msgstr "Auf die Warteliste setzen"
 
 #, python-format
 msgid ""
