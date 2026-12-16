@@ -7,8 +7,9 @@
    --accent-edge outlines club-colour shapes (3:1 on page and cards, so light
    colours keep a visible edge). This file adds fixed
    status colours and neutral lines and shadows. data-mode on <html> shows one
-   mode without the media query: the organiser preview sets it, and a club
-   that keeps its pages light sets data-mode="light". */
+   mode without the media query: the organiser preview sets it, and so does
+   a club that keeps its pages light or dark. Dark is for screens: print is
+   always light. */
 
 /* ---- Tokens ---- */
 :root {
@@ -19,8 +20,7 @@
   --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 16px rgb(0 0 0 / .05);
   --col: 34rem;
 }
-:root:not([data-mode]) { color-scheme: light dark; }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]) {
     --bad: #f0a39d; --bad-bg: #3a201f;
     --warn: #f1d38a; --warn-bg: #3a3118;
@@ -32,16 +32,19 @@
   :root:not([data-mode="light"]) :is(.session-thumb, .session-hero) { filter: brightness(.85); }
   :root:not([data-mode="light"]) .session-hero.is-cancelled { filter: grayscale(1) brightness(.85); }
 }
-:root[data-mode="dark"] {
-  --bad: #f0a39d; --bad-bg: #3a201f;
-  --warn: #f1d38a; --warn-bg: #3a3118;
-  --ok: #8fd6a6; --ok-bg: #173222;
-  --line: rgb(255 255 255 / .07);
-  --shadow: none;
+@media screen {
+  :root:not([data-mode]) { color-scheme: light dark; }
+  :root[data-mode="dark"] {
+    --bad: #f0a39d; --bad-bg: #3a201f;
+    --warn: #f1d38a; --warn-bg: #3a3118;
+    --ok: #8fd6a6; --ok-bg: #173222;
+    --line: rgb(255 255 255 / .07);
+    --shadow: none;
+  }
+  :root[data-mode="dark"] .cover img { filter: brightness(.85); }
+  :root[data-mode="dark"] :is(.session-thumb, .session-hero) { filter: brightness(.85); }
+  :root[data-mode="dark"] .session-hero.is-cancelled { filter: grayscale(1) brightness(.85); }
 }
-:root[data-mode="dark"] .cover img { filter: brightness(.85); }
-:root[data-mode="dark"] :is(.session-thumb, .session-hero) { filter: brightness(.85); }
-:root[data-mode="dark"] .session-hero.is-cancelled { filter: grayscale(1) brightness(.85); }
 
 /* ---- Base ---- */
 *, ::before, ::after { box-sizing: border-box; }

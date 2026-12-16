@@ -46,7 +46,7 @@ def test_numbers_is_an_inline_size_container_and_narrow_rows_stack():
 
 
 def dark_block():
-    return re.search(r"@media \(prefers-color-scheme: dark\) \{\n(.*?)\n\}\n", CSS, re.S).group(1)
+    return re.search(r"@media screen and \(prefers-color-scheme: dark\) \{\n(.*?)\n\}\n", CSS, re.S).group(1)
 
 
 @pytest.mark.parametrize(

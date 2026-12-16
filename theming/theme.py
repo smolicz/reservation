@@ -215,6 +215,16 @@ class Theme:
         )
 
     @property
+    def page_css(self) -> SafeString:
+        """The members' pages' own CSS: the mode's colours on screen (always light or always
+        dark: one palette, and "only" keeps browsers from changing it, Rulings 529, 539), then in
+        every mode the light colours on paper, last so they win there (Ruling 540)."""
+        screen = self.css if self.mode == "auto" else self.css_for_mode(self.mode, only=True, text=True)
+        return SafeString(
+            f"{screen}@media print{{:root{{color-scheme:light;{_colours(self.light, self.has_second)}}}}}"
+        )
+
+    @property
     def admin_css(self) -> SafeString:
         """Club colours for the organiser area, via the admin's own variables.
 

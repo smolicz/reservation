@@ -39,6 +39,13 @@ def inline_css(html):
     return re.search(r"<style>(.*?)</style>", html, re.S).group(1)
 
 
+def with_print(screen):
+    """A members' page's whole CSS from its ``screen`` part: the colours of its first block
+    again, light, for paper (Ruling 540). For the tests that pin a page's CSS byte for byte."""
+    colours = re.match(r":root\{color-scheme:[^;]+;(--bg:.*?)--font:", str(screen)).group(1)
+    return f"{screen}@media print{{:root{{color-scheme:light;{colours}}}}}"
+
+
 @pytest.mark.parametrize("name", ["home", "session", "privacy", "manage", "sent", "confirm"])
 def test_off_gives_a_light_page(client, name):
     url = pages()[name]
@@ -69,7 +76,7 @@ def test_auto_is_unchanged(client):
         in html
     )
     assert len(METAS.findall(html)) == 2
-    assert inline_css(html) == theme.css
+    assert inline_css(html) == with_print(theme.css)  # and light on paper (Ruling 540)
     assert 'name="color-scheme"' not in html
 
 
@@ -92,7 +99,7 @@ def test_the_admin_saves_off_and_the_page_follows(admin_client, client):
 
 def test_the_dimming_rules():
     css = SITE_CSS.read_text(encoding="utf-8")
-    dark = re.search(r"@media \(prefers-color-scheme: dark\) \{.*?\n\}\n", css, re.S).group(0)
+    dark = re.search(r"@media screen and \(prefers-color-scheme: dark\) \{.*?\n\}\n", css, re.S).group(0)
     assert ':root:not([data-mode="light"]) .cover img { filter: brightness(.85); }' in dark
     assert not re.search(r"^\s*\.cover img \{ filter", dark, re.M)
     assert ':root[data-mode="dark"] .cover img { filter: brightness(.85); }' in css
@@ -102,7 +109,7 @@ def test_the_dimming_rules():
 def test_every_rule_of_the_dark_block_spares_always_light_pages():
     # An unguarded rule in this block would darken part of an "Always light" page.
     css = SITE_CSS.read_text(encoding="utf-8")
-    dark = re.search(r"@media \(prefers-color-scheme: dark\) \{\n(.*?)\n\}\n", css, re.S).group(1)
+    dark = re.search(r"@media screen and \(prefers-color-scheme: dark\) \{\n(.*?)\n\}\n", css, re.S).group(1)
     heads = re.findall(r"^\s*([^{}\n]+?)\s*\{", dark, re.M)
     assert heads
     for head in heads:

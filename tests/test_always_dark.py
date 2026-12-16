@@ -3,6 +3,7 @@ import importlib
 import json
 import re
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.core.cache import cache
@@ -10,12 +11,13 @@ from django.core.management import call_command
 from django.utils import translation
 
 from tests.test_appearance_admin import CHANGE_URL, EN, form_data, set_appearance
-from tests.test_dark_mode_choice import METAS, inline_css, pages
+from tests.test_dark_mode_choice import METAS, inline_css, pages, with_print
 from tests.test_preview_home import get as get_preview
 from theming.models import Appearance
 from theming.theme import Theme, current_theme, theme_from
 
 pytestmark = pytest.mark.django_db
+SITE_CSS = Path(__file__).resolve().parent.parent / "signups/static/signups/site.css"
 HELP = (
     "Phones and computers set to dark mode get a dark version of the pages. "
     "Choose “Always light” if your logo or cover picture does not suit a dark page, "
@@ -118,7 +120,7 @@ def test_always_dark_gives_a_dark_page_on_every_device(client, name):
     # "only dark" as always light has "only light" (Ruling 539).
     assert html.count('<meta name="color-scheme" content="only dark">') == 1
     assert "only light" not in html
-    assert css == theme.css_for_mode("dark", only=True, text=True)
+    assert css == theme.css_for_mode("dark", only=True, text=True) + on_paper(theme)
     assert "prefers-color-scheme" not in css
 
 
@@ -137,7 +139,8 @@ def test_always_dark_keeps_the_larger_text_and_the_fonts(client):
     assert '@font-face{font-family:"Literata"' in css
 
 
-# Captured before round 40: the default look's head in follow the device and always light.
+# Captured before round 40: the default look's head in follow the device and always light. Round
+# 40 adds only the light colours for paper at the end of the CSS (Ruling 540).
 BEFORE = {
     "auto": (
         '<html lang="en">',
@@ -166,7 +169,8 @@ BEFORE = {
 @pytest.mark.parametrize("stored", ["auto", "off"])
 def test_follow_the_device_and_always_light_are_as_before(client, stored):
     set_appearance(dark_mode=stored)
-    assert head_of(client.get("/", **EN).content.decode()) == BEFORE[stored]
+    tag, metas, css = BEFORE[stored]
+    assert head_of(client.get("/", **EN).content.decode()) == (tag, metas, css + PRINT)
 
 
 @pytest.mark.parametrize("mode", ["light", "dark"])
@@ -223,3 +227,88 @@ def test_the_programme_and_the_poster_stay_light(admin_client):
         html = admin_client.get(path, **EN).content.decode()
         assert f"<style>{theme.css_for_mode('light')}</style>" in html, path
         assert f"--bg:{theme.dark.bg};" not in html and 'data-mode="dark"' not in html, path
+
+
+# --- print is always light, in every mode (Ruling 540) ----------------------------------------
+
+# The default look's light colours, as every members' page ends its CSS with them.
+PRINT = (
+    "@media print{:root{color-scheme:light;--bg:#f7f5f0;--card:#ffffff;--text:#1b2327;"
+    "--muted:#56636a;--border:#7b878c;--accent:#1f6f5c;--on-accent:#ffffff;--accent-edge:#1f6f5c;"
+    "--link:#1f6f5c;--header:#ffffff;--on-header:#1b2327;--pattern:#d7e5e2;}}"
+)
+
+
+def test_with_print_reads_the_light_colours():
+    assert with_print(BEFORE["auto"][2]) == BEFORE["auto"][2] + PRINT
+    assert with_print(BEFORE["off"][2]) == BEFORE["off"][2] + PRINT
+
+
+def on_paper(theme):
+    light, second = theme.light, (
+        f"--second:{theme.light.second};--on-second:{theme.light.on_second};"
+        f"--second-edge:{theme.light.second_edge};" if theme.has_second else "")
+    return (
+        f"@media print{{:root{{color-scheme:light;--bg:{light.bg};--card:{light.card};"
+        f"--text:{light.text};--muted:{light.muted};--border:{light.border};"
+        f"--accent:{light.accent};--on-accent:{light.on_accent};--accent-edge:{light.edge};"
+        f"--link:{light.link};--header:{light.header};--on-header:{light.on_header};"
+        f"--pattern:{light.pattern};{second}}}}}"
+    )
+
+
+@pytest.mark.parametrize("stored", ["auto", "off", "on"])
+@pytest.mark.parametrize("name", ["home", "session", "sent"])
+def test_every_mode_prints_in_the_light_colours(client, stored, name):
+    url = pages()[name]
+    set_appearance(dark_mode=stored)
+    css = inline_css(client.get(url, **EN).content.decode())
+    assert css.endswith(PRINT)
+    assert css.count("@media print") == 1
+
+
+@pytest.mark.parametrize("stored", ["auto", "off", "on"])
+def test_the_light_colours_for_paper_follow_the_look(client, stored):
+    set_appearance(accent="#a23b72", second_colour="#e0a526", background="tinted", header="colour",
+                   font="rounded", text_size="larger", dark_mode=stored)
+    theme = current_theme()
+    css = inline_css(client.get("/", **EN).content.decode())
+    # After the fonts and the text size: the last word, so it wins on paper.
+    assert css.endswith("}" + on_paper(theme))
+    assert f"--second:{theme.light.second};" in on_paper(theme)
+    assert css.index("@font-face") < css.index("@media print")
+
+
+def test_the_previews_carry_no_print_colours(admin_client):
+    set_appearance(dark_mode="on")
+    for mode in ("light", "dark"):
+        assert "@media print" not in inline_css(get_preview(admin_client, mode=mode))
+
+
+def without_comments(css):
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def test_site_css_keeps_its_dark_rules_for_the_screen():
+    css = without_comments(SITE_CSS.read_text(encoding="utf-8"))
+    device = re.search(r"@media screen and \(prefers-color-scheme: dark\) \{\n(.*?)\n\}\n", css, re.S)
+    forced = re.search(r"@media screen \{\n(.*?)\n\}\n", css, re.S)
+    assert device and forced
+    rest = css.replace(device.group(0), "").replace(forced.group(0), "")
+    # Nothing dark is left outside the two screen-only blocks: on paper the status colours,
+    # lines and pictures are the light ones.
+    assert "prefers-color-scheme" not in rest and "data-mode" not in rest
+    heads = re.findall(r"^\s*([^{}\n]+?)\s*\{", device.group(1), re.M)
+    assert heads and all(head.startswith(':root:not([data-mode="light"])') for head in heads)
+    heads = re.findall(r"^\s*([^{}\n]+?)\s*\{", forced.group(1), re.M)
+    assert heads[0] == ":root:not([data-mode])"
+    assert heads[1:] and all(head.startswith(':root[data-mode="dark"]') for head in heads[1:])
+    assert ":root:not([data-mode]) { color-scheme: light dark; }" in forced.group(1)
+    assert ':root[data-mode="dark"] .session-hero.is-cancelled { filter: grayscale(1) brightness(.85); }' in (
+        forced.group(1))
+
+
+def test_site_css_stays_within_the_caps():
+    size = SITE_CSS.stat().st_size
+    assert size <= 20200  # Ruling 540
+    assert size < 20_000  # test_cover_home's own cap

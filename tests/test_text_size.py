@@ -120,6 +120,7 @@ from signups.models import Signup  # noqa: E402
 from tests.factories import make_session, make_signup  # noqa: E402
 from tests.test_email_html import DEFAULT_NOTE, fixed_signup  # noqa: E402
 from tests.test_error_pages import render_500  # noqa: E402
+from tests.test_dark_mode_choice import with_print  # noqa: E402
 from tests.test_second_colour import DEFAULT_CSS, SUNNY, SUNNY_LIGHT_ONLY  # noqa: E402
 from theming.theme import current_theme  # noqa: E402
 
@@ -159,9 +160,10 @@ def test_with_standard_the_css_is_byte_for_byte_as_before(client):
     assert str(theme.css) == DEFAULT_CSS
     for mode, only in (("light", False), ("dark", False), ("light", True)):
         assert str(theme.css_for_mode(mode, only, text=True)) == str(theme.css_for_mode(mode, only))
-    assert all(inline_css(html) == DEFAULT_CSS for html in member_pages(client))
+    # Round 40 adds only the light colours for paper (Ruling 540).
+    assert all(inline_css(html) == with_print(DEFAULT_CSS) for html in member_pages(client))
     set_appearance(**SUNNY)
-    assert all(inline_css(html) == SUNNY_LIGHT_ONLY for html in member_pages(client))
+    assert all(inline_css(html) == with_print(SUNNY_LIGHT_ONLY) for html in member_pages(client))
 
 
 def test_larger_adds_the_rule_once_between_the_base_block_and_the_dark_block():
@@ -197,13 +199,13 @@ def test_css_for_mode_adds_the_rule_only_when_asked(mode, only):
 def test_the_members_pages_follow_it(client, layout):
     set_appearance(text_size="larger", layout=layout)
     for html in member_pages(client):
-        assert inline_css(html) == with_rule(DEFAULT_CSS)
+        assert inline_css(html) == with_print(with_rule(DEFAULT_CSS))
 
 
 def test_an_always_light_club_gets_it_too(client):
     set_appearance(**SUNNY, text_size="larger")
     for html in member_pages(client):
-        assert inline_css(html) == SUNNY_LIGHT_ONLY + RULE
+        assert inline_css(html) == with_print(SUNNY_LIGHT_ONLY + RULE)
         assert "prefers-color-scheme" not in inline_css(html)
 
 

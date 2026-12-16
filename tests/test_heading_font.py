@@ -173,6 +173,7 @@ from django.templatetags.static import static  # noqa: E402
 from django.urls import reverse  # noqa: E402
 
 from tests.factories import make_session  # noqa: E402
+from tests.test_dark_mode_choice import with_print  # noqa: E402
 from tests.test_second_colour import DEFAULT_CSS, SUNNY, SUNNY_LIGHT_ONLY  # noqa: E402
 from theming.theme import FONT_FACES, FONT_STACKS, current_theme, font_faces_css  # noqa: E402
 
@@ -206,9 +207,10 @@ def test_with_same_the_css_is_byte_for_byte_as_before(client):
     theme = current_theme()
     assert (theme.heading_stack, theme.heading_font_preload) == (theme.font_stack, None)
     assert str(theme.css) == DEFAULT_CSS
-    assert all(inline_css(html) == DEFAULT_CSS for html in member_pages(client))
+    # Round 40 adds only the light colours for paper (Ruling 540).
+    assert all(inline_css(html) == with_print(DEFAULT_CSS) for html in member_pages(client))
     set_appearance(**SUNNY)
-    assert all(inline_css(html) == SUNNY_LIGHT_ONLY for html in member_pages(client))
+    assert all(inline_css(html) == with_print(SUNNY_LIGHT_ONLY) for html in member_pages(client))
     assert "--heading-font" not in current_theme().css_for_mode("dark")
 
 

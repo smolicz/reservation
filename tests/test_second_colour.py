@@ -185,6 +185,7 @@ from django.urls import reverse  # noqa: E402
 
 from tests.factories import make_session  # noqa: E402
 from tests.test_categories_home import categorised  # noqa: E402
+from tests.test_dark_mode_choice import with_print  # noqa: E402
 from theming.theme import current_theme  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -228,9 +229,10 @@ def declarations(palette):
 def test_without_a_second_colour_the_css_is_byte_for_byte_as_before(client):
     set_appearance()
     assert str(current_theme().css) == DEFAULT_CSS
-    assert all(inline_css(html) == DEFAULT_CSS for html in pages(client))
+    # Round 40 adds only the light colours for paper (Ruling 540).
+    assert all(inline_css(html) == with_print(DEFAULT_CSS) for html in pages(client))
     set_appearance(**SUNNY)
-    assert all(inline_css(html) == SUNNY_LIGHT_ONLY for html in pages(client))
+    assert all(inline_css(html) == with_print(SUNNY_LIGHT_ONLY) for html in pages(client))
     assert "--second" not in str(current_theme().css_for_mode("dark"))
 
 
@@ -244,7 +246,7 @@ def test_with_a_second_colour_both_blocks_declare_all_three(client):
     assert declarations(theme.light) in theme.css_for_mode("light")
     assert declarations(theme.dark) in theme.css_for_mode("dark")
     for html in pages(client):
-        assert inline_css(html) == str(theme.css)
+        assert inline_css(html) == with_print(theme.css)
     # Everything else is as without one.
     assert str(theme.css).replace(declarations(theme.light), "").replace(
         declarations(theme.dark), "") == DEFAULT_CSS
@@ -255,8 +257,8 @@ def test_an_always_light_club_gets_the_light_second_colour(client):
     theme = current_theme()
     for html in pages(client):
         css = inline_css(html)
-        assert css == SUNNY_LIGHT_ONLY.replace("--pattern:#c69604;",
-                                               "--pattern:#c69604;" + declarations(theme.light))
+        assert css == with_print(SUNNY_LIGHT_ONLY.replace("--pattern:#c69604;",
+                                                          "--pattern:#c69604;" + declarations(theme.light)))
         assert "prefers-color-scheme" not in css
 
 
