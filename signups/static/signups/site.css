@@ -231,6 +231,8 @@ button, .button {
   background: var(--card); border-left: 4px solid var(--border); border-radius: var(--radius);
 }
 .notice .icon { margin-top: .2em; }
+.notice > div { min-width: 0; }
+.cancel-reason { overflow-wrap: anywhere; }
 .notice-bad { color: var(--bad); background: var(--bad-bg); border-color: var(--bad); }
 .notice-bad a { color: inherit; }
 .notice-warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }

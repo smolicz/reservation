@@ -79,9 +79,12 @@ def test_a_session_has_taken_place_once_it_has_ended():
 # --- task 1: the reason and the guarded update (Rulings 661, 703, 705) -----------------
 
 def test_the_reason_field_is_not_editable_and_never_copied():
+    from django.utils import translation
+
     field = Session._meta.get_field("cancel_reason")
     assert not field.editable and field.blank and field.max_length == 300
-    assert str(field.verbose_name) == "reason for calling off"
+    with translation.override("en"):  # on its own too, not only after a test that set English (Ruling 884)
+        assert str(field.verbose_name) == "reason for calling off"
     assert "cancel_reason" not in COPIED_FIELDS
 
 
@@ -1263,3 +1266,13 @@ def test_a_session_never_stores_spaces_around_its_place():
     s.place = " Hall B "
     s.save(update_fields=["place"])
     assert Session.objects.get(pk=s.pk).place == "Hall B"
+
+
+# Ruling 885: a long reason wraps.
+
+def test_a_long_reason_can_wrap_inside_the_notice():
+    from tests.test_design import SITE_CSS, css_rule
+
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert "min-width: 0;" in css_rule(css, ".notice > div")  # the block beside the icon may shrink
+    assert "overflow-wrap: anywhere;" in css_rule(css, ".cancel-reason")

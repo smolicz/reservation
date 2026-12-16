@@ -186,9 +186,11 @@ def test_long_words_wrap_without_breaking_short_ones():
     css = SITE_CSS.read_text(encoding="utf-8")
     # Only a whole mail address may break anywhere: it has no words to wrap at (Ruling 303).
     # Round 32: so may the footer's links, the club's address among them (Ruling 363 as amended).
-    assert css.count("anywhere") == 2
+    # And the reason a session was called off: an organiser may paste a link (Ruling 885).
+    assert css.count("anywhere") == 3
     assert css_rule(css, ".mail-hint button, .sent-to strong").strip() == "overflow-wrap: anywhere;"
     assert css_rule(css, ".site-footer a").strip().endswith("; overflow-wrap: anywhere;")
+    assert css_rule(css, ".cancel-reason").strip() == "overflow-wrap: anywhere;"
     body = css_rule(css, "body")
     assert "overflow-wrap: break-word" in body and "hyphens: auto" in body
     assert "flex-wrap: wrap" in css_rule(css, ".facts")
