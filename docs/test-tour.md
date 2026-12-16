@@ -71,11 +71,14 @@ Open **Website → Appearance**. The previews on the right follow every change a
 7. **Header pattern** (dots, waves, confetti) and **Layout of the home page** (list or
    picture cards).
    **Expect:** the home preview changes; the pattern sits at the right end of the band.
-8. **Dark mode:** follow the device, or always light. Switch the preview to dark.
-9. Save, change something else, save again; then look under **Recently used**.
-   **Expect:** your earlier look is listed with a short description; one click brings it
-   back into the form.
-10. Add a **cover picture** and choose its focus.
+8. **Text size:** choose Larger.
+   **Expect:** all text in both previews grows by about an eighth; nothing runs off the
+   side. The organiser area, emails and the printable programme keep their size.
+9. **Dark mode:** follow the device, or always light. Switch the preview to dark.
+10. Save, change something else, save again; then look under **Recently used**.
+    **Expect:** your earlier look is listed with a short description; one click brings
+    it back into the form.
+11. Add a **cover picture** and choose its focus.
     **Expect:** it shows across the top of the home page.
 
 ## 3. Sessions
