@@ -399,8 +399,56 @@ def test_saved_message_and_breadcrumb_name_the_club(admin_client):
 
 # --- round 23: the header pattern (§8.8) --------------------------------------
 
-PATTERN_HELP = ("A quiet pattern in the header band, in a tone of its own colour. "
-                "It stays clear of the club name.")
+PATTERN_HELP = ("A quiet pattern at the end of the header band, in a tone of its own colour. "
+                "It fades out towards the club name.")
+LEFT_OUT = "With this club colour the pattern would hardly show, so it is left out."
+
+
+def pattern_help(html):
+    """The help under the pattern select."""
+    return re.search(r'<div class="help" id="id_pattern_helptext">\s*<div>(.*?)</div>\s*</div>', html, re.S).group(1)
+
+
+def test_a_pattern_the_club_colour_drops_gets_a_note_under_the_field(admin_client):
+    """Ruling 264: on the club-colour band a few saturated colours leave the pattern out
+    of the light palette; the page says so under the field."""
+    light = build_palettes("#cc00ff", coloured_header=True)[0]
+    assert light.pattern == light.header  # left out
+    set_appearance(accent="#cc00ff", header="colour", pattern="dots")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    help_text = pattern_help(html)
+    assert help_text.startswith(PATTERN_HELP)
+    assert f'<p class="appearance-pattern-note">{LEFT_OUT}</p>' in help_text
+    assert html.count(LEFT_OUT) == 1
+    assert re.search(r'<select name="pattern"[^>]*aria-describedby="id_pattern_helptext"', html)
+
+
+@pytest.mark.parametrize("look", [
+    {"accent": "#cc00ff", "header": "colour", "pattern": "none"},  # no pattern chosen
+    {"accent": "#cc00ff", "header": "light", "pattern": "dots"},  # the light band keeps it
+    {"accent": "#1f6f5c", "header": "colour", "pattern": "waves"},  # this colour keeps it
+], ids=["no pattern", "light band", "other colour"])
+def test_no_note_when_the_pattern_shows(admin_client, look):
+    light = build_palettes(look["accent"], coloured_header=look["header"] == "colour")[0]
+    if look["pattern"] != "none":
+        assert light.pattern != light.header
+    set_appearance(**look)
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert pattern_help(html) == PATTERN_HELP
+    assert LEFT_OUT not in html and "appearance-pattern-note" not in html.split("</style>")[-1]
+
+
+def test_the_note_follows_the_saved_look_not_a_failed_post(admin_client):
+    """Server-side, on load: the note is about the saved look, whatever a refused form held."""
+    set_appearance(accent="#cc00ff", header="colour", pattern="dots")
+    response = admin_client.post(CHANGE_URL, form_data(accent="#cc00ff", header="colour", pattern="dots",
+                                                       font="nonsense"), **EN)
+    assert response.status_code == 200
+    assert LEFT_OUT in pattern_help(response.content.decode())
+    set_appearance(accent="#1f6f5c")
+    response = admin_client.post(CHANGE_URL, form_data(accent="#cc00ff", header="colour", pattern="dots",
+                                                       font="nonsense"), **EN)
+    assert LEFT_OUT not in response.content.decode()
 
 
 def test_the_pattern_select_follows_the_header_with_its_help(admin_client):

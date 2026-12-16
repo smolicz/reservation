@@ -22,8 +22,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE_CSS = ROOT / "signups/static/signups/site.css"
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 KINDS = ("dots", "waves", "confetti")
-HELP = ("A quiet pattern in the header band, in a tone of its own colour. "
-        "It stays clear of the club name.")
+# Ruling 262: on a phone a long club name reaches the pattern; the help says what happens.
+HELP = ("A quiet pattern at the end of the header band, in a tone of its own colour. "
+        "It fades out towards the club name.")
 OLD = {"accent": "#1f6f5c", "background": "plain", "font": "standard", "corners": "soft",
        "header": "light", "pattern": "waves", "dark_mode": "auto"}
 
@@ -70,6 +71,18 @@ def test_the_migration_only_adds_the_two_fields():
     assert [(op.__class__.__name__, op.model_name, op.name) for op in migration.operations] == [
         ("AddField", "appearance", "pattern"), ("AddField", "earlierlook", "pattern"),
     ]
+
+
+def test_the_new_help_text_has_its_own_migration():
+    """Ruling 262: a help-text change only, so round 25's layout migration becomes 0009."""
+    migration = importlib.import_module("theming.migrations.0008_alter_appearance_pattern").Migration
+    assert migration.dependencies == [("theming", "0007_pattern")]
+    [operation] = migration.operations
+    assert (operation.__class__.__name__, operation.model_name, operation.name) == (
+        "AlterField", "appearance", "pattern",
+    )
+    assert operation.field.help_text == HELP
+    assert operation.field.default == "none" and operation.field.max_length == 10
 
 
 def test_the_models_need_no_further_migration():
@@ -185,7 +198,9 @@ def test_the_pattern_sits_in_an_end_strip_and_fades_towards_the_name():
     block = pattern_block()
     assert "position: relative; isolation: isolate" in block
     assert re.search(r"\.brand \{ position: relative; \}", block)
-    assert "position: absolute; inset-block: 0; inset-inline-end: 0; width: min(45%, 28rem)" in block
+    # On the physical right, as the fade is drawn "to right" (Ruling 263).
+    assert "position: absolute; inset-block: 0; right: 0; width: min(45%, 28rem)" in block
+    assert "inset-inline" not in block
     fade = "linear-gradient(to right, transparent 0, #000 60%)"
     for kind in KINDS:
         rule = re.search(r"\.site-header-pattern-" + kind + r"::before \{([^{}]*)\}", block).group(1)

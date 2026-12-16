@@ -99,8 +99,8 @@ class Appearance(models.Model):
     pattern = models.CharField(
         _("Pattern"), max_length=10, choices=Pattern, default=Pattern.NONE,
         help_text=_(
-            "A quiet pattern in the header band, in a tone of its own colour. "
-            "It stays clear of the club name."
+            "A quiet pattern at the end of the header band, in a tone of its own colour. "
+            "It fades out towards the club name."
         ),
     )
     dark_mode = models.CharField(

@@ -294,12 +294,12 @@ button, .button {
 
 /* ---- Header pattern ---- */
 /* A tile in --pattern (the band's text keeps 4.5:1 on it), in a strip at the band's
-   end that fades out towards the name. Without masks: the plain band. */
+   right end that fades out towards the name. Without masks: the plain band. */
 @supports ((mask-image: url(x)) or (-webkit-mask-image: url(x))) {
   .site-header { position: relative; isolation: isolate; }
   .brand { position: relative; }
   :is(.site-header-pattern-dots, .site-header-pattern-waves, .site-header-pattern-confetti)::before {
-    content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; width: min(45%, 28rem);
+    content: ""; position: absolute; inset-block: 0; right: 0; width: min(45%, 28rem);
     background: var(--pattern); pointer-events: none;
     -webkit-mask-repeat: repeat, no-repeat; -webkit-mask-composite: source-in;
     mask-repeat: repeat, no-repeat; mask-composite: intersect;

@@ -101,6 +101,26 @@ def _until(moment) -> str:
     return date_format(local, fmt)
 
 
+def pattern_left_out(look: dict) -> bool:
+    """Whether ``look`` names a pattern that its light palette leaves out: on the
+    club-colour band a few saturated colours would show it too faintly (Ruling 264)."""
+    theme = theme_from(Appearance(**look))
+    return theme.pattern != Appearance.Pattern.NONE and theme.light.pattern == theme.light.header
+
+
+def _note_a_left_out_pattern(form, look: dict) -> None:
+    """The note under the pattern select when the saved ``look`` leaves its pattern out
+    (Ruling 264). Part of the field's help, so the select is described by it too."""
+    if "pattern" in form.fields and pattern_left_out(look):  # no field for a view-only user
+        # The bound field keeps its own copy of the help, made when a POST was validated.
+        field = form["pattern"]
+        field.help_text = format_html(
+            '{}<p class="appearance-pattern-note">{}</p>',
+            field.help_text,
+            _("With this club colour the pattern would hardly show, so it is left out."),
+        )
+
+
 def _preset_named(values: dict, swatch: str):
     """The label of the preset this look equals in all but pattern and dark mode, if any."""
     for preset in PRESETS:
@@ -419,7 +439,9 @@ class AppearanceAdmin(admin.ModelAdmin):
         context["presets"] = PRESETS
         # Fresh, as save_model reads it: a read between a save's cache clear and its commit
         # can put the replaced look back in the cache, which would hide it here (Ruling 153).
-        context["earlier_looks"] = earlier_looks_for_row(_stored_look() or _look_of(Appearance.load()))
+        saved = _stored_look() or _look_of(Appearance.load())
+        context["earlier_looks"] = earlier_looks_for_row(saved)
+        _note_a_left_out_pattern(context["adminform"].form, saved)
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text,
