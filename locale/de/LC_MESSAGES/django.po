@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 09:42+0100\n"
+"POT-Creation-Date: 2026-12-16 09:51+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -354,6 +354,9 @@ msgstr "Anlass"
 
 msgid "sessions"
 msgstr "Anlässe"
+
+msgid "The end must be after the start."
+msgstr "Das Ende muss nach dem Beginn liegen."
 
 msgid "name"
 msgstr "Name"
@@ -1005,14 +1008,14 @@ msgstr ""
 "Familien werden nach E-Mail-Adresse gezählt, Einträge ohne Adresse nach "
 "Namen."
 
+msgid "Categories"
+msgstr "Kategorien"
+
 #, python-format
 msgid "%(n)s more"
 msgid_plural "%(n)s more"
 msgstr[0] "%(n)s weitere"
 msgstr[1] "%(n)s weitere"
-
-msgid "Categories"
-msgstr "Kategorien"
 
 msgctxt "category filter"
 msgid "All"
@@ -1432,13 +1435,13 @@ msgstr ""
 "erfährt erst davon, wenn Sie einen davon öffnen."
 
 msgid ""
-"After you sign up, your browser keeps what you typed in the form until you "
-"close the tab, so the next page can show your address and you can correct "
-"it. It is not sent anywhere."
+"After you sign up, your browser keeps what you typed in the form, in this "
+"tab only, so the next page can show your address and you can correct it. "
+"None of it is sent anywhere."
 msgstr ""
 "Nach der Anmeldung behält Ihr Browser, was Sie ins Formular eingegeben "
-"haben, bis Sie den Tab schliessen. So kann die nächste Seite Ihre Adresse "
-"zeigen, und Sie können sie korrigieren. Es wird nirgendwohin gesendet."
+"haben, nur in diesem Tab. So kann die nächste Seite Ihre Adresse zeigen, und "
+"Sie können sie korrigieren. Diese Angaben werden nirgendwohin gesendet."
 
 msgid "The emails we send you go out through the email provider of the club."
 msgstr ""
@@ -1518,7 +1521,7 @@ msgstr "Bitte prüfen Sie Ihre E-Mails"
 
 #. Translators: on the "Check your email" page. Keep {address}: the address the email went to goes there, in bold.
 #, python-brace-format
-msgid "We sent it to {address}."
+msgid "We sent the email to {address}."
 msgstr "Die E-Mail ging an {address}."
 
 msgid "Not your address?"

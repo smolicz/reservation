@@ -13,9 +13,10 @@ page. Emails, posters and WhatsApp texts are in the club's language
 **Add to calendar** and pass it on with **Tell others**.
 
 A mistyped address is the most common reason a sign-up never counts, so the
-form helps: for "anna@gmial.com" it asks "Did you mean anna@gmail.com?", and
-the next page names the address the email went to, with a link that brings
-the filled-in form back to correct it. A session that has taken place says
+form helps: for "anna@gmial.com" it asks "Did you mean anna@gmail.com?" (real
+providers such as mail.com or hotmail.es are left as typed), and the next page
+names the address the email went to, with a link that brings the filled-in form
+back to correct it. A session that has taken place says
 so and points to the coming ones.
 
 ## Try it on your computer

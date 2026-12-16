@@ -47,3 +47,15 @@ def test_over_in_german(client):
     html = get(client, "session_detail", make_session(starts_at=start, ends_at=start + timedelta(hours=2)).public_id)
     assert "Dieser Anlass hat stattgefunden." in html
     assert ">Kommende Anlässe ansehen</a>" in html
+
+
+def test_end_after_start_in_german():
+    """Ruling 309."""
+    from django.core.exceptions import ValidationError
+    from django.utils import translation
+
+    session = make_session()
+    session.ends_at = session.starts_at
+    with translation.override("de"), pytest.raises(ValidationError) as error:
+        session.full_clean()
+    assert error.value.message_dict["ends_at"] == ["Das Ende muss nach dem Beginn liegen."]
