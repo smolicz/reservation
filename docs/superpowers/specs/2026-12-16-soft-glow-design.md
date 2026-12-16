@@ -1,0 +1,142 @@
+# Round 59: a soft glow (design spec)
+
+Date: 2026-12-16. Status: decided without questions; every choice is a numbered Ruling.
+
+## 1. Why
+
+The page background today is plain (a warm off-white, or near-black in dark mode) or
+tinted (6 % of the club colour, 8 % in dark mode). Soft colour gradients behind content
+are one of the looks of 2025–26 (the "aurora" or "mesh" background), and they let a club's
+two colours colour the page without a single extra word or picture. They are also a known
+accessibility trap: text that passes on one part of a gradient fails on another. The
+guidance in the trend write-ups is to check text against the *worst-case* part of the
+background, in light and dark mode independently, and to keep core content on solid
+areas.
+
+This app already keeps every text colour at 4.5:1 by construction (`palette.py`), and every
+session, form and notice sits on a solid card. Round 59 adds a third background, **Soft
+glow**: two large, faint radial glows from the top corners of the page — the club colour on
+one side, the second colour (or the club colour again) on the other — strong only where
+the palette proves every text colour still passes against the strongest point.
+
+Sources: [DesignRush: web design trends 2026](https://www.designrush.com/trends/web-design-trends),
+[Webflow: web design trends 2026](https://webflow.com/blog/web-design-trends-2026),
+[Hostinger: web design trends 2026](https://www.hostinger.com/uk/tutorials/web-design-trends/).
+
+## 2. Rulings
+
+- **1501 – A third background.** `Appearance.Background` gains `GLOW = "glow"`, label
+  "Soft glow". The field, its section (Colours), its place in `LOOK` and the look code's
+  format stay: a look code with `glow` is simply one more value (an older site that cannot
+  read it says so, as for any unknown value). Migration: the choices change only.
+- **1502 – What it is.** The page (`body`) background becomes two radial gradients over
+  the plain background colour: one at the top inline-start corner in the *glow-a* colour,
+  one at the top inline-end corner in the *glow-b* colour, each an ellipse about
+  `70vw × 45rem`, fading to transparent at 70 %. The cards, the header and the notice band
+  are unchanged and opaque, so no session, form or notice text ever sits on the glow.
+- **1503 – Its colours.** glow-a is the club colour mixed into the plain background, glow-b
+  the second colour (or, without one, the club colour) mixed the same way. The mix starts
+  at 16 % in light mode and 20 % in dark mode and steps down 1 % at a time until the page's
+  own text colours — `text`, `muted` and `link` — keep 4.5:1 against both glow colours and
+  the accent-coloured edge keeps 3:1; below 6 % there is no glow and the palette is plain's
+  (the pattern's rule of round 23, `PATTERN_PERCENTS`, turned on the page). The palette's
+  link is then stepped against the glows too, as it is against `bg` and `card` today.
+- **1504 – Text on the page itself.** The headings and words that sit straight on the page
+  background ("Upcoming sessions", the month headings, the category row, the footer) are
+  exactly those 1503 checks: `text`, `muted`, `link`. A test walks every ready-made style ×
+  light/dark × glow and asserts the ratios against both glows.
+- **1505 – In the CSS.** The palette carries `glow_a` and `glow_b` (empty for plain and
+  tinted, and when 1503 finds none). `theme.py` declares `--glow-a`/`--glow-b` with the
+  palette's colours and adds one `body` rule only when the look's background is glow, inside
+  the page CSS it already writes (not `site.css`, which is full and hash-pinned). Both
+  palettes (light and dark) carry their own glows, so "follow the device" switches them
+  with the scheme like every other colour.
+- **1506 – Comfort settings.** Under `prefers-contrast: more` and `forced-colors: active`
+  the body falls back to the plain background colour. No motion: the glow never moves.
+- **1507 – Emails and print.** Emails keep the plain background (mail clients render
+  gradients unevenly). Print draws no backgrounds, as today.
+- **1508 – The organiser area.** `/admin/` keeps its own look (`own_theme`), unaffected.
+- **1509 – The editor.** "Soft glow" appears in the Background select automatically; the
+  previews show it. Round 57's mixer draws from the select's options, so it can draw it too.
+- **1510 – The tinted background stays as it is.** Plain and tinted palettes are
+  byte-identical to today; every existing palette test and page hash stays.
+
+## 3. Words
+
+| English | German |
+|---|---|
+| Soft glow | Sanftes Leuchten |
+
+## 4. Tests
+
+The choice and migration; palettes for glow with the 1503 loop (strength steps, floor,
+ratios), unchanged plain and tinted palettes; the CSS only for glow, in the page CSS, with
+both schemes and the comfort fallbacks; emails plain; the look code reads and writes glow;
+the German; a browser check of the home page in glow at 390 and 1280, light and dark,
+with a few ready-made styles, axe, and the computed contrast of the page's own text against
+the rendered pixels at the glow's strongest point.
+
+## 5. Builder check (Rulings 1521–1536)
+
+A read-only check of this draft against the code, with experiments on every ready-made
+colour, found the following; each is settled here and overrides §2 where they differ.
+
+- **1521 – What sits on the page.** Directly on `body`: the headings (`text`), the hints,
+  month headings and category labels (`muted`), plain links, the calendar link and "way on"
+  links (`link`), the category chips' text (`text`) and outlines (`border`, 3:1), the chips'
+  hover outline and the focus ring (`link`, 3:1). The header, notice band, footer, cards,
+  date tiles, the active chip, the cover and the spotlight are opaque. (The footer is not on
+  the page background: §1 was wrong.)
+- **1522 – The loop checks only the fixed text colours (replaces 1503's list).** Including
+  the *unstepped* link in the strength loop leaves most ready-made styles with no glow at all
+  (their link sits at about 4.5:1 on the plain background already). So: the strength steps
+  down from 16 % (light) and 14 % (dark) by 1 % until `text` and `muted` keep 4.5:1 against
+  both glow colours; below 6 % there is no glow. Measured: text and muted pass at 14–16 %
+  light and at 14 % dark for every ready-made colour and for black, white, yellow and green.
+- **1523 – Then the stepped colours are stepped against the glows too.** With a glow,
+  `link` (4.5:1), `border`, `edge` and `second_edge` (3:1) are stepped with `step_until`
+  against `[bg, card, glow_a, glow_b]` instead of `[bg, card]` — the same rule they follow
+  today, with two more backgrounds. The header and its pattern keep the colours they have
+  without a glow (the header is opaque and sits above it); `adjusted` keeps today's meaning.
+- **1524 – Structure, so plain and tinted are byte-identical.** `Palette` gains `glow_a: str
+  = ""` and `glow_b: str = ""` after `second_edge`. `build_palettes(..., glow=False)` and a
+  new `_with_glow(palette, accent, second, base, towards)` applied last, only for glow;
+  `_light` and `_dark` are not touched. A test pins, for every ready-made style and black and
+  white, that `build_palettes` without glow equals its value before this round, and the
+  existing CSS and page hashes for plain and tinted looks stay green (they pin those bytes).
+- **1525 – The variables.** `_colours()` declares `--glow-a` and `--glow-b` only when the
+  palette has a glow, so every emitter (`:root`, the dark media block, `css_for_mode`, print)
+  carries them and plain/tinted bytes are unchanged. A scheme whose loop found no glow
+  declares `transparent` for both, so the body rule still works.
+- **1526 – The rule beats site.css.** The theme's inline `<style>` comes *before* site.css,
+  whose `body { background: var(--bg) }` would win a same-specificity rule. The rule is
+  `html body { background: radial-gradient(min(70vw, 60rem) 45rem at 0 0, var(--glow-a),
+  transparent 70%) no-repeat, radial-gradient(min(70vw, 60rem) 45rem at 100% 0,
+  var(--glow-b), transparent 70%) no-repeat, var(--bg) }` — left and right, which suits
+  both languages; sizes are radii. On `body`, so it scrolls with the page and the canvas
+  beyond (overscroll) stays plain.
+- **1527 – Comfort and paper.** `@media (prefers-contrast: more), (forced-colors: active),
+  print { html body { background: var(--bg) } }`.
+- **1528 – Where the rule is written.** In the page CSS *and* in `css_for_mode(text=True)`,
+  which the editor's previews use (else 1509's promise fails); never in the poster's or the
+  programme's CSS, which are print documents. The look-preview cookie path (round 54) uses
+  the page CSS, so a previewed glow shows.
+- **1529 – Never in emails, the manifest, the link card or the share picture.** They read
+  `palette.bg`, which stays the plain colour; a test pins that none of them reads `glow_a`
+  or `glow_b`.
+- **1530 – Earlier looks' labels.** `_DIFFERENCES["background"]` in `theming/admin.py` has
+  labels for plain and tinted only; it gains `glow` with msgctxt "earlier look", English
+  "Background with a soft glow", German «Hintergrund mit sanftem Leuchten».
+- **1531 – The migration** is the next free number after round 58's `0023` (an `AlterField`
+  on the choices only; three tests run `makemigrations --check`).
+- **1532 – Dark cards.** In dark mode the glow can be lighter than a card; cards always
+  carry their 1 px line (`--card-line`/`--line`), so they stay outlined. The browser check
+  looks at it.
+- **1533 – The strongest visible point.** The corner is under the opaque header, so the
+  visible glow is a little weaker than the proof assumes (conservative). The browser check
+  measures contrast at the strongest *visible* point, just below the header.
+- **1534 – No glow preset.** No ready-made style uses it; round 57's mixer may draw it.
+- **1535 – German.** "Soft glow" «Sanftes Leuchten» (adjective and noun, like «Leicht
+  getönt»); the earlier-look label of 1530.
+- **1536 – Order of rounds.** This round is built after round 58 has landed, for the
+  migration chain.
