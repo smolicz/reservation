@@ -246,3 +246,59 @@ def test_remove_takes_the_pictures_too():
     demo.remove_examples()
     assert Session.objects.get() == real
     assert list(SessionPicture.objects.values_list("pk", flat=True)) == [kept.pk]
+
+
+def cover_row():
+    from theming.models import BLOB_FIELDS, Appearance
+
+    return Appearance.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]
+
+
+def test_create_examples_adds_a_sample_cover_to_an_empty_club():
+    demo.create_examples()
+    row = cover_row()
+    assert (row.cover_width, row.cover_height) == (1600, 600) and row.cover_is_sample
+    assert row.cover_small_width and row.cover_small_height
+    from theming.models import Appearance
+
+    assert Appearance.objects.only("cover_large", "cover_small").get(pk=1).cover_large
+
+
+def test_create_examples_keeps_the_clubs_own_cover():
+    from signups.pictures import process
+    from tests.factories import jpeg_bytes
+    from theming.models import Appearance
+
+    own = Appearance.objects.create(pk=1)
+    own.set_cover(process(jpeg_bytes((1200, 500), "#ff0000")))
+    own.save()
+    before = Appearance.objects.only("cover_large").get(pk=1).cover_large
+    demo.create_examples()
+    row = cover_row()
+    assert not row.cover_is_sample and row.cover_width == 1200
+    assert Appearance.objects.only("cover_large").get(pk=1).cover_large == before
+    demo.remove_examples()
+    assert cover_row().cover_width == 1200
+
+
+def test_remove_examples_removes_the_sample_cover_only():
+    demo.create_examples()
+    assert demo.remove_examples() == 5
+    row = cover_row()
+    assert row.cover_width == 0 and not row.cover_is_sample
+    from theming.models import Appearance
+
+    assert not Appearance.objects.only("cover_large").get(pk=1).cover_large
+
+
+def test_command_prints_the_sample_cover_line_only_when_it_removed_one():
+    call_command("demo", stdout=StringIO())
+    out = StringIO()
+    call_command("demo", "--remove", stdout=out)
+    assert "Removed 5 example sessions." in out.getvalue()
+    assert "Removed the sample cover picture." in out.getvalue()
+    out = StringIO()
+    call_command("demo", "--remove", stdout=out)
+    assert "Removed 0 example sessions." in out.getvalue()
+    assert "cover" not in out.getvalue()
+    assert cover_row().cover_width == 0

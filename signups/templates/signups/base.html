@@ -19,6 +19,7 @@
   <header class="site-header"{% if preview_mode %} inert{% endif %}>
     <a class="brand" href="{% url 'home' %}">{% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="" height="40">{% endif %}<span>{{ club_name }}</span></a>
   </header>
+  {% block cover %}{% endblock %}
   <main{% if preview_mode %} inert{% endif %}>
     {% block content %}{% endblock %}
   </main>

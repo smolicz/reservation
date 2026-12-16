@@ -24,13 +24,13 @@ def _points(points):
     return [(x * S, y * S) for x, y in points]
 
 
-def _canvas(top, bottom):
+def _canvas(top, bottom, h=H):
     """A vertical gradient from top to bottom colour."""
-    image = Image.new("RGB", (W * S, H * S))
+    image = Image.new("RGB", (W * S, h * S))
     draw = ImageDraw.Draw(image)
     (r1, g1, b1), (r2, g2, b2) = _rgb(top), _rgb(bottom)
-    for y in range(0, H * S, 4):
-        t = y / (H * S)
+    for y in range(0, h * S, 4):
+        t = y / (h * S)
         draw.rectangle([0, y, W * S, y + 4], fill=(round(r1 + (r2 - r1) * t),
                                                   round(g1 + (g2 - g1) * t),
                                                   round(b1 + (b2 - b1) * t)))
@@ -41,9 +41,9 @@ def _circle(draw, x, y, r, fill):
     draw.ellipse(_xy(x - r, y - r, x + r, y + r), fill=fill)
 
 
-def _hill(draw, base, height, period, phase, fill):
+def _hill(draw, base, height, period, phase, fill, h=H):
     ridge = [(x, base + height * math.sin(x / period + phase)) for x in range(0, W + 20, 20)]
-    draw.polygon(_points(ridge + [(W, H), (0, H)]), fill=fill)
+    draw.polygon(_points(ridge + [(W, h), (0, h)]), fill=fill)
 
 
 def _string(x, top, sag):
@@ -161,6 +161,29 @@ SCENES = {"gym": _gym, "forest": _forest, "lanterns": _lanterns,
 def draw(kind: str) -> bytes:
     """Return the scene as PNG bytes, 1600 × 900."""
     image = SCENES[kind]().resize((W, H), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+COVER_H = 600
+
+
+def draw_cover() -> bytes:
+    """The sample club cover: a meadow under a string of bunting, as PNG bytes, 1600 × 600."""
+    image, d = _canvas("#dcedf5", "#f4f0e2", COVER_H)
+    _circle(d, 1360, 150, 80, "#f6c453")
+    _hill(d, 330, 30, 240, 1.1, "#a9cfae", COVER_H)
+    _hill(d, 400, 26, 190, 2.4, "#7fb08c", COVER_H)
+    _hill(d, 480, 20, 280, 0.4, "#4b8a64", COVER_H)
+    colours = ("#ef7b5a", "#f4c95d", "#2a9d8f", "#457b9d", "#ee8c9a")
+    d.line(_points([(x, _string(x, 60, 60)) for x in range(-20, W + 40, 20)]),
+           fill="#9b8b7a", width=3 * S)
+    for i, x in enumerate(range(40, W - 60, 120)):
+        y1, y2 = _string(x, 60, 60), _string(x + 80, 60, 60)
+        d.polygon(_points([(x, y1), (x + 80, y2), (x + 40, (y1 + y2) / 2 + 80)]),
+                  fill=colours[i % len(colours)])
+    image = image.resize((W, COVER_H), Image.Resampling.LANCZOS)
     out = io.BytesIO()
     image.save(out, "PNG")
     return out.getvalue()

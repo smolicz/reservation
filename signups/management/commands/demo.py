@@ -14,9 +14,11 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if options["remove"]:
-            removed = demo.remove_examples()
+            removed, cover = demo.remove_all_examples()
             noun = "session" if removed == 1 else "sessions"
             self.stdout.write(f"Removed {removed} example {noun}.")
+            if cover:
+                self.stdout.write("Removed the sample cover picture.")
             return
         try:
             sessions = demo.create_examples()

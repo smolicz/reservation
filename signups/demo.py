@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 from signups import demo_pictures
 from signups.models import Session, Signup
 from signups.pictures import process, save_picture
+from theming.models import BLOB_FIELDS, Appearance
 
 
 class ExamplesExist(Exception):
@@ -53,6 +54,11 @@ def create_examples(now: datetime | None = None) -> list[Session]:
     with translation.override(settings.LANGUAGE_CODE), transaction.atomic():
         if Session.objects.exists():
             raise ExamplesExist
+        # Never replace a club's own cover; the row is read without the pictures' bytes.
+        appearance = Appearance.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]
+        if appearance.cover_width == 0:
+            appearance.set_cover(process(demo_pictures.draw_cover()), sample=True)
+            appearance.save()
         cancelled, pending, waiting = (
             Signup.Status.CANCELLED, Signup.Status.PENDING, Signup.Status.WAITING
         )
@@ -119,9 +125,21 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         return [gym, forest, lantern, past, market]
 
 
+def remove_all_examples() -> tuple[int, bool]:
+    """Delete the example sessions (and, by cascade, their sign-ups) and the sample cover,
+    which only counts while it is still the sample. Returns (sessions, cover removed)."""
+    with transaction.atomic():
+        sessions = Session.objects.filter(is_example=True)
+        count = sessions.count()
+        sessions.delete()
+        appearance = Appearance.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]
+        cover = appearance.cover_is_sample
+        if cover:
+            appearance.set_cover(None)
+            appearance.save()
+    return count, cover
+
+
 def remove_examples() -> int:
-    """Delete the example sessions (and, by cascade, their sign-ups). Returns the session count."""
-    sessions = Session.objects.filter(is_example=True)
-    count = sessions.count()
-    sessions.delete()
-    return count
+    """Remove the examples. Returns the session count."""
+    return remove_all_examples()[0]

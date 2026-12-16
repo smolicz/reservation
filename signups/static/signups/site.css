@@ -25,6 +25,7 @@
     --line: rgb(255 255 255 / .07);
     --shadow: none;
   }
+  .cover img { filter: brightness(.85); }
 }
 :root[data-mode="dark"] {
   --bad: #f0a39d; --bad-bg: #3a201f;
@@ -212,6 +213,9 @@ button, .button {
 .welcome { display: flex; align-items: center; gap: 1rem; margin: 1.25rem 0 1.75rem; }
 .welcome img { flex: none; max-height: 72px; max-width: 40%; width: auto; }
 .welcome p { margin: 0; }
+.cover { height: clamp(8rem, 30vw, 20rem); overflow: hidden; background: var(--border); }
+.cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.welcome-over-cover { position: relative; margin-top: -3rem; }
 
 .session-list { display: grid; gap: .875rem; margin: 0; padding: 0; list-style: none; }
 .session-card { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin: 0; color: var(--text); text-decoration: none; }
@@ -257,4 +261,6 @@ button, .button {
 @media print {
   .site-footer, form, .bar, .session-thumb { display: none; }
   .card { box-shadow: none; }
+  .cover { display: none; }
+  .welcome-over-cover { margin-top: 0; }
 }

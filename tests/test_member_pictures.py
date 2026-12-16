@@ -210,7 +210,7 @@ def test_transition_names_unique_per_page(client):
 
 def test_css_rules():
     css = CSS.read_text()
-    assert len(css.encode()) <= 12333 + 1024
+    assert len(css.encode()) <= 13190 + 900  # round 6: the cover may add 900 bytes to round 5's file
     block = re.search(r"@media \(prefers-reduced-motion: no-preference\) \{(.*?)\n\}", css, re.S).group(1)
     assert "::view-transition-old(*.session-picture)" in block
     assert "object-fit: cover" in block
