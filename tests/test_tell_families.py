@@ -629,3 +629,98 @@ def test_nothing_that_can_be_called_off_gives_the_message_and_no_page(admin_clie
     assert response.status_code == 302
     assert messages_of(response) == [("warning", "None of the selected sessions can be called off.")]
     assert mail.outbox == []
+
+
+# --- task 3: the reason where families see it (Rulings 662, 706) ----------------------------
+
+from html.parser import HTMLParser  # noqa: E402
+
+
+
+def detail(client, session) -> str:
+    return client.get(reverse("session_detail", args=[session.public_id]), **EN).content.decode()
+
+
+def manage(client, signup) -> str:
+    return client.get(reverse("manage", args=[signup.token]), **EN).content.decode()
+
+
+def notice_of(html) -> str:
+    """The cancelled notice, from its <div> to the </div> that closes it."""
+    start = html.index('<div class="notice notice-bad">')
+    depth, at = 0, start
+    for tag in re.finditer(r"<(/?)div\b[^>]*>", html[start:]):
+        depth += -1 if tag.group(1) else 1
+        if depth == 0:
+            at = start + tag.end()
+            break
+    return html[start:at]
+
+
+class NoParagraphInParagraph(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.open_p, self.nested = 0, False
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "p":
+            self.nested |= self.open_p > 0
+            self.open_p += 1
+
+    def handle_endtag(self, tag):
+        if tag == "p":
+            self.open_p -= 1
+
+
+def called_off(reason=""):
+    s = make_session(title="Forest afternoon", cancelled_at=timezone.now(), cancel_reason=reason)
+    return s, make_signup(s, name="Anna")
+
+
+@pytest.mark.parametrize("page", ["detail", "manage"])
+def test_the_reason_stands_in_the_cancelled_notice_after_its_sentence(client, page):
+    s, signup = called_off("Snow & <ice> on the paths.")
+    html = detail(client, s) if page == "detail" else manage(client, signup)
+    notice = notice_of(html)
+    assert re.fullmatch(
+        r'<div class="notice notice-bad"><svg .*?</svg><div class="status">'
+        r"<p>This session has been cancelled\.</p>"
+        r'<p class="cancel-reason">Snow &amp; &lt;ice&gt; on the paths\.</p></div></div>',
+        notice, re.S,
+    ), notice
+    assert html.count("cancel-reason") == 1 and "<ice>" not in html
+    parser = NoParagraphInParagraph()
+    parser.feed(notice)
+    assert not parser.nested
+
+
+@pytest.mark.parametrize("page", ["detail", "manage"])
+def test_without_a_reason_the_notice_reads_as_before(client, page):
+    s, signup = called_off()
+    html = detail(client, s) if page == "detail" else manage(client, signup)
+    assert re.fullmatch(
+        r'<div class="notice notice-bad"><svg .*?</svg><div class="status">'
+        r"<p>This session has been cancelled\.</p></div></div>",
+        notice_of(html), re.S,
+    )
+    assert "cancel-reason" not in html and html.count("This session has been cancelled.") == 1
+
+
+def test_the_session_page_shows_the_notice_once_under_the_heading(client):
+    s, _signup = called_off("Snow.")
+    html = detail(client, s)
+    assert html.index("</h1>") < html.index('<div class="notice notice-bad">') < html.index('class="facts"')
+
+
+def test_the_manage_page_keeps_the_notice_after_the_card(client):
+    s, signup = called_off("Snow.")
+    html = manage(client, signup)
+    assert html.index('<div class="card">') < html.index('<div class="notice notice-bad">')
+    # The card's own status block stays the first `status` on the page.
+    assert html.index('<div class="status">') < html.index('<div class="notice notice-bad">')
+
+
+def test_the_door_poster_does_not_carry_the_reason(admin_client):
+    s, _signup = called_off("Snow on the paths.")
+    html = admin_client.get(reverse("admin:signups_session_poster", args=[s.pk]), **EN).content.decode()
+    assert "Snow on the paths." not in html

@@ -227,7 +227,7 @@ def states():
     now = timezone.now()
     return {
         "cancelled": (make_session(cancelled_at=now, description="Bring a snack.", is_example=True),
-                      '<p class="notice notice-bad"><svg', "This session has been cancelled."),
+                      '<div class="notice notice-bad"><svg', "This session has been cancelled."),
         "over": (make_session(starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1),
                               description="Bring a snack.", is_example=True),
                  '<p class="notice"><svg', "This session has taken place."),

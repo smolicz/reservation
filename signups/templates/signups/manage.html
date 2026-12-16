@@ -31,7 +31,7 @@
 {% if not session.is_cancelled and signup.status != "cancelled" and signup.status != "waiting" %}<p><a class="button secondary" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>{% endif %}
 
 {% if session.is_cancelled %}
-  <p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>
+  {% include "signups/_cancel_reason.html" %}
 {% endif %}
 {% if joined_waiting_list %}<p class="notice" data-waiting-notice>{% include "signups/icons/clock.svg" %}<span>{% translate "There are not enough places left, so you are on the waiting list." %}</span></p>{% endif %}
 {% if error and not error_at_numbers %}<p class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}<span>{{ error }}</span></p>{% endif %}

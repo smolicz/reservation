@@ -12,7 +12,7 @@
 <h1>{{ session.title }}</h1>
 {% if session.is_example %}<p class="notice" data-example>{% include "signups/icons/info.svg" %}<span>{% translate "This is an example. It shows how the page looks; nothing takes place." %}</span></p>{% endif %}
 {# A session that takes no sign-ups says so first, before its facts (Rulings 609, 621). #}
-{% if state == "cancelled" %}<p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>
+{% if state == "cancelled" %}{% include "signups/_cancel_reason.html" %}
 {% elif state == "over" %}<p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "This session has taken place." %}</span></p>
 {% elif state == "closed" %}<p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "Sign-up for this session is closed." %}</span></p>
 {% endif %}{# Everything above the form, ending with the sign-up bar (Ruling 721); in every state, one markup path. #}<div class="before-signup">
