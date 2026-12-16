@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 18:15+0100\n"
+"POT-Creation-Date: 2026-12-16 18:42+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -522,6 +522,105 @@ msgstr ""
 
 msgid "block size"
 msgstr "Blockgrösse"
+
+#, python-format
+msgid "%(name)s with ID “%(key)s” doesn’t exist. Perhaps it was deleted?"
+msgstr "%(name)s mit ID «%(key)s» existiert nicht. Eventuell gelöscht?"
+
+#, python-brace-format
+msgid "Added {name} “{object}”."
+msgstr "{name} «{object}» hinzugefügt."
+
+#, python-format
+msgid "Added “%(object)s”."
+msgstr "«%(object)s» hinzugefügt."
+
+#, python-format
+msgid ""
+"Are you sure you want to delete the %(object_name)s \"%(escaped_object)s\"? "
+"All of the following related items will be deleted:"
+msgstr ""
+"Sind Sie sicher, dass Sie %(object_name)s «%(escaped_object)s» löschen "
+"wollen? Es werden zusätzlich die folgenden davon abhängigen Daten gelöscht:"
+
+msgid "Breadcrumbs"
+msgstr "Navigationspfad"
+
+#, python-brace-format
+msgid "Changed {fields} for {name} “{object}”."
+msgstr "{fields} für {name} «{object}» geändert."
+
+#, python-format
+msgid "Changed “%(object)s” — %(changes)s"
+msgstr "«%(object)s» geändert – %(changes)s"
+
+#, python-brace-format
+msgid "Deleted {name} “{object}”."
+msgstr "{name} «{object}» gelöscht."
+
+#, python-format
+msgid "Deleted “%(object)s.”"
+msgstr "«%(object)s» gelöscht."
+
+#, python-format
+msgid ""
+"Deleting %(class_name)s %(instance)s would require deleting the following "
+"protected related objects: %(related_objects)s"
+msgstr ""
+"Das Löschen des %(class_name)s-Objekts «%(instance)s» würde ein Löschen der "
+"folgenden geschützten verwandten Objekte erfordern: %(related_objects)s"
+
+#, python-format
+msgid ""
+"Deleting the %(object_name)s '%(escaped_object)s' would require deleting the "
+"following protected related objects:"
+msgstr ""
+"Das Löschen von %(object_name)s «%(escaped_object)s» würde ein Löschen der "
+"folgenden geschützten verwandten Objekte erfordern:"
+
+#, python-format
+msgid ""
+"Deleting the %(object_name)s '%(escaped_object)s' would result in deleting "
+"related objects, but your account doesn't have permission to delete the "
+"following types of objects:"
+msgstr ""
+"Das Löschen des %(object_name)s «%(escaped_object)s» hätte das Löschen davon "
+"abhängiger Daten zur Folge, aber Sie haben nicht die nötigen Rechte, um die "
+"folgenden davon abhängigen Daten zu löschen:"
+
+#, python-format
+msgid "The %(name)s “%(obj)s” was deleted successfully."
+msgstr "%(name)s «%(obj)s» wurde erfolgreich gelöscht."
+
+#, python-brace-format
+msgid "The {name} “{obj}” was added successfully."
+msgstr "{name} «{obj}» wurde erfolgreich hinzugefügt."
+
+#, python-brace-format
+msgid ""
+"The {name} “{obj}” was added successfully. You may add another {name} below."
+msgstr ""
+"{name} «{obj}» wurde erfolgreich hinzugefügt. Unten können Sie gleich "
+"weitere erfassen."
+
+#, python-brace-format
+msgid "The {name} “{obj}” was changed successfully."
+msgstr "{name} «{obj}» wurde erfolgreich geändert."
+
+#, python-brace-format
+msgid ""
+"The {name} “{obj}” was changed successfully. You may add another {name} "
+"below."
+msgstr ""
+"{name} «{obj}» wurde erfolgreich geändert. Unten können Sie gleich weitere "
+"erfassen."
+
+#, python-brace-format
+msgid ""
+"The {name} “{obj}” was changed successfully. You may edit it again below."
+msgstr ""
+"{name} «{obj}» wurde erfolgreich geändert und kann unten erneut geändert "
+"werden."
 
 msgid "Fewer adults"
 msgstr "Weniger Erwachsene"

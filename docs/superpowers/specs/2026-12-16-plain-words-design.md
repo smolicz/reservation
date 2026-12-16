@@ -326,3 +326,26 @@ Where the build differs from or adds to §2 and §4, these record what was done.
       at 390.
 
     Both were there before this round.
+
+## 6. After landing (Ruling 894)
+
+- **Ruling 894 — Django's admin messages in the club's quotes.**
+  - The app quotes with «…» everywhere, but Django's German admin catalogue uses „…“.
+    So saving a session said «Anlass „Waldtag“ wurde erfolgreich geändert.», and the
+    «Verlauf» page showed „…“ too (830b noted the float message).
+  - `signups/django_words.py` now keeps every `contrib.admin` msgid whose German in
+    Django 5.2's compiled catalogue has „…“: 18 of them, for the success messages, the
+    history lines, the delete confirmations and «does not exist». Their German is
+    Django's with «…».
+  - Three mends while at it:
+    - «„%(object)s“ hinzufügt.» becomes ««%(object)s» hinzugefügt.».
+    - «… und kann nun unten um ein Weiteres ergänzt werden.» becomes «Unten können Sie
+      gleich weitere erfassen.», which needs no grammatical gender.
+    - «Breadcrumbs», the breadcrumbs' `aria-label`, was «„Brotkrümel“», read aloud
+      with its quotes. It is now «Navigationspfad».
+  - Left as Django's: `django.conf`'s „…“ messages. They follow only broken or forged
+    posts (a float, a UUID, a primary key). The app has its own CSRF page and no
+    clearable file input.
+  - `tests/test_django_quotes.py` reads Django's own catalogue, so an upgrade that adds
+    such a message fails it. It was red with the old catalogue (20 of 21). One existing
+    pin changed in its literal (`tests/test_appearance_admin.py`).

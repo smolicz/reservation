@@ -396,9 +396,9 @@ def test_saved_message_and_breadcrumb_name_the_club(admin_client):
         CHANGE_URL, form_data(club_name="Familienzentrum"), follow=True, HTTP_ACCEPT_LANGUAGE="de"
     )
     html = response.content.decode()
-    assert re.search(r"Erscheinungsbild „<a [^>]*>Familienzentrum</a>“ wurde", html)
+    assert re.search(r"Erscheinungsbild «<a [^>]*>Familienzentrum</a>» wurde", html)  # Ruling 894
     assert "Erscheinungsbild</a>\n&rsaquo; Familienzentrum\n</div>" in html
-    assert ">Erscheinungsbild</a>“" not in html
+    assert ">Erscheinungsbild</a>»" not in html
 
 
 # --- round 23: the header pattern (§8.8) --------------------------------------

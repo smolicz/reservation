@@ -38,3 +38,38 @@ gettext_noop("Please enter the correct %(username)s and password for a staff acc
 gettext_noop("Enter a valid username. This value may contain only unaccented lowercase a-z and uppercase A-Z letters, numbers, and @/./+/-/_ characters.")
 gettext_noop("Please enter a correct %(username)s and password. Note that both fields may be case-sensitive.")
 gettext_noop("block size")
+
+# The club's quotes (Ruling 894): every contrib.admin msgid whose German in Django 5.2's
+# compiled catalogue has „…“. Their German is Django's with «…»; «hinzufügt» is mended,
+# and «Brotkrümel», a label read aloud with its quotes, says what it is.
+gettext_noop("%(name)s with ID “%(key)s” doesn’t exist. Perhaps it was deleted?")
+gettext_noop("Added {name} “{object}”.")
+gettext_noop("Added “%(object)s”.")
+gettext_noop(
+    'Are you sure you want to delete the %(object_name)s "%(escaped_object)s"? All of the '
+    "following related items will be deleted:"
+)
+gettext_noop("Breadcrumbs")
+gettext_noop("Changed {fields} for {name} “{object}”.")
+gettext_noop("Changed “%(object)s” — %(changes)s")
+gettext_noop("Deleted {name} “{object}”.")
+gettext_noop("Deleted “%(object)s.”")
+gettext_noop(
+    "Deleting %(class_name)s %(instance)s would require deleting the following protected "
+    "related objects: %(related_objects)s"
+)
+gettext_noop(
+    "Deleting the %(object_name)s '%(escaped_object)s' would require deleting the following "
+    "protected related objects:"
+)
+gettext_noop(
+    "Deleting the %(object_name)s '%(escaped_object)s' would result in deleting related "
+    "objects, but your account doesn't have permission to delete the following types of "
+    "objects:"
+)
+gettext_noop("The %(name)s “%(obj)s” was deleted successfully.")
+gettext_noop("The {name} “{obj}” was added successfully.")
+gettext_noop("The {name} “{obj}” was added successfully. You may add another {name} below.")
+gettext_noop("The {name} “{obj}” was changed successfully.")
+gettext_noop("The {name} “{obj}” was changed successfully. You may add another {name} below.")
+gettext_noop("The {name} “{obj}” was changed successfully. You may edit it again below.")
