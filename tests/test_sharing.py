@@ -90,6 +90,18 @@ def test_cancelled_session_shows_sentence_not_panel(admin_client):
 
 
 @pytest.mark.django_db
+def test_the_cancelled_door_notice_button_has_a_line_of_its_own(admin_client):
+    """At 390 px the button wrapped inside the small help line and ran over the heading
+    below; in its own paragraph, as an inline-block, it never splits."""
+    s = make_session(cancelled_at=timezone.now())
+    body = admin_client.get(change_url(s), **EN).content.decode()
+    poster = reverse("admin:signups_session_poster", args=[s.pk])
+    assert ('<p class="help">This session is cancelled; there is nothing to share.</p>\n'
+            f'<p class="share-door"><a class="button" href="{poster}">') in body
+    assert ".share-door .button { display: inline-block;" in body
+
+
+@pytest.mark.django_db
 def test_add_page_has_no_panel(admin_client):
     body = admin_client.get(reverse("admin:signups_session_add"), **EN).content.decode()
     assert 'id="share-link"' not in body

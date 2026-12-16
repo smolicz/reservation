@@ -18,6 +18,8 @@
 .share-panel .form-row .button { display: inline-block; margin: 4px 8px 4px 0; padding: 8px 14px; font-size: .8125rem; line-height: 1.2; }
 .share-panel .share-label { display: block; padding: 4px 10px 0 0; color: var(--body-quiet-color); font-size: .8125rem; }
 .share-status { color: var(--body-quiet-color); margin: 0; padding: 0 10px 10px; min-height: 1.4em; }
+/* The cancelled session's one button: on a line of its own, never split over two (it ran over the heading below at 390 px). */
+.share-door .button { display: inline-block; padding: 13px 15px; line-height: 18px; }
 .object-tools a.cancel-session:link, .object-tools a.cancel-session:visited { background: var(--delete-button-bg); }
 .object-tools a.cancel-session:focus, .object-tools a.cancel-session:hover { background: var(--delete-button-hover-bg); }
 {% if change_note %}.change-note { margin: 0 0 1rem; padding: 10px 12px; border-radius: 4px; background: var(--message-warning-bg); color: var(--body-fg); }

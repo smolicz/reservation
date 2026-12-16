@@ -1,7 +1,7 @@
 {% load i18n %}
 {% if share_cancelled %}
-<p class="help">{% translate "This session is cancelled; there is nothing to share." %}
-<a class="button" href="{% url 'admin:signups_session_poster' original.pk %}">{% translate "Cancellation notice for the door (A4)" %}</a></p>
+<p class="help">{% translate "This session is cancelled; there is nothing to share." %}</p>
+<p class="share-door"><a class="button" href="{% url 'admin:signups_session_poster' original.pk %}">{% translate "Cancellation notice for the door (A4)" %}</a></p>
 {% else %}
 <fieldset class="module aligned share-panel" aria-labelledby="share-heading">
   <h2 id="share-heading">{% translate "Share" %}</h2>
