@@ -354,9 +354,12 @@ def test_the_session_cells_escape_what_was_typed(admin_client):
 
 def sort_links(html):
     """Each sortable heading's own link: {column: href}."""
-    return dict(re.findall(
-        r'<th scope="col"\s+class="[^"]*column-(\w+)[^"]*">.*?<div class="text"><a href="([^"]+)">', table(html), re.S,
-    ))
+    found = {}
+    for column, heading in re.findall(r'<th scope="col"\s+class="[^"]*column-(\w+)[^"]*">(.*?)</th>', table(html), re.S):
+        primary = re.search(r'<div class="text"><a href="([^"]+)">', heading)
+        if primary:
+            found[column] = primary.group(1)
+    return found
 
 
 def titles(html):
@@ -489,3 +492,206 @@ def test_the_rest_of_the_sessions_list_stays(admin_client):
                  "admin:signups_session_add"):
         assert f'href="{reverse(tool)}' in html, tool  # object tools
     assert titles(listing(admin_client, data={"q": "Wood"})) == ["Forest"]
+
+
+# ---- task 3: the sign-ups list (Rulings 746, 750, 751, 766, 772, 776, 777) ----
+
+from signups.admin import SignupAdmin  # noqa: E402
+
+SIGNUPS = reverse("admin:signups_signup_changelist")
+ARRIVED = timezone.now().replace(microsecond=0) - timedelta(minutes=5)
+
+
+def families():
+    """Two sessions in 2030 and a sign-up in each status, with each flag."""
+    basteln = sess(local(2030, 3, 14, 15, 0), title="Basteln", place="Raum 1")
+    waldtag = sess(local(2030, 3, 16, 10, 0), title="Waldtag", place="Wald")
+    return SimpleNamespace(
+        basteln=basteln, waldtag=waldtag,
+        anna=make_signup(basteln, name="Anna Meier", email="anna@example.ch", adults=2, children=1,
+                         arrived_at=ARRIVED),
+        ben=make_signup(basteln, name="Ben Roth", email="", adults=1, children=0, status=PENDING, manual=True),
+        cleo=make_signup(waldtag, name="Cleo Graf", email="cleo@example.ch", adults=0, children=2,
+                         status=WAITING),
+        dora=make_signup(waldtag, name="Dora Frei", email="dora@example.ch", adults=0, children=0,
+                         status=CANCELLED, cancelled_at=timezone.now(), late_cancel=True),
+        emil=make_signup(waldtag, name="Emil Huber", email="emil@example.ch", adults=1, children=1,
+                         no_show=True),
+    )
+
+
+def badge(status, label):
+    return f'<span class="gl-badge"><span class="gl-dot s-{status}" aria-hidden="true"></span>{label}</span>'
+
+
+def test_the_signups_list_has_four_columns():
+    assert SignupAdmin.list_display == ["family_column", "session_column", "people_column", "status_column"]
+    assert SignupAdmin.list_display_links == ["family_column"]
+    assert SignupAdmin.list_select_related == ["session"]
+    assert "arrived_at" not in SignupAdmin.list_display  # a badge in the status cell (Ruling 777)
+
+
+def test_the_signups_list_headings(admin_client):
+    families()
+    assert headings(listing(admin_client, SIGNUPS)) == [
+        ("family_column", "Family"), ("session_column", "Session"), ("people_column", "People"),
+        ("status_column", "Status"),
+    ]
+    german = dict(headings(listing(admin_client, SIGNUPS, headers=DE)))
+    assert german["session_column"] == "Anlass" and german["status_column"] == "Status"
+
+
+def test_each_status_and_each_flag(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    made = families()
+    html = listing(admin_client, SIGNUPS)
+    expected = {
+        made.anna: (
+            link(made.anna, 'Anna Meier <span class="gl-sub">anna@example.ch</span>'),
+            'Basteln <span class="gl-sub">Thu, March 14, 2030, 15:00</span>',
+            "2 adults, 1 child",
+            badge("confirmed", "confirmed") + ' <span class="gl-badge">Here</span>',
+        ),
+        made.ben: (
+            link(made.ben, 'Ben Roth <span class="gl-sub"><i>no email address</i></span>'),
+            'Basteln <span class="gl-sub">Thu, March 14, 2030, 15:00</span>',
+            "1 adult",
+            badge("pending", "waiting for confirmation") + ' <span class="gl-badge">entered by hand</span>',
+        ),
+        made.cleo: (
+            link(made.cleo, 'Cleo Graf <span class="gl-sub">cleo@example.ch</span>'),
+            'Waldtag <span class="gl-sub">Sat, March 16, 2030, 10:00</span>',
+            "2 children",
+            badge("waiting", "on the waiting list"),
+        ),
+        made.dora: (
+            link(made.dora, 'Dora Frei <span class="gl-sub">dora@example.ch</span>'),
+            'Waldtag <span class="gl-sub">Sat, March 16, 2030, 10:00</span>',
+            "0",
+            badge("cancelled", "deregistered") + ' <span class="gl-badge">late cancellation</span>',
+        ),
+        made.emil: (
+            link(made.emil, 'Emil Huber <span class="gl-sub">emil@example.ch</span>'),
+            'Waldtag <span class="gl-sub">Sat, March 16, 2030, 10:00</span>',
+            "1 adult, 1 child",
+            badge("confirmed", "confirmed") + ' <span class="gl-badge">did not turn up</span>',
+        ),
+    }
+    for signup, cells in expected.items():
+        row = row_of(html, signup)
+        assert (row["family_column"], row["session_column"], row["people_column"], row["status_column"]) == cells
+
+
+def test_every_flag_at_once_in_its_order(admin_client):
+    s = make_signup(make_session(), name="All flags", arrived_at=ARRIVED, late_cancel=True, no_show=True,
+                    manual=True)
+    cell = row_of(listing(admin_client, SIGNUPS), s)["status_column"]
+    assert cell == badge("confirmed", "confirmed") + "".join(
+        f' <span class="gl-badge">{word}</span>'
+        for word in ("Here", "late cancellation", "did not turn up", "entered by hand")
+    )
+
+
+def test_the_signup_cells_in_german(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    made = families()
+    html = listing(admin_client, SIGNUPS, headers=DE)
+    assert row_of(html, made.anna)["session_column"] == 'Basteln <span class="gl-sub">Do, 14. März 2030, 15:00</span>'
+    assert row_of(html, made.anna)["status_column"] == badge("confirmed", "bestätigt") + ' <span class="gl-badge">Da</span>'
+    assert row_of(html, made.cleo)["status_column"] == badge("waiting", "auf der Warteliste")
+    assert row_of(html, made.emil)["status_column"].endswith('<span class="gl-badge">nicht erschienen</span>')
+
+
+def test_the_signup_cells_escape_what_was_typed(admin_client):
+    session = make_session(title="<b>Gym</b>")
+    s = make_signup(session, name="<b>Anna</b>", email="<b>@example.ch")
+    html = listing(admin_client, SIGNUPS)
+    row = row_of(html, s)
+    assert row["family_column"] == link(s, '&lt;b&gt;Anna&lt;/b&gt; <span class="gl-sub">&lt;b&gt;@example.ch</span>')
+    assert row["session_column"].startswith('&lt;b&gt;Gym&lt;/b&gt; <span class="gl-sub">')
+    assert "<b>" not in table(html)
+
+
+def names(html):
+    return [re.search(r'<a href="[^"]+">([^<]*)', row["family_column"]).group(1).strip() for row in rows(html)]
+
+
+def test_each_signup_column_sorts_and_status_by_what_needs_doing(admin_client):
+    assert SignupAdmin.family_column.admin_order_field == "name"
+    assert SignupAdmin.session_column.admin_order_field == "session__starts_at"
+    assert SignupAdmin.status_column.admin_order_field == "status_rank"
+    assert not hasattr(SignupAdmin.people_column, "admin_order_field")
+    families()
+    links = sort_links(listing(admin_client, SIGNUPS))
+    assert set(links) == {"family_column", "session_column", "status_column"}  # not «People»
+    assert names(listing(admin_client, SIGNUPS + links["family_column"])) == [
+        "Anna Meier", "Ben Roth", "Cleo Graf", "Dora Frei", "Emil Huber",
+    ]
+    by_session = names(listing(admin_client, SIGNUPS + links["session_column"]))
+    assert set(by_session[:2]) == {"Anna Meier", "Ben Roth"}
+    # Pending first: it needs the organiser; then confirmed, waiting, deregistered (Ruling 776).
+    by_status = names(listing(admin_client, SIGNUPS + links["status_column"]))
+    assert by_status[0] == "Ben Roth" and set(by_status[1:3]) == {"Anna Meier", "Emil Huber"}
+    assert by_status[3:] == ["Cleo Graf", "Dora Frei"]
+
+
+def test_the_default_order_of_the_signups_list_is_unchanged(admin_client):
+    made = families()
+    assert Signup._meta.ordering == ["created_at", "pk"]
+    assert names(listing(admin_client, SIGNUPS)) == [
+        made.anna.name, made.ben.name, made.cleo.name, made.dora.name, made.emil.name,
+    ]
+
+
+def test_only_the_signups_list_is_annotated():
+    s = make_signup(make_session())
+    model_admin = SignupAdmin(Signup, admin.site)
+    boss = User.objects.create_superuser("boss", password="unused")
+    for url, annotated in (
+        (SIGNUPS, True),
+        (reverse("admin:signups_signup_change", args=[s.pk]), False),
+        (reverse("admin:signups_signup_delete", args=[s.pk]), False),
+    ):
+        request = RequestFactory().get(url)
+        request.user, request.resolver_match = boss, resolve(url)
+        assert ("status_rank" in model_admin.get_queryset(request).query.annotations) is annotated, url
+
+
+def test_the_signups_list_costs_the_same_queries_for_2_and_8_signups(admin_client, django_assert_num_queries):
+    sessions = [make_session(title="One"), make_session(title="Two")]
+    for s in sessions:
+        make_signup(s)
+    count_queries(admin_client, SIGNUPS)  # warm the caches
+    two = count_queries(admin_client, SIGNUPS)
+    for n in range(6):
+        make_signup(sessions[n % 2], email="", manual=True, no_show=bool(n % 3), arrived_at=ARRIVED)
+    with django_assert_num_queries(two):
+        listing(admin_client, SIGNUPS)
+
+
+def test_the_no_show_actions_still_work_from_the_list(admin_client):
+    made = families()
+    selected = {"_selected_action": [made.anna.pk, made.cleo.pk]}
+    response = admin_client.post(SIGNUPS + "?o=4", {"action": "mark_no_show", **selected}, **EN)
+    assert response.status_code == 302
+    assert set(Signup.objects.filter(no_show=True).values_list("name", flat=True)) == {
+        "Anna Meier", "Cleo Graf", "Emil Huber",
+    }
+    admin_client.post(SIGNUPS, {"action": "clear_no_show", "_selected_action": [made.anna.pk, made.emil.pk]}, **EN)
+    assert list(Signup.objects.filter(no_show=True).values_list("name", flat=True)) == ["Cleo Graf"]
+
+
+def test_the_rest_of_the_signups_list_stays(admin_client):
+    made = families()
+    html = listing(admin_client, SIGNUPS)
+    assert SignupAdmin.list_filter == ["status", "late_cancel", "no_show", "manual", "session"]
+    for query in ("?status__exact=pending", "?late_cancel__exact=1", "?no_show__exact=1", "?manual__exact=1",
+                  f"?session__id__exact={made.basteln.pk}"):
+        assert query in html, query
+    assert 'id="searchbar"' in html and SignupAdmin.search_fields == ["name", "email"]
+    for action in ("mark_no_show", "clear_no_show", "delete_selected"):
+        assert f'<option value="{action}">' in html, action
+    assert f'href="{reverse("admin:signups_signup_add")}' in html  # the object tool
+    assert names(listing(admin_client, SIGNUPS, data={"q": "cleo@"})) == ["Cleo Graf"]
+    pending = listing(admin_client, SIGNUPS, data={"status__exact": "pending"})
+    assert names(pending) == ["Ben Roth"]

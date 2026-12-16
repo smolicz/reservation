@@ -9,7 +9,7 @@ from django.contrib.admin.widgets import AdminRadioSelect, AdminSplitDateTime
 from django.core.exceptions import PermissionDenied
 from django.core.validators import MaxLengthValidator
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Case, Count, IntegerField, Q, Value, When
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
@@ -18,7 +18,7 @@ from django.utils.functional import cached_property
 from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext
+from django.utils.translation import ngettext, pgettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from signups import pictures, services
@@ -1061,10 +1061,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 @admin.register(Signup)
 class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
     form = SignupAdminForm
-    list_display = [
-        "name", "email", "session", "adults", "children", "status",
-        "late_cancel", "no_show", "manual",
-    ]
+    # Four cells; the status is always on screen (Rulings 746, 766). The flags are
+    # badges in the status cell and keep their filters.
+    list_display = ["family_column", "session_column", "people_column", "status_column"]
+    list_display_links = ["family_column"]
+    list_select_related = ["session"]
     list_filter = ["status", "late_cancel", "no_show", "manual", "session"]
     search_fields = ["name", "email"]
     fields = [
@@ -1073,6 +1074,51 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
     ]
     readonly_fields = ["waiting_since", "reminded_at", "arrived_at"]
     actions = ["mark_no_show", "clear_no_show"]
+
+    # Sorted by status, what needs the organiser comes first (Ruling 776).
+    STATUS_RANK = [Signup.Status.PENDING, Signup.Status.CONFIRMED, Signup.Status.WAITING, Signup.Status.CANCELLED]
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        changelist = f"{self.opts.app_label}_{self.opts.model_name}_changelist"
+        if getattr(request.resolver_match, "url_name", None) == changelist:
+            queryset = queryset.annotate(status_rank=Case(
+                *(When(status=status, then=Value(rank)) for rank, status in enumerate(self.STATUS_RANK)),
+                default=Value(len(self.STATUS_RANK)), output_field=IntegerField(),
+            ))
+        return queryset
+
+    @admin.display(description=_("Family"), ordering="name")
+    def family_column(self, obj):
+        """The name and the address under it, all of it the row's one link (Ruling 766)."""
+        if obj.email:
+            return format_html('{} <span class="gl-sub">{}</span>', obj.name, obj.email)
+        return format_html('{} <span class="gl-sub"><i>{}</i></span>', obj.name, _("no email address"))
+
+    @admin.display(description=capfirst(Session._meta.verbose_name), ordering="session__starts_at")
+    def session_column(self, obj):
+        """The session's title, plain text, and its day, date and start (Ruling 772)."""
+        session = obj.session
+        start = timezone.localtime(session.starts_at)
+        return format_html("{}{}", session.title, _sub_lines([f"{_day_and_date(start)}, {start:%H:%M}"]))
+
+    @admin.display(description=_("People"))
+    def people_column(self, obj):
+        return people_words(obj.adults, obj.children)
+
+    @admin.display(description=Signup._meta.get_field("status").verbose_name, ordering="status_rank")
+    def status_column(self, obj):
+        """The status's word with its dot, then a badge for each mark set (Rulings 746, 747, 777)."""
+        flags = [
+            (obj.arrived_at is not None, pgettext_lazy("attendance button", "Here")),
+            (obj.late_cancel, Signup._meta.get_field("late_cancel").verbose_name),
+            (obj.no_show, Signup._meta.get_field("no_show").verbose_name),
+            (obj.manual, _("entered by hand")),  # the field's own name is too long here
+        ]
+        return format_html(
+            '<span class="gl-badge"><span class="gl-dot s-{}" aria-hidden="true"></span>{}</span>{}',
+            obj.status, obj.get_status_display(), _badges(word for is_set, word in flags if is_set),
+        )
 
     def save_model(self, request, obj, form, change):
         old_session_id = (
