@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 06:18+0100\n"
+"POT-Creation-Date: 2026-12-16 06:22+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1143,6 +1143,14 @@ msgstr "Für so viele Personen sind nicht mehr genügend Plätze frei."
 msgid "This session can no longer be changed."
 msgstr "Dieser Anlass kann nicht mehr geändert werden."
 
+msgctxt "date format"
+msgid "j M, H:i"
+msgstr "j. M, H:i"
+
+msgctxt "date format"
+msgid "j M Y, H:i"
+msgstr "j. M Y, H:i"
+
 msgid "Cover picture"
 msgstr "Titelbild"
 
@@ -1307,6 +1315,12 @@ msgstr "Begrüssungstext"
 msgid "appearance"
 msgstr "Erscheinungsbild"
 
+msgid "earlier look"
+msgstr "früheres Erscheinungsbild"
+
+msgid "earlier looks"
+msgstr "frühere Erscheinungsbilder"
+
 msgid "Forest"
 msgstr "Wald"
 
@@ -1340,6 +1354,13 @@ msgstr "Aus Ihrem Titelbild:"
 
 msgid "Ready-made styles"
 msgstr "Vorlagen"
+
+msgid "Recently used"
+msgstr "Zuletzt verwendet"
+
+#, python-format
+msgid "until %(date)s"
+msgstr "bis %(date)s"
 
 msgid "Show"
 msgstr "Anzeigen"
