@@ -265,3 +265,12 @@ def test_privacy_page_says_what_the_google_links_do(client):
         "These pages load nothing from other servers. The links to Google Maps and "
         "Google Calendar lead to Google; Google only learns of your visit when you open one."
     ) in body
+
+
+def test_a_place_never_leaves_one_word_alone_on_its_last_line():
+    """"Kirchgemeindehaus, Saal / 2" in the narrow cards: pretty wrapping takes "Saal" down too."""
+    from pathlib import Path
+
+    from tests.test_design import css_rule
+    css = (Path(__file__).resolve().parent.parent / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    assert "text-wrap: pretty" in css_rule(css, ".facts dd")
