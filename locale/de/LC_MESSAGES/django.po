@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 05:54+0100\n"
+"POT-Creation-Date: 2026-12-16 06:18+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -416,6 +416,12 @@ msgstr "Das Bild ist zu klein. Es muss mindestens 480 × 270 Pixel gross sein."
 msgid "Too many attempts. Please try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
 
+msgid "Sign up now"
+msgstr "Jetzt anmelden"
+
+msgid "Example: this session does not take place."
+msgstr "Beispiel: Dieser Anlass findet nicht statt."
+
 msgid "Sign up:"
 msgstr "Anmelden:"
 
@@ -547,9 +553,6 @@ msgstr "Ohne Bild drucken"
 msgid "Print with picture"
 msgstr "Mit Bild drucken"
 
-msgid "Example: this session does not take place."
-msgstr "Beispiel: Dieser Anlass findet nicht statt."
-
 msgid "When"
 msgstr "Wann"
 
@@ -558,9 +561,6 @@ msgstr "Wo"
 
 msgid "Admission fee"
 msgstr "Eintritt"
-
-msgid "Sign up now"
-msgstr "Jetzt anmelden"
 
 msgid "QR code: link to sign up"
 msgstr "QR-Code: Link zur Anmeldung"
@@ -597,6 +597,15 @@ msgstr "Text kopieren"
 
 msgid "Open in WhatsApp"
 msgstr "In WhatsApp öffnen"
+
+msgid "Preview of the share picture"
+msgstr "Vorschau des Bildes zum Teilen"
+
+msgid "Share picture"
+msgstr "Bild teilen"
+
+msgid "Download picture (PNG)"
+msgstr "Bild herunterladen (PNG)"
 
 msgid "Poster (A4) with QR code"
 msgstr "Plakat (A4) mit QR-Code"
