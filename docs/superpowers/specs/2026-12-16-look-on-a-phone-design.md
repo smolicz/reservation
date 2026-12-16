@@ -398,3 +398,24 @@ Where the build differs from or adds to §2 and §4, these record what was done.
   third, technical cookie: «Nur wenn Sie einen Vorschau-Link des Vereins öffnen, zeigt
   Ihnen ein drittes Cookie ein noch nicht gespeichertes Erscheinungsbild: nur in diesem
   Browser und höchstens zwei Tage lang.» (Ruling 1040i left it to this step.)
+
+## 7. The browser check and the review (Rulings 1044–1049)
+
+- **1044 – The focus on «End preview».** The browser check in German showed the link's
+  focus ring, drawn round its 44 px target, covering part of the band's first line. Focused,
+  the words now turn dark on white inside their own line (`background-clip: content-box`),
+  with a transparent outline that forced-colours mode still draws.
+- **1045 – Secure, like the session's cookie.** The cookie is Secure when the request is
+  or when the site's address is https (`SESSION_COOKIE_SECURE`), so a proxy that does not
+  pass the scheme on still gets a Secure cookie.
+- **1046 – A forwarded link works for whoever opens it.** Accepted by design (Ruling
+  1030): a scan and a tap in a group chat look the same to the server. The README says to
+  send it only to the people meant to see the look. Nothing can be injected: the values
+  are hex colours and the model's choices, and the redirect only ever goes home.
+- **1047 – The slash redirect.** When Django's APPEND_SLASH turns a 404 into a 301, the
+  deletion of a bad cookie is lost for that one response; the next request deletes it, and
+  the 301 has no body. No change.
+- **1048 – An old link ends a running preview.** Kept, as Rulings 1003 and 1040e say: who
+  opens an ended link is told so and sees the saved look.
+- **1049 – A live link with a code this version cannot read** answers the generic 404, as
+  Ruling 1024 asks. No change.

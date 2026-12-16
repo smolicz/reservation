@@ -299,6 +299,10 @@ def test_the_bands_styles_are_in_the_pages_own_style(client):
     assert "min-height:44px" in band_css
     # The link: a 44 px target from its padding, its line as tall as the others (Ruling 1040d).
     assert "padding-block:calc(22px - .75em);margin-block:calc(.75em - 22px)" in band_css
+    # Ruling 1044: the focus shows on the words only, white behind them, so the tall target's
+    # ring never covers the line above.
+    assert (".look-preview-band a:focus-visible{outline:2px solid transparent;background:#fff;"
+            "background-clip:content-box;color:#1b1b1b}") in band_css
     assert "var(--accent" not in band_css and "var(--link" not in band_css  # the same in every look
     assert "sticky" not in band_css and "fixed" not in band_css
     assert "<style" not in html[html.index("<body"):]
@@ -542,6 +546,18 @@ def test_on_a_secure_request_the_cookie_is_secure(client):
     own()
     path, _until = link_path()
     response = client.get(path, secure=True, **EN)
+    assert response.status_code == 303
+    assert response.cookies[COOKIE]["secure"] is True
+
+
+@pytest.mark.django_db
+def test_an_https_site_makes_the_cookie_secure_even_behind_a_plain_proxy(client, settings):
+    """Ruling 1045: like the session and CSRF cookies, Secure when the site's address is
+    https, also when the request reaches Django as plain http (a proxy without TRUST_PROXY)."""
+    own()
+    settings.SESSION_COOKIE_SECURE = True
+    path, _until = link_path()
+    response = client.get(path, **EN)
     assert response.status_code == 303
     assert response.cookies[COOKIE]["secure"] is True
 

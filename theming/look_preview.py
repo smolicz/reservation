@@ -29,6 +29,8 @@ SALT = "theming.look-preview"
 # as tall as the others, and the band's padding is the same, so the target stays inside it
 # (1.5em is the line). It prints, in black on white with its edge: browsers leave backgrounds
 # off paper, and «End preview» means nothing there (Ruling 1040d).
+# Focused, the words turn dark on white, inside their own line: a ring round the 44 px
+# target would cover the line above (Ruling 1044).
 BAND_CSS = SafeString(
     ".look-preview-band{min-height:44px;padding:calc(22px - .75em) max(1rem,(100% - var(--col))/2);"
     "border-block-end:1px solid #5c5c5c;background:#1b1b1b;color:#fff;"
@@ -36,7 +38,8 @@ BAND_CSS = SafeString(
     ".look-preview-band p{margin:0}"
     ".look-preview-band a{display:inline-block;padding-block:calc(22px - .75em);"
     "margin-block:calc(.75em - 22px);color:#fff;font-weight:700}"
-    ".look-preview-band a:focus-visible{outline-color:#fff}"
+    ".look-preview-band a:focus-visible{outline:2px solid transparent;background:#fff;"
+    "background-clip:content-box;color:#1b1b1b}"
     "@media print{.look-preview-band{border:1px solid #000;background:#fff;color:#000}"
     ".look-preview-band a{display:none}}"
 )
@@ -121,9 +124,11 @@ def keep_from_caches(response) -> None:
 
 
 def wear(response, request, token: str, until: int) -> None:
-    """Sets the cookie: HttpOnly, SameSite=Lax, Secure when the request is (Ruling 1003)."""
+    """Sets the cookie: HttpOnly, SameSite=Lax, Secure when the request is or the site's
+    address is https, as for the session's cookie (Rulings 1003, 1045)."""
+    secure = request.is_secure() or settings.SESSION_COOKIE_SECURE
     response.set_cookie(COOKIE, token, max_age=cookie_seconds(until), path="/",
-                        secure=request.is_secure(), httponly=True, samesite="Lax")
+                        secure=secure, httponly=True, samesite="Lax")
     keep_from_caches(response)
 
 

@@ -431,8 +431,10 @@ previews** at the top.
   preview**. Only that phone's browser sees it, for two days at most; everyone
   else keeps the saved look, and so do the organiser area, the emails and the
   pictures. The club's name, texts, logo and cover stay the saved ones. The
-  page's link can be sent to the board as it is. Nothing is stored: the link
-  carries the look, signed by the site so it can't be changed, and can't be
+  page's link can be sent to the board as it is; it works for whoever opens
+  it, so send it only to the people meant to see the look. Nothing is
+  stored: the link carries the look, signed by the site so it can't be
+  changed, and can't be
   taken back before its two days are over; after that it says the preview has
   ended. The link is built from `SITE_URL`, so the phone must reach that
   address.
