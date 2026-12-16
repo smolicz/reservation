@@ -123,3 +123,60 @@ in the presets; the other five styles keep their fonts.
 - The Lake preset is modern; the form offers five choices; a bogus stored
   value falls back to standard.
 - German labels and help text (controller).
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+1. **Help text in the form, not the model.** `AppearanceForm.Meta.help_texts`
+   gets `"font": _("Standard uses each device's own letters. The others come
+   with the site, so every family sees the same letters.")`; no model
+   help_text.
+2. **Model and migration.** `Appearance.Font` gains `MODERN = "modern",
+   _("Modern")` and `LEGIBLE = "legible", _("Easy to read")`;
+   `theming/migrations/0005_font_choices.py` alters `font` with all five
+   choices (same verbose name, default and `max_length=10`), depending on
+   `0004_dark_mode`. Run `makemigrations --check` (no test does).
+3. **`FONT_STACKS`** gains `modern` and `legible`; the `rounded` and
+   `classic` strings change as in Ruling 99 (so `EMAIL_FONTS`' keys follow).
+   `FONT_FACES = {"rounded": ("Nunito", "nunito", "200 1000"), "classic":
+   ("Literata", "literata", "200 900"), "modern": ("Figtree", "figtree",
+   "300 900"), "legible": ("Atkinson Hyperlegible Next",
+   "atkinson-hyperlegible-next", "200 800")}` (family, file stem, weights
+   from each package's `wght.css`; Literata's `wght` files, not `opsz`).
+   `theme_from` uses `FONT_FACES.get(appearance.font)`, so a bogus value
+   gives no faces and no preload.
+4. **`Theme`** is a frozen dataclass: append `font_faces: str = ""` and
+   `font_preload: str | None = None` after `dark_mode`.
+5. **`EMAIL_FONTS`** gets the two new entries —
+   modern `'"Segoe UI", system-ui, -apple-system, Roboto, sans-serif'`,
+   legible `'Verdana, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif'` —
+   and the lookup becomes strict, `EMAIL_FONTS[theme.font_stack]`, so a
+   forgotten key fails loudly. tests/test_email_html.py's parametrised font
+   test gains `("modern", '"Segoe UI"')` and `("legible", "Verdana")`, plus
+   a test that no email part names Nunito, Literata, Figtree or Atkinson.
+6. **A consistency test:** `Appearance.Font.values == list(FONT_STACKS)`,
+   `set(FONT_FACES) | {"standard"} == set(FONT_STACKS)`, and `EMAIL_FONTS`
+   has one entry per stack.
+7. **Presets test.** tests/test_appearance_admin.py's preset tuple for Lake
+   changes from "standard" to "modern" (spec-mandated).
+8. **Poster preload.** poster.html (standalone) also gets
+   `{% if theme.font_preload %}<link rel="preload" href="{{ theme.font_preload }}" as="font" type="font/woff2" crossorigin>{% endif %}`
+   before its `<style>`, so a printout right away has the font. The
+   preload `href` and the `@font-face` URL come from the same `static()`
+   call, so they match byte for byte (a mismatch downloads twice).
+9. **Caching.** whitenoise revalidates static files every 60 s by default.
+   settings.py gets `WHITENOISE_IMMUTABLE_FILE_TEST` that marks files under
+   `/theming/fonts/` immutable (a one-year cache), with the comment "Font
+   files never change; a new version gets a new file name." A test checks
+   the function's answer for a font URL and for site.css.
+10. **Format.** `format("woff2")` on purpose (the package CSS says
+    `woff2-variations`; every browser with variable fonts accepts `woff2`).
+11. **Numbers.** The eight files total about 253 KB (latin: Nunito 39 KB,
+    Literata 52 KB, Figtree 20 KB, Atkinson 34 KB). Package version 5.3.1.
+    Do not copy italic files. The poster's 900 weight clamps to 800 for
+    Atkinson — no change.
+12. **No script change**: `_CHOICES["font"]` uses `Appearance.Font.values`,
+    the preset buttons pass `data-font` generically, and the JS `names` line
+    (pinned by tests) stays.
+13. README "Your club's look" line about letters names the five fonts and
+    credits the faces under the SIL Open Font Licence 1.1; the privacy text
+    stays true.
