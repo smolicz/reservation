@@ -9,13 +9,15 @@
   <div class="status">
     {% if signup.status == "confirmed" %}
     <span class="chip status-confirmed">{% include "signups/icons/check.svg" %}{% translate "Signed up" %}</span>
-    <p>{% blocktranslate with name=signup.name adults=signup.adults children=signup.children %}{{ name }} — Adults: {{ adults }} · Children: {{ children }}{% endblocktranslate %}</p>
+    <p>{{ signup.name }}</p>
+    <p>{% include "signups/_people.html" %}</p>
     {% elif signup.status == "pending" %}
     <span class="chip status-pending">{% include "signups/icons/clock.svg" %}{% translate "Waiting for confirmation" %}</span>
     <p>{% translate "Not confirmed yet. Please open the confirmation link in the email we sent you." %}</p>
     {% elif signup.status == "waiting" %}
     <span class="chip status-waiting">{% include "signups/icons/clock.svg" %}{% translate "On the waiting list" %}</span>
-    <p>{% blocktranslate with name=signup.name adults=signup.adults children=signup.children %}{{ name }} — Adults: {{ adults }} · Children: {{ children }}{% endblocktranslate %}</p>
+    <p>{{ signup.name }}</p>
+    <p>{% include "signups/_people.html" %}</p>
     <p>{% include "signups/_waiting_number.html" %}</p>
     {% else %}
     <span class="chip status-cancelled">{% include "signups/icons/circle-x.svg" %}{% translate "Deregistered" %}</span>
