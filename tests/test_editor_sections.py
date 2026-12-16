@@ -21,7 +21,7 @@ FORM_ONLY = set(AppearanceForm.declared_fields)  # the uploads, the ticks, the f
 COLOURS = ("Colours", ["accent", "second_colour", "background", "dark_mode"])
 LETTERS = ("Letters", ["font", "heading_font", "text_size"])
 SHAPES = ("Shapes and header", ["corners", "card_style", "motion", "header", "pattern"])
-HOME = ("Home page", ["layout"])
+HOME = ("Home page", ["layout", "month_overview"])  # Ruling 915
 CONTACT = ("Contact", ["contact_email", "links"])
 NOTICE = ("Notice", ["notice_text", "notice_until"])  # round 38, after "Your club" (Ruling 490)
 
@@ -155,7 +155,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
         "accent", "second_colour", "background", "dark_mode",
         "font", "heading_font", "text_size",
         "corners", "card_style", "motion", "header", "pattern",
-        "layout",
+        "layout", "month_overview",
         "cover_upload", "cover_focus",
         "contact_email", "links",
         "apply_code", "save_style_as",
@@ -206,7 +206,7 @@ TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
 # appearance-admin.js as round 34 left it: this round does not change it (Rulings 427, 452).
 # Round 38 sends the notice's text to the previews (Ruling 507), so the pin is that file now.
-SCRIPT_SHA256 = "72a3b2b54492be8f36eb2f61764dd68e249d54d22871c23706f4862a4e726f13"
+SCRIPT_SHA256 = "3a4b1c497a4d5718db4bd4341b19c69d23789180359f4044cdba5af914872590"  # re-pinned by Ruling 915
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 

@@ -457,7 +457,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
 # appearance-admin.js as it was before this round (commit e381daf): Ruling 400 leaves it alone.
 # Round 38 sends the notice's text to the previews (Ruling 507), so the pin is that file now.
-SCRIPT_SHA256 = "72a3b2b54492be8f36eb2f61764dd68e249d54d22871c23706f4862a4e726f13"
+SCRIPT_SHA256 = "3a4b1c497a4d5718db4bd4341b19c69d23789180359f4044cdba5af914872590"  # re-pinned by Ruling 915
 
 
 def presets_section(html):
@@ -549,7 +549,7 @@ def test_a_value_this_version_does_not_offer_keeps_its_button(admin_client):
 
 def test_the_script_is_byte_for_byte_as_before_this_round():
     script = (ROOT / "theming/static/theming/appearance-admin.js").read_bytes()
-    assert len(script) == 15376 and hashlib.sha256(script).hexdigest() == SCRIPT_SHA256
+    assert len(script) == 15564 and hashlib.sha256(script).hexdigest() == SCRIPT_SHA256
     # One handler serves every button in the section, the new row's too.
     assert b'presets.querySelectorAll("button[data-accent]")' in script
 

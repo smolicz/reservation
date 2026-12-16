@@ -224,6 +224,14 @@ class Appearance(models.Model):
             "on a dark band and must read on dark)."
         ),
     )
+    # A page setting, like the notice (Ruling 900): not in LOOK, so no stored look keeps it.
+    month_overview = models.BooleanField(
+        _("Show a month overview"), default=False,
+        help_text=_(
+            "Above the list, a small calendar for each month with sessions. A day with a session "
+            "leads to it."
+        ),
+    )
     club_name = models.CharField(_("Club name"), max_length=100, blank=True)
     # Part of the club's identity, not its look (Ruling 352): not in LOOK.
     logo_alone = models.BooleanField(

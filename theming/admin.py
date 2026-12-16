@@ -320,6 +320,7 @@ def preview_appearance(params) -> Appearance:
         club_name=saved.club_name,
         welcome_text=saved.welcome_text,
         logo_alone=saved.logo_alone,
+        month_overview=saved.month_overview,
         # The saved contact: the script does not send the fields (Ruling 375).
         contact_email=saved.contact_email,
         links=saved.links,
@@ -361,6 +362,8 @@ def preview_appearance(params) -> Appearance:
     # Ruling 357: the script sends 1 or 0; without it (the email preview, a direct link) the saved tick.
     if params.get("logo_alone") in ("0", "1"):
         preview.logo_alone = params["logo_alone"] == "1"
+    if params.get("month_overview") in ("0", "1"):  # the same for the overview (Ruling 915)
+        preview.month_overview = params["month_overview"] == "1"
     return preview
 
 
@@ -505,7 +508,7 @@ class AppearanceAdmin(admin.ModelAdmin):
             (_("Colours"), {"fields": ["accent", "second_colour", "background", "dark_mode"]}),
             (_("Letters"), {"fields": ["font", "heading_font", "text_size"]}),
             (_("Shapes and header"), {"fields": ["corners", "card_style", "motion", "header", "pattern"]}),
-            (_("Home page"), {"fields": ["layout"]}),  # Ruling 423
+            (_("Home page"), {"fields": ["layout", "month_overview"]}),  # Rulings 423, 900
         ]
         if cover:
             fieldsets.append((_("Cover picture"), {"fields": cover}))
@@ -676,7 +679,8 @@ class AppearanceAdmin(admin.ModelAdmin):
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,
-                "cover_focus": obj.cover_focus, "logo_alone": "1" if obj.logo_alone else "0"}
+                "cover_focus": obj.cover_focus, "logo_alone": "1" if obj.logo_alone else "0",
+                "month_overview": "1" if obj.month_overview else "0"}
         # Each preview shows what a device in its mode gets; the one that shows the other mode's
         # page says so (Rulings 542, 656). From the form's value, like the note: it changes on
         # the next save.

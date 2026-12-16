@@ -133,8 +133,8 @@ def test_the_form_has_it_after_the_look_and_before_the_club_name():
     fields = AppearanceForm.Meta.fields
     assert tuple(fields[:len(LOOK)]) == LOOK
     # Round 32 appends the contact fields (Ruling 360), round 38 the notice's before them (Ruling 481).
-    assert fields[len(LOOK):] == ["logo_alone", "club_name", "welcome_text", "notice_text", "notice_until",
-                                  "contact_email", "links"]
+    assert fields[len(LOOK):] == ["month_overview", "logo_alone", "club_name", "welcome_text", "notice_text",
+                                  "notice_until", "contact_email", "links"]  # round 53 (Ruling 915)
 
 
 def test_without_a_logo_it_follows_the_logo_upload(admin_client):
@@ -451,4 +451,4 @@ def test_the_script_sends_the_tick_and_follows_it_at_once():
             '    field?.addEventListener("change", reloadPreviews);') in SCRIPT
     # Not a look: the styles and earlier looks leave it (Ruling 352).
     assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", "text_size", "dark_mode"];' in SCRIPT
-    assert len(SCRIPT.encode()) < 15400
+    assert len(SCRIPT.encode()) <= 15600  # Ruling 915

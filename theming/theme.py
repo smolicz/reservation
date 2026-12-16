@@ -185,6 +185,7 @@ class Theme:
     notice: str = ""  # the club's notice as shown today (Ruling 506); "" for none or after its last day
     card_style: str = "soft"  # "soft", "outline" or "bold": how the cards stand out (Ruling 552)
     motion: str = "none"  # "none", "fade" or "rise": how the sessions appear when scrolling (Ruling 641)
+    month_overview: bool = False  # a small calendar above the home page's list (Ruling 900)
 
     @property
     def icon_url(self) -> str:
@@ -389,6 +390,7 @@ def theme_from(appearance: Appearance) -> Theme:
         card_style=appearance.card_style if appearance.card_style in Appearance.CardStyle.values else "soft",
         # Only a known value: it becomes an attribute on every page (Ruling 641).
         motion=appearance.motion if appearance.motion in Appearance.Motion.values else "none",
+        month_overview=bool(appearance.month_overview),
     )
 
 
