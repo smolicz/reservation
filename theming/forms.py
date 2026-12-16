@@ -52,7 +52,8 @@ class AppearanceForm(forms.ModelForm):
         self._cover_focus_before = self.instance.cover_focus
         self.fields["cover_focus"].initial = self._cover_focus_before
         # The name in use while the field is blank.
-        self.fields["club_name"].widget.attrs["placeholder"] = settings.CLUB_NAME
+        if "club_name" in self.fields:  # a view-only user's form has no editable fields
+            self.fields["club_name"].widget.attrs["placeholder"] = settings.CLUB_NAME
 
     def clean_logo_upload(self) -> tuple[bytes, str] | None:
         """Return the new logo as (bytes, MIME type), checked by its first bytes."""
