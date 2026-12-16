@@ -524,7 +524,7 @@ def test_the_add_form_previews_the_source_picture_and_offers_remove(admin):
     assert f"/s/{source.public_id}/picture/small.jpg?v=" in body
     assert "object-position: center bottom" in body
     assert "admin-picture.js" in body
-    _name, picture = r.context["adminform"].fieldsets[1]
+    _name, picture = r.context["adminform"].fieldsets[3]
     assert picture["fields"] == [
         "picture_previews", "picture_upload", "picture_description", "picture_focus", "remove_picture",
     ]

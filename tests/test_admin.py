@@ -38,7 +38,8 @@ def test_change_page_shows_public_link_and_headcount(admin_client, settings):
     make_signup(s, adults=2, children=3)
     body = admin_client.get(change_url(s), **EN).content.decode()
     assert f"https://club.example/s/{s.public_id}/" in body
-    assert "2 adults + 3 children = 5" in body
+    # The headcount row has left the form (Ruling 934); the card brings the numbers (task 2).
+    assert "2 adults + 3 children = 5" not in body
 
 
 def test_session_can_be_created(admin_client):

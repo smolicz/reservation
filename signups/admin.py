@@ -613,11 +613,13 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     search_fields = ["title", "place"]
     date_hierarchy = "starts_at"
     form = SessionAdminForm
-    # The spotlight tick after the categories, and after New category when that box shows
-    # (Ruling 467).
-    session_fields = [
-        "title", "description", "place", "map_link", "categories", "spotlight", "starts_at", "ends_at",
-        "fee_text", "max_people", "cutoff_hours", "headcount_display", "cancelled_at",
+    # The form under three headings, then the picture (Ruling 934). The spotlight tick after
+    # the categories, and after New category when that box shows (Ruling 467). The headcount
+    # and the calling off are in the card above the form, not here (Rulings 931, 932).
+    session_fieldsets = [
+        (_("What and where"), ["title", "description", "place", "map_link", "categories", "spotlight"]),
+        (_("When"), ["starts_at", "ends_at", "cutoff_hours"]),
+        (_("Places and fee"), ["max_people", "fee_text"]),
     ]
     list_filter = ["categories", ("spotlight", SpotlightFilter)]
     readonly_fields = ["headcount_display", "cancelled_at", "cancel_reason", "picture_previews"]
@@ -761,13 +763,10 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             picture = ["picture_upload", "picture_description", "picture_focus"]
             if has_picture:
                 picture = ["picture_previews", *picture, "remove_picture"]
-        fields = list(self.session_fields)
-        if obj is not None and obj.is_cancelled:
-            # What the families read, next to when; never editable (Rulings 661, 705).
-            fields.insert(fields.index("cancelled_at") + 1, "cancel_reason")
+        fieldsets = [(name, {"fields": list(fields)}) for name, fields in self.session_fieldsets]
         if editing and request.user.has_perm("signups.add_category"):
-            fields.insert(fields.index("categories") + 1, "new_category")  # under the boxes
-        fieldsets = [(None, {"fields": fields})]
+            what = fieldsets[0][1]["fields"]
+            what.insert(what.index("categories") + 1, "new_category")  # under the boxes
         if picture:
             fieldsets.append((_("Picture"), {"fields": picture}))
         return fieldsets

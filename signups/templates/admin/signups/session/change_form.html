@@ -14,6 +14,8 @@
 .picture-frame-square { width: 7rem; aspect-ratio: 1; }
 </style>{% endif %}
 <style>
+/* A title is never cut off (Ruling 937). */
+#id_title{box-sizing:border-box;width:100%;max-width:40rem}
 .share-panel .form-row > * { vertical-align: middle; }
 .share-panel .form-row .button { display: inline-block; margin: 4px 8px 4px 0; padding: 8px 14px; font-size: .8125rem; line-height: 1.2; }
 .share-panel .share-label { display: block; padding: 4px 10px 0 0; color: var(--body-quiet-color); font-size: .8125rem; }
