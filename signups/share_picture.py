@@ -537,31 +537,36 @@ def _radius(theme: Theme) -> int:
     return int(theme.radius[:-2]) * 2
 
 
-def _top_picture(session, theme: Theme) -> tuple[bytes, str] | None:
-    """(JPEG bytes, focus) of the session's picture, else of the club cover, else None (§8.3)."""
+def _top_picture(session, theme: Theme, height: int) -> Image.Image | None:
+    """The session's picture cut to fill the top, else the club cover, else None for the
+    club colour (§8.3). A picture that cannot be drawn counts as no picture."""
     facts = picture_facts(session)
     if facts is not None:
         data = large_picture_bytes(session)
-        if data:
-            return data, facts.focus
+        picture = _cropped(data, height, facts.focus) if data else None
+        if picture is not None:
+            return picture
     if theme.cover is not None:
         # The cached appearance has no picture bytes: read only the large cover.
         data = Appearance.objects.filter(pk=1).values_list("cover_large", flat=True).first()
         if data:
-            return bytes(data), Appearance.load().cover_focus
+            return _cropped(bytes(data), height, Appearance.load().cover_focus)
     return None
 
 
 def _cropped(data: bytes, height: int, focus: str) -> Image.Image | None:
-    """The picture scaled and cut to fill the top, keeping the part the focus names."""
+    """The picture scaled and cut to fill the top, keeping the part the focus names;
+    None if the stored bytes cannot be drawn."""
     try:
         with Image.open(io.BytesIO(data), formats=["JPEG"]) as source:
             return ImageOps.fit(
                 source.convert("RGB"), (WIDTH, height), Image.Resampling.LANCZOS,
                 centering=(0.5, FOCUS_ANCHORS.get(focus, 0.5)),
             )
-    except (OSError, SyntaxError, ValueError):
-        return None  # a damaged file: the club colour instead
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        # Damaged, not a JPEG, or too many pixels (the warning arrives as an exception
+        # only where warnings are made errors).
+        return None
 
 
 def _plate(image: Image.Image, draw, name: str, stem: str, palette: Palette, radius: int) -> None:
@@ -631,13 +636,10 @@ def _tile(image: Image.Image, draw, texts: Texts, lay: Layout, stem: str, palett
 
 
 def draw_picture(texts: Texts, lay: Layout, stem: str, palette: Palette, radius: int,
-                 top_picture: tuple[bytes, str] | None, link: str) -> Image.Image:
+                 picture: Image.Image | None, link: str) -> Image.Image:
+    """``picture`` is the top picture already cut to ``lay.picture_height``, or None."""
     image = Image.new("RGB", (WIDTH, HEIGHT), _rgb(palette.bg))
     draw = ImageDraw.Draw(image)
-    picture = None
-    if top_picture is not None:
-        data, focus = top_picture
-        picture = _cropped(data, lay.picture_height, focus)
     if picture is not None:
         image.paste(picture, (0, 0))
         _plate(image, draw, texts.club, stem, palette, radius)
@@ -674,10 +676,9 @@ def share_picture_png(session) -> bytes:
     # "Standard" is each device's own letters, which the server does not have (Ruling 117).
     stem = FONT_FACES.get(Appearance.load().font, FONT_FACES["modern"])[1]
     texts = texts_for(session)
-    image = draw_picture(
-        texts, layout(texts, stem), stem, theme.light, _radius(theme), _top_picture(session, theme),
-        session_url(session),
-    )
+    lay = layout(texts, stem)
+    picture = _top_picture(session, theme, lay.picture_height)
+    image = draw_picture(texts, lay, stem, theme.light, _radius(theme), picture, session_url(session))
     out = io.BytesIO()
     image.save(out, format="PNG", compress_level=6)
     return out.getvalue()

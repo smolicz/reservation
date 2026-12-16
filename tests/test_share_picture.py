@@ -15,14 +15,16 @@ from PIL import Image, ImageChops, ImageColor, ImageFont
 
 from signups import share_picture
 from signups.links import session_url
+from signups.models import SessionPicture
 from signups.pictures import process, save_picture
 from signups.qr import QUIET_ZONE, qr_image, qr_modules
 from signups.share_picture import (
-    BOTTOM_LIMIT, CONTENT_WIDTH, QR_SIZE, QR_X, QR_Y, SIGN_UP_WIDTH, TITLE_WIDTH, clean_text,
+    BOTTOM_LIMIT, CONTENT_WIDTH, PAD, QR_SIZE, QR_X, QR_Y, SIGN_UP_WIDTH, TITLE_WIDTH, WIDTH, clean_text,
     font_runs, layout, share_picture_name, share_picture_png, text_width, texts_for,
 )
 from tests.factories import jpeg_bytes, make_picture, make_session
 from tests.test_cover import with_cover
+from tests.test_pictures import jpeg_claiming
 from theming.models import Appearance
 from theming.theme import current_theme
 
@@ -144,15 +146,19 @@ def session_texts(**overrides):
     return texts_for(make_session(**values))
 
 
-def worst_case_texts(settings):
+def worst_case_session(settings):
     settings.LANGUAGE_CODE = "de"
     settings.SITE_URL = "https://anmeldung.elternverein-sonnenberg.example"
     assert len(TITLE_200) == 200 and len(PLACE_100) == 100
     # The longest German weekday and month.
-    return session_texts(
+    return make_session(
         title=TITLE_200, place=PLACE_100, is_example=True,
         starts_at=at(2027, 9, 30, 10), ends_at=at(2027, 9, 30, 11, 30),
     )
+
+
+def worst_case_texts(settings):
+    return texts_for(worst_case_session(settings))
 
 
 @pytest.mark.django_db
@@ -268,6 +274,30 @@ def test_when_nothing_fits_the_smallest_picture_takes_a_two_line_title(settings,
     assert len(lay.title_lines) == 2 and lay.title_lines[-1].endswith("…")
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("stem", STEMS)
+def test_an_example_session_takes_the_middle_picture_height(settings, stem):
+    # Under 600 px the example notice ends below the limit even after a one-line title;
+    # under 520 px it fits, the 200-character worst case included.
+    settings.LANGUAGE_CODE = "en"
+    short = layout(session_texts(title="Play afternoon", is_example=True), stem)
+    assert (short.picture_height, short.title_size) == (520, 76)
+    assert short.tile[1] == 520 + 64
+    worst = layout(worst_case_texts(settings), stem)
+    assert (worst.picture_height, worst.title_size) == (520, 56)
+
+
+@pytest.mark.django_db
+def test_the_smallest_picture_height_is_the_next_step(settings, monkeypatch):
+    # At the real limit every session fits under 520 px (an example under three lines
+    # of 56 px ends near y 1006): the last step is for a tighter limit.
+    settings.LANGUAGE_CODE = "en"
+    monkeypatch.setattr(share_picture, "BOTTOM_LIMIT", 960)
+    lay = layout(session_texts(title="Play afternoon", is_example=True), "figtree")
+    assert (lay.picture_height, lay.title_size) == (440, 76)
+    assert lay.tile[1] == 440 + 64
+
+
 # ---- Drawing (§8.1–8.4, §8.8) ----
 
 def set_look(**fields):
@@ -337,6 +367,90 @@ def test_without_any_picture_the_top_is_a_block_in_the_club_colour():
     assert image.getpixel((300, 30)) == accent
     assert image.getpixel((540, 560)) == accent
     assert image.getpixel(PLATE_SPOT) == accent  # no plate: the name is in the block
+
+
+DAMAGE = ["text", "truncated", "png", "bomb"]
+
+
+def damaged(kind):
+    """Stored picture bytes that cannot be drawn."""
+    if kind == "bomb":
+        # Its header claims 225 megapixels, over twice Pillow's limit: opening it raises
+        # DecompressionBombError, which is not an OSError.
+        return jpeg_claiming(15000, 15000)
+    if kind == "png":  # the stored renditions are JPEGs: nothing else is read
+        out = io.BytesIO()
+        Image.new("RGB", (1600, 900), "#2a9d8f").save(out, format="PNG")
+        return out.getvalue()
+    if kind == "truncated":
+        large = process(jpeg_bytes((1600, 900))).large
+        return large[: len(large) // 2]
+    return b"not a picture at all"
+
+
+def damage_session_picture(session, data):
+    make_picture(session)
+    SessionPicture.objects.filter(session=session).update(large=data)
+
+
+def damage_cover(data):
+    Appearance.objects.filter(pk=1).update(cover_large=data)
+    cache.clear()
+
+
+def assert_cover_with_plate(image):
+    assert close(image.getpixel(PICTURE_SPOT), "#e76f51")
+    assert image.getpixel(PLATE_SPOT) == ImageColor.getrgb(current_theme().light.card)
+
+
+def assert_club_colour_block(image):
+    accent = ImageColor.getrgb(current_theme().light.accent)
+    assert image.getpixel((300, 30)) == accent
+    assert image.getpixel(PLATE_SPOT) == accent
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", DAMAGE)
+def test_a_damaged_session_picture_gives_way_to_the_cover(kind):
+    set_look(club_name="Elternverein Sonnenberg")
+    session = make_session()
+    damage_session_picture(session, damaged(kind))
+    with_cover(process(jpeg_bytes((1600, 600), colour="#e76f51")))
+    assert_cover_with_plate(opened(share_picture_png(session)))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", DAMAGE)
+@pytest.mark.parametrize("cover", ["no cover", "damaged cover"])
+def test_a_damaged_session_picture_with_nothing_after_it_gives_the_club_colour(kind, cover):
+    set_look(accent="#7b2cbf", club_name="Elternverein Sonnenberg")
+    session = make_session()
+    damage_session_picture(session, damaged(kind))
+    if cover == "damaged cover":
+        with_cover(process(jpeg_bytes((1600, 600), colour="#e76f51")))
+        damage_cover(damaged(kind))
+    assert_club_colour_block(opened(share_picture_png(session)))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", DAMAGE)
+def test_a_damaged_cover_gives_the_club_colour(kind):
+    set_look(accent="#7b2cbf", club_name="Elternverein Sonnenberg")
+    with_cover(process(jpeg_bytes((1600, 600), colour="#e76f51")))
+    damage_cover(damaged(kind))
+    assert_club_colour_block(opened(share_picture_png(make_session())))
+
+
+@pytest.mark.django_db
+@pytest.mark.filterwarnings("error::PIL.Image.DecompressionBombWarning")
+def test_a_bomb_warning_raised_as_an_error_gives_way_too():
+    # Between Pillow's limit and twice it, Pillow only warns. Where warnings are errors,
+    # as here, the warning arrives as an exception.
+    set_look(club_name="Elternverein Sonnenberg")
+    session = make_session()
+    damage_session_picture(session, jpeg_claiming(12000, 11000))
+    with_cover(process(jpeg_bytes((1600, 600), colour="#e76f51")))
+    assert_cover_with_plate(opened(share_picture_png(session)))
 
 
 @pytest.mark.django_db
@@ -473,6 +587,54 @@ def test_example_and_long_sessions_draw(settings):
         starts_at=at(2027, 9, 30, 10), ends_at=at(2027, 9, 30, 11, 30),
     ))
     assert opened(png).size == (1080, 1350)
+
+
+def lowest_ink(image, background, top, bottom):
+    """The lowest row in [top, bottom) with a pixel between the side margins that is
+    not the background; None if there is none."""
+    band = image.crop((PAD, top, WIDTH - PAD, bottom))
+    box = ImageChops.difference(band, Image.new("RGB", band.size, background)).getbbox()
+    return None if box is None else top + box[3] - 1
+
+
+FONT_STEMS = [
+    ("modern", "figtree"), ("rounded", "nunito"), ("classic", "literata"),
+    ("legible", "atkinson-hyperlegible-next"),
+]
+# Three lines at 76 px in every font. Under the 600 px picture they end too low in Nunito
+# and Atkinson (and three at 68 px in Literata) only by the place line's descenders.
+THREE_LINES = "Forest afternoon with a campfire, stories and songs"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("font,stem", FONT_STEMS)
+@pytest.mark.parametrize("case", ["worst case", "three-line title"])
+def test_nothing_above_the_sign_up_block_is_drawn_below_the_limit(settings, font, stem, case):
+    """The drawn pixels, not the layout's own sums: between the margins, nothing above
+    the QR code (the top of the sign-up block) is lower than y 1030."""
+    set_look(font=font)
+    if case == "worst case":
+        session = worst_case_session(settings)
+    else:
+        settings.LANGUAGE_CODE = "en"
+        session = make_session(title=THREE_LINES, place="Playground by the big gate, Greystone Park")
+    lay = layout(texts_for(session), stem)
+    if case == "three-line title":
+        assert len(lay.title_lines) == 3
+    image = opened(share_picture_png(session))
+    lowest = lowest_ink(image, ImageColor.getrgb(current_theme().light.bg), lay.picture_height, QR_Y)
+    assert lowest is not None and lowest <= BOTTOM_LIMIT
+    assert lowest < lay.bottom  # the layout's bottom holds everything drawn
+
+
+@pytest.mark.django_db
+def test_the_picture_ends_where_the_layout_says(settings):
+    settings.LANGUAGE_CODE = "en"
+    session = make_session(title="Play afternoon", is_example=True)
+    make_picture(session)  # #2a9d8f
+    image = opened(share_picture_png(session))
+    assert close(image.getpixel((900, 519)), "#2a9d8f")
+    assert image.getpixel((900, 520)) == ImageColor.getrgb(current_theme().light.bg)
 
 
 @pytest.mark.django_db
