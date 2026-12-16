@@ -1,0 +1,109 @@
+# Round 24: topics — design
+
+Date: 2026-12-16. Status: approved by the controller (the user asked for no
+questions; rulings are recorded here).
+
+## 1. Problem
+
+A family centre runs very different sessions side by side: a baby massage
+course, a toddler gym, a lantern workshop for school children, a parents'
+evening. On the home page they appear in one list by date. A parent of a
+one-year-old scrolls past everything for older children to find the two
+sessions that fit. Organisers ask "can families see only what is for them?"
+
+Research:
+- Filter chips that are links cannot use `aria-pressed`; their applied state
+  should be conveyed in text as well
+  ([eBay Evo: filter chip accessibility](https://opensource.ebay.com/evo-web/components/filter-chip/accessibility)).
+- The selected state must never rest on colour alone; a check mark or
+  similar cue goes with the filled style
+  ([Toyota design system: chip accessibility](https://dx-playbook-prev.toyota-europe.com/cds/components/chip-pages/accessibility/)).
+- Related chips belong in a labelled group
+  ([same source](https://dx-playbook-prev.toyota-europe.com/cds/components/chip-pages/accessibility/)).
+
+Our chips are links to a filtered page (shareable, the back button works,
+no JavaScript), so the chosen one carries `aria-current="page"` (it is the
+page being shown) plus a check mark.
+
+## 2. What families see
+
+When the coming sessions carry at least two different topics, the home page
+shows a row **Topics: All · Babies · Toddlers · School children ·
+Parents** above the list. Choosing one shows only its sessions, under the
+same month headings; **All** shows everything again. Each session card and
+session page names its topics in small quiet labels. Clubs that do not use
+topics see no change.
+
+## 3. Rulings
+
+- **Ruling 221 — the model.** `Topic`: `name` (max 40, unique), `slug`
+  (unique, made from the name, never edited by hand; a clash gets `-2`,
+  `-3`), `order` (small integer, default 0). Ordered by `order`, then name.
+  `Session.topics`: many-to-many, optional. Topics are the club's own words;
+  none exist after install.
+- **Ruling 222 — the organiser.** **Sessions → Topics** in the admin: a list
+  with the name and order editable in the list, and how many coming sessions
+  use each. On the session form, **Topics** is a set of checkboxes below the
+  place, with a link "Edit topics" (shown with add permission for topics).
+  Deleting a topic removes it from its sessions, nothing else.
+- **Ruling 223 — the filter row.** On the home page only, when the coming
+  sessions (the ones the home page lists) use at least two different topics.
+  A `<nav aria-label="Topics">` with links: **All**, then each topic in use,
+  in topic order. The chosen one has `aria-current="page"`, a filled style
+  and a check mark (not colour alone). The row wraps on narrow screens
+  (no sideways scrolling). Links are `?topic=<slug>`; no JavaScript.
+- **Ruling 224 — the filtered list.** `?topic=<slug>` lists only sessions
+  with that topic; month headings and everything else as before. A topic no
+  coming session uses gives the empty state "No sessions on this topic right
+  now." with a link **Show all sessions**. An unknown slug shows all sessions
+  with no chip chosen (an old link never ends in an error). The page title
+  gains the topic ("Toddlers – Club"), and the filtered page carries
+  `<link rel="canonical">` to the home page and `noindex`.
+- **Ruling 225 — labels on sessions.** Cards on the home page and the session
+  page show the session's topics as small neutral labels (text in the muted
+  colour on a quiet outline, the club's corners), after the date and time
+  lines; at most three on a card, then "+N". Not links (the filter row is the
+  one way to filter; it avoids many small tap targets).
+- **Ruling 226 — elsewhere.** Copying a session (round 19) copies its topics.
+  The demo gives its examples topics ("Kleinkinder", "Schulkinder", "Ganze
+  Familie") and **Remove examples** leaves topics in place only if a real
+  session uses them, else removes those it created. The programme, emails,
+  posters, share pictures, link cards and calendar feeds are unchanged.
+- **Ruling 227 — cost.** The home page loads topics with one extra query
+  (`prefetch_related`), filtered or not.
+
+## 4. Translations (German)
+
+| English | German |
+|---|---|
+| Topic / Topics | Thema / Themen |
+| Topics (filter row label) | Themen |
+| All | Alle |
+| No sessions on this topic right now. | Zu diesem Thema sind gerade keine Anlässe geplant. |
+| Show all sessions | Alle Anlässe anzeigen |
+| Edit topics | Themen bearbeiten |
+| +%(n)s | +%(n)s |
+| Coming sessions | Kommende Anlässe |
+| Order | Reihenfolge |
+
+## 5. Tests (high level)
+
+- Model: slug from name, clash suffixes, ordering, unique name.
+- Admin: topic list with counts and inline order; checkboxes on the session
+  form; the "Edit topics" link by permission.
+- Home: no row with fewer than two topics in use; the row's links, order,
+  `aria-current`, check mark; filtered list; empty state; unknown slug;
+  title, canonical and noindex on filtered pages; query count unchanged by
+  the number of sessions or topics.
+- Labels on cards (max three, "+N") and on the session page.
+- Copy copies topics; demo and Remove examples as Ruling 226.
+- German.
+- Browser: axe on the home page with and without a chosen topic, light and
+  dark, 375 px.
+
+## 6. Out of scope
+
+Topic colours or icons; several topics chosen at once; filtering the
+calendar feed, the programme or the admin list by topic (the admin list may
+get a plain list filter, which Django gives for free, if the builder finds it
+costs one line).
