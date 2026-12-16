@@ -672,3 +672,11 @@ def test_the_line_is_in_the_foots_small_muted_type():
     css = programme.template_css()
     rule = programme.rule(css, ".foot-q")
     assert "color: var(--muted);" in rule and "font-size: .875rem;" in rule
+
+
+def test_the_email_box_is_as_wide_as_a_web_address_box(admin_client):
+    """A 40-character club address fits in the box (the admin's 20em text box cut it off)."""
+    set_appearance()
+    box = re.search(r'<input type="email" name="contact_email"[^>]*>', admin_client.get(CHANGE_URL, **EN)
+                    .content.decode()).group(0)
+    assert 'class="vURLField"' in box and 'maxlength="254"' in box

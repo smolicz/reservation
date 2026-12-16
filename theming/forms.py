@@ -2,7 +2,7 @@ import io
 
 from django import forms
 from django.conf import settings
-from django.contrib.admin.widgets import AdminTextareaWidget
+from django.contrib.admin.widgets import AdminEmailInputWidget, AdminTextareaWidget
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
@@ -61,7 +61,9 @@ class AppearanceForm(forms.ModelForm):
             "pattern", "layout", "text_size", "dark_mode", "logo_alone", "club_name", "welcome_text",
             "contact_email", "links",
         ]
-        widgets = {"second_colour": SecondColourInput, "links": AdminTextareaWidget(attrs={"rows": 3})}
+        # The email box as wide as a web address box: the admin's 20em cut a club address off.
+        widgets = {"second_colour": SecondColourInput, "links": AdminTextareaWidget(attrs={"rows": 3}),
+                   "contact_email": AdminEmailInputWidget(attrs={"class": "vURLField"})}
         help_texts = {
             "font": _(
                 "Standard uses each device's own letters. The others come with the site, "
