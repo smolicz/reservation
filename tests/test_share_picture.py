@@ -739,6 +739,21 @@ def test_organiser_gets_the_png_with_its_headers(admin_client, settings):
 
 
 @pytest.mark.django_db
+def test_the_drawn_texts_are_in_the_installation_language_not_the_browsers(admin_client, settings, monkeypatch):
+    """Ruling 122 at the view: an organiser whose browser asks for English still gets
+    the picture in the installation's language."""
+    settings.LANGUAGE_CODE = "de"
+    drawn = []
+    real = share_picture.layout
+    monkeypatch.setattr(share_picture, "layout", lambda texts, stem: drawn.append(texts) or real(texts, stem))
+    session = make_session(starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30))
+    assert admin_client.get(picture_url(session), HTTP_ACCEPT_LANGUAGE="en").status_code == 200
+    [texts] = drawn
+    assert texts.when == "Samstag, 6. März 2027 · 14:00–16:30"
+    assert (texts.weekday, texts.month, texts.sign_up) == ("SA", "Mär", "Jetzt anmelden")
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("club,start", [
     ("Łódź Kinderclub", "odz-kinderclub-"),
     ("🏮", "session-"),
@@ -860,3 +875,35 @@ def test_share_script_offers_the_file_before_the_clipboard_check():
     assert not re.search(r"\b(let|const|class)\s", script)
     # The live region is found before the early return, so the share code can use it.
     assert script.index('var status = document.querySelector(".share-status");') < share
+
+
+def test_the_picture_is_shared_with_the_message_as_its_text():
+    """Ruling 161: the WhatsApp message goes along as the text, so the link arrives
+    tappable beside the picture (a QR code cannot be scanned on the phone showing it);
+    where the browser cannot share both, the picture goes alone."""
+    script = SHARE_SCRIPT.read_text(encoding="utf-8")
+    assert 'document.getElementById("share-text")' in script
+    assert "text: message ? message.value : \"\"" in script
+    assert "navigator.canShare(withText)" in script
+    share = script.index("navigator.share(data)")
+    assert script.index("navigator.canShare(withText)") < share
+
+
+# ---- Shortening with "…" (final review) ----
+
+def short(limit):
+    return lambda text: len(text) <= limit
+
+
+def test_a_whole_last_word_that_fits_is_kept():
+    """When the whole rest fits with "…", nothing is cut back to an earlier word."""
+    assert share_picture._with_ellipsis("Sommerfest am See", short(30)) == "Sommerfest am See…"
+    assert share_picture._with_ellipsis("Grillabend Bbq", short(20)) == "Grillabend Bbq…"
+
+
+def test_a_cut_inside_a_word_still_goes_back_to_the_word_before():
+    assert share_picture._with_ellipsis("Grillabend Sonnenberg", short(14)) == "Grillabend…"
+
+
+def test_a_cut_at_a_space_keeps_the_word_before_it():
+    assert share_picture._with_ellipsis("Grillabend am Weiher", short(14)) == "Grillabend am…"

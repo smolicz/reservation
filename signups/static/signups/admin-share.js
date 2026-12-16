@@ -38,9 +38,14 @@
     }, function () {
       // The button stays hidden; the download link still works.
     });
+    var message = document.getElementById("share-text");
     shareFile.addEventListener("click", function () {
       if (!file) return;
-      navigator.share({files: [file], title: shareFile.dataset.title}).then(function () {}, function (error) {
+      // The message goes along when the browser can share both: its link is tappable.
+      var data = {files: [file], title: shareFile.dataset.title};
+      var withText = {files: [file], title: shareFile.dataset.title, text: message ? message.value : ""};
+      if (withText.text && navigator.canShare(withText)) data = withText;
+      navigator.share(data).then(function () {}, function (error) {
         if (error && error.name === "AbortError") return; // the sheet was closed
         download.click();
       });

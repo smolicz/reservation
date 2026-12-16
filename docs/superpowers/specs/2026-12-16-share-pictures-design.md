@@ -281,3 +281,49 @@ gives it `flex-shrink: 100; min-height: 0`, and the wrapper is a size
 container: `@container (max-height: 25mm)` hides the picture. A band squeezed
 below 25mm leaves white space rather than a sliver. Short and normal posters
 keep a band of 30–50mm.
+
+## 10. Final review fixes
+
+The final review measured the poster in Chrome (print and screen) and found
+that Ruling 125 still cost text and hid the picture on ordinary posters. The
+rulings below replace the sizes in Ruling 125. A re-measurement after the
+fixes (an A4 PDF from Chrome, five cases from a one-line title to the longest
+title with the example notice, a 300-character description and a long fee)
+gave one page each time, and the same band height on a wide screen as on paper.
+
+**Ruling 158 — the gap above the picture belongs to the band.** The wrapper
+has no margin; the picture inside has `margin-top: 6mm; height: calc(100% -
+6mm)`, and the band is `flex: 0 100 56mm; min-height: 36mm`. A band that gives
+way takes its gap along, so a squeezed band no longer leaves 6mm of text space
+empty. The container query that hides the picture is `max-height: 31mm`
+(a 25mm picture), as before.
+
+**Ruling 159 — on a wide screen the preview is the printed page.** From
+53rem (the width where the preview sheet is a full 210mm), the sheet is 296mm
+high with 15mm padding and clips, so its content box is the printed 266mm.
+The shrink rules (band first, then the details) and the 44pt / 30pt titles
+live in one block, `@media print, screen and (min-width: 53rem)`, so paper and
+preview cannot drift apart. Narrower screens show a readable approximation that
+grows with its content; phones do not print posters.
+
+**Ruling 160 — beside a picture the description keeps 6 lines.** A
+2-line title with a 300-character description used to leave the band at 26mm,
+so the picture printed as white space. With a picture the description is
+clamped to 6 lines (4 under a long title); the toolbar's "Print without picture"
+gives the 9 (5) lines back. The long-title clamp now uses `h1.long ~ .info`, so
+it also holds with the example notice between the title and the details.
+
+**Ruling 161 — the picture is shared with its message.** The share sheet gets
+the WhatsApp message as `text` beside the picture where `navigator.canShare`
+accepts both, so the sign-up link arrives tappable: a QR code cannot be
+scanned on the phone that shows it. Otherwise the picture goes alone.
+
+Smaller fixes: the toolbar keeps its links together at the left and the Print
+button at the right (the toggle was centred by `space-between`); a "…" cut no
+longer drops a last word that fits; a view-level test pins Ruling 122 (an
+English browser still gets the German picture).
+
+Deferred: the greedy wrapping of clipped titles (a product call, not a bug);
+the worst-case draw time (about 0.57 s, twice per change-page view) is
+accepted as §8.12 says; characters inside a font's range that the file lacks
+(U+2010, U+2011, ‼) are fixed with the shared font module of round 15.

@@ -27,13 +27,13 @@ body {
 
 /* Screen: a toolbar, then the sheet as a sheet of paper. */
 .toolbar {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
   padding: .5rem max(1rem, (100% - 210mm) / 2);
   background: var(--card); border-bottom: 1px solid var(--border);
 }
 .toolbar a { display: inline-flex; align-items: center; min-height: 44px; color: var(--link); font-weight: 600; }
 .toolbar button {
-  min-height: 44px; padding: .5rem 1.5rem; border: 0; border-radius: var(--radius-button);
+  margin-left: auto; min-height: 44px; padding: .5rem 1.5rem; border: 0; border-radius: var(--radius-button);
   background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge);
   font: inherit; font-weight: 700; cursor: pointer;
 }
@@ -53,8 +53,12 @@ body {
 }
 .logo { display: inline-flex; padding: 2mm 3mm; border-radius: var(--radius); background: var(--card); }
 .logo img { display: block; width: auto; max-width: 100%; height: 12mm; }
-.poster-picture { flex: 0 100 50mm; min-height: 30mm; margin-top: 6mm; container-type: size; }
-.poster-picture img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius); }
+/* The gap above the picture is part of the band, so a band that gives way takes its gap along. */
+.poster-picture { flex: 0 100 56mm; min-height: 36mm; container-type: size; }
+.poster-picture img {
+  display: block; width: 100%; height: calc(100% - 6mm); margin-top: 6mm;
+  object-fit: cover; border-radius: var(--radius);
+}
 h1 {
   margin: 7mm 0 0; font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 800; line-height: 1.08;
   letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance;
@@ -134,18 +138,25 @@ h1.long ~ .signup h2 { font-size: 1.75rem; }
     width: auto; height: 266mm; aspect-ratio: auto; margin: 0; padding: 0; overflow: hidden;
     background: none; box-shadow: none;
   }
+}
+/* A wide screen shows the page exactly as it prints: the same content height, the same
+   title sizes and the same order of giving way. */
+@media screen and (min-width: 53rem) {
+  .sheet { height: 296mm; aspect-ratio: auto; padding: 15mm; overflow: hidden; }
+}
+@media print, screen and (min-width: 53rem) {
   .sheet > * { flex-shrink: 0; }
-  /* The picture band gives up its height first (down to its minimum). */
+  /* The picture band gives up its height first. */
   .sheet > .poster-picture { flex-shrink: 100; min-height: 0; }
-  /* A band squeezed below 25 mm shows no sliver: it just leaves white space. */
-  @container (max-height: 25mm) { .poster-picture img { display: none; } }
+  /* A band squeezed below 31 mm (a 25 mm picture) shows no sliver: it leaves white space. */
+  @container (max-height: 31mm) { .poster-picture img { display: none; } }
   /* Last resort for absurd lengths: the details give way, never the QR code's minimum. */
   .info { flex-shrink: 1; min-height: 0; overflow: hidden; }
   h1 { font-size: 44pt; }
   h1.long { font-size: 30pt; }
 }
-/* Line limits, on paper and in the on-screen preview of it. A long title leaves less room
-   for the description; the other limits only stop absurdly long texts. */
+/* Line limits, on paper and in the on-screen preview of it. A long title or a picture leaves
+   less room for the description; the other limits only stop absurdly long texts. */
 @media print, (min-width: 40.01rem) {
   .club, h1, .facts dd > span, .description {
     display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
@@ -155,7 +166,11 @@ h1.long ~ .signup h2 { font-size: 1.75rem; }
   h1.long { -webkit-line-clamp: 8; }
   .facts dd > span { -webkit-line-clamp: 3; }
   .description { -webkit-line-clamp: 9; }
-  h1.long + .info .description { -webkit-line-clamp: 5; }
+  h1.long ~ .info .description { -webkit-line-clamp: 5; }
+  /* With a picture, it keeps 6 lines (4 under a long title), so an ordinary poster keeps
+     its picture; printing without the picture gives the longer limits back. */
+  .poster-picture ~ .info .description { -webkit-line-clamp: 6; }
+  .poster-picture ~ h1.long ~ .info .description { -webkit-line-clamp: 4; }
 }
 </style>
 <script>

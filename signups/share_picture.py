@@ -276,9 +276,10 @@ def _with_ellipsis(text: str, fits: Fits) -> str:
     while 0 < most < len(text) and unicodedata.category(text[most]) == "Mn":
         most -= 1
     cut = text[:most]
-    space = cut.rfind(" ")
-    if space > 0.7 * len(cut):
-        cut = cut[:space]
+    if most < len(text) and text[most] != " ":  # the cut is inside a word
+        space = cut.rfind(" ")
+        if space > 0.7 * len(cut):
+            cut = cut[:space]
     return cut.rstrip(TRIM) + ELLIPSIS
 
 
