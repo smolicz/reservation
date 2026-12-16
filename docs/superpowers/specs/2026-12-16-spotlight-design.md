@@ -222,3 +222,18 @@ where a ruling below differs from §3, this section wins.
   own title, «spotlight» («Rampenlicht»): «By spotlight», «Nach Rampenlicht». German: the
   heading «Nicht verpassen», the tick «Im Rampenlicht zeigen», the date line in the
   session page's format.
+
+## 8. Review
+
+A code review of rounds 36 and 37 found nothing serious, and these, fixed:
+
+- **Ruling 548 — a tall picture never stretches the card.** In the picture-cards layout
+  from 55rem, a portrait picture set the row's height (a 1200×1600 photo made the card
+  683px tall beside 340px of text). The picture now has `height: 0; min-height: 100%`,
+  so the text sets the height and the picture is cropped to it (measured: 288px card,
+  286px text). The sheet's cap grows from 3000 to 3200 bytes for it.
+- The test «no spotlight, no style sheet» now checks the sheet is absent; the README
+  names the tick.
+- Kept as ruled: the flight from the spotlight takes the list copy's picture when the
+  session is in both places (Ruling 476), and the «Sign up» span stays `aria-hidden`
+  (Ruling 473; a voice user says the title, the link's name).

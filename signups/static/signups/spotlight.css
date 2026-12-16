@@ -25,6 +25,7 @@ body:has(.spotlight-wide) { --col: 64rem; }
 @media (min-width: 55rem) {
   .spotlight-wide .spotlight-card { grid-template-columns: 1fr 1fr; }
   .spotlight-wide :is(.spotlight-picture, .spotlight-panel) { height: 100%; aspect-ratio: auto; }
+  .spotlight-wide .spotlight-picture { height: 0; min-height: 100%; }
   .spotlight-wide .spotlight-text { align-self: center; padding: 1.75rem; }
 }
 @media (prefers-color-scheme: dark) {

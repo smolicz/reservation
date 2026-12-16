@@ -331,3 +331,11 @@ def test_a_link_above_the_first_section_leads_to_the_previews(admin_client):
 
 def test_the_script_is_unchanged():
     assert sha256(SCRIPT.read_bytes()).hexdigest() == SCRIPT_SHA256
+
+
+def test_the_colour_box_is_narrow_beside_the_previews(admin_client):
+    """From 1400px the colour rows share their half with the label and the picker; the box for
+    a colour code is narrow there so the picker is never cut off (Ruling 550)."""
+    html = editor(admin_client).content.decode()
+    wide = html.split(WIDE, 1)[1].split("\n}", 1)[0]
+    assert ".appearance-fields .field-accent .vTextField{inline-size:9em}" in wide

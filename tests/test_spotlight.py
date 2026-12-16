@@ -511,6 +511,7 @@ def test_no_spotlight_no_section_and_no_style_sheet(client):
     make_session(title="Gym", starts_at=later(2))
     html = home(client)
     assert spot(html) is None and "Not to be missed" not in html
+    assert "spotlight.css" not in html
 
 
 def test_the_editors_home_preview_shows_the_spotlight(admin_client):
@@ -580,10 +581,11 @@ def test_the_preview_links_it_with_its_spotlight(admin_client):
     assert "spotlight" not in html
 
 
-def test_site_css_is_untouched_and_the_spotlight_sheet_is_small():
-    assert SITE_CSS.stat().st_size == 19396
+def test_site_css_has_no_spotlight_rule_and_the_spotlight_sheet_is_small():
+    # site.css's own size is pinned with the other caps (round 38 raised it); the spotlight
+    # adds nothing to it. The sheet's cap grew for Ruling 548.
     assert "spotlight" not in SITE_CSS.read_text(encoding="utf-8")
-    assert len(SPOTLIGHT_CSS.read_bytes()) <= 3000
+    assert len(SPOTLIGHT_CSS.read_bytes()) <= 3200
     assert "http://" not in css() and "https://" not in css()
 
 
@@ -698,3 +700,15 @@ def test_removing_the_examples_removes_the_spotlight(client):
     make_session(title="Real", starts_at=later(2))
     html = home(client)
     assert spot(html) is None and "spotlight.css" not in html
+
+
+def test_a_tall_picture_never_stretches_the_wide_card():
+    """In the picture-cards layout the picture fills its half and is cropped; its own height
+    never sets the card's (Ruling 548)."""
+    wide = css().split("@media (min-width: 55rem) {", 1)[1].split("\n}", 1)[0]
+    assert ".spotlight-wide .spotlight-picture { height: 0; min-height: 100%; }" in wide
+
+
+def test_the_picture_is_dimmed_on_every_dark_page():
+    """Like the thumbnails: on a dark device and on a page or preview forced dark."""
+    assert ':root[data-mode="dark"] .spotlight-picture { filter: brightness(.85); }' in css()

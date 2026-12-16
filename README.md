@@ -145,6 +145,12 @@ before the category's name in the row, on the labels and in the session
 form's boxes; the name always stays, so the colour only helps the eye. Emails,
 the calendar, the poster and the printed programme show no colours.
 
+To promote a big event, tick **Show in the spotlight** on its session. The next
+ticked session that has not started yet appears large at the top of the home
+page, «Not to be missed», with its picture, date, place and a **Sign up**
+button; it also keeps its place in the list, unless it is the very next session
+anyway. A copy of the session starts without the tick.
+
 When a session with a maximum is full, its page keeps the same sign-up form
 under the heading **Waiting list**, and families who sign up there join the
 waiting list. They see their number on the list, can change their numbers or

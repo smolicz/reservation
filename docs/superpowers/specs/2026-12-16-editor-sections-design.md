@@ -124,3 +124,11 @@ indexes) and `test_own_styles.py` (the list of section names).
   plural, because its first field is already called «Schrift»; the others are «Ihr
   Verein», «Farben», «Formen und Kopfzeile», and the link «Vorschau ansehen». The
   existing «Startseite», «Titelbild», «Kontakt» and «Eigene Vorlagen» are reused.
+
+## 8. Review
+
+- **Ruling 550 — the colour box beside the previews.** From 1400px the club colour's
+  row shares half the page with the label and the picker; Django's 20em text box left
+  the picker cut off by Django's `overflow: hidden` up to about 1465px (23px of 48px at
+  1400px). In the wide layout the box is 9em (a colour code needs seven characters);
+  measured at 1400, 1440, 1480 and 1600px the picker ends 128px or more inside its row.
