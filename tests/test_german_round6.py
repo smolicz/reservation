@@ -24,7 +24,7 @@ def page(admin_client):
 def test_cover_fieldset_in_german(admin_client):
     html = page(admin_client)
     assert ">Titelbild</h2>" in html
-    assert "Das Bild erscheint zuoberst auf der Startseite." in html
+    assert "Das Bild erscheint auf der Startseite." in html  # Ruling 1447
     assert "Wählen Sie ein Bild ohne erkennbare Kinder oder fragen Sie zuerst die Eltern." in html
     assert "Bildausschnitt" in html
 
