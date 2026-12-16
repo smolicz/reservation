@@ -349,3 +349,24 @@ Where the build differs from or adds to §2–§4, these record what was done.
   6. With a warm cache it reads nothing more. The midnight tests stay at zero queries.
 - **Ruling 853 — the model's names.** "planned look" and "planned looks" are new msgids.
   The model is not in the admin, so no page shows them.
+
+## 6. The browser check after landing (Ruling 891)
+
+- **What was checked (Ruling 818):**
+  - A dark card style, «Winterabend», was planned for today and tomorrow on the check
+    server. The home and session pages wore it at 390 and 1280 px (`data-mode="dark"`,
+    its accent, its fonts and bold cards). The admin kept the club's green.
+  - The editor showed «Bis zum 17. Dezember 2026 zeigt die Website – auch mit ihren
+    Symbolen und Bildern – die Vorlage «Winterabend». Änderungen am Erscheinungsbild
+    gelten ab dem 18. Dezember 2026, alles andere sofort.».
+  - Axe found nothing on the editor.
+  - Moved to yesterday only, the plan let the club's own look return, and the editor's
+    notice went.
+- **Ruling 891 — the remove boxes' labels take their width.**
+  - Django's `.aligned label` gives every label in a form row 160 px, the checkbox
+    labels inside `#id_remove_plans` too. So «Winterabend, 16. Dezember 2026 – 17.
+    Dezember 2026 (läuft jetzt)» ran over five narrow lines.
+  - The editor's style now has
+    `#id_remove_styles label,#id_remove_plans label{width:auto;min-width:0}`. The label
+    is two lines at 390 px and one at 1280 px.
+  - The test is `tests/test_plan_labels.py`.
