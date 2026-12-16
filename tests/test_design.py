@@ -358,10 +358,11 @@ def test_date_tile_name_matches_between_list_and_detail(client):
     assert len(set(names)) == len(names)
     for s, other in ((a, b), (b, a)):
         detail = session_page(client, s)
-        # Its own date tile, then one per row of more sessions, each unique (Rulings 500, 523).
+        # Its own date tile only: a row of more sessions carries no name, or every session on
+        # both pages would fly between them, not only the one clicked (Ruling 577).
         names = re.findall(r'view-transition-name:([^"]+)"', detail)
-        assert names == [f"date-{s.public_id}", f"date-{other.public_id}"]
-        assert len(set(names)) == len(names)
+        assert names == [f"date-{s.public_id}"]
+        assert f'date-{other.public_id}' not in detail
     signup = make_signup(a)
     for path in (reverse("manage", args=[signup.token]), reverse("confirm", args=[signup.token])):
         assert f'style="view-transition-name:date-{a.public_id}"' in page(client, path)

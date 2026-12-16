@@ -207,8 +207,8 @@ def test_transition_names_unique_per_page(client):
     assert len(names) == len(set(names)) == 4
     page = detail(client, a)
     names = NAME.findall(page)
-    # B's row among the more sessions has its date tile but no picture (Rulings 500, 517).
-    assert sorted(names) == sorted([f"date-{a.public_id}", f"pic-{a.public_id}", f"date-{b.public_id}"])
+    # B's row among the more sessions has no picture and no names (Rulings 517, 577).
+    assert sorted(names) == sorted([f"date-{a.public_id}", f"pic-{a.public_id}"])
 
 
 def test_css_rules():

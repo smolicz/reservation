@@ -310,13 +310,15 @@ def test_the_section_has_its_heading_the_rows_and_the_way_to_all_sessions(client
     assert part.strip().startswith('<h2 id="more-heading">More sessions</h2>')
     assert '<ul class="session-list" role="list">' in part and part.count("<li>") == 1
     assert row(part, other) is not None
-    assert f'class="date-tile" style="view-transition-name:date-{other.public_id}"' in part
+    # A row's tile has no transition name (Ruling 577): only the clicked one may fly.
+    assert '<time datetime="' in part and 'class="date-tile">' in part
+    assert "view-transition-name" not in part
     assert "<strong>Songs &amp; &lt;games&gt;</strong>" in part and "<span>Hall 2</span>" in part
     assert '<span class="category-label" role="listitem"><i class="dot"' in part and "Music" in part
     assert part.strip().endswith(ALL)
 
 
-def test_a_row_is_the_home_lists_row_without_its_chips(client):
+def test_a_row_is_the_home_lists_row_without_its_chips_or_its_transition_name(client):
     music = Category.objects.create(name="Music", colour="green")
     own = soon(days=1, title="Own")
     other = soon(days=3, title="Songs", max_people=10)
@@ -324,7 +326,9 @@ def test_a_row_is_the_home_lists_row_without_its_chips(client):
     home = client.get("/", **EN).content.decode()
     on_home = re.sub(r' <span class="chips">.*?</span> </span> </span>', " </span>", row(home, other))
     assert "chip" in row(home, other) and "chip" not in on_home
-    assert row(page(client, own), other) == on_home
+    name = f' style="view-transition-name:date-{other.public_id}"'
+    assert on_home.count(name) == 1  # Ruling 577: the home list's tile keeps its name
+    assert row(page(client, own), other) == on_home.replace(name, "")
 
 
 def test_the_rows_are_always_the_list_and_never_load_the_picture_cards(client):
@@ -403,15 +407,19 @@ def test_without_others_the_old_link_stays_and_there_is_no_section(client):
         assert SEE in html and "more-sessions" not in html and "All sessions" not in html
 
 
-def test_every_view_transition_name_is_unique(client):
+def test_only_the_pages_own_session_has_transition_names(client):
+    """Ruling 577: a name on a row's tile would match the same session's tile on the home
+    list or on its own page, so every session shown on both pages would fly, not only the
+    one clicked. The rows carry none; the page's own picture and tile keep theirs."""
     own = soon(days=1, title="Own")
     make_picture(own)
     others = [soon(days=days, title=f"Day {days}") for days in (2, 3, 4)]
     for other in others:
         make_picture(other)
-    names = re.findall(r"view-transition-name:([^;\"]+)", page(client, own))
-    assert sorted(names) == sorted([f"pic-{own.public_id}", f"date-{own.public_id}",
-                                    *(f"date-{other.public_id}" for other in others)])
+    html = page(client, own)
+    assert section(html).count("<li>") == 3
+    names = re.findall(r"view-transition-name:([^;\"]+)", html)
+    assert sorted(names) == sorted([f"pic-{own.public_id}", f"date-{own.public_id}"])
 
 
 def test_a_row_leads_to_its_session_page(client):

@@ -5,9 +5,11 @@ It reads only what it is given, never the theme or an outer loop:
 - chips: "all" (day word, Example, places left: needs word and places_left) or
   "example" (only the Example chip, Ruling 518);
 - picture: the list layout's small picture (picture cards always have one or a panel);
-- eager: a picture card's picture loads at once (the home page's first three).
+- eager: a picture card's picture loads at once (the home page's first three);
+- still: the date tile has no transition name (the session page's rows, Ruling 577): a
+  name there would match the same session on the next page, so it would fly unclicked.
 {% endcomment %}<a class="card session-card" href="{% url 'session_detail' session.public_id %}">
-      {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}
+      {% if still %}{% include "signups/_date_tile.html" with when=session.starts_at vt_name="" %}{% else %}{% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}{% endif %}
       <span class="session-text">
         <strong>{{ session.title }}</strong>
         <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>

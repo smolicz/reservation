@@ -182,3 +182,10 @@ round 39's spec, written meanwhile, so this section continues at 506.)
   band's label «Hinweis des Vereins», and «Dieser Hinweis ist am 12. August 2026
   abgelaufen und wird nicht mehr angezeigt.». The help's example is quoted with «», as
   Swiss German writes it.
+
+## §8 Review (note)
+
+The review found no defect in the notice. One reasoning in Ruling 482 does not hold: a
+notice of the full 160 characters takes about three lines in the page column at
+1280px, not one. Folding line breaks is still right (one paragraph, no empty lines),
+and the band wraps cleanly at every width.

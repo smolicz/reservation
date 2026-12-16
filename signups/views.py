@@ -77,7 +77,7 @@ def upcoming_sessions(now, limit=None):
             pic_large_w=F("picture__width"),  # for picture cards' srcset
             pic_large_h=F("picture__height"),  # the spotlight's large picture (Ruling 475)
         )
-        .order_by("starts_at")
+        .order_by("starts_at", "pk")  # the same start: the order they were made (Ruling 578)
         .prefetch_related("categories")  # runs after the slice below
     )
     if limit is not None:

@@ -142,3 +142,30 @@ band. With both rounds in, site.css is 19810 bytes: the more-sessions print rule
 ten bytes. Shaving ten bytes elsewhere would mean rewriting rules that other tests pin by their
 text, so the cap rises once more, by 400 to 20200, in all eight tests that share it and in the
 notice's own test. Round 40 (always dark) adds no page CSS and keeps this cap.
+
+## §8 Review of rounds 38 and 39 (Rulings 577–579)
+
+- **Ruling 577 — the rows' date tiles carry no transition name.**
+  - **The problem.** A row's tile was named `date-<public_id>`, the same name the session
+    has on the home list and on its own page. A view transition matches names across the
+    two pages, so every session shown on both flew between them, not only the one
+    clicked:
+    - home to a session page: four tiles flew;
+    - a session page to home: four tiles flew;
+    - session A to session B through a row: A's big tile slid down into B's rows.
+
+    Ruling 500 had only checked that names are unique within one page.
+  - **The fix.** The shared row takes `still=True` on the session page, and its tile then
+    has no name. The home list's rows keep theirs, and the home page renders byte for
+    byte as before.
+  - **What is lost.** Clicking a row on a session page cross-fades the page instead of
+    flying the tile. Naming only the clicked row would take `pageswap`/`pagereveal`
+    script, which this page does not have.
+- **Ruling 578 — sessions with the same start keep the order they were made in.**
+  `upcoming_sessions` orders by `starts_at` and then `pk`. Two sessions starting at the
+  same minute then come in the same order on every database and every run, on the home
+  list and in the more-sessions rows alike.
+- **Ruling 579 — the more-sessions query stays as built.** It reads the home page's
+  list in Python, one query plus the categories, and keeps three. A club has tens of
+  upcoming sessions, and the page stays within its eight queries. Filtering in the
+  database would save nothing a family notices.
