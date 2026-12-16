@@ -1,6 +1,7 @@
 """Round 60, the code review: no filtering by answer, answers kept to the end of the session's
 day, a move taking the answer to the same question only, nothing written to a cancelled
 sign-up, and the sent page saying where an answer is changed (Rulings 1662-1666)."""
+import re
 from datetime import UTC, datetime, timedelta
 from io import StringIO
 from urllib.parse import urlencode
@@ -255,3 +256,62 @@ def test_change_numbers_leaves_a_cancelled_signup_alone():
     assert services.change_numbers(read_before, 1, 0, answer="Rewritten") == 0
     saved = Signup.objects.get(pk=signup.pk)
     assert (saved.adults, saved.children, saved.answer) == (2, 0, SECRET)
+
+
+# ---- a sent form with an answer says where the answer is changed (Ruling 1666) ----
+
+ANSWER_STAYS = "Already signed up? Then your earlier answer stays; you can change it with the link in the email."
+FORM = dict(name="Anna", email="anna@example.ch", adults=1, children=1, website="")
+
+
+def send(client, s, **changes):
+    response = client.post(reverse("session_detail", args=[s.public_id]), {**FORM, **changes}, **EN)
+    assert response.status_code == 302
+    assert "Nuss" not in response.url and "Earlier" not in response.url  # never the answer itself
+    return response
+
+
+def sent_page(client, response) -> str:
+    page = client.get(response.url, **EN)
+    assert page.status_code == 200
+    return page.content.decode()
+
+
+@pytest.mark.parametrize("status", ["new", *Signup.Status.values])
+def test_a_sent_form_with_an_answer_says_where_it_is_changed(client, status):
+    s = make_session(question=QUESTION, max_people=10)
+    if status != "new":
+        make_signup(s, email="anna@example.ch", status=status, answer="Earlier")
+    response = send(client, s, answer=SECRET)
+    assert response.url == reverse("signup_sent", args=[s.public_id]) + "?answered=1"
+    html = sent_page(client, response)
+    assert html.count(ANSWER_STAYS) == 1 and "Nuss" not in html and "Earlier" not in html
+
+
+def test_the_page_is_the_same_whether_the_address_was_signed_up_or_not(client):
+    s = make_session(question=QUESTION)
+    make_signup(s, email="anna@example.ch", answer="Earlier")
+    again = send(client, s, answer=SECRET)
+    new = send(client, s, email="bea@example.ch", answer=SECRET)
+    caught = send(client, s, email="bot@example.ch", answer=SECRET, website="https://spam.example")
+    assert again.url == new.url == caught.url
+    token = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')  # new for every page
+    assert token.sub("", sent_page(client, again)) == token.sub("", sent_page(client, new))
+
+
+@pytest.mark.parametrize("status", ["new", *Signup.Status.values])
+@pytest.mark.parametrize("answer", ["", "   "])
+def test_without_an_answer_the_page_is_as_before(client, status, answer):
+    s = make_session(question=QUESTION, max_people=10)
+    if status != "new":
+        make_signup(s, email="anna@example.ch", status=status, answer="Earlier")
+    response = send(client, s, answer=answer)
+    assert response.url == reverse("signup_sent", args=[s.public_id])
+    assert ANSWER_STAYS not in sent_page(client, response)
+
+
+def test_without_a_question_a_posted_answer_says_nothing(client):
+    s = make_session()
+    response = send(client, s, answer=SECRET)
+    assert response.url == reverse("signup_sent", args=[s.public_id])
+    assert ANSWER_STAYS not in sent_page(client, response)

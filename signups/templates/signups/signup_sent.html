@@ -16,6 +16,8 @@
   <li>{% translate "Open the email we have just sent you." %}</li>
   <li>{% translate "Tap the link in it. Your sign-up counts once you have opened that link." %}</li>
 </ol>
-<p class="hint">{% translate "Nothing there after a few minutes? Check the spam folder, or sign up again." %}</p>
+{% if answered %}{# Translators: on the "Check your email" page, when the form sent held an answer to the session's question. Shown to everyone who answered: a family already signed up keeps the answer it gave before and changes it on the page the email links to. #}
+<p class="hint">{% translate "Already signed up? Then your earlier answer stays; you can change it with the link in the email." %}</p>
+{% endif %}<p class="hint">{% translate "Nothing there after a few minutes? Check the spam folder, or sign up again." %}</p>
 <p><a class="button secondary" href="{% url 'session_detail' session.public_id %}">{% translate "Back to the session" %}</a></p>
 {% endblock %}

@@ -188,6 +188,11 @@ def session_detail(request, public_id):
             status = 429
         elif form.is_valid():
             sent_url = reverse("signup_sent", args=[session.public_id])
+            if form.cleaned_data.get("answer"):
+                # The page says where an answer is changed, to everyone who gave one, and only
+                # that one was given, never the answer: it looks the same whether or not the
+                # address was signed up already (Rulings 1624, 1666).
+                sent_url += "?answered=1"
             if form.cleaned_data["website"]:
                 return redirect(sent_url)
             try:
@@ -316,7 +321,8 @@ def club_calendar(request):
 @require_safe
 def signup_sent(request, public_id):
     session = get_object_or_404(Session, public_id=public_id)
-    return render(request, "signups/signup_sent.html", {"session": session})
+    answered = request.GET.get("answered") == "1"  # the form sent held an answer (Ruling 1666)
+    return render(request, "signups/signup_sent.html", {"session": session, "answered": answered})
 
 
 def _see_my_sent() -> HttpResponseRedirect:
