@@ -627,6 +627,15 @@ previews** at the top.
   previews. Without welcome text or a logo, beside shows the band. Like the
   focus, the choice is the club's, not part of the look: styles, plans and
   look codes leave it as it is.
+  **Colours of the picture** can bring a busy phone photo into the club's
+  colours: **As taken** leaves it alone, **Soft tint** lets its colours lean
+  towards the club colour, and **Club colours** makes it a duotone, its dark
+  parts in a deep shade of the club colour and its light parts in a pale
+  shade of the second colour (or of the club colour without one). The
+  browser draws the tint, so the file stays as it is: link previews, the
+  share picture, the poster and the two frames next to **Focus** show it as
+  taken, and so do older browsers and high-contrast modes. Like how it sits,
+  it belongs to the picture: styles, plans and look codes leave it alone.
 - **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
 - **On the home screen:** members can add the site to their phone's home
   screen, where it opens like an app. The icon is drawn from the saved look:
@@ -656,9 +665,9 @@ previews** at the top.
 The preview shows the home page in light and dark mode, with your real
 upcoming sessions, and the confirmation email members receive; **Show**
 switches the two pages to a session page. It follows your changes as you
-make them, including the club name, the welcome text, the cover's focus and
-a new cover picture you have chosen but not yet saved (nothing is uploaded
-before **Save**). Once you save, members see the new look straight away.
+make them, including the club name, the welcome text, the cover's focus, how
+it sits and its colours, and a new cover picture you have chosen but not yet
+saved (nothing is uploaded before **Save**). Once you save, members see the new look straight away.
 
 **Recently used**, below the ready-made styles, keeps the last six looks you
 replaced, with the date each was in use until. One click puts an earlier look
