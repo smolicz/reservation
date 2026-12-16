@@ -116,7 +116,8 @@ def test_preset_buttons_carry_their_header(admin_client):
     Appearance.load()
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     expected = {"forest": "light", "lake": "colour", "berry": "colour",
-                "sunshine": "light", "coral": "light", "slate": "colour"}
+                "sunshine": "light", "coral": "light", "slate": "colour",
+                "alpine": "colour", "meadow": "light", "harbour": "colour"}
     assert {p["key"]: p["header"] for p in PRESETS} == expected
     for preset in PRESETS:
         assert f'data-accent="{preset["accent"]}"' in html

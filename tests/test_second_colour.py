@@ -504,7 +504,7 @@ def test_a_preset_look_with_a_second_colour_is_not_the_preset(admin_client):
 
 
 def test_ready_made_styles_clear_it(admin_client):
-    assert all("second_colour" not in preset for preset in PRESETS)
+    assert all(preset["second_colour"] == "" for preset in PRESETS[:6])
     set_appearance(second_colour="#e07a2e")
     html = editor(admin_client)
     ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]

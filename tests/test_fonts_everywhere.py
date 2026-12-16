@@ -185,7 +185,8 @@ def test_the_editor_preview_follows_the_font_parameter(admin_client, font):
 def test_lake_is_modern_and_the_others_keep_their_fonts():
     assert {p["key"]: p["font"] for p in PRESETS} == {
         "forest": "standard", "lake": "modern", "berry": "rounded",
-        "sunshine": "rounded", "coral": "rounded", "slate": "classic"}
+        "sunshine": "rounded", "coral": "rounded", "slate": "classic",
+        "alpine": "modern", "meadow": "standard", "harbour": "classic"}
 
 
 # 6. emails and consistency

@@ -327,6 +327,9 @@ def test_presets_match_the_spec():
         ("sunshine", "#f2b705", "tinted", "rounded", "round"),
         ("coral", "#e4572e", "tinted", "rounded", "round"),
         ("slate", "#3d4a5c", "plain", "classic", "square"),
+        ("alpine", "#1f4e8c", "plain", "modern", "soft"),
+        ("meadow", "#2e7d32", "tinted", "standard", "round"),
+        ("harbour", "#0e6f7c", "plain", "classic", "square"),
     ]
 
 

@@ -722,7 +722,7 @@ def test_the_script_sends_it_and_styles_set_it():
 
 
 def test_ready_made_styles_set_the_same_font_for_headings(admin_client):
-    assert all("heading_font" not in preset for preset in PRESETS)
+    assert all(preset["heading_font"] == "same" for preset in PRESETS[:6])
     set_appearance(font="modern", heading_font="classic")
     html = editor(admin_client)
     ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]

@@ -7,7 +7,8 @@ from theming.palette import (
     build_palettes, contrast, mix, normalize_hex, step_until,
 )
 
-PRESET_COLOURS = ["#1f6f5c", "#1d5fa8", "#a23b72", "#f2b705", "#e4572e", "#3d4a5c"]
+PRESET_COLOURS = ["#1f6f5c", "#1d5fa8", "#a23b72", "#f2b705", "#e4572e", "#3d4a5c",
+                  "#1f4e8c", "#2e7d32", "#0e6f7c"]
 GRID = ["#%02x%02x%02x" % c for c in product(range(0, 256, 51), repeat=3)]
 
 
