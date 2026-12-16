@@ -246,6 +246,9 @@ def preview_appearance(params) -> Appearance:
         club_name=saved.club_name,
         welcome_text=saved.welcome_text,
         logo_alone=saved.logo_alone,
+        # The saved contact: the script does not send the fields (Ruling 375).
+        contact_email=saved.contact_email,
+        links=saved.links,
         logo_type=saved.logo_type,  # enough for the logo's URL; no bytes needed
         # The cover's facts, never its bytes.
         cover_width=saved.cover_width,

@@ -96,7 +96,7 @@ main { flex: 1; padding-block: .5rem 3rem; }
   color: var(--muted);
 }
 .site-footer p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; }
-.site-footer a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .25rem; }
+.site-footer a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .25rem; overflow-wrap: anywhere; }
 /* A wrapped link lines up with the club name above it. */
 .site-footer p a { margin-inline-start: -.25rem; }
 

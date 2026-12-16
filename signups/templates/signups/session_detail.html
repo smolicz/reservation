@@ -51,4 +51,6 @@
   </section>
   <p class="rule">{% if session.cutoff_hours %}{% blocktranslate with hours=session.cutoff_hours %}You can deregister at any time before the start. Deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}{% else %}{% translate "You can deregister at any time before the start." %}{% endif %}</p>
 {% endif %}
+{# Every state, after its own content: a family may still have a question (Ruling 364 as amended). #}
+{% if theme.contact_email %}<p class="hint">{% translate "Questions? Write to the club:" %} <a href="mailto:{{ theme.contact_email|urlencode:'@+' }}">{{ theme.contact_email }}</a></p>{% endif %}
 {% endblock %}

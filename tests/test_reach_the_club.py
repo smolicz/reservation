@@ -324,3 +324,162 @@ def test_the_editor_saves_both_and_refuses_a_bad_line(admin_client):
     response = admin_client.post(CHANGE_URL, form_data(contact_email=ADDRESS, links="javascript:alert(1)"), **EN)
     assert response.status_code == 200 and "Line 1 is not a web address." in response.content.decode()
     assert Appearance.objects.get().links == "https://verein.example\nhttps://fb.com/verein"
+
+
+# --- the footer (Ruling 363 as amended, §7.3) -------------------------------------------------
+
+from datetime import timedelta  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.urls import reverse  # noqa: E402
+from django.utils import timezone  # noqa: E402
+
+from tests.factories import make_session, make_signup  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+PREVIEW_URL = "/admin/theming/appearance/preview/"
+
+
+def footer_line(html):
+    """The footer's row: the club name, the contact, Privacy."""
+    footer = re.search(r'<footer class="site-footer"[^>]*>(.*?)</footer>', html, re.S).group(1)
+    return re.search(r"<p>.*?</p>", footer, re.S).group(0)
+
+
+def member_pages(client):
+    session = make_session()
+    signup = make_signup(session)
+    return {
+        "home": client.get("/", **EN),
+        "session": client.get(reverse("session_detail", args=[session.public_id]), **EN),
+        "privacy": client.get(reverse("privacy"), **EN),
+        "manage": client.get(reverse("manage", args=[signup.token]), **EN),
+        "sent": client.get(reverse("signup_sent", args=[session.public_id]), **EN),
+        "not found": client.get("/s/nope/", **EN),
+    }
+
+
+def test_without_the_fields_the_footer_is_as_before(client):
+    set_appearance(club_name="Verein Nord")
+    for name, response in member_pages(client).items():
+        assert footer_line(response.content.decode()) == (
+            '<p><span>Verein Nord</span> <a href="/privacy/">Privacy</a></p>'), name
+
+
+def test_the_footer_shows_the_email_then_the_links_then_privacy(client):
+    set_appearance(club_name="Verein Nord", contact_email=ADDRESS, links=LINKS)
+    expected = (
+        '<p><span>Verein Nord</span>'
+        f' <a href="mailto:{ADDRESS}">{ADDRESS}</a>'
+        ' <a href="https://www.turnverein-muster.ch">turnverein-muster.ch</a>'
+        ' <a href="https://instagram.com/tv_muster">Instagram</a>'
+        ' <a href="https://www.facebook.com/tvmuster">Facebook</a>'
+        ' <a href="/privacy/">Privacy</a></p>'
+    )
+    for name, response in member_pages(client).items():
+        assert response.status_code in (200, 404), name
+        assert footer_line(response.content.decode()) == expected, name
+
+
+def test_the_email_alone_and_the_links_alone(client):
+    set_appearance(club_name="Verein Nord", contact_email=ADDRESS)
+    assert footer_line(client.get("/", **EN).content.decode()) == (
+        f'<p><span>Verein Nord</span> <a href="mailto:{ADDRESS}">{ADDRESS}</a> <a href="/privacy/">Privacy</a></p>')
+    set_appearance(contact_email="", links="https://wa.me/41790000000")
+    assert footer_line(client.get("/", **EN).content.decode()) == (
+        '<p><span>Verein Nord</span> <a href="https://wa.me/41790000000">WhatsApp</a>'
+        ' <a href="/privacy/">Privacy</a></p>')
+
+
+def test_the_footer_links_carry_no_rel_or_target_and_have_no_dot(client):
+    set_appearance(contact_email=ADDRESS, links=LINKS)
+    line = footer_line(client.get("/", **EN).content.decode())
+    assert "rel=" not in line and "target=" not in line and "·" not in line
+
+
+def test_the_addresses_are_escaped_and_the_mailto_encoded(client):
+    set_appearance(contact_email="tv+fragen@verein.example",
+                   links="https://verein.example/?a=1&b=<2>")
+    line = footer_line(client.get("/", **EN).content.decode())
+    assert '<a href="mailto:tv+fragen@verein.example">tv+fragen@verein.example</a>' in line
+    assert '<a href="https://verein.example/?a=1&amp;b=&lt;2&gt;">verein.example</a>' in line
+    # A question mark or an ampersand in the address cannot add a subject or a copy.
+    Appearance.objects.update(contact_email="a?cc=x&subject=y@verein.example")
+    from django.core.cache import cache
+    cache.clear()
+    line = footer_line(client.get("/", **EN).content.decode())
+    assert 'href="mailto:a%3Fcc%3Dx%26subject%3Dy@verein.example"' in line
+
+
+def test_a_long_address_may_wrap_in_the_footer():
+    css = (ROOT / "signups/static/signups/site.css").read_text()
+    rule = re.search(r"^\.site-footer a \{([^}]*)\}", css, re.M).group(1)
+    assert "overflow-wrap: anywhere;" in rule
+
+
+# --- the session page line (Ruling 364 as amended, §7.4) --------------------------------------
+
+LINE = re.compile(r'<p class="hint">Questions\? Write to the club: <a href="mailto:([^"]*)">([^<]*)</a></p>')
+
+
+def session_page(client, session):
+    response = client.get(reverse("session_detail", args=[session.public_id]), **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def sessions_in_every_state():
+    now = timezone.now()
+    full = make_session(max_people=2)
+    make_signup(full, adults=1, children=1)
+    return {
+        "open": (make_session(), '<p class="rule">'),
+        "full": (full, '<p class="rule">'),
+        "closed": (make_session(starts_at=now - timedelta(minutes=30), ends_at=now + timedelta(hours=1)),
+                   "Sign-up for this session is closed."),
+        "over": (make_session(starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1)),
+                 '<p class="way-on">'),
+        "cancelled": (make_session(cancelled_at=now), '<p class="way-on">'),
+    }
+
+
+def test_the_session_page_line_shows_in_every_state_after_its_content(client):
+    set_appearance(contact_email=ADDRESS)
+    for state, (session, last) in sessions_in_every_state().items():
+        html = session_page(client, session)
+        found = LINE.search(html)
+        assert found and found.groups() == (ADDRESS, ADDRESS), state
+        assert html.rindex(last) < found.start(), state
+        main = re.search(r"<main[^>]*>(.*)</main>", html, re.S).group(1)
+        assert main.rstrip().endswith(found.group(0)), state
+
+
+def test_the_full_state_has_the_line_below_the_waiting_list_form(client):
+    set_appearance(contact_email=ADDRESS)
+    session, _last = sessions_in_every_state()["full"]
+    html = session_page(client, session)
+    assert "Join the waiting list" in html and html.index("</form>") < LINE.search(html).start()
+
+
+def test_no_line_without_an_email(client):
+    set_appearance(links=LINKS)
+    for state, (session, _last) in sessions_in_every_state().items():
+        assert "Questions?" not in session_page(client, session), state
+
+
+# --- the previews (Rulings 364, 375, §7.5) -----------------------------------------------------
+
+def test_the_previews_show_the_saved_contact(admin_client):
+    set_appearance(club_name="Verein Nord", contact_email=ADDRESS, links=LINKS)
+    session = admin_client.get(PREVIEW_URL, {"page": "session"}).content.decode()
+    assert LINE.search(session).groups() == (ADDRESS, ADDRESS)
+    home = admin_client.get(PREVIEW_URL, {"page": "home", "contact_email": "x@y.example",
+                                          "links": "https://other.example"}).content.decode()
+    line = footer_line(home)
+    assert ADDRESS in line and ">Instagram<" in line and "other.example" not in line and "x@y" not in line
+
+
+def test_the_previews_have_no_contact_without_one(admin_client):
+    Appearance.load()
+    session = admin_client.get(PREVIEW_URL, {"page": "session"}).content.decode()
+    assert "Questions?" not in session and "mailto:" not in session

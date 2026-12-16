@@ -19,7 +19,9 @@ def footer_markup():
 def test_footer_has_no_text_separator_and_two_flex_items():
     footer = footer_markup()
     assert "·" not in footer
-    assert "<p><span>{{ club_name }}</span> <a href=\"{% url 'privacy' %}\">" in footer
+    # Round 32: the club's email and links, when set, sit between the two (Ruling 363 as amended).
+    assert "<p><span>{{ club_name }}</span>{% if theme.contact_email %}" in footer
+    assert "{% endfor %} <a href=\"{% url 'privacy' %}\">" in footer
 
 
 def test_footer_paragraph_is_a_wrapping_flex_row_with_a_gap():

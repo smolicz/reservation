@@ -30,7 +30,8 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer"{% if preview_mode %} inert{% endif %}>
-    <p><span>{{ club_name }}</span> <a href="{% url 'privacy' %}">{% translate "Privacy" %}</a></p>
+    {# The contact sits between the name and Privacy, separated by the row's gap (Ruling 363 as amended). #}
+    <p><span>{{ club_name }}</span>{% if theme.contact_email %} <a href="mailto:{{ theme.contact_email|urlencode:'@+' }}">{{ theme.contact_email }}</a>{% endif %}{% for name, address in theme.links %} <a href="{{ address }}">{{ name }}</a>{% endfor %} <a href="{% url 'privacy' %}">{% translate "Privacy" %}</a></p>
     {% if not preview_mode %}<form class="lang" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Language' %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{% firstof reopen_url request.get_full_path %}">
