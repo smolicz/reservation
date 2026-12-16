@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">
   {% block scripts %}{% endblock %}{% block motion %}{% endblock %}
 </head>
-<body>
+<body>{% if look_preview %}<div class="look-preview-band"><p>{% blocktranslate with when=look_preview.when %}Preview of a look that is not saved. Only in this browser, until {{ when }}.{% endblocktranslate %} <a href="{% url 'look_end' %}">{% translate "End preview" %}</a></p></div>{% endif %}
   {# The organiser preview is a picture of the page: nothing in it can be used. #}
   <header class="site-header{% if theme.header == 'colour' %} site-header-colour{% endif %}{% if theme.pattern and theme.pattern != 'none' %} site-header-pattern-{{ theme.pattern }}{% endif %}"{% if preview_mode %} inert{% endif %}>
     {# Logo alone (Ruling 354): the image names the link, so the name is left out, not hidden. #}{% if theme.logo_url and theme.logo_alone %}<a class="brand brand-alone" href="{% url 'home' %}"><img src="{{ theme.logo_url }}" alt="{{ club_name }}" height="56"></a>{% else %}<a class="brand" href="{% url 'home' %}">{% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="" height="40">{% endif %}<span>{{ club_name }}</span></a>{% endif %}

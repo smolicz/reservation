@@ -145,3 +145,343 @@ def test_the_words_are_in_the_clubs_time_zone_in_summer_too():
     until = int(datetime(2027, 7, 1, 9, 5, tzinfo=ZURICH).timestamp())
     with translation.override("de"):
         assert when_words(until) == "Do, 1. Juli 2027, 09:05"
+
+
+# --- wearing it (Rulings 1004-1007, 1021-1023, 1027; plan task 2) -------------------------------
+
+import re  # noqa: E402
+from html import unescape  # noqa: E402
+
+from django.core import mail  # noqa: E402
+from django.http import HttpResponse  # noqa: E402
+from django.test import Client, RequestFactory  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from signups.middleware import LookPreview  # noqa: E402
+from signups.models import Signup  # noqa: E402
+from tests.factories import make_session, make_signup  # noqa: E402
+from tests.test_appearance_admin import EN, PREVIEW_URL, set_appearance  # noqa: E402
+from tests.test_look_code import DEFAULT  # noqa: E402
+from tests.test_look_for_a_season import today_plan  # noqa: E402
+from theming.icons import icons_version  # noqa: E402
+from theming.look_code import look_code  # noqa: E402
+from theming.models import LOOK, Appearance  # noqa: E402
+from theming.theme import current_theme, own_theme, theme_from  # noqa: E402
+
+SAVED = {**DEFAULT, "accent": "#a23b72"}
+# Follows the device, so the light colours are on screen; another font, so the CSS shows it.
+SEEN = {**DEFAULT, "accent": "#e4572e", "font": "modern", "corners": "round"}
+SEEN_CODE = look_code(SEEN)
+BAND = "Preview of a look that is not saved. Only in this browser, until Fri, Dec. 18, 2026, 14:30."
+
+
+def accent_of(look) -> str:
+    return theme_from(Appearance(**look)).light.accent
+
+
+def own():
+    return set_appearance(**SAVED, club_name="Sonnenberg", notice_text="Bring a hat")
+
+
+def wear(client, code=SEEN_CODE) -> int:
+    """Gives ``client`` the cookie a link would set, and returns its end."""
+    token, until = make_token(code)
+    client.cookies[COOKIE] = token
+    return until
+
+
+def style_of(html) -> str:
+    [style] = re.findall(r"<style>(.*?)</style>", html, re.S)
+    return style
+
+
+def band_of(html) -> str:
+    found = re.findall(r'<div class="look-preview-band">.*?</div>', html, re.S)
+    return found[0] if found else ""
+
+
+def text(html) -> str:
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+@pytest.mark.django_db
+def test_the_home_page_wears_the_preview(client):
+    own()
+    wear(client)
+    html = client.get("/", **EN).content.decode()
+    style = style_of(html)
+    assert f"--accent:{accent_of(SEEN)};" in style
+    assert f"--accent:{accent_of(SAVED)};" not in style
+    assert '"Figtree"' in style and "--radius:18px;" in style
+    assert "Sonnenberg" in html and "Bring a hat" in html  # the name and the notice stay the saved ones
+
+
+@pytest.mark.django_db
+def test_a_session_page_wears_it(client):
+    own()
+    session = make_session()
+    wear(client)
+    html = client.get(reverse("session_detail", args=[session.public_id]), **EN).content.decode()
+    assert f"--accent:{accent_of(SEEN)};" in style_of(html)
+    assert f"--accent:{accent_of(SAVED)};" not in style_of(html)
+
+
+@pytest.mark.django_db
+def test_without_the_cookie_the_page_is_the_saved_look(client):
+    own()
+    wear(Client())  # another browser
+    html = client.get("/", **EN).content.decode()
+    assert f"--accent:{accent_of(SAVED)};" in style_of(html)
+    assert "look-preview-band" not in html
+
+
+@pytest.mark.django_db
+def test_every_families_page_wears_it_with_the_band_before_the_header(client):
+    own()
+    session = make_session()
+    signup = make_signup(session)
+    pending = make_signup(session, status=Signup.Status.PENDING)
+    wear(client)
+    strict = Client(enforce_csrf_checks=True)
+    wear(strict)
+    pages = {
+        "home": client.get("/", **EN),
+        "session": client.get(reverse("session_detail", args=[session.public_id]), **EN),
+        "sent": client.get(reverse("signup_sent", args=[session.public_id]), **EN),
+        "confirm result": client.get(reverse("confirm", args=[pending.token]), **EN),
+        "manage": client.get(reverse("manage", args=[signup.token]), **EN),
+        "privacy": client.get(reverse("privacy"), **EN),
+        "not found": client.get("/s/nope/", **EN),
+        "expired form": strict.post(reverse("session_detail", args=[session.public_id]),
+                                    {"name": "Anna", "email": "anna@example.ch", "adults": "1"}, **EN),
+    }
+    assert {name: r.status_code for name, r in pages.items()} == {
+        **{name: 200 for name in pages}, "not found": 404, "expired form": 403}
+    for name, response in pages.items():
+        html = response.content.decode()
+        assert f"--accent:{accent_of(SEEN)};" in style_of(html), name
+        assert re.search(r'<body><div class="look-preview-band">', html), name
+        assert html.index("look-preview-band") < html.index('<header class="site-header'), name
+        assert "no-store" in response["Cache-Control"], name
+
+
+@pytest.mark.django_db
+def test_the_band_says_what_it_is_until_when_and_how_to_end_it(client, monkeypatch):
+    at(monkeypatch, MADE)
+    own()
+    wear(client)
+    band = band_of(client.get("/", **EN).content.decode())
+    assert text(band) == f"{BAND} End preview"
+    assert re.fullmatch(
+        r'<div class="look-preview-band"><p>[^<]+ <a href="/look/end/">End preview</a></p></div>', band)
+
+
+@pytest.mark.django_db
+def test_the_band_is_no_landmark_and_says_nothing_to_screen_readers(client):
+    own()
+    wear(client)
+    band = band_of(client.get("/", **EN).content.decode())
+    assert "role=" not in band and "aria-" not in band and "inert" not in band
+
+
+@pytest.mark.django_db
+def test_the_bands_styles_are_in_the_pages_own_style(client):
+    """Ruling 1027: appended to theme_css; no <style> in <body>, and site.css stays as it is."""
+    own()
+    wear(client)
+    html = client.get("/", **EN).content.decode()
+    style = style_of(html)
+    assert style.startswith(theme_from(Appearance(**SEEN)).page_css)
+    band_css = style[len(theme_from(Appearance(**SEEN)).page_css):]
+    assert band_css.startswith(".look-preview-band{")
+    assert "background:#1b1b1b" in band_css and "color:#fff" in band_css
+    assert "1px solid #5c5c5c" in band_css
+    assert "min-height:44px" in band_css
+    assert "var(--accent" not in band_css and "var(--link" not in band_css  # the same in every look
+    assert "sticky" not in band_css and "fixed" not in band_css
+    assert "<style" not in html[html.index("<body"):]
+
+
+@pytest.mark.django_db
+def test_without_a_preview_the_page_has_no_band_and_no_band_styles(client):
+    own()
+    html = client.get("/", **EN).content.decode()
+    assert "look-preview-band" not in html
+    assert style_of(html) == current_theme().page_css
+    assert "<body>\n" in html
+
+
+@pytest.mark.django_db
+def test_the_organiser_area_never_wears_it(admin_client):
+    own()
+    wear(admin_client)
+    for url in ("/admin/", "/admin/theming/appearance/1/change/"):
+        html = admin_client.get(url, **EN).content.decode()
+        assert own_theme().admin_css in html, url
+        assert "look-preview-band" not in html, url
+    preview = admin_client.get(PREVIEW_URL + "?accent=%23123456&mode=light", **EN).content.decode()
+    assert "look-preview-band" not in preview
+    assert f"--accent:{accent_of({**DEFAULT, 'accent': '#123456'})};" in preview
+    assert f"--accent:{accent_of(SEEN)};" not in preview
+
+
+@pytest.mark.django_db
+def test_the_cached_appearance_is_never_changed(client, monkeypatch):
+    own()
+    cached = Appearance.load()
+    before = {name: getattr(cached, name) for name in LOOK}
+    monkeypatch.setattr(Appearance, "load", classmethod(lambda cls: cached))
+    wear(client)
+    assert f"--accent:{accent_of(SEEN)};" in style_of(client.get("/", **EN).content.decode())
+    assert {name: getattr(cached, name) for name in LOOK} == before
+    assert not hasattr(cached, "plan_stamp")
+
+
+@pytest.mark.django_db
+def test_a_plan_is_set_aside_and_the_icons_keep_the_familys_version(client):
+    own()
+    today_plan()
+    families = current_theme()
+    assert families.light.accent != accent_of(SAVED)  # the plan's colour
+    wear(client)
+    html = client.get("/", **EN).content.decode()
+    style = style_of(html)
+    assert f"--accent:{accent_of(SEEN)};" in style
+    assert f"--accent:{families.light.accent};" not in style
+    assert f'apple-touch-icon.png?v={icons_version(families)}"' in html
+    assert f"/favicon.svg?v={families.version}" in html
+
+
+@pytest.mark.django_db
+def test_the_mode_and_the_colour_bar_follow_the_preview(client):
+    own()
+    wear(client, look_code({**SEEN, "dark_mode": "on", "motion": "fade"}))
+    html = client.get("/", **EN).content.decode()
+    assert '<html lang="en" data-mode="dark" data-motion="fade">' in html
+    dark = theme_from(Appearance(**{**SEEN, "dark_mode": "on"}))
+    assert f'<meta name="theme-color" content="{dark.theme_color_dark}">' in html
+
+
+@pytest.mark.django_db
+def test_an_email_sent_during_a_preview_wears_the_saved_look(client):
+    own()
+    session = make_session()
+    wear(client)
+    data = {"name": "Anna", "email": "anna@example.ch", "adults": "1", "children": "0", "website": ""}
+    assert client.post(reverse("session_detail", args=[session.public_id]), data, **EN).status_code == 302
+    (message,) = mail.outbox
+    [(html, _type)] = message.alternatives
+    saved = current_theme().light
+    assert f"background:{saved.accent}" in html
+    assert accent_of(SEEN) not in html
+
+
+@pytest.mark.django_db
+def test_the_pictures_keep_the_saved_look(client):
+    own()
+    wear(client)
+    svg = client.get("/favicon.svg")
+    assert current_theme().light.accent in svg.content.decode()
+    assert svg["Cache-Control"] == "public, max-age=3600"
+    assert "Cookie" not in svg.get("Vary", "")
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest["Cache-Control"] == "no-cache"
+    assert accent_of(SEEN) not in manifest.content.decode()
+
+
+@pytest.mark.django_db
+def test_a_preview_page_is_kept_by_no_cache(client):
+    own()
+    wear(client)
+    response = client.get("/", **EN)
+    assert set(response["Cache-Control"].split(", ")) == {"private", "no-store"}
+    assert "Cookie" in response["Vary"]
+
+
+@pytest.mark.django_db
+def test_a_normal_page_keeps_its_headers(client):
+    own()
+    response = client.get("/", **EN)
+    assert "Cache-Control" not in response
+    assert COOKIE not in response.cookies
+
+
+def finish(request, worn=False, content_type="text/html; charset=utf-8"):
+    """The middleware around a view that answers an empty page and says whether it wore a
+    preview, as the context processor does."""
+    def view(request):
+        if worn:
+            request.look_preview_worn = True
+        return HttpResponse("", content_type=content_type)
+    return LookPreview(view)(request)
+
+
+@pytest.mark.django_db
+def test_the_middleware_reads_the_cookie_and_finishes_the_response():
+    factory = RequestFactory()
+    token, until = make_token(SEEN_CODE)
+    request = factory.get("/", HTTP_COOKIE=f"{COOKIE}={token}")
+    response = finish(request, worn=True)
+    assert request.look_preview == Preview(SEEN_CODE, read_look_code(SEEN_CODE), until)
+    assert set(response["Cache-Control"].split(", ")) == {"private", "no-store"}
+    assert response["Vary"] == "Cookie"
+    assert COOKIE not in response.cookies
+    plain = factory.get("/")
+    response = finish(plain)
+    assert plain.look_preview is None
+    assert "Cache-Control" not in response and "Vary" not in response
+
+
+@pytest.mark.django_db
+def test_a_response_that_did_not_wear_it_keeps_its_headers():
+    """A redirect, a picture or a feed draws no page in the look (Ruling 1023)."""
+    token, _until = make_token(SEEN_CODE)
+    request = RequestFactory().get("/", HTTP_COOKIE=f"{COOKIE}={token}")
+    response = finish(request)
+    assert "Cache-Control" not in response and "Vary" not in response
+    request = RequestFactory().get("/favicon.svg", HTTP_COOKIE=f"{COOKIE}={token}")
+    response = finish(request, worn=True, content_type="image/svg+xml")
+    assert "Cache-Control" not in response and "Vary" not in response
+
+
+def deleted(response) -> bool:
+    cookie = response.cookies.get(COOKIE)
+    return (cookie is not None and cookie.value == "" and cookie["max-age"] == 0
+            and cookie["path"] == "/" and cookie["samesite"] == "Lax")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("spoil", ["changed", "ended", "unreadable"])
+def test_a_bad_cookie_is_deleted_and_the_page_is_the_saved_look(client, monkeypatch, spoil):
+    own()
+    at(monkeypatch, MADE)
+    if spoil == "changed":
+        token, _until = make_token(SEEN_CODE)
+        client.cookies[COOKIE] = changed(token, 30)
+    elif spoil == "ended":
+        wear(client)
+        at(monkeypatch, MADE + timedelta(hours=48, seconds=1))
+    else:
+        client.cookies[COOKIE] = signing.dumps({"c": "look2/x", "u": int(MADE.timestamp()) + 60}, salt=SALT)
+    response = client.get("/", **EN)
+    html = response.content.decode()
+    assert f"--accent:{accent_of(SAVED)};" in style_of(html)
+    assert "look-preview-band" not in html
+    assert deleted(response)
+    # Ruling 1040c: a response that deletes the cookie is this browser's alone.
+    assert set(response["Cache-Control"].split(", ")) == {"private", "no-store"}
+
+
+@pytest.mark.django_db
+def test_the_band_ends_the_preview(client):
+    """«End preview» (Ruling 1008): a GET that deletes the cookie and goes home."""
+    own()
+    wear(client)
+    response = client.get("/look/end/", **EN)
+    assert response.status_code == 303
+    assert response["Location"] == "/"
+    assert deleted(response)
+    assert set(response["Cache-Control"].split(", ")) == {"private", "no-store"}
+    html = client.get("/", **EN).content.decode()
+    assert f"--accent:{accent_of(SAVED)};" in style_of(html)
+    assert "look-preview-band" not in html

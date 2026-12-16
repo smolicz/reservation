@@ -1,4 +1,5 @@
 """Turns the stored appearance into CSS custom properties."""
+import copy
 import hashlib
 from dataclasses import dataclass
 
@@ -7,7 +8,7 @@ from django.utils import timezone
 from django.utils.safestring import SafeString
 
 from theming.links import links_of
-from theming.models import Appearance, club_name_of, normalise_heading, version_of
+from theming.models import LOOK, Appearance, club_name_of, normalise_heading, version_of
 from theming.palette import (
     BLACK, WHITE, Palette, build_palettes, mix, normalize_hex, step_until,
 )
@@ -407,3 +408,14 @@ def club_name() -> str:
 def own_theme() -> Theme:
     """The club's own look, whatever is planned: for the organiser area (Ruling 833)."""
     return theme_from(Appearance.load())
+
+
+def preview_theme(look: dict) -> Theme:
+    """The families' look of today with ``look`` (a look code's thirteen values) on a copy, for
+    a browser with a preview (Ruling 1022). The copy keeps ``updated_at`` and any plan's stamp,
+    so the versions, and the icons they name, stay the families'; all thirteen values are
+    replaced, so a plan's look is set aside. The cached appearance is never changed."""
+    worn = copy.copy(planned(Appearance.load()))  # shallow is enough: theme_from reads strings
+    for name in LOOK:
+        setattr(worn, name, look[name])
+    return theme_from(worn)

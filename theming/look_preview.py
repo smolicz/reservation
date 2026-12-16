@@ -9,13 +9,31 @@ from typing import NamedTuple
 
 from django.core import signing
 from django.utils import timezone
+from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.formats import date_format
+from django.utils.safestring import SafeString
 
 from theming.look_code import read_look_code
 
 LOOK_PREVIEW_HOURS = 48
 COOKIE = "look_preview"
 SALT = "theming.look-preview"
+
+# The band's styles, after the page's own in its <style> (Ruling 1027): the same in every look,
+# dark grey with white text and an edge, so no preview's colours reach it (Ruling 1007). It
+# lines up with the header; the link is a 44 px target and follows the words, so on a phone the
+# band takes as few lines as it can. It prints, in black on white with its edge: browsers leave
+# backgrounds off paper, and «End preview» means nothing there (Ruling 1040d).
+BAND_CSS = SafeString(
+    ".look-preview-band{padding:.25rem max(1rem,(100% - var(--col))/2);"
+    "border-block-end:1px solid #5c5c5c;background:#1b1b1b;color:#fff;"
+    'font:.875rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'
+    ".look-preview-band p{min-height:44px;margin:0}"
+    ".look-preview-band a{display:inline-flex;align-items:center;min-height:44px;color:#fff;font-weight:700}"
+    ".look-preview-band a:focus-visible{outline-color:#fff}"
+    "@media print{.look-preview-band{border:1px solid #000;background:#fff;color:#000}"
+    ".look-preview-band a{display:none}}"
+)
 
 
 class NotAPreview(Exception):
@@ -75,3 +93,16 @@ def read_token(token: str, now=None) -> Preview:
     except ValueError:
         raise NotAPreview from None
     return Preview(data["c"], look, data["u"])
+
+
+def keep_from_caches(response) -> None:
+    """A page in a preview's look, or one that sets or deletes the cookie, is this browser's
+    alone: no cache keeps it (Rulings 1005, 1030, 1040c)."""
+    patch_cache_control(response, private=True, no_store=True)
+    patch_vary_headers(response, ("Cookie",))
+
+
+def forget(response) -> None:
+    """Deletes the cookie, with the path and SameSite it is set with (Ruling 1023)."""
+    response.delete_cookie(COOKIE, path="/", samesite="Lax")
+    keep_from_caches(response)

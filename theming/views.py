@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_safe
 
 from theming.icons import ICONS, icons_version, render_icon
+from theming.look_preview import forget
 from theming.models import Appearance, version_of
 from theming.theme import current_theme
 
@@ -160,4 +161,20 @@ def _image_response(request, data, content_type, updated_at):
     response = HttpResponse(data, content_type=content_type)
     _cache_headers(response, request, version_of(updated_at))
     _picture_headers(response)
+    return response
+
+
+def _home() -> HttpResponseRedirect:
+    """A 303 to the home page: the only place a preview's addresses lead (Rulings 1003, 1008)."""
+    response = HttpResponseRedirect(reverse("home"))
+    response.status_code = 303
+    return response
+
+
+@require_safe
+def look_end_view(request):
+    """«End preview» (Ruling 1008): a GET, since it only takes away this browser's own preview
+    and changes nothing on the site."""
+    response = _home()
+    forget(response)
     return response

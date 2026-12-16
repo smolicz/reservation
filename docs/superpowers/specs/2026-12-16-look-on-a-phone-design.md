@@ -326,3 +326,18 @@ Where the build differs from or adds to §2 and §4, these record what was done.
   signature and the payload's shape, then the end, then the code. A link whose 48 hours are
   over answers 410 even when a later version can no longer read its code, so it says what
   happened rather than «not found».
+- **Ruling 1040c — which responses no cache keeps.** Besides a page that wore a preview
+  (Ruling 1005), every response that sets or deletes the cookie gets `Cache-Control:
+  private, no-store` and `Vary: Cookie`: the link's 303, «End preview»'s 303, the 410 page
+  (Ruling 1030), and a page in the saved look whose bad cookie the middleware deletes. A
+  shared cache must not hand one browser's cookie change to another. The headers for wearing
+  go only on an HTML response: `favicon.svg` is drawn from a template with the request, so
+  the context processor runs for it, but it draws the saved look and keeps its own headers.
+  A response that sets a new cookie keeps it, even when the old cookie was bad.
+- **Ruling 1040d — the band's own look.** Besides Ruling 1007's colours: the system font
+  stack at .875rem (rem, so a look's larger text and the reader's own setting still apply),
+  aligned with the header's column. The words and «End preview» are one paragraph, the link
+  an `inline-flex` 44 px target right after the words, so on a phone the band takes as few
+  lines as it can. Its focus ring is white. On paper it is black on white with a black
+  1 px edge, because browsers leave backgrounds off paper, and «End preview» is left out
+  there.
