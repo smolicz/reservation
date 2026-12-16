@@ -289,7 +289,7 @@ from theming.presets import PRESETS  # noqa: E402
 
 SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appearance-admin.js").read_text(
     encoding="utf-8")
-LOOKS = 'const looks = [...names, "heading_font", "pattern", "layout", "text_size", "dark_mode"];'
+LOOKS = 'const looks = [...names, "heading_font", "card_style", "pattern", "layout", "text_size", "dark_mode"];'
 
 
 def test_the_editor_shows_the_field_last_among_the_letters(admin_client):
@@ -350,7 +350,7 @@ def test_the_script_sends_it_after_the_layout():
     assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
     assert ("const value = button.dataset[name];\n          if (value === undefined) {\n"
             "            continue;") in SCRIPT
-    assert len(SCRIPT.encode()) < 15360
+    assert len(SCRIPT.encode()) < 15400
 
 
 def test_ready_made_styles_leave_the_text_size(admin_client):
@@ -398,7 +398,7 @@ def test_after_a_styles_name_the_text_size_may_follow(admin_client):
     """Styles do not set it, so a style's name does not say it (Rulings 350, 378)."""
     from theming.admin import _NOT_IN_A_STYLE
 
-    assert _NOT_IN_A_STYLE == ("pattern", "layout", "text_size", "dark_mode")
+    assert _NOT_IN_A_STYLE == ("card_style", "pattern", "layout", "text_size", "dark_mode")
     set_appearance(**MODERN)
     now = timezone.now()
     EarlierLook.objects.create(**{**ALPINE, "text_size": "larger"}, used_until=now)

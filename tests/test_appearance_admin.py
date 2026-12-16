@@ -514,7 +514,7 @@ def test_the_script_sends_the_pattern_and_presets_leave_it(admin_client):
     script = (Path(__file__).resolve().parent.parent
               / "theming/static/theming/appearance-admin.js").read_text()
     assert 'const names = ["accent", "background", "font", "corners", "header"];' in script
-    assert 'const looks = [...names, "heading_font", "pattern", "layout", "text_size", "dark_mode"];' in script
+    assert 'const looks = [...names, "heading_font", "card_style", "pattern", "layout", "text_size", "dark_mode"];' in script
     # Ready-made styles carry no pattern, so a click keeps the chosen one (as with dark mode).
     assert all("pattern" not in preset for preset in PRESETS)
     set_appearance(pattern="dots")

@@ -262,3 +262,14 @@ Where one of them contradicts a ruling above, this section wins.
   programme in 2030, with the `<style>` contents, the CSRF token, the `?v=` versions and
   the share picture's version blanked. A later round that changes those pages on purpose
   re-pins them, as it does the script's hash.
+- **Ruling 576d — the labels start with a capital.** (Builder.) Ruling 573 writes the
+  earlier-look labels in running text. On the button they are parts joined by « · », and
+  every other part starts with a capital («Round corners», «Always dark»), so the msgids
+  are «Soft cards», «Outlined cards» and «Bold cards» (German «Weiche Karten», «Umrandete
+  Karten», «Kräftige Karten»). They come after the corners and before the pattern, the
+  look's order: «Modern · Club-colour header · Round corners · Outlined cards · Waves»,
+  and after a ready-made style's name «Forest · Bold cards».
+- **Ruling 576e — the comment beside `looks`.** (Builder.) The script's comment says the
+  ready-made styles «carry none of the other four»; with the card style they are five, so
+  it says «five». The word has the same length, so the script is the 15367 bytes of Ruling
+  575 and this is still its only change in behaviour.

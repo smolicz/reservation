@@ -38,6 +38,7 @@ _CHOICES = {
     "font": Appearance.Font.values,
     "heading_font": ["same", *Appearance.Font.values],
     "corners": Appearance.Corners.values,
+    "card_style": Appearance.CardStyle.values,
     "header": Appearance.Header.values,
     "pattern": Appearance.Pattern.values,
     "layout": Appearance.Layout.values,
@@ -54,6 +55,11 @@ _DIFFERENCES = {
         "square": pgettext_lazy("earlier look", "Square corners"),
         "soft": pgettext_lazy("earlier look", "Soft corners"),
         "round": pgettext_lazy("earlier look", "Round corners"),
+    },
+    "card_style": {  # Ruling 573
+        "soft": pgettext_lazy("earlier look", "Soft cards"),
+        "outline": pgettext_lazy("earlier look", "Outlined cards"),
+        "bold": pgettext_lazy("earlier look", "Bold cards"),
     },
     "pattern": {
         "none": pgettext_lazy("earlier look", "No pattern"),
@@ -89,8 +95,9 @@ _HEADER_LABELS = {
     "light": pgettext_lazy("earlier look", "Light header"),
     "colour": pgettext_lazy("earlier look", "Club-colour header"),
 }
-# Ruling 350: what no ready-made style sets, so the only parts after a style's name.
-_NOT_IN_A_STYLE = ("pattern", "layout", "text_size", "dark_mode")
+# Ruling 350: what no ready-made style sets, so the only parts after a style's name (the card
+# style too, Ruling 573).
+_NOT_IN_A_STYLE = ("card_style", "pattern", "layout", "text_size", "dark_mode")
 
 
 def _look_of(appearance: Appearance) -> dict:
@@ -187,8 +194,8 @@ def _note_an_ended_notice(form) -> None:
 
 
 def _preset_named(values: dict, swatch: str):
-    """The label of the preset this look equals in all but pattern, layout, text size and dark
-    mode, if any.
+    """The label of the preset this look equals in all but card style, pattern, layout, text size
+    and dark mode, if any.
     Its second colour (normalised; none equals only none) and its heading font (in its one
     spelling) count like the rest (Ruling 332)."""
     second, heading = second_colour_of(values["second_colour"]), _heading_of(values)
@@ -221,11 +228,11 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
     A look equal to one of the club's ``styles`` (read here when not given) is labelled with
     its name alone, the first in place winning (Rulings 393, 404). Else each label names the
     preset the look equals, else its font and header, then each of
-    second colour, background, corners, pattern, layout, text size and dark mode whose value
-    differs among the current look and the looks shown (Rulings 152, 285, 341); the heading
-    font, where it differs, comes right after the font (Ruling 320, §8.10). After a preset's
-    name only the pattern, the layout, the text size and dark mode can follow: the name says
-    the rest (Ruling 350)."""
+    second colour, background, corners, card style, pattern, layout, text size and dark mode
+    whose value differs among the current look and the looks shown (Rulings 152, 285, 341,
+    573); the heading font, where it differs, comes right after the font (Ruling 320, §8.10).
+    After a preset's name only the card style, the pattern, the layout, the text size and dark
+    mode can follow: the name says the rest (Rulings 350, 573)."""
     own_names = {}
     for style in SavedStyle.objects.all() if styles is None else styles:
         own_names.setdefault(_comparable({name: getattr(style, name) for name in LOOK}), style.name)

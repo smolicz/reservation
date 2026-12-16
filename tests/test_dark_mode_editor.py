@@ -111,7 +111,7 @@ def test_the_first_preview_addresses_carry_the_choice(admin_client, saved):
 
 def test_the_script_watches_the_choice_but_presets_leave_it_alone():
     assert 'const names = ["accent", "background", "font", "corners", "header"];' in SCRIPT
-    assert 'const looks = [...names, "heading_font", "pattern", "layout", "text_size", "dark_mode"];' in SCRIPT
+    assert 'const looks = [...names, "heading_font", "card_style", "pattern", "layout", "text_size", "dark_mode"];' in SCRIPT
     assert "looks.map(" in SCRIPT and "looks.some(" in SCRIPT
     assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
     # One handler for presets and earlier looks: a button without a value (presets
@@ -122,4 +122,4 @@ def test_the_script_watches_the_choice_but_presets_leave_it_alone():
     # A value the browser restores on reload shows the note at once too.
     assert 'fields.dark_mode.addEventListener("change", syncNote);\n  syncNote();' in SCRIPT
     # Round 16 (earlier looks) raised the cap from 10240, round 27 (the second colour) from 12288.
-    assert len(SCRIPT.encode()) <= 15360
+    assert len(SCRIPT.encode()) <= 15400

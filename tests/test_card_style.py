@@ -562,3 +562,104 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
     html = masked(client.get(url, **EN).content.decode())
     assert 'class="card' in html and "Sommerpause" in html
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
+
+
+# --- the editor: previews, earlier looks, the script (Rulings 562, 563, 573, 575) --------------
+
+from tests.test_earlier_looks import MODERN, labels  # noqa: E402
+
+SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+SCRIPT_SHA256 = "cc7502b5e3fdc8814b74533cf06a2a63c5a3093aa3608decc5b6878e3f871ec7"
+
+
+def test_the_preview_takes_the_three_values():
+    from theming.admin import _CHOICES
+
+    assert _CHOICES["card_style"] == ["soft", "outline", "bold"]
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+@pytest.mark.parametrize("style", ["outline", "bold"])
+def test_the_previews_follow_an_unsaved_card_style(admin_client, mode, style):
+    from tests.test_preview_home import get as get_preview
+
+    set_appearance()
+    theme = theme_from(Appearance(card_style=style))
+    palette = theme.dark if mode == "dark" else theme.light
+    for page in ("home", "session"):
+        css = inline_css(get_preview(admin_client, mode=mode, page=page, card_style=style))
+        assert css == theme.css_for_mode(mode, text=True)
+        assert css.count("--card-line:") == 1 and expected_props(theme, palette) in css
+
+
+@pytest.mark.parametrize("asked", [None, "glass", "Bold"])
+def test_a_preview_without_a_known_value_shows_the_saved_one(admin_client, asked):
+    from tests.test_preview_home import get as get_preview
+
+    set_appearance(card_style="outline")
+    params = {} if asked is None else {"card_style": asked}
+    css = inline_css(get_preview(admin_client, mode="light", **params))
+    assert LIGHT_OUTLINE in css
+
+
+def test_the_labels_are_msgids_with_the_earlier_look_context():
+    from theming.admin import _DIFFERENCES
+
+    source = (ROOT / "theming/admin.py").read_text(encoding="utf-8")
+    for value, label in (("soft", "Soft cards"), ("outline", "Outlined cards"), ("bold", "Bold cards")):
+        assert f'"{value}": pgettext_lazy("earlier look", "{label}"),' in source
+    with translation.override("en"):
+        assert {value: str(label) for value, label in _DIFFERENCES["card_style"].items()} == {
+            "soft": "Soft cards", "outline": "Outlined cards", "bold": "Bold cards"}
+    # In the look's order: after the corners, before the pattern.
+    names = list(_DIFFERENCES)
+    assert names.index("card_style") == names.index("corners") + 1 < names.index("pattern")
+
+
+def test_no_ready_made_style_sets_the_card_style():
+    from theming.admin import _NOT_IN_A_STYLE
+
+    assert "card_style" in _NOT_IN_A_STYLE
+    assert all("card_style" not in preset for preset in PRESETS)
+
+
+def test_an_earlier_look_names_its_cards_when_they_differ(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "card_style": "bold"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "card_style": "outline", "corners": "round", "pattern": "waves"},
+                               used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**BASE, "card_style": "bold"}, used_until=now - timedelta(hours=2))
+    assert labels(admin_client) == [
+        "Modern · Club-colour header · Soft corners · Bold cards · No pattern",
+        "Modern · Club-colour header · Round corners · Outlined cards · Waves",
+        "Forest · Bold cards · No pattern",  # never part of a ready-made style: it follows the name
+    ]
+
+
+def test_the_cards_are_named_only_when_they_differ(admin_client):
+    set_appearance(**{**MODERN, "card_style": "bold"})
+    EarlierLook.objects.create(**{**MODERN, "card_style": "bold", "corners": "round"},
+                               used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+    set_appearance(**{**MODERN, "card_style": "soft"})
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners · Bold cards"]
+
+
+def test_the_script_follows_the_card_style_and_a_ready_made_style_keeps_it():
+    script = SCRIPT.read_text(encoding="utf-8")
+    # Ruling 562: after the heading font, with the parts no ready-made style carries.
+    assert ('const looks = [...names, "heading_font", "card_style", "pattern", "layout", "text_size", '
+            '"dark_mode"];') in script
+    assert "// Ready-made styles set the heading font too and carry none of the other five." in script
+    # A ready-made style's button has no data-card_style (test above), and the handler skips a
+    # part a button does not carry, so the select keeps the club's choice (Ruling 554).
+    handler = script[script.index("presets.querySelectorAll"):]
+    assert ("const value = button.dataset[name];\n          if (value === undefined) {\n"
+            "            continue;\n          }") in handler
+
+
+def test_the_script_is_pinned_and_within_its_cap():
+    data = SCRIPT.read_bytes()
+    assert len(data) == 15367 and sha256(data).hexdigest() == SCRIPT_SHA256
+    assert len(data) <= 15400  # Ruling 575
