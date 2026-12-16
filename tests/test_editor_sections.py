@@ -384,3 +384,36 @@ def test_the_colour_box_is_narrow_beside_the_previews(admin_client):
     html = editor(admin_client).content.decode()
     wide = html.split(WIDE, 1)[1].split("\n}", 1)[0]
     assert ".appearance-fields .field-accent .vTextField{inline-size:9em}" in wide
+
+
+# Round 70: nothing overflows the narrower fields column (Rulings 2605, 2624). The file inputs,
+# the second colour's box (no vTextField class, so the accent's 9em never reached it), the
+# cover's frames and the plan's select; the welcome text's box as insurance.
+OVERFLOWS = [
+    ".appearance-fields .field-second_colour input[type=text]{inline-size:9em}",
+    ".appearance-fields input[type=file],.appearance-fields select{min-inline-size:0}",
+    ".appearance-fields .field-cover_previews div.readonly{min-inline-size:0}",
+    ".appearance-fields .cover-frame,.appearance-fields .cover-previews figure{max-inline-size:100%}",
+    ".appearance-fields .field-welcome_text textarea{min-inline-size:0}",
+]
+
+
+def test_nothing_overflows_the_narrower_fields_column():
+    template = TEMPLATE.read_text(encoding="utf-8")
+    rules = wide_rules(template)
+    lines = rules.strip("\n").split("\n")
+    accent = lines.index(".appearance-fields .field-accent .vTextField{inline-size:9em}")
+    assert lines[accent + 1:accent + 1 + len(OVERFLOWS)] == OVERFLOWS  # after the pinned accent rule
+    # With the editor's whole width the fields have room: the rules live in the block alone.
+    outside = template.replace(WIDE + rules + "}", "")
+    assert not any(rule in outside for rule in OVERFLOWS)
+
+
+def test_the_frames_fit_the_preview_column():
+    """Ruling 2650c: beside the fields the previews' section is a scroll box (Ruling 2603); a
+    frame's border no longer makes it 2 px wider than the column, so the section does not scroll
+    sideways. Below the block the frames are as they were."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    assert ".appearance-preview iframe{box-sizing:border-box}" in wide_rules(template).split("\n")
+    assert (".appearance-preview iframe{display:block;inline-size:100%;block-size:720px;"
+            "border:1px solid var(--border-color);border-radius:4px}") in template

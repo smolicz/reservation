@@ -79,6 +79,12 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 .appearance-fields .field-accent .flex-container,.appearance-fields .field-second_colour .flex-container{display:grid;grid-template-columns:auto auto 1fr;justify-items:start;align-items:center;gap:.5rem 0}
 .appearance-fields .appearance-logo-colours,.appearance-fields .appearance-second-none{grid-column:2 / -1;margin-inline-start:0}
 .appearance-fields .field-accent .vTextField{inline-size:9em}
+.appearance-fields .field-second_colour input[type=text]{inline-size:9em}
+.appearance-fields input[type=file],.appearance-fields select{min-inline-size:0}
+.appearance-fields .field-cover_previews div.readonly{min-inline-size:0}
+.appearance-fields .cover-frame,.appearance-fields .cover-previews figure{max-inline-size:100%}
+.appearance-fields .field-welcome_text textarea{min-inline-size:0}
+.appearance-preview iframe{box-sizing:border-box}
 }
 </style>
 {% if has_cover %}<style>
