@@ -325,10 +325,11 @@ want reminders simply does not schedule it.
 ## Your club's look
 
 In the organiser area, open **Website → Appearance**. The page is in
-sections (**Your club**, **Colours**, **Letters**, **Shapes and header**,
-**Home page**, **Cover picture**, **Contact** and **Your styles**); on a wide
-screen the previews sit beside them and stay in view as you scroll, and on a
-narrower one they follow the form, with **See the previews** at the top.
+sections (**Your club**, **Notice**, **Colours**, **Letters**, **Shapes and
+header**, **Home page**, **Cover picture**, **Contact** and **Your
+styles**); on a wide screen the previews sit beside them and stay in view as
+you scroll, and on a narrower one they follow the form, with **See the
+previews** at the top.
 
 - **Ready-made styles:** nine styles set the colours, background, letters,
   corners and header with one click. Forest, Lake, Berry, Sunshine, Coral and
@@ -442,6 +443,11 @@ narrower one they follow the form, with **See the previews** at the top.
   headings on the club colour. The row shows how it looks on an iPhone and
   on Android.
 - **Welcome text:** a few words at the top of the home page.
+- **Notice:** one short line for every family, such as "Summer break until
+  12 August", shown in a band in a tint of the club colour under the header
+  of every members' page (not in emails, posters or the printed programme);
+  with a date under **Show until** it disappears by itself after that day,
+  and the previews show it as you type.
 - **Contact:** **Email for questions** appears at the foot of every page,
   below the sign-up and waiting-list forms (also on a session that has taken
   place or was cancelled) and on the printed programme. Every email to
