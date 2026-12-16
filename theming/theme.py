@@ -155,7 +155,7 @@ class Theme:
     dark_mode: bool = True  # False: always light, whatever the device says
     font_faces: str = ""  # the @font-face rules of the text and heading families; empty for standard
     font_preload: str | None = None  # URL of the text font's latin file, for <link rel="preload">
-    font: str = "standard"  # the saved font choice; the icons and the link card draw with it
+    font: str = "standard"  # the saved text font; the drawn pictures write their facts in it
     second_colour: str = ""  # the chosen second colour as "#rrggbb", or "" for none
     heading_font: str = "standard"  # the headings' font choice, resolved: never "same"
     heading_stack: str = FONT_STACKS["standard"]  # --heading-font, only when it differs from font_stack

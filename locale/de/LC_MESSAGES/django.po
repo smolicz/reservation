@@ -1654,7 +1654,7 @@ msgstr "Immer hell"
 
 msgctxt "earlier look"
 msgid "Same font for headings"
-msgstr "Gleiche Schrift für Überschriften"
+msgstr "Überschriften wie der Text"
 
 msgctxt "earlier look"
 msgid "Headings: Standard"

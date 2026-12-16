@@ -194,3 +194,26 @@ where they differ, this section binds.
 - **8.12 Nothing to do:** the organiser area (it never reads `--font`), the hand-written
   500 page, forced-colours and print blocks, demo data.
 - **8.13 README.** The fonts paragraph and the emails paragraph mention the heading font.
+
+## 9. Final review (after the build)
+
+An independent review found no bug. Every place applies the "same as the text" rule
+through `normalise_heading`, and the fonts load once and in order. The pictures, emails
+and printed pages draw in the right faces, and axe-core reports nothing. Its five
+findings are settled here.
+
+- **Ruling 370 — the programme's "Example" badge** sits inside the session's `h3` and
+  took the heading font. It now sets `font-family: var(--font)`, as Ruling 313 asks of
+  every badge, and the programme test checks it.
+- **Ruling 371 — a test that read the cache.** The test for "the text font as heading
+  font changes nothing" wrote the other spelling with `update()` but read the cached
+  appearance. It now clears the cache first. The behaviour was already right.
+- **Ruling 372 — the long poster title** was checked by hand in Chromium: one A4 page,
+  nothing cut off, with titles of 60 and 115 characters in Classic, Rounded and Easy to
+  read headings. A pytest test would need a browser harness that the suite does not have;
+  the check is recorded here instead.
+- **Ruling 373 — German.** The earlier-look label for "Same font for headings" reads
+  «Überschriften wie der Text». It echoes the select's «Wie der Text» and the other labels
+  («Überschriften: Klassisch»).
+- **Ruling 374 — a stale comment** on `Theme.font` now says the pictures write their facts
+  in it, since their names use the heading font.

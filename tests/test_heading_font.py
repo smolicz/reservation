@@ -2,6 +2,7 @@
 import importlib
 
 import pytest
+from django.core.cache import cache
 from django.utils import timezone, translation
 
 from theming.forms import AppearanceForm
@@ -216,6 +217,7 @@ def test_the_text_font_as_heading_font_changes_nothing(font):
     set_appearance(font=font, heading_font="same")
     before = current_theme()
     Appearance.objects.update(heading_font=font)  # the other spelling, written outside save()
+    cache.clear()  # update() skips save(), which would clear the cached appearance
     after = current_theme()
     assert after.heading_font == font
     assert (str(after.css), str(after.css_for_mode("dark")), after.font_faces, after.heading_font_preload) == (
@@ -342,6 +344,8 @@ def test_the_programme_uses_the_heading_font_for_its_headings(admin_client):
     for selector in (".bar", "h1", "h2", "h3"):
         assert USE in css_rule(own, selector), selector
     assert own.count("--heading-font") == 4
+    # The "Example" badge sits inside the h3 but stays in the text font, like every badge.
+    assert "font-family: var(--font);" in css_rule(own, ".ex")
 
 
 def test_the_poster_uses_the_heading_font_for_its_headings(admin_client):

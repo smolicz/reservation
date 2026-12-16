@@ -42,7 +42,7 @@ def test_earlier_look_heading_font_in_german(admin_client, heading, label):
     EarlierLook.objects.create(**{**MODERN, "heading_font": heading}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=now - timedelta(hours=1))
     first, second = row_buttons(editor(admin_client).replace("Zuletzt verwendet", "Recently used"))
-    assert label in first and "Gleiche Schrift für Überschriften" in second
+    assert label in first and "Überschriften wie der Text" in second
 
 
 def test_modern_headings_over_classic_text_in_german(admin_client):
