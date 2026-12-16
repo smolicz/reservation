@@ -54,6 +54,15 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 .look-code-note:not(:empty){margin-top:4px}
 [aria-invalid=true]+.look-code-note{color:var(--error-fg)}
 @media (max-width: 767px){.look-code-note{padding-inline-start:0}}
+.look-mix p.help{margin:0 0 .75rem}
+.look-mix-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin:0 0 .5rem}
+.look-mix .button{min-block-size:44px;max-inline-size:100%}
+.look-mix .button:focus-visible{outline:2px solid var(--body-fg);outline-offset:2px}
+.look-mix .button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.look-mix .button[aria-disabled=true]:focus,.look-mix .button[aria-disabled=true]:hover{background:var(--button-bg)}
+.look-mix-keep label{display:inline-flex;align-items:center;gap:.375rem;min-block-size:44px;cursor:pointer}
+.look-mix-keep input{margin:0}
+.look-mix-said{margin:0;min-block-size:1.25rem}
 @media (min-width: 1400px){
 .appearance-editor{display:grid;grid-template-columns:minmax(0, 1fr) minmax(26rem, 1fr);gap:2rem;align-items:start}
 .appearance-previews{position:sticky;top:1rem;max-block-size:calc(100vh - 2rem);overflow:auto;margin:0}

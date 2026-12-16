@@ -389,6 +389,14 @@ previews** at the top.
   goes well together: each pairs the club colour with a second colour, and
   the text with a different font for headings. Their buttons show both
   colours.
+- **Try a new look:** right above **Colours**, **Try a new look** mixes the
+  colours, the letters, the shapes and the header into a new look whose
+  parts go together, straight into the fields and the previews; press again
+  for another. Under **Keep**, tick **Colours**, **Letters** or **Shapes and
+  header** to leave that part as it is. **Back** steps back through the looks
+  you tried, up to twenty. Text size, dark mode, motion and the home page are
+  never changed, and nothing is kept until you save. Like a colour you choose
+  yourself, a mixed colour always keeps the text readable.
 - **Your styles:** to keep a look of your own, such as "Summer" or
   "Christmas market", type its name under **Save this look as a style** at
   the end of the page and save. The style keeps the whole look: colours,

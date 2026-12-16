@@ -167,3 +167,86 @@ here and overrides §2 and §3 where they differ.
   Enter and Space still fire `click` on an `aria-disabled` button.
 - **1334 – The live region.** `role="status"`, empty at first, emptied and refilled after
   50 ms (the `say` of `look-code.js`). The focus stays on the pressed button; nothing moves.
+
+## 6. What was built (Rulings 1340a–1340i)
+
+**Files.** `theming/static/theming/look-mix.js` (new, 4977 of its 5000 bytes);
+`theming/templates/admin/theming/appearance/change_form.html` (the box, its script tag and
+its CSS); `tests/test_look_mix.py` (new); `README.md` (a **Try a new look** item after the
+ready-made styles); `docs/test-tour.md` (step 18 of the Appearance part).
+`appearance-admin.js` and `look-code.js` (3595 bytes) are unchanged; no model, form,
+migration or view changed (Ruling 1315). No test was re-pinned.
+
+**Tests** (`tests/test_look_mix.py`). In node, with a seeded random: the groups; `toHex`
+against a Python copy of Ruling 1306's steps (lowered, not clipped: lightness and hue
+stay); every value among the options; the colours' format, ranges and the second colour's
+four hue steps; none, plain and "No pattern" about half the time; every pair and only the
+pairs, filtered by the options, the even fallback and "same"; kept sections never change;
+every press changes a free field; a look equal to the form is drawn again; `null`; the
+same seed, the same look. On a small stand-in page run in node: the box stays hidden
+without any one of the nine; it is moved before Colours and shown; each changed field
+gets its own bubbling `change` or `input` and the others none; Back in turn, silent when
+empty; a kept section holds through Back and a hand edit to it stays; all kept; at most
+twenty. On the page: the box, its words and `data-` words, the buttons, the keep group
+without fieldset or names, the empty region, its place after the ready-made styles in the
+left column, none for a viewer, the three tags in order, nowhere else, the ticks in German
+equal to the German section headings; the size cap, no words in the script, the words it
+reads, `addEventListener` only; the CSS rules of task 3. `tests/test_editor_sections.py`
+passes unchanged.
+
+**English msgids** (all without context): "Try a new look"; "Mixes the colours, the
+letters, the shapes and the header. Text size, dark mode, motion when scrolling and the
+home page stay as they are. Nothing is kept until you save." (Ruling 1327's English);
+"Back"; "Keep:"; "A new look is in the previews. Save to keep it."; "The look before is
+back."; "Nothing left to mix: untick a box.". The ticks use the existing "Colours",
+"Letters" and "Shapes and header".
+
+- **1340a – A value the form does not offer is never written.** "same" replaces a heading
+  font equal to the text font only when the heading select offers "same"; the pattern is
+  "none" half the time only when the select offers "none", otherwise one of the others
+  evenly.
+- **1340b – The script, like the box, is for editors only.** Its tag is inside
+  `{% if has_change_permission %}`: a viewer's page loads nothing it cannot use. The script
+  still does nothing when one of the nine fields is missing (Ruling 1322).
+- **1340c – The help.** The sentence is the admin's `help` paragraph
+  (`id="look-mix-help"`) and describes "Try a new look" through `aria-describedby`, as the
+  look code's help describes its box.
+- **1340d – The ticks.** Each tick's `value` is its section's key (`colours`, `letters`,
+  `shapes`) and it has `autocomplete="off"`: a reload never brings a tick back, just as it
+  never brings back the looks for Back (Ruling 1310). The free sections are the unticked
+  boxes, read at each press.
+- **1340e – Where the box is in the template.** Right after the ready-made styles'
+  section, before "See the previews". Several tests cut that section at its first
+  `</section>`; they still see only its own buttons. The script finds the Colours section
+  from the club colour's own field (its closest `fieldset`).
+- **1340f – Each handler checks the state, not the attribute.** "Try a new look" looks at
+  the unticked boxes and Back at its list; `aria-disabled` is written from the same state
+  on load, on every tick's `change` and after every press (Ruling 1333).
+- **1340g – The look of the box.** Both rows are wrapping flex rows. The buttons are 44 px
+  tall, like the look code's Copy; each tick and its label is a 44 px tall target. A button
+  with `aria-disabled="true"` is at opacity .55 with `cursor:not-allowed`, and the admin's
+  darker background on focus and hover is held off for it. The keyboard focus ring is a
+  2 px outline in the text colour; it dims with the button and still stands out at 3.2:1
+  (light) and 5.5:1 (dark).
+- **1340h – The live region reserves one line**, so the fields below do not move when it
+  first speaks.
+- **1340i – The CSS is in the page's one style block** for editors and viewers alike; it
+  styles nothing on a viewer's page, which has no box.
+
+**Browser check** (Playwright, Chromium, own server and database; screenshots in
+`/tmp/claude-0/s/869182837240/scratchpad/r57check/`). At 1280 the box is shown right
+before Colours. A press by keyboard changes the fields, the colour picker follows, the
+light preview's address changes, the look code changes and "Not saved yet." shows, the
+region says the sentence and the focus stays on the button. With Colours kept the colours
+hold. With all three kept the button is `aria-disabled`, dimmed, still focusable by
+keyboard with its ring; Enter and Space say "Nothing left to mix: untick a box." and
+change nothing. Back five times brings back the saved values, the saved code and preview,
+hides the note, and then Back is `aria-disabled` and silent. Every button and tick is
+44 px tall. At 390 the rows wrap and nothing scrolls sideways. axe finds nothing on the
+whole page at 1280 and 390 (light), nor in the box in dark mode. Without the script the
+box stays hidden. Chromium logs "unload is not allowed" from Django's own jQuery, with or
+without this script.
+
+**Not done here.** The German (§3 and Ruling 1327) is the main session's; so is a German
+look at the box on a 390 px phone, where «Neues Erscheinungsbild ausprobieren» is the
+longest button (it may wrap inside the button, which the CSS allows).

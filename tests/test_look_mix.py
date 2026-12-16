@@ -335,7 +335,7 @@ def test_the_box_follows_the_ready_made_styles_in_the_left_column(admin_client):
 @pytest.mark.django_db
 def test_a_viewer_gets_no_box_and_no_script(client):
     html = page(staff_client(client, "view_appearance"))
-    assert "look-mix" not in html and "Try a new look" not in html
+    assert OPEN not in html and "look-mix.js" not in html and "Try a new look" not in html
 
 
 @pytest.mark.django_db
@@ -550,3 +550,35 @@ def test_back_keeps_at_most_twenty_looks():
     out = on_the_page(steps)
     assert out[25 + 20]["values"] == out[5]["values"]  # the five oldest fell off
     assert out[25 + 20]["back"] == "true" and out[25 + 21]["events"] == []
+
+
+# --- the look of the box (plan task 3) ----------------------------------------------------------
+
+TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
+
+
+def rule(selector) -> str:
+    """The declarations of the template's one rule for exactly this selector."""
+    css = TEMPLATE.read_text(encoding="utf-8")
+    [found] = re.findall(r"(?:^|[}\n])" + re.escape(selector) + r"\{([^}]*)\}", css)
+    return found
+
+
+def test_the_rows_wrap_on_a_phone():
+    assert {"display:flex", "flex-wrap:wrap"} <= set(rule(".look-mix-row").split(";"))
+
+
+def test_the_buttons_and_the_ticks_are_big_enough_to_hit():
+    """WCAG 2.2 target size: at least 24 px; the box's buttons are 44 px like the look code's."""
+    assert "min-block-size:44px" in rule(".look-mix .button").split(";")
+    keep = rule(".look-mix-keep label").split(";")
+    assert "display:inline-flex" in keep and "min-block-size:44px" in keep
+
+
+def test_an_aria_disabled_button_looks_dimmed_and_keeps_its_focus_ring():
+    dimmed = set(rule(".look-mix .button[aria-disabled=true]").split(";"))
+    assert {"opacity:.55", "cursor:not-allowed"} <= dimmed
+    assert "outline:2px solid var(--body-fg)" in rule(".look-mix .button:focus-visible").split(";")
+    # The admin darkens a focused or hovered button; a dimmed one stays as it is.
+    assert rule(".look-mix .button[aria-disabled=true]:focus,.look-mix .button[aria-disabled=true]:hover") \
+        == "background:var(--button-bg)"

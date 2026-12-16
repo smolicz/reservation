@@ -141,6 +141,13 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     that is not saved. Only in this browser, until …» with **End preview**; a session
     page wears it too. On the computer the home page keeps the saved colour. Tap **End
     preview**: the phone shows the saved look again.
+18. Above **Colours**, press **Try a new look** a few times.
+    **Expect:** each press puts a new mix of colours, fonts, corners, cards, header and
+    pattern into the fields and the previews, with «A new look is in the previews. Save
+    to keep it.»; text size, dark mode, motion and the home page stay. Tick **Colours**
+    under **Keep** and press again: the colours stay. Tick all three: the button looks
+    dimmed and a press says «Nothing left to mix: untick a box.». Untick them and press
+    **Back** until it is dimmed: the saved look is back and «Not saved yet.» is gone.
 
 ## 3. Sessions
 
