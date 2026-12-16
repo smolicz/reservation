@@ -18,9 +18,8 @@ def client_address(request) -> str:
     return request.META.get("REMOTE_ADDR", "unknown")
 
 
-def allow(request, limit: int = 10, window: int = SIGNUP_WINDOW, scope: str = "signup") -> bool:
-    """Count this request; False once the address has used up its allowance."""
-    key = f"ratelimit:{scope}:{client_address(request)}"
+def allow_key(key: str, limit: int, window: int) -> bool:
+    """Count one use of ``key``; False once it has had ``limit`` in ``window`` seconds."""
     cache.add(key, 0, timeout=window)
     try:
         count = cache.incr(key)
@@ -28,6 +27,11 @@ def allow(request, limit: int = 10, window: int = SIGNUP_WINDOW, scope: str = "s
         cache.set(key, 1, timeout=window)
         count = 1
     return count <= limit
+
+
+def allow(request, limit: int = 10, window: int = SIGNUP_WINDOW, scope: str = "signup") -> bool:
+    """Count this request; False once the address has used up its allowance."""
+    return allow_key(f"ratelimit:{scope}:{client_address(request)}", limit, window)
 
 
 class AdminLoginLimit:
