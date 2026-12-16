@@ -551,9 +551,18 @@ def test_the_picture():
 
 
 def test_the_card_styles():
-    assert rule(".thumb-outline .thumb-card").startswith("border:1px solid ")
-    assert "box-shadow:none" in rule(".thumb-outline .thumb-card")
-    assert rule(".thumb-bold .thumb-card") == "border:2px solid var(--thumb-text);box-shadow:2px 2px 0 var(--thumb-line)"
+    """Outlined: a 1px line of the text colour, 30 % as on the pages; bold: a 2px line in the text
+    colour and a 2px offset shadow in the club colour's edge shade. Drawn inside the card, so «Aa»,
+    the bar and the dot sit alike on every card (2550d)."""
+    assert rule(".thumb-outline .thumb-card") == (
+        "box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--thumb-text) 30%,transparent)")
+    assert rule(".thumb-bold .thumb-card") == (
+        "box-shadow:inset 0 0 0 2px var(--thumb-text),2px 2px 0 var(--thumb-line)")
+    # The bold line's 2px: «Aa» a pixel lower, the bar and the dot a pixel lower.
+    assert rule(".thumb-bold .thumb-card::before") == "top:1px"
+    assert rule(".thumb-bold .thumb-bar,.thumb-bold .thumb-dot") == "bottom:2px"
+    cards = rule(".thumb-card") + rule(".thumb-outline .thumb-card") + rule(".thumb-bold .thumb-card")
+    assert "border:" not in cards and "border-width" not in cards
 
 
 def test_the_glow():
@@ -582,7 +591,8 @@ def test_forced_colours():
     inside = block(FORCED)
     assert rule(".look-thumb", inside) == "border-color:CanvasText;background-image:none"
     assert rule(".look-thumb .thumb-band", inside) == "-webkit-mask:none;mask:none;border-bottom:1px solid CanvasText"
-    assert rule(".thumb-card,.thumb-bar,.thumb-dot", inside) == "border:1px solid CanvasText"
+    # Lines inside their boxes, which move nothing: «Aa» and the bar stay apart (2550e).
+    assert rule(".thumb-card,.thumb-bar,.thumb-dot", inside) == "outline:1px solid CanvasText;outline-offset:-1px"
     assert css().index(SUPPORTS) < css().index(FORCED)  # after the masks, so it wins
 
 

@@ -1,7 +1,5 @@
-/* The picture of a look on the editor's style buttons (round 69, Rulings 2502-2505, 2523-2528):
-   the page, the header band, a card with «Aa» in the heading letters, the button's bar and the
-   second colour's dot. The colours are the button's --thumb-* properties. Only «Aa» is drawn in
-   these faces, so only their latin files, each loaded when a picture first shows it. */
+/* A look's picture on the editor's style buttons (round 69, Rulings 2502-2505, 2523-2528), in
+   the button's --thumb-* colours. Only «Aa» is drawn in these faces: their latin files alone. */
 @font-face{font-family:"Nunito";font-display:swap;font-weight:200 1000;src:url(fonts/nunito-latin-wght-normal.woff2) format("woff2")}
 @font-face{font-family:"Literata";font-display:swap;font-weight:200 900;src:url(fonts/literata-latin-wght-normal.woff2) format("woff2")}
 @font-face{font-family:"Figtree";font-display:swap;font-weight:300 900;src:url(fonts/figtree-latin-wght-normal.woff2) format("woff2")}
@@ -12,25 +10,27 @@
 .thumb-band{top:0;left:0;width:100%;height:12px;background:var(--thumb-band)}
 .thumb-light .thumb-band{border-top:2px solid var(--thumb-line);box-shadow:0 1px rgb(0 0 0/.08)}
 .thumb-card{left:5px;bottom:5px;width:40px;height:20px;border-radius:var(--thumb-radius);background:var(--thumb-card);box-shadow:0 1px 3px rgb(0 0 0/.25)}
-.thumb-card::before{content:"Aa";position:absolute;left:4px;top:1px;color:var(--thumb-text);font:700 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.thumb-card::before{content:"Aa";position:absolute;left:4px;top:0;color:var(--thumb-text);font:700 13px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .thumb-rounded .thumb-card::before{font-family:"Nunito",ui-rounded,sans-serif}
-.thumb-classic .thumb-card::before{font-family:"Literata",Georgia,serif}
+.thumb-classic .thumb-card::before{font-family:"Literata",Georgia,serif;margin-top:-1px}
 .thumb-modern .thumb-card::before{font-family:"Figtree",sans-serif}
 .thumb-legible .thumb-card::before{font-family:"Atkinson Hyperlegible Next",Verdana,sans-serif}
-.thumb-outline .thumb-card{border:1px solid color-mix(in srgb,var(--thumb-text) 30%,transparent);box-shadow:none}
-.thumb-bold .thumb-card{border:2px solid var(--thumb-text);box-shadow:2px 2px 0 var(--thumb-line)}
+.thumb-outline .thumb-card{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--thumb-text) 30%,transparent)}
+.thumb-bold .thumb-card{box-shadow:inset 0 0 0 2px var(--thumb-text),2px 2px 0 var(--thumb-line)}
+.thumb-bold .thumb-card::before{top:1px}
 .thumb-bar{left:4px;bottom:3px;width:10px;height:4px;border-radius:2px;background:var(--thumb-accent)}
 .thumb-dot{left:16px;bottom:3px;width:4px;height:4px;border-radius:50%;background:var(--thumb-second)}
-/* The edge with the club-colour header, as edge.css draws it: a 4px tile under a solid top. */
+.thumb-bold .thumb-bar,.thumb-bold .thumb-dot{bottom:2px}
+/* The edge as edge.css draws it: a 4px tile under a solid top. */
 @supports ((mask-image:url(x)) or (-webkit-mask-image:url(x))){
 .thumb-curve{--thumb-edge:url(edges/curve.svg) bottom/100% 4px no-repeat}
 .thumb-slant{--thumb-edge:url(edges/slant.svg) bottom/100% 4px no-repeat}
 .thumb-wave{--thumb-edge:url(edges/wave.svg) bottom/16px 4px repeat-x}
 .thumb-curve .thumb-band,.thumb-slant .thumb-band,.thumb-wave .thumb-band{-webkit-mask:linear-gradient(#000 0 0) top/100% 9px no-repeat,var(--thumb-edge);mask:linear-gradient(#000 0 0) top/100% 9px no-repeat,var(--thumb-edge)}
 }
-/* The system's colours: outlines, no gradient and no mask. */
+/* Forced colours: outlines, no gradient, no mask. */
 @media (forced-colors:active){
 .look-thumb{border-color:CanvasText;background-image:none}
 .look-thumb .thumb-band{-webkit-mask:none;mask:none;border-bottom:1px solid CanvasText}
-.thumb-card,.thumb-bar,.thumb-dot{border:1px solid CanvasText}
+.thumb-card,.thumb-bar,.thumb-dot{outline:1px solid CanvasText;outline-offset:-1px}
 }
