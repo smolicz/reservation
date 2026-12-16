@@ -32,13 +32,15 @@ from signups.templatetags.categories import colour_dot
 
 
 def _fields_but_reminded() -> list[str]:
-    """Every column an admin save may write: all but the key and `reminded_at`.
+    """Every column an admin save may write: all but the key, `reminded_at` and `arrived_at`.
 
-    A cron claim between this page's load and save must not be undone by writing
-    the old value back (SQLite's IMMEDIATE lock serialises that; PostgreSQL does not)."""
+    Neither is on the page, and each is set elsewhere at any moment: a cron claim, or a
+    tick at the door on the attendance list (Ruling 686). One that lands between this
+    page's load and save must not be undone by writing the old value back (SQLite's
+    IMMEDIATE lock serialises that; PostgreSQL does not)."""
     return [
         f.name for f in Signup._meta.concrete_fields
-        if not f.primary_key and f.name != "reminded_at"
+        if not f.primary_key and f.name not in ("reminded_at", "arrived_at")
     ]
 
 
@@ -971,9 +973,9 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
     search_fields = ["name", "email"]
     fields = [
         "session", "name", "email", "adults", "children", "status", "waiting_since",
-        "reminded_at", "late_cancel", "no_show",
+        "reminded_at", "late_cancel", "no_show", "arrived_at",
     ]
-    readonly_fields = ["waiting_since", "reminded_at"]
+    readonly_fields = ["waiting_since", "reminded_at", "arrived_at"]
     actions = ["mark_no_show", "clear_no_show"]
 
     def save_model(self, request, obj, form, change):
@@ -986,11 +988,12 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
         moved_session = old_session_id not in (None, obj.session_id)
         if moved_session:
             obj.reminded_at = None  # the new session's window decides (shown on the page)
+            obj.arrived_at = None  # the tick was for the old session's door (Ruling 700a)
         _prepare_for_save(obj, is_new=not change)
         if change:
-            obj.save(update_fields=_fields_but_reminded())  # never writes reminded_at back
+            obj.save(update_fields=_fields_but_reminded())  # never writes either back
             if moved_session:
-                Signup.objects.filter(pk=obj.pk).update(reminded_at=None)
+                Signup.objects.filter(pk=obj.pk).update(reminded_at=None, arrived_at=None)
         else:
             obj.save()
         # A family put on the waiting list by hand while places are free moves

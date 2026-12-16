@@ -277,6 +277,8 @@ class Signup(models.Model):
     manual = models.BooleanField(_("entered by an organiser"), default=False, editable=False)
     late_cancel = models.BooleanField(_("late cancellation"), default=False)
     no_show = models.BooleanField(_("did not turn up"), default=False)
+    # Ticked at the door on the attendance list (Ruling 671). Only the list writes it.
+    arrived_at = models.DateTimeField(_("arrived at"), null=True, blank=True, editable=False)
     created_at = models.DateTimeField(_("signed up at"), auto_now_add=True)
     confirmed_at = models.DateTimeField(_("confirmed at"), null=True, blank=True, editable=False)
     cancelled_at = models.DateTimeField(_("deregistered at"), null=True, blank=True, editable=False)

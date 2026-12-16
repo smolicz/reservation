@@ -400,7 +400,7 @@ def cancel_session(session, now=None, *, reason: str = "") -> int:
         )
         if not claimed:
             return 0
-        session.signups.update(late_cancel=False, no_show=False)
+        session.signups.update(late_cancel=False, no_show=False, arrived_at=None)  # Ruling 688
     session.cancelled_at, session.cancel_reason = now, reason
     return _notify_attending(session, messages.SESSION_CANCELLED)
 

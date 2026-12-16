@@ -3,6 +3,7 @@ from unittest import mock
 
 import pytest
 from django.core import mail
+from django.utils import timezone
 
 from signups import services
 from signups.models import Signup
@@ -142,10 +143,11 @@ def test_session_changed_counts_failed_emails_and_carries_on():
 
 def test_cancel_session_notifies_and_wipes_penalties():
     s = make_session()
-    make_signup(s, email="in@example.ch", no_show=True)
+    make_signup(s, email="in@example.ch", no_show=True, arrived_at=timezone.now())
     services.cancel_session(s)
     assert s.is_cancelled and len(mail.outbox) == 1
     assert not s.signups.filter(no_show=True).exists()
+    assert not s.signups.filter(arrived_at__isnull=False).exists()  # Ruling 688
 
 
 def test_cancelling_a_session_twice_sends_one_round_of_emails():
