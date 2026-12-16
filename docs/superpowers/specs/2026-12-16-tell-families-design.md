@@ -226,8 +226,125 @@ list action label «Cancel selected sessions» stays.
 - The script: size cap, loaded only on the session change page, and the three ids it
   watches exist on that page.
 - The reason is read-only in the admin once set.
-EOF
-git add docs/superpowers/specs/2026-12-16-tell-families-design.md; git commit -q -m "Round 45 spec: tell families with care (Rulings 658-670), from the organiser critique
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01Uj7TX3ok3GY9irQE7xhG2J"; for i in 1 2 3 4; do git push -q -u origin claude/brave-euler-0s28qv && break || sleep $((2**i)); done; git log --oneline -1
+## 6. The builder check (Rulings 701–716)
+
+A read-only builder check ran against HEAD and round 43's finished worktree. Its
+findings, decided. Where they differ from §3, these win.
+
+- **Ruling 701 — a permission hole, closed.** `cancel_sessions` has no `permissions=`,
+  so today a view-only staff user can call sessions off from the list. The action
+  becomes `@admin.action(description=…, permissions=["change"])`. The cancel view checks
+  `self.has_change_permission(request)` and raises `PermissionDenied` (403). The red
+  button shows only with that permission. A test covers a view-only user: no action in
+  the dropdown, and 403 on the page.
+- **Ruling 702 — when a session can still be called off (replaces Ruling 659's
+  "already started").**
+  - Calling off is refused only once the session has taken place (`ends_at <= now`),
+    with «Dieser Anlass hat bereits stattgefunden.».
+  - A session that is under way, such as a snow day noticed five minutes in, can still
+    be called off, as the list action allows today. Calling off also clears the
+    no-show and late marks, which is right at that moment.
+  - The button, the page and the list action use one predicate. It is a model method
+    `Session.has_taken_place(now=None)`.
+- **Ruling 703 — services keep their shape.**
+  - `session_changed` and `cancel_session` still return the number of failed sends;
+    existing tests pin that.
+  - `cancel_session(session, now=None, *, reason="")` stores the reason and the time
+    with one guarded update before any email is built:
+    `Session.objects.filter(pk=…, cancelled_at__isnull=True).update(...)`. If no row
+    changed, another request got there first, and it returns 0 without sending.
+  - The views compute `services.attending(session)` once and derive the count told and
+    the names without an address from that same list. "Told" is the number with an
+    address minus the failed sends.
+  - The submit button is disabled on submit, as the note page does (Ruling 253).
+- **Ruling 704 — the cancelled email, byte for byte.** Hash tests pin the cancelled
+  email. Without a reason, the text and HTML output must stay identical: no stray
+  newline or space from the new `{% if %}`. With a reason, the text gets the reason as
+  its own paragraph before «Sie müssen nichts tun.», and the HTML gets one escaped
+  `<p>` at the same place.
+- **Ruling 705 — the reason field.**
+  - `Session.cancel_reason` is `editable=False`, so it never appears in a generic form.
+    It shows through `readonly_fields` only when the session is cancelled.
+  - It is not added to the copied fields: a copy is never called off.
+  - The cancel page uses its own `forms.Form`. Its `CharField(max_length=300,
+    required=False)` collapses whitespace in `to_python`, before the length check. An
+    error shows on the page.
+- **Ruling 706 — where the reason shows to families (refines Ruling 662).**
+  - Round 43 moved the cancelled notice right after the h1. The notice becomes `<div
+    class="notice notice-bad">` holding the icon and a `<div>`. That `<div>` holds the
+    existing sentence's `<p>` and, with a reason, `<p class="cancel-reason">`. A `<p>`
+    is never nested in a `<p>`.
+  - The manage page (which the email links to) shows the same reason, through a
+    shared include `signups/_cancel_reason.html`. The door poster does not.
+- **Ruling 707 — the shortcuts do not fire events (corrects Ruling 668).**
+  - Django's calendar, clock, «Heute» and «Jetzt» set `.value` and fire nothing.
+  - The script listens to `input`, `change`, `focusin`, `focusout` and `click` on the
+    form, and re-checks in a `setTimeout(…, 0)`. It also checks once on load, because
+    browsers restore typed values on reload and back.
+- **Ruling 708 — the baseline is the saved session, not `defaultValue`.**
+  - After a failed save, `defaultValue` is the typed value. So the note block carries
+    `data-saved-date`, `data-saved-time` and `data-saved-place`, formatted as the
+    widgets render them, from the saved object.
+  - When the form comes back bound with `starts_at` or `place` in `changed_data`, the
+    block is rendered already shown.
+- **Ruling 709 — where the note and the script go.**
+  - The block sits in `{% block submit_buttons_bottom %}`, just above the save row.
+    That is where the decision is made, and the start's fieldset has no end of its own
+    to hang it on.
+  - The block's style adds `[hidden]{display:none !important}` for the admin CSS.
+  - The script is a `<script defer>` in the change form's `extrahead`, only when
+    `change` and the block is rendered. There is no `Media` class: one would load the
+    script on the add page and the list too.
+  - There is no separate session admin CSS file. The red button's rule goes in the
+    change form's existing `<style>`:
+    `.object-tools a.cancel-session:link, .object-tools a.cancel-session:visited {background: var(--delete-button-bg)}`,
+    and on `:hover` and `:focus`, `var(--delete-button-hover-bg)`.
+- **Ruling 710 — the live region.** A permanent, empty `<div role="status">` wraps the
+  block. The script toggles the hidden inner block inside it, so screen readers
+  announce it when it appears.
+- **Ruling 711 — the correction box on the form.**
+  - `just_a_correction` is declared on `SessionAdminForm`. It is deleted in `__init__`
+    on the add page and for users without the change permission, as `new_category` is.
+  - It is rendered by hand in the note block.
+  - `changed_data` drops it, so Django's history never logs it, and a ticked box alone
+    does not count as a change.
+  - `save_related` reads it from `form.cleaned_data`.
+- **Ruling 712 — messages come after Django's.**
+  - Django adds its own «… wurde erfolgreich geändert» in `response_change`, after
+    `save_related`. So `save_related` stores the outcome on the request (told, names
+    without an address, failed). `response_change` calls `super()` first, then adds the
+    Ruling 667 message, the names warning and `_warn_failed`.
+  - The correction message is the info «Die Familien wurden nicht informiert (nur eine
+    Korrektur).», with no "Saved." in front, because Django already says that.
+  - The moved-up report stays where it is.
+- **Ruling 713 — the list action's page, exactly.**
+  - It posts back to the changelist with `{% csrf_token %}`, one hidden
+    `_selected_action` per session that can be called off (`unlocalize`), exactly one
+    `action=cancel_sessions`, `post=yes`, and the reason. This mirrors Django's own
+    delete-selected confirmation.
+  - The confirming POST checks again which sessions can be called off, from fresh rows,
+    and reports the actual numbers.
+  - The button counts sign-ups across the sessions; a family in two sessions counts
+    twice.
+  - A family count of 0 gives «Ja, absagen».
+- **Ruling 714 — names, capped.**
+  - The cancel page lists every name without an address in a `<ul>`.
+  - Messages use the existing `names_of()` cap (notes.py, at most 20).
+  - The message reuses the note feature's existing msgid "No email address, please tell
+    them yourself: %(names)s". No near-duplicate is added.
+  - Failed sends stay a count, as `_warn_failed` gives today; they are not named.
+- **Ruling 715 — who is never told.** Unconfirmed sign-ups (pending) are not in
+  `attending()`: they never hear of a change or a cancellation, as today. The confirm
+  link of a pending sign-up for a cancelled session already shows the cancelled page.
+- **Ruling 716 — smaller points.**
+  - The cancel page's buttons are at least 44 px tall at 390 wide. Its own `<style>`
+    sets them, and «Abbrechen» uses `class="button cancel-link"` with the existing
+    "Cancel" msgid.
+  - The breadcrumb copies the note page's block, with the session's title alone.
+  - A nonexistent pk is a 404.
+  - The cancel view does nothing on GET or HEAD; only POST cancels.
+  - The unused msgid "The selected sessions were cancelled." goes.
+  - English copy in round 45 says "called off" throughout; the existing action label
+    stays.
+  - A test confirms `makemigrations --check` passes after the migration (0014).
