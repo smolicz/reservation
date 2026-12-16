@@ -1,6 +1,7 @@
 # Round 63: dates on one card
 
-Date: 2026-12-16. Rulings 1901–1914; builder check 1921–1934 (§3); built 1950a… (§4).
+Date: 2026-12-16. Rulings 1901–1914; builder check 1921–1934 (§3); built 1950a… (§4); the
+German 1960 (§5); code review 1961–1965 (§6).
 
 ## 1. Why
 
@@ -332,3 +333,165 @@ comment. The German is the main session's (Ruling 1911): «Weitere Daten», «An
   plural is right after one. The chip's date is `D j.n.`, «Do 14.3.», as Swiss calendars
   write it. `tests/test_german_round63.py` pins all six, and was red before the catalogue
   had them.
+
+## 6. Code review (Rulings 1961–1965)
+
+The review found three faults and one blind test. Its probes and its fuzz are now in
+`tests/test_dates_on_one_card.py`. The owner was away, so the builder decided the details below
+(1965a…).
+
+- **Ruling 1961 — «More sessions» leaves out the page's whole kind.** *Found:* `leave_out`
+  held only the twelve dates that «Other dates» shows. With a run of more than thirteen, the
+  rest of the page's own kind was still offered, and `dates.firsts()` kept one of them, often
+  in the first place. *Done:* when «Other dates» shows, «More sessions» leaves out every
+  upcoming date of the page's kind. Tested with runs of 14, 16 and 30, from the first date and
+  from the middle of the run, with and without a category shared with another session. Ruling
+  1905's "at most one date of any other kind" stays as Ruling 1950h amended it, and that is
+  confirmed: a kind of two keeps both its dates, and a kind of three or more keeps only its
+  first. A test shows both beside a run of twenty.
+- **Ruling 1962 — examples never group with real sessions.** *Found:* `kind_key` left out
+  `is_example`, and neither **Copy** (`_copied_values`) nor **Repeat** (`COPIED_FIELDS` in
+  `_make`) copies the flag. So copies of a demo example matched it. The example's card carried
+  the real dates, a real date's page showed the example as an unmarked chip, and «More
+  sessions» elsewhere kept only the example. *Done:* the key's last member is
+  `session.is_example`. The tests make three copies of the demo's forest afternoon with the
+  **Repeat** page itself. Then the example's card has no chips, and the copies share a card of
+  their own. A copy's «Other dates» are the other two copies, and the example's page has none.
+  The gym's «More sessions» shows the example, the first copy and the lantern crafting.
+- **Ruling 1963 — every date can be reached.** *Found:* the home card shows eight chips, and
+  its «+N more» leads to the first date's page. That page showed twelve, and its «All dates on
+  the home page» led back to the eight. So with fourteen dates or more, the later dates were on
+  no page, and a weekly run all year has 52. *Done:*
+  - «Other dates» keeps its twelve as they were (Ruling 1950f).
+  - When the kind has more other upcoming dates than twelve, a disclosure takes the link's
+    place, under the twelve: `<details class="all-dates">`, its summary «All 51 dates».
+  - Inside it are the same chips for every other upcoming date of the kind, in date order, in
+    their own `<ul class="dates" role="list">` labelled by the summary.
+  - Open, it hides the twelve: `.more-dates:has(.all-dates[open]) > .dates`. Where `:has()`
+    is not supported, both lists show.
+  - The home card's «+N more» still leads to the first date's page at `#other-dates`. From
+    there, a test reaches all 52 dates of a weekly run.
+  - The words «All dates on the home page» are gone.
+- **Ruling 1963b — the month overview's hint stays.** «More months are in the list below»
+  (Ruling 922) still shows when the overview's three months cannot hold every date. A kind's
+  later dates are one step away, behind «+N more», which says how many. Accepted, and a test
+  pins both.
+- **Ruling 1964 — a test that sees the view.** *Found:*
+  `test_a_home_page_without_kinds_is_as_before` renders the template's old lines with this
+  round's view, so a change in the view's context passes unseen. *Done:* a fixed programme at a
+  fixed clock is served whole: the home page in the list with the overview, the home page with
+  picture cards, and one session page. The sha256 of each must equal the hash pinned from a
+  checkout of 7e793c6, the commit before round 63 (1965j).
+- **Ruling 1965 — the builder's details.**
+  - **1965a – One list for both.** `dates.other_dates(session, rows, now)` now returns
+    `(shown, every)`:
+    - `shown` is the twelve, chosen as 1950f says.
+    - `every` is every other date of the kind not yet started, in date order. «More
+      sessions» leaves all of these out.
+    - When `every` holds more than `shown`, the view also passes it as `all_other_dates`.
+      The partial takes it as `every`.
+
+    This amends 1950a and 1950i: `cut` and `other_dates_cut` are gone, and the view still
+    fetches the list once.
+  - **1965b – The key.** It has seven members now: 1950b's six, then `is_example`. Examples
+    can still share a card with examples, but the demo's five all differ (Ruling 1908).
+    **Copy** and **Repeat** are unchanged: a copy is never an example (Ruling 173).
+  - **1965c – One chip, three lists.** The chip's markup moved, unchanged, to
+    `signups/templates/signups/_date_chip.html`. The home page's chips, «Other dates» and
+    «All N dates» all include it. On the session page there is no `overview`, so its chips
+    have no id. Sixteen pages with chips were saved before the move and compared after it
+    (both layouts, overview on and off, three session pages each). Only the `?v=` stamps and
+    the share card's version differed, as they do on every run.
+  - **1965d – The summary.** It is `<summary class="date-chip" id="all-dates-<public_id>">`.
+    - The class brings the chip's look and the `--link` border on hover and focus. It also
+      brings the scroll margins, which keep the sign-up bar off it, and the forced-colours
+      `LinkText` border.
+    - `display: list-item` brings back the browser's own marker, ▸ closed and ▾ open, over
+      the chip's flex. The marker is text, so forced colours draw it. It has no transition,
+      so reduced motion needs no rule of its own. Nothing in dates.css moves.
+    - The focus ring is site.css's own 3px `--link` outline.
+    - `line-height: 2.3` centres the words in 44.5 px, and `width: fit-content` keeps the
+      summary as wide as its words.
+    - `margin: .5rem 0` keeps it .5rem from the twelve, and the open list .5rem from it.
+      Closed, the bottom margin falls into the block's own 1.25rem.
+    - `cursor: pointer`, as on the chips, which are links.
+  - **1965e – The count and the words.** The count is the number of other dates of the kind
+    not yet started, as «Other dates» counts them. The page's own date is not one of them, so
+    a run of 52 reads «All 51 dates». The string is `blocktranslate` with `count`, so the
+    catalogue gets a plural entry. In English, both forms read "All %(count)s dates". Its
+    context is «date chip», like the chips' own words (Ruling 1950p), and it has a translator
+    comment. The German is the main session's (Ruling 1911). Until the catalogue has it, a
+    German page shows the English words. `tests/test_german_round63.py` no longer looks for
+    «Alle Daten auf der Startseite». Nothing else in that file changed.
+  - **1965f – Ids.** The full list is labelled by the summary's `all-dates-<public_id>`, next
+    to the heading's `dates-<public_id>`. A test finds no id twice on a session page with
+    the disclosure, even with the overview on, and no `s-` id at all.
+  - **1965g – The sheet's size.** dates.css is 1,791 of its 1,800 bytes, and the cap stays.
+    Two changes made the room: one margin on the summary instead of two rules, and the
+    picture cards' comment lost ", under the card".
+  - **1965h – A link chip under an open list.** When the summary opens, it moves up to where
+    the twelve were. The chip that comes to lie under the pointer then shows site.css's
+    hover fade (0.12s, only without reduced motion). That is the chips' own, not the
+    disclosure's.
+  - **1965i – Weeks on the wall clock in tests.** Five tests of this round built their dates
+    by adding weeks to `timezone.now()` in UTC:
+    - `test_other_dates_leave_out_dates_under_way`;
+    - `test_no_other_dates_for_a_page_under_way_cancelled_or_over`;
+    - `test_a_date_under_way_has_no_state`;
+    - `test_with_the_first_under_way_more_leads_to_the_next_date`;
+    - `test_no_other_dates_without_sign_up`.
+
+    Across a change of the clocks, their later dates fell an hour off and so were another
+    kind. Pinned to 10 March 2027, two of them failed. They now add the weeks to
+    `timezone.localtime(…)`, and all pass on 10 March and 15 October 2027. The new tests and
+    the fuzz do the same.
+  - **1965j – Where the pinned hashes come from.**
+    - *Source:* `git archive 7e793c6` was unpacked in a scratch folder. There the test's
+      programme, clock and masks, copied word for word, printed a sha256 per page; two runs
+      printed the same three hashes. This round's code serves the same bytes.
+    - *Clock:* Monday 4 March 2030, 09:30.
+    - *Programme:* fixed public ids. It holds a session under way, a full one later that day,
+      two dates of one afternoon (the first in the spotlight, which is not the list's first
+      row), one session with no limit, one in April with two categories, and one cancelled.
+    - *Settings:* English, the dots pattern, a club name and a welcome text.
+    - *Masks:* the CSRF token, the `?v=` stamps and the share card's version.
+    - *Proof:* a view that dropped the second date of a kind of two from the home list failed
+      both home pages, and a «More sessions» one card short failed the session page. The
+      old tests passed both changes.
+  - **1965k – The review's probes.**
+    - The one that asked for every date *on the home page* is answered by 1963 on the first
+      date's page instead. Its test follows «+N more».
+    - The overview's hint probe became 1963b's test.
+    - The spotlight-with-overview probe is a test as it was.
+    - The fuzz runs 24 seeded programmes of up to four kinds, with runs of up to thirty dates
+      and a date under way. It checks three things: no id twice, every in-page anchor found,
+      and every date of each card's kind reached, either on the home page or on the page its
+      «+N more» leads to. With the disclosure taken out, 12 of the 24 fail.
+  - **1965l – In the browser.**
+    - *Setup:* port 8640, the demo plus 52 weekly copies of its forest afternoon, made as
+      **Repeat** makes them.
+    - *Cards:* the home card is the first copy, not the example, with eight chips and «+43
+      more». The example's page has no «Other dates».
+    - *Sizes:* on the first date's and the 26th date's pages, closed and open, at 390 and
+      1280, light and dark, the summary is 121.2 × 44.5 px. Chips are at least 83 × 46.4 px.
+      The marker is `disclosure-closed`, then `disclosure-open`. Open, the twelve are hidden
+      and 51 chips show.
+    - *axe and scrolling:* axe found nothing in 20 runs: the two pages, closed and open, and
+      the home page, in each of the four views. There is no sideways scroll anywhere.
+    - *Keyboard:* 17 Tabs from the top reach the summary, right after the twelfth chip, with
+      the 3px ring. Enter opens it. The next Tab lands on the full list's first chip, and 51
+      Tabs visit all 51 chips. Shift+Tab leads back, and Enter closes it.
+    - *The sign-up bar:* at 390 × 844 and 390 × 600 the bar sticks. A focused summary is 116
+      px above it, and every focused chip at least 116 px. At 1280 the bar is in the flow.
+    - *Forced colours:* at 390 and 1280, light and dark, the summary keeps a 1px border in
+      the system's link colour, its marker turns, and the focus ring shows.
+    - *Motion:* nothing animates on opening or closing with reduced motion. Without it,
+      only 1965h's hover fade runs.
+    - *Print:* not checked again in the browser. The print rule is unchanged and hides
+      `.more-dates`, the disclosure with it.
+  - **1965m – Words.**
+    - *New:* msgctxt "date chip": "All %(count)s dates", plural "All %(count)s dates".
+    - *Removed:* "All dates on the home page".
+    - `locale/` is untouched: the main session writes the German. The README's paragraph
+      on dates of a kind now names «All 20 dates», and says an example never shares a card
+      with real sessions.
