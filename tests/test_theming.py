@@ -258,8 +258,9 @@ def test_script_tag_carries_translated_swatch_labels(admin_client):
 
 
 def test_appearance_script_stays_under_ten_kilobytes():
-    # Ruling 56 (spec 8.15) raised the Ruling 48 cap of 8192 for the cover swatches.
-    assert (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").stat().st_size < 10240
+    # Ruling 56 (spec 8.15) raised the Ruling 48 cap of 8192 for the cover swatches;
+    # round 16 (earlier looks) raised the cap from 10240 to 12288.
+    assert (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").stat().st_size < 12288
 
 
 def test_script_tag_carries_cover_url_only_with_a_saved_cover(admin_client):

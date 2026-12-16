@@ -12,6 +12,8 @@
 .appearance-presets h2{margin:0 0 .5rem;font-size:1rem}
 .appearance-preset-row{display:flex;flex-wrap:wrap;gap:.5rem}
 .appearance-preset{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .8rem;border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font:inherit;cursor:pointer}
+.appearance-presets h3{margin:1rem 0 .5rem;font-size:.875rem}
+.appearance-preset small{display:block;color:var(--body-quiet-color)}
 .appearance-preset:hover{border-color:var(--body-fg)}
 .appearance-swatch{display:inline-block;width:1rem;height:1rem;border-radius:50%;border:1px solid var(--body-quiet-color)}
 .appearance-logo-colours{display:inline-flex;vertical-align:middle;flex-wrap:wrap;align-items:center;gap:.5rem;margin-inline-start:.75rem}
@@ -54,6 +56,16 @@
     </button>
   {% endfor %}
   </div>
+  {% if earlier_looks and has_change_permission %}
+  <h3 id="appearance-earlier-heading">{% translate "Recently used" %}</h3>
+  <div class="appearance-preset-row" aria-labelledby="appearance-earlier-heading" role="group">
+  {% for look in earlier_looks %}
+    <button type="button" class="appearance-preset" data-accent="{{ look.accent }}" data-background="{{ look.background }}" data-font="{{ look.font }}" data-corners="{{ look.corners }}" data-header="{{ look.header }}" data-dark_mode="{{ look.dark_mode }}">
+      <span class="appearance-swatch" style="background:{{ look.accent }}" aria-hidden="true"></span><span>{{ look.font_label }} · {{ look.header_label }}<small>{% blocktranslate with date=look.until %}until {{ date }}{% endblocktranslate %}</small></span>
+    </button>
+  {% endfor %}
+  </div>
+  {% endif %}
 </section>
 {{ block.super }}
 {% endblock %}

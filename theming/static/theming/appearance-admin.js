@@ -246,10 +246,21 @@
   if (presets) {
     for (const button of presets.querySelectorAll("button[data-accent]")) {
       button.addEventListener("click", function () {
-        for (const name of names) {
-          fields[name].value = button.dataset[name];
+        for (const name of looks) {
+          const value = button.dataset[name];
+          if (value === undefined) {
+            continue;
+          }
+          if (name === "accent") {
+            if (sixDigits.test(value)) {
+              fields.accent.value = value;
+            }
+          } else if ([...fields[name].options].some((option) => option.value === value)) {
+            fields[name].value = value;
+          }
         }
         syncPicker();
+        syncNote();
         reloadPreviews();
       });
     }

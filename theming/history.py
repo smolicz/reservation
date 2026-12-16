@@ -1,0 +1,27 @@
+from theming.models import EarlierLook
+from theming.palette import normalize_hex
+
+LOOK = ("accent", "background", "font", "corners", "header", "dark_mode")
+KEEP = 6
+
+
+def _clean(look: dict) -> dict:
+    values = {name: look[name] for name in LOOK}
+    try:
+        values["accent"] = normalize_hex(values["accent"])
+    except ValueError:
+        pass
+    return values
+
+
+def record_earlier_look(old: dict, new: dict, now) -> None:
+    """Keep ``old`` (the look being replaced by ``new``) as an earlier look.
+
+    An entry equal to ``old`` is replaced, so it moves to the top; entries equal to
+    ``new`` are dropped, since that look is current; only the six newest stay."""
+    old, new = _clean(old), _clean(new)
+    EarlierLook.objects.filter(**old).delete()
+    EarlierLook.objects.filter(**new).delete()
+    EarlierLook.objects.create(**old, used_until=now)
+    stale = list(EarlierLook.objects.values_list("pk", flat=True)[KEEP:])
+    EarlierLook.objects.filter(pk__in=stale).delete()

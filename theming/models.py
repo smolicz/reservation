@@ -151,3 +151,30 @@ class Appearance(models.Model):
             appearance = cls.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]
             cache.set(CACHE_KEY, appearance, CACHE_SECONDS)
         return appearance
+
+
+class EarlierLook(models.Model):
+    """A look the club used before: the six look settings and when it was replaced.
+
+    No choices and no link to Appearance: a value a later version no longer offers
+    must still load, and an entry stands alone."""
+
+    accent = models.CharField(max_length=7, default="#1f6f5c")
+    background = models.CharField(max_length=10, default=Appearance.Background.PLAIN)
+    font = models.CharField(max_length=10, default=Appearance.Font.STANDARD)
+    corners = models.CharField(max_length=10, default=Appearance.Corners.SOFT)
+    header = models.CharField(max_length=10, default=Appearance.Header.LIGHT)
+    dark_mode = models.CharField(max_length=4, default=Appearance.DarkMode.AUTO)
+    used_until = models.DateTimeField(db_index=True)
+
+    class Meta:
+        verbose_name = _("earlier look")
+        verbose_name_plural = _("earlier looks")
+        ordering = ["-used_until", "-id"]
+
+    def save(self, *args, **kwargs):
+        try:
+            self.accent = normalize_hex(self.accent)
+        except ValueError:
+            pass  # kept as it is: history is not the place to refuse a value
+        super().save(*args, **kwargs)

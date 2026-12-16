@@ -9,8 +9,10 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone, translation
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_safe
 
@@ -21,12 +23,12 @@ from signups.models import Session, Signup
 from signups.pictures import process_upload
 from signups.views import upcoming_sessions
 from theming.forms import AppearanceForm
-from theming.models import BLOB_FIELDS, Appearance
+from theming.history import LOOK, record_earlier_look
+from theming.models import BLOB_FIELDS, Appearance, EarlierLook
 from theming.palette import normalize_hex
 from theming.presets import PRESETS
 from theming.theme import COVER_POSITIONS, Cover, theme_from
 
-LOOK = ("accent", "background", "font", "corners", "header", "dark_mode")
 # A valid 1x1 transparent GIF: the editor's script fills in the chosen cover file.
 BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
 _CHOICES = {
@@ -40,6 +42,47 @@ _CHOICES = {
 
 def _look_of(appearance: Appearance) -> dict:
     return {name: getattr(appearance, name) for name in LOOK}
+
+
+def _same_accent(a: str, b: str) -> bool:
+    try:
+        return normalize_hex(a) == normalize_hex(b)
+    except ValueError:
+        return False  # an unreadable colour counts as a change
+
+
+def _look_changed(stored: dict, new: dict) -> bool:
+    return not _same_accent(stored["accent"], new["accent"]) or any(
+        stored[name] != new[name] for name in LOOK if name != "accent"
+    )
+
+
+def _until(moment) -> str:
+    """"16 Dec, 06:12", with the year for a date outside this year."""
+    local = timezone.localtime(moment)
+    if local.year == timezone.localtime().year:
+        fmt = pgettext("date format", "j M, H:i")
+    else:
+        fmt = pgettext("date format", "j M Y, H:i")
+    return date_format(local, fmt)
+
+
+def earlier_looks_for_row(saved: Appearance) -> list[dict]:
+    """The earlier looks to offer: every entry but the saved look, newest first."""
+    fonts, headers = dict(Appearance.Font.choices), dict(Appearance.Header.choices)
+    current = _look_of(saved)
+    rows = []
+    for entry in EarlierLook.objects.all():
+        values = {name: getattr(entry, name) for name in LOOK}
+        if not _look_changed(current, values):
+            continue
+        rows.append({
+            **values,
+            "font_label": fonts.get(entry.font, entry.font),
+            "header_label": headers.get(entry.header, entry.header),
+            "until": _until(entry.used_until),
+        })
+    return rows
 
 
 def preview_appearance(params) -> Appearance:
@@ -272,6 +315,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         preview_url = reverse("admin:theming_appearance_preview")
         look = _look_of(obj)  # never None: there is no add page
         context["presets"] = PRESETS
+        context["earlier_looks"] = earlier_looks_for_row(Appearance.load())
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text,
@@ -303,7 +347,13 @@ class AppearanceAdmin(admin.ModelAdmin):
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     def save_model(self, request, obj, form, change):
+        # The stored look, fresh from the database (never the cache): the one being replaced.
+        stored = Appearance.objects.filter(pk=1).values(*LOOK).first()
+        new = _look_of(obj)
+        outgoing = stored is not None and _look_changed(stored, new)
         super().save_model(request, obj, form, change)
+        if outgoing:
+            record_earlier_look(stored, new, timezone.now())
         look_changed = {"accent", "background"} & set(form.changed_data)
         if look_changed and theme_from(obj).light.adjusted:
             messages.info(
