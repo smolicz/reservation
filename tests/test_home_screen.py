@@ -709,6 +709,15 @@ def test_a_big_jpeg_logo_still_draws():
     assert image.getpixel((90, 90))[:3] == pytest.approx(rgb(LOGO_INK), abs=6)
 
 
+@pytest.fixture
+def _english():
+    from django.utils import translation
+
+    with translation.override("en"):
+        yield
+
+
+@pytest.mark.usefixtures("_english")
 def test_a_logo_over_4096_pixels_is_refused_on_upload():
     from django.core.files.uploadedfile import SimpleUploadedFile
     from theming.forms import AppearanceForm
