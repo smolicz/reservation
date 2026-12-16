@@ -253,3 +253,20 @@ def test_the_editor_previews_follow_the_saved_text_size(admin_client, page, mode
     set_appearance(text_size="standard")
     html = admin_client.get(PREVIEW_URL, {"page": page, "mode": mode}).content.decode()
     assert "font-size" not in inline_css(html)
+
+
+# --- the steppers' buttons (§8.3) --------------------------------------------------------
+
+from pathlib import Path  # noqa: E402
+
+SITE_CSS = Path(__file__).resolve().parent.parent / "signups/static/signups/site.css"
+
+
+def test_the_stepper_buttons_match_the_number_box_at_every_text_size():
+    """3rem, as the number box is: 48px at the usual size, as before, and 54px with Larger."""
+    css = SITE_CSS.read_text(encoding="utf-8")
+    step = re.search(r"\n\.step \{([^}]*)\}", css).group(1)
+    assert "width: 3rem; min-height: 3rem; height: 3rem; padding: 0;" in step
+    assert "px" not in step
+    box = re.search(r"\ninput\[type=text\], input\[type=email\], input\[type=number\] \{([^}]*)\}", css).group(1)
+    assert "min-height: 3rem;" in box
