@@ -80,7 +80,10 @@ narrower one they are below it, and **See the previews** at the top jumps there.
 8. **Text size:** choose Larger.
    **Expect:** all text in both previews grows by about an eighth; nothing runs off the
    side. The organiser area, emails and the printable programme keep their size.
-9. **Dark mode:** follow the device, or always light. Switch the preview to dark.
+9. **Dark mode:** follow the device, always light or always dark.
+   **Expect:** with **Always dark**, every page the families see is dark on every
+   device, and the editor marks the light preview «(not shown)». Printing any page
+   (Ctrl+P) gives dark text on white paper in every mode.
 10. Save, change something else, save again; then look under **Recently used**.
     **Expect:** your earlier look is listed with a short description; one click brings
     it back into the form.
@@ -141,7 +144,9 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    **Expect:** the next page names the address the email went to. The email is in the
    server's terminal; open its confirmation link.
 4. Use the link in the email to change the number of people, then to deregister.
-5. Fill the session (maximum 4), then sign up once more.
+5. Sign up so that three places or fewer are left.
+   **Expect:** on the home page the session's «places left» chip turns amber.
+   Fill the session (maximum 4), then sign up once more.
    **Expect:** the form is now headed **Waiting list** and gives a number on the list.
    Deregister one of the families: the first waiting family moves up and gets an email.
 6. **Add to calendar** and **Tell others** on the session page.
