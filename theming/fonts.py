@@ -58,6 +58,10 @@ def font_runs(text: str) -> list[tuple[str, str]]:
     return runs
 
 
+# The FreeTypeFont objects cached below are shared across threads. That is safe today
+# because Pillow's FreeType calls hold the GIL, so two threads never use one face at once.
+# Callers that draw on free-threaded Python (no GIL) must lock around their drawing, as the
+# link card does with its one lock around its draw.
 @lru_cache(maxsize=256)
 def load(stem: str, subset: str, size: int, weight: int) -> ImageFont.FreeTypeFont:
     """One subset file at one size and weight. The files are variable fonts whose
