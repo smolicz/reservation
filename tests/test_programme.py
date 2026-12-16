@@ -1,0 +1,566 @@
+"""The printable programme: the coming sessions on an A4 sheet for the notice board."""
+import re
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+from django.contrib.auth.models import Permission, User
+from django.urls import reverse
+from django.utils import timezone
+
+from signups.models import Session
+from tests.factories import make_session
+
+pytestmark = pytest.mark.django_db
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+URL = "/admin/signups/session/programme/"
+TEMPLATE = Path(__file__).resolve().parent.parent / "signups/templates/admin/signups/programme.html"
+
+
+def staff(client, *codenames):
+    user = User.objects.create_user("staffer", password="x", is_staff=True)
+    for codename in codenames:
+        user.user_permissions.add(
+            Permission.objects.get(codename=codename, content_type__app_label="signups")
+        )
+    client.force_login(user)
+    return client
+
+
+def local(*args):
+    return timezone.make_aware(datetime(*args))
+
+
+@pytest.fixture
+def freeze(monkeypatch):
+    """Freeze timezone.now() at a local (Europe/Zurich) wall-clock time."""
+    def _freeze(*args):
+        moment = local(*args)
+        monkeypatch.setattr(timezone, "now", lambda: moment)
+        return moment
+    return _freeze
+
+
+@pytest.fixture
+def english(settings):
+    settings.LANGUAGE_CODE = "en"
+    settings.SITE_URL = "https://club.example"
+
+
+def get(client, query="", **extra):
+    return client.get(URL + query, **{**EN, **extra})
+
+
+# ---- URL, permissions, method, language ----
+
+def test_url():
+    assert reverse("admin:signups_session_programme") == URL
+
+
+def test_anonymous_goes_to_the_admin_login(client):
+    for method in (client.get, client.post):
+        r = method(URL)
+        assert r.status_code == 302
+        assert r["Location"].startswith(reverse("admin:login"))
+
+
+def test_staff_without_session_permission_gets_403(client):
+    assert get(staff(client, "view_signup")).status_code == 403
+
+
+@pytest.mark.parametrize("codename", ["view_session", "change_session"])
+def test_view_or_change_permission_is_enough(client, codename):
+    assert get(staff(client, codename)).status_code == 200
+
+
+def test_get_only(admin_client):
+    assert admin_client.post(URL).status_code == 405
+    assert admin_client.head(URL).status_code == 200
+
+
+def test_poster_rule_is_shared():
+    from signups.poster import may_see_sessions
+
+    class FakeUser:
+        def __init__(self, *perms):
+            self.perms = perms
+
+        def has_perm(self, perm):
+            return perm in self.perms
+
+    assert may_see_sessions(FakeUser("signups.view_session"))
+    assert may_see_sessions(FakeUser("signups.change_session"))
+    assert not may_see_sessions(FakeUser("signups.view_signup"))
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_language_is_the_installation_language(admin_client, settings, freeze, language):
+    settings.LANGUAGE_CODE = language
+    freeze(2026, 12, 16, 9, 0)
+    make_session(starts_at=local(2027, 1, 9, 14, 0), ends_at=local(2027, 1, 9, 16, 0))
+    r = get(admin_client)  # an English browser
+    html = r.content.decode()
+    assert f'<html lang="{language}"' in html
+    assert r["Content-Language"] == language
+    month = {"en": "January 2027", "de": "Januar 2027"}[language]
+    assert f">{month}</h2>" in html
+    if language == "de":
+        assert "January" not in html and "December" not in html
+        assert "Dezember 2026 – Februar 2027" in html
+
+
+# ---- The period and the sessions in it ----
+
+def titles(response):
+    return [s.title for _month, rows in response.context["groups"] for s in rows]
+
+
+@pytest.mark.parametrize("today, months, first, last, end", [
+    ((2026, 12, 16), 3, (2026, 12, 1), (2027, 2, 1), (2027, 3, 1)),
+    ((2026, 12, 16), 6, (2026, 12, 1), (2027, 5, 1), (2027, 6, 1)),
+    ((2026, 12, 31), 1, (2026, 12, 1), (2026, 12, 1), (2027, 1, 1)),
+    ((2026, 10, 1), 3, (2026, 10, 1), (2026, 12, 1), (2027, 1, 1)),
+    ((2026, 7, 31), 6, (2026, 7, 1), (2026, 12, 1), (2027, 1, 1)),
+    ((2026, 11, 30), 3, (2026, 11, 1), (2027, 1, 1), (2027, 2, 1)),
+    ((2027, 1, 1), 1, (2027, 1, 1), (2027, 1, 1), (2027, 2, 1)),
+])
+def test_period_month_arithmetic(today, months, first, last, end):
+    from datetime import date
+
+    from signups.programme import period
+    start, final, until = period(date(*today), months)
+    assert (start, final) == (date(*first), date(*last))
+    assert until == local(*end)  # midnight, local time: the exclusive end
+
+
+@pytest.mark.parametrize("query, months", [
+    ("", 3), ("?months=1", 1), ("?months=3", 3), ("?months=6", 6),
+    ("?months=2", 3), ("?months=abc", 3), ("?months=", 3), ("?months=6.0", 3),
+    ("?months=-1", 3), ("?months=99999999999999999999", 3), ("?months=%206", 3),
+])
+def test_months_parameter(admin_client, query, months):
+    r = get(admin_client, query)
+    assert r.status_code == 200
+    assert r.context["months"] == months
+
+
+@pytest.mark.parametrize("months, last_day", [(1, (2026, 12, 31)), (3, (2027, 2, 28)), (6, (2027, 5, 31))])
+def test_last_day_is_in_the_next_is_out(admin_client, freeze, months, last_day):
+    freeze(2026, 12, 16, 9, 0)
+    y, m, d = last_day
+    late = local(y, m, d, 23, 30)
+    after = local(y, m, d, 23, 30) + timedelta(hours=1)  # 00:30 the next day
+    make_session(title="Last evening", starts_at=late, ends_at=late + timedelta(minutes=20))
+    make_session(title="Just after", starts_at=after, ends_at=after + timedelta(hours=1))
+    assert titles(get(admin_client, f"?months={months}")) == ["Last evening"]
+
+
+def test_today_running_and_later_are_in_ended_and_cancelled_out(admin_client, freeze):
+    freeze(2026, 12, 16, 15, 0)
+    make_session(title="Ended this morning", starts_at=local(2026, 12, 16, 9, 0), ends_at=local(2026, 12, 16, 10, 0))
+    make_session(title="Running now", starts_at=local(2026, 12, 16, 14, 0), ends_at=local(2026, 12, 16, 16, 0))
+    make_session(title="Tonight", starts_at=local(2026, 12, 16, 19, 0), ends_at=local(2026, 12, 16, 21, 0))
+    make_session(title="Camp since yesterday", starts_at=local(2026, 12, 15, 10, 0), ends_at=local(2026, 12, 17, 11, 0))
+    make_session(
+        title="Cancelled", starts_at=local(2026, 12, 20, 14, 0), ends_at=local(2026, 12, 20, 16, 0),
+        cancelled_at=timezone.now(),
+    )
+    example = make_session(title="Example one", starts_at=local(2026, 12, 21, 14, 0), ends_at=local(2026, 12, 21, 16, 0))
+    Session.objects.filter(pk=example.pk).update(is_example=True)
+    assert titles(get(admin_client)) == ["Camp since yesterday", "Running now", "Tonight", "Example one"]
+
+
+def test_grouped_by_month_in_order(admin_client, freeze, english):
+    from datetime import date
+    freeze(2026, 12, 16, 9, 0)
+    same = local(2027, 1, 9, 14, 0)
+    make_session(title="Feb", starts_at=local(2027, 2, 3, 10, 0), ends_at=local(2027, 2, 3, 12, 0))
+    make_session(title="Jan B", starts_at=same, ends_at=same + timedelta(hours=1))
+    make_session(title="Jan C", starts_at=same, ends_at=same + timedelta(hours=2))  # same start: by pk
+    make_session(title="Dec", starts_at=local(2026, 12, 31, 23, 30), ends_at=local(2027, 1, 1, 1, 0))
+    make_session(title="Jan A", starts_at=local(2027, 1, 1, 0, 30), ends_at=local(2027, 1, 1, 2, 0))
+    r = get(admin_client)
+    groups = [(month, [s.title for s in rows]) for month, rows in r.context["groups"]]
+    assert groups == [
+        (date(2026, 12, 1), ["Dec"]),
+        (date(2027, 1, 1), ["Jan A", "Jan B", "Jan C"]),
+        (date(2027, 2, 1), ["Feb"]),
+    ]
+    html = r.content.decode()
+    headings = re.findall(r"<h2[^>]*>([^<]+)</h2>", html)
+    assert headings == ["December 2026", "January 2027", "February 2027"]
+    rows = re.findall(r'<h3[^>]*>(?:<span class="ex">[^<]*</span> )?([^<]+)</h3>', html)
+    assert rows == ["Dec", "Jan A", "Jan B", "Jan C", "Feb"]
+
+
+def test_one_query_for_the_sessions(admin_client, freeze):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    freeze(2026, 12, 16, 9, 0)
+
+    def queries():
+        with CaptureQueriesContext(connection) as ctx:
+            assert get(admin_client).status_code == 200
+        return [q["sql"] for q in ctx]
+
+    make_session(starts_at=local(2026, 12, 17, 10, 0), ends_at=local(2026, 12, 17, 12, 0))
+    queries()  # warm the caches
+    one = queries()
+    for i in range(29):
+        start = local(2026, 12, 18, 10, 0) + timedelta(days=2 * i)
+        make_session(title=f"Session {i}", starts_at=start, ends_at=start + timedelta(hours=2))
+    thirty = queries()
+    assert len(thirty) == len(one)
+    session_queries = [q for q in thirty if '"signups_session"' in q]
+    assert len(session_queries) == 1
+    sql = session_queries[0]
+    assert "JOIN" not in sql and "signups_sessionpicture" not in sql and '"description"' not in sql
+    assert re.search(r'ORDER BY .*"starts_at" ASC, .*"id" ASC', sql)
+    assert sum(len(rows) for _m, rows in get(admin_client).context["groups"]) == 30
+
+
+# ---- The sheet ----
+
+def set_club_name(name):
+    from theming.models import Appearance
+    appearance = Appearance.load()
+    appearance.club_name = name
+    appearance.save()
+
+
+def one_row(html):
+    return re.search(r"<li>.*?</li>", html, re.S).group(0)
+
+
+def meta(html):
+    inner = re.search(r'<p class="meta">(.*?)</p>', html, re.S).group(1)
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", inner)).strip()
+
+
+def test_structure_and_headings(admin_client, freeze, english):
+    set_club_name("Elternverein Sonnenberg")
+    freeze(2026, 12, 16, 9, 0)
+    make_session(title="Kerzenziehen", starts_at=local(2026, 12, 19, 14, 0), ends_at=local(2026, 12, 19, 16, 30))
+    make_session(title="Schlitteln", starts_at=local(2027, 1, 9, 13, 0), ends_at=local(2027, 1, 9, 16, 0))
+    html = get(admin_client).content.decode()
+    assert "<title>Programme – Elternverein Sonnenberg</title>" in html
+    main = re.search(r'<main class="sheet roomy">(.*)</main>', html, re.S).group(1)
+    assert re.findall(r"<h1[^>]*>([^<]*)</h1>", main) == ["Programme"]
+    assert '<p class="period">December 2026 – February 2027</p>' in main
+    assert '<header class="bar">' in main and "Elternverein Sonnenberg" in main
+    sections = re.findall(r'<section aria-labelledby="([^"]+)">\s*<h2 id="([^"]+)">', main)
+    assert sections == [("month-2026-12", "month-2026-12"), ("month-2027-01", "month-2027-01")]
+    assert main.count("<ul>") == 2 and main.count("<li>") == 2
+    assert re.search(r"<h3>Kerzenziehen</h3>", main)
+    # The foot comes last on the sheet.
+    assert re.search(r'<footer class="foot">.*</footer>\s*$', main, re.S)
+    assert main.index("Schlitteln") < main.index('<footer class="foot">')
+
+
+def test_one_month_shows_one_month_in_the_period(admin_client, freeze, english):
+    freeze(2026, 12, 16, 9, 0)
+    html = get(admin_client, "?months=1").content.decode()
+    assert '<p class="period">December 2026</p>' in html
+
+
+def test_date_block(admin_client, freeze, english):
+    freeze(2026, 12, 16, 9, 0)
+    make_session(starts_at=local(2027, 1, 9, 14, 0), ends_at=local(2027, 1, 9, 16, 30))  # a Saturday
+    row = one_row(get(admin_client).content.decode())
+    assert (
+        '<time datetime="2027-01-09T14:00:00+01:00" class="dt"><span class="vh">Saturday, Jan. 9, 2027</span>'
+        '<span class="wd" aria-hidden="true">Sat</span><span class="day" aria-hidden="true">9</span></time>'
+    ) in row
+
+
+def test_date_block_in_german(admin_client, freeze, settings):
+    settings.LANGUAGE_CODE = "de"
+    freeze(2026, 12, 16, 9, 0)
+    make_session(starts_at=local(2027, 1, 9, 14, 0), ends_at=local(2027, 1, 9, 16, 30))
+    row = one_row(get(admin_client).content.decode())
+    assert '<span class="vh">Samstag, 9. Januar 2027</span><span class="wd" aria-hidden="true">Sa</span>' in row
+
+
+def test_meta_line_with_and_without_fee(admin_client, freeze, english):
+    freeze(2026, 12, 16, 9, 0)
+    make_session(
+        place="Turnhalle Schulhaus Sonnenberg", fee_text="CHF 5 per child",
+        starts_at=local(2027, 1, 9, 14, 0), ends_at=local(2027, 1, 9, 16, 30),
+    )
+    html = get(admin_client).content.decode()
+    assert meta(html) == "14:00–16:30 · Turnhalle Schulhaus Sonnenberg · CHF 5 per child"
+    assert '<span class="fee"> · CHF 5 per child</span></p>' in html  # the part a tight sheet leaves out
+    Session.objects.update(fee_text="")
+    assert meta(get(admin_client).content.decode()) == "14:00–16:30 · Turnhalle Schulhaus Sonnenberg"
+
+
+def test_end_on_another_day_shows_its_weekday(admin_client, freeze, english):
+    freeze(2026, 12, 16, 9, 0)
+    make_session(place="Hut", starts_at=local(2027, 1, 9, 14, 0), ends_at=local(2027, 1, 10, 11, 0))
+    assert meta(get(admin_client).content.decode()) == "14:00 – Sun 11:00 · Hut"
+
+
+def test_end_after_midnight_is_another_day(admin_client, freeze, settings):
+    settings.LANGUAGE_CODE = "de"
+    freeze(2026, 12, 16, 9, 0)
+    make_session(place="Hut", starts_at=local(2027, 1, 9, 22, 0), ends_at=local(2027, 1, 10, 0, 30))
+    assert meta(get(admin_client).content.decode()) == "22:00 – So 00:30 · Hut"
+
+
+def test_example_is_marked(admin_client, freeze, english):
+    freeze(2026, 12, 16, 9, 0)
+    make_session(title="Real one", starts_at=local(2026, 12, 20, 10, 0), ends_at=local(2026, 12, 20, 12, 0))
+    example = make_session(title="Sample one", starts_at=local(2026, 12, 21, 10, 0), ends_at=local(2026, 12, 21, 12, 0))
+    Session.objects.filter(pk=example.pk).update(is_example=True)
+    html = get(admin_client).content.decode()
+    assert '<h3><span class="ex">Example</span> Sample one</h3>' in html
+    assert "<h3>Real one</h3>" in html
+    assert html.count('class="ex"') == 1
+
+
+def test_empty_period(admin_client, freeze, english):
+    set_club_name("Elternverein Sonnenberg")
+    freeze(2026, 12, 16, 9, 0)
+    make_session(starts_at=local(2027, 3, 1, 10, 0), ends_at=local(2027, 3, 1, 12, 0))  # after the period
+    r = get(admin_client)
+    html = r.content.decode()
+    assert r.context["groups"] == []
+    assert '<p class="empty">No sessions in this period.</p>' in html
+    assert "<section" not in html and "<h2" not in html and "<li>" not in html
+    assert '<header class="bar">' in html
+    assert re.search(r'<svg[^>]*class="qr"', html)
+    assert "All sessions and sign-up" in html
+
+
+def test_foot_qr_encodes_exactly_the_home_page(admin_client, english):
+    from signups.qr import qr_modules, qr_svg
+    r = get(admin_client)
+    html = r.content.decode()
+    assert str(r.context["qr"]) == str(qr_svg("https://club.example/"))
+    foot = re.search(r'<footer class="foot">.*?</footer>', html, re.S).group(0)
+    assert str(qr_svg("https://club.example/")) in foot
+    modules = qr_modules("https://club.example/")
+    ratio = f"{(modules + 8) / modules:.4f}"
+    assert r.context["qr_ratio"] == ratio
+    assert (
+        f'<div class="qr-box" role="img" aria-label="QR code: link to the home page" style="--qr-ratio:{ratio}">'
+    ) in foot
+    assert "All sessions and sign-up" in foot
+    assert ">club.example<" in foot
+    assert "https://" not in re.sub(r"<svg.*?</svg>", "", html, flags=re.S)
+
+
+def test_printed_address_keeps_port_and_path(admin_client, settings):
+    from signups.qr import qr_svg
+    settings.SITE_URL = "http://localhost:8000"
+    r = get(admin_client)
+    assert r.context["home_address"] == "localhost:8000"
+    assert str(r.context["qr"]) == str(qr_svg("http://localhost:8000/"))
+    settings.SITE_URL = "https://example.org/club"
+    r = get(admin_client)
+    assert r.context["home_address"] == "example.org/club"
+    assert str(r.context["qr"]) == str(qr_svg("https://example.org/club/"))
+
+
+def test_qr_ratio_has_a_decimal_point_in_german(admin_client, settings):
+    settings.LANGUAGE_CODE = "de"
+    html = get(admin_client).content.decode()
+    assert re.search(r'--qr-ratio:\d\.\d{4}"', html)
+
+
+def test_club_name_in_the_foot(admin_client, english):
+    set_club_name("Elternverein Sonnenberg")
+    foot = re.search(r'<footer class="foot">.*?</footer>', get(admin_client).content.decode(), re.S).group(0)
+    assert "Elternverein Sonnenberg" in foot
+
+
+def test_everything_typed_in_is_escaped(admin_client, freeze, english):
+    set_club_name("<b>Club</b> & Co")
+    freeze(2026, 12, 16, 9, 0)
+    make_session(
+        title="Fun <b>games</b>", place="Hall <b>B</b>", fee_text="CHF <b>5</b>",
+        starts_at=local(2026, 12, 20, 10, 0), ends_at=local(2026, 12, 20, 12, 0),
+    )
+    html = get(admin_client).content.decode()
+    assert "<b>" not in html
+    assert "<title>Programme – &lt;b&gt;Club&lt;/b&gt; &amp; Co</title>" in html
+    assert "Fun &lt;b&gt;games&lt;/b&gt;" in html
+    assert "Hall &lt;b&gt;B&lt;/b&gt;" in html
+    assert "CHF &lt;b&gt;5&lt;/b&gt;" in html
+
+
+def test_toolbar(admin_client, english):
+    html = get(admin_client, "?months=6").content.decode()
+    nav = re.search(r'<nav class="toolbar" aria-label="Programme">(.*?)</nav>', html, re.S).group(1)
+    assert f'<a href="{reverse("admin:index")}">Back to the start page</a>' in nav
+    assert '<span id="period-label" class="vh">Period</span>' in nav
+    group = re.search(r'<div class="periods" role="group" aria-labelledby="period-label">(.*?)</div>', nav, re.S).group(1)
+    links = re.findall(r'<a href="([^"]+)"([^>]*)>([^<]+)</a>', group)
+    assert [(href, text) for href, _attrs, text in links] == [
+        ("?months=1", "1 month"), ("?months=3", "3 months"), ("?months=6", "6 months"),
+    ]
+    assert [attrs.strip() for _href, attrs, _text in links] == ["", "", 'aria-current="page"']
+    button = re.search(r"<button[^>]*data-print[^>]*>([^<]*)</button>", nav)
+    assert "hidden" in button.group(0) and button.group(1) == "Print"
+
+
+def test_default_period_is_marked_current(admin_client, english):
+    html = get(admin_client, "?months=junk").content.decode()
+    assert re.findall(r'<a href="(\?months=\d)" aria-current="page">', html) == ["?months=3"]
+
+
+def test_logo_in_the_header_bar(admin_client, english):
+    from theming.models import Appearance
+    appearance = Appearance.load()
+    appearance.club_name = "Elternverein"
+    appearance.logo_type = "image/png"
+    appearance.save()
+    html = get(admin_client).content.decode()
+    bar = re.search(r'<header class="bar">(.*?)</header>', html, re.S).group(1)
+    assert re.search(r'<span class="logo"><img src="/brand/logo\?v=[^"]+" alt="Elternverein"></span>', bar)
+
+
+def test_standalone_and_light_only(admin_client):
+    from theming.theme import current_theme
+    r = get(admin_client)
+    html = r.content.decode()
+    assert "site.css" not in html and "admin/css" not in html
+    assert "prefers-color-scheme" not in html
+    assert r.context["theme_css"] == current_theme().css_for_mode("light")
+    assert "color-scheme:light;" in html
+
+
+# ---- Density and paper ----
+
+def test_density_constants():
+    from signups.programme import COMPACT_MAX, ROOMY_MAX, density
+    assert (ROOMY_MAX, COMPACT_MAX) == (8, 14)
+    assert [density(n) for n in (0, 1, 8, 9, 14, 15, 40)] == [
+        "roomy", "roomy", "roomy", "compact", "compact", "tight", "tight",
+    ]
+
+
+@pytest.mark.parametrize("count, name", [(8, "roomy"), (9, "compact"), (14, "compact"), (15, "tight")])
+def test_density_class_by_number_of_rows(admin_client, freeze, count, name):
+    freeze(2026, 12, 16, 9, 0)
+    for i in range(count):
+        start = local(2026, 12, 17, 10, 0) + timedelta(days=4 * i)
+        make_session(starts_at=start, ends_at=start + timedelta(hours=2))
+    r = get(admin_client)
+    assert r.context["density"] == name
+    assert f'<main class="sheet {name}">' in r.content.decode()
+
+
+def template_css():
+    text = TEMPLATE.read_text(encoding="utf-8")
+    return re.sub(r"\s+", " ", re.sub(r"/\*.*?\*/", "", text, flags=re.S))
+
+
+def test_paper_is_a4_and_the_toolbar_does_not_print():
+    css = template_css()
+    assert "@page { size: A4; margin: 15mm }" in css
+    print_block = re.search(r"@media print \{(.*?\}) \}", css).group(1)
+    assert ".toolbar { display: none !important; }" in print_block
+    sheet = re.search(r"\.sheet \{([^}]*)\}", print_block).group(1)
+    assert "height: auto;" in sheet and "padding: 0;" in sheet and "box-shadow: none;" in sheet
+
+
+def test_wide_screen_shows_the_page_and_grows_with_a_long_list():
+    css = template_css()
+    wide = re.search(r"@media screen and \(min-width: 53rem\) \{ \.sheet \{([^}]*)\} \}", css).group(1)
+    assert "min-height: 296mm;" in wide and "padding: 15mm;" in wide
+    assert "overflow" not in wide and re.search(r"(?<!min-)height", wide) is None
+    first_sheet_rule = re.search(r"\.sheet \{([^}]*)\}", css).group(1)
+    assert "display: block;" in first_sheet_rule and "overflow" not in first_sheet_rule
+
+
+def test_rows_never_split_and_month_headings_stay_with_their_rows():
+    css = template_css()
+    assert "li, .foot { break-inside: avoid; }" in css
+    assert re.search(r"(^|[ ,])h2 \{[^}]*break-after: avoid;", css)
+    clamps = re.search(r"@media print, \(min-width: 40\.01rem\) \{(.*?\}) \}", css).group(1)
+    assert "h3 { -webkit-line-clamp: 2; }" in clamps
+    assert ".meta { -webkit-line-clamp: 1; }" in clamps
+
+
+def test_tight_rows_are_one_line_without_the_fee():
+    css = template_css()
+    assert ".tight h3, .tight .meta { display: inline;" in css
+    assert ".tight .fee { display: none; }" in css
+    clamps = re.search(r"@media print, \(min-width: 40\.01rem\) \{(.*?\}) \}", css).group(1)
+    assert ".tight .text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }" in clamps
+
+
+def test_visible_qr_code_is_28mm_wide():
+    css = template_css()
+    # The box is the visible code; the symbol with its quiet zone is scaled up around it,
+    # so the white margin adds no spacing and does not count when Chrome decides whether
+    # the foot still fits the page (a transform does not change the layout).
+    box = re.search(r"\.qr-box \{([^}]*)\}", css).group(1)
+    assert "width: 28mm;" in box and "height: 28mm;" in box and "margin" not in box
+    qr = re.search(r"\.qr \{([^}]*)\}", css).group(1)
+    assert "width: 100%;" in qr and "height: 100%;" in qr
+    assert "transform: scale(var(--qr-ratio));" in qr
+    # Clipped at the foot's edge, a large quiet zone cannot paint over the foot's top line.
+    foot = " ".join(re.findall(r"\.foot \{([^}]*)\}", css))
+    assert "padding-top: 4mm;" in foot and "overflow: clip;" in foot
+
+
+def test_template_loads_nothing_from_other_servers():
+    text = re.sub(r"\{\{.*?\}\}", "", TEMPLATE.read_text(encoding="utf-8"))
+    assert "http://" not in text and "https://" not in text
+
+
+# ---- Entry points ----
+
+PRINT_LINK = f'<a href="{URL}">Print programme</a>'
+
+
+def admin_page(client, url):
+    r = client.get(url, **EN)
+    assert r.status_code == 200
+    return r.content.decode()
+
+
+@pytest.mark.parametrize("with_sessions", [True, False])
+def test_coming_up_links_to_the_programme(admin_client, english, with_sessions):
+    if with_sessions:
+        make_session(title="Soon")
+    html = admin_page(admin_client, "/admin/")
+    paragraph = f'<p class="cu-print">{PRINT_LINK}</p>'
+    assert paragraph in html
+    panel = re.search(r'<section class="module coming-up".*?</section>', html, re.S).group(0)
+    assert paragraph in panel
+    list_end = panel.index("</ul>") if with_sessions else panel.index('class="cu-empty"')
+    assert list_end < panel.index(paragraph) < panel.index('class="cu-feed"')
+    assert ".coming-up .cu-print{padding:.6rem .75rem;margin:0;border-top:1px solid var(--hairline-color)}" in html
+
+
+@pytest.mark.parametrize("codename", ["view_session", "change_session"])
+def test_organisers_who_may_open_it_see_the_links(client, english, codename):
+    staff(client, codename)
+    assert PRINT_LINK in admin_page(client, "/admin/")
+    assert f"<li>{PRINT_LINK}</li>" in admin_page(client, reverse("admin:signups_session_changelist"))
+
+
+def test_others_do_not_see_the_link(client, english):
+    staff(client, "view_signup")
+    assert URL not in admin_page(client, "/admin/")
+
+
+def test_session_list_object_tool_before_penalties(admin_client, english):
+    html = admin_page(admin_client, reverse("admin:signups_session_changelist"))
+    tools = re.search(r'<ul class="object-tools">(.*?)</ul>', html, re.S).group(1)
+    items = re.findall(r'<li>\s*<a href="([^"]+)"', tools)
+    assert items[:2] == [URL, reverse("admin:signups_penalties")]
+    assert reverse("admin:signups_session_add") in items
+
+
+def test_object_tools_do_not_cover_the_title_on_wide_screens(admin_client, english):
+    # Django floats the tools up onto the title's line; with three of them the German title
+    # ("Anlass zur Änderung auswählen") ran under them on a 1280 px screen.
+    html = admin_page(admin_client, reverse("admin:signups_session_changelist"))
+    css = re.sub(r"\s+", " ", html)
+    rule = re.search(r"@media \(min-width: 1025px\) \{ #content-main > \.object-tools \{([^}]*)\}", css)
+    assert "float: none;" in rule.group(1) and "margin: 0 0 1rem;" in rule.group(1)
+    assert "admin/css/changelists.css" in html  # Django's own styles are kept

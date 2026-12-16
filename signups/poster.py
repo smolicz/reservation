@@ -17,9 +17,13 @@ from theming.theme import current_theme
 DESCRIPTION_CHARS = 300
 
 
+def may_see_sessions(user) -> bool:
+    """View or change permission: change includes view, as everywhere in the organiser area."""
+    return user.has_perm("signups.view_session") or user.has_perm("signups.change_session")
+
+
 def _session_for(request, pk: int) -> Session:
-    user = request.user
-    if not (user.has_perm("signups.view_session") or user.has_perm("signups.change_session")):
+    if not may_see_sessions(request.user):
         raise PermissionDenied
     return get_object_or_404(Session, pk=pk)
 

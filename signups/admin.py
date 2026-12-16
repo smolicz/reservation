@@ -11,7 +11,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_POST, require_safe
 
 from signups import pictures, services
 from signups.links import session_url
@@ -443,6 +443,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         from signups.attendance import attendance_view
         from signups.penalties import penalties_view
         from signups.poster import poster_view, qr_view
+        from signups.programme import programme_view
         from signups.share_picture import share_picture_view
 
         return [
@@ -457,6 +458,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 name="signups_session_remove_examples",
             ),
             path("penalties/", self.admin_site.admin_view(penalties_view), name="signups_penalties"),
+            path(
+                "programme/",
+                self.admin_site.admin_view(require_safe(programme_view)),
+                name="signups_session_programme",
+            ),
             path(
                 "<int:pk>/attendance/",
                 self.admin_site.admin_view(attendance_view),
