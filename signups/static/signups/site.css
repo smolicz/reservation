@@ -1,8 +1,8 @@
 /* Member pages.
    Theme colours come only from the variables each page sets in its <style>
    block (theming.theme): --bg --card --text --muted --border --accent
-   --on-accent --accent-edge --link --header --on-header --font --radius
-   --radius-button.
+   --on-accent --accent-edge --link --header --on-header --pattern --font
+   --radius --radius-button.
    --accent-edge outlines club-colour shapes (3:1 on page and cards, so light
    colours keep a visible edge). This file adds fixed
    status colours and neutral lines and shadows. data-mode on <html> shows one
@@ -273,6 +273,41 @@ button, .button {
     animation-duration: .25s;
   }
   ::view-transition-old(*.session-picture), ::view-transition-new(*.session-picture) { width: 100%; height: 100%; object-fit: cover; }
+}
+
+/* ---- Header pattern ---- */
+/* A tile in --pattern (the band's text keeps 4.5:1 on it), in a strip at the band's
+   end that fades out towards the name. Without masks: the plain band. */
+@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x))) {
+  .site-header { position: relative; isolation: isolate; }
+  .brand { position: relative; }
+  :is(.site-header-pattern-dots, .site-header-pattern-waves, .site-header-pattern-confetti)::before {
+    content: ""; position: absolute; inset-block: 0; inset-inline-end: 0; width: min(45%, 28rem);
+    background: var(--pattern); pointer-events: none;
+    -webkit-mask-repeat: repeat, no-repeat; -webkit-mask-composite: source-in;
+    mask-repeat: repeat, no-repeat; mask-composite: intersect;
+  }
+  .site-header-pattern-dots::before {
+    -webkit-mask-image: url("../theming/patterns/dots.svg"), linear-gradient(to right, transparent 0, #000 60%);
+    -webkit-mask-size: 24px 24px, 100% 100%;
+    mask-image: url("../theming/patterns/dots.svg"), linear-gradient(to right, transparent 0, #000 60%);
+    mask-size: 24px 24px, 100% 100%;
+  }
+  .site-header-pattern-waves::before {
+    -webkit-mask-image: url("../theming/patterns/waves.svg"), linear-gradient(to right, transparent 0, #000 60%);
+    -webkit-mask-size: 48px 32px, 100% 100%;
+    mask-image: url("../theming/patterns/waves.svg"), linear-gradient(to right, transparent 0, #000 60%);
+    mask-size: 48px 32px, 100% 100%;
+  }
+  .site-header-pattern-confetti::before {
+    -webkit-mask-image: url("../theming/patterns/confetti.svg"), linear-gradient(to right, transparent 0, #000 60%);
+    -webkit-mask-size: 48px 48px, 100% 100%;
+    mask-image: url("../theming/patterns/confetti.svg"), linear-gradient(to right, transparent 0, #000 60%);
+    mask-size: 48px 48px, 100% 100%;
+  }
+}
+@media (forced-colors: active), print {
+  .site-header::before { content: none; display: none; }
 }
 
 /* ---- Print ---- */

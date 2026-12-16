@@ -113,6 +113,7 @@ def _colours(palette: Palette) -> str:
         f"--accent:{palette.accent};--on-accent:{palette.on_accent};"
         f"--accent-edge:{palette.edge};--link:{palette.link};"
         f"--header:{palette.header};--on-header:{palette.on_header};"
+        f"--pattern:{palette.pattern};"
     )
 
 
@@ -141,6 +142,7 @@ class Theme:
     version: int = 0  # changes on every save; keeps browsers from old icons
     cover: Cover | None = None
     header: str = "light"  # the style: "light" or "colour"
+    pattern: str = "none"  # the header band's pattern: "none", "dots", "waves" or "confetti"
     dark_mode: bool = True  # False: always light, whatever the device says
     font_faces: str = ""  # the @font-face rules of the chosen family; empty for standard
     font_preload: str | None = None  # URL of the latin file, for <link rel="preload">
@@ -240,6 +242,8 @@ def theme_from(appearance: Appearance) -> Theme:
         version=version,
         cover=cover,
         header=appearance.header,
+        # Only a known value: it becomes a class name on every page.
+        pattern=appearance.pattern if appearance.pattern in Appearance.Pattern.values else "none",
         dark_mode=appearance.dark_mode != Appearance.DarkMode.OFF,
         font_faces=font_faces_css(*face) if face else "",
         font_preload=font_url(face[1], "latin") if face else None,

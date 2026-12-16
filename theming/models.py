@@ -70,6 +70,12 @@ class Appearance(models.Model):
         LIGHT = "light", _("Light")
         COLOUR = "colour", _("Club colour")
 
+    class Pattern(models.TextChoices):
+        NONE = "none", _("No pattern")
+        DOTS = "dots", _("Dots")
+        WAVES = "waves", _("Waves")
+        CONFETTI = "confetti", _("Confetti")
+
     class DarkMode(models.TextChoices):
         AUTO = "auto", _("Follow the device")
         OFF = "off", _("Always light")
@@ -89,6 +95,13 @@ class Appearance(models.Model):
     header = models.CharField(
         _("Header"), max_length=10, choices=Header, default=Header.LIGHT,
         help_text=_("The band at the top of every page."),
+    )
+    pattern = models.CharField(
+        _("Pattern"), max_length=10, choices=Pattern, default=Pattern.NONE,
+        help_text=_(
+            "A quiet pattern in the header band, in a tone of its own colour. "
+            "It stays clear of the club name."
+        ),
     )
     dark_mode = models.CharField(
         _("Dark mode"), max_length=4, choices=DarkMode, default=DarkMode.AUTO,
@@ -154,7 +167,7 @@ class Appearance(models.Model):
 
 
 class EarlierLook(models.Model):
-    """A look the club used before: the six look settings and when it was replaced.
+    """A look the club used before: the look settings and when it was replaced.
 
     No choices and no link to Appearance: a value a later version no longer offers
     must still load, and an entry stands alone."""
@@ -164,6 +177,7 @@ class EarlierLook(models.Model):
     font = models.CharField(max_length=10, default=Appearance.Font.STANDARD)
     corners = models.CharField(max_length=10, default=Appearance.Corners.SOFT)
     header = models.CharField(max_length=10, default=Appearance.Header.LIGHT)
+    pattern = models.CharField(max_length=10, default=Appearance.Pattern.NONE)
     dark_mode = models.CharField(max_length=4, default=Appearance.DarkMode.AUTO)
     used_until = models.DateTimeField(db_index=True)
 

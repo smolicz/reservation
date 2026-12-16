@@ -1,7 +1,7 @@
 from theming.models import EarlierLook
 from theming.palette import normalize_hex
 
-LOOK = ("accent", "background", "font", "corners", "header", "dark_mode")
+LOOK = ("accent", "background", "font", "corners", "header", "pattern", "dark_mode")
 KEEP = 6
 
 

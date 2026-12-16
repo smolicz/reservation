@@ -21,7 +21,7 @@
 </head>
 <body>
   {# The organiser preview is a picture of the page: nothing in it can be used. #}
-  <header class="site-header{% if theme.header == 'colour' %} site-header-colour{% endif %}"{% if preview_mode %} inert{% endif %}>
+  <header class="site-header{% if theme.header == 'colour' %} site-header-colour{% endif %}{% if theme.pattern and theme.pattern != 'none' %} site-header-pattern-{{ theme.pattern }}{% endif %}"{% if preview_mode %} inert{% endif %}>
     <a class="brand" href="{% url 'home' %}">{% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="" height="40">{% endif %}<span>{{ club_name }}</span></a>
   </header>
   {% block cover %}{% endblock %}

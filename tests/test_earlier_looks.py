@@ -16,7 +16,7 @@ from theming.models import CACHE_KEY, CACHE_SECONDS, Appearance, EarlierLook
 pytestmark = pytest.mark.django_db
 SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appearance-admin.js").read_text()
 BASE = {"accent": "#1f6f5c", "background": "plain", "font": "standard",
-        "corners": "soft", "header": "light", "dark_mode": "auto"}
+        "corners": "soft", "header": "light", "dark_mode": "auto", "pattern": "none"}
 BERRY = {**BASE, "accent": "#a23b72", "font": "rounded", "header": "colour"}
 MODERN = {**BASE, "accent": "#a23b72", "font": "modern", "header": "colour"}  # no preset
 LAKE = {**BASE, "accent": "#1d5fa8", "font": "modern", "header": "colour"}  # the Lake preset
@@ -216,7 +216,8 @@ def test_the_row_has_one_button_per_other_look(admin_client, frozen):
     assert len(buttons) == 1
     button = buttons[0]
     for name, value in BASE.items():
-        assert f'data-{name}="{value}"' in button
+        if name != "pattern":  # the button learns the pattern with the editor (round 23)
+            assert f'data-{name}="{value}"' in button
     assert 'class="appearance-preset"' in button
     # BASE is the Forest preset exactly (Ruling 152): its name, not "Standard · Light".
     assert "Standard · Light header" not in button

@@ -38,6 +38,7 @@ def form_data(**changes):
     data = {
         "accent": "#1f6f5c", "background": "plain", "font": "standard",
         "corners": "soft", "header": "light", "dark_mode": "auto", "club_name": "", "welcome_text": "",
+        "pattern": "none",
     }
     data.update(changes)
     return data

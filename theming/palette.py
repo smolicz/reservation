@@ -18,6 +18,11 @@ INK = "#0b0f10"
 BLACK = "#000000"
 TEXT_MIN = 4.5
 UI_MIN = 3.0
+# The header pattern (round 23): a blend of the band towards a target, from 18 % down
+# to 6 % in 1 % steps, that the band's text keeps 4.5:1 against and that stands out
+# from the band at least this much; else no pattern.
+PATTERN_PERCENTS = range(18, 5, -1)
+PATTERN_VISIBILITY = 1.15
 
 _HEX_RE = re.compile(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 _MAX_STEPS = 50  # 50 steps of 2 % reach pure black/white
@@ -75,6 +80,7 @@ class Palette:
     edge: str  # outline for buttons and date tiles: at least 3:1 on page and cards
     header: str  # band at the top of member pages
     on_header: str
+    pattern: str  # the header pattern's tone; equal to header when the band has none
     adjusted: bool
 
 
@@ -88,8 +94,33 @@ def step_until(colour: str, towards: str, backgrounds, minimum: float = TEXT_MIN
     return towards
 
 
+def pattern_colour(header: str, on_header: str, targets) -> str:
+    """The tone of the header pattern: ``header`` blended towards one of ``targets``.
+
+    For each target, the strongest blend (18 % down to 6 %) that ``on_header`` keeps
+    4.5:1 against, should text ever cross the pattern; of those, the one that stands
+    out most from the band. ``header`` itself (no pattern) when none stands out by
+    PATTERN_VISIBILITY: readability is never traded for visibility."""
+    best, best_visibility = header, 0.0
+    for target in targets:
+        for percent in PATTERN_PERCENTS:
+            candidate = mix(target, header, percent / 100)
+            if contrast(on_header, candidate) >= TEXT_MIN:
+                visibility = contrast(candidate, header)
+                if visibility > best_visibility:
+                    best, best_visibility = candidate, visibility
+                break
+    return best if best_visibility >= PATTERN_VISIBILITY else header
+
+
 def _better_text(background: str) -> str:
     return WHITE if contrast(WHITE, background) >= contrast(INK, background) else INK
+
+
+def _pattern_targets(link: str, on_header: str, coloured_header: bool) -> tuple[str, ...]:
+    """A light-style band takes a tone of the club's link colour; a coloured band one
+    of its text colour, black or white, whichever shows best."""
+    return (on_header, BLACK, WHITE) if coloured_header else (link,)
 
 
 def _light(accent: str, tinted: bool, coloured_header: bool) -> Palette:
@@ -100,12 +131,14 @@ def _light(accent: str, tinted: bool, coloured_header: bool) -> Palette:
         button = step_until(accent, BLACK, [WHITE])
         on_accent = WHITE
     link = step_until(accent, BLACK, [bg, LIGHT_CARD])
+    header = button if coloured_header else LIGHT_CARD
+    on_header = on_accent if coloured_header else LIGHT_TEXT
     return Palette(
         bg=bg, card=LIGHT_CARD, text=LIGHT_TEXT, muted=LIGHT_MUTED,
         border=LIGHT_BORDER, accent=button, on_accent=on_accent, link=link,
         edge=step_until(button, BLACK, [LIGHT_CARD, bg], UI_MIN),
-        header=button if coloured_header else LIGHT_CARD,
-        on_header=on_accent if coloured_header else LIGHT_TEXT,
+        header=header, on_header=on_header,
+        pattern=pattern_colour(header, on_header, _pattern_targets(link, on_header, coloured_header)),
         adjusted=button != accent or link != accent,
     )
 
@@ -123,6 +156,7 @@ def _dark(accent: str, tinted: bool, coloured_header: bool) -> Palette:
         border=DARK_BORDER, accent=link, on_accent=_better_text(link), link=link,
         edge=step_until(link, WHITE, [DARK_CARD, bg], UI_MIN),
         header=header, on_header=on_header,
+        pattern=pattern_colour(header, on_header, _pattern_targets(link, on_header, coloured_header)),
         adjusted=link != accent,
     )
 

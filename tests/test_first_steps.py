@@ -99,7 +99,7 @@ def test_name_field_placeholder_shows_the_name_in_use(admin_client, settings):
 @pytest.mark.parametrize(
     "values",
     [{"accent": "#112233"}, {"background": "tinted"}, {"font": "rounded"}, {"corners": "round"},
-     {"header": "colour"}, {"dark_mode": "off"}, {"logo_type": "image/png"}],
+     {"header": "colour"}, {"pattern": "dots"}, {"dark_mode": "off"}, {"logo_type": "image/png"}],
 )
 def test_look_step_done_by_each_change(admin_client, values):
     save_appearance(**values)

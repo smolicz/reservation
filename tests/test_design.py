@@ -263,6 +263,8 @@ def test_no_external_urls_in_static_or_templates():
         if path.suffix.lower() in binary or licence:
             continue  # a font licence names web pages; nothing loads them
         text = re.sub(r"\{\{.*?\}\}", "", path.read_text(encoding="utf-8"))
+        # An SVG file names its namespace with an address; nothing loads it.
+        text = text.replace('xmlns="http://www.w3.org/2000/svg"', "")
         if "http://" in text or "https://" in text:
             offenders.append(path.relative_to(ROOT))
     assert offenders == []
