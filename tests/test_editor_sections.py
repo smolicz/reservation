@@ -227,10 +227,6 @@ def outline(html):
     return parser.elements
 
 
-def inside(ancestors, css_class):
-    return any(css_class in classes for _tag, _id, classes, _attrs in ancestors)
-
-
 def find(elements, test):
     return [(index, node, ancestors) for index, (node, ancestors) in enumerate(elements) if test(node)]
 
