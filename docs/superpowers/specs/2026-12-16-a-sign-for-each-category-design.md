@@ -362,3 +362,17 @@ done; where they differ from §2, §3 or §5, they win.
   - **2066h — axe and the width.** On the session pages, the home page and the category form,
     at 390 and 1280 px, axe found nothing and nothing scrolls sideways. On the category list,
     axe again reports the 14 order boxes without a label, as 2050q recorded.
+
+## 8. A dot at a line's end (Ruling 2067)
+
+- **2067 — no dot before a sign.** Seen in round 71's critique at 390 px: in a card's category
+  line, «☆ Ganze Familie ·» wrapped with its dot and «⚠ Draussen» began the next line. A label
+  with a sign is one inline block and site.css draws the «·» inside the label before, so the
+  dot always travelled with the word before the break. `signs.css` now drops the dot from a
+  label whose next label has a sign (the sign separates them) and puts a `.55em` space in its
+  place: `.categories .category-label:has(+* .sign)`, (0,3,1) against site.css's (0,2,1).
+  Between two labels without a sign the dot stays. The dot was decoration (`content: "·" /
+  ""`), so screen readers hear the same list. Measured: at 1,280 the gap is 14 px; at 390 the
+  line breaks after «Ganze Familie» with nothing after it. `signs.css` is 1,399 bytes of its
+  1,400. Colour dots (round 35) wrap the same way; they live in the pinned site.css and stay
+  as they are (deferred).

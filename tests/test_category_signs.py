@@ -579,6 +579,20 @@ def test_the_sizes_and_the_spacing():
     assert "display:inline-block" in rules[".category-label:has(.sign)"]
 
 
+def test_no_dot_is_left_at_the_end_of_a_line():
+    """Ruling 2067: a label with a sign is one inline block, and site.css puts the «·» inside the
+    label before it, so a wrap left «Ganze Familie ·» at a line's end. Before a label that starts
+    with a sign the dot goes (the sign separates them) and a space as wide stands in; between two
+    labels without a sign the dot stays."""
+    css = re.sub(r"/\*.*?\*/", "", signs_css(), flags=re.S)
+    rules = {selector.strip(): body for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css[:css.index("@media")])}
+    # (0,3,1) beats site.css's `.category-label:not(:last-child)::after` (0,2,1) in any order;
+    # a disc holds its sign, so `+* .sign` finds both kinds.
+    before = ".categories .category-label:has(+* .sign)"
+    assert rules[before + "::after"] == "content:none"
+    assert rules[before] == "margin-inline-end:.55em"
+
+
 def test_the_admin_grid_spaces_a_sign_as_a_colour_dot():
     """Ruling 2065: in the sign grid the drawing and its word were 7.8 px apart, the label's gap
     and the sign's own margin together, against 3.9 px after a colour dot. The gap alone now

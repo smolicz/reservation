@@ -4,6 +4,9 @@
 .sign-disc .sign{display:block;inline-size:.875em;block-size:.875em;margin:.1875em}
 :is(.category-label,.nowrap,label)>:is(.sign,.sign-disc){margin-inline-end:.3em}
 .category-label:has(.sign){display:inline-block;vertical-align:top}
+/* No dot before a sign (Ruling 2067) */
+.categories .category-label:has(+* .sign){margin-inline-end:.55em}
+.categories .category-label:has(+* .sign)::after{content:none}
 /* The organiser's choice: a wrapping grid of 24px signs */
 #id_sign{display:grid;flex:1;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));align-items:center}
 #id_sign label{display:inline-flex;align-items:center;gap:.3em}
