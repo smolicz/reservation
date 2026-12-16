@@ -162,6 +162,16 @@ def test_the_drawings_keep_inside_the_grid():
                 assert 2 <= x <= 22 and 2 <= y <= 22, (symbol.get("id"), x, y)
 
 
+def test_the_tent_is_a_triangle_without_crossed_poles():
+    """Ruling 2064: at 1× in a 14 px disc the crossed poles merged with the door. The tent's top
+    is its apex alone: one point, where the two sides meet, and no pole above it."""
+    root = ElementTree.parse(SPRITE).getroot()
+    tent = root.find("{http://www.w3.org/2000/svg}symbol[@id='sign-tent']")
+    points = [point for path in tent.iter("{http://www.w3.org/2000/svg}path") for point in absolute_points(path.get("d"))]
+    top = min(y for _x, y in points)
+    assert [(x, y) for x, y in points if y < top + 2] == [(12, top)]
+
+
 def absolute_points(d):
     """The end points of a path's commands, made absolute (enough for M, L, H, V, C, S, Q, A, Z)."""
     tokens = re.findall(r"[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)", d)
