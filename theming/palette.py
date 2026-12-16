@@ -1,6 +1,6 @@
 """Accessible colour palettes derived from one club colour (WCAG 2.2 AA), an optional
-second colour for the date tiles and the chosen category (round 27), and the soft glow's two
-colours (round 59)."""
+second colour for the date tiles and the chosen category (round 27), the soft glow's two
+colours (round 59), and the colours that read on paper's grain (round 67)."""
 
 import re
 from dataclasses import dataclass, replace
@@ -248,13 +248,38 @@ def _with_glow(
     )
 
 
+@lru_cache(maxsize=64)  # the pages build their theme per request
+def _with_paper(palette: Palette, accent: str, towards: str, alpha: float) -> Palette:
+    """``palette`` on paper (Rulings 2305, 2322): the grain's specks, ``towards`` at up to
+    ``alpha`` over the page, make every pixel of it lie between the page and its strongest pixel,
+    ``mix(towards, bg, alpha)``. So the colours drawn on the page, the text, the muted text and
+    the link (4.5:1), the border and both edges (3:1), are checked against the cards, the page and
+    that pixel, and stepped towards ``towards`` by the rule they follow on a plain page if they fall
+    short: the link from the club colour, the edges from theirs. The page, the cards, the buttons,
+    the header and its pattern keep their colours: the page is under the grain, the rest opaque
+    above it."""
+    backgrounds = [palette.card, palette.bg, mix(towards, palette.bg, alpha)]
+    link = step_until(accent, towards, backgrounds)
+    return replace(
+        palette,
+        text=step_until(palette.text, towards, backgrounds),
+        muted=step_until(palette.muted, towards, backgrounds),
+        link=link,
+        border=step_until(palette.border, towards, backgrounds, UI_MIN),
+        edge=step_until(palette.accent, towards, backgrounds, UI_MIN),
+        second_edge=step_until(palette.second, towards, backgrounds, UI_MIN),
+        # The meaning it has on a plain page, with paper's link, as for the glow (Ruling 1540b).
+        adjusted=palette.accent != accent or link != accent,
+    )
+
+
 def build_palettes(
     accent: str, tinted: bool = False, coloured_header: bool = False, second: str | None = None,
-    glow: bool = False,
+    glow: bool = False, paper: bool = False,
 ) -> tuple[Palette, Palette]:
     """Return the (light, dark) palettes for a club colour and an optional second colour,
-    with the soft glow's colours when ``glow``. The backgrounds come from the club colour
-    only."""
+    with the soft glow's colours when ``glow`` and the colours that read on the grain when
+    ``paper`` (one background: never both). The backgrounds come from the club colour only."""
     accent = normalize_hex(accent)
     second = normalize_hex(second) if second else None
     light = _with_second(_light(accent, tinted, coloured_header), second, BLACK)
@@ -262,4 +287,7 @@ def build_palettes(
     if glow:  # applied last, so a palette without a glow is as before (Ruling 1524)
         light = _with_glow(light, accent, second, light.bg, BLACK, GLOW_LIGHT_PERCENTS)
         dark = _with_glow(dark, accent, second, dark.bg, WHITE, GLOW_DARK_PERCENTS)
+    if paper:  # applied last too, so plain, tinted and glow palettes are as before (Ruling 2322)
+        light = _with_paper(light, accent, BLACK, PAPER_ALPHA[0])
+        dark = _with_paper(dark, accent, WHITE, PAPER_ALPHA[1])
     return light, dark
