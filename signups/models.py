@@ -70,6 +70,11 @@ class Session(models.Model):
     categories = models.ManyToManyField(
         "Category", blank=True, related_name="sessions", verbose_name=_("categories")
     )
+    # Shown large on the home page while it is the earliest ticked one to come (Rulings 454, 468).
+    spotlight = models.BooleanField(
+        _("show in the spotlight"), default=False,
+        help_text=_("The next session ticked like this appears large at the top of the home page, above the list."),
+    )
 
     class Meta:
         verbose_name = _("session")

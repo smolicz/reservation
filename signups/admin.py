@@ -489,11 +489,13 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     search_fields = ["title", "place"]
     date_hierarchy = "starts_at"
     form = SessionAdminForm
+    # The spotlight tick after the categories, and after New category when that box shows
+    # (Ruling 467).
     session_fields = [
-        "title", "description", "place", "map_link", "categories", "starts_at", "ends_at",
+        "title", "description", "place", "map_link", "categories", "spotlight", "starts_at", "ends_at",
         "fee_text", "max_people", "cutoff_hours", "headcount_display", "cancelled_at",
     ]
-    list_filter = ["categories"]
+    list_filter = ["categories", "spotlight"]
     readonly_fields = ["headcount_display", "cancelled_at", "picture_previews"]
     inlines = [SignupInline]
     actions = ["cancel_sessions"]

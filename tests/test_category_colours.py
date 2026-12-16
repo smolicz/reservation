@@ -69,7 +69,9 @@ def test_the_migration_follows_the_name_key_one_only():
     loader = MigrationLoader(connection)
     migration = loader.get_migration("signups", "0012_category_colour")
     assert migration.dependencies == [("signups", "0011_category_name_key")]
-    assert ("signups", "0012_category_colour") in loader.graph.leaf_nodes()
+    # No longer the last one: round 37's spotlight follows it.
+    last = next(node for node in loader.graph.leaf_nodes() if node[0] == "signups")
+    assert ("signups", "0012_category_colour") in loader.graph.forwards_plan(last)
 
 
 def test_the_migration_matches_the_model():
