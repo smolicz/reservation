@@ -37,11 +37,18 @@ def fixed_signup(**overrides) -> Signup:
     return Signup.objects.create(session=session, **values)
 
 
+MAPS_SEARCH = "https://www.google.com/maps/search/?api=1&"
+
 FACTS = (
     "Play afternoon\n"
     "When: Saturday, March 6, 2027, 14:00–16:00\n"
     "Where: Community hall\n"
+    "Map: https://www.google.com/maps/search/?api=1&query=Community%20hall\n"
     "Admission fee: CHF 5 per family\n"
+)
+# A cancelled session needs no directions.
+CANCELLED_FACTS = FACTS.replace(
+    "Map: https://www.google.com/maps/search/?api=1&query=Community%20hall\n", ""
 )
 
 GOLDEN = {
@@ -97,7 +104,7 @@ GOLDEN = {
         "\n"
         "Unfortunately this session will not take place:\n"
         "\n"
-        + FACTS +
+        + CANCELLED_FACTS +
         "\n"
         "You do not need to do anything.\n"
         "\n"
@@ -145,7 +152,11 @@ GOLDEN = {
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_text_part_is_unchanged(english, kind):
-    message = messages.build_message(kind, fixed_signup())
+    signup = fixed_signup()
+    if kind == messages.SESSION_CANCELLED:  # the real flow sets this before sending
+        Session.objects.filter(pk=signup.session.pk).update(cancelled_at=dt.datetime.now(dt.UTC))
+        signup.refresh_from_db()
+    message = messages.build_message(kind, signup)
     assert (message.subject, message.body) == GOLDEN[kind]
 
 
@@ -232,6 +243,8 @@ def test_every_table_is_presentational(english, kind):
 def test_links_point_only_at_the_site(english, kind):
     tags = Tags(html_of(kind))
     urls = [a["href"] for a in tags.all("a")] + [i["src"] for i in tags.all("img")]
+    # The "Open map" link is the one way out: it leads to Google Maps and loads nothing.
+    urls = [u for u in urls if not u.startswith(MAPS_SEARCH)]
     assert all(url.startswith("https://club.example/") for url in urls)
 
 

@@ -164,7 +164,8 @@ class FormReader(HTMLParser):
             kind = a.get("type", "text")
             if kind in ("checkbox", "radio") and "checked" not in a or kind in ("file", "submit"):
                 return
-            self.data[a["name"]] = a.get("value", "on")
+            # A box without a value attribute posts "" (only a checkbox or radio defaults to "on").
+            self.data[a["name"]] = a.get("value", "on" if kind in ("checkbox", "radio") else "")
         elif tag == "select":
             self.select = a.get("name")
         elif tag == "option" and self.select and "selected" in a:

@@ -1,4 +1,5 @@
 {% load i18n %}{{ session.title }}
 {% translate "When" %}: {% include "signups/email/_when.txt" %}
-{% translate "Where" %}: {{ session.place }}{% if session.fee_text %}
+{% translate "Where" %}: {{ session.place }}{% if session.map_href %}
+{% translate "Map" %}: {{ session.map_href }}{% endif %}{% if session.fee_text %}
 {% translate "Admission fee" %}: {{ session.fee_text }}{% endif %}

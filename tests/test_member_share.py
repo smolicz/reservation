@@ -80,4 +80,6 @@ def test_page_loads_nothing_from_other_servers(client, settings):
     html = page(client, make_session())
     urls = re.findall(r"https?://[^\s\"'<>]+", html)
     assert urls
+    # The "Open map" link leads to Google Maps; the page itself loads nothing from there.
+    urls = [u for u in urls if not u.startswith("https://www.google.com/maps/search/")]
     assert [u for u in urls if not u.startswith("https://club.example")] == []

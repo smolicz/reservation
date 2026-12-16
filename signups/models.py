@@ -1,7 +1,9 @@
 import secrets
 from datetime import UTC, timedelta
 
-from django.core.validators import MinValueValidator
+from urllib.parse import quote, urlencode
+
+from django.core.validators import MinValueValidator, URLValidator
 from django.db import models
 from django.db.models import Q, Sum
 from django.db.models.functions import Coalesce
@@ -32,6 +34,14 @@ class Session(models.Model):
     title = models.CharField(_("title"), max_length=200)
     description = models.TextField(_("description"), blank=True)
     place = models.CharField(_("place"), max_length=200)
+    map_link = models.URLField(
+        _("map link"), max_length=500, blank=True,
+        validators=[URLValidator(schemes=["http", "https"])],
+        help_text=_(
+            "Optional. A link to the exact meeting point, for example a pin you shared from "
+            "your map app. Without it, “Open map” searches for the place on Google Maps."
+        ),
+    )
     starts_at = models.DateTimeField(_("starts at"))
     ends_at = models.DateTimeField(_("ends at"))
     fee_text = models.CharField(
@@ -68,6 +78,18 @@ class Session(models.Model):
     @property
     def is_cancelled(self) -> bool:
         return self.cancelled_at is not None
+
+    @property
+    def map_href(self) -> str:
+        """Where "Open map" goes: the organiser's link, else a Google Maps search; "" for none."""
+        if self.is_cancelled:
+            return ""
+        if self.map_link:
+            return self.map_link
+        if self.is_example:
+            return ""
+        query = urlencode({"api": "1", "query": self.place}, quote_via=quote)
+        return f"https://www.google.com/maps/search/?{query}"
 
     def has_started(self, now=None) -> bool:
         return (now or timezone.now()) >= self.starts_at

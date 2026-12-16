@@ -63,6 +63,8 @@ def test_preview_uses_the_colour_from_the_query_string(admin_client):
 def test_preview_links_go_nowhere(admin_client):
     html = admin_client.get(EMAIL_URL).content.decode()
     hrefs = re.findall(r'href="([^"]*)"', html)
+    # "Open map" is a real link (the sample session has a place, so it searches Google Maps).
+    hrefs = [h for h in hrefs if not h.startswith("https://www.google.com/maps/search/")]
     assert hrefs and set(hrefs) == {"#"}
     assert "http" not in " ".join(hrefs)
 

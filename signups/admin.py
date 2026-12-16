@@ -227,6 +227,17 @@ def _picture_of(session, *, fresh=False) -> SessionPicture | None:
     return session._picture_facts
 
 
+class HttpsURLField(forms.URLField):
+    """A URL box that takes a pasted "maps.app.goo.gl/x" as https.
+
+    Django builds the form class's own fields (once at import, again in `get_form`)
+    without asking the admin, and a bare `forms.URLField()` warns and assumes http."""
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("assume_scheme", "https")
+        super().__init__(**kwargs)
+
+
 class SessionAdminForm(forms.ModelForm):
     picture_upload = forms.FileField(
         label=_("Picture"),
@@ -256,6 +267,7 @@ class SessionAdminForm(forms.ModelForm):
     class Meta:
         model = Session
         fields = "__all__"
+        field_classes = {"map_link": HttpsURLField}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -315,12 +327,17 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     date_hierarchy = "starts_at"
     form = SessionAdminForm
     session_fields = [
-        "title", "description", "place", "starts_at", "ends_at", "fee_text",
+        "title", "description", "place", "map_link", "starts_at", "ends_at", "fee_text",
         "max_people", "cutoff_hours", "headcount_display", "cancelled_at",
     ]
     readonly_fields = ["headcount_display", "cancelled_at", "picture_previews"]
     inlines = [SignupInline]
     actions = ["cancel_sessions"]
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "map_link":
+            kwargs["assume_scheme"] = "https"  # a pasted "maps.app.goo.gl/x" is https
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     @admin.display(description=_("headcount"))
     def headcount_display(self, obj):
