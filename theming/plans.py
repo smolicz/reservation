@@ -9,6 +9,8 @@ import copy
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.translation import gettext as _
 
 from theming.models import CACHE_SECONDS, LOOK, Appearance, PlannedLook, SavedStyle
 
@@ -62,3 +64,22 @@ def forget_plans_once_committed(**kwargs) -> None:
     """After a plan is saved or removed: a read inside the same transaction cannot put the
     old list back, since the key goes only once the change is visible to every request."""
     transaction.on_commit(forget_plans)
+
+
+def days_of(plan: PlannedLook) -> str:
+    """A plan's days as the editor names them (Ruling 836): one day in DATE_FORMAT, else the
+    first and the last day, each in DATE_FORMAT, joined by a dash. The same in every language,
+    with no shortened forms to get wrong."""
+    first = date_format(plan.starts_on, "DATE_FORMAT")
+    if plan.starts_on == plan.ends_on:
+        return first
+    return f"{first} – {date_format(plan.ends_on, 'DATE_FORMAT')}"
+
+
+def plan_label(plan: PlannedLook, today) -> str:
+    """A plan as its tick box names it: its name and days, and today's marked as running
+    (Ruling 836)."""
+    label = _("%(name)s, %(days)s") % {"name": plan.name, "days": days_of(plan)}
+    if plan.starts_on <= today <= plan.ends_on:
+        label = f"{label} ({_('running now')})"
+    return label

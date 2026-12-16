@@ -2,21 +2,29 @@ import io
 
 from django import forms
 from django.conf import settings
-from django.contrib.admin.widgets import AdminEmailInputWidget, AdminTextareaWidget, AdminTextInputWidget
+from django.contrib.admin.widgets import (
+    AdminDateWidget, AdminEmailInputWidget, AdminTextareaWidget, AdminTextInputWidget,
+)
 from django.core.validators import MaxLengthValidator
 from django.db import connection
+from django.db.models.fields import BLANK_CHOICE_DASH
+from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from PIL import Image
 
 from signups.groups import LabelWithId, NamedBoxes
 from signups.pictures import PictureError, ProcessedPicture, process_upload
 from theming.links import MAX_LENGTH, MAX_LINKS, is_web_address
 from theming.logo import MAX_LOGO_BYTES, sniff_image_type
-from theming.models import LOOK, Appearance, SavedStyle, normalise_heading, style_key
+from theming.models import LOOK, Appearance, PlannedLook, SavedStyle, normalise_heading, style_key
+from theming.plans import make_plan, plan_label
 
 MAX_LOGO_SIDE = 4096  # pixels; a logo is drawn at 512 at most
 MAX_STYLES = 6  # the limit's message says "six" (Ruling 390)
+MAX_PLANS = 6  # as many as the styles; the message says "six" (Ruling 809)
+PLAN_FIELDS = ("plan_style", "plan_from", "plan_until")
 HEADER_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning)
 
 
@@ -38,6 +46,14 @@ class OneLineField(forms.CharField):
 
     def to_python(self, value):
         return " ".join(super().to_python(value).split())
+
+
+class PlanBoxes(forms.ModelMultipleChoiceField):
+    """The plans of today and later as tick boxes, each named by its name and days, today's
+    marked as running (Rulings 813, 836)."""
+
+    def label_from_instance(self, obj):
+        return plan_label(obj, timezone.localdate())
 
 
 class AppearanceForm(forms.ModelForm):
@@ -81,6 +97,23 @@ class AppearanceForm(forms.ModelForm):
         required=False,
         widget=NamedBoxes,  # one group, named by the label (Ruling 524)
     )
+    # A saved style for a stretch of days (Rulings 813, 834): not part of the appearance
+    # either; save_plans() keeps them, after save_styles().
+    plan_style = forms.ChoiceField(
+        label=_("Plan for a while"),
+        required=False,
+        help_text=_("The site shows this style on these days and then goes back to the look above by itself."),
+    )
+    # Translators: the first day a saved style is planned for, as in "from 1 December".
+    plan_from = forms.DateField(label=pgettext_lazy("plan", "from"), required=False, widget=AdminDateWidget)
+    # Translators: the last day a saved style is planned for, as in "until 26 December".
+    plan_until = forms.DateField(label=pgettext_lazy("plan", "until"), required=False, widget=AdminDateWidget)
+    remove_plans = PlanBoxes(
+        label=_("Remove plans"),
+        queryset=PlannedLook.objects.none(),  # the plans of today and later, set per form
+        required=False,
+        widget=NamedBoxes,
+    )
 
     class Meta:
         model = Appearance
@@ -113,12 +146,29 @@ class AppearanceForm(forms.ModelForm):
         self.fields["remove_styles"].queryset = SavedStyle.objects.all()
         self.fields["remove_styles"].bound_field_class = LabelWithId
         self.style_refused = ""  # a name save_styles had no room for (Ruling 525)
+        # The styles to plan, read once when first needed; the editor's rows use the same list,
+        # so a page still reads the styles' names twice (Ruling 834).
+        self._styles = None
+        self.fields["plan_style"].choices = self._style_choices
+        self.fields["remove_plans"].queryset = PlannedLook.objects.filter(ends_on__gte=timezone.localdate())
+        self.fields["remove_plans"].bound_field_class = LabelWithId
+        self.plan_refused = ""  # a style save_plans could not plan after all (Ruling 834)
         # The name in use while the field is blank.
         if "club_name" in self.fields:  # a view-only user's form has no editable fields
             self.fields["club_name"].widget.attrs["placeholder"] = settings.CLUB_NAME
         if "links" in self.fields:
             # The lines as typed, so an error names the line the organiser sees (§7.8).
             self.fields["links"].strip = False
+
+    @property
+    def styles(self) -> list[SavedStyle]:
+        """The club's saved styles, oldest first: never cached (Ruling 405), read once per form."""
+        if self._styles is None:
+            self._styles = list(SavedStyle.objects.all())
+        return self._styles
+
+    def _style_choices(self) -> list[tuple[str, str]]:
+        return [*BLANK_CHOICE_DASH, *((str(style.pk), style.name) for style in self.styles)]
 
     def clean_logo_upload(self) -> tuple[bytes, str] | None:
         """Return the new logo as (bytes, MIME type), checked by its first bytes."""
@@ -208,6 +258,7 @@ class AppearanceForm(forms.ModelForm):
                 ),
             )
         self._check_room_for_the_style(cleaned)
+        self._check_the_plan(cleaned)
         return cleaned
 
     def _check_room_for_the_style(self, cleaned) -> None:
@@ -222,6 +273,63 @@ class AppearanceForm(forms.ModelForm):
             self.add_error("save_style_as", forms.ValidationError(
                 _("You already have six styles. Remove one to save another."), code="too_many"
             ))
+
+    def _check_the_plan(self, cleaned) -> None:
+        """A style, a first and a last day, or none of them (Ruling 813). The last day neither
+        before the first nor in the past (Rulings 809, 835); a style not being removed in the
+        same post (Ruling 834); no day shared with a kept plan, and at most six kept. The plans
+        ticked for removal count as gone, and so do those that have ended."""
+        given = [name for name in PLAN_FIELDS if cleaned.get(name) or name in self._errors]
+        if not given:
+            return
+        if len(given) < len(PLAN_FIELDS):
+            missing = next(name for name in PLAN_FIELDS if name not in given)
+            self.add_error(missing, forms.ValidationError(
+                _("Choose a style, a first and a last day."), code="incomplete"))
+            return
+        if any(name in self._errors for name in PLAN_FIELDS):
+            return  # an unknown style or an unreadable day says so on its own field
+        style, first, last = (cleaned[name] for name in PLAN_FIELDS)
+        if last < first:
+            self.add_error("plan_until", forms.ValidationError(
+                _("The last day is before the first."), code="before_first"))
+            return
+        if last < timezone.localdate():
+            self.add_error("plan_until", forms.ValidationError(_("The last day is in the past."), code="past"))
+            return
+        if style in {str(removed.pk) for removed in cleaned.get("remove_styles") or []}:
+            self.add_error("plan_style", forms.ValidationError(
+                _("This style is being removed."), code="being_removed"))
+            return
+        _hold_the_styles()  # the same lock as the styles' count (Ruling 525)
+        removed = [plan.pk for plan in cleaned.get("remove_plans") or []]
+        other = _overlapping(first, last, removed)
+        if other is not None:
+            self.add_error("plan_from", forms.ValidationError(
+                _("This overlaps “%(name)s”."), code="overlap", params={"name": other.name}))
+        if not _room_for_a_plan(removed):
+            self.add_error("plan_style", forms.ValidationError(
+                _("Up to six plans. Remove one first."), code="too_many"))
+
+    def save_plans(self) -> tuple[str, list[str]]:
+        """Remove the ticked plans and those that have ended, then plan the chosen style for
+        its days, as the style stands after save_styles(): a style replaced in this post is
+        planned with its new look (Ruling 834). Call it right after save_styles(). The count
+        and the days are checked again, as save_styles() does: a plan saved meanwhile wins.
+        Returns the name planned ("" for none) and the names of the ticked plans removed, for
+        the messages; ended plans go without a word (Ruling 813)."""
+        removed = list(self.cleaned_data.get("remove_plans") or [])
+        PlannedLook.objects.filter(pk__in=[plan.pk for plan in removed]).delete()
+        PlannedLook.objects.filter(ends_on__lt=timezone.localdate()).delete()
+        chosen, first, last = (self.cleaned_data.get(name) for name in PLAN_FIELDS)
+        name = ""
+        if chosen and first and last:
+            style = SavedStyle.objects.filter(pk=chosen).first()
+            if style is None or not _room_for_a_plan() or _overlapping(first, last) is not None:
+                self.plan_refused = style.name if style else dict(self._style_choices()).get(chosen, "")
+            else:
+                name = make_plan(style, first, last).name
+        return name, [plan.name for plan in removed]
 
     def save_styles(self, appearance: Appearance) -> tuple[str, list[str]]:
         """Remove the ticked styles, then keep ``appearance``'s look under the typed name,
@@ -271,6 +379,20 @@ def _room_for(name: str, removed=()) -> bool:
     """Room for a style of this name: under six kept, or one of that name to replace."""
     kept = SavedStyle.objects.exclude(pk__in=list(removed))
     return kept.count() < MAX_STYLES or kept.filter(name_key=style_key(name)).exists()
+
+
+def _kept_plans(removed=()):
+    """The plans that stay: those of today and later, less the ``removed`` ones (Ruling 834)."""
+    return PlannedLook.objects.filter(ends_on__gte=timezone.localdate()).exclude(pk__in=list(removed))
+
+
+def _overlapping(first, last, removed=()) -> PlannedLook | None:
+    """The first kept plan sharing a day with ``first`` to ``last``, if any (Ruling 809)."""
+    return _kept_plans(removed).filter(starts_on__lte=last, ends_on__gte=first).first()
+
+
+def _room_for_a_plan(removed=()) -> bool:
+    return _kept_plans(removed).count() < MAX_PLANS
 
 
 def _hold_the_styles() -> None:

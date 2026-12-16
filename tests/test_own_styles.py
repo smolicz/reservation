@@ -319,7 +319,8 @@ def test_a_refused_form_saves_and_removes_nothing():
 # --- the admin (Rulings 394, 401, 405, 406; plan task 3) ------------------------------------
 
 YOURS = ("Your styles", {"fields": ["save_style_as"]})
-YOURS_WITH_TICKS = ("Your styles", {"fields": ["save_style_as", "remove_styles"]})
+YOURS_WITH_TICKS = ("Your styles", {"fields": ["save_style_as", "remove_styles", "plan_style", "plan_from",
+                                                "plan_until"]})
 
 
 def fieldsets_of(client):

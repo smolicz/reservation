@@ -26,7 +26,7 @@ from signups.views import upcoming_sessions
 from theming.forms import AppearanceForm
 from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
-from theming.models import BLOB_FIELDS, Appearance, EarlierLook, SavedStyle, normalise_heading
+from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, SavedStyle, normalise_heading
 from theming.palette import normalize_hex
 from theming.presets import PRESETS
 from theming.theme import COVER_POSITIONS, Cover, second_colour_of, theme_from
@@ -475,13 +475,21 @@ class AppearanceAdmin(admin.ModelAdmin):
             cover = ["cover_upload", "cover_focus"]
             if has_cover:
                 cover = ["cover_previews", *cover, "remove_cover"]
-            # Ruling 401: the tick boxes only when there is a style to remove.
-            styles = ["save_style_as", *(["remove_styles"] if SavedStyle.objects.exists() else [])]
+            # Ruling 401: the tick boxes only when there is a style to remove. The planning
+            # fields with a style to plan; their tick boxes whenever a plan is kept, even with
+            # no style left, so a plan can always be removed (Ruling 834).
+            has_styles = SavedStyle.objects.exists()
+            has_plans = PlannedLook.objects.filter(ends_on__gte=timezone.localdate()).exists()
+            styles = [
+                "save_style_as",
+                *(["remove_styles", "plan_style", "plan_from", "plan_until"] if has_styles else []),
+                *(["remove_plans"] if has_plans else []),
+            ]
         else:
             # Viewing only: what members see, not a form's empty fields.
             logo = ["current_logo"] if has_logo else []
             cover = ["cover_previews"] if has_cover else []
-            styles = []  # neither is a field of the appearance: a read-only page cannot show them
+            styles = []  # none is a field of the appearance: a read-only page cannot show them
         # One heading per section, the club first (Rulings 420, 421, 447). The icons show the
         # saved logo and name, so they follow them; the tick right after the logo's own fields
         # (Rulings 351, 448). The look's fields keep their order within a section (Ruling 422).
@@ -622,7 +630,8 @@ class AppearanceAdmin(admin.ModelAdmin):
         # Fresh, as save_model reads it: a read between a save's cache clear and its commit
         # can put the replaced look back in the cache, which would hide it here (Ruling 153).
         saved = _stored_look() or _look_of(Appearance.load())
-        styles = list(SavedStyle.objects.all())  # never cached (Ruling 405); read once
+        # Never cached (Ruling 405); read once, by the form, whose plan choice shows them too.
+        styles = context["adminform"].form.styles
         context["earlier_looks"] = earlier_looks_for_row(saved, styles)
         context["saved_styles"] = saved_styles_for_row(styles)
         _note_a_left_out_pattern(context["adminform"].form, saved)
@@ -684,6 +693,18 @@ class AppearanceAdmin(admin.ModelAdmin):
                 "There was no room for the style “%(name)s”: six styles are kept. "
                 "Remove one and save it again."
             ) % {"name": form.style_refused})
+        # Then the plans, from the styles as they now stand (Ruling 834); not a change of look
+        # either, so no earlier look (Ruling 815).
+        planned_name, plans_removed = form.save_plans()
+        if plans_removed:
+            messages.success(request, _("Plans removed: %(names)s.") % {"names": ", ".join(plans_removed)})
+        if planned_name:
+            messages.success(request, _("Plan “%(name)s” saved.") % {"name": planned_name})
+        if form.plan_refused:
+            messages.warning(request, _(
+                "The style “%(name)s” was not planned: the plans or styles changed meanwhile. "
+                "Check them and plan it again."
+            ) % {"name": form.plan_refused})
         look_changed = {"accent", "background"} & set(form.changed_data)
         if look_changed and theme_from(obj).light.adjusted:
             messages.info(

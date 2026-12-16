@@ -6,6 +6,7 @@ import pytest
 from django.utils import translation
 
 from tests.test_appearance_admin import CHANGE_URL, PNG, set_appearance, staff_client
+from tests.test_look_for_a_season import today_plan
 from tests.test_own_styles import make_styles
 from tests.test_reach_the_club import give_a_cover
 from theming.admin import AppearanceAdmin
@@ -67,7 +68,7 @@ def test_an_editor_with_logo_cover_and_styles(admin_client):
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_previews", "cover_upload", "cover_focus", "remove_cover"]),
         CONTACT,
-        ("Your styles", ["save_style_as", "remove_styles"]),
+        ("Your styles", ["save_style_as", "remove_styles", "plan_style", "plan_from", "plan_until"]),
     ]
 
 
@@ -96,8 +97,9 @@ def test_a_viewer_with_logo_and_cover(client):
 @pytest.mark.parametrize("logo, cover, styles", [(False, False, False), (True, True, True),
                                                  (True, False, True), (False, True, False)])
 def test_every_form_field_is_in_exactly_one_place(admin_client, logo, cover, styles):
-    """The form always has the three remove fields; a section shows each only when there is
-    something to remove (as before this round)."""
+    """The form always has the four remove fields and the plan's three; a section shows each
+    remove field only when there is something to remove (as before this round), the plan's
+    with a style to plan (round 51)."""
     if logo:
         with_a_logo()
     if cover:
@@ -109,7 +111,9 @@ def test_every_form_field_is_in_exactly_one_place(admin_client, logo, cover, sty
     assert [name for name, count in Counter(names).items() if count > 1] == []
     form = response.context["adminform"].form
     assert set(names) - READ_ONLY <= set(form.fields)
-    unshown = {"remove_logo": not logo, "remove_cover": not cover, "remove_styles": not styles}
+    unshown = {"remove_logo": not logo, "remove_cover": not cover, "remove_styles": not styles,
+               "plan_style": not styles, "plan_from": not styles, "plan_until": not styles,
+               "remove_plans": True}
     assert set(form.fields) - set(names) == {name for name, left_out in unshown.items() if left_out}
     assert set(LOOK) <= set(names)
 
@@ -131,6 +135,7 @@ def test_the_form_follows_the_sections_and_meta_keeps_the_look_first(admin_clien
     with_a_logo()
     give_a_cover()
     make_styles("Summer")
+    today_plan()  # round 51: with a plan to remove too, every form field is shown
     response = editor(admin_client)
     form = response.context["adminform"].form
     assert list(form.fields) == [name for name in flat(sections(response)) if name not in READ_ONLY]

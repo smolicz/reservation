@@ -4,26 +4,30 @@ import importlib
 import json
 import re
 from datetime import date, timedelta
+from html import unescape
 from io import StringIO
 
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
 from django.core import mail
-from django.db import IntegrityError, transaction
+from django.contrib.admin.widgets import AdminDateWidget
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from signups import services
 from signups.year import chart_colours
 from tests.factories import make_session
-from tests.test_appearance_admin import CHANGE_URL, set_appearance
+from tests.test_appearance_admin import CHANGE_URL, form_data, set_appearance, staff_client
 from tests.test_club_notice import at_zurich
-from tests.test_own_styles import BASE, look_of, make_styles
+from tests.test_own_styles import BASE, look_of, make_styles, pks
+from theming.forms import AppearanceForm
 from theming.history import LOOK
 from theming.icons import icons_version
-from theming.models import Appearance, PlannedLook, SavedStyle, version_of
-from theming.plans import PLANS_KEY, make_plan, plan_for, planned
+from theming.models import Appearance, EarlierLook, PlannedLook, SavedStyle, version_of
+from theming.plans import PLANS_KEY, days_of, make_plan, plan_for, planned
 from theming.theme import FONT_STACKS, current_theme, own_theme, theme_from
 
 pytestmark = pytest.mark.django_db
@@ -395,3 +399,474 @@ def test_the_switch_at_midnight_needs_no_query(monkeypatch, django_assert_num_qu
     at_zurich(monkeypatch, 2026, 12, 27, 0, 0, 30)
     with django_assert_num_queries(0):
         assert current_theme().light.accent == accent_of({**BASE, "accent": "#a23b72"})
+
+
+# --- the editor's planning fields (Rulings 813, 834, 836, 838; plan task 3) -------------------
+
+TODAY = date(2026, 12, 13)
+INCOMPLETE = "Choose a style, a first and a last day."
+BEFORE = "The last day is before the first."
+PAST = "The last day is in the past."
+REMOVED = "This style is being removed."
+FULL = "Up to six plans. Remove one first."
+PLAN_HELP = "The site shows this style on these days and then goes back to the look above by itself."
+
+
+@pytest.fixture
+def on_the_13th(monkeypatch):
+    """Midday on 13 December 2026 in Zurich."""
+    at_zurich(monkeypatch, 2026, 12, 13, 12, 0)
+
+
+def day(number, month=12) -> date:
+    return date(2026 if month == 12 else 2027, month, number)
+
+
+def plan_data(style=None, first=None, last=None, **changes):
+    """The form's data with a plan of ``style`` (a SavedStyle) from ``first`` to ``last``."""
+    data = {"plan_style": str(style.pk) if style else "", "plan_from": first.isoformat() if first else "",
+            "plan_until": last.isoformat() if last else ""}
+    return form_data(**{**data, **changes})
+
+
+def plan_form(*args, **changes):
+    with translation.override("en"):
+        form = AppearanceForm(data=plan_data(*args, **changes), instance=Appearance.load())
+        form.is_valid()
+    return form
+
+
+def plan_errors(field, *args, **changes):
+    form = plan_form(*args, **changes)
+    with translation.override("en"):
+        return [str(error) for error in form.errors.get(field, [])]
+
+
+def save_as_the_admin_does(*args, **changes):
+    form = plan_form(*args, **changes)
+    assert form.is_valid(), form.errors
+    appearance = form.save()
+    form.save_styles(appearance)
+    return form, form.save_plans()
+
+
+def plan_pks(*names):
+    return [str(PlannedLook.objects.get(name=name).pk) for name in names]
+
+
+def six_plans():
+    """Six kept plans, a few days apart: 14, 16, 18, 20, 22 and 24 December."""
+    for number in range(6):
+        plan(f"Plan {number + 1}", day(14 + 2 * number), day(14 + 2 * number))
+
+
+def test_the_four_fields_are_declared_with_their_labels_and_help():
+    form = AppearanceForm()
+    style, first, last, remove = (form.fields[name] for name in ("plan_style", "plan_from", "plan_until",
+                                                                 "remove_plans"))
+    with translation.override("en"):
+        assert (str(style.label), str(style.help_text)) == ("Plan for a while", PLAN_HELP)
+        assert (str(first.label), str(last.label), str(remove.label)) == ("from", "until", "Remove plans")
+    assert not any(field.required for field in (style, first, last, remove))
+    assert type(first.widget) is type(last.widget) is AdminDateWidget  # as notice_until's
+    assert type(remove.widget).__name__ == "NamedBoxes"
+    assert not {"plan_style", "plan_from", "plan_until", "remove_plans"} & set(AppearanceForm.Meta.fields)
+
+
+def test_the_choice_is_of_the_club_s_styles_by_name():
+    assert list(AppearanceForm().fields["plan_style"].choices) == [("", "---------")]
+    make_styles("Summer", "<b>Winter</b>")
+    choices = list(AppearanceForm().fields["plan_style"].choices)
+    assert choices == [("", "---------"), *zip(pks("Summer", "<b>Winter</b>"), ["Summer", "<b>Winter</b>"])]
+
+
+def test_the_form_reads_the_styles_once_and_only_when_needed(django_assert_num_queries):
+    make_styles("Summer")
+    with django_assert_num_queries(0):
+        form = AppearanceForm()
+    with django_assert_num_queries(1):
+        for _twice in range(2):
+            assert [label for _value, label in form.fields["plan_style"].choices] == ["---------", "Summer"]
+        assert [style.name for style in form.styles] == ["Summer"]
+
+
+def test_a_plan_copies_the_style_for_its_days(on_the_13th):
+    style = a_style("Advent")
+    form, saved = save_as_the_admin_does(style, day(20), day(26))
+    assert saved == ("Advent", [])
+    row = PlannedLook.objects.get()
+    assert (row.name, row.starts_on, row.ends_on) == ("Advent", day(20), day(26))
+    assert look_of(row) == look_of(style)
+    assert form.plan_refused == ""
+    assert look_of(Appearance.objects.get()) == BASE  # the club's own look is not touched
+
+
+def test_the_days_may_be_typed_as_a_german_organiser_types_them(on_the_13th):
+    style = a_style()
+    data = plan_data(style, plan_from="20.12.2026", plan_until="26.12.2026")
+    with translation.override("de"):
+        form = AppearanceForm(data=data, instance=Appearance.load())
+        assert form.is_valid(), form.errors
+    assert (form.cleaned_data["plan_from"], form.cleaned_data["plan_until"]) == (day(20), day(26))
+
+
+@pytest.mark.parametrize("given, first_missing", [
+    ({"style"}, "plan_from"), ({"first"}, "plan_style"), ({"last"}, "plan_style"),
+    ({"style", "first"}, "plan_until"), ({"style", "last"}, "plan_from"), ({"first", "last"}, "plan_style"),
+])
+def test_all_three_or_none_on_the_first_missing_field(on_the_13th, given, first_missing):
+    style = a_style()
+    args = (style if "style" in given else None, day(20) if "first" in given else None,
+            day(26) if "last" in given else None)
+    form = plan_form(*args)
+    assert not form.is_valid()
+    with translation.override("en"):
+        assert {name: [str(e) for e in errors] for name, errors in form.errors.items()} == {first_missing: [INCOMPLETE]}
+    assert PlannedLook.objects.count() == 0
+
+
+def test_none_of_the_three_is_no_plan(on_the_13th):
+    a_style()
+    assert save_as_the_admin_does()[1] == ("", [])
+    assert PlannedLook.objects.count() == 0
+
+
+def test_an_unreadable_day_says_so_on_its_own_field_only(on_the_13th):
+    style = a_style()
+    form = plan_form(style, None, day(26), plan_from="31.02.2026")
+    assert list(form.errors) == ["plan_from"]
+    assert INCOMPLETE not in str(form.errors)
+
+
+def test_a_style_that_is_gone_is_not_a_choice(on_the_13th):
+    style = a_style()
+    data_style = SavedStyle(pk=style.pk + 100, name="Ghost")
+    assert list(plan_form(data_style, day(20), day(26)).errors) == ["plan_style"]
+
+
+def test_the_last_day_before_the_first_is_refused_on_the_last_day(on_the_13th):
+    style = a_style()
+    assert plan_errors("plan_until", style, day(26), day(20)) == [BEFORE]
+    assert list(plan_form(style, day(26), day(20)).errors) == ["plan_until"]
+
+
+def test_a_last_day_in_the_past_is_refused_on_the_last_day(on_the_13th):
+    style = a_style()
+    assert plan_errors("plan_until", style, day(1), day(12)) == [PAST]
+
+
+def test_a_plan_may_start_in_the_past_if_it_has_not_ended(on_the_13th):
+    style = a_style()
+    assert save_as_the_admin_does(style, day(12), day(14))[1] == ("Advent", [])  # yesterday to tomorrow
+    assert plan_for(TODAY).name == "Advent"
+
+
+def test_one_day_today_is_a_plan(on_the_13th):
+    style = a_style()
+    assert save_as_the_admin_does(style, TODAY, TODAY)[1] == ("Advent", [])
+    assert plan_for(TODAY).name == "Advent"
+
+
+def test_an_overlap_is_refused_on_the_first_day_naming_the_other_plan(on_the_13th):
+    style = a_style()
+    plan('Christmas "market"', day(24), day(26))
+    for first, last in ((day(20), day(24)), (day(26), day(31)), (day(25), day(25)), (day(20), day(31))):
+        assert plan_errors("plan_from", style, first, last) == ['This overlaps “Christmas "market"”.']
+    assert PlannedLook.objects.count() == 1
+
+
+def test_days_next_to_another_plan_are_no_overlap(on_the_13th):
+    style = a_style()
+    plan("Christmas", day(24), day(26))
+    assert save_as_the_admin_does(style, day(20), day(23))[1] == ("Advent", [])
+    assert save_as_the_admin_does(style, day(27), day(31))[1] == ("Advent", [])
+
+
+def test_a_plan_ticked_for_removal_does_not_overlap(on_the_13th):
+    style = a_style()
+    plan("Christmas", day(24), day(26))
+    _form, saved = save_as_the_admin_does(style, day(20), day(31), remove_plans=plan_pks("Christmas"))
+    assert saved == ("Advent", ["Christmas"])
+    assert [row.name for row in PlannedLook.objects.all()] == ["Advent"]
+
+
+def test_a_plan_that_has_ended_neither_overlaps_nor_counts(on_the_13th):
+    style = a_style()
+    plan("Over", day(1), day(12))
+    _form, saved = save_as_the_admin_does(style, day(12), day(14))
+    assert saved == ("Advent", [])
+    assert [row.name for row in PlannedLook.objects.all()] == ["Advent"]  # the ended one is pruned
+
+
+def test_a_seventh_plan_is_refused_on_the_style(on_the_13th):
+    style = a_style()
+    six_plans()
+    assert plan_errors("plan_style", style, day(1, 1), day(2, 1)) == [FULL]
+    assert PlannedLook.objects.count() == 6
+
+
+def test_ticking_a_style_for_removal_frees_no_place_for_a_plan(on_the_13th):
+    style, other = a_style(), a_style("Other")
+    six_plans()
+    assert plan_errors("plan_style", style, day(1, 1), day(2, 1), remove_styles=pks("Other")) == [FULL]
+    assert SavedStyle.objects.filter(pk=other.pk).exists()
+
+
+def test_ticking_a_plan_for_removal_makes_room(on_the_13th):
+    style = a_style()
+    six_plans()
+    _form, saved = save_as_the_admin_does(style, day(1, 1), day(2, 1), remove_plans=plan_pks("Plan 3"))
+    assert saved == ("Advent", ["Plan 3"])
+    assert [row.name for row in PlannedLook.objects.all()] == ["Plan 1", "Plan 2", "Plan 4", "Plan 5",
+                                                               "Plan 6", "Advent"]
+
+
+def test_ended_plans_do_not_count_towards_six(on_the_13th):
+    style = a_style()
+    six_plans()
+    PlannedLook.objects.filter(name="Plan 1").update(starts_on=day(1), ends_on=day(12))
+    assert save_as_the_admin_does(style, day(1, 1), day(2, 1))[1] == ("Advent", [])
+    assert PlannedLook.objects.count() == 6
+
+
+def test_a_place_taken_meanwhile_is_not_kept(on_the_13th):
+    style = a_style()
+    for number in range(5):
+        plan(f"Plan {number + 1}", day(14 + 2 * number), day(14 + 2 * number))
+    first = plan_form(style, day(1, 1), day(2, 1))
+    second = plan_form(style, day(5, 1), day(6, 1))
+    assert first.is_valid() and second.is_valid()  # both counted five, before either saved
+    for form in (first, second):
+        form.save_styles(form.save())
+    assert first.save_plans() == ("Advent", [])
+    assert second.save_plans() == ("", [])
+    assert (first.plan_refused, second.plan_refused) == ("", "Advent")
+    assert PlannedLook.objects.count() == 6
+
+
+def test_days_taken_meanwhile_are_not_kept(on_the_13th):
+    style = a_style()
+    first, second = plan_form(style, day(20), day(26)), plan_form(style, day(26), day(31))
+    assert first.is_valid() and second.is_valid()
+    assert first.save_plans() == ("Advent", [])
+    assert second.save_plans() == ("", [])
+    assert second.plan_refused == "Advent"
+    assert PlannedLook.objects.count() == 1
+
+
+def test_the_style_ticked_for_removal_in_the_same_post_is_refused(on_the_13th):
+    style = a_style()
+    assert plan_errors("plan_style", style, day(20), day(26), remove_styles=pks("Advent")) == [REMOVED]
+    assert SavedStyle.objects.count() == 1 and PlannedLook.objects.count() == 0
+
+
+def test_the_style_replaced_in_the_same_post_is_planned_with_its_new_look(on_the_13th):
+    style = a_style()
+    _form, saved = save_as_the_admin_does(style, day(20), day(26), accent="#a23b72", font="modern",
+                                          save_style_as="advent")
+    assert saved == ("advent", [])
+    row = PlannedLook.objects.get()
+    assert (row.accent, row.font, row.layout) == ("#a23b72", "modern", "list")
+    assert look_of(row) == look_of(SavedStyle.objects.get()) == look_of(Appearance.objects.get())
+
+
+def test_removing_plans(on_the_13th):
+    plan("Advent", day(1), day(26))
+    plan("New year", day(31), day(2, 1))
+    plan("Carnival", day(10, 2), day(12, 2))
+    form, saved = save_as_the_admin_does(remove_plans=plan_pks("Advent", "Carnival"))
+    assert saved == ("", ["Advent", "Carnival"])
+    assert [row.name for row in PlannedLook.objects.all()] == ["New year"]
+
+
+def test_ended_plans_are_pruned_on_any_save_and_never_offered(on_the_13th):
+    plan("Over", day(1), day(12))
+    plan("Today", TODAY, TODAY)
+    with translation.override("en"):
+        labels = [label for _value, label in plan_form().fields["remove_plans"].choices]
+    assert labels == ["Today, Dec. 13, 2026 (running now)"]
+    assert save_as_the_admin_does()[1] == ("", [])  # the ended one goes without a word
+    assert [row.name for row in PlannedLook.objects.all()] == ["Today"]
+
+
+def test_a_refused_form_saves_and_removes_no_plan(on_the_13th):
+    style = a_style()
+    plan("Christmas", day(24), day(26))
+    plan("Over", day(1), day(12))
+    form = plan_form(style, day(20), day(22), remove_plans=plan_pks("Christmas"), accent="nonsense")
+    assert not form.is_valid() and "accent" in form.errors
+    assert PlannedLook.objects.count() == 2
+
+
+# --- how a plan's days read (Ruling 836; plan task 3) ----------------------------------------
+
+def test_one_day_reads_as_the_date_and_more_as_first_and_last(on_the_13th):
+    with translation.override("de"):
+        assert days_of(PlannedLook(starts_on=day(24), ends_on=day(24))) == "24. Dezember 2026"
+        assert days_of(PlannedLook(starts_on=day(1), ends_on=day(26))) == "1. Dezember 2026 – 26. Dezember 2026"
+        assert days_of(PlannedLook(starts_on=day(31), ends_on=day(2, 1))) == "31. Dezember 2026 – 2. Januar 2027"
+    with translation.override("en"):
+        assert days_of(PlannedLook(starts_on=day(1), ends_on=day(26))) == "Dec. 1, 2026 – Dec. 26, 2026"
+
+
+def test_the_tick_boxes_name_each_plan_by_its_name_and_days_and_today_s_as_running(on_the_13th):
+    plan("Advent", day(1), day(26))
+    plan("<b>New year</b>", day(31), day(31))
+    with translation.override("en"):
+        labels = [label for _value, label in AppearanceForm().fields["remove_plans"].choices]
+    assert labels == ["Advent, Dec. 1, 2026 – Dec. 26, 2026 (running now)", "<b>New year</b>, Dec. 31, 2026"]
+
+
+# --- the editor (Rulings 813, 834; plan task 3) ------------------------------------------------
+
+def editor_page(client):
+    response = client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200
+    return response
+
+
+def your_styles(response):
+    with translation.override("en"):
+        return [list(options["fields"]) for name, options in response.context["adminform"].fieldsets
+                if str(name) == "Your styles"]
+
+
+def test_the_planning_fields_come_with_a_style_and_the_boxes_with_a_plan(admin_client, on_the_13th):
+    set_appearance()
+    assert your_styles(editor_page(admin_client)) == [["save_style_as"]]
+    make_styles("Summer")
+    assert your_styles(editor_page(admin_client)) == [
+        ["save_style_as", "remove_styles", "plan_style", "plan_from", "plan_until"]]
+    plan("Advent", day(20), day(26))
+    assert your_styles(editor_page(admin_client)) == [
+        ["save_style_as", "remove_styles", "plan_style", "plan_from", "plan_until", "remove_plans"]]
+    SavedStyle.objects.all().delete()  # a plan can always be removed, even with no style left
+    assert your_styles(editor_page(admin_client)) == [["save_style_as", "remove_plans"]]
+    PlannedLook.objects.update(starts_on=day(1), ends_on=day(12))  # ended: nothing to remove
+    assert your_styles(editor_page(admin_client)) == [["save_style_as"]]
+
+
+def test_the_editor_shows_the_fields_and_a_tick_box_per_plan(admin_client, on_the_13th):
+    set_appearance()
+    make_styles("Summer", "Advent")
+    plan("Advent", day(1), day(26))
+    html = editor_page(admin_client).content.decode()
+    assert re.search(r'<label[^>]*for="id_plan_style"[^>]*>Plan for a while:</label>', html)
+    assert re.search(r'<label[^>]*for="id_plan_from"[^>]*>from:</label>', html)
+    assert re.search(r'<label[^>]*for="id_plan_until"[^>]*>until:</label>', html)
+    found = re.search(r'<div class="help" id="id_plan_style_helptext">\s*<div>(.*?)</div>', html, re.S)
+    assert found.group(1) == PLAN_HELP
+    options = re.findall(r'<option value="(\d*)"[^>]*>([^<]*)</option>',
+                         html[html.index('name="plan_style"'):html.index("</select>", html.index('name="plan_style"'))])
+    assert options == [("", "---------"), *zip(pks("Summer", "Advent"), ["Summer", "Advent"])]
+    assert 'class="vDateField"' in html[html.index('name="plan_from"') - 200:html.index('name="plan_until"')]
+    assert '<label id="id_remove_plans_label">Remove plans:</label>' in html
+    assert '<div id="id_remove_plans" role="group" aria-labelledby="id_remove_plans_label">' in html
+    boxes = re.findall(r'<input type="checkbox" name="remove_plans" value="(\d+)"[^>]*>\s*([^<]*)</label>', html)
+    assert boxes == [(plan_pks("Advent")[0], "Advent, Dec. 1, 2026 – Dec. 26, 2026 (running now)")]
+
+
+def test_the_styles_are_still_read_twice_per_page_with_plans(admin_client, on_the_13th):
+    set_appearance()
+    make_styles("Summer", "Winter")
+    plan("Advent", day(1), day(26))
+    with CaptureQueriesContext(connection) as queries:
+        editor_page(admin_client)
+    reads = [query["sql"] for query in queries.captured_queries if '"theming_savedstyle"."name"' in query["sql"]]
+    assert len(reads) == 2, reads
+
+
+def test_a_viewer_sees_no_planning_field_and_cannot_plan(client, on_the_13th):
+    set_appearance()
+    make_styles("Summer")
+    plan("Hidden plan", day(1), day(26))
+    viewer = staff_client(client, "view_appearance")
+    response = editor_page(viewer)
+    assert your_styles(response) == []
+    html = response.content.decode()
+    for name in ("plan_style", "plan_from", "plan_until", "remove_plans", "Hidden plan", "Plan for a while"):
+        assert name not in html, name
+    style = SavedStyle.objects.get()
+    assert viewer.post(CHANGE_URL, plan_data(style, day(20), day(26))).status_code == 403
+    assert [row.name for row in PlannedLook.objects.all()] == ["Hidden plan"]
+
+
+def messages_of(response):
+    return [unescape(text) for text in re.findall(r'<li class="(?:success|warning)">(.*?)</li>',
+                                                    response.content.decode())]
+
+
+def test_planning_through_the_editor_says_so(admin_client, on_the_13th):
+    set_appearance()
+    style = a_style("Advent")
+    plan("Old", day(14), day(15))
+    plan("Older", day(16), day(17))
+    response = admin_client.post(
+        CHANGE_URL, plan_data(style, day(20), day(26), remove_plans=plan_pks("Old", "Older"), _continue="1"),
+        follow=True, **EN)
+    assert response.status_code == 200
+    found = messages_of(response)
+    assert "Plans removed: Old, Older." in found and "Plan “Advent” saved." in found
+    assert found.index("Plans removed: Old, Older.") < found.index("Plan “Advent” saved.")
+    assert [row.name for row in PlannedLook.objects.all()] == ["Advent"]
+    # The fields are empty again, as the style's name is.
+    html = response.content.decode()
+    assert 'selected>Advent</option>' not in html
+    assert "value=" not in re.search(r'<input type="text" name="plan_from"[^>]*>', html).group(0)
+
+
+def test_the_errors_sit_on_their_fields_in_the_editor(admin_client, on_the_13th):
+    set_appearance()
+    style = a_style()
+    plan("Christmas", day(24), day(26))
+    response = admin_client.post(CHANGE_URL, plan_data(style, day(20), day(24)), **EN)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert re.search(r'<ul class="errorlist"[^>]*id="id_plan_from_error"[^>]*>\s*<li>This overlaps “Christmas”.',
+                     html)
+    response = admin_client.post(CHANGE_URL, plan_data(style, day(20)), **EN)
+    assert re.search(r'<ul class="errorlist"[^>]*id="id_plan_until_error"[^>]*>\s*<li>' + re.escape(INCOMPLETE),
+                     response.content.decode())
+    assert PlannedLook.objects.count() == 1
+
+
+def test_a_plan_only_post_is_no_change_of_look(admin_client, monkeypatch):
+    at_zurich(monkeypatch, 2026, 12, 13, 12, 0)
+    appearance = set_appearance(accent="#a23b72")
+    before = Appearance.objects.get().updated_at
+    style = a_style()
+    at_zurich(monkeypatch, 2026, 12, 13, 12, 5)
+    response = admin_client.post(CHANGE_URL, plan_data(style, day(20), day(26), accent="#a23b72"))
+    assert response.status_code == 302
+    assert PlannedLook.objects.count() == 1
+    stored = Appearance.objects.get()
+    assert stored.updated_at > before  # saved, as every save of the page
+    assert look_of(stored) == look_of(appearance)
+    assert EarlierLook.objects.count() == 0  # no earlier look, now or when the plan starts or ends
+    at_zurich(monkeypatch, 2026, 12, 27, 12, 0)
+    cache.clear()
+    assert current_theme().light.accent == accent_of({**BASE, "accent": "#a23b72"})
+    assert EarlierLook.objects.count() == 0
+
+
+def test_a_running_plan_does_not_do_the_first_steps_look(admin_client, on_the_13th):
+    set_appearance()
+    today_plan(accent="#cc00ff", font="classic")
+    assert current_theme().light.accent != own_theme().light.accent
+    html = admin_client.get("/admin/", **EN).content.decode()
+    assert re.search(r"(\d+) of (\d+) done", html).groups() == ("0", "3")
+
+
+def test_a_plan_refused_at_the_last_moment_is_said(admin_client, on_the_13th, monkeypatch):
+    set_appearance()
+    style = a_style()
+
+    def refuse(form):
+        form.plan_refused = "Advent"
+        return "", []
+
+    monkeypatch.setattr(AppearanceForm, "save_plans", refuse)
+    response = admin_client.post(CHANGE_URL, plan_data(style, day(20), day(26)), follow=True, **EN)
+    assert ("The style “Advent” was not planned: the plans or styles changed meanwhile. "
+            "Check them and plan it again.") in messages_of(response)
+    assert not any(text.startswith("Plan") for text in messages_of(response))
