@@ -75,3 +75,47 @@ further in their browser." The preview follows at once.
 - More than two sizes.
 - A size switch for members (browsers have one).
 - Larger text in emails or on paper.
+
+## 8. Builder check (read-only) and what it settles
+
+The builder read the code (round 27 merged, rounds 28 and 29 not yet) and measured the
+running site with the rule injected. Where this section differs from the rulings above,
+it binds.
+
+- **8.1 Where the rule goes (amends 338, 339).** `css_for_mode` also feeds the programme
+  and the poster, which size their text in `rem`, so the rule must not live there
+  unconditionally. `Theme` gains `text_size` (set in `theme_from`, unknown values read as
+  `standard`). `Theme.css` puts `html{font-size:112.5%}` between the base `:root{…}` and
+  the first `@media`. `css_for_mode` gains a keyword `text=False`; with `text=True` it
+  appends the rule after its `:root{…}`. Callers that pass `text=True`: the members'
+  pages when dark mode is off (`theming/context.py`) and the two editor previews. The
+  programme and the poster keep the default and never grow. Tests cover the dark-off
+  page and a programme and a poster rendered with Larger text.
+- **8.2 The 500 page** is a static page with its own colours and no theme; it keeps its
+  size. 404 and 403 extend the base page and follow the setting.
+- **8.3 What does not scale.** The logo in the header (40px), the welcome logo, the
+  pattern tiles and the 44px minimum heights stay as they are; text and padding grow
+  past the minimums. One mismatch is fixed: the steppers' buttons become
+  `width:3rem; min-height:3rem; height:3rem` (48px at the usual size, as today), so they
+  match the number box's `3rem` at 18px too.
+- **8.4 Cards may show fewer columns.** The cards' minimum width is in `rem` and grows
+  with the text, while the breakpoints follow the screen. With Larger text, between
+  about 592 and 666 px the cards show one column where Standard shows two, and at
+  880 px two where Standard shows three. This is accepted: larger text needs wider
+  cards. Nothing scrolls sideways (measured at 320, 390, 592, 640, 700, 880 and
+  1280 px).
+- **8.5 `sizes` stays.** Lengths in `sizes` resolve against the browser's initial size,
+  like the media queries, so the picture choice is unchanged by this round.
+- **8.6 Print.** Members' pages print with the larger root too; members who need larger
+  text want it on paper as well. (The programme and poster are unaffected, 8.1.)
+- **8.7 Order (amends 337, 341).** `LOOK` gets `text_size` right after `layout`, so the
+  editor shows Layout, Text size, Dark mode. The script's `looks` array gets
+  `"text_size"` right after `"layout"`. `_CHOICES` gets the two values. The earlier-look
+  buttons carry `data-text_size`; the ready-made style buttons do not.
+- **8.8 First steps (reverses part of 341).** Changing the text size counts toward "make it
+  look like your club", like the layout and dark mode do. No special case.
+- **8.9 Caps.** If the script exceeds its cap after rounds 28 and 29, raise it in
+  1024-byte steps.
+- **8.10 Nothing to do** for the theme cache, view transitions, forced colours, the
+  manifest and the icons.
+- **8.11 README.** A **Text size** bullet after **Layout of the home page**.
