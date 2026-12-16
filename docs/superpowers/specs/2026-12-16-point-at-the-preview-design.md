@@ -184,25 +184,31 @@ These amend §2 and §3; where they differ, they win.
 - **2150d — scrolling: the box follows (the brief's choice).** `scroll` on the preview's window
   asks for a frame, and the box is drawn again from the part's new rectangle. It is not hidden.
 - **2150e — the box and its tag (amends 2122).**
-  - The box is the part's rectangle grown by 6 px on every side and clamped to the frame. With
-    the outline 4 px inside, the dashes lie 2–4 px outside the part, so they cover no letter
-    and no card edge.
-  - The tag sits on the box's top line at its left, as a tab with rounded top corners:
-    `left:2px;bottom:calc(100% - 4px)`. It covers nothing of the part.
-  - Where the part's top is less than 19 px from the frame's top edge (the header, the
-    background), there is no room for the tab. pick.js then sets `data-in`, and the tag hangs
-    inside under the line.
+  - The box is the part's rectangle grown by 4 px on every side and clamped to the frame. The
+    outline lies 2 px inside it (`outline-offset:-2px`), so the dashes lie 2–4 px outside the
+    part and cover no letter and no card edge.
+  - Under the dashes, `box-shadow:inset 0 0 0 2px var(--bg)` fills their gaps with the page's
+    colour. A header in the club colour is often the colour of `--link` itself, and dashes in
+    `--link` alone vanished on it. The two colours show on any ground.
+  - The tag sits on the box's top line at its left, as a label with rounded corners. Its ring,
+    `box-shadow:0 0 0 1px var(--bg)`, keeps its shape on a header in the club colour.
+  - pick.js gives the sheet the box's top as `--top`, and the tag's top is
+    `max(-1.4em,calc(0px - var(--top)))`. With room above (1.4em, its height), the tag sits on
+    the line and covers nothing of the part. With less, it comes down only as far as the frame's
+    top edge. A part at that edge (the header, the background) gets its tag inside, over the
+    line. A logo 18 px from the top keeps its tag above it, over the line, not over the logo.
+    This replaces the `data-in` switch the first build had.
   - The tag's font falls back to `sans-serif`, and it does not wrap.
   - In forced colours, `forced-color-adjust:none` keeps the tag filled `Highlight` with
-    `HighlightText` letters.
+    `HighlightText` letters. The browser drops the box's shadow, so the gaps are clear.
   - The cover's outline crosses the welcome card that lies over it. This is meant: it shows
     how far the picture reaches.
-- **2150f — pick.js may hold 3,400 bytes (replaces 2,200 in 2122).** It holds 3,373.
+- **2150f — pick.js may hold 3,400 bytes (replaces 2,200 in 2122).** It holds 3,397.
   - The 2,200 did not count what this round's feel needs: drawing per frame, the pause, the
-    scroll, the clamp and the tag inside. A plain version without them was already about
+    scroll, the clamp and the tag's room. A plain version without them was already about
     2,300.
   - Getting under 2,200 would mean minifying, unlike every other script here.
-  - pick.css keeps its 900 (it holds 711).
+  - pick.css keeps its 900 (it holds 715).
 - **2150g — handlers.** In the preview, pick.js sets `document.onpointermove`,
   `onpointerleave`, `onclick` and `window.onscroll`. No other script on those pages sets them,
   and the properties keep the file small. The editor listens for `message` with
@@ -233,6 +239,9 @@ These amend §2 and §3; where they differ, they win.
   - Box against part: off by 0 px in every case read, during a wheel scroll too.
   - Slow (4 px a frame) and quick sweeps changed no rectangle within one part and never
     flashed the background.
+  - After the rebase onto round 61: with the header in the club colour and the wave edge, the
+    header's dashes show white and green, its tag sits inside at the top, and the logo's tag
+    sits above the logo.
   - Tall cover with a long welcome text: the overlap gives «Begrüssungstext». Beside: from the
     picture to the text, the box moves after 250 ms.
   - A click focuses the right field for each part, centred (its top at about 435 of 900).

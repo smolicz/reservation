@@ -30,16 +30,16 @@ const under = (px, py) => parts.findLast((p) => {
   const r = p.getBoundingClientRect();
   return px >= r.left && px < r.right && py >= r.top && py < r.bottom;
 });
-// The box round what shows of the part, its line 2px off it so it covers no letter; the tag
-// inside when there is no room above.
+// The box round what shows of the part, its line 2px off it so it covers no letter; the sheet
+// lowers the tag by what the frame lacks above the box.
 const show = (p) => {
   box.hidden = !(shown = p);
   root.toggleAttribute("data-picking", !!p);
   if (!p) return;
-  const r = p.getBoundingClientRect();
-  box.style.inset = [r.top, root.clientWidth - r.right, root.clientHeight - r.bottom, r.left].map((v) => Math.max(v - 6, 0) + "px").join(" ");
+  const r = p.getBoundingClientRect(), at = [r.top, root.clientWidth - r.right, root.clientHeight - r.bottom, r.left].map((v) => Math.max(v - 4, 0) + "px");
+  box.style.inset = at.join(" ");
+  box.style.setProperty("--top", at[0]);
   box.dataset.label = p.dataset.pickLabel;
-  box.toggleAttribute("data-in", r.top < 19);
 };
 // Out to a part round the shown one (a gap between cards) only after a pause; till then the
 // box stays on the shown one, and follows it when the page scrolls.

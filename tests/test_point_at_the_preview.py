@@ -265,13 +265,17 @@ def test_the_sheet_draws_one_box_and_its_tag():
     css = PICK_CSS.read_text(encoding="utf-8")
     box = re.search(r"#pick-box\{([^}]*)\}", css).group(1)
     for rule in ("position:fixed", "pointer-events:none", "box-sizing:border-box",
-                 "outline:2px dashed var(--link)", "outline-offset:-4px", "z-index:9"):
+                 "outline:2px dashed var(--link)", "outline-offset:-2px", "z-index:9",
+                 "box-shadow:inset 0 0 0 2px var(--bg)"):  # the gaps in the page's colour (Ruling 2150e)
         assert rule in box, rule
     tag = re.search(r"#pick-box::after\{([^}]*)\}", css).group(1)
     for rule in ("content:attr(data-label)", "position:absolute", "background:var(--link)", "color:var(--bg)",
-                 "font:600 12px/1.4 system-ui", "padding:"):
+                 "font:600 12px/1.4 system-ui", "padding:",
+                 "box-shadow:0 0 0 1px var(--bg)"):  # a ring, for a header in the club colour (2150e)
         assert rule in tag, rule
-    assert "#pick-box[data-in]::after{" in css  # the tag inside when the part is at the top
+    # The tag sits on the line, lowered to stay in the frame: inside when the part is at the top
+    # (Ruling 2150e). 1.4em is its height.
+    assert "top:max(-1.4em,calc(0px - var(--top)))" in tag and "bottom" not in tag
     assert "html[data-picking]{cursor:pointer}" in css
     forced = css[css.index("@media (forced-colors:active)"):]
     assert "outline-color:Highlight" in forced and "background:Highlight" in forced
@@ -344,7 +348,7 @@ function target(props) {
 function element(props) {
   const attributes = {}, classes = new Set();
   return Object.assign({
-    style: {}, dataset: {}, hidden: false, up: null,
+    style: { setProperty(name, value) { this[name] = value; } }, dataset: {}, hidden: false, up: null,
     setAttribute(name, value) { attributes[name] = String(value); },
     hasAttribute(name) { return name in attributes; },
     toggleAttribute(name, force) {
@@ -397,9 +401,10 @@ function preview(parts, { framed = true, ids = Object.values(FIELDS) } = {}) {
 const move = (x, y, pointerType = "mouse") => { document.fire("pointermove", { clientX: x, clientY: y, pointerType }); step(); };
 const click = (x, y) => document.fire("click", { clientX: x, clientY: y });
 const seen = () => box && (box.hidden ? null : box.dataset.label);
-// The box: top right bottom left in a 400 by 300 frame, 6px round the part and within the frame.
+// The box: top right bottom left in a 400 by 300 frame, 4px round the part and within the frame.
 const at = () => box && box.style.inset;
-const inside = () => box.hasAttribute("data-in");
+// The room above the box, for its tag.
+const room = () => box.style["--top"];
 const picking = () => root.hasAttribute("data-picking");
 
 // The editor: a field and a row per id, the two preview frames and the email's.
@@ -455,11 +460,11 @@ def test_the_innermost_part_under_the_pointer_wins():
         preview(parts);
         const before = [seen(), picking()];
         move(50, 30); const onLogo = [seen(), at(), picking()];
-        move(200, 140); const onCard = [seen(), at(), inside()];
+        move(200, 140); const onCard = [seen(), at(), room()];
         move(250, 30); const onHeader = seen();
         return [before, onLogo, onCard, onHeader];
-    """) == [[None, False], ["Logo", "4px 284px 244px 4px", True],
-             ["Cards", "94px 14px 114px 14px", False], "Header"]
+    """) == [[None, False], ["Logo", "6px 286px 246px 6px", True],
+             ["Cards", "96px 16px 116px 16px", "96px"], "Header"]
 
 
 @needs_node
@@ -502,15 +507,28 @@ def test_the_box_shows_what_is_in_the_frame_and_its_tag_goes_inside_at_the_top()
     assert in_page(PARTS + """
         preview(parts);
         move(200, 250);
-        const page = [seen(), at(), inside()];
+        const page = [seen(), at(), room()];
         move(200, 140);
-        const onCard = inside();
+        const onCard = room();
         // Scrolled: the box follows the card, off the pointer now, then goes to the background.
         card.move(20, 12); window.fire("scroll"); step();
-        const followed = [seen(), at(), inside()];
+        const followed = [seen(), at(), room()];
         settle();
         return [page, onCard, followed, seen()];
-    """) == [["Background", "0px 0px 0px 0px", True], False, ["Cards", "6px 14px 202px 14px", True], "Background"]
+    """) == [["Background", "0px 0px 0px 0px", "0px"], "96px", ["Cards", "8px 16px 204px 16px", "8px"],
+             "Background"]
+
+
+@needs_node
+def test_the_sheet_is_told_the_room_above_the_box_for_its_tag():
+    """Ruling 2150e: none for a part above the frame's top edge."""
+    assert in_page("""
+        const welcome = part("welcome", "Welcome text", [20, 30, 360, 100]);
+        preview([welcome]);
+        const seenAt = [];
+        for (const top of [30, 21, 5, 4, -50]) { welcome.move(20, top); move(200, top + 60); seenAt.push(room()); }
+        return seenAt;
+    """) == ["26px", "17px", "1px", "0px", "0px"]
 
 
 @needs_node
