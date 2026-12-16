@@ -126,3 +126,121 @@ and the page says the same thing whether the address is known or not.
 
 The German for "Hello,", the people, the waiting number and the links' words are the
 catalogue's; the builder check names them.
+
+## 3. The builder check (Rulings 1211–1225)
+
+A read-only check against the code. Where this section and §2 disagree, this section wins.
+The round is built after round 54 lands: both touch `signups/templates/signups/base.html`
+(54 the `<body>` line, 56 the footer), and only this round changes the pinned page hashes.
+
+- **Ruling 1211 — the query.**
+  - `Signup.objects.filter(email=<as stored>, session__starts_at__gt=now,
+    session__cancelled_at__isnull=True, session__is_example=False)`.
+  - It excludes `status="cancelled"`, uses `select_related("session")`, and orders by the
+    session's start, then the key.
+  - The address is normalised by `services.normalise_email`, as the sign-up form stores
+    it (lowercased and stripped in `save()`), and matched exactly.
+  - Removed sign-ups are cancelled ones, so there is no other status.
+  - No index on the address: a scan is fine at a club's size, and there is no migration.
+- **Ruling 1212 — examples are left out.** The demo's sign-ups have real-looking
+  addresses, and the reminders already skip examples.
+- **Ruling 1213 — "still to come" means not started.** Replaces §2's "not ended": a
+  session that has started can no longer be changed (`Session.is_open`), so its link
+  isn't needed.
+- **Ruling 1214 — at most 30 sign-ups in the email.**
+  - The first 30 by date. When there are more, a last line says «%(n)d more sign-ups are
+    not listed here.» (plural).
+  - The waiting number uses the existing short msgid «On the waiting list: %(n)s». It costs
+    one COUNT per waiting row, at most 30.
+- **Ruling 1215 — a new email kind.**
+  - `messages.MY_SIGNUPS` with `my_signups_subject.txt`, `my_signups_body.html` and
+    `my_signups_body.txt`.
+  - It is rendered in the **page's** language (`translation.override(get_language())`),
+    because the family asked from that page. `render_html_email` gains an optional `lang`
+    so the HTML's `lang` attribute follows.
+  - `preheader()` and the base's "why" block name a session. The new kind has its own
+    preheader («Your sign-ups at %(club)s») and its own "why" line: «You are receiving
+    this because someone asked for the sign-ups of this address on %(club)s's site.»
+  - Light only, like every email (`color-scheme: light`).
+- **Ruling 1216 — sending.**
+  - Through the notifier, as the other emails go, with the first sign-up found as the
+    addressee.
+  - A `NotificationError` is caught and logged without the address, as
+    `services.send_moved_up` does.
+  - The page's answer is the same either way (Ruling 1203). It is never «We could not send
+    the email»: that would tell whether the address is known.
+- **Ruling 1217 — the links.**
+  - `links.signup_urls(signup)`: `.confirm` for a pending sign-up, `.manage` for the
+    rest. Both are built from `settings.SITE_URL`.
+- **Ruling 1218 — the other emails stay as they are.**
+  - §2's line «All your sign-ups: %(url)s» in every email with a manage link is dropped
+    for this round.
+  - The text part's questions include is shared with emails without a manage link, the
+    HTML has no such include, and the line would re-pin twenty-odd email snapshots.
+  - The footer link on every family page is how families find the page. A later round can
+    add the line to the confirmation email alone.
+- **Ruling 1219 — the form.**
+  - `MySignupsForm` is a plain form with `email` and the honeypot `website`. Its field
+    markup and attributes are the sign-up form's: `autocomplete="email"`, `data-hint`,
+    `aria-describedby`, and the `.hp` honeypot.
+  - Round 26's typo hint is `address.js`, loaded on `/my/`. The form has no
+    `data-session`, so the script stores nothing.
+- **Ruling 1220 — the view.**
+  - `my_signups` (GET, HEAD, POST) and `my_sent` (GET, HEAD), at `my/` and `my/sent/`.
+  - **The order of checks:**
+    1. the device limit;
+    2. the form;
+    3. the honeypot;
+    4. the address limit;
+    5. the query;
+    6. the email.
+  - **The answers:**
+    - An invalid address shows the form's error (status 200), like any form.
+    - Every valid address, the honeypot, and either limit give the same **303** to
+      `/my/sent/`. The redirect is built by hand, because the house `redirect()` gives 302.
+    - Over the limit, the answer is the same 303, not the session page's 429 (Ruling
+      1203). That is a deliberate difference.
+- **Ruling 1221 — the limits.**
+  - `ratelimit.allow_key(key, limit, window)`, with `allow` refactored onto it.
+  - **Per device:** 10 an hour (scope `my`), the same as the sign-up form, because school
+    and shared addresses are common.
+  - **Per address:** 3 an hour. The key is `hmac(SECRET_KEY, address)`: a plain hash of
+    an address can be guessed.
+  - Someone can use up an address's three requests for an hour. That is accepted: it
+    sends nothing, and the family's own emails still work.
+- **Ruling 1222 — the footer, the pins, the privacy page.**
+  - «My sign-ups» comes right before «Privacy» in the footer.
+  - **Re-pinned with this ruling named:**
+    - the footer substring in `tests/test_friendly_edges_css.py`;
+    - the footer lines in `tests/test_reach_the_club.py`;
+    - the three page hashes of `PAGES_BEFORE` (`tests/test_card_style.py`);
+    - the six of `PAGES_NONE` (`tests/test_motion.py`).
+  - Each hash is re-taken by checking that the only difference from the page before the
+    round is the new link.
+  - `site.css` is not touched: the page uses the existing classes.
+  - **The privacy page** gets a new sentence after the device-address one, and the old one
+    is kept as it is: «On “My sign-ups” we also keep the device address, and a coded form
+    of the email address typed, for up to an hour, to limit misuse. The email with the
+    sign-ups goes only to the address typed, and only if it has sign-ups.» The window is
+    `SIGNUP_WINDOW`, for both.
+- **Ruling 1223 — URLs.** `my/` and `my/sent/` clash with nothing, round 54's `look/…`
+  included.
+- **Ruling 1224 — words.**
+  - «change or cancel» becomes «change or deregister», the catalogue's «Ändern oder
+    abmelden».
+  - The people line is `_people.html`'s («2 Erwachsene · 1 Kind»), not §2's comma.
+  - «Hello,» is new: «Guten Tag» (the catalogue's greeting has no comma).
+  - The rest of §2's table stands, except the dropped «All your sign-ups» line (Ruling
+    1218).
+  - **New msgids:**
+    - «%(n)d more sign-ups are not listed here.» → «%(n)d weitere Anmeldung ist hier
+      nicht aufgeführt.» / «%(n)d weitere Anmeldungen sind hier nicht aufgeführt.»;
+    - the "why" line → «Sie erhalten diese E-Mail, weil jemand auf der Website von
+      %(club)s die Anmeldungen dieser Adresse angefordert hat.»;
+    - the privacy sentence → «Für «Meine Anmeldungen» speichern wir ebenfalls die Adresse
+      Ihres Geräts und eine verschlüsselte Form der eingegebenen E-Mail-Adresse, höchstens
+      eine Stunde lang, um Missbrauch zu verhindern. Die E-Mail mit den Anmeldungen geht nur
+      an die eingegebene Adresse, und nur wenn es Anmeldungen gibt.»
+- **Ruling 1225 — left to right, light emails.** Both languages are left to right. The
+  email follows `email/base.html`: inline styles, the club's palette, `_button.html`, and a
+  compact entry per sign-up modelled on `_facts.html`.
