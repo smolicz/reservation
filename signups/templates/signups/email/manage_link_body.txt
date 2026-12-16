@@ -4,4 +4,4 @@
 {{ urls.manage }}
 
 {% include "signups/email/_session.txt" %}
-{{ club_name }}{% endautoescape %}
+{% include "signups/email/_questions.txt" %}{{ club_name }}{% endautoescape %}

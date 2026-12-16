@@ -15,4 +15,4 @@
 
 {% endif %}{% translate "If you did not sign up, you can ignore this email." %}
 
-{{ club_name }}{% endautoescape %}
+{% include "signups/email/_questions.txt" %}{{ club_name }}{% endautoescape %}

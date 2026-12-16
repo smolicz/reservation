@@ -483,3 +483,135 @@ def test_the_previews_have_no_contact_without_one(admin_client):
     Appearance.load()
     session = admin_client.get(PREVIEW_URL, {"page": "session"}).content.decode()
     assert "Questions?" not in session and "mailto:" not in session
+
+
+# --- the emails (Rulings 365, 366 as amended, §7.1, §7.2) -------------------------------------
+
+import hashlib  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.core import mail  # noqa: E402
+from django.template.loader import render_to_string  # noqa: E402
+
+from modules.notifications import EmailNotifier, Message, NotificationError  # noqa: E402
+from signups import messages  # noqa: E402
+from tests.test_email_html import DEFAULT_NOTE, GOLDEN, KINDS, fixed_signup  # noqa: E402
+from tests.test_heading_font import EMAIL_SNAPSHOTS  # noqa: E402
+
+QUESTIONS = "Questions? Just reply to this email."
+
+
+@pytest.fixture
+def mail_settings(settings):
+    settings.LANGUAGE_CODE = "en"
+    settings.TIME_ZONE = "Europe/Zurich"
+    settings.SITE_URL = "https://club.example"
+    settings.CLUB_NAME = "Family Club"
+    settings.DEFAULT_FROM_EMAIL = "noreply@club.example"
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    return settings
+
+
+def build(kind, signup):
+    return messages.build_message(kind, signup, note=DEFAULT_NOTE)
+
+
+def test_a_message_has_an_empty_reply_to_by_default():
+    message = Message("confirm", "Subject", "Body")
+    assert message.reply_to == "" and message.html == ""
+    assert [name for name in Message.__dataclass_fields__][-1] == "reply_to"
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_every_kind_of_email_replies_to_the_club_when_set(mail_settings, kind):
+    signup = fixed_signup()
+    assert build(kind, signup).reply_to == ""
+    set_appearance(contact_email=ADDRESS)
+    message = build(kind, signup)
+    assert message.reply_to == ADDRESS
+    EmailNotifier().send(signup, message)
+    sent = mail.outbox[-1]
+    assert sent.reply_to == [ADDRESS] and sent.message()["Reply-To"] == ADDRESS
+    assert sent.from_email == "noreply@club.example" and sent.to == ["anna@example.ch"]
+    assert sent.body == message.body and sent.alternatives[0][0] == message.html
+    assert sent.alternatives[0][1] == "text/html"
+
+
+def test_without_an_email_there_is_no_reply_to_header(mail_settings):
+    signup = fixed_signup()
+    set_appearance(links=LINKS)
+    EmailNotifier().send(signup, build(messages.CONFIRM, signup))
+    sent = mail.outbox[-1]
+    assert sent.reply_to == [] and "Reply-To" not in sent.message()
+    assert sent.from_email == "noreply@club.example" and len(sent.alternatives) == 1
+
+
+def test_a_sign_up_on_the_page_sends_its_email_with_the_reply_to(client, mail_settings):
+    set_appearance(contact_email=ADDRESS)
+    session = make_session()
+    response = client.post(reverse("session_detail", args=[session.public_id]), {
+        "name": "Anna", "email": "anna@example.ch", "adults": 1, "children": 0, "website": "",
+    })
+    assert response.status_code == 302
+    assert [sent.reply_to for sent in mail.outbox] == [[ADDRESS]]
+
+
+def test_sending_still_fails_through_the_patched_send_mail(mail_settings):
+    signup = fixed_signup()
+    set_appearance(contact_email=ADDRESS)
+    with mock.patch("modules.notifications.send_mail", side_effect=OSError("down")) as send:
+        with pytest.raises(NotificationError):
+            EmailNotifier().send(signup, build(messages.CONFIRM, signup))
+    assert send.call_args.kwargs["reply_to"] == ADDRESS
+    assert mail.outbox == []
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_the_email_foot_asks_for_a_reply_before_the_club_name(mail_settings, kind):
+    set_appearance(contact_email=ADDRESS)
+    message = build(kind, fixed_signup())
+    assert message.body.endswith(f"\n\n{QUESTIONS}\nFamily Club\n")
+    assert message.body.count(QUESTIONS) == 1
+    assert f"{QUESTIONS}<br>Family Club<br>You are receiving this email" in message.html
+    assert message.html.count(QUESTIONS) == 1
+    assert ADDRESS not in message.body and ADDRESS not in message.html
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_without_an_email_the_text_is_as_before(mail_settings, kind):
+    set_appearance(links=LINKS)  # the links are not in the emails
+    signup = fixed_signup()
+    if kind == messages.SESSION_CANCELLED:  # as test_email_html: the real flow cancels first
+        signup.session.cancelled_at = timezone.now()
+        signup.session.save()
+    message = build(kind, signup)
+    assert (message.subject, message.body) == GOLDEN[kind]
+    assert QUESTIONS not in message.html
+
+
+@pytest.mark.parametrize("font", ["standard", "classic", "legible"])
+def test_without_an_email_every_html_email_is_byte_for_byte_as_before(mail_settings, font):
+    """The 21 pinned emails (round 28's snapshots) stay as they were."""
+    set_appearance(font=font, heading_font="same", links=LINKS)
+    signup = fixed_signup()
+    found = {kind: hashlib.sha256(build(kind, signup).html.encode()).hexdigest()[:16] for kind in KINDS}
+    assert found == EMAIL_SNAPSHOTS[font]
+
+
+def test_the_shared_text_line_is_empty_without_an_email():
+    assert render_to_string("signups/email/_questions.txt", {"contact_email": ""}) == ""
+    with translation.override("en"):
+        assert render_to_string("signups/email/_questions.txt", {"contact_email": ADDRESS}) == QUESTIONS + "\n"
+
+
+def test_the_email_previews_show_the_line(admin_client, mail_settings):
+    from signups.notes import preview_email
+
+    set_appearance(contact_email=ADDRESS)
+    html = admin_client.get("/admin/theming/appearance/preview/email/").content.decode()
+    assert f"{QUESTIONS}<br>Family Club<br>" in html
+    signup = fixed_signup()
+    _subject, note = preview_email(signup.session, signup, "Bring shoes")
+    assert f"{QUESTIONS}<br>Family Club<br>" in note
+    set_appearance(contact_email="")
+    assert QUESTIONS not in admin_client.get("/admin/theming/appearance/preview/email/").content.decode()

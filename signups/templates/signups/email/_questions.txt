@@ -1,0 +1,2 @@
+{% load i18n %}{% if contact_email %}{% translate "Questions? Just reply to this email." %}
+{% endif %}

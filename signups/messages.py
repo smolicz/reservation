@@ -69,6 +69,8 @@ def render_html_email(kind: str, context: dict, theme, logo_url: str | None) -> 
         "button_radius": theme.button_radius,
         "logo_url": logo_url,
         "lang": settings.LANGUAGE_CODE,
+        # The foot's line asking for a reply (Ruling 366); the previews call this directly.
+        "contact_email": theme.contact_email,
     })
     return subject, html
 
@@ -86,6 +88,7 @@ def build_message(kind: str, signup, *, note: str = "") -> Message:
         "club_name": theme.club_name,
         "moves_up": moves_up_automatically(),
         "note": note,
+        "contact_email": theme.contact_email,  # the text's foot line (Ruling 366)
     }
     if kind == CONFIRM:
         context["full_now"] = would_wait(signup)
@@ -95,4 +98,7 @@ def build_message(kind: str, signup, *, note: str = "") -> Message:
             settings.SITE_URL + theme.logo_url if theme.logo_url else None,
         )
         body = render_to_string(f"signups/email/{kind}_body.txt", context)
-    return Message(kind=kind, subject=subject, body=body.strip() + "\n", html=html.strip())
+    return Message(
+        kind=kind, subject=subject, body=body.strip() + "\n", html=html.strip(),
+        reply_to=theme.contact_email,  # a reply reaches the club (Ruling 365)
+    )

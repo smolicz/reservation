@@ -6,4 +6,4 @@
 {% if signup.status == "waiting" %}{% translate "If this no longer suits you, leave the waiting list or change the numbers here:" %}{% else %}{% translate "If this no longer suits you, deregister or change the numbers here:" %}{% endif %}
 {{ urls.manage }}
 
-{{ club_name }}{% endautoescape %}
+{% include "signups/email/_questions.txt" %}{{ club_name }}{% endautoescape %}

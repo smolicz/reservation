@@ -10,4 +10,4 @@
 {% translate "Manage my sign-up" %}:
 {{ urls.manage }}
 
-{{ club_name }}{% endautoescape %}
+{% include "signups/email/_questions.txt" %}{{ club_name }}{% endautoescape %}
