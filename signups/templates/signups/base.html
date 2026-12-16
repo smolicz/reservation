@@ -8,7 +8,8 @@
   {% block meta %}{% translate "Upcoming sessions" as fallback %}{% firstof theme.welcome_text|truncatewords:200|truncatechars:200 fallback as home_description %}{% if request.resolver_match.url_name == "confirm" or request.resolver_match.url_name == "manage" %}{% url 'home' as page_path %}{% else %}{% firstof request.path as page_path %}{% endif %}{% include "signups/_meta.html" with title=club_name description=home_description path=page_path %}{% endblock %}
   <title>{% block title %}{{ club_name }}{% endblock %}</title>
   {% if theme.dark_mode %}<meta name="theme-color" content="{{ theme.theme_color_light }}" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="{{ theme.theme_color_dark }}" media="(prefers-color-scheme: dark)">{% else %}<meta name="theme-color" content="{{ theme.theme_color_light }}">{% endif %}
+  <meta name="theme-color" content="{{ theme.theme_color_dark }}" media="(prefers-color-scheme: dark)">{% else %}<meta name="theme-color" content="{{ theme.theme_color_light }}">
+  <meta name="color-scheme" content="only light">{% endif %}
   <link rel="icon" href="{{ theme.icon_url }}">
   <style>{{ theme_css }}</style>
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">

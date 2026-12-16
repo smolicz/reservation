@@ -186,3 +186,25 @@ the loop to sit once between the **Show** switch and the preview row, with
 `margin: 0 0 1rem`. The sentence names dark mode, so it reads on its own; both
 frames start at the same height at 1300 and 1920 px. This replaces §8.9's
 placement; everything else in §8.9 stands.
+
+## 10. Final review amendments
+
+The whole-round review (with fixes) found one Important issue and six Minor
+ones; all are fixed in one commit.
+
+- **Ruling 79 amended — "only light".** A page that declares plain
+  `color-scheme: light` is what Chrome's and Samsung Internet's "darken
+  websites" features darken by themselves, which would bring back the very
+  problem an "Always light" club escapes. For `off` the public pages now
+  declare `color-scheme: only light` in the inline theme CSS
+  (`css_for_mode("light", only=True)`) and carry
+  `<meta name="color-scheme" content="only light">`. Browsers that do not
+  know `only` treat it as light. The poster and the previews keep plain
+  `light`. Worth checking on an Android phone with page darkening on.
+- README: the note sits above the previews; "Always light" covers the
+  members' pages, the organiser area keeps its own switch.
+- The view-only test asserts the shown note; the page test covers the
+  confirm page; every rule of site.css's dark block must start with the
+  `:root:not([data-mode="light"])` guard; the script syncs the note with a
+  value the browser restored on reload; site.css's header comment and
+  `Appearance.DarkMode.OFF` in admin.py.

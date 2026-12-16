@@ -250,9 +250,11 @@ In the organiser area, open **Website → Appearance**.
   phones the browser bar takes the same colour.
 - **Dark mode:** **Follow the device** (the default) gives phones and
   computers set to dark mode a dark version of the pages. **Always light**
-  keeps every page light, for a logo or cover picture that does not suit a
-  dark page; the dark preview then says so. The ready-made styles leave this
-  choice as it is.
+  keeps the members' pages light, for a logo or cover picture that does not
+  suit a dark page, and also asks browsers that darken websites on their own
+  to leave them alone; a note above the previews then says so. The
+  organiser area keeps its own light and dark switch. The ready-made styles
+  leave this choice as it is.
 - **Logo:** a PNG, JPEG or WebP picture of at most 300 KB. It appears at the top
   of every page, in the organiser area, in emails, on posters and in link
   previews, for example in WhatsApp. Some mail programs, such as the classic

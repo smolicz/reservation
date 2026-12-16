@@ -295,7 +295,7 @@ class AppearanceAdmin(admin.ModelAdmin):
                  {"club_name": obj.club_name}, "appearance-preview-email", "allow-same-origin"),
             )
         ]
-        context["dark_off"] = obj.dark_mode == "off"
+        context["dark_off"] = obj.dark_mode == Appearance.DarkMode.OFF
         context["logo_url"] = theme_from(obj).logo_url
         context["has_cover"] = bool(obj.cover_width)
         cover = theme_from(obj).cover

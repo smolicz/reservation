@@ -5,8 +5,9 @@
    --radius-button.
    --accent-edge outlines club-colour shapes (3:1 on page and cards, so light
    colours keep a visible edge). This file adds fixed
-   status colours and neutral lines and shadows. The organiser preview sets
-   data-mode on <html> to show one mode without the media query. */
+   status colours and neutral lines and shadows. data-mode on <html> shows one
+   mode without the media query: the organiser preview sets it, and a club
+   that keeps its pages light sets data-mode="light". */
 
 /* ---- Tokens ---- */
 :root {

@@ -38,7 +38,7 @@ def test_a_view_only_organiser_gets_no_select_but_the_note(client):
     set_appearance(dark_mode="off")
     html = change_page(staff_client(client, "view_appearance"))
     assert 'name="dark_mode"' not in html
-    assert NOTE in html
+    assert f"<p>{NOTE}</p>" in note_of(html)
 
 
 def note_of(html):
@@ -108,4 +108,6 @@ def test_the_script_watches_the_choice_but_presets_leave_it_alone():
     assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
     assert "for (const name of names) {\n          fields[name].value = button.dataset[name];" in SCRIPT
     assert "appearance-dark-note" in SCRIPT
+    # A value the browser restores on reload shows the note at once too.
+    assert 'fields.dark_mode.addEventListener("change", syncNote);\n  syncNote();' in SCRIPT
     assert len(SCRIPT.encode()) <= 10240

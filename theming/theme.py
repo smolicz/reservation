@@ -148,11 +148,14 @@ class Theme:
             f'html[data-theme="dark"]{{{dark}}}'
         )
 
-    def css_for_mode(self, mode: str) -> SafeString:
+    def css_for_mode(self, mode: str, only: bool = False) -> SafeString:
+        """One mode's variables. `only` also refuses browsers' own darkening of the page
+        (Chrome's and Samsung Internet's "dark websites"), for a club that keeps its pages light."""
         mode = "dark" if mode == "dark" else "light"
         palette = self.dark if mode == "dark" else self.light
+        scheme = f"only {mode}" if only else mode
         return SafeString(
-            f":root{{color-scheme:{mode};{_colours(palette)}{self._shape()}}}"
+            f":root{{color-scheme:{scheme};{_colours(palette)}{self._shape()}}}"
         )
 
 

@@ -231,13 +231,16 @@
     fields[name].addEventListener("input", reloadSoon);
     fields[name].addEventListener("change", reloadSoon);
   }
-  // The note above the previews follows the choice at once.
+  // The note above the previews follows the choice at once, and a value the
+  // browser restored on reload.
   const note = document.querySelector(".appearance-dark-note p");
-  fields.dark_mode.addEventListener("change", function () {
+  const syncNote = function () {
     if (note) {
       note.hidden = fields.dark_mode.value !== "off";
     }
-  });
+  };
+  fields.dark_mode.addEventListener("change", syncNote);
+  syncNote();
 
   const presets = document.getElementById("appearance-presets");
   if (presets) {
