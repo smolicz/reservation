@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 18:42+0100\n"
+"POT-Creation-Date: 2026-12-16 19:03+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2328,6 +2328,27 @@ msgstr ""
 "So erscheint der Verein, wenn Mitglieder die Seite auf dem Handy zum "
 "Startbildschirm hinzufügen. Gezeigt wird das gespeicherte Erscheinungsbild."
 
+msgid "Code of this look"
+msgstr "Code dieses Erscheinungsbilds"
+
+msgid "Not saved yet."
+msgstr "Noch nicht gespeichert."
+
+msgid "Look taken over. Save to keep it."
+msgstr "Erscheinungsbild übernommen. Mit «Speichern» behalten."
+
+msgid "The site cannot read this code. Please paste the whole code."
+msgstr ""
+"Diesen Code kann die Website nicht lesen. Bitte den ganzen Code einfügen."
+
+msgid ""
+"With this code another club – or you on another site – can take over this "
+"look. It holds only colours and shapes, no names and no pictures."
+msgstr ""
+"Mit diesem Code kann ein anderer Verein – oder Sie selbst auf einer anderen "
+"Website – dieses Erscheinungsbild übernehmen. Er enthält nur Farben und "
+"Formen, keine Namen und keine Bilder."
+
 msgid "Current logo"
 msgstr "Aktuelles Logo"
 
@@ -2418,6 +2439,14 @@ msgstr ""
 
 msgid "Remove cover picture"
 msgstr "Titelbild entfernen"
+
+msgid "Paste a code"
+msgstr "Code einfügen"
+
+msgid "Paste a code to take over its look. It is kept only when you save."
+msgstr ""
+"Fügen Sie einen Code ein, um sein Erscheinungsbild zu übernehmen. "
+"Gespeichert wird es erst mit «Speichern»."
 
 msgid "Save this look as a style"
 msgstr "Dieses Erscheinungsbild als Vorlage speichern"
@@ -2831,6 +2860,21 @@ msgstr "Wiese"
 
 msgid "Harbour"
 msgstr "Hafen"
+
+msgid "None available"
+msgstr "Keine vorhanden"
+
+msgid "Added:"
+msgstr "Hinzugefügt:"
+
+msgid "Changed:"
+msgstr "Geändert:"
+
+msgid "Deleted:"
+msgstr "Gelöscht:"
+
+msgid "Unknown content"
+msgstr "Unbekannter Inhalt"
 
 msgid "Pick the club colour"
 msgstr "Vereinsfarbe auswählen"
