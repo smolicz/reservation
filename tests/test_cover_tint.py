@@ -371,6 +371,9 @@ def head(html):
 
 
 def cover_div(html, classes):
+    """The cover's wrapper with its picture; the editor's previews mark it for pointing at,
+    which round 65 tests on its own (Ruling 2150b), so the marks are left out here."""
+    html = re.sub(r' data-pick="\w+" data-pick-label="[^"]*"', "", html)
     match = re.search(r'<div class="%s"><img [^>]*></div>' % re.escape(classes), html)
     return match.group(0) if match else None
 
@@ -379,9 +382,10 @@ def test_home_html_has_the_additions_once_each():
     source = HOME.read_text(encoding="utf-8")
     assert source.count(CLASSES) == 2 and source.count(LINK) == 1
     assert source.count("cover-soft") == 2 and source.count("cover-duo") == 2 and source.count("tint.css") == 1
-    # Inside the two wrappers' class attributes.
-    assert '<div class="cover{% if theme.cover.style == "tall" %} cover-tall{% endif %}' + CLASSES + '">' in source
-    assert '<div class="cover cover-beside' + CLASSES + '">' in source
+    # Inside the two wrappers' class attributes, which end there (the preview's marks for
+    # pointing at may follow, Ruling 2150b).
+    assert '<div class="cover{% if theme.cover.style == "tall" %} cover-tall{% endif %}' + CLASSES + '"' in source
+    assert '<div class="cover cover-beside' + CLASSES + '"' in source
     # The last sheet of the scripts block, after cover.css (Ruling 1804).
     scripts = source[source.index("{% block scripts %}"):]
     scripts = scripts[:scripts.index("{% endblock %}")]
