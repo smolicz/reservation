@@ -32,7 +32,9 @@ SUPERSAMPLE = 4
 LOGO_FORMATS = ("PNG", "JPEG", "WEBP")
 # A private-use character: no font here has it, so it draws the fonts' "missing" box.
 NO_GLYPH = "\ue000"
-# Unreadable, damaged or too big; KeyError and TypeError come from broken EXIF.
+# Unreadable, damaged or too big; KeyError and TypeError come from broken EXIF. The
+# warning is raised by Image.open itself where warnings are made errors (python -W error),
+# before our own pixel check runs.
 LOGO_ERRORS = (
     OSError, ValueError, SyntaxError, KeyError, TypeError,
     Image.DecompressionBombError, Image.DecompressionBombWarning,
@@ -80,9 +82,11 @@ def _open_logo(data: bytes) -> Image.Image | None:
     """The logo's first frame, upright, in RGBA; None if Pillow cannot draw it."""
     try:
         with Image.open(io.BytesIO(data), formats=LOGO_FORMATS) as source:
-            # Pillow's own limit, checked here rather than by turning its warning into an
-            # error: warnings.catch_warnings() is not thread-safe (see signups.pictures).
-            if source.width * source.height > Image.MAX_IMAGE_PIXELS:
+            # Pillow's own limit (None: no limit), checked here rather than by turning its
+            # warning into an error: warnings.catch_warnings() is not thread-safe (see
+            # signups.pictures).
+            limit = Image.MAX_IMAGE_PIXELS
+            if limit and source.width * source.height > limit:
                 return None
             source.seek(0)
             return ImageOps.exif_transpose(source).convert("RGBA")

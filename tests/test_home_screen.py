@@ -134,6 +134,20 @@ def test_rounded_icons_have_transparent_corners(kind):
     assert image.getpixel((size // 2, 2))[:3] == rgb(theme.light.accent)
 
 
+@pytest.mark.parametrize("kind", ["icon-192", "icon-512"])
+def test_the_corner_radius_is_22_percent(kind):
+    # Along the diagonal the corner's arc crosses at r·(1 − 1/√2) from the edge: with
+    # r = 0.22·S that is 0.0644·S (15 % would give 0.044·S, 30 % 0.088·S).
+    image = opened(render_icon(current_theme(), None, kind))
+    size = image.width
+    first = next(i for i in range(size) if image.getpixel((i, i))[3] >= 128)
+    assert abs(first + 0.5 - 0.22 * size * (1 - 1 / math.sqrt(2))) <= 1
+    # The straight edges start where the arcs end.
+    assert image.getpixel((round(0.25 * size), 0))[3] == 255
+    assert image.getpixel((0, round(0.25 * size)))[3] == 255
+    assert image.getpixel((round(0.15 * size), 0))[3] < 255
+
+
 def test_the_letter_is_the_on_accent_colour_on_the_accent():
     set_appearance(accent="#f2b705", club_name="Waldkinder")
     theme = current_theme()
@@ -218,13 +232,23 @@ def test_an_empty_club_name_draws_the_installation_name(settings):
     assert not same_picture(empty, render_icon(current_theme(), None, "apple"))
 
 
-@pytest.mark.parametrize("name", ["🎉", "Жуки", "日本クラブ", "مرحبا"])
+@pytest.mark.parametrize("name", ["🎉", "Жуки", "日本クラブ", "مرحبا", "Ƈolor", "ƀad"])
 def test_a_name_the_fonts_cannot_draw_gives_a_question_mark(name):
     # No letter at all, or one neither file has: never the fonts' empty box (§8.4).
     set_appearance(club_name="?")
     question = render_icon(current_theme(), None, "maskable-512")
     set_appearance(club_name=name)
     assert same_picture(render_icon(current_theme(), None, "maskable-512"), question)
+
+
+@pytest.mark.parametrize("stem", sorted({fonts.stem_for(key) for key in Appearance.Font.values}))
+@pytest.mark.parametrize("letter", ["Ƈ", "Ƀ", "Ɔ"])
+def test_a_letter_inside_a_range_but_not_in_the_file_gives_a_question_mark(stem, letter):
+    # latin-ext's range holds these, but none of the files has them: never the box.
+    assert fonts.subset_of(letter) == "latin-ext"
+    question = icons.letter_tile("?", stem, "#1f6f5c", "#ffffff", 180, "full")
+    drawn = icons.letter_tile(letter, stem, "#1f6f5c", "#ffffff", 180, "full")
+    assert ImageChops.difference(drawn, question).getbbox(alpha_only=False) is None
 
 
 # ---- With a logo (Rulings 127, 133; §8.5, §8.6) ----
@@ -289,6 +313,14 @@ def test_an_animated_logo_shows_its_first_frame():
     out = io.BytesIO()
     frames[0].save(out, format="PNG", save_all=True, append_images=frames[1:])
     image = opened(render_icon(current_theme(), out.getvalue(), "apple"))
+    assert image.getpixel((90, 90)) == rgb(LOGO_INK)
+
+
+def test_a_logo_draws_when_pillow_has_no_pixel_limit(monkeypatch):
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", None)
+    theme = current_theme()
+    image = opened(render_icon(theme, logo_bytes(), "apple"))
+    assert image.getpixel((0, 0)) == rgb(theme.light.card)
     assert image.getpixel((90, 90)) == rgb(LOGO_INK)
 
 
