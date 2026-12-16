@@ -296,3 +296,43 @@ def test_german(admin_client):
     assert "Dem Verein einen Namen geben" in html
     html = admin_client.get(reverse(REMOVE), **DE).content.decode()
     assert "Beispiel-Anlässe und ihre" in html  # needs the German catalogue (added by the controller)
+
+
+def test_examples_step_needs_delete_permission(client):
+    staff_client(client, "view_session", "add_session")
+    make_session(is_example=True)
+    html = card(client)
+    assert reverse(REMOVE) not in page(client)
+    assert progress(html) == ("0", "3")
+    assert "Remove the examples" not in html
+
+
+def test_step_order_and_done_class(admin_client):
+    make_session(is_example=True)
+    save_appearance(club_name="Sonnenberg Families")
+    html = card(admin_client)
+    titles = ["Give the club its name", "Make it look like your club",
+              "Add your first session", "Remove the examples"]
+    positions = [html.index(t) for t in titles]
+    assert positions == sorted(positions)
+    assert re.search(r'<li class="fs-done"[^>]*>(?:(?!</li>).)*Give the club its name', html, re.S)
+    assert html.count("fs-done") == 1
+    assert '<ol role="list"' in html
+    assert 'aria-describedby="fs-title-look"' in html
+
+
+def test_hide_without_csrf_token_is_refused():
+    from django.test import Client
+
+    user = User.objects.create_user("boss2", password="x", is_staff=True, is_superuser=True)
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    assert client.post(reverse(HIDE)).status_code == 403
+
+
+def test_breadcrumb_sessions_is_plain_text_without_view_permission(client):
+    make_session(is_example=True)
+    staff_client(client, "delete_session")
+    html = client.get(reverse(REMOVE), **EN).content.decode()
+    crumbs = html.split('class="breadcrumbs"', 1)[1].split("</div>", 1)[0]
+    assert "Sessions" in crumbs and "<a href=\"/admin/signups/session/\"" not in crumbs

@@ -3,11 +3,11 @@
   <h2 id="first-steps-heading">{% translate "First steps" %}</h2>
   <p class="fs-progress">{% blocktranslate with done=steps.done total=steps.total %}{{ done }} of {{ total }} done{% endblocktranslate %}
     <span class="fs-bar" aria-hidden="true"><span style="width:{% widthratio steps.done steps.total 100 %}%"></span></span></p>
-  <ol>
+  <ol role="list">
     {% for step in steps.steps %}
     <li{% if step.done %} class="fs-done"{% endif %}>
-      {% if step.done %}<span class="fs-check" aria-hidden="true">&#10003;</span><span class="fs-sr">{% translate "Done:" %}</span> {{ step.title }}
-      {% else %}<span class="fs-title">{{ step.title }}</span> <a href="{{ step.url }}">{{ step.link }}</a>{% endif %}
+      {% if step.done %}<span class="fs-check" aria-hidden="true">&#10003;</span><span class="fs-sr">{% translate "Done:" %}</span> <span id="fs-title-{{ step.key }}">{{ step.title }}</span>
+      {% else %}<span class="fs-title" id="fs-title-{{ step.key }}">{{ step.title }}</span> <a href="{{ step.url }}" aria-describedby="fs-title-{{ step.key }}">{{ step.link }}</a>{% endif %}
     </li>
     {% endfor %}
   </ol>

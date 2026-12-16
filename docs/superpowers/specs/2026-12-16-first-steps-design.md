@@ -184,3 +184,19 @@ session", "Cancel".)
     warm the permission cache with one request first; the card adds at
     most two queries over the hidden case), `staff_client` extended with
     `theming.change_appearance`, `make_session(is_example=True)`.
+
+## 9. Review fixes
+
+- **Ruling 155 — the examples step needs delete permission.** The "Remove
+  the examples" step is part of the card only for users with
+  `signups.delete_session`. Without it the card has three steps and goes
+  away once those are done; the card never links to a page the user cannot
+  open.
+- **Ruling 156 — accessibility of the card.** The `<ol>` carries
+  `role="list"` (list-style none drops list semantics in Safari/VoiceOver).
+  Each step title has an id and its link has `aria-describedby` pointing at
+  it, so link lists tell the two "Appearance" links apart. `.fs-sr` uses
+  the standard visually-hidden pattern (`margin:-1px`, `white-space:nowrap`,
+  `clip`), with `position:relative` on the `li`.
+- **Ruling 157 — breadcrumb.** On the confirmation page "Sessions" is plain
+  text, not a link, when the user can neither view nor change sessions.

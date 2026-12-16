@@ -86,7 +86,7 @@ def first_steps(user, request):
         {"key": "session", "title": _("Add your first session"), "done": False in kinds,
          "url": reverse("admin:signups_session_add"), "link": _("Add session")},
     ]
-    if True in kinds:
+    if True in kinds and user.has_perm("signups.delete_session"):
         steps.append({"key": "examples", "title": _("Remove the examples"), "done": False,
                       "url": reverse("admin:signups_session_remove_examples"),
                       "link": _("Remove examples")})
