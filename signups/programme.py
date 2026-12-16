@@ -19,8 +19,20 @@ DEFAULT_MONTHS = 3
 # steps down to tight rows, which take one line each, and flows onto further pages.
 ROOMY_MAX = 8
 COMPACT_MAX = 14
-# A title longer than this takes two lines in roomy and compact rows (Ruling 232).
+# A title wider than this many average lower-case letters takes two lines in compact rows
+# (Rulings 232, 247): measured in Chrome, a compact line holds 68 to 77 "x" in bold,
+# depending on the club's font.
 LONG_TITLE = 70
+# Tight rows, counted by `tight_rows`, that fit one page with the foot at the bottom.
+# Measured in Chrome (A4, a logo in the header): 24 rows under three month headings leave
+# 5 mm, 25 put the foot alone on page 2. A longer sheet puts the QR code first (Ruling 246).
+TIGHT_MAX = 28.5
+
+# How wide a letter prints in bold, relative to an average lower-case one, rounded from
+# Chrome's measurements in the club's five fonts (Ruling 247). Other letters count one.
+_NARROW = frozenset(" ijlI.,:;!'|")  # about half
+_SLIM = frozenset("frt1-()/")  # about two thirds
+_WIDE = frozenset("mwMW")  # about one and a half
 
 
 def period(today: date, months: int) -> tuple[date, date, datetime]:
@@ -35,14 +47,36 @@ def period(today: date, months: int) -> tuple[date, date, datetime]:
     return date(today.year, today.month, 1), date(last_y, last_m + 1, 1), end
 
 
+def title_width(title: str) -> float:
+    """About how wide a title prints, in average lower-case letters: capitals and wide
+    letters count more, narrow ones and spaces less (Ruling 247)."""
+    return sum(_letter_width(c) for c in title)
+
+
+def _letter_width(c: str) -> float:
+    if c in _NARROW:
+        return 0.5
+    if c in _SLIM:
+        return 0.7
+    if c in _WIDE:
+        return 1.6
+    return 1.3 if c.isupper() else 1
+
+
 def rows_weight(groups) -> float:
     """How much of the page the list takes, in one-line rows (Ruling 232).
 
-    A title over LONG_TITLE characters takes a second line, and each month heading
-    after the first takes about half a row, so both count half a row more."""
+    A title wider than LONG_TITLE takes a second line, and each month heading after
+    the first takes about half a row, so both count half a row more."""
     sessions = [session for _month, rows in groups for session in rows]
-    long_titles = sum(len(session.title) > LONG_TITLE for session in sessions)
+    long_titles = sum(title_width(session.title) > LONG_TITLE for session in sessions)
     return len(sessions) + long_titles / 2 + max(len(groups) - 1, 0) / 2
+
+
+def tight_rows(groups) -> float:
+    """How much of the page a tight list takes, in tight rows: each row one line whatever
+    its title, each month heading about one and a half."""
+    return sum(len(rows) for _month, rows in groups) + 1.5 * len(groups)
 
 
 def density(rows: float) -> str:
@@ -84,6 +118,7 @@ def programme_view(request):
         (date(y, m, 1), list(rows))
         for (y, m), rows in groupby(sessions, key=lambda session: _month(session, first))
     ]
+    sheet_density = density(rows_weight(groups))
     home = settings.SITE_URL + "/"
     modules = qr_modules(home)
     theme = current_theme()
@@ -92,7 +127,10 @@ def programme_view(request):
         # Overrides the context processor's light-and-dark CSS: paper is light.
         "theme_css": theme.css_for_mode("light"),
         "groups": groups,
-        "density": density(rows_weight(groups)),
+        "density": sheet_density,
+        # Ruling 246: rows that do not fit one page even in tight rows continue on page 2,
+        # so the QR code goes first; at the bottom it would be left alone on the last page.
+        "qr_first": sheet_density == "tight" and tight_rows(groups) > TIGHT_MAX,
         "months": months,
         "month_options": MONTH_OPTIONS,
         "period_start": first,

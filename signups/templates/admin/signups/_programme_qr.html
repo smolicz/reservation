@@ -1,0 +1,6 @@
+{% load i18n %}<div class="qr-box" role="img" aria-label="{% translate 'QR code: link to the home page' %}" style="--qr-ratio:{{ qr_ratio }}">{{ qr }}</div>
+    <div class="foot-text">
+      <p class="cta">{% translate "All sessions and sign-up" %}</p>
+      <p class="address">{{ home_address }}</p>
+      <p class="foot-club">{{ theme.club_name }}</p>
+    </div>

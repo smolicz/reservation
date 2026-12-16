@@ -525,12 +525,39 @@ def test_a_long_title_counts_one_and_a_half_rows(admin_client, freeze, long, sho
     assert density_of(admin_client) == name
 
 
-@pytest.mark.parametrize("length, name", [(70, "roomy"), (71, "compact")])
-def test_a_long_title_is_over_70_characters(admin_client, freeze, length, name):
+# Ruling 247: 70 letters in capitals print as wide as about 78 lower-case ones and wrap in
+# compact rows; 80 letters with many narrow ones print as about 64 and do not.
+CAPITALS = "WALDWEIHNACHT MIT MUSIK, GESCHICHTEN UND GUETZLI FÜR GROSS UND KLEIN!!"
+NARROW = "Lieder, Licht und Zvieri: ein stiller Abend für die Kleinen, die Eltern und alle"
+
+
+def test_title_width_counts_wide_letters_more_and_narrow_ones_less():
+    from signups.programme import title_width
+    assert len(CAPITALS) == 70 and len(NARROW) == 80
+    assert title_width("x" * 10) == 10  # an average lower-case letter counts one
+    assert title_width("ABCÄ") == pytest.approx(4 * 1.3)  # capitals
+    assert title_width("mwMW") == pytest.approx(4 * 1.6)  # the widest letters
+    assert title_width("il I.,!") == pytest.approx(7 * 0.5)  # the narrowest, and the space
+    assert title_width("frt-()") == pytest.approx(6 * 0.7)
+    assert title_width(CAPITALS) > 70 > title_width(NARROW)
+    assert title_width(LONG) > 70
+
+
+@pytest.mark.parametrize("title, name", [
+    ("x" * 70, "roomy"), ("x" * 71, "compact"), (CAPITALS, "compact"), (NARROW, "roomy"),
+])
+def test_a_long_title_is_wider_than_70_lower_case_letters(admin_client, freeze, title, name):
     freeze(2026, 12, 16, 9, 0)
     rows(7)
-    rows(1, title="x" * length)
+    rows(1, title=title)
     assert density_of(admin_client) == name
+
+
+def test_fourteen_rows_in_capitals_step_down_to_tight(admin_client, freeze):
+    # They counted as one row each and spilled onto page 2 in compact rows.
+    freeze(2026, 12, 16, 9, 0)
+    rows(14, title=CAPITALS)
+    assert density_of(admin_client) == "tight"
 
 
 @pytest.mark.parametrize("count, months, name", [
@@ -558,6 +585,85 @@ def test_a_session_running_since_last_month_adds_no_heading(admin_client, freeze
     make_session(starts_at=local(2026, 11, 28, 10, 0), ends_at=local(2026, 12, 20, 16, 0))
     rows(7)
     assert density_of(admin_client) == "roomy"  # 8 rows under one heading
+
+
+# ---- Ruling 246: the QR code goes first when tight rows do not fit one page ----
+
+def test_tight_rows_constant():
+    from signups.programme import TIGHT_MAX, tight_rows
+    assert TIGHT_MAX == 28.5
+    month = [object()] * 8
+    assert tight_rows([(None, month)] * 3) == 24 + 3 * 1.5  # each month heading counts 1.5
+
+
+@pytest.mark.parametrize("count, months, first", [
+    (24, 2, False),  # 24 + 2 × 1.5 = 27
+    (25, 2, False),  # 28
+    (26, 2, True),   # 29
+    (24, 3, False),  # 28.5: measured 5 mm to spare
+    (25, 3, True),   # 29.5: the foot went alone onto page 2
+    (19, 6, False),  # 28
+    (20, 6, True),   # 29
+])
+def test_the_qr_code_goes_first_when_the_rows_do_not_fit_one_page(admin_client, freeze, count, months, first):
+    freeze(2026, 12, 16, 9, 0)
+    rows(count, months)
+    r = get(admin_client, "?months=6")
+    assert r.context["density"] == "tight"
+    assert r.context["qr_first"] is first
+
+
+def sheet_of(html):
+    return re.search(r'<main class="sheet [a-z]+">(.*)</main>', html, re.S).group(1)
+
+
+def test_a_long_sheet_has_the_qr_block_below_the_period(admin_client, freeze, english):
+    set_club_name("Elternverein Sonnenberg")
+    freeze(2026, 12, 16, 9, 0)
+    rows(30, 3)
+    main = sheet_of(get(admin_client).content.decode())
+    assert main.count("<footer") == 1 and main.count("</footer>") == 1
+    period, foot, first_month = (
+        main.index('<p class="period">'), main.index('<footer class="foot first">'), main.index("<section"),
+    )
+    assert period < foot < first_month
+    block = re.search(r'<footer class="foot first">.*?</footer>', main, re.S).group(0)
+    assert re.search(r'<div class="qr-box" role="img" aria-label="QR code: link to the home page"', block)
+    assert '<svg' in block and "All sessions and sign-up" in block
+    assert ">club.example<" in block
+    assert "Elternverein Sonnenberg" in block
+    assert re.search(r"</section>\s*$", main)  # the rows end the sheet
+
+
+@pytest.mark.parametrize("count", [0, 3, 24])
+def test_a_sheet_that_fits_keeps_the_foot_at_the_bottom(admin_client, freeze, count):
+    freeze(2026, 12, 16, 9, 0)
+    rows(count, 3)
+    r = get(admin_client, "?months=6")
+    assert r.context["qr_first"] is False
+    main = sheet_of(r.content.decode())
+    assert 'class="foot first"' not in main
+    assert re.search(r'<footer class="foot">.*</footer>\s*$', main, re.S)
+
+
+def test_the_last_page_never_holds_a_row_alone():
+    # Measured in Chrome: 27 tight rows with the QR code first left the last row alone on
+    # page 2; a last month of one row moved there alone with its heading.
+    css = template_css()
+    assert (
+        "section:last-of-type li:last-child, section:last-of-type:has(li:only-child) "
+        "{ break-before: avoid; }"
+    ) in css
+
+
+def test_the_qr_block_at_the_top_is_a_little_smaller():
+    css = template_css()
+    block = rule(css, ".foot.first")
+    assert "margin: 4mm 0 0;" in block and "padding: 0 0 3mm;" in block
+    assert "border-top: 0;" in block and "border-bottom: 1px solid var(--border);" in block
+    box = rule(css, ".first .qr-box")
+    assert "width: 22mm;" in box and "height: 22mm;" in box
+    assert "font-size: 1.125rem;" in rule(css, ".first .cta")
 
 
 def template_css():
