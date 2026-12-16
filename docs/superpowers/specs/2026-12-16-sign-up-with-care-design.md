@@ -199,3 +199,93 @@ and description, generic error copy, and a sign-up rule that reads like a threat
     view and focused, and its links move focus to the field.
   - The deregister question is in view after the tap.
   - axe-core on each new state.
+
+## 5. After the builder check (Rulings 613–626)
+
+The read-only builder check compared the spec with the code. Where a ruling below
+contradicts one above, this section wins.
+
+- **Ruling 613 — focus by script, the fragment without it (corrects 598 and 603).**
+  - **Why `autofocus` cannot do it.** The HTML spec skips `autofocus` when the URL's
+    fragment names an element, and `#signup` does.
+  - **What does it instead.** The summary and the deregister question carry
+    `tabindex="-1"` and `data-focus`, with no `autofocus`. One line in `steppers.js`
+    focuses the first `[data-focus]` on load. That file already loads on the open and
+    full session pages and on an editable manage page, which are exactly where these
+    two appear. Its size pin, if any, moves by the bytes added.
+  - **Without script.** The fragment still brings the form or the question into view.
+  - **The browser check** confirms focus in Chromium after a failed POST.
+- **Ruling 614 — no `role="alert"` on the summary.** Focus alone announces it.
+  Current GOV.UK practice is focus plus `aria-labelledby` on its heading, and alert
+  plus focus would announce it twice. The summary is
+  `<div class="notice notice-bad error-summary" tabindex="-1" data-focus
+  aria-labelledby="error-summary-heading">`, with the alert icon. It reuses the
+  notice's colours, and the field `errorlist`s inside it inherit them.
+- **Ruling 615 — the people error has an id.** It renders under `.numbers` as `<div
+  id="people-error">` holding the errorlist, and the adults input gets
+  `aria-describedby="people-error"` while it shows. The summary links it to
+  `#id_adults`. The required messages of Ruling 601 go on SignupForm's name and email
+  only, so NumbersForm and the manage page are unchanged.
+- **Ruling 616 — the typo hint on load (makes 602 exact).** Today `address.js` checks
+  only on blur, after a click, and for `#fix-address`. It gains one call at load when
+  the email field has a value, stated in one line. Its pin is `< 9_000` and it is 8303
+  bytes. A node test covers the load case.
+- **Ruling 617 — the question's logic.**
+  - In the view, `action == "cancel"` without `confirm == "1"` (and not already
+    cancelled) sets `confirming` and skips the redirect.
+  - The open-session guard stays: after the start, nothing happens whatever
+    `confirm` says.
+  - A new `services.has_waiting(session)` says whether anyone is waiting.
+  - «Your places go to the next family…» shows only when someone is waiting **and**
+    `moves_up_automatically()` is true. Otherwise a confirmed sign-up gets «Your places
+    become free for other families.»
+- **Ruling 618 — the pending sentence (corrects 604).** A pending sign-up ends as
+  cancelled, with «Sign up again» offered. So the sentence is «Your sign-up is
+  cancelled.» («Ihre Anmeldung wird aufgehoben.»), not «removed».
+- **Ruling 619 — the question replaces the whole section.** While confirming, the
+  deregister or leave section (its `h2` included) becomes the question card, with
+  `id="deregister"`. The late warning moves into the card, above the sentence, so the
+  page has one `h2` for this part. The first-step button's markup is unchanged; one
+  test pins it.
+- **Ruling 620 — CSS.**
+  - `.notice-ok` sets only the colour and background (`--ok`, `--ok-bg`) and sits
+    after `.notice`.
+  - The summary needs only `.notice h3 { margin: 0 0 .4rem; font-size: 1rem; }`.
+  - With round 41's card lines, site.css comes to about 20090 bytes: under the 20200
+    cap but over the three `< 20_000` checks in test_cover_home, test_design and
+    test_always_dark. Those three checks mirror the cap, so they become `<= 20_200`.
+    Only the number changes.
+- **Ruling 621 — titles (makes 607 exact).**
+  - A cancelled session page reuses the existing «Cancelled: %(title)s» msgid, plus
+    «– {club}».
+  - «Error:» is followed by a space in the template, not in the msgid.
+  - The «closed» notice («Sign-up for this session is closed.») moves under the `h1`
+    too, like cancelled and over (Ruling 609).
+- **Ruling 622 — the manage page's own errors.**
+  - The numbers form posts to `#numbers`, and the «Change the numbers» heading's
+    section gets that id. A failed change then lands at its error.
+  - The title takes «Error:» when the numbers form fails, and when the view's `error`
+    is set (not enough places, session closed).
+- **Ruling 623 — «Saved» only after a change.** The update branch alone redirects
+  with `?saved=1`. The notice shows only when the status is confirmed or waiting and
+  no `error` is set. «Sign up again» stays a plain POST, with no question and no
+  fragment.
+- **Ruling 624 — tests that change.**
+  - The four POSTs of `action=cancel` that expect a deregistration gain `confirm=1`:
+    test_member_pages.py:140 and test_waiting_member_pages.py:168 and :207. The «after
+    the start» case (test_member_pages.py:175) stays as it is and still passes.
+  - test_calendar.py:129–132 splits: the confirm page's calendar link is now a plain
+    `button`, and the manage page's stays `secondary`.
+  - The three CSS checks of Ruling 620.
+  - Nothing else; the rest is new tests.
+- **Ruling 625 — the rule's msgid is new.** The text with a cut-off gets the new
+  msgid of Ruling 612, and the one without a cut-off is unchanged. The emails keep
+  their «Please note:» wording.
+- **Ruling 626 — what is left alone.**
+  - The POST redirect to the sent page inherits the `#signup` fragment, which names
+    nothing there. The confirmed cancel's redirect inherits `#deregister` likewise.
+    Both are harmless, and there is no change.
+  - The editor's preview never shows the summary: previews are GETs, and its `main`
+    is inert.
+  - The cross-document view transition cross-fades a failed POST's page. This is
+    accepted if the browser check finds it calm.
