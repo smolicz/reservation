@@ -267,3 +267,47 @@ here and overrides §2 and §3 where they differ.
   Handy steht das Bild bei ‹Neben dem Begrüssungstext› über dem Text.»: the style's name
   inside the sentence takes the inner Swiss quotes, as a quotation inside a quotation
   would. `tests/test_german_round58.py` was red on the catalogue before and is green.
+
+## 8. Code review (Rulings 1442–1447)
+
+A code review of the round's diffs measured the three styles in Chromium at 390, 768 and
+1280 with a 16:9 cover and welcome texts up to the limit of 1000 characters.
+
+- **1442 – Beside is never stretched (amends 1440d and 1440g).** From 48rem, a long
+  welcome text made the card tall, and the picture stretched with it. At 1000 characters it
+  was 261 × 1015 px, showing 14% of the photo's width, scaled up 2.8 times from the 640 px
+  file. The preview frame is 515 px wide, so the editor never showed it. Now
+  `place-self: start stretch` keeps the picture its column wide and 4 / 3 high, at the top
+  of the card, bled to its top and end edges. With a short text the card is as high as the
+  picture, as before. A longer text runs on beside it and below its level. The row gaps of
+  1440g stay at 0.
+- **1443 – `sizes` is the width the picture is drawn at (amends 1440f).** A photo cropped
+  by its height is drawn wider than its box. `sizes` now assumes the common 16:9 photo.
+  - **Beside from 48rem.** The 4 / 3 box draws a 16:9 photo at 4/3 of the box's width:
+    - list: `22rem` (4/3 of 16.5rem);
+    - picture cards: `min(66.7vw - 2rem, 42rem)`.
+
+    Below 48rem the box is 16 / 9, so the width is unchanged.
+  - **Large picture.** On a phone it is cropped by its 14rem minimum height. The value
+    `max(100vw, min(107vw, 60.5rem), 25rem)` covers that minimum (25rem), the 60vw middle
+    (107vw) and the 34rem maximum (60.5rem), and never less than the screen.
+  - **The band.** It is never cropped wider than the screen, so it keeps `100vw`, and its
+    page stays byte for byte as before.
+
+  A portrait photo would be drawn wider still. The browser then takes the next file up at
+  most, which is accepted.
+- **1444 – Picture cards on an empty home page: accepted.** The cards value assumes the
+  64rem column. That column only applies with session cards or a wide spotlight, so with
+  neither, a two-pixel screen may load the 1600 px file for a 261 px picture. This happens
+  only on a club's empty page and is left as it is.
+- **1445 – Larger text and `sizes`: accepted.** `rem` in `sizes` is the browser's initial
+  16px, not the page's 18px with larger text. The browser picks at most one file up, which
+  is left as it is.
+- **1446 – The focus point is up and down only (amends 1405's wording).** The focus
+  setting chooses which part stays visible when the picture is cropped top and bottom. Where
+  a landscape photo is cropped at the sides (beside, and the large picture on a phone), it
+  stays centred sideways.
+- **1447 – The upload's help (replaces 1440h's second half).** It now says «It is shown on
+  the home page.», in German «Das Bild erscheint auf der Startseite.». The rest of the help
+  is unchanged. `tests/test_german_round58.py` was red on the catalogue before and is
+  green.

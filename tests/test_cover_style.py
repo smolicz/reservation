@@ -286,10 +286,13 @@ COVER_CSS = ROOT / "signups/static/signups/cover.css"
 SITE_CSS = ROOT / "signups/static/signups/site.css"
 HOME = ROOT / "signups/templates/signups/home.html"
 SHEET = f'<link rel="stylesheet" href="{static("signups/cover.css")}">'
-# What beside's picture really takes, as measured (Rulings 1432, 1440f): below 48rem the card's
-# width; from 48rem half of the 34rem card, or half of the 64rem column with picture cards.
-BESIDE_SIZES = {"list": "(min-width: 48rem) 16.5rem, min(100vw - 2rem, 34rem)",
-                "cards": "(min-width: 48rem) min(50vw - 1.5rem, 31.5rem), min(100vw - 2rem, 34rem)"}
+# What beside's picture is drawn at (Rulings 1432, 1440f, 1443): below 48rem the card's width;
+# from 48rem a 16:9 photo in the 4/3 box, so 4/3 of half the 34rem card, or of half the 64rem
+# column with picture cards.
+BESIDE_SIZES = {"list": "(min-width: 48rem) 22rem, min(100vw - 2rem, 34rem)",
+                "cards": "(min-width: 48rem) min(66.7vw - 2rem, 42rem), min(100vw - 2rem, 34rem)"}
+# The large picture, cropped by its height on a phone, is drawn wider than the screen (Ruling 1443).
+TALL_SIZES = "max(100vw, min(107vw, 60.5rem), 25rem)"
 # home.html's three lines as round 57 left them: the band's page is rendered from them too.
 OLD_COVER = (
     '{% block cover %}{% if theme.cover %}<div class="cover"><img src="{{ theme.cover.small_url }}"'
@@ -403,7 +406,7 @@ def test_the_tall_picture_before_main_with_the_card_on_its_edge(client):
     html = home(client)
     div = cover_div(html, "cover cover-tall")
     assert div and html.index("</header>") < html.index(div) < html.index("<main")
-    assert_one_picture(div, "100vw")
+    assert_one_picture(div, TALL_SIZES)
     assert '<section class="card welcome welcome-over-cover">' in html
     assert html.count("<img ") == 1
 
@@ -515,11 +518,13 @@ def test_beside_stacks_below_48rem_and_sits_beside_from_it():
     assert ("display", "grid") in wide[".welcome-beside"]
     # Its own width, over cards.css's (Ruling 1431).
     assert ("max-width", "none") in wide[".welcome-beside"]
-    # No row gaps: site.css's .welcome gap of 1rem would add three around the empty rows, and
-    # the picture is stretched both ways, so it is its column wide and the card high (Ruling 1440g).
+    # No row gaps: site.css's .welcome gap of 1rem would add three around the empty rows
+    # (Ruling 1440g). The picture is its column wide but never stretched to the card's height:
+    # it keeps 4/3 at the top, and a longer text runs on beside it (Ruling 1442).
     assert ("gap", "0 1.25rem") in wide[".welcome-beside"]
     assert ("grid-template", "1fr auto auto 1fr / 1fr 1fr") in wide[".welcome-beside"]
-    assert ("place-self", "stretch") in wide[".welcome-beside .cover"]
+    assert ("place-self", "start stretch") in wide[".welcome-beside .cover"]
+    assert ("place-self", "stretch") not in wide[".welcome-beside .cover"]
     # The picture on the inline-end side: logical margins only, so a right-to-left page mirrors it.
     css = cover_css()
     assert not re.search(r"\b(?:left|right)\b", css)

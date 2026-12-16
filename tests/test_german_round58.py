@@ -38,3 +38,12 @@ def test_the_models_words_are_german_too():
         assert [str(label) for _value, label in field.choices] == [
             "Band über die ganze Breite", "Grosses Bild", "Neben dem Begrüssungstext",
         ]
+
+
+def test_the_upload_help_no_longer_says_across_the_top(admin_client):
+    """Ruling 1447: with three ways to sit, the picture is shown "on the home page"."""
+    set_appearance()
+    html = admin_client.get(CHANGE_URL, **DE).content.decode()
+    page = text(html)
+    assert "JPEG, PNG oder WebP, bis 20 MB. Das Bild erscheint auf der Startseite. Es wird verkleinert" in page
+    assert "Das Bild erscheint zuoberst" not in page

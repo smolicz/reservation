@@ -14,5 +14,6 @@
   .welcome-beside { display: grid; grid-template: 1fr auto auto 1fr / 1fr 1fr; gap: 0 1.25rem; max-width: none; }
   .welcome-beside > img { grid-area: 2 / 1; margin-bottom: 1rem; }
   .welcome-beside > p { grid-area: 3 / 1; }
-  .welcome-beside .cover { grid-area: 1 / 2 / 5; place-self: stretch; aspect-ratio: 4 / 3; margin-block: -1.25rem; margin-inline: 0 -1.25rem; }
+  /* Never stretched (Ruling 1442): 4/3 at the top; a longer text runs on beside it. */
+  .welcome-beside .cover { grid-area: 1 / 2 / 5; place-self: start stretch; aspect-ratio: 4 / 3; margin-block: -1.25rem; margin-inline: 0 -1.25rem; }
 }

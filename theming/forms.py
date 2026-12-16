@@ -106,7 +106,7 @@ class AppearanceForm(forms.ModelForm):
         label=_("Cover picture"),
         required=False,
         help_text=_(
-            "JPEG, PNG or WebP, up to 20 MB. It is shown across the top of the home page. "
+            "JPEG, PNG or WebP, up to 20 MB. It is shown on the home page. "
             "It is made smaller and its location data is removed. Everyone with the link "
             "sees it: choose a picture without recognisable children, or ask their parents first."
         ),
