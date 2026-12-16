@@ -497,6 +497,15 @@ def test_forced_colours_keep_the_shape():
     assert not re.search(r"#[0-9a-fA-F]{3,6}\b|rgb\(", css)  # the colours come from the page
 
 
+def test_a_printed_sign_is_bare_in_the_text_colour():
+    """Ruling 2061: a browser drops backgrounds when it prints, so a blue disc's white sign would
+    print white on white. In print every disc lets go of its colour and its ink, beating the
+    inline style, and the sign prints bare in the text's colour, as Ruling 2006 meant."""
+    css = signs_css()
+    block = re.search(r"@media print\{(.*?\})\}", css, re.S).group(1)
+    assert block == ".sign-disc{background:none!important;color:inherit!important}"
+
+
 def test_site_css_is_not_touched():
     site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
     assert ".sign" not in site and "signs.css" not in site

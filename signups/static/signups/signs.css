@@ -10,3 +10,5 @@
 #id_sign .sign{inline-size:24px;block-size:24px}
 /* The shape stays: a ring for the disc */
 @media (forced-colors:active){.sign-disc{border:1px solid CanvasText}.sign-disc .sign{color:CanvasText}}
+/* Print drops backgrounds: the sign prints bare, in the text's colour (Rulings 2006, 2061) */
+@media print{.sign-disc{background:none!important;color:inherit!important}}
