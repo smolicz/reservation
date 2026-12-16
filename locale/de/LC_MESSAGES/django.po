@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 03:58+0100\n"
+"POT-Creation-Date: 2026-12-16 04:19+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -121,6 +121,11 @@ msgstr "Markierung «nicht erschienen» entfernen"
 
 msgid "Sign-ups"
 msgstr "Anmeldungen"
+
+msgid "This is an example. It shows how the page looks; nothing takes place."
+msgstr ""
+"Dies ist ein Beispiel. Es zeigt, wie die Seite aussieht; der Anlass findet "
+"nicht statt."
 
 msgid "Parent-and-child gym"
 msgstr "Eltern-Kind-Turnen"
@@ -421,6 +426,9 @@ msgstr "Zurzeit sind keine Anlässe geplant."
 msgid "Add session"
 msgstr "Anlass hinzufügen"
 
+msgid "Families can subscribe to the club calendar:"
+msgstr "Familien können den Vereinskalender abonnieren:"
+
 #, python-format
 msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
 msgstr "Erwachsene: %(adults)s · Kinder: %(children)s · Total: %(total)s"
@@ -707,6 +715,21 @@ msgstr ""
 msgid "You have a place: %(title)s"
 msgstr "Sie haben einen Platz: %(title)s"
 
+msgid "A reminder: you have a place in this session."
+msgstr "Zur Erinnerung: Sie haben einen Platz in diesem Anlass."
+
+#, python-format
+msgid ""
+"If you cannot come, please deregister by %(day)s, %(date)s, %(time)s, so the "
+"next family can have the place:"
+msgstr ""
+"Falls Sie nicht kommen können, melden Sie sich bitte bis %(day)s, %(date)s, "
+"%(time)s ab, damit die nächste Familie den Platz bekommt:"
+
+#, python-format
+msgid "Reminder: %(title)s"
+msgstr "Erinnerung: %(title)s"
+
 msgid "Unfortunately this session will not take place:"
 msgstr "Leider findet dieser Anlass nicht statt:"
 
@@ -758,6 +781,22 @@ msgstr[1] "Noch %(n)s Plätze frei"
 
 msgid "There are no upcoming sessions at the moment."
 msgstr "Zurzeit sind keine Anlässe geplant."
+
+msgid "Always up to date"
+msgstr "Immer auf dem neusten Stand"
+
+msgid ""
+"Subscribe to the club calendar: new sessions and changes appear in your "
+"calendar by themselves."
+msgstr ""
+"Abonnieren Sie den Vereinskalender: Neue Anlässe und Änderungen erscheinen "
+"von selbst in Ihrem Kalender."
+
+msgid "Subscribe in your calendar app"
+msgstr "In Ihrer Kalender-App abonnieren"
+
+msgid "Add to Google Calendar"
+msgstr "Zu Google Kalender hinzufügen"
 
 msgid "Signed up"
 msgstr "Angemeldet"
@@ -901,6 +940,11 @@ msgstr ""
 "Die E-Mails, die wir Ihnen schicken, werden über den E-Mail-Anbieter des "
 "Vereins versendet."
 
+msgid "Before a session you have a place in, we send you one reminder."
+msgstr ""
+"Vor einem Anlass, für den Sie einen Platz haben, senden wir Ihnen eine "
+"Erinnerung."
+
 msgid "Questions"
 msgstr "Fragen"
 
@@ -913,11 +957,6 @@ msgstr ""
 #, python-format
 msgid "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
 msgstr "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
-
-msgid "This is an example. It shows how the page looks; nothing takes place."
-msgstr ""
-"Dies ist ein Beispiel. Es zeigt, wie die Seite aussieht; der Anlass findet "
-"nicht statt."
 
 msgid "Link copied"
 msgstr "Link kopiert"
