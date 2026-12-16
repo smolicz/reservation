@@ -68,6 +68,10 @@ class Appearance(models.Model):
         LIGHT = "light", _("Light")
         COLOUR = "colour", _("Club colour")
 
+    class DarkMode(models.TextChoices):
+        AUTO = "auto", _("Follow the device")
+        OFF = "off", _("Always light")
+
     accent = models.CharField(
         _("Club colour"), max_length=7, default="#1f6f5c", validators=[validate_colour]
     )
@@ -83,6 +87,13 @@ class Appearance(models.Model):
     header = models.CharField(
         _("Header"), max_length=10, choices=Header, default=Header.LIGHT,
         help_text=_("The band at the top of every page."),
+    )
+    dark_mode = models.CharField(
+        _("Dark mode"), max_length=4, choices=DarkMode, default=DarkMode.AUTO,
+        help_text=_(
+            "Phones and computers set to dark mode get a dark version of the pages. "
+            "Choose “Always light” if your logo or cover picture does not suit a dark page."
+        ),
     )
     club_name = models.CharField(_("Club name"), max_length=100, blank=True)
     welcome_text = models.TextField(_("Welcome text"), max_length=1000, blank=True)

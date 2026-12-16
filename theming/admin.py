@@ -26,7 +26,7 @@ from theming.palette import normalize_hex
 from theming.presets import PRESETS
 from theming.theme import COVER_POSITIONS, Cover, theme_from
 
-LOOK = ("accent", "background", "font", "corners", "header")
+LOOK = ("accent", "background", "font", "corners", "header", "dark_mode")
 # A valid 1x1 transparent GIF: the editor's script fills in the chosen cover file.
 BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
 _CHOICES = {
@@ -34,6 +34,7 @@ _CHOICES = {
     "font": Appearance.Font.values,
     "corners": Appearance.Corners.values,
     "header": Appearance.Header.values,
+    "dark_mode": Appearance.DarkMode.values,
 }
 
 

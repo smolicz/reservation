@@ -151,7 +151,7 @@ def test_the_css_rules():
     over = css_rule(css, ".welcome-over-cover")
     assert "position: relative" in over and "margin-top: -3rem" in over
     dark = re.search(r"@media \(prefers-color-scheme: dark\) \{.*?\n\}\n", css, re.S).group(0)
-    assert ".cover img { filter: brightness(.85); }" in dark
+    assert ":root:not([data-mode=\"light\"]) .cover img { filter: brightness(.85); }" in dark
     printing = css.split("@media print", 1)[1]
     assert ".cover" in printing and "display: none" in printing
     assert ".welcome-over-cover { margin-top: 0; }" in printing

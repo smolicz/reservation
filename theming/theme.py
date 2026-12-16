@@ -105,6 +105,7 @@ class Theme:
     version: int = 0  # changes on every save; keeps browsers from old icons
     cover: Cover | None = None
     header: str = "light"  # the style: "light" or "colour"
+    dark_mode: bool = True  # False: always light, whatever the device says
 
     @property
     def icon_url(self) -> str:
@@ -193,6 +194,7 @@ def theme_from(appearance: Appearance) -> Theme:
         version=version,
         cover=cover,
         header=appearance.header,
+        dark_mode=appearance.dark_mode != Appearance.DarkMode.OFF,
     )
 
 

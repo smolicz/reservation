@@ -1,14 +1,14 @@
 {% load i18n static %}<!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
-<html lang="{{ LANGUAGE_CODE }}"{% if preview_mode %} data-mode="{{ preview_mode }}"{% endif %}>
+<html lang="{{ LANGUAGE_CODE }}"{% if preview_mode %} data-mode="{{ preview_mode }}"{% elif not theme.dark_mode %} data-mode="light"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   {% block meta %}{% translate "Upcoming sessions" as fallback %}{% firstof theme.welcome_text|truncatewords:200|truncatechars:200 fallback as home_description %}{% if request.resolver_match.url_name == "confirm" or request.resolver_match.url_name == "manage" %}{% url 'home' as page_path %}{% else %}{% firstof request.path as page_path %}{% endif %}{% include "signups/_meta.html" with title=club_name description=home_description path=page_path %}{% endblock %}
   <title>{% block title %}{{ club_name }}{% endblock %}</title>
-  <meta name="theme-color" content="{{ theme.theme_color_light }}" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="{{ theme.theme_color_dark }}" media="(prefers-color-scheme: dark)">
+  {% if theme.dark_mode %}<meta name="theme-color" content="{{ theme.theme_color_light }}" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="{{ theme.theme_color_dark }}" media="(prefers-color-scheme: dark)">{% else %}<meta name="theme-color" content="{{ theme.theme_color_light }}">{% endif %}
   <link rel="icon" href="{{ theme.icon_url }}">
   <style>{{ theme_css }}</style>
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">
