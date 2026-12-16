@@ -471,17 +471,17 @@ def test_no_line_without_an_email(client):
 
 def test_the_previews_show_the_saved_contact(admin_client):
     set_appearance(club_name="Verein Nord", contact_email=ADDRESS, links=LINKS)
-    session = admin_client.get(PREVIEW_URL, {"page": "session"}).content.decode()
+    session = admin_client.get(PREVIEW_URL, {"page": "session"}, **EN).content.decode()
     assert LINE.search(session).groups() == (ADDRESS, ADDRESS)
     home = admin_client.get(PREVIEW_URL, {"page": "home", "contact_email": "x@y.example",
-                                          "links": "https://other.example"}).content.decode()
+                                          "links": "https://other.example"}, **EN).content.decode()
     line = footer_line(home)
     assert ADDRESS in line and ">Instagram<" in line and "other.example" not in line and "x@y" not in line
 
 
 def test_the_previews_have_no_contact_without_one(admin_client):
     Appearance.load()
-    session = admin_client.get(PREVIEW_URL, {"page": "session"}).content.decode()
+    session = admin_client.get(PREVIEW_URL, {"page": "session"}, **EN).content.decode()
     assert "Questions?" not in session and "mailto:" not in session
 
 
