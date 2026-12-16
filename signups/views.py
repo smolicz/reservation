@@ -4,7 +4,7 @@ from email.utils import parseaddr
 from django.conf import settings
 from django.db.models import F, Q, Sum
 from django.db.models.functions import Coalesce
-from django.http import Http404, HttpResponse, HttpResponseNotModified
+from django.http import Http404, HttpResponse, HttpResponseNotModified, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -16,8 +16,8 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from modules.loader import get_identity, get_payments
 from modules.notifications import NotificationError
-from signups import link_card, ratelimit, services
-from signups.forms import NumbersForm, SignupForm
+from signups import link_card, mine, ratelimit, services
+from signups.forms import MySignupsForm, NumbersForm, SignupForm
 from signups.calendar import club_ics, session_ics
 from signups.categories import category_for_feed, home_filter
 from signups.links import club_calendar_links, signup_urls
@@ -293,6 +293,41 @@ def club_calendar(request):
 def signup_sent(request, public_id):
     session = get_object_or_404(Session, public_id=public_id)
     return render(request, "signups/signup_sent.html", {"session": session})
+
+
+def _see_my_sent() -> HttpResponseRedirect:
+    """The one answer to a sent «My sign-ups»: a 303, built by hand since redirect() gives a 302."""
+    response = HttpResponseRedirect(reverse("my_sent"))
+    response.status_code = 303
+    return response
+
+
+@require_http_methods(["GET", "HEAD", "POST"])
+def my_signups(request):
+    """«My sign-ups» (Rulings 1202, 1220): one email with the address's sign-ups to come.
+
+    Checked in this order: the device, the form, the honeypot, the address, then the query
+    and the email. Only an invalid address comes back; everything else, known or not, the
+    honeypot and either limit, is the same 303 (Ruling 1203), so the page tells nothing."""
+    form = MySignupsForm()
+    if request.method == "POST":
+        form = MySignupsForm(request.POST)
+        # 10 an hour, as the sign-up form: school and shared addresses are common (Ruling 1221).
+        if not ratelimit.allow(request, limit=10, window=ratelimit.SIGNUP_WINDOW, scope="my"):
+            return _see_my_sent()
+        if form.is_valid():
+            address = form.cleaned_data["email"]
+            if not form.cleaned_data["website"] and ratelimit.allow_key(
+                f"ratelimit:my-address:{mine.address_key(address)}", 3, ratelimit.SIGNUP_WINDOW
+            ):
+                mine.send_coming(address, timezone.now(), translation.get_language())
+            return _see_my_sent()
+    return render(request, "signups/my_signups.html", {"form": form})
+
+
+@require_safe
+def my_sent(request):
+    return render(request, "signups/my_sent.html")
 
 
 @require_safe

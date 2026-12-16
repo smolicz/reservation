@@ -237,10 +237,11 @@ LINK = f'<link rel="stylesheet" href="{static("signups/motion.css")}">'
 PAGES_NONE = {
     **PAGES_BEFORE,
     # Re-taken after rounds 43 and 44 changed these pages (and Ruling 656 the always-dark preview),
-    # each checked by a diff against the page without round 42.
-    ("session", "cards", "auto"): "903272328d30549f7d2b3c1f9cad6ef6f3790c71d98c2d6e6d4c15326ab1a7b4",
-    ("preview", "list", "auto"): "87af7b2f08d53ba03d12acae9d09e05b356dffc0f3efc3f977ab30c4d13a0663",
-    ("preview", "cards", "on"): "0bea9e9a02def5b2d862582f508f520ff7f5bc8d3aa57fdee2344f1147007c35",
+    # each checked by a diff against the page without round 42. Re-taken for Ruling 1222 (round
+    # 56): a diff against the page before the round shows only the footer's new «My sign-ups» link.
+    ("session", "cards", "auto"): "4982602e18cda7497696ecbf3e72c88b7c5a85a7e369249284fa3d352382eef6",
+    ("preview", "list", "auto"): "7b7b5acddab55f4f6de1436ffe06a6a30b7aec8680ff56ad8971efa74c83457a",
+    ("preview", "cards", "on"): "e3250ee0b4530b4a58f23c70dfd552e095ff04bab83dbe2e331f2fe9391de4d0",
 }
 
 

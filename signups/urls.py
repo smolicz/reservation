@@ -11,6 +11,8 @@ urlpatterns = [
     path("s/<str:public_id>/card-<str:version>.jpg", views.session_card, name="session_card"),
     path("s/<str:public_id>/sent/", views.signup_sent, name="signup_sent"),
     path("privacy/", views.privacy, name="privacy"),
+    path("my/", views.my_signups, name="my_signups"),
+    path("my/sent/", views.my_sent, name="my_sent"),
     path("c/<str:token>/", views.confirm, name="confirm"),
     path("m/<str:token>/", views.manage, name="manage"),
 ]

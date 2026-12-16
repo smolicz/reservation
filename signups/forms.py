@@ -49,8 +49,32 @@ class NumbersForm(forms.Form):
         return cleaned
 
 
-# The email field's help line and its mail hint, in the session page.
+# The email field's help line and its mail hint, in the session page and on «My sign-ups».
 DESCRIBED_BY = "email-help mail-hint"
+
+
+def _address_attributes(form) -> None:
+    """The email field's and the honeypot's attributes, the same on both forms (Ruling 1219)."""
+    form.fields["email"].widget.attrs.update(
+        {
+            "autocomplete": "email",
+            # The help line, then the line address.js fills with a hint (Ruling 269).
+            "aria-describedby": DESCRIBED_BY,
+            # Translators: under the email field when its domain looks mistyped. Keep {address}: the suggested address goes there, as a button.
+            "data-hint": _("Did you mean {address}?"),
+        }
+    )
+    form.fields["website"].widget.attrs.update({"tabindex": "-1", "autocomplete": "off"})
+
+
+def _describe_email_error(form) -> bool:
+    """Name the email field's error first in its description, as Django would; True if it has one."""
+    # Set on the widget, the description replaces the one Django gives a field with
+    # an error, so the error list is named first here.
+    if not form.has_error("email"):
+        return False
+    form.fields["email"].widget.attrs["aria-describedby"] = f"{form['email'].auto_id}_error {DESCRIBED_BY}"
+    return True
 
 
 class SignupForm(NumbersForm):
@@ -70,25 +94,11 @@ class SignupForm(NumbersForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["name"].widget.attrs["autocomplete"] = "name"
-        self.fields["email"].widget.attrs.update(
-            {
-                "autocomplete": "email",
-                # The help line, then the line address.js fills with a hint (Ruling 269).
-                "aria-describedby": DESCRIBED_BY,
-                # Translators: under the email field when its domain looks mistyped. Keep {address}: the suggested address goes there, as a button.
-                "data-hint": _("Did you mean {address}?"),
-            }
-        )
-        self.fields["website"].widget.attrs.update({"tabindex": "-1", "autocomplete": "off"})
+        _address_attributes(self)
 
     def full_clean(self):
         super().full_clean()
-        # Set on the widget, the description replaces the one Django gives a field with
-        # an error, so the error list is named first here, as Django would.
-        if self.has_error("email"):
-            self.fields["email"].widget.attrs["aria-describedby"] = (
-                f"{self['email'].auto_id}_error {DESCRIBED_BY}"
-            )
+        _describe_email_error(self)
         # The people error sits under the numbers, in #people-error (Ruling 615).
         if self.people_errors():
             self.fields["adults"].widget.attrs["aria-describedby"] = "people-error"
@@ -115,3 +125,24 @@ class SignupForm(NumbersForm):
             for message in self.errors.get(name, [])
         ]
         return entries + [(self["adults"].auto_id, message) for message in self.people_errors()]
+
+
+class MySignupsForm(forms.Form):
+    """«My sign-ups» (Ruling 1219): the address, as on the sign-up form, and its honeypot."""
+
+    email = forms.EmailField(
+        label=_("Email"), max_length=254,
+        error_messages={"required": _("Please enter your email address.")},
+    )
+    website = forms.CharField(required=False)
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("label_suffix", "")
+        super().__init__(*args, **kwargs)
+        _address_attributes(self)
+
+    def full_clean(self):
+        super().full_clean()
+        # Back with an error, the page opens at the field (Ruling 1240j).
+        if _describe_email_error(self):
+            self.fields["email"].widget.attrs["autofocus"] = True

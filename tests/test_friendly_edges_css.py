@@ -21,7 +21,9 @@ def test_footer_has_no_text_separator_and_two_flex_items():
     assert "·" not in footer
     # Round 32: the club's email and links, when set, sit between the two (Ruling 363 as amended).
     assert "<p><span>{{ club_name }}</span>{% if theme.contact_email %}" in footer
-    assert "{% endfor %} <a href=\"{% url 'privacy' %}\">" in footer
+    # Re-pinned by Ruling 1222 (round 56): «My sign-ups» comes right before Privacy.
+    assert ("{% endfor %} <a href=\"{% url 'my_signups' %}\">{% translate \"My sign-ups\" %}</a>"
+            " <a href=\"{% url 'privacy' %}\">") in footer
 
 
 def test_footer_paragraph_is_a_wrapping_flex_row_with_a_gap():

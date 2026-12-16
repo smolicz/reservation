@@ -346,8 +346,12 @@ ROOT = Path(__file__).resolve().parent.parent
 PREVIEW_URL = "/admin/theming/appearance/preview/"
 
 
+# Ruling 1222 (round 56): every footer line below was re-pinned with «My sign-ups» before Privacy.
+MY_SIGNUPS = ' <a href="/my/">My sign-ups</a>'
+
+
 def footer_line(html):
-    """The footer's row: the club name, the contact, Privacy."""
+    """The footer's row: the club name, the contact, My sign-ups, Privacy."""
     footer = re.search(r'<footer class="site-footer"[^>]*>(.*?)</footer>', html, re.S).group(1)
     return re.search(r"<p>.*?</p>", footer, re.S).group(0)
 
@@ -369,7 +373,7 @@ def test_without_the_fields_the_footer_is_as_before(client):
     set_appearance(club_name="Verein Nord")
     for name, response in member_pages(client).items():
         assert footer_line(response.content.decode()) == (
-            '<p><span>Verein Nord</span> <a href="/privacy/">Privacy</a></p>'), name
+            f'<p><span>Verein Nord</span>{MY_SIGNUPS} <a href="/privacy/">Privacy</a></p>'), name
 
 
 def test_the_footer_shows_the_email_then_the_links_then_privacy(client):
@@ -380,7 +384,7 @@ def test_the_footer_shows_the_email_then_the_links_then_privacy(client):
         ' <a href="https://www.turnverein-muster.ch">turnverein-muster.ch</a>'
         ' <a href="https://instagram.com/tv_muster">Instagram</a>'
         ' <a href="https://www.facebook.com/tvmuster">Facebook</a>'
-        ' <a href="/privacy/">Privacy</a></p>'
+        f'{MY_SIGNUPS} <a href="/privacy/">Privacy</a></p>'
     )
     for name, response in member_pages(client).items():
         assert response.status_code in (200, 404), name
@@ -390,11 +394,12 @@ def test_the_footer_shows_the_email_then_the_links_then_privacy(client):
 def test_the_email_alone_and_the_links_alone(client):
     set_appearance(club_name="Verein Nord", contact_email=ADDRESS)
     assert footer_line(client.get("/", **EN).content.decode()) == (
-        f'<p><span>Verein Nord</span> <a href="mailto:{ADDRESS}">{ADDRESS}</a> <a href="/privacy/">Privacy</a></p>')
+        f'<p><span>Verein Nord</span> <a href="mailto:{ADDRESS}">{ADDRESS}</a>{MY_SIGNUPS}'
+        ' <a href="/privacy/">Privacy</a></p>')
     set_appearance(contact_email="", links="https://wa.me/41790000000")
     assert footer_line(client.get("/", **EN).content.decode()) == (
         '<p><span>Verein Nord</span> <a href="https://wa.me/41790000000">WhatsApp</a>'
-        ' <a href="/privacy/">Privacy</a></p>')
+        f'{MY_SIGNUPS} <a href="/privacy/">Privacy</a></p>')
 
 
 def test_the_footer_links_carry_no_rel_or_target_and_have_no_dot(client):

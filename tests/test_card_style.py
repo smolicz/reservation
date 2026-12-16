@@ -533,11 +533,13 @@ VARYING = [
 # sha256 of each page below as served before this round, with VARYING blanked.
 PAGES_BEFORE = {
     # Re-taken after round 44 joined the time ranges (Ruling 729): only the joiners changed.
-    ("home", "list", "auto"): "89c42a3ab760f51300481bb0429acd637df936d61fce5dd7ab7fa2a046b425bc",
-    ("home", "cards", "on"): "f11a6e490728e9247bd25b85606276ade2c0d1177f85444288a416656bd20e11",
+    # Re-taken for Ruling 1222 (round 56): a diff against the page before the round shows only
+    # the footer's new ' <a href="/my/">My sign-ups</a>', right before Privacy, on all three.
+    ("home", "list", "auto"): "e83a186eab2841ba73033ff76855c5cb0bd06a555b5ffcccc2635736b949b1f6",
+    ("home", "cards", "on"): "f4381c5747241246926765960e3a0122f1652f0080439f0b202482a3e535710c",
     # Re-taken after round 43 changed the session page (its notices, links and form), and
     # after round 44 joined its time ranges and added the sign-up bar, its wrapper and sheet.
-    ("session", "list", "off"): "04988c1c746f36a0d39063ba906303ec89f0c74dadb76181a2560b1503e22ae5",
+    ("session", "list", "off"): "3ce422c20506dccf6a15b18d1ea751bdc6378528dccc014919a67377465723bc",
 }
 
 
