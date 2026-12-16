@@ -324,3 +324,12 @@ Where the build settles what §3 leaves open, these record what was done.
   and «Dates» are bold like the «Until» label, and 1rem on narrow screens, as Django
   makes every label there. A taken date's words are in the quiet colour, beside its
   greyed-out box.
+
+## 5. The German (Ruling 1141)
+
+- **1141 – The history line.** «Repeated from “%(title)s”» is «Wiederholung von
+  «%(title)s»» (a noun, as the history's other lines read, and the title in the house's
+  guillemets). The other words are §2's table as amended by §3: «%(n)d Anlass erstellen»
+  / «%(n)d Anlässe erstellen», «%(n)d Anlass erstellt, am %(first)s.» / «%(n)d Anlässe
+  erstellt, vom %(first)s bis %(last)s.», «Diese Daten gibt es schon.», and «Bis» with a
+  capital for the field's label.

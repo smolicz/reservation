@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 20:15+0100\n"
+"POT-Creation-Date: 2026-12-16 20:31+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1045,6 +1045,53 @@ msgstr "Das Bild ist zu klein. Es muss mindestens 480 × 270 Pixel gross sein."
 msgid "Too many attempts. Please try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
 
+msgid "Every week"
+msgstr "Jede Woche"
+
+msgid "Every two weeks"
+msgstr "Alle zwei Wochen"
+
+msgid "Every four weeks"
+msgstr "Alle vier Wochen"
+
+msgid "How often"
+msgstr "Wie oft"
+
+msgid "Until"
+msgstr "Bis"
+
+msgid "Up to one year after the session."
+msgstr "Höchstens ein Jahr nach dem Anlass."
+
+msgid "No date fits. Choose a later day."
+msgstr "Kein Datum passt. Bitte einen späteren Tag wählen."
+
+#, python-format
+msgid "Make %(n)d session"
+msgid_plural "Make %(n)d sessions"
+msgstr[0] "%(n)d Anlass erstellen"
+msgstr[1] "%(n)d Anlässe erstellen"
+
+#, python-format
+msgid "Repeat “%(title)s”"
+msgstr "«%(title)s» wiederholen"
+
+#, python-format
+msgid "Repeated from “%(title)s”"
+msgstr "Wiederholung von «%(title)s»"
+
+msgid "Tick at least one date."
+msgstr "Bitte mindestens ein Datum ankreuzen."
+
+msgid "These dates are already there."
+msgstr "Diese Daten gibt es schon."
+
+#, python-format
+msgid "%(n)d session made, on %(first)s."
+msgid_plural "%(n)d sessions made, from %(first)s to %(last)s."
+msgstr[0] "%(n)d Anlass erstellt, am %(first)s."
+msgstr[1] "%(n)d Anlässe erstellt, vom %(first)s bis %(last)s."
+
 #, python-format
 msgid "This note was already sent at %(time)s to %(n)d family."
 msgid_plural "This note was already sent at %(time)s to %(n)d families."
@@ -1342,6 +1389,9 @@ msgstr "Anwesenheitsliste drucken"
 msgid "Copy session"
 msgstr "Anlass kopieren"
 
+msgid "Repeat"
+msgstr "Wiederholen"
+
 msgid "Call off session …"
 msgstr "Anlass absagen …"
 
@@ -1419,6 +1469,18 @@ msgstr ""
 
 msgid "Yes, remove the examples"
 msgstr "Ja, Beispiele entfernen"
+
+msgid "Show the dates"
+msgstr "Daten anzeigen"
+
+msgid "Dates"
+msgstr "Daten"
+
+msgid "already there"
+msgstr "schon vorhanden"
+
+msgid "Make the ticked sessions"
+msgstr "Angekreuzte Anlässe erstellen"
 
 msgid "Year"
 msgstr "Jahr"
@@ -2032,14 +2094,6 @@ msgstr ""
 "erfährt erst davon, wenn Sie einen davon öffnen."
 
 msgid ""
-"Only when you open a preview link from the club does a third cookie show you "
-"a look that is not saved yet: in that browser only, for two days at most."
-msgstr ""
-"Nur wenn Sie einen Vorschau-Link des Vereins öffnen, zeigt Ihnen ein drittes "
-"Cookie ein noch nicht gespeichertes Erscheinungsbild: nur in diesem Browser "
-"und höchstens zwei Tage lang."
-
-msgid ""
 "After you sign up, your browser keeps what you typed in the form, in this "
 "tab only, so the next page can show your address and you can correct it. "
 "None of it is sent anywhere."
@@ -2047,6 +2101,14 @@ msgstr ""
 "Nach der Anmeldung behält Ihr Browser, was Sie ins Formular eingegeben "
 "haben, nur in diesem Tab. So kann die nächste Seite Ihre Adresse zeigen, und "
 "Sie können sie korrigieren. Diese Angaben werden nirgendwohin gesendet."
+
+msgid ""
+"Only when you open a preview link from the club does a third cookie show you "
+"a look that is not saved yet: in that browser only, for two days at most."
+msgstr ""
+"Nur wenn Sie einen Vorschau-Link des Vereins öffnen, zeigt Ihnen ein drittes "
+"Cookie ein noch nicht gespeichertes Erscheinungsbild: nur in diesem Browser "
+"und höchstens zwei Tage lang."
 
 msgid "The emails we send you go out through the email provider of the club."
 msgstr ""
