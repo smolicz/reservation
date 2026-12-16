@@ -790,7 +790,8 @@ OLD_BAR_RULES = (
     ".coming-up .cu-bar span{display:block;height:100%;background:var(--link-fg)}\n"
 )
 # sha256 of the index as served before this round, from fixed_index() with its pks and token masked.
-INDEX_BEFORE = "976f3e748c344de7d1918f11dcb9db265c08bbec3b10747d071afcc7943e7951"
+# The start page just before round 48 (re-taken when it landed after rounds 44 and 50).
+INDEX_BEFORE = "a703136f3ecafb550ceaf066aa00e6376b20d9772e02d0f9ba05d82b7c303825"
 
 
 def fixed_index(client):
