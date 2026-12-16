@@ -123,3 +123,102 @@ Under **Club colour** on the Appearance page, a new field **Second colour (optio
 - A second colour in pictures, emails and icons.
 - More than two colours, or a free palette editor.
 - Using the second colour for the header band or its pattern.
+
+## 8. Builder check (read-only) and what it settles
+
+Each point below binds over the sections above where they differ.
+
+1. **CSS budget.** `site.css` is at 17974 of 18000 (`test_friendly_edges_css.py`,
+   `test_member_pictures.py`). The round raises both caps by the least step of 500 that
+   fits, with a comment. The fallback form `var(--second, var(--accent))` is used. The
+   "always emit" alternative in Ruling 282 is struck: it would force the hand-written
+   500 page to declare the properties (`test_error_pages.py:174`).
+2. **Emission follows the theme, never the palette.**
+   - When `Theme.second_colour` is set, both the light block (`:root`) and the dark
+     block (`@media (prefers-color-scheme: dark)`) declare all three properties.
+   - When it is blank, neither block declares any of them, so each falls back to its
+     own `--accent`.
+   - "Always light" uses the same rule through `css_for_mode`.
+   - Tests: with a second colour, both blocks contain all three. Without one, the CSS
+     is byte-identical to today.
+3. **Cards.** Round 25's `cards.css` draws an extra ring on the card's date tile. It
+   uses `var(--second-edge, var(--accent-edge))`. There is a test with cards and a
+   second colour.
+4. **Preview.** The editor preview hides the category row (`preview_mode`), so it
+   shows the second colour on the date tiles only. That is enough, and the row is not
+   added to the preview.
+5. **Comparisons.**
+   - `_look_changed`, `history._clean` and `Appearance.save` treat the second colour
+     separately: compare normalised, with blank equal to blank.
+   - `Appearance.save` skips a blank value and refuses an invalid one with
+     `{"second_colour": _invalid_colour()}`.
+   - `theme_from` ignores an invalid stored value, as for the accent.
+6. **Earlier looks.**
+   - The label is built in `earlier_looks_for_row` as a special case:
+     `pgettext_lazy("earlier look", "second colour %(colour)s")` or
+     `pgettext_lazy("earlier look", "no second colour")`. It comes right after the
+     colour part, in the field order.
+   - `_preset_named` requires an empty second colour.
+   - `test_earlier_looks.py::test_every_button_names_each_field_that_differs_in_order`
+     and its `BASE` gain the field.
+7. **Ruling 288, revised.** `second_colour` sits in `LOOK` right after `accent` (field
+   order in the admin and `AppearanceForm.Meta.fields`), but the look-step loop in
+   `signups/templatetags/organiser.py` skips it. The step still completes as today
+   through an earlier look or a saved appearance in the admin log, which is acceptable.
+   `test_pattern_band.py:93` (the pinned `LOOK`) is updated.
+8. **Script.**
+   - The second colour stays out of the `looks` array, whose pinned strings stay as
+     they are.
+   - A separate `second` handling adds it to the preview parameters, keeps picker and
+     text box in sync, adds the None button and builds the suggestion row.
+   - Ready-made style buttons carry `data-second_colour=""` (clearing it). Earlier-look
+     buttons carry their own value.
+   - The three script caps (12288, in `test_theming.py`, `test_dark_mode_editor.py`
+     and `test_earlier_looks.py`) rise together by the least step of 1024 that fits.
+9. **Suggestions in the browser, from the live colour (replaces the server-side part
+   of Ruling 283).**
+   - The script converts sRGB to OKLab to OKLCH and back (Ottosson's matrices) and
+     computes the three suggestions from the club colour currently in the field, so they
+     follow every change.
+   - Gamut: lower the chroma at fixed lightness and hue until the colour is in sRGB.
+   - A grey club colour (chroma < 0.04) uses chroma 0.12 for the suggestions, so they
+     are never greys.
+   - Logo and cover colours come first, at most three. A colour qualifies when its
+     chroma is ≥ 0.04 and its circular hue distance from the club colour is ≥ 30°.
+   - A computed colour within 20° of hue of a shown logo or cover colour is skipped.
+   - The pure functions sit behind the same export guard as round 26
+     (`if (typeof module === "object") module.exports = …`). A pytest checks them
+     through `node` (skipped when there is no node), replacing the Python suggestion
+     test:
+     - #1f6f5c gives hues about 150°, 180° and 210° away;
+     - the output is valid hex and stable;
+     - a grey gives coloured suggestions;
+     - a logo colour near the club colour is not offered.
+   - The swatch label "Use %s as the second colour" reaches the script in its own
+     `data-` attribute, and the help and the None button are server-rendered.
+10. **Contrast, made precise (replaces Rulings 281 and 287).** For each palette:
+    - **Text on it.** `on_second` is whichever of the palette's text white and ink has
+      the higher contrast on the chosen colour.
+    - **The colour itself.** If that is below 4.5:1, `second` is nudged away from the
+      text colour (towards black for white text, towards white for ink) with
+      `step_until`, against `[on_second]`, until it reaches 4.5:1. Otherwise `second`
+      is the chosen colour.
+    - **The edge.** `second_edge` follows exactly the rule `edge` follows for the
+      accent today, applied to `second` with the palette's own backgrounds.
+    - **Dark mode.** The same rules, with the dark palette's backgrounds and text. It
+      has no extra lightening.
+    - **Code shape.**
+      - `Palette` gains `second`, `on_second` and `second_edge` with defaults at the end
+        (frozen dataclass, positional callers unchanged).
+      - `build_palettes(accent, tinted=False, coloured_header=False, second=None)`
+        derives the backgrounds from the club colour only.
+      - The "made a little darker" message stays about the club colour.
+11. **Preview.** `preview_appearance` gets its own branch:
+    - key present and blank means none;
+    - a valid value is normalised;
+    - an invalid value keeps the saved one.
+12. **Migration.** `theming/0010_second_colour` adds the field to `Appearance` and
+    `EarlierLook` (`default=""`). It is generated after round 25's `0009_layout` is on
+    the branch.
+13. **German.** New msgids go into a German test file on the working branch
+    (`tests/test_german_round27.py`). The builder lists them.
