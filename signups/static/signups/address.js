@@ -12,10 +12,10 @@
   ];
   // Real domains, some of them near a suggested one: never "corrected".
   var KNOWN = SUGGESTED.concat([
-    "googlemail.com", "gmx.de", "gmx.at", "gmx.fr", "gmx.li", "hotmail.de", "hotmail.fr",
+    "googlemail.com", "gmx.de", "gmx.at", "gmx.fr", "gmx.li", "gmx.com", "hotmail.de", "hotmail.fr",
     "hotmail.it", "outlook.de", "outlook.fr", "outlook.it", "live.com", "live.fr", "msn.com",
     "me.com", "mac.com", "yahoo.de", "yahoo.fr", "yahoo.it", "swissonline.ch", "bluemail.ch",
-    "proton.me", "pm.me", "web.de", "t-online.de", "aol.com", "posteo.de", "posteo.net",
+    "protonmail.ch", "proton.me", "pm.me", "web.de", "t-online.de", "aol.com", "posteo.de", "posteo.net",
     "libero.it", "orange.fr", "free.fr"
   ]);
   // Mistyped top levels, under the right one.

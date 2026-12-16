@@ -51,6 +51,8 @@ NO_HINT = [
     "anna@gmailcom",  # no dot
     "anna@hotmail.it",  # known: never turned into hotmail.ch
     "anna@outlook.fr",
+    "anna@protonmail.ch",  # Proton's Swiss domain, not a typo of protonmail.com
+    "anna@gmx.com",  # real, not a typo of gmx.ch
     "anna@me.ch",  # two edits from gmx.ch, but shorter than seven characters
     "anna@hotmail.cm",  # one edit from both hotmail.com and hotmail.ch: a tie
     "anna",
@@ -91,7 +93,7 @@ def test_every_suggested_and_known_domain_is_left_alone():
     js = ADDRESS_JS.read_text(encoding="utf-8")
     lists = re.search(r"var SUGGESTED = \[(.*?)\];.*?var KNOWN = SUGGESTED\.concat\(\[(.*?)\]\);", js, re.S)
     domains = re.findall(r'"([a-z.-]+)"', lists.group(1) + lists.group(2))
-    assert len(domains) == 12 + 31 == len(set(domains))
+    assert len(domains) == 12 + 33 == len(set(domains))  # 31 in the spec, plus gmx.com and protonmail.ch
     assert suggest_in_node([f"x@{d}" for d in domains]) == [""] * len(domains)
 
 

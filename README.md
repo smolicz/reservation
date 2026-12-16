@@ -12,6 +12,12 @@ page. Emails, posters and WhatsApp texts are in the club's language
 (`LANGUAGE_CODE`). Members can add a session to the phone's calendar with
 **Add to calendar** and pass it on with **Tell others**.
 
+A mistyped address is the most common reason a sign-up never counts, so the
+form helps: for "anna@gmial.com" it asks "Did you mean anna@gmail.com?", and
+the next page names the address the email went to, with a link that brings
+the filled-in form back to correct it. A session that has taken place says
+so and points to the coming ones.
+
 ## Try it on your computer
 
 You can try everything on your own computer first, without a server, a domain

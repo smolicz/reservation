@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 09:02+0100\n"
+"POT-Creation-Date: 2026-12-16 09:13+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -257,6 +257,11 @@ msgstr "Name"
 
 msgid "Email"
 msgstr "E-Mail"
+
+#. Translators: under the email field when its domain looks mistyped. Keep {address}: the suggested address goes there, as a button.
+#, python-brace-format
+msgid "Did you mean {address}?"
+msgstr "Meinten Sie {address}?"
 
 msgid "Example"
 msgstr "Beispiel"
@@ -1021,10 +1026,6 @@ msgstr "Sprache"
 msgid "You are signed up"
 msgstr "Sie sind angemeldet"
 
-#, python-format
-msgid "Adults: %(adults)s · Children: %(children)s"
-msgstr "Erwachsene: %(adults)s · Kinder: %(children)s"
-
 msgid "Add to calendar"
 msgstr "Zum Kalender hinzufügen"
 
@@ -1081,6 +1082,10 @@ msgstr "Seite nochmals öffnen"
 
 msgid "Your sign-up"
 msgstr "Ihre Anmeldung"
+
+#, python-format
+msgid "Adults: %(adults)s · Children: %(children)s"
+msgstr "Erwachsene: %(adults)s · Kinder: %(children)s"
 
 msgid "Map"
 msgstr "Karte"
@@ -1266,10 +1271,6 @@ msgstr "Zu Google Kalender hinzufügen"
 msgid "Signed up"
 msgstr "Angemeldet"
 
-#, python-format
-msgid "%(name)s — Adults: %(adults)s · Children: %(children)s"
-msgstr "%(name)s — Erwachsene: %(adults)s · Kinder: %(children)s"
-
 msgid "Waiting for confirmation"
 msgstr "Wartet auf Bestätigung"
 
@@ -1407,6 +1408,15 @@ msgstr ""
 "Die Links zu Google Maps und Google Kalender führen zu Google; Google "
 "erfährt erst davon, wenn Sie einen davon öffnen."
 
+msgid ""
+"After you sign up, your browser keeps what you typed in the form until you "
+"close the tab, so the next page can show your address and you can correct "
+"it. It is not sent anywhere."
+msgstr ""
+"Nach der Anmeldung behält Ihr Browser, was Sie ins Formular eingegeben "
+"haben, bis Sie den Tab schliessen. So kann die nächste Seite Ihre Adresse "
+"zeigen, und Sie können sie korrigieren. Es wird nirgendwohin gesendet."
+
 msgid "The emails we send you go out through the email provider of the club."
 msgstr ""
 "Die E-Mails, die wir Ihnen schicken, werden über den E-Mail-Anbieter des "
@@ -1435,6 +1445,9 @@ msgstr "Link kopiert"
 
 msgid "Tell others"
 msgstr "Weitersagen"
+
+msgid "This session has taken place."
+msgstr "Dieser Anlass hat stattgefunden."
 
 msgid "Sign-up for this session is closed."
 msgstr "Die Anmeldung für diesen Anlass ist geschlossen."
@@ -1479,6 +1492,17 @@ msgstr "Sie können sich bis zum Beginn jederzeit abmelden."
 
 msgid "Check your email"
 msgstr "Bitte prüfen Sie Ihre E-Mails"
+
+#. Translators: on the "Check your email" page. Keep {address}: the address the email went to goes there, in bold.
+#, python-brace-format
+msgid "We sent it to {address}."
+msgstr "Die E-Mail ging an {address}."
+
+msgid "Not your address?"
+msgstr "Nicht Ihre Adresse?"
+
+msgid "Sign up again with the right address"
+msgstr "Mit der richtigen Adresse nochmals anmelden"
 
 msgid "Open the email we have just sent you."
 msgstr "Öffnen Sie die E-Mail, die wir Ihnen soeben geschickt haben."

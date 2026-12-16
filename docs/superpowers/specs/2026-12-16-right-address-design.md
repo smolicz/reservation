@@ -280,3 +280,15 @@ spec.
 - The German for "This session has taken place." is "Dieser Anlass hat stattgefunden."
 - `tests/test_poster.py:194` is a poster page and is not touched.
 - Factories default `ends_at` to `starts_at + 2h`, so tests pass both times.
+
+## 9. After the build
+
+- **Ruling 266, amended.** gmx.com and protonmail.ch join the known list. Both are real
+  (protonmail.ch is Proton's Swiss domain), and without them the hint "corrected" them
+  to gmx.ch and protonmail.com.
+- **The builder's own choices, accepted.**
+  - A tie gives no hint at all, not the top-level fix.
+  - The hint text lives in `forms.py` via `gettext_lazy`.
+  - With an error, `aria-describedby` keeps Django's error id first.
+  - While the Sign up button is being pressed, the hint waits until the click, so it
+    never moves the button away under the pointer.
