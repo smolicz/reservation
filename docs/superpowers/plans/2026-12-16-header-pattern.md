@@ -9,12 +9,8 @@ Global constraints:
   (`DEBUG=1 .venv/bin/python -m pytest tests/ -q -p no:cacheprovider`).
 - New text is translatable; do NOT touch `locale/` (the controller adds
   German). English text checks use `HTTP_ACCEPT_LANGUAGE="en"`.
-- No "http" text in templates or static files (a test scans them); SVG
-  tiles may carry the `xmlns="http://www.w3.org/2000/svg"` namespace only if
-  that scanning test already allows it for SVG — check it first, and if it
-  does not, ask nothing: write the tiles without the http text if the
-  browsers accept it as a mask (test in Chrome), else extend the scan's
-  allowance for the SVG namespace only, with a test.
+- The SVG tiles carry the standard `xmlns` namespace (no test scans
+  static SVGs for web addresses).
 - Rounds 20 and 22 run in parallel in signups/views.py, urls.py, admin.py,
   _meta.html and the email templates: do not edit those (§8.11).
 - Stage only your own files by explicit path; commit with
