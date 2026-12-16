@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 07:06+0100\n"
+"POT-Creation-Date: 2026-12-16 07:22+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -106,6 +106,10 @@ msgstr "Vorschau"
 
 msgid "taking place"
 msgstr "findet statt"
+
+msgid "The first steps are hidden until you next sign in."
+msgstr ""
+"Die ersten Schritte sind ausgeblendet, bis Sie sich das nächste Mal anmelden."
 
 msgid "There are no example sessions."
 msgstr "Es gibt keine Beispielanlässe."
@@ -664,8 +668,8 @@ msgstr[0] "%(n)s Beispielanlass und seine Anmeldungen entfernen?"
 msgstr[1] "%(n)s Beispielanlässe und ihre Anmeldungen entfernen?"
 
 #, python-format
-msgid "%(n)s sign-up is removed with it."
-msgid_plural "%(n)s sign-ups are removed with them."
+msgid "%(n)s sign-up is removed too."
+msgid_plural "%(n)s sign-ups are removed too."
 msgstr[0] "Dabei wird %(n)s Anmeldung entfernt."
 msgstr[1] "Dabei werden %(n)s Anmeldungen entfernt."
 
@@ -1216,23 +1220,39 @@ msgstr "Dieser Anlass kann nicht mehr geändert werden."
 
 msgctxt "earlier look"
 msgid "Plain background"
-msgstr "Schlichter Hintergrund"
+msgstr "Hintergrund schlicht"
 
 msgctxt "earlier look"
 msgid "Tinted background"
-msgstr "Leicht getönter Hintergrund"
+msgstr "Hintergrund leicht getönt"
 
 msgctxt "earlier look"
 msgid "Square corners"
-msgstr "Ohne Rundung"
+msgstr "Ecken eckig"
 
 msgctxt "earlier look"
 msgid "Soft corners"
-msgstr "Leicht gerundet"
+msgstr "Ecken sanft"
 
 msgctxt "earlier look"
 msgid "Round corners"
-msgstr "Stark gerundet"
+msgstr "Ecken rund"
+
+msgctxt "earlier look"
+msgid "Dark mode follows the device"
+msgstr "Dunkler Modus wie Gerät"
+
+msgctxt "earlier look"
+msgid "Always light"
+msgstr "Immer hell"
+
+msgctxt "earlier look"
+msgid "Light header"
+msgstr "Kopfzeile hell"
+
+msgctxt "earlier look"
+msgid "Club-colour header"
+msgstr "Kopfzeile in Vereinsfarbe"
 
 msgctxt "date format"
 msgid "j M, H:i"

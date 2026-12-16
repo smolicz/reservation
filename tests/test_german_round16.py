@@ -39,6 +39,15 @@ def test_what_differs_in_german(admin_client):
     EarlierLook.objects.create(**OLD, used_until=NOW - timedelta(hours=1))
     EarlierLook.objects.create(**{**OLD, "corners": "round", "dark_mode": "off"}, used_until=NOW - timedelta(hours=2))
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
-    assert "Modern · Vereinsfarbe · Leicht gerundet · Wie das Gerät" in html
-    assert "Modern · Vereinsfarbe · Stark gerundet · Immer hell" in html
-    assert '<span class="visually-hidden">Farbe #1F6F5C</span>' in html
+    # Ruling 195: each part names its field in the form's own words.
+    assert "Modern · Kopfzeile in Vereinsfarbe · Ecken sanft · Dunkler Modus wie Gerät" in html
+    assert "Modern · Kopfzeile in Vereinsfarbe · Ecken rund · Immer hell" in html
+    assert '<span class="visually-hidden">, Farbe #1F6F5C</span>' in html
+
+
+def test_hiding_the_first_steps_says_so_in_german(admin_client):
+    """Ruling 193 in German."""
+    from django.urls import reverse
+
+    response = admin_client.post(reverse("admin:signups_first_steps_hide"), follow=True, **DE)
+    assert "Die ersten Schritte sind ausgeblendet, bis Sie sich das nächste Mal anmelden." in response.content.decode()
