@@ -1057,3 +1057,27 @@ def test_the_call_off_email_carries_the_place_a_save_stored_meanwhile(admin_clie
     html = email.alternatives[0][0]
     assert "Hall B" in email.body and "Hall B" in html
     assert "Hall A" not in email.body and "Hall A" not in html
+
+
+PIN = "https://maps.app.goo.gl/abc123"
+PIN_DROPPED = "The place changed, so the map link to the old meeting point was removed."
+
+
+def test_only_a_correction_keeps_the_map_pin_and_says_nothing_of_it(admin_client):
+    """Ruling 881: a typo fixed in the place is not a new meeting point (Ruling 666)."""
+    s = make_session(place="Comunity hall", map_link=PIN)
+    make_signup(s, name="Anna")
+    response = save(admin_client, s, place="Community hall", map_link=PIN, just_a_correction=CORRECTION)
+    assert response.status_code == 302 and mail.outbox == []
+    s.refresh_from_db()
+    assert s.place == "Community hall" and s.map_link == PIN
+    assert PIN_DROPPED not in " ".join(texts_of(response))
+
+
+def test_unticked_a_new_place_still_drops_the_pin(admin_client):
+    """Ruling 135 stands."""
+    s = make_session(place="Forest", map_link=PIN)
+    make_signup(s, name="Anna")
+    response = save(admin_client, s, place="Gym", map_link=PIN)
+    s.refresh_from_db()
+    assert s.map_link == "" and any(text.startswith(PIN_DROPPED) for text in texts_of(response))

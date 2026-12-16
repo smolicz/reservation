@@ -428,10 +428,12 @@ class SessionAdminForm(forms.ModelForm):
         # place (and the "session changed" email would carry it). A new place without a
         # new link drops the old one; "Open map" then searches for the new place. On a
         # copy's add form the old link is the source's, the form's initial value (§8.6).
+        # Only a correction is a typo fixed, not a new meeting point: the pin stays (Ruling 881).
         old_link = self.instance.map_link if self.instance.pk else self.initial.get("map_link")
         self.map_link_dropped = bool(
             "map_link" in self.fields and old_link
             and "place" in self.changed_data and "map_link" not in self.changed_data
+            and not cleaned.get("just_a_correction")
         )
         if self.map_link_dropped:
             cleaned["map_link"] = ""
