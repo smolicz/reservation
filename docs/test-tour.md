@@ -140,6 +140,8 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    **Expect:** the form is now headed **Waiting list** and gives a number on the list.
    Deregister one of the families: the first waiting family moves up and gets an email.
 6. **Add to calendar** and **Tell others** on the session page.
+   **Expect:** at the end of the page, **More sessions**: up to three other coming
+   sessions, those in the same category first, and a link **All sessions**.
 7. Switch the phone to dark mode.
    **Expect:** the pages follow (unless the look says always light).
 8. Choose **Deutsch** / **English** at the bottom of the page.

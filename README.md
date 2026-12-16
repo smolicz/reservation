@@ -21,7 +21,9 @@ form helps: for "anna@gmial.com" it asks "Did you mean anna@gmail.com?" (real
 providers such as mail.com or hotmail.es are left as typed), and the next page
 names the address the email went to, with a link that brings the filled-in form
 back to correct it. A session that has taken place says so and points to the
-coming ones.
+coming ones. Every session page ends with **More sessions**: up to three other
+coming sessions of the club, those in the same category first, so a family who
+came from a shared link sees what else is on.
 
 ## Try it on your computer
 
