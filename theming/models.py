@@ -130,6 +130,14 @@ class Appearance(models.Model):
         # Translators: a choice of colours for the cover picture: a duotone in the club's two colours.
         DUO = "duo", _("Club colours")
 
+    class WelcomeStyle(models.TextChoices):
+        """How the home page shows the welcome text (Ruling 2701): as one paragraph, or its first
+        line large, as a headline. Not part of the look (Ruling 2702)."""
+        # Translators: a choice of how the welcome text is shown on the home page: as it is typed, in the usual size.
+        PLAIN = "plain", _("Plain text")
+        # Translators: a choice of how the welcome text is shown on the home page: its first line large, as a headline.
+        HEADLINE = "headline", _("First line as a headline")
+
     class Corners(models.TextChoices):
         SQUARE = "square", _("Square")
         SOFT = "soft", _("Soft")
@@ -338,6 +346,16 @@ class Appearance(models.Model):
         _("Colours of the picture"), max_length=10, choices=CoverTint, default=CoverTint.NONE,
         # Translators: help for that choice; "as taken" means as the photo was taken, untouched.
         help_text=_("Drawn by the browser: the file stays as it is, and link previews show it as taken."),
+    )
+    # The welcome text's, like how the cover sits: not in LOOK (Rulings 2702, 2750a).
+    welcome_style = models.CharField(
+        # Translators: the editor's choice of how the welcome text is shown on the home page.
+        _("Style of the welcome text"), max_length=8, choices=WelcomeStyle, default=WelcomeStyle.PLAIN,
+        # Translators: help for that choice; the quoted words are the choice's name.
+        help_text=_(
+            "With “First line as a headline”, the first line of the welcome text is shown large, in the "
+            "font for headings; the lines after it follow in the usual size. A short first line works best."
+        ),
     )
     cover_is_sample = models.BooleanField(default=False, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
