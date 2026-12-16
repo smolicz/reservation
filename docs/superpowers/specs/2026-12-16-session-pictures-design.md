@@ -87,6 +87,10 @@ Round 4. Rounds 1 to 3 gave the club its own look: colour, font, corners, logo, 
 - **Ruling 16:** sample sessions get drawn pictures (see section 5).
 - **Ruling 18:** link previews use the 640 px `small` file, not the 1600 px one. WhatsApp is widely reported to drop preview images above about 300 KB, and a 1600 px photo is often larger. 640 px still gives the large preview card. Cost: a slightly softer preview on high-resolution phones.
 - **Ruling 19:** on narrow screens the list picture is a 3:1 strip across the top of the card, not a square at the end. At 360 to 414 px, a date tile, a square and the gaps leave the title less than 6rem, a few letters per line. Cost: cards with a picture are about 6rem taller on phones.
+- **Ruling 20:** the list thumbnail's width and height attributes are the small file's real size, not a square. With CSS the aspect-ratio rules decide; without CSS a square would stretch the picture.
+- **Ruling 21:** picture addresses change with every replacement, counted in microseconds. Pictures are cached for a year as immutable, so a replacement within the same second would have stayed stale.
+- **Ruling 27 (final review):** pictures wider or taller than 3:1 are cropped to 3:1 around the centre at upload. No frame shows more of a wide picture than its centre 3:1, and keeping the full width made a 10000×500 panorama 1600×80. Cost: a very tall picture loses its top and bottom for the Focus choice.
+- **Ruling 28 (final review):** uploads up to 20 MB. JPEGs up to 120 megapixels are decoded at 1/2 to 1/8 scale, just above the stored size; PNG and WebP stay at 40 megapixels. 48–50 MP phone photos were refused before. The upload is also processed before the save transaction opens.
 
 ## Done when
 
