@@ -379,6 +379,14 @@ In the organiser area, open **Website → Appearance**.
   is chosen. Cards suit a club whose sessions mostly have pictures. The
   ready-made styles leave this choice as it is, and **Recently used** keeps
   it with each earlier look. Printed, the home page is a plain list.
+- **Text size:** **Standard** (the default) or **Larger**, which makes all
+  text on the members' pages about an eighth bigger, for clubs with many
+  older members; spacing and buttons grow with it, and members can still
+  zoom further in their browser. Picture cards then need more room, so on
+  middling screens they may show one column fewer. The organiser area,
+  emails, posters and the printed programme keep their sizes. The
+  ready-made styles leave this choice as it is, and **Recently used** keeps
+  it with each earlier look.
 - **Dark mode:** **Follow the device** (the default) gives phones and
   computers set to dark mode a dark version of the pages. **Always light**
   keeps the members' pages light, for a logo or cover picture that does not
