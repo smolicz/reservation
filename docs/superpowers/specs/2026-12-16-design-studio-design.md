@@ -314,3 +314,10 @@ in. Each is settled here.
     `appearance-admin.js` may be under 10240 bytes; the cap test becomes
     `test_appearance_script_stays_under_ten_kilobytes`. Task 3 builds both
     swatch rows with one shared function, not a copy of the logo row code.
+16. **Ruling 57 — cover colours are mid-tones.** Photos have large pale skies
+    and dark shadows that make poor club colours (the demo cover offered a
+    near-white sky). The cover row keeps only HSL lightness 0.2 to 0.8; the
+    saturation floor stays as for logos (a stricter one dropped the demo's
+    green hills). The logo row is unchanged.
+17. **Ruling 58 — the remove tick hides the cover row** while no new file is
+    chosen, matching the preview, which then shows no cover.
