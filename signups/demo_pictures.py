@@ -172,7 +172,7 @@ COVER_H = 600
 def draw_cover() -> bytes:
     """The sample club cover: a meadow under a string of bunting, as PNG bytes, 1600 × 600."""
     image, d = _canvas("#dcedf5", "#f4f0e2", COVER_H)
-    _circle(d, 1360, 150, 80, "#f6c453")
+    _circle(d, 1360, 250, 75, "#f6c453")  # below the bunting, setting behind the hills
     _hill(d, 330, 30, 240, 1.1, "#a9cfae", COVER_H)
     _hill(d, 400, 26, 190, 2.4, "#7fb08c", COVER_H)
     _hill(d, 480, 20, 280, 0.4, "#4b8a64", COVER_H)
