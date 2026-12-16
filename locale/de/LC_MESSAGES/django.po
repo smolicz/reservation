@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 08:16+0100\n"
+"POT-Creation-Date: 2026-12-16 08:26+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -556,6 +556,9 @@ msgstr "Anlass hinzufügen"
 msgid "Print programme"
 msgstr "Programm drucken"
 
+msgid "Year in numbers"
+msgstr "Jahr in Zahlen"
+
 msgid ""
 "Families subscribe to the club calendar on the home page. For “subscribe by "
 "URL” in a calendar app, use this address:"
@@ -810,6 +813,87 @@ msgstr "Ja, Beispiele entfernen"
 
 msgid "Cancel"
 msgstr "Abbrechen"
+
+msgid "Year"
+msgstr "Jahr"
+
+msgid "Show"
+msgstr "Anzeigen"
+
+msgid "Sessions held"
+msgstr "Durchgeführte Anlässe"
+
+msgid "Families"
+msgstr "Familien"
+
+#, python-format
+msgid "Up to today; %(n)s more session is planned this year."
+msgid_plural "Up to today; %(n)s more sessions are planned this year."
+msgstr[0] "Stand heute; dieses Jahr ist noch %(n)s weiterer Anlass geplant."
+msgstr[1] "Stand heute; dieses Jahr sind noch %(n)s weitere Anlässe geplant."
+
+msgid "People per month"
+msgstr "Personen pro Monat"
+
+#, python-format
+msgid "%(n)s person"
+msgid_plural "%(n)s people"
+msgstr[0] "%(n)s Person"
+msgstr[1] "%(n)s Personen"
+
+#, python-format
+msgid "%(n)s child"
+msgid_plural "%(n)s children"
+msgstr[0] "%(n)s Kind"
+msgstr[1] "%(n)s Kinder"
+
+#, python-format
+msgid "%(n)s adult"
+msgid_plural "%(n)s adults"
+msgstr[0] "%(n)s Erwachsener"
+msgstr[1] "%(n)s Erwachsene"
+
+#, python-format
+msgid "%(month)s: %(people)s, %(children)s and %(adults)s"
+msgstr "%(month)s: %(people)s, %(children)s und %(adults)s"
+
+#, python-format
+msgid "%(month)s: no sessions"
+msgstr "%(month)s: keine Anlässe"
+
+msgid "Best attended"
+msgstr "Am besten besucht"
+
+#, python-format
+msgid "%(taken)s of %(max)s places"
+msgstr "%(taken)s von %(max)s Plätzen"
+
+#, python-format
+msgid "%(taken)s person (maximum %(max)s)"
+msgid_plural "%(taken)s people (maximum %(max)s)"
+msgstr[0] "%(taken)s Person (Maximum %(max)s)"
+msgstr[1] "%(taken)s Personen (Maximum %(max)s)"
+
+msgid "Cancelled sessions"
+msgstr "Abgesagte Anlässe"
+
+msgid "Late cancellations"
+msgstr "Späte Abmeldungen"
+
+msgid "No-shows"
+msgstr "Nicht erschienen"
+
+msgid "Places taken"
+msgstr "Belegte Plätze"
+
+#, python-format
+msgid "%(share)s%%"
+msgstr "%(share)s %%"
+
+msgid "Families are counted by email address, entries without one by name."
+msgstr ""
+"Familien werden nach E-Mail-Adresse gezählt, Einträge ohne Adresse nach "
+"Namen."
 
 msgid "Open map"
 msgstr "Karte öffnen"
@@ -1672,9 +1756,6 @@ msgstr "Zuletzt verwendet"
 #, python-format
 msgid "until %(date)s"
 msgstr "bis %(date)s"
-
-msgid "Show"
-msgstr "Anzeigen"
 
 msgid "Home page"
 msgstr "Startseite"
