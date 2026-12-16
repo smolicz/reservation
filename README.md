@@ -404,8 +404,9 @@ previews** at the top.
   colours, the letters, the shapes and the header into a new look whose
   parts go together, straight into the fields and the previews; press again
   for another. Under **Keep**, tick **Colours**, **Letters** or **Shapes and
-  header** to leave that part as it is. **Back** steps back through the looks
-  you tried, up to twenty. Text size, dark mode, motion and the home page are
+  header** to leave that part as it is when you press again. **Back** steps
+  back through the looks you tried, up to twenty, each press undone whole.
+  Text size, dark mode, motion and the home page are
   never changed, and nothing is kept until you save. Like a colour you choose
   yourself, a mixed colour always keeps the text readable.
 - **Your styles:** to keep a look of your own, such as "Summer" or

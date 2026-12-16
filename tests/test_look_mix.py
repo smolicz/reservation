@@ -369,7 +369,7 @@ def test_the_ticks_say_the_german_section_headings(admin_client):
 # --- the script on the page (Rulings 1311, 1314, 1322, 1326, 1328, 1333) ------------------------
 
 def test_the_script_is_small():
-    assert 0 < SCRIPT.stat().st_size <= 5000  # Ruling 1328
+    assert 0 < SCRIPT.stat().st_size <= 5400  # Rulings 1328, 1346
 
 
 def literals(text):
@@ -414,14 +414,14 @@ const vm = require("vm"), fs = require("fs");
 const [path, input] = process.argv.slice(1);
 const { values, options, missing, steps } = JSON.parse(input);
 const events = [];
-let timers = [], moved = false;
+let timers = [], moved = false, prevented = null;
 const node = (extra) => {
   const attrs = {}, handlers = {};
   return Object.assign({
     setAttribute(k, v) { attrs[k] = String(v); },
     getAttribute(k) { return k in attrs ? attrs[k] : null; },
     addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
-    fire(type) { for (const fn of handlers[type] || []) fn({ type, target: this }); },
+    fire(type, extra) { for (const fn of handlers[type] || []) fn({ type, target: this, ...extra }); },
   }, extra);
 };
 const elements = {};
@@ -454,11 +454,15 @@ for (const [kind, a, b] of steps) {
   if (kind === "back") buttons[1].fire("click");
   if (kind === "tick") { const tick = ticks.find((t) => t.value === a); tick.checked = b; tick.fire("change"); }
   if (kind === "edit") elements[a].value = b;
+  if (kind === "key") {
+    prevented = false;
+    ticks.find((t) => t.value === a).fire("keydown", { key: b, preventDefault() { prevented = true; } });
+  }
   const before = region.textContent;
   const queued = timers;
   timers = [];
   queued.forEach((fn) => fn());
-  out.push({ ...snap(), events: [...events], right_after: before, said: region.textContent });
+  out.push({ ...snap(), events: [...events], right_after: before, said: region.textContent, prevented });
 }
 console.log(JSON.stringify(out));
 """
@@ -582,3 +586,27 @@ def test_an_aria_disabled_button_looks_dimmed_and_keeps_its_focus_ring():
     # The admin darkens a focused or hovered button; a dimmed one stays as it is.
     assert rule(".look-mix .button[aria-disabled=true]:focus,.look-mix .button[aria-disabled=true]:hover") \
         == "background:var(--button-bg)"
+
+
+# --- after the code review (Rulings 1342-1346) ---------------------------------------------------
+
+@needs_node
+@pytest.mark.parametrize("group", list(GROUPS))
+def test_enter_on_a_tick_does_not_submit_the_form(group):
+    """Ruling 1342: in Chromium, Enter on a checkbox submits its form, and Save would keep the
+    look on trial. Space still ticks; other keys pass."""
+    _start, enter, space, tab = on_the_page([["key", group, "Enter"], ["key", group, " "], ["key", group, "Tab"]])
+    assert enter["prevented"] is True
+    assert space["prevented"] is False and tab["prevented"] is False
+    assert enter["events"] == [] and enter["said"] == ""
+
+
+@needs_node
+def test_the_same_fonts_written_two_ways_are_not_a_new_look():
+    """Ruling 1344: classic text under classic headings shows as classic/same; drawing that
+    pair with only the letters free is no new look, so it is drawn again."""
+    for heading in ("classic", "same"):
+        current = {**CURRENT, "font": "classic", "heading_font": heading}
+        looks = draws(["letters"], current=current, seeds=SEEDS[:300])
+        assert all(look is not None for look in looks)
+        assert not [look for look in looks if (look["font"], look["heading_font"]) == ("classic", "same")]

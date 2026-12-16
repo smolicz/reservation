@@ -42,7 +42,9 @@ function draw(current, free, options, random) {
       for (const name of GROUPS.shapes.slice(0, 3)) look[name] = pick(options[name]);
       look.pattern = rest.length && (random() < 0.5 || !has("pattern", "none")) ? pick(rest) : "none";
     }
-    if (free.some((group) => GROUPS[group].some((name) => look[name] !== current[name]))) return look;
+    // New as seen: a heading font equal to the text font is "same" (Ruling 1344).
+    const seen = (l, n) => (n == "heading_font" && l.font == l[n] ? "same" : l[n]);
+    if (free.some((group) => GROUPS[group].some((n) => seen(look, n) !== seen(current, n)))) return look;
   }
   return null;
 }
@@ -95,7 +97,11 @@ back.addEventListener("click", () => {
   say(words.back);
   sync();
 });
-for (const tick of ticks) tick.addEventListener("change", sync);
+for (const tick of ticks) {
+  tick.addEventListener("change", sync);
+  // Enter would submit the form: Save (Ruling 1342).
+  tick.addEventListener("keydown", (e) => e.key == "Enter" && e.preventDefault());
+}
 fields.accent.closest("fieldset").before(box);
 box.hidden = false;
 sync();

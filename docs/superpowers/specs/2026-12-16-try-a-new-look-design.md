@@ -256,3 +256,29 @@ longest button (it may wrap inside the button, which the CSS allows).
 - **1341 – The German** is §3 as amended by Ruling 1327, with "Back" a new msgid of its
   own («Zurück»), which leaves "Back to the session" and "Back to the start page" their
   own longer German.
+
+## 8. After the code review (Rulings 1342–1346)
+
+The review ran the script against a real editor page in Chromium and 200,000 draws in node:
+no drawn value the form would refuse, no section kept that changed, the events reach the
+previews and the look code, and the German has no placeholder to break. Five things were
+settled.
+
+- **1342 – Enter on a tick.** The ticks sit inside the editor's form, and in Chromium Enter
+  on a focused checkbox submits the form through its first button, Save: the look on trial
+  was saved, against «nothing is kept until you save». Each tick now stops Enter; Space
+  still ticks.
+- **1343 – Fields the browser restores.** After the browser's Back to the editor, Chromium
+  puts the fields' last values back without an event, so the previews and the look code
+  show the saved look while Save would store another. This is not the shuffle's alone: a
+  hand edit does the same. It is fixed once for every field in the editor script, after
+  round 58 has landed there, not in this script.
+- **1344 – The same look written two ways.** Classic text under classic headings and
+  classic text with «same» headings look alike; a press that drew one from the other said
+  «A new look…» and kept a Back step for nothing. The check for a new look now compares
+  the fonts as seen.
+- **1345 – Back and Keep.** Ruling 1329 stands: Back undoes a whole press, the sections
+  ticked since included. The README now says that a tick holds its part when you press
+  again, and that Back undoes each press whole.
+- **1346 – Size.** The two guards bring the script to about 5,300 bytes; the cap of Ruling
+  1328 becomes 5,400.
