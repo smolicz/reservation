@@ -17,7 +17,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from modules.loader import get_identity, get_payments
 from modules.notifications import NotificationError
-from signups import link_card, mine, ratelimit, services
+from signups import dates, link_card, mine, ratelimit, services
 from signups.forms import ManageForm, MySignupsForm, SignupForm
 from signups.calendar import club_ics, session_ics
 from signups.categories import category_for_feed, home_filter
@@ -104,20 +104,25 @@ def upcoming_sessions(now, limit=None):
     ]
 
 
-def more_sessions(session, now, limit=3, categories=None):
+def more_sessions(session, now, limit=3, categories=None, rows=None, leave_out=()):
     """Up to ``limit`` other sessions for the end of ``session``'s page (Rulings 495, 496, 519).
 
     Upcoming and not started yet, never the page's own; those sharing a category with it
     first, then the rest, each by start. Chosen in Python from the home page's list (one
     query plus one for the categories): a club has tens of upcoming sessions, not
-    thousands. ``categories`` are the page's own when it has them loaded already."""
+    thousands. ``categories`` are the page's own when it has them loaded already.
+
+    ``rows`` are that list when the page has fetched it already, and ``leave_out`` the
+    sessions it shows elsewhere: its «Other dates». Of any kind of three dates or more, only
+    the first (Ruling 1905, amending Rulings 495 and 496)."""
     if categories is None:
         categories = session.categories.all()
+    if rows is None:
+        rows = upcoming_sessions(now)
     own = {category.pk for category in categories}
-    others = [
-        other for other, _places_left in upcoming_sessions(now)
-        if other.pk != session.pk and not other.has_started(now)
-    ]
+    skip = {session.pk, *(other.pk for other in leave_out)}
+    candidates = [row for row in rows if row[0].pk not in skip and not row[0].has_started(now)]
+    others = [other for other, _places_left in dates.firsts(candidates)]
     # A stable sort: the same start keeps the list's order.
     others.sort(key=lambda other: (
         not any(category.pk in own for category in other.categories.all()), other.starts_at
@@ -135,6 +140,8 @@ def home(request):
     if Appearance.load().month_overview:
         overview = month_overview(shown["sessions"], timezone.localtime(now).date())
     spotlight, shown["sessions"] = pick_spotlight(shown["sessions"], now)
+    # Dates of a kind share one card, formed from what the list keeps (Rulings 1902, 1904).
+    shown["sessions"] = dates.gather(shown["sessions"])
     chosen = shown["chosen_category"]
     return render(
         request,
@@ -143,6 +150,7 @@ def home(request):
             **shown,
             "spotlight": spotlight,
             "overview": overview,
+            "any_more_dates": any(hasattr(session, "more_dates") for session, _left in shown["sessions"]),
             "calendar_links": club_calendar_links(),
             "category_calendar_links": club_calendar_links(chosen) if chosen else None,
         },
@@ -212,11 +220,16 @@ def session_detail(request, public_id):
         context_picture = {}
     categories = list(session.categories.all())  # for the facts and the choice (Ruling 520)
     state = _session_state(session, timezone.now())
+    rows = upcoming_sessions(now)  # once, for «Other dates» and «More sessions» (Ruling 1905)
+    others, others_cut = dates.other_dates(session, rows, now)
     context = {
         **context_picture,
         "session": session,
         "session_categories": categories,
-        "more_sessions": more_sessions(session, now, categories=categories),
+        "other_dates": others,
+        "other_dates_cut": others_cut,
+        "more_sessions": more_sessions(session, now, categories=categories, rows=rows,
+                                       leave_out=[other for other, _left in others]),
         "state": state,
         # The sign-up bar and its sheet: only where there is a form (Rulings 627, 630, 721).
         # The editor's preview renders the template without this view, so never there.
