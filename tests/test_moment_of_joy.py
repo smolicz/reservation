@@ -147,3 +147,88 @@ def test_the_look_code_is_the_same_with_the_tick_on_or_off(admin_client, tick):
     code = re.search(r'<input type="text" class="look-code" value="([^"]+)"', editor(admin_client)).group(1)
     assert code == DEFAULT_CODE
 
+
+# --- the flag (Rulings 2802, 2821; plan task 2) ------------------------------------------------
+
+from datetime import timedelta  # noqa: E402
+
+from django.urls import reverse  # noqa: E402
+
+from signups.models import Signup  # noqa: E402
+from tests.factories import make_session, make_signup  # noqa: E402
+
+
+def pending(**session):
+    return make_signup(make_session(**session), status=Signup.Status.PENDING, adults=1, children=1)
+
+
+def confirm(client, signup):
+    response = client.get(reverse("confirm", args=[signup.token]), **EN)
+    assert response.status_code == 200
+    return response
+
+
+def later(monkeypatch, start, **delta):
+    monkeypatch.setattr(timezone, "now", lambda: start + timedelta(**delta))
+
+
+def test_the_visit_that_confirms_celebrates(client):
+    response = confirm(client, pending())
+    assert response.context["outcome"] == "confirmed" and response.context["celebrate"] is True
+
+
+@pytest.mark.parametrize("minutes, glad", [(1, True), (9, True), (9.99, True), (10, False), (11, False),
+                                           (60 * 24, False)])
+def test_the_same_link_again_celebrates_only_within_ten_minutes(client, monkeypatch, minutes, glad):
+    """A mail scanner may open the link first; the family's visit then reads «already confirmed»."""
+    start = timezone.now()
+    signup = pending()
+    monkeypatch.setattr(timezone, "now", lambda: start)
+    assert confirm(client, signup).context["celebrate"] is True
+    signup.refresh_from_db()
+    assert signup.confirmed_at == start
+    later(monkeypatch, start, minutes=minutes)
+    response = confirm(client, signup)
+    assert response.context["ok"] is True and response.context["celebrate"] is glad
+
+
+def test_a_confirmed_sign_up_without_a_time_does_not_celebrate(client):
+    signup = make_signup(make_session(), confirmed_at=None)
+    assert confirm(client, signup).context["celebrate"] is False
+
+
+def test_the_waiting_list_does_not_celebrate(client):
+    session = make_session(max_people=3)
+    make_signup(session, adults=1, children=1)
+    signup = make_signup(session, status=Signup.Status.PENDING, adults=1, children=1)
+    response = confirm(client, signup)
+    assert response.context["outcome"] == "waiting" and response.context["celebrate"] is False
+    response = confirm(client, signup)  # still waiting: never «already confirmed»
+    assert response.context["outcome"] == "waiting" and response.context["celebrate"] is False
+
+
+def test_a_full_session_does_not_celebrate(client):
+    signup = pending(max_people=1)  # a party of two never fits
+    response = confirm(client, signup)
+    assert response.context["outcome"] == "full" and response.context["celebrate"] is False
+
+
+def test_a_closed_session_does_not_celebrate(client):
+    start = timezone.now() - timedelta(minutes=5)
+    signup = pending(starts_at=start)
+    response = confirm(client, signup)
+    assert response.context["outcome"] == "closed" and response.context["celebrate"] is False
+    # Confirmed a minute ago, and the session has started since: closed, so nothing moves.
+    started = make_signup(make_session(starts_at=start), confirmed_at=timezone.now() - timedelta(minutes=1))
+    response = confirm(client, started)
+    assert response.context["ok"] is False and response.context["celebrate"] is False
+
+
+def test_with_the_setting_off_nothing_celebrates(client, monkeypatch):
+    set_appearance(celebrate=False)
+    start = timezone.now()
+    signup = pending()
+    monkeypatch.setattr(timezone, "now", lambda: start)
+    assert confirm(client, signup).context["celebrate"] is False
+    later(monkeypatch, start, minutes=1)
+    assert confirm(client, signup).context["celebrate"] is False

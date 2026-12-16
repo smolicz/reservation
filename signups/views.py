@@ -369,6 +369,10 @@ def my_sent(request):
     return render(request, "signups/my_sent.html")
 
 
+# How long after the place was given the same link still celebrates (Ruling 2802).
+CELEBRATE_WITHIN = timedelta(minutes=10)
+
+
 @require_safe
 def confirm(request, token):
     signup = get_identity().resolve(token)
@@ -390,6 +394,13 @@ def confirm(request, token):
     outcome = services.confirm_signup(
         signup, waiting_list=True, give_place=fits or services.moves_up_automatically()
     )
+    # The moment itself (Rulings 2802, 2821): this visit gave the place, or one a moment ago did
+    # (a mail scanner may have opened the link first). A later visit stays quiet.
+    just_now = outcome == services.ConfirmOutcome.CONFIRMED or (
+        outcome == services.ConfirmOutcome.ALREADY_CONFIRMED
+        and signup.confirmed_at is not None
+        and signup.confirmed_at > timezone.now() - CELEBRATE_WITHIN
+    )
     context = {
         "signup": signup,
         "session": session,
@@ -399,6 +410,7 @@ def confirm(request, token):
         "manage_path": manage_path,
         "position": signup.position(),
         "moves_up": services.moves_up_automatically(),
+        "celebrate": just_now and current_theme().celebrate,
     }
     return render(request, "signups/confirm_result.html", context)
 
