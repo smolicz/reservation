@@ -12,7 +12,7 @@ from django.utils import timezone, translation
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext
+from django.utils.translation import pgettext, pgettext_lazy
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_safe
 
@@ -38,10 +38,28 @@ _CHOICES = {
     "header": Appearance.Header.values,
     "dark_mode": Appearance.DarkMode.values,
 }
+# Ruling 152: what an earlier look's button adds for a field whose value differs in the row.
+_DIFFERENCES = {
+    "background": {
+        "plain": pgettext_lazy("earlier look", "Plain background"),
+        "tinted": pgettext_lazy("earlier look", "Tinted background"),
+    },
+    "corners": {
+        "square": pgettext_lazy("earlier look", "Square corners"),
+        "soft": pgettext_lazy("earlier look", "Soft corners"),
+        "round": pgettext_lazy("earlier look", "Round corners"),
+    },
+    "dark_mode": dict(Appearance.DarkMode.choices),
+}
 
 
 def _look_of(appearance: Appearance) -> dict:
     return {name: getattr(appearance, name) for name in LOOK}
+
+
+def _stored_look() -> dict | None:
+    """The saved look fresh from the database, never the 60-second cache."""
+    return Appearance.objects.filter(pk=1).values(*LOOK).first()
 
 
 def _same_accent(a: str, b: str) -> bool:
@@ -67,24 +85,48 @@ def _until(moment) -> str:
     return date_format(local, fmt)
 
 
-def earlier_looks_for_row(saved: Appearance) -> list[dict]:
-    """The earlier looks to offer: every entry but the saved look, newest first."""
+def _preset_named(values: dict, swatch: str):
+    """The label of the preset this look equals in all but dark mode, if any."""
+    for preset in PRESETS:
+        if swatch == normalize_hex(preset["accent"]) and all(
+            values[name] == preset[name] for name in ("background", "font", "corners", "header")
+        ):
+            return preset["label"]
+    return None
+
+
+def earlier_looks_for_row(current: dict) -> list[dict]:
+    """The earlier looks to offer: every entry but the ``current`` look, newest first.
+
+    Each label names the preset the look equals, else its font and header, then each of
+    background, corners and dark mode whose value differs among the current look and
+    the looks shown (Ruling 152)."""
     fonts, headers = dict(Appearance.Font.choices), dict(Appearance.Header.choices)
-    current = _look_of(saved)
-    rows = []
+    shown = []
     for entry in EarlierLook.objects.all():
         values = {name: getattr(entry, name) for name in LOOK}
-        if not _look_changed(current, values):
-            continue
+        if _look_changed(current, values):
+            shown.append((entry, values))
+    differing = [
+        name for name in _DIFFERENCES
+        if len({current[name], *(values[name] for _entry, values in shown)}) > 1
+    ]
+    rows = []
+    for entry, values in shown:
         try:
             swatch = normalize_hex(entry.accent)
         except ValueError:
-            swatch = ""  # an entry written from code can hold anything: no fill
+            swatch = ""  # an entry written from code can hold anything: no fill, no colour named
+        preset = _preset_named(values, swatch) if swatch else None
+        parts = [preset] if preset else [fonts.get(entry.font, entry.font),
+                                         headers.get(entry.header, entry.header)]
+        parts += [_DIFFERENCES[name].get(values[name], values[name]) for name in differing]
+        colour = pgettext("earlier look", "colour %(hex)s") % {"hex": swatch.upper()} if swatch else ""
         rows.append({
             **values,
             "swatch": swatch,
-            "font_label": fonts.get(entry.font, entry.font),
-            "header_label": headers.get(entry.header, entry.header),
+            "label": " · ".join(str(part) for part in parts),
+            "colour": colour,
             "until": _until(entry.used_until),
         })
     return rows
@@ -320,7 +362,9 @@ class AppearanceAdmin(admin.ModelAdmin):
         preview_url = reverse("admin:theming_appearance_preview")
         look = _look_of(obj)  # never None: there is no add page
         context["presets"] = PRESETS
-        context["earlier_looks"] = earlier_looks_for_row(Appearance.load())
+        # Fresh, as save_model reads it: a read between a save's cache clear and its commit
+        # can put the replaced look back in the cache, which would hide it here (Ruling 153).
+        context["earlier_looks"] = earlier_looks_for_row(_stored_look() or _look_of(Appearance.load()))
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text,
@@ -353,7 +397,7 @@ class AppearanceAdmin(admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         # The stored look, fresh from the database (never the cache): the one being replaced.
-        stored = Appearance.objects.filter(pk=1).values(*LOOK).first()
+        stored = _stored_look()
         new = _look_of(obj)
         outgoing = stored is not None and _look_changed(stored, new)
         super().save_model(request, obj, form, change)

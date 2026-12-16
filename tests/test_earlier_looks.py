@@ -1,21 +1,27 @@
 import re
 from datetime import datetime, timedelta, timezone as dt_timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
+from django.contrib.staticfiles import finders
+from django.core.cache import cache
 from django.utils import timezone
 
 from tests.test_appearance_admin import CHANGE_URL, EN, form_data, set_appearance, staff_client
 from theming.admin import LOOK
 from theming.history import record_earlier_look
-from theming.models import Appearance, EarlierLook
+from theming.models import CACHE_KEY, CACHE_SECONDS, Appearance, EarlierLook
 
 pytestmark = pytest.mark.django_db
 SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appearance-admin.js").read_text()
 BASE = {"accent": "#1f6f5c", "background": "plain", "font": "standard",
         "corners": "soft", "header": "light", "dark_mode": "auto"}
 BERRY = {**BASE, "accent": "#a23b72", "font": "rounded", "header": "colour"}
+MODERN = {**BASE, "accent": "#a23b72", "font": "modern", "header": "colour"}  # no preset
+LAKE = {**BASE, "accent": "#1d5fa8", "font": "modern", "header": "colour"}  # the Lake preset
 NOW = datetime(2026, 12, 16, 6, 12, tzinfo=dt_timezone.utc)
+ZURICH = ZoneInfo("Europe/Zurich")
 
 
 def look(**changes):
@@ -152,6 +158,16 @@ def test_the_stored_look_is_read_fresh_not_from_the_cache(admin_client):
     assert (entry.accent, entry.font) == ("#112233", "classic")
 
 
+def test_a_recorded_look_posted_back_in_capitals_leaves_no_duplicate(admin_client):
+    # Ruling 154: the form keeps the colour as typed until the model saves it, so the
+    # entry equal to the new look is found only with the colour normalised.
+    admin_client.post(CHANGE_URL, form_data(**BERRY))  # records BASE
+    admin_client.post(CHANGE_URL, form_data(accent="#445566"))  # records Berry as "#a23b72"
+    assert [e["accent"] for e in entries()] == ["#a23b72", "#1f6f5c"]
+    admin_client.post(CHANGE_URL, form_data(**{**BERRY, "accent": "#A23B72"}))
+    assert entries() == [look(accent="#445566"), BASE]
+
+
 def test_going_back_and_forth_keeps_each_look_once_newest_first(admin_client):
     a, b = form_data(), form_data(accent="#a23b72", font="rounded")
     for data in (b, a, b):
@@ -169,6 +185,17 @@ def test_going_back_and_forth_keeps_each_look_once_newest_first(admin_client):
 
 def page(client):
     return client.get(CHANGE_URL, **EN).content.decode()
+
+
+def row_buttons(html):
+    section = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    return re.findall(r"<button[^>]*>.*?</button>", section[section.index("Recently used"):], re.S)
+
+
+def labels(client):
+    """Each button's visible label: the text before the hidden colour and the date."""
+    return [re.search(r'class="appearance-preset-label">(.*?) <(?:span|small)', button, re.S).group(1)
+            for button in row_buttons(page(client))]
 
 
 def test_no_entries_no_row(admin_client):
@@ -191,9 +218,12 @@ def test_the_row_has_one_button_per_other_look(admin_client, frozen):
     for name, value in BASE.items():
         assert f'data-{name}="{value}"' in button
     assert 'class="appearance-preset"' in button
-    assert "Standard · Light" in button
-    # A space before the date, so the text content reads "Standard · Light until 16 Dec, 05:12".
-    assert "Standard · Light <small>until 16 Dec, 05:12</small>" in button
+    # BASE is the Forest preset exactly (Ruling 152): its name, not "Standard · Light".
+    assert "Standard · Light" not in button
+    # Spaces around the hidden colour, so the text content reads
+    # "Forest colour #1F6F5C until 16 Dec, 05:12".
+    assert ('Forest <span class="visually-hidden">colour #1F6F5C</span> '
+            "<small>until 16 Dec, 05:12</small>") in button
     assert "background:#1f6f5c" in button
     assert "<small>until 16 Dec, 05:12</small>" in button  # 04:12 UTC is 05:12 in Zurich
 
@@ -203,6 +233,8 @@ def test_a_swatch_without_a_valid_colour_has_no_style(admin_client):
     html = page(admin_client)
     assert "background:red" not in html
     assert '<span class="appearance-swatch" aria-hidden="true"></span>' in html
+    (button,) = row_buttons(html)
+    assert "visually-hidden" not in button  # no colour to name
 
 
 def test_the_label_and_date_are_left_aligned(admin_client):
@@ -215,6 +247,32 @@ def test_the_label_and_date_are_left_aligned(admin_client):
 def test_the_date_carries_the_year_outside_this_one(admin_client, frozen):
     EarlierLook.objects.create(**BERRY, used_until=datetime(2025, 3, 4, 9, 5, tzinfo=dt_timezone.utc))
     assert "until 4 Mar 2025, 10:05" in page(admin_client)
+
+
+@pytest.fixture
+def zurich_client(monkeypatch, client, admin_user):
+    """Freeze "now" at a Zurich time (as UTC, like Django's own), then log in."""
+    def at(*moment):
+        now = datetime(*moment, tzinfo=ZURICH).astimezone(dt_timezone.utc)
+        monkeypatch.setattr(timezone, "now", lambda: now)
+        client.force_login(admin_user)  # after the freeze: a session from today would have expired
+        return client
+    return at
+
+
+def test_the_year_follows_zurich_not_utc(zurich_client):
+    # Ruling 154: noon on 1 Jan 2027 in Zurich; the entry is 00:30 that day in Zurich,
+    # still 31 Dec 2026 in UTC: no year.
+    client = zurich_client(2027, 1, 1, 12, 0)
+    EarlierLook.objects.create(**BERRY, used_until=datetime(2026, 12, 31, 23, 30, tzinfo=dt_timezone.utc))
+    assert "<small>until 1 Jan, 00:30</small>" in page(client)
+
+
+def test_a_different_zurich_year_shows_the_year(zurich_client):
+    # 00:30 on 1 Jan 2027 in Zurich (still 2026 in UTC); the entry is 23:00 on 31 Dec 2026.
+    client = zurich_client(2027, 1, 1, 0, 30)
+    EarlierLook.objects.create(**BERRY, used_until=datetime(2026, 12, 31, 22, 0, tzinfo=dt_timezone.utc))
+    assert "<small>until 31 Dec 2026, 23:00</small>" in page(client)
 
 
 def test_a_font_that_is_gone_shows_its_raw_key(admin_client):
@@ -237,6 +295,75 @@ def test_the_row_comes_from_the_saved_look_not_a_failed_post(admin_client):
     assert 'data-accent="#a23b72"' in response.content.decode().split("Recently used")[1]
 
 
+def test_the_row_reads_the_saved_look_fresh_not_from_the_cache(admin_client):
+    # Ruling 153: a read between the save's cache clear and its commit can put the
+    # replaced look back in the cache; the row must still offer it.
+    stale = Appearance.load()  # the first look
+    admin_client.post(CHANGE_URL, form_data(**BERRY))  # records the first look
+    cache.set(CACHE_KEY, stale, CACHE_SECONDS)
+    assert Appearance.load().accent == "#1f6f5c"  # the cache holds the replaced look
+    html = page(admin_client)
+    assert "Recently used" in html
+    (button,) = row_buttons(html)
+    assert 'data-accent="#1f6f5c"' in button
+
+
+# --- what the buttons say (Ruling 152) ------------------------------------------
+
+def test_a_look_that_differs_only_in_dark_mode_says_so(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "dark_mode": "off"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club colour · Always light"]
+
+
+def test_every_button_names_each_field_that_differs_in_order(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "background": "tinted", "corners": "round"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "accent": "#445566", "dark_mode": "off"},
+                               used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == [
+        "Modern · Club colour · Tinted background · Round corners · Follow the device",
+        "Modern · Club colour · Plain background · Soft corners · Always light",
+    ]
+
+
+def test_a_value_the_row_shares_but_the_current_look_does_not_is_named(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "corners": "square", "font": "classic"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "corners": "square"}, used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Classic · Club colour · Square corners",
+                                    "Modern · Club colour · Square corners"]
+
+
+def test_a_look_equal_to_a_preset_carries_its_name(admin_client):
+    set_appearance(**LAKE)
+    now = timezone.now()
+    EarlierLook.objects.create(**BASE, used_until=now)  # Forest exactly
+    EarlierLook.objects.create(**look(dark_mode="off"), used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**look(font="classic"), used_until=now - timedelta(hours=2))
+    # A colour written from code in capitals still matches: it is compared normalised.
+    EarlierLook.objects.filter(dark_mode="off").update(accent="#1F6F5C")
+    assert labels(admin_client) == [
+        "Forest · Follow the device",
+        "Forest · Always light",  # dark mode is never part of a preset
+        "Classic · Light · Follow the device",  # one field off: not Forest
+    ]
+
+
+def test_each_button_names_its_colour_for_screen_readers(admin_client):
+    now = timezone.now()
+    EarlierLook.objects.create(**look(accent="#a23b72"), used_until=now)
+    EarlierLook.objects.create(**look(accent="#445566"), used_until=now - timedelta(hours=1))
+    first, second = row_buttons(page(admin_client))
+    assert '<span class="visually-hidden">colour #A23B72</span>' in first
+    assert '<span class="visually-hidden">colour #445566</span>' in second
+    assert labels(admin_client) == ["Standard · Light", "Standard · Light"]
+    # The admin's own stylesheet hides the text from sight.
+    assert ".visually-hidden {" in Path(finders.find("admin/css/base.css")).read_text()
+
+
 # --- the script ---------------------------------------------------------------
 
 def test_one_handler_serves_both_rows_and_the_earlier_looks_carry_dark_mode():
@@ -247,6 +374,17 @@ def test_one_handler_serves_both_rows_and_the_earlier_looks_carry_dark_mode():
     assert "[...fields[name].options].some(" in SCRIPT
     handler = SCRIPT[SCRIPT.index("presets.querySelectorAll"):]
     assert handler.index("syncPicker()") < handler.index("syncNote()") < handler.index("reloadPreviews()")
+
+
+def test_the_handler_keeps_its_guards():
+    # Ruling 154: only a six-digit colour reaches the field, and a select takes only a
+    # value one of its options has (Ruling 143).
+    assert "const sixDigits = /^#[0-9a-f]{6}$/i;" in SCRIPT
+    handler = SCRIPT[SCRIPT.index("presets.querySelectorAll"):]
+    assert ('if (name === "accent") {\n            if (sixDigits.test(value)) {\n'
+            "              fields.accent.value = value;\n            }") in handler
+    assert "[...fields[name].options].some((option) => option.value === value)) {\n" \
+           "            fields[name].value = value;" in handler
 
 
 def test_script_budget_is_twelve_kilobytes():
