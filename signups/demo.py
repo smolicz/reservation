@@ -7,7 +7,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from signups import demo_pictures
-from signups.models import Session, Signup
+from signups.models import Category, Session, Signup
 from signups.pictures import process, save_picture
 from theming.models import BLOB_FIELDS, Appearance
 
@@ -47,6 +47,13 @@ def _signup(session, name, adults, children, status=Signup.Status.CONFIRMED, *,
     )
 
 
+def _category(name: str, order: int) -> Category:
+    """The club's own category of that name (any spelling), else a new one marked as an example."""
+    return Category.objects.get_or_create(
+        name__iexact=name, defaults={"name": name, "order": order, "is_example": True}
+    )[0]
+
+
 def create_examples(now: datetime | None = None) -> list[Session]:
     """Create the five example sessions. Raises ExamplesExist if any session exists."""
     now = timezone.localtime(now or timezone.now())
@@ -62,6 +69,10 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         cancelled, pending, waiting = (
             Signup.Status.CANCELLED, Signup.Status.PENDING, Signup.Status.WAITING
         )
+        # Three in use, so the home page shows its row of categories.
+        toddlers = _category(_("Toddlers"), 1)
+        school_children = _category(_("School children"), 2)
+        whole_family = _category(_("Whole family"), 3)
 
         gym = _session(
             _next_saturday(today), (10, 0), (11, 30), max_people=20, picture="gym",
@@ -70,6 +81,7 @@ def create_examples(now: datetime | None = None) -> list[Session]:
             description=_("Climbing, balancing and running games for children and their parents. "
                           "Please bring indoor shoes."),
         )
+        gym.categories.add(toddlers, whole_family)
         _signup(gym, "Anna Meier", 2, 1)
         _signup(gym, "Luca Brunner", 1, 2)
         _signup(gym, "Sara Keller", 2, 2)
@@ -85,6 +97,7 @@ def create_examples(now: datetime | None = None) -> list[Session]:
             description=_("We walk to the forest hut, light a campfire and grill sausages. "
                           "Dress for the weather."),
         )
+        forest.categories.add(whole_family)
         _signup(forest, "Lea Fischer", 2, 2)
         _signup(forest, "Jonas Graf", 2, 3)
         _signup(forest, "Nina Baumann", 1, 2)
@@ -97,6 +110,7 @@ def create_examples(now: datetime | None = None) -> list[Session]:
             fee_text=_("CHF 3 per child for material"),
             description=_("We make lanterns from paper and wire for the lantern walk."),
         )
+        lantern.categories.add(school_children)
         _signup(lantern, "Laura Moser", 1, 2)
         _signup(lantern, "Tim Steiner", 1, 1)
         _signup(lantern, "Lina Roth", 2, 1, manual=True)
@@ -126,13 +140,14 @@ def create_examples(now: datetime | None = None) -> list[Session]:
 
 
 def remove_all_examples(*, cover: bool = True) -> tuple[int, bool]:
-    """Delete the example sessions (and, by cascade, their sign-ups) and, unless ``cover`` is
-    false, the sample cover, which only counts while it is still the sample.
-    Returns (sessions, cover removed)."""
+    """Delete the example sessions (and, by cascade, their sign-ups), the example categories
+    no real session uses and, unless ``cover`` is false, the sample cover, which only counts
+    while it is still the sample. Returns (sessions, cover removed)."""
     with transaction.atomic():
         sessions = Session.objects.filter(is_example=True)
         count = sessions.count()
         sessions.delete()
+        Category.objects.filter(is_example=True, sessions__isnull=True).delete()
         removed = False
         if cover:
             appearance = Appearance.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]

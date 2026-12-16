@@ -6,7 +6,7 @@ from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.shortcuts import redirect
 from django.utils import timezone
@@ -20,7 +20,7 @@ from django.views.decorators.http import require_POST, require_safe
 from signups import pictures, services
 from signups.copying import CopyDates, copy_dates
 from signups.links import session_url
-from signups.models import Session, SessionPicture, Signup, queue_order
+from signups.models import Category, Session, SessionPicture, Signup, queue_order
 from signups.reminders import reminder_opens_at
 from signups.sharing import share_text, whatsapp_url
 
@@ -270,6 +270,7 @@ def _copied_values(source: Session) -> dict:
     picture = _picture_of(source)
     if picture is not None:
         values |= {"picture_description": picture.description, "picture_focus": picture.focus}
+    values["categories"] = list(source.categories.values_list("pk", flat=True))
     return values
 
 
@@ -430,9 +431,10 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     date_hierarchy = "starts_at"
     form = SessionAdminForm
     session_fields = [
-        "title", "description", "place", "map_link", "starts_at", "ends_at", "fee_text",
-        "max_people", "cutoff_hours", "headcount_display", "cancelled_at",
+        "title", "description", "place", "map_link", "categories", "starts_at", "ends_at",
+        "fee_text", "max_people", "cutoff_hours", "headcount_display", "cancelled_at",
     ]
+    list_filter = ["categories"]
     readonly_fields = ["headcount_display", "cancelled_at", "picture_previews"]
     inlines = [SignupInline]
     actions = ["cancel_sessions"]
@@ -445,6 +447,22 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         return _("%(adults)d adults + %(children)d children = %(total)d") % {
             "adults": adults, "children": children, "total": adults + children,
         }
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        """Categories as checkboxes, with a link to their list for those who may add one."""
+        if db_field.name != "categories":
+            return super().formfield_for_dbfield(db_field, request, **kwargs)
+        from django.urls import reverse
+
+        kwargs["widget"] = forms.CheckboxSelectMultiple
+        if request.user.has_perm("signups.add_category"):
+            kwargs["help_text"] = format_html(
+                '<a href="{}">{}</a>', reverse("admin:signups_category_changelist"), _("Edit categories")
+            )
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        # Django's "+" opens a window whose new category never becomes a box here.
+        field.widget.can_add_related = False
+        return field
 
     def _copy_source(self, request) -> Session | None:
         """The session to copy into the add form (`?copy_from=<pk>`), or None (Ruling 172).
@@ -796,3 +814,23 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
     @admin.action(description=_("Clear no-show"))
     def clear_no_show(self, request, queryset):
         queryset.update(no_show=False)
+
+
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin):
+    """The club's categories: the name on its own page, the order right in the list."""
+
+    list_display = ["name", "order", "coming_sessions"]
+    list_editable = ["order"]
+    fields = ["name", "order"]
+
+    def get_queryset(self, request):
+        # Coming as the home page counts them: not over yet, not cancelled.
+        coming = Q(sessions__ends_at__gte=timezone.now(), sessions__cancelled_at__isnull=True)
+        return super().get_queryset(request).annotate(
+            coming=Count("sessions", filter=coming, distinct=True)
+        )
+
+    @admin.display(description=_("Coming sessions"), ordering="coming")
+    def coming_sessions(self, obj):
+        return obj.coming

@@ -4,11 +4,13 @@ from datetime import UTC, timedelta
 from urllib.parse import quote, urlencode
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, URLValidator
-from django.db import models
-from django.db.models import Q, Sum
-from django.db.models.functions import Coalesce
+from django.db import IntegrityError, models, transaction
+from django.db.models import Q, Sum, Value
+from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
+from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
 
@@ -63,6 +65,9 @@ class Session(models.Model):
     )
     cancelled_at = models.DateTimeField(_("cancelled at"), null=True, blank=True, editable=False)
     is_example = models.BooleanField(_("example"), default=False, editable=False)
+    categories = models.ManyToManyField(
+        "Category", blank=True, related_name="sessions", verbose_name=_("categories")
+    )
 
     class Meta:
         verbose_name = _("session")
@@ -118,6 +123,61 @@ class Session(models.Model):
         totals = confirmed.aggregate(adults=Sum("adults"), children=Sum("children"))
         taken = (totals["adults"] or 0) + (totals["children"] or 0)
         return max(self.max_people - taken, 0)
+
+
+class Category(models.Model):
+    """The club's own word for a kind of session or its audience: "Toddlers", "Crafts".
+
+    Families choose one in the row on the home page (Rulings 221-228)."""
+
+    name = models.CharField(_("name"), max_length=40)
+    # Made from the name once, never changed: links people shared keep working.
+    slug = models.SlugField(max_length=50, unique=True, editable=False)
+    order = models.SmallIntegerField(_("Order"), default=0, help_text=_("Lower numbers come first."))
+    is_example = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        verbose_name = _("category")
+        verbose_name_plural = _("categories")
+        ordering = ["order", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name"),
+                name="category_name_unique_ignoring_case",
+                violation_error_message=_("A category with this name already exists."),
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def clean(self):
+        # The constraint's own check, but named at the name box, not above the form.
+        same = Category.objects.alias(lower=Lower("name")).filter(lower=Lower(Value(self.name)))
+        if same.exclude(pk=self.pk).exists():
+            raise ValidationError({"name": ValidationError(
+                _("A category with this name already exists."), code="unique"
+            )})
+
+    def save(self, *args, **kwargs):
+        if self.slug:
+            return super().save(*args, **kwargs)
+        base = slugify(self.name) or "category"
+        for number in range(1, 1000):
+            suffix = f"-{number}" if number > 1 else ""
+            self.slug = base[: 50 - len(suffix)].rstrip("-") + suffix
+            if Category.objects.filter(slug=self.slug).exists():
+                continue
+            try:
+                with transaction.atomic():
+                    return super().save(*args, **kwargs)
+            except IntegrityError:
+                # Another save took this slug meanwhile: try the next. Else (the name) give up.
+                if not Category.objects.filter(slug=self.slug).exists():
+                    self.slug = ""
+                    raise
+        self.slug = ""
+        raise IntegrityError("No free slug for this category.")
 
 
 class Signup(models.Model):

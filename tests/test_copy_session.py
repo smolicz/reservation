@@ -1,4 +1,5 @@
 """Copying a session into a pre-filled add form (Rulings 172-177)."""
+import re
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -13,7 +14,7 @@ from django.utils import timezone
 
 from signups import services
 from signups.copying import copy_dates, next_start
-from signups.models import Session, SessionPicture
+from signups.models import Category, Session, SessionPicture
 from tests.factories import jpeg_bytes, make_picture, make_session, make_signup
 from tests.test_admin import change_url, session_post
 
@@ -211,6 +212,7 @@ COPIED = {
     "cutoff_hours": 48,
     "starts_at": zurich(2026, 12, 23, 9, 30),
     "ends_at": zurich(2026, 12, 23, 11, 0),
+    "categories": [],
 }
 
 
@@ -395,7 +397,7 @@ def test_a_copy_costs_one_query_plus_the_picture_facts(admin):
     add_page_queries(admin, reverse(ADD))  # warm the caches
     plain = add_page_queries(admin, reverse(ADD))
     copy = add_page_queries(admin, copy_url(source))
-    assert len(copy) == len(plain) + 3, copy  # the source, its picture's facts, the weeks taken
+    assert len(copy) == len(plain) + 4, copy  # the source, its categories, its picture's facts, the weeks taken
     pictures = [sql for sql in copy if '"signups_sessionpicture"' in sql]
     assert len(pictures) == 1 and '"small_width"' in pictures[0]
     assert '"signups_sessionpicture"."large"' not in pictures[0]
@@ -406,6 +408,43 @@ def test_a_copy_costs_one_query_plus_the_picture_facts(admin):
     assert len(add_page_queries(admin, copy_url(source))) == len(copy)
     junk = add_page_queries(admin, reverse(ADD) + "?copy_from=abc")
     assert len(junk) == len(plain)
+
+
+# --- categories (Ruling 226, round 24 §8.9) -----------------------------------------
+
+def ticked(body) -> list[str]:
+    return re.findall(r'<input type="checkbox" name="categories" value="(\d+)"[^>]*\schecked', body)
+
+
+@pytest.mark.django_db
+def test_copy_takes_categories(admin):
+    source = source_session()
+    toddlers = Category.objects.create(name="Toddlers", order=1)
+    family = Category.objects.create(name="Whole family", order=2)
+    Category.objects.create(name="Parents", order=3)
+    source.categories.add(family, toddlers)
+    r = admin.get(copy_url(source), **EN)
+    assert sorted(form_of(r).initial["categories"]) == sorted([toddlers.pk, family.pk])
+    assert ticked(r.content.decode()) == [str(toddlers.pk), str(family.pk)]
+    data = copy_post(source, categories=[toddlers.pk, family.pk])
+    assert admin.post(copy_url(source), data, **EN).status_code == 302
+    assert list(the_copy(source).categories.all()) == [toddlers, family]
+    assert list(source.categories.all()) == [toddlers, family]
+
+
+@pytest.mark.django_db
+def test_copy_unchanged_categories_not_changed(admin):
+    source = source_session()
+    toddlers, family = Category.objects.create(name="Toddlers"), Category.objects.create(name="Family")
+    source.categories.add(toddlers, family)
+    # A missing title keeps the form on the page, so its changed_data can be read.
+    both = copy_post(source, title="", categories=[toddlers.pk, family.pk])
+    unchanged = form_of(admin.post(copy_url(source), both, **EN))
+    assert "title" in unchanged.changed_data and "categories" not in unchanged.changed_data
+    one_less = copy_post(source, title="", categories=[family.pk])
+    one_less = form_of(admin.post(copy_url(source), one_less, **EN))
+    assert "categories" in one_less.changed_data
+    assert Session.objects.count() == 1
 
 
 # --- the note, the preview and the map link (Ruling 175, §8.5, §8.6, §8.8) ---------
@@ -551,7 +590,8 @@ def test_saving_a_copy_makes_a_new_session_with_a_link_of_its_own(admin):
     r = admin.post(copy_url(source), copy_post(source), follow=True, **EN)
     assert "was added successfully" in r.content.decode()
     new = the_copy(source)
-    assert {name: getattr(new, name) for name in COPIED} == COPIED
+    fields = {name: getattr(new, name) for name in COPIED if name != "categories"}
+    assert {**fields, "categories": list(new.categories.all())} == COPIED
     assert new.public_id != source.public_id
     assert new.cancelled_at is None and not new.is_example
     assert not new.signups.exists() and source.signups.count() == 2
@@ -708,7 +748,10 @@ def test_saving_a_copy_reads_the_source_once_and_its_bytes_once(admin):
     by_pk = f'"signups_session"."id" = {source.pk}'
     sources = [q for q in sql if q.startswith("SELECT") and by_pk in q and "signups_sessionpicture" not in q]
     assert len(sources) == 1, sources
-    source_pictures = [q for q in sql if q.startswith("SELECT") and f'"session_id" = {source.pk}' in q]
+    source_pictures = [
+        q for q in sql
+        if q.startswith("SELECT") and f'"session_id" = {source.pk}' in q and "signups_sessionpicture" in q
+    ]
     assert len(source_pictures) == 2, source_pictures  # the facts, then the bytes to copy
     assert len([q for q in source_pictures if '"signups_sessionpicture"."large"' in q]) == 1
 
