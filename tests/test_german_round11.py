@@ -42,7 +42,7 @@ def test_expired_form_in_german():
 def test_server_error_in_german():
     with translation.override("de"):
         html = get_template("500.html").render()
-    assert '<html lang="de">' in html
+    assert '<html lang="de" data-mode="light">' in html
     assert "Etwas ist schiefgelaufen" in html
     assert "Bitte versuchen Sie es in ein paar Minuten nochmals." in html
     assert "Zur Startseite" in html

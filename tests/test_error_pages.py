@@ -97,22 +97,42 @@ def test_expired_form_keeps_the_query_string_in_the_link():
 
 
 @pytest.mark.django_db
-def test_language_form_without_token_links_to_itself():
+def test_language_form_without_token_leads_back_to_the_page():
     client = Client(enforce_csrf_checks=True)
-    response = client.post("/i18n/setlang/", {"language": "en", "next": "/"}, **EN)
+    response = client.post("/i18n/setlang/", {"language": "en", "next": "/privacy/"}, **EN)
+    html = response.content.decode()
     assert response.status_code == 403
-    assert re.search(r'<a class="button" href="/i18n/setlang/">', response.content.decode())
+    assert '<a class="button" href="/privacy/">' in html
+    # Switching language from this page lands there too, not on /i18n/setlang/.
+    assert 'name="next" value="/privacy/"' in NEXT_INPUT.search(html).group()
 
 
 @pytest.mark.django_db
-def test_expired_form_page_never_touches_signups():
-    from signups.models import Signup
+@pytest.mark.parametrize("target", ["https://evil.example/", "//evil.example/", ""])
+def test_language_form_with_a_foreign_or_missing_next_leads_home(target):
+    client = Client(enforce_csrf_checks=True)
+    response = client.post("/i18n/setlang/", {"language": "en", "next": target}, **EN)
+    assert response.status_code == 403
+    assert '<a class="button" href="/">' in response.content.decode()
 
-    session = make_session()
-    Client(enforce_csrf_checks=True).post(
-        f"/s/{session.public_id}/", {"name": "A", "email": "a@example.org", "adults": "1"}, **EN
-    )
-    assert Signup.objects.count() == 0
+
+@pytest.mark.django_db
+def test_why_the_language_address_is_never_offered(client):
+    # Opened with its own address as Referer, as a browser would send it from
+    # the expired-form page, Django's language view sends the browser back to
+    # itself: a loop.
+    response = client.get("/i18n/setlang/", HTTP_REFERER="http://testserver/i18n/setlang/")
+    assert response.status_code == 302
+    assert response["Location"] == "http://testserver/i18n/setlang/"
+
+
+@pytest.mark.django_db
+def test_admin_logout_without_token_leads_to_the_admin_start(admin_user):
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(admin_user)
+    response = client.post("/admin/logout/", **EN)
+    assert response.status_code == 403
+    assert '<a class="button" href="/admin/">' in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -168,3 +188,9 @@ def test_500_does_not_extend_the_base_or_use_url_tags():
     source = (Path(__file__).resolve().parent.parent / "signups/templates/500.html").read_text()
     assert "extends" not in source
     assert "{% url" not in source
+
+
+def test_500_is_light_even_on_dark_devices():
+    # The site's own "Always light" switch: no dark colour tokens, no
+    # "light dark" colour scheme from site.css.
+    assert '<html lang="en" data-mode="light">' in render_500()

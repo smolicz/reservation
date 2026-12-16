@@ -290,6 +290,11 @@ Members' pages change smoothly in current browsers: opening a session from
 the list moves its date into place. Visitors who have asked their device to
 reduce motion get plain page changes.
 
+When something goes wrong, members see a short page in the club's look
+instead of a technical error: for a link that leads nowhere, for a form that
+stayed open too long (with a button that opens the page again), and for a
+fault on the server.
+
 ## Update
 
 ```sh

@@ -29,7 +29,7 @@
     <p><span>{{ club_name }}</span> <a href="{% url 'privacy' %}">{% translate "Privacy" %}</a></p>
     {% if not preview_mode %}<form class="lang" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Language' %}">
       {% csrf_token %}
-      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <input type="hidden" name="next" value="{% firstof reopen_url request.get_full_path %}">
       {% get_available_languages as LANGUAGES %}{% get_language_info_list for LANGUAGES as languages %}
       {% for language in languages %}<button type="submit" name="language" value="{{ language.code }}" lang="{{ language.code }}"{% if language.code == LANGUAGE_CODE %} aria-current="true"{% endif %}>{{ language.name_local }}</button>{% endfor %}
     </form>{% endif %}

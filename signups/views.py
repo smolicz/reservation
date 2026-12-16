@@ -8,6 +8,7 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
 
@@ -308,7 +309,33 @@ def session_picture(request, public_id, size):
     return response
 
 
+def _reopen_url(request) -> str:
+    """Where "Open the page again" leads after a form has expired.
+
+    Usually the page itself. Two forms post to addresses that cannot be opened:
+    the language switch (opened, it redirects to the page named in the Referer,
+    which is itself, again and again) and the admin logout (POST only).
+    """
+    match = request.resolver_match
+    name = match.view_name if match else ""
+    if name == "set_language":
+        try:  # the failure page must never fail
+            target = request.POST.get("next", "")
+        except Exception:
+            target = ""
+        if url_has_allowed_host_and_scheme(
+            target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            return target
+        return reverse("home")
+    if name == "admin:logout":
+        return reverse("admin:index")
+    return request.get_full_path()
+
+
 def csrf_failure(request, reason=""):
-    # `reason` can carry the Origin header: it is never shown. Only renders;
-    # the sign-up data of the request is not read.
-    return render(request, "signups/csrf_failure.html", status=403)
+    # `reason` can carry the Origin header: it is never shown. Of the posted
+    # data only the language form's `next` is read; sign-up data never is.
+    return render(
+        request, "signups/csrf_failure.html", {"reopen_url": _reopen_url(request)}, status=403
+    )
