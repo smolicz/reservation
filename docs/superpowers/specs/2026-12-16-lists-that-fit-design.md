@@ -352,3 +352,98 @@ rulings differ from §2, they win.
   - It reads `with_numbers` and `admin-glance.css` as existing.
   - It drops «created by round 47» and its 1500-byte cap.
   - Its heading example becomes «Heute, 14. März 2030, 15:00–17:00».
+
+## 5. Built (Rulings 781a–781m)
+
+Where the build differs from or adds to §2 and §4, these record what was done.
+
+- **Ruling 781a — the rows stack wherever the list is narrow (replaces Ruling 768's media
+  query).** Beside Django's navigation sidebar and the filter, a 768 px screen leaves the
+  list 199 px and a 1024 px screen 455 px; before this round both lists scrolled sideways
+  there, and Ruling 753 asks for no sideways scrolling at 768 and 1024. So
+  `#changelist-form` is an inline-size container and Ruling 768's rules, unchanged and
+  still scoped to `#changelist #result_list`, apply at `@container (max-width:40rem)`.
+  - At 390 px the list is 360 px wide, so a phone stacks as before.
+  - At 1440 px with the sidebar open it is 791 px, and at 1280 px about 670 px: a plain
+    table.
+  - A browser without container queries shows the plain table, scrolling inside its box
+    as before this round.
+- **Ruling 781b — the sessions list's tools get their own row from 768 px.** From 768 to
+  1024 px Django floats the three tools beside the title, and the float squeezed the
+  whole list to 0 px wide next to it. This was so before this round too. The rule that
+  gave them their own row on wide screens now starts at 768 px, not 1025 px. Below 768 px
+  Django stops floating them itself. `tests/test_programme.py` pins the rule; only its
+  literal changed.
+- **Ruling 781c — a part of «Personen» never breaks inside.** «2 Erwachsene, 1 Kind»
+  broke after «1» in a narrow column. Each part is Django's `<span class="nowrap">`, so a
+  line breaks only after the comma. This holds in both lists.
+- **Ruling 781d — badges may wrap.** «wartet auf Bestätigung» with its dot was wider than
+  the 199 px list. `.gl-badge` has no `white-space: nowrap`, so a badge wraps only when it
+  is wider than the line.
+- **Ruling 781e — the heading row, concretely (refines Ruling 767).**
+  - The select-all box's heading is `flex: 0 0 2rem` and has no inline padding, so it
+    sits above the rows' boxes. Before this, the first heading's link lay over it, and
+    a tap selected nothing.
+  - The row carries the darkened background and the hairlines across its full width. Its
+    headings have no borders of their own.
+- **Ruling 781f — the adult and child plurals have a context.** They are
+  `npgettext("organiser list", "%(n)s adult", "%(n)s adults", n)` and the same for
+  "%(n)s child"/"%(n)s children". The plain "%(n)s adult" already exists as «%(n)s
+  Erwachsener» on the families' pages and the year page, and §3 wants «1 erwachsene
+  Person» here.
+  - Until the German is added, Django falls back to the plain msgid, so the lists read
+    «1 Erwachsener».
+- **Ruling 781g — a called-off session's badges.** Its first cell holds only «Abgesagt»,
+  read literally from Ruling 745. «Beispiel» and «Im Rampenlicht» are left out; a
+  called-off session is never in the spotlight (`pick_spotlight`).
+- **Ruling 781h — the Places cell's people line.** It shows only when someone is
+  confirmed, with a part that is 0 left out as in «Personen». An empty session reads «0
+  von 20 Plätzen belegt» or «0 angemeldet» alone. The pending and waiting phrases share
+  one muted line, joined by « · » as in «Demnächst».
+- **Ruling 781i — Wann's time line** is a muted `.gl-sub`, like the place under the
+  title.
+- **Ruling 781j — the status cell's marks**, in this order:
+  1. «Da», round 46's `pgettext("attendance button", "Here")`;
+  2. the late-cancellation field's verbose name;
+  3. the no-show field's verbose name;
+  4. "entered by hand".
+
+  The late-cancellation field's German verbose name is «späte Abmeldung», not «spät
+  abgemeldet» as §1 and §2 write. The badge uses the field's name (Ruling 746), and the
+  German stays the catalogue's. The address line's «keine E-Mail-Adresse» is in `<i>`.
+- **Ruling 781k — the link's colours.** `.gl-sub` and `.gl-badge` set their own colours
+  everywhere, so inside the row's link they stay muted and body-coloured without a rule
+  of their own. `#result_list a .gl-sub, #result_list a .gl-badge` only sets
+  `text-decoration: none`. When the link has keyboard focus, Django's underline still
+  reaches the block lines, because CSS carries it into blocks. This is accepted.
+- **Ruling 781l — the index, byte for byte.** A test renders the start page on a fixed
+  programme, with its ids and token masked. It takes the sheet's link out and puts the
+  two old rules back, and then finds the page as served before this round (sha256).
+- **Ruling 781m — what goes.** `SessionAdmin.is_live` goes with its column, so the msgid
+  "taking place" is no longer used.
+  - Sign-ups' «Mark as no-show» and «Clear no-show» have no permission of their own, so a
+    view-only user still sees the checkboxes and can run them. This was so before this
+    round. It is not changed here, because this round changes no action (Ruling 754).
+  - The view-only rule of Ruling 768 is therefore seen on the sessions list.
+
+Browser check (Chromium, its own server and database, both lists, German):
+- **Sideways scrolling.** None at 390, 768, 1024 and 1440 px, light and dark.
+- **Layout by list width.**
+  - At 390, 768 and 1024 px (a list 360, 199 and 455 px wide) every row is a stacked
+    grid with its box top left.
+  - At 1440 px with the sidebar open, every column is fully on screen in a plain table.
+- **At 390 px.**
+  - Select-all works from the heading row.
+  - Every sortable heading sorts. «Personen» is hidden only visually (1 × 1 px).
+  - «Clear no-show» on all sign-ups runs and the «nicht erschienen» badges go.
+  - «Cancel selected sessions» asks on its page, without sideways scrolling.
+  - A view-only user's session rows use the whole width.
+- **Status dots.**
+  - A selected row (#ffffcc) keeps its dot at 4.42:1 or more.
+  - Against every row they sit on, the dots measure at least 4.28:1 in light and 5.24:1 in
+    dark.
+  - Django's theme switch gives the dark dots on a light system and the light dots on a
+    dark one.
+  - In forced colours every dot is CanvasText.
+- **Accessibility.** Axe finds no violation at 390 and 1440 px, light and dark, on either
+  list, as before this round.

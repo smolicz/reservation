@@ -216,6 +216,11 @@ def listing(client, url=SESSIONS, data=None, headers=EN):
     return response.content.decode()
 
 
+def people(*parts):
+    """The people cell's words: each part kept on one line, broken only after the comma."""
+    return ", ".join(f'<span class="nowrap">{part}</span>' for part in parts)
+
+
 def link(obj, inner):
     url = reverse(f"admin:signups_{obj._meta.model_name}_change", args=[obj.pk])
     return f'<a href="{url}">{inner}</a>'
@@ -269,7 +274,7 @@ def test_an_open_session_with_a_maximum(admin_client, settings):
     assert row["when_column"] == f'Thu, March 14, 2030 <span class="gl-sub">15:00{JOINED}17:00</span>'
     assert row["places_column"] == (
         '6 of 20 places taken <span class="cu-bar" aria-hidden="true"><span style="width:30%"></span></span>'
-        ' <span class="gl-sub">3 adults, 3 children</span>'
+        f' <span class="gl-sub">{people("3 adults", "3 children")}</span>'
     )
 
 
@@ -278,7 +283,7 @@ def test_an_unlimited_session(admin_client, settings):
     s = programme().unlimited
     row = row_of(listing(admin_client), s)
     assert row["session_column"] == link(s, 'Waldtag <span class="gl-sub">Wald</span>')
-    assert row["places_column"] == '2 signed up <span class="gl-sub">1 adult, 1 child</span>'
+    assert row["places_column"] == f'2 signed up <span class="gl-sub">{people("1 adult", "1 child")}</span>'
     assert "cu-bar" not in row["places_column"]
 
 
@@ -288,7 +293,7 @@ def test_a_full_session_with_waiting_and_pending_sign_ups(admin_client, settings
     row = row_of(listing(admin_client), s)
     assert row["places_column"] == (
         '4 of 4 places taken <span class="cu-bar" aria-hidden="true"><span style="width:100%"></span></span>'
-        ' <span class="gl-sub">2 adults, 2 children</span>'
+        f' <span class="gl-sub">{people("2 adults", "2 children")}</span>'
         ' <span class="gl-sub">1 sign-up not yet confirmed · 2 on the waiting list</span>'
     )
 
@@ -443,7 +448,7 @@ def test_a_session_in_two_categories_counts_once_under_a_category_filter(admin_c
     for data in ({}, {"categories__id__exact": toddlers.pk}, {"categories__id__exact": family.pk}):
         cell = row_of(listing(admin_client, data=data), s)["places_column"]
         assert cell.startswith("3 of 10 places taken ") and "1 sign-up not yet confirmed" in cell, data
-        assert "1 adult, 2 children" in cell
+        assert people("1 adult", "2 children") in cell
 
 
 def test_the_date_hierarchy_still_drills_down(admin_client, settings):
@@ -477,6 +482,14 @@ def test_calling_off_still_works_from_the_list(admin_client):
     done = admin_client.post(SESSIONS, {**action, "post": "yes", "reason": "Snow"}, **EN)
     assert done.status_code == 302
     assert Session.objects.get(pk=s.pk).is_cancelled and len(mail.outbox) == 1
+
+
+def test_the_tools_get_their_own_row_wherever_django_floats_them(admin_client):
+    """From 768 to 1024 px the three floated tools squeezed the list beside the sidebar to
+    nothing (Ruling 781b); below 768 px Django stops floating them itself."""
+    html = re.sub(r"\s+", " ", listing(admin_client))
+    rule = re.search(r"@media \(min-width: 768px\) \{ #content-main > \.object-tools \{([^}]*)\}", html)
+    assert "float: none;" in rule.group(1) and "margin: 0 0 1rem;" in rule.group(1)
 
 
 def test_the_rest_of_the_sessions_list_stays(admin_client):
@@ -549,19 +562,19 @@ def test_each_status_and_each_flag(admin_client, settings):
         made.anna: (
             link(made.anna, 'Anna Meier <span class="gl-sub">anna@example.ch</span>'),
             'Basteln <span class="gl-sub">Thu, March 14, 2030, 15:00</span>',
-            "2 adults, 1 child",
+            people("2 adults", "1 child"),
             badge("confirmed", "confirmed") + ' <span class="gl-badge">Here</span>',
         ),
         made.ben: (
             link(made.ben, 'Ben Roth <span class="gl-sub"><i>no email address</i></span>'),
             'Basteln <span class="gl-sub">Thu, March 14, 2030, 15:00</span>',
-            "1 adult",
+            people("1 adult"),
             badge("pending", "waiting for confirmation") + ' <span class="gl-badge">entered by hand</span>',
         ),
         made.cleo: (
             link(made.cleo, 'Cleo Graf <span class="gl-sub">cleo@example.ch</span>'),
             'Waldtag <span class="gl-sub">Sat, March 16, 2030, 10:00</span>',
-            "2 children",
+            people("2 children"),
             badge("waiting", "on the waiting list"),
         ),
         made.dora: (
@@ -573,7 +586,7 @@ def test_each_status_and_each_flag(admin_client, settings):
         made.emil: (
             link(made.emil, 'Emil Huber <span class="gl-sub">emil@example.ch</span>'),
             'Waldtag <span class="gl-sub">Sat, March 16, 2030, 10:00</span>',
-            "1 adult, 1 child",
+            people("1 adult", "1 child"),
             badge("confirmed", "confirmed") + ' <span class="gl-badge">did not turn up</span>',
         ),
     }
@@ -829,6 +842,7 @@ def test_badges_and_muted_lines_follow_djangos_theme_variables():
     badge = declarations(css, ".gl-badge")
     for part in ("color:var(--body-fg)", "background:var(--darkened-bg)", "border:1px solid var(--border-color)"):
         assert part in badge, part
+    assert "nowrap" not in badge  # «wartet auf Bestätigung» wraps in a 200 px list (Ruling 781d)
     sub = declarations(css, ".gl-sub")
     assert "display:block" in sub and "color:var(--body-quiet-color)" in sub and "overflow-wrap:anywhere" in sub
     assert "style=" not in css and "!important" not in css
@@ -842,7 +856,9 @@ def test_in_forced_colours_the_dot_is_canvastext():
     assert re.search(r"\.gl-dot\[class\]\{", rules)
 
 
-PHONE = "@media (max-width:767px)"
+# Ruling 781a: the rows stack wherever the list itself is narrow, not only below 768 px: beside
+# Django's sidebar and the filter, a 768 to 1024 px screen leaves the list 200 to 455 px.
+PHONE = "@container (max-width:40rem)"
 LIST = "#changelist #result_list"
 
 
@@ -850,9 +866,10 @@ def phone_rules() -> str:
     return block(sheet(), PHONE)
 
 
-def test_the_phone_rules_stack_the_rows_below_djangos_breakpoint():
+def test_the_rows_stack_where_the_list_is_narrow():
     css = sheet()
-    assert css.count("@media (max-width:") == 1
+    assert css.count("@container") == 1 and "@media (max-width" not in css
+    assert declarations(css, "#changelist-form") == "container-type:inline-size"
     rules = phone_rules()
     assert "display:block" in declarations(rules, f"{LIST},{LIST} thead,{LIST} tbody")
     row = declarations(rules, f"{LIST} tbody tr")
@@ -873,6 +890,15 @@ def test_the_heading_row_stays_on_a_phone_with_select_all_and_sorting():
     heading = declarations(rules, f"{LIST} thead tr")
     assert "display:flex" in heading and "flex-wrap:wrap" in heading
     assert "display:none" not in rules  # never hidden from a screen reader (Ruling 767)
+
+
+def test_the_select_all_box_keeps_its_place_in_the_heading_row():
+    """Beside the rows' boxes, and never under the first heading's link (Ruling 781e)."""
+    rules = phone_rules()
+    assert declarations(rules, f"{LIST} thead .action-checkbox-column") == "flex:0 0 2rem"
+    assert declarations(rules, f"{LIST} thead .action-checkbox-column span") == "padding-inline:0"
+    assert declarations(rules, f"{LIST} thead th") == "border:0"
+    assert "border-block:1px solid var(--hairline-color)" in declarations(rules, f"{LIST} thead tr")
 
 
 def test_a_heading_that_cannot_sort_is_hidden_only_visually_on_a_phone():

@@ -810,6 +810,6 @@ def test_object_tools_do_not_cover_the_title_on_wide_screens(admin_client, engli
     # 1280 px screen.
     html = admin_page(admin_client, reverse("admin:signups_session_changelist"))
     css = re.sub(r"\s+", " ", html)
-    rule = re.search(r"@media \(min-width: 1025px\) \{ #content-main > \.object-tools \{([^}]*)\}", css)
+    rule = re.search(r"@media \(min-width: 768px\) \{ #content-main > \.object-tools \{([^}]*)\}", css)
     assert "float: none;" in rule.group(1) and "margin: 0 0 1rem;" in rule.group(1)
     assert "admin/css/changelists.css" in html  # Django's own styles are kept

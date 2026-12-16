@@ -204,16 +204,24 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    one family is still ticked. Once the session has started, **Mark everyone without
    “Here” as did not turn up** under the list marks the other two and says so. Printed,
    the list shows the squares, with a ✓ for the family that arrived, and no buttons.
-4. Change the session's time.
+4. Still on the phone, open **Sign-ups** («Anmeldungen») in the organiser area.
+   **Expect:** each family is a short block, read from top to bottom without scrolling
+   sideways: the name with the address under it (or «keine E-Mail-Adresse»), the session
+   and its date, the people, and the status as a word with a coloured dot, followed by
+   its marks, «Da» for the two families who arrived. The heading row above the blocks
+   keeps the box that selects all and sorts by name, session and status; sorted by
+   status, the families still to confirm come first. **Sessions** («Anlässe») reads the
+   same way, with each session's place, date and time, and how full it is.
+5. Change the session's time.
    **Expect:** before you save, a note above **Save** says how many families will get
    an email; after saving, every family gets an email about the change.
-5. Change the session's place.
+6. Change the session's place.
    **Expect:** the note appears; it goes away when you put the old place back. Change
    the place again, tick **Only a correction – send no email** («Nur eine Korrektur»)
    and save.
    **Expect:** «The families were not told (only a correction).», and no email in the
    terminal.
-6. On the session's page, **Call off session …** (the red button at the top). Write a
+7. On the session's page, **Call off session …** (the red button at the top). Write a
    reason, for example «No forest afternoon today because of the snow.», and confirm.
    **Expect:** the page first says how many families get an email and names those
    without an address. After confirming: «Called off. … told by email.»; an email to
@@ -221,7 +229,7 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    been cancelled.» on the families' session page and on the page their email links
    to; the session's page offers a **Cancellation notice for the door**. Selecting
    sessions in the list and **Cancel selected sessions** asks the same question.
-7. On the start page, **Remove examples**.
+8. On the start page, **Remove examples**.
    **Expect:** a confirmation page listing the example sessions; after confirming only your
    own session is left.
 

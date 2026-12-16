@@ -175,6 +175,11 @@ online, families are not moved up automatically; see `docs/modules.md`.
 The organiser area's start page shows what is **coming up**: the next five
 sessions, how full each one is, sign-ups not yet confirmed, and links to
 **Share**, the **Poster**, the **Attendance list** and **Copy**.
+The lists of sessions and sign-ups say the same in a few cells per row (a
+session's place, date, time and how full it is; a family's address, session,
+people and status, with marks such as **Here** or did not turn up), and where
+the list is narrow, on a phone or beside the menu, each row becomes a short
+block, so nothing needs scrolling sideways.
 
 **Copy** (**Copy session** at the top of a session's page) opens a new
 session already filled in from that one: title, description, place, map link,

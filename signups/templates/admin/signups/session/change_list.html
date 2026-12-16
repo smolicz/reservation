@@ -3,8 +3,9 @@
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'signups/admin-glance.css' %}">
 <style>
 /* Django floats the tools up onto the title's line; three of them ran over the title on a
-   laptop screen. On wide screens they get their own row under it instead. */
-@media (min-width: 1025px) {
+   laptop screen, and from 768 to 1024 px beside the sidebar they squeezed the list to nothing.
+   Wherever Django floats them they get their own row under it instead. */
+@media (min-width: 768px) {
   #content-main > .object-tools { float: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; margin: 0 0 1rem; }
   #content-main > .object-tools li { float: none; margin-left: 0; }
 }

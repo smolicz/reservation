@@ -1,6 +1,7 @@
 """The numbers an organiser sees for each session: «Demnächst» and the sessions list (Ruling 744)."""
 from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Coalesce
+from django.utils.html import format_html_join
 from django.utils.translation import npgettext
 
 from signups.models import Signup
@@ -32,7 +33,8 @@ def fill_percent(session) -> int:
 def people_words(adults: int, children: int) -> str:
     """«2 Erwachsene, 1 Kind», each part with its own plural, for the organiser's lists.
 
-    A part that is 0 is left out, unless both are: then "0" (Ruling 746). The plurals
+    A part that is 0 is left out, unless both are: then "0" (Ruling 746). Each part stays
+    on one line, so a narrow cell breaks only after the comma (Ruling 781c). The plurals
     have their own context: the families' pages say «1 Erwachsener», the lists
     «1 erwachsene Person» (§3)."""
     parts = []
@@ -40,4 +42,4 @@ def people_words(adults: int, children: int) -> str:
         parts.append(npgettext("organiser list", "%(n)s adult", "%(n)s adults", adults) % {"n": adults})
     if children:
         parts.append(npgettext("organiser list", "%(n)s child", "%(n)s children", children) % {"n": children})
-    return ", ".join(parts) or "0"
+    return format_html_join(", ", '<span class="nowrap">{}</span>', ((part,) for part in parts)) or "0"
