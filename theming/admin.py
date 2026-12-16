@@ -256,7 +256,7 @@ def email_preview_view(request):
 @admin.register(Appearance)
 class AppearanceAdmin(admin.ModelAdmin):
     form = AppearanceForm
-    readonly_fields = ["current_logo", "cover_previews"]
+    readonly_fields = ["current_logo", "cover_previews", "home_screen_icons"]
     save_on_top = True
 
     def get_queryset(self, request):
@@ -277,7 +277,9 @@ class AppearanceAdmin(admin.ModelAdmin):
             # Viewing only: what members see, not a form's empty fields.
             logo = ["current_logo"] if has_logo else []
             cover = ["cover_previews"] if has_cover else []
-        fieldsets = [(None, {"fields": [*LOOK, *logo, "club_name", "welcome_text"]})]
+        fieldsets = [
+            (None, {"fields": [*LOOK, *logo, "club_name", "home_screen_icons", "welcome_text"]})
+        ]
         if cover:
             fieldsets.append((_("Cover picture"), {"fields": cover}))
         return fieldsets
@@ -313,6 +315,32 @@ class AppearanceAdmin(admin.ModelAdmin):
             '<div class="cover-previews">{}</div>'
             '<p><a href="{}" target="_blank" rel="noopener">{}</a></p>',
             frames, reverse("home"), _("Open the home page"),
+        )
+
+    @admin.display(description=_("On the home screen"))
+    def home_screen_icons(self, obj):
+        """The saved iPhone and Android icons at phone size, cut as the phones cut them
+        (Ruling 132)."""
+        version = theme_from(obj).version
+        figures = format_html_join(
+            "",
+            '<figure style="margin:0">'
+            '<img src="{}?v={}" alt="" width="60" height="60" '
+            'style="display:block;border-radius:{};box-shadow:0 0 0 1px var(--border-color)">'
+            '<figcaption style="color:var(--body-quiet-color);font-size:.8125rem;padding-top:4px">'
+            "{}</figcaption></figure>",
+            (
+                (reverse("apple_touch_icon"), version, "13px", _("iPhone")),
+                (reverse("app_icon", kwargs={"name": "maskable-512"}), version, "50%", _("Android")),
+            ),
+        )
+        # The admin indents help beside a field; this one is inside the field.
+        return format_html(
+            '<div style="display:flex;flex-wrap:wrap;gap:24px;text-align:center">{}</div>'
+            '<p class="help" style="margin:8px 0 0;padding:0">{}</p>',
+            figures,
+            _("How the club appears when members add the page to their phone's home screen. "
+              "Shows the saved look."),
         )
 
     @admin.display(description=_("Current logo"))

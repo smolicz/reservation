@@ -31,7 +31,7 @@ PROBE_SIZE = 400
 SUPERSAMPLE = 4
 LOGO_FORMATS = ("PNG", "JPEG", "WEBP")
 # A private-use character: no font here has it, so it draws the fonts' "missing" box.
-NO_GLYPH = ""
+NO_GLYPH = "\ue000"
 # Unreadable, damaged or too big; KeyError and TypeError come from broken EXIF.
 LOGO_ERRORS = (
     OSError, ValueError, SyntaxError, KeyError, TypeError,

@@ -8,7 +8,9 @@ import warnings
 from datetime import datetime, timezone as dt_timezone
 
 import pytest
+from django.contrib.auth.models import Permission, User
 from django.core.cache import cache
+from django.utils.html import escape
 from PIL import Image, ImageChops, ImageColor
 
 from signups import messages
@@ -552,3 +554,71 @@ def test_saving_the_appearance_changes_the_version_in_the_tags(client):
     after = tag_versions(client)
     assert len(before) == len(after) == 1
     assert before != after == {str(current_theme().version)}
+
+
+# ---- The organiser's preview (Ruling 132; §8.12) ----
+
+CHANGE_URL = "/admin/theming/appearance/1/change/"
+HELP = "How the club appears when members add the page to their phone's home screen. Shows the saved look."
+
+
+def image_tag(html: str, src: str) -> str:
+    [tag] = re.findall(rf'<img [^>]*src="{re.escape(src)}"[^>]*>', html)
+    return tag
+
+
+def assert_home_screen_row(html: str):
+    version = current_theme().version
+    assert "On the home screen" in html
+    apple = image_tag(html, f"/apple-touch-icon.png?v={version}")
+    android = image_tag(html, f"/icons/maskable-512.png?v={version}")
+    for tag in (apple, android):
+        assert 'alt=""' in tag and 'width="60"' in tag and 'height="60"' in tag
+    assert "border-radius:13px" in apple
+    assert "border-radius:50%" in android
+    assert html.index(apple) < html.index("<figcaption") < html.index(android)
+    assert re.search(r"<figcaption[^>]*>iPhone</figcaption>", html)
+    assert re.search(r"<figcaption[^>]*>Android</figcaption>", html)
+    assert re.search(rf'<p class="help"[^>]*>{re.escape(escape(HELP))}</p>', html)
+    # In the main fieldset, right after the club name.
+    assert html.index("field-club_name") < html.index("field-home_screen_icons") < html.index("field-welcome_text")
+
+
+def test_the_appearance_page_shows_the_home_screen_icons(admin_client):
+    set_appearance(club_name="Sonnenberg", logo=logo_bytes(), logo_type="image/png")
+    response = admin_client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE="en")
+    assert response.status_code == 200
+    assert_home_screen_row(response.content.decode())
+
+
+def test_a_view_only_organiser_sees_them_too(client):
+    user = User.objects.create_user("viewer", password="x", is_staff=True)
+    user.user_permissions.add(Permission.objects.get(codename="view_appearance"))
+    client.force_login(user)
+    set_appearance(club_name="Sonnenberg")
+    response = client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE="en")
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert 'name="club_name"' not in html  # viewing only
+    assert_home_screen_row(html)
+
+
+def test_the_preview_shows_the_saved_version_after_a_save(admin_client):
+    Appearance.load()
+    Appearance.objects.filter(pk=1).update(updated_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc))
+    cache.clear()
+    old = current_theme().version
+    set_appearance(accent="#a23b72")
+    html = admin_client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert f"?v={old}" not in html
+    assert_home_screen_row(html)
+
+
+def test_the_preview_images_are_served(admin_client, client):
+    Appearance.load()
+    html = admin_client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    version = current_theme().version
+    for src in (f"/apple-touch-icon.png?v={version}", f"/icons/maskable-512.png?v={version}"):
+        image_tag(html, src)
+        response = client.get(src)
+        assert response.status_code == 200 and response["Content-Type"] == "image/png"
