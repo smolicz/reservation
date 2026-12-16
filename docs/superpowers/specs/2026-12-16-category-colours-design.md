@@ -88,3 +88,48 @@ calendar guidance says the same for categories).
 ## 5. Out of scope
 
 - Free colours, colours per session, a legend, colours in the feed or on paper.
+
+## 6. Builder check (binds; overrides §2–§4 where they differ)
+
+A read-only check against the code after round 33, with the CSS tried in Chromium
+(forced colours, dark mode, 320 px, right-to-left). Each point is a ruling.
+
+- **Ruling 430 — the dot's markup and rule (amends 410 and 413).** The dot is
+  `<i class="dot" aria-hidden="true" style="background:#…"></i>`, not a `span`: the chip's
+  `.category-chip span` rules would turn a span into a 28-px pill. CSS:
+  `.dot { display: inline-block; inline-size: .75em; block-size: .75em; border: 1px solid
+  currentColor; border-radius: 50%; }`, `.category-label .dot { margin-inline-end: .3em; }`
+  (the chip already has a `gap`), and `@media (forced-colors: active) { .dot {
+  forced-color-adjust: none; } }` placed *after* the chip's own forced-colours block (a
+  test reads the first one as the chip's). A border, not a `box-shadow`: in forced colours
+  a shadow is dropped and the dot vanished in the check; the border keeps a ring and the
+  rule keeps the hue.
+- **Ruling 431 — one place for the markup.** `COLOUR_CHOICES` (starting with
+  `("", _("No colour"))`) and `COLOUR_HEX` sit next to `Category` in `signups/models.py`;
+  `Category.colour_hex` returns the hex or "". A `{% category_dot category %}` simple tag in
+  `signups/templatetags/categories.py` returns the dot or "", on the same line as the
+  name, so a category without a colour renders byte-for-byte as before. No new include
+  file (it would add a newline). The admin uses the same helper.
+- **Ruling 432 — no lonely dot.** At 320 px Chromium can end a line with a dot and wrap its
+  name; a no-break space does not help. `.category-label:has(.dot) { display:
+  inline-block; vertical-align: top; }` keeps them together (the selector avoids the
+  plain `.category-label {` rule a round-24 test forbids). The «·» may then start the next
+  line, which reads fine.
+- **Ruling 433 — the admin (replaces 416).** `CategoryAdmin.fields` gains `colour`;
+  `radio_fields = {"colour": admin.HORIZONTAL}`. A small radio widget's option template
+  shows the radio, then the dot, then the name; the session's category boxes get the
+  same dot through their own option template (`create_option` reads `colour_hex`). The
+  admin's one `.dot` rule goes in `theming/templates/admin/base_site.html`'s style block.
+  The category list gets a column **Colour** (dot and colour name) after the name;
+  `list_editable` stays the order alone.
+- **Ruling 434 — the migration (amends 409).** `signups/0012_category_colour`, after
+  `signups/0011_category_name_key`; rounds 31–34 change only `theming`, so there is no
+  dependency on them. Its `choices` match the model exactly (`makemigrations --check`).
+- **Ruling 435 — the examples.** `demo._category(name, order, colour)`, with the colour in
+  `defaults`: a club's own category that happens to share an example's name keeps its own
+  colour.
+- **Ruling 436 — paper.** Printing a session page drops backgrounds, so the dot prints as
+  a hollow ring next to the name. Accepted.
+- **Ruling 437 — the size budget.** The members' rules come to about 300 bytes; raise the
+  `site.css` cap by at most 400 in the four tests that pin it, with the reason. The
+  admin's rule has no cap.
