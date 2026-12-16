@@ -295,7 +295,11 @@ def test_german(admin_client):
     assert "von 4 erledigt" in html
     assert "Dem Verein einen Namen geben" in html
     html = admin_client.get(reverse(REMOVE), **DE).content.decode()
-    assert "Beispiel-Anlässe und ihre" in html  # needs the German catalogue (added by the controller)
+    assert "Beispielanlässe und ihre Anmeldungen entfernen?" in html
+    assert "Dabei werden" in html and "Anmeldungen entfernt." in html
+    assert "Ja, Beispiele entfernen" in html and "Abbrechen" in html
+    # "Start" is the admin's own word for its home page.
+    assert '>Start</a>' in html
 
 
 def test_examples_step_needs_delete_permission(client):

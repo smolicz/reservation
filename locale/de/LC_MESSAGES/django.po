@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 06:22+0100\n"
+"POT-Creation-Date: 2026-12-16 06:48+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -106,6 +106,18 @@ msgstr "Vorschau"
 
 msgid "taking place"
 msgstr "findet statt"
+
+msgid "There are no example sessions."
+msgstr "Es gibt keine Beispielanlässe."
+
+#, python-format
+msgid "Removed %(n)d example session."
+msgid_plural "Removed %(n)d example sessions."
+msgstr[0] "%(n)d Beispielanlass entfernt."
+msgstr[1] "%(n)d Beispielanlässe entfernt."
+
+msgid "Remove examples"
+msgstr "Beispiele entfernen"
 
 msgid ""
 "The place changed, so the map link to the old meeting point was removed. Add "
@@ -494,6 +506,19 @@ msgstr ""
 "Familien abonnieren den Vereinskalender auf der Startseite. Für «Per URL "
 "abonnieren» in einer Kalender-App verwenden Sie diese Adresse:"
 
+msgid "First steps"
+msgstr "Erste Schritte"
+
+#, python-format
+msgid "%(done)s of %(total)s done"
+msgstr "%(done)s von %(total)s erledigt"
+
+msgid "Done:"
+msgstr "Erledigt:"
+
+msgid "Hide these steps"
+msgstr "Diese Schritte ausblenden"
+
 #, python-format
 msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
 msgstr "Erwachsene: %(adults)s · Kinder: %(children)s · Total: %(total)s"
@@ -616,12 +641,11 @@ msgstr "QR-Code (PNG)"
 msgid "Print attendance list"
 msgstr "Anwesenheitsliste drucken"
 
-msgid ""
-"This is an example session. Remove all examples with: python manage.py demo "
-"--remove"
-msgstr ""
-"Dies ist ein Beispielanlass. Alle Beispiele entfernen Sie mit: python manage."
-"py demo --remove"
+msgid "This is an example session."
+msgstr "Dies ist ein Beispielanlass."
+
+msgid "Remove all examples"
+msgstr "Alle Beispiele entfernen"
 
 msgid ""
 "The link, the WhatsApp message and the poster are ready once the session is "
@@ -629,6 +653,38 @@ msgid ""
 msgstr ""
 "Link, WhatsApp-Nachricht und Plakat stehen bereit, sobald der Anlass "
 "gespeichert ist."
+
+msgid "Home"
+msgstr "Start"
+
+#, python-format
+msgid "Remove the %(n)s example session and its sign-ups?"
+msgid_plural "Remove the %(n)s example sessions and their sign-ups?"
+msgstr[0] "%(n)s Beispielanlass und seine Anmeldungen entfernen?"
+msgstr[1] "%(n)s Beispielanlässe und ihre Anmeldungen entfernen?"
+
+#, python-format
+msgid "%(n)s sign-up is removed with it."
+msgid_plural "%(n)s sign-ups are removed with them."
+msgstr[0] "Dabei wird %(n)s Anmeldung entfernt."
+msgstr[1] "Dabei werden %(n)s Anmeldungen entfernt."
+
+msgid "The sample cover picture is removed too."
+msgstr "Das Titelbild der Beispiele wird ebenfalls entfernt."
+
+msgid ""
+"Some of these sign-ups have an email address and may come from real "
+"families. They are removed without an email."
+msgstr ""
+"Einige dieser Anmeldungen haben eine E-Mail-Adresse und stammen vielleicht "
+"von echten Familien. Sie werden entfernt, ohne dass eine E-Mail verschickt "
+"wird."
+
+msgid "Yes, remove the examples"
+msgstr "Ja, Beispiele entfernen"
+
+msgid "Cancel"
+msgstr "Abbrechen"
 
 msgid "Open map"
 msgstr "Karte öffnen"
@@ -1131,6 +1187,21 @@ msgstr "Heute"
 msgctxt "day word"
 msgid "Tomorrow"
 msgstr "Morgen"
+
+msgid "Give the club its name"
+msgstr "Dem Verein einen Namen geben"
+
+msgid "Appearance"
+msgstr "Erscheinungsbild"
+
+msgid "Make it look like your club"
+msgstr "Das Erscheinungsbild anpassen"
+
+msgid "Add your first session"
+msgstr "Den ersten Anlass erfassen"
+
+msgid "Remove the examples"
+msgstr "Die Beispiele entfernen"
 
 msgid "We could not send the email. Please try again in a moment."
 msgstr ""
