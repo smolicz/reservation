@@ -571,3 +571,43 @@ def test_without_its_parts_the_script_leaves_the_page_alone():
         capture_output=True, text=True, check=True, timeout=30,
     )
     assert out.stdout.strip() == "ok"
+
+
+# ---- task 4: the style (Rulings 793, 959) ----
+
+def page_styles(html) -> str:
+    return "\n".join(re.findall(r"<style>(.*?)</style>", head_of(html), re.S))
+
+
+def rule(css, selector) -> str:
+    found = re.search(rf"(?:^|\n){re.escape(selector)}\{{([^}}]*)\}}", css)
+    assert found, selector
+    return found.group(1)
+
+
+@pytest.mark.parametrize("url", ["add", "copy", "change"])
+def test_the_boxes_have_djangos_text_box_look_at_44_px(admin_client, url):
+    s = make_session()
+    css = page_styles(html_of(admin_client, {"add": ADD, "copy": copy_url(s), "change": change_url(s)}[url]))
+    both = rule(css, ".datetime input[type=date],.datetime input[type=time]").split(";")
+    for declaration in ("border:1px solid var(--border-color)", "background:var(--body-bg)", "color:var(--body-fg)",
+                        "border-radius:4px", "padding:5px 6px", "min-height:44px", "box-sizing:border-box",
+                        "max-width:100%"):
+        assert declaration in both, declaration
+    assert rule(css, ".datetime input[type=date]") == "width:11rem"
+    assert rule(css, ".datetime input[type=time]") == "width:8.5rem"
+    assert "font-size:1rem" in css[css.index("@media (max-width:1024px)"):]  # as Django's boxes on a phone
+
+
+def test_the_durations_have_the_admins_button_look_at_44_px_and_stay_hidden_until_shown(admin_client):
+    css = page_styles(html_of(admin_client, change_url(make_session())))
+    assert rule(css, ".durations[hidden]") == "display:none!important"
+    assert "display:flex" in rule(css, ".durations") and "flex-wrap:wrap" in rule(css, ".durations")
+    assert "min-height:44px" in rule(css, ".durations .button")
+    assert "color:var(--body-quiet-color)" in rule(css, ".dates-said")
+    assert "outline" not in css[css.index(".datetime input"):]  # focus keeps the admin's own outline
+
+
+def test_a_viewers_page_has_no_date_rules(client):
+    css = page_styles(html_of(staff(client, "view_session"), change_url(make_session())))
+    assert ".durations" not in css and "input[type=date]" not in css
