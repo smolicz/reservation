@@ -14,6 +14,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 
 def new_public_id() -> str:
@@ -211,6 +212,27 @@ COLOUR_HEX = {
     "purple": "#CC79A7",
 }
 
+# A category's sign (Rulings 2001, 2002): twelve line drawings of our own, in signs.svg. The
+# labels say what an organiser would use the sign for. Pages build the markup from SIGN_KEYS,
+# never from the stored value.
+SIGN_CHOICES = [
+    ("", _("No sign")),
+    # Translators: the pictures an organiser can put before a category's name.
+    ("ball", pgettext_lazy("category sign", "Ball")),
+    ("brush", pgettext_lazy("category sign", "Brush")),
+    ("note", pgettext_lazy("category sign", "Music")),
+    ("leaf", pgettext_lazy("category sign", "Leaf")),
+    ("book", pgettext_lazy("category sign", "Book")),
+    ("pram", pgettext_lazy("category sign", "Pram")),
+    ("waves", pgettext_lazy("category sign", "Water")),
+    ("pot", pgettext_lazy("category sign", "Cooking")),
+    ("flask", pgettext_lazy("category sign", "Science")),
+    ("puzzle", pgettext_lazy("category sign", "Games")),
+    ("tent", pgettext_lazy("category sign", "Tent")),
+    ("star", pgettext_lazy("category sign", "Star")),
+]
+SIGN_KEYS = {key: key for key, _label in SIGN_CHOICES if key}
+
 
 class Category(models.Model):
     """The club's own word for a kind of session or its audience: "Toddlers", "Crafts".
@@ -226,6 +248,8 @@ class Category(models.Model):
     name_key = models.CharField(max_length=200, unique=True, editable=False)
     # A dot in this colour before the name; the name stays the meaning (WCAG 1.4.1).
     colour = models.CharField(_("colour"), max_length=10, blank=True, default="", choices=COLOUR_CHOICES)
+    # A small picture before the name, in the colour's disc if there is one (Rulings 2001-2004).
+    sign = models.CharField(_("sign"), max_length=20, blank=True, default="", choices=SIGN_CHOICES)
 
     class Meta:
         verbose_name = _("category")
@@ -239,6 +263,12 @@ class Category(models.Model):
     def colour_hex(self) -> str:
         """The colour as "#RRGGBB", or "" for none and for a key this version does not know."""
         return COLOUR_HEX.get(self.colour, "")
+
+    @property
+    def sign_key(self) -> str:
+        """The sign's key from the fixed twelve, or "" for none and for a key this version does
+        not know (Ruling 2022)."""
+        return SIGN_KEYS.get(self.sign, "")
 
     def _key_fits_name(self) -> bool:
         """Whether `name_key` belongs to the name: its key, or the `<key>#<pk>` the name-key

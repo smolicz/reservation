@@ -1,0 +1,252 @@
+"""Round 64: a sign for each category (Rulings 2001-2012, amended by 2021-2030; §5 binds)."""
+import re
+from io import StringIO
+from pathlib import Path
+from xml.etree import ElementTree
+
+import pytest
+from django.core.management import call_command
+from django.db import connection
+from django.db.migrations.loader import MigrationLoader
+from django.template import Context, Template
+from django.utils import translation
+
+from signups.models import COLOUR_HEX, SIGN_CHOICES, Category
+
+pytestmark = pytest.mark.django_db
+ROOT = Path(__file__).resolve().parent.parent
+SPRITE = ROOT / "signups/static/signups/signs.svg"
+SIGNS = ["ball", "brush", "note", "leaf", "book", "pram", "waves", "pot", "flask", "puzzle", "tent", "star"]
+LABELS = ["Ball", "Brush", "Music", "Leaf", "Book", "Pram", "Water", "Cooking", "Science", "Games", "Tent", "Star"]
+# Ruling 2021: each colour's contrast with black ink and with white ink, and the ink it gets.
+INKS = {
+    "orange": (9.32, 2.25, "#000"), "sky": (9.10, 2.31, "#000"), "green": (6.14, 3.42, "#000"),
+    "yellow": (15.88, 1.32, "#000"), "blue": (4.05, 5.19, "#fff"), "red": (5.43, 3.87, "#000"),
+    "purple": (6.86, 3.06, "#000"),
+}
+PAINT = ('fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+         'stroke-linejoin="round" aria-hidden="true" focusable="false"')
+
+
+def sign(key):
+    """The bare sign as pages write it (Rulings 2003, 2030)."""
+    return f'<svg class="sign" width="1em" height="1em" {PAINT}><use href="/static/signups/signs.svg#sign-{key}"/></svg>'
+
+
+def disc(key, colour):
+    hex_colour, ink = COLOUR_HEX[colour], INKS[colour][2]
+    return f'<i class="sign-disc" aria-hidden="true" style="background:{hex_colour};color:{ink}">{sign(key)}</i>'
+
+
+def dot(colour):
+    return f'<i class="dot" aria-hidden="true" style="background:{COLOUR_HEX[colour]}"></i>'
+
+
+# ---- The ink on each disc (Rulings 2004, 2021) ----
+
+@pytest.mark.parametrize("colour", list(INKS))
+def test_each_colour_gets_the_ink_with_the_higher_contrast(colour):
+    from signups.templatetags.categories import ink_on
+    from theming.palette import contrast
+
+    hex_colour = COLOUR_HEX[colour]
+    on_black, on_white, ink = INKS[colour]
+    assert (round(contrast(hex_colour, "#000000"), 2), round(contrast(hex_colour, "#ffffff"), 2)) == (on_black, on_white)
+    assert ink_on(hex_colour) == ink
+    # Below 4.5 would be a failure to report, not a colour to tweak.
+    assert max(on_black, on_white) >= 4.5
+
+
+def test_the_table_covers_every_colour():
+    assert list(INKS) == list(COLOUR_HEX)
+
+
+@pytest.mark.parametrize("value", ["", "#e69f00", "#FFFFFF", "red", '"><b>'])
+def test_the_ink_comes_only_for_a_colour_of_the_table(value):
+    from signups.templatetags.categories import ink_on
+
+    with pytest.raises(ValueError):
+        ink_on(value)
+
+
+# ---- The field (Rulings 2001, 2002, 2022, 2028) ----
+
+def test_the_choices_in_order_with_no_sign_first():
+    with translation.override("en"):
+        assert [(key, str(label)) for key, label in SIGN_CHOICES] == [("", "No sign"), *zip(SIGNS, LABELS)]
+
+
+def test_the_labels_carry_their_context():
+    # «Water» or «Games» may name something else elsewhere: the twelve have their own context.
+    source = (ROOT / "signups/models.py").read_text(encoding="utf-8")
+    for key, label in zip(SIGNS, LABELS):
+        assert f'("{key}", pgettext_lazy("category sign", "{label}")),' in source
+    assert '("", _("No sign")),' in source
+
+
+def test_the_field():
+    field = Category._meta.get_field("sign")
+    assert field.max_length == 20 and field.blank and field.default == ""
+    assert field.choices == SIGN_CHOICES
+    with translation.override("en"):
+        assert str(field.verbose_name) == "sign"
+
+
+def test_no_sign_by_default():
+    category = Category.objects.create(name="Toddlers")
+    category.refresh_from_db()
+    assert category.sign == "" and category.sign_key == ""
+
+
+@pytest.mark.parametrize("key", SIGNS)
+def test_the_key_comes_from_the_fixed_twelve(key):
+    category = Category.objects.create(name="Toddlers", sign=key)
+    category.refresh_from_db()
+    assert category.sign_key == key
+
+
+@pytest.mark.parametrize("stored", ["moon", "BALL", "ball ", " ", "ball;x", '"><b>', "sign-ball"])
+def test_a_key_this_version_does_not_know_has_no_sign(stored):
+    category = Category.objects.create(name="Toddlers")
+    Category.objects.filter(pk=category.pk).update(sign=stored)
+    category.refresh_from_db()
+    assert category.sign_key == ""
+
+
+def test_the_migration_follows_the_question_one():
+    loader = MigrationLoader(connection)
+    migration = loader.get_migration("signups", "0017_category_sign")
+    assert migration.dependencies == [("signups", "0016_session_question_signup_answer")]
+    assert [key for key, _label in migration.operations[0].field.choices] == ["", *SIGNS]
+
+
+def test_the_migration_matches_the_model():
+    call_command("makemigrations", "signups", "--check", "--dry-run", stdout=StringIO())
+
+
+# ---- The drawings (Rulings 2002, 2003, 2030) ----
+
+def test_the_sprite_holds_the_twelve_and_nothing_else():
+    assert SPRITE.stat().st_size <= 4000
+    root = ElementTree.parse(SPRITE).getroot()
+    svg = "{http://www.w3.org/2000/svg}"
+    assert root.tag == f"{svg}svg"
+    assert [child.tag for child in root] == [f"{svg}symbol"] * 12
+    assert [child.get("id") for child in root] == [f"sign-{key}" for key in SIGNS]
+    assert all(child.get("viewBox") == "0 0 24 24" for child in root)
+    assert [element.get("id") for element in root.iter() if element.get("id")] == [f"sign-{key}" for key in SIGNS]
+
+
+def test_the_drawings_have_no_paint_of_their_own():
+    """The outer <svg> paints them, through <use> (Ruling 2030): line drawings in currentColor."""
+    root = ElementTree.parse(SPRITE).getroot()
+    shapes = {"path", "circle"}
+    for symbol in root:
+        assert symbol.attrib.keys() == {"id", "viewBox"}
+        for element in symbol.iter():
+            if element is symbol:
+                continue
+            assert element.tag.split("}")[1] in shapes, symbol.get("id")
+            assert not {"fill", "stroke", "stroke-width", "style", "class", "transform"} & element.attrib.keys()
+
+
+def test_the_drawings_keep_inside_the_grid():
+    """About 2px from each edge, as the other icons: every point the paths name stays within 2-22."""
+    root = ElementTree.parse(SPRITE).getroot()
+    for symbol in root:
+        for element in symbol.iter("{http://www.w3.org/2000/svg}circle"):
+            cx, cy, r = (float(element.get(name)) for name in ("cx", "cy", "r"))
+            assert 2 <= cx - r and cx + r <= 22 and 2 <= cy - r and cy + r <= 22, symbol.get("id")
+        for element in symbol.iter("{http://www.w3.org/2000/svg}path"):
+            for x, y in absolute_points(element.get("d")):
+                assert 2 <= x <= 22 and 2 <= y <= 22, (symbol.get("id"), x, y)
+
+
+def absolute_points(d):
+    """The end points of a path's commands, made absolute (enough for M, L, H, V, C, S, Q, A, Z)."""
+    tokens = re.findall(r"[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.?\d*|\.\d+)", d)
+    sizes = {"m": 2, "l": 2, "h": 1, "v": 1, "c": 6, "s": 4, "q": 4, "t": 2, "a": 7, "z": 0}
+    x = y = start_x = start_y = 0.0
+    command, i, points = None, 0, []
+    while i < len(tokens):
+        if tokens[i].isalpha():
+            command = tokens[i]
+            i += 1
+            if command in "Zz":
+                x, y = start_x, start_y
+                continue
+        args = [float(t) for t in tokens[i:i + sizes[command.lower()]]]
+        i += len(args)
+        relative = command.islower()
+        kind = command.lower()
+        if kind == "h":
+            x = x + args[0] if relative else args[0]
+        elif kind == "v":
+            y = y + args[0] if relative else args[0]
+        else:
+            ex, ey = args[-2], args[-1]
+            x, y = (x + ex, y + ey) if relative else (ex, ey)
+        if kind == "m":
+            start_x, start_y = x, y
+            command = "l" if relative else "L"  # further pairs are lines
+        points.append((x, y))
+    return points
+
+
+def test_the_sprite_is_well_formed_for_the_browser():
+    text = SPRITE.read_text(encoding="utf-8")
+    assert text.startswith('<svg xmlns="http://www.w3.org/2000/svg">')
+    assert "<!--" not in text and "<script" not in text and "href" not in text
+
+
+# ---- The badge (Rulings 2004, 2022, 2030) ----
+
+def render(category):
+    return Template("{% load categories %}[{% category_dot category %}]").render(Context({"category": category}))
+
+
+@pytest.mark.parametrize("colour", list(INKS))
+def test_a_sign_with_a_colour_sits_in_its_disc(colour):
+    assert render(Category(colour=colour, sign="pram")) == f"[{disc('pram', colour)}]"
+
+
+@pytest.mark.parametrize("key", SIGNS)
+def test_a_sign_without_a_colour_stands_alone(key):
+    assert render(Category(sign=key)) == f"[{sign(key)}]"
+
+
+@pytest.mark.parametrize("colour", list(INKS))
+def test_a_colour_without_a_sign_keeps_its_dot_byte_for_byte(colour):
+    from signups.templatetags.categories import colour_dot
+
+    assert render(Category(colour=colour)) == f"[{dot(colour)}]" == f"[{colour_dot(COLOUR_HEX[colour])}]"
+
+
+@pytest.mark.parametrize("stored", ["moon", "BALL", '"><b>'])
+def test_an_unknown_sign_shows_as_none(stored):
+    assert render(Category(colour="sky", sign=stored)) == f"[{dot('sky')}]"
+    assert render(Category(sign=stored)) == "[]"
+    assert render(Category(colour="teal", sign=stored)) == "[]"
+
+
+def test_an_unknown_colour_with_a_sign_shows_the_sign_alone():
+    assert render(Category(colour="teal", sign="star")) == f"[{sign('star')}]"
+
+
+def test_the_badge_is_hidden_and_the_svg_can_draw_without_css():
+    html = render(Category(colour="blue", sign="book"))
+    assert html.count('aria-hidden="true"') == 2 and 'focusable="false"' in html
+    assert 'width="1em" height="1em"' in html  # never 300×150 where signs.css is missing
+    for paint in ('fill="none"', 'stroke="currentColor"', 'stroke-width="2"',
+                  'stroke-linecap="round"', 'stroke-linejoin="round"'):
+        assert paint in html
+
+
+def test_the_markup_is_built_from_the_twelve_never_the_stored_value():
+    from signups.templatetags import categories
+
+    category = Category(sign="leaf")
+    key = category.sign_key
+    assert key == "leaf"
+    assert categories.sign_svg("leaf") == sign("leaf")
+    assert categories.sign_svg('leaf"><b>') == "" and categories.sign_svg("") == ""
