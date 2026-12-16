@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 07:35+0100\n"
+"POT-Creation-Date: 2026-12-16 07:55+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -413,6 +413,49 @@ msgstr "Bild"
 msgid "pictures"
 msgstr "Bilder"
 
+msgid "Note"
+msgstr "Mitteilung"
+
+msgid "Notes sent"
+msgstr "Gesendete Mitteilungen"
+
+msgid "Also the waiting list"
+msgstr "Auch an die Warteliste"
+
+#, python-format
+msgid "Goes to %(n)d family."
+msgid_plural "Goes to %(n)d families."
+msgstr[0] "Geht an %(n)d Familie."
+msgstr[1] "Geht an %(n)d Familien."
+
+#, python-format
+msgid "and %(n)d more"
+msgstr "und %(n)d weitere"
+
+#, python-format
+msgid "Note sent to %(n)d family."
+msgid_plural "Note sent to %(n)d families."
+msgstr[0] "Mitteilung an %(n)d Familie gesendet."
+msgstr[1] "Mitteilung an %(n)d Familien gesendet."
+
+msgid "The note could not be sent to any family."
+msgstr "Die Mitteilung konnte keiner Familie gesendet werden."
+
+msgid "Write to the families"
+msgstr "Den Familien schreiben"
+
+#, python-format
+msgid "Send to %(n)d family"
+msgid_plural "Send to %(n)d families"
+msgstr[0] "An %(n)d Familie senden"
+msgstr[1] "An %(n)d Familien senden"
+
+#, python-format
+msgid "%(n)d family"
+msgid_plural "%(n)d families"
+msgstr[0] "%(n)d Familie"
+msgstr[1] "%(n)d Familien"
+
 msgid "Late cancellations and no-shows"
 msgstr "Späte Abmeldungen und Nichterscheinen"
 
@@ -431,6 +474,10 @@ msgstr "Das Bild ist zu klein. Es muss mindestens 480 × 270 Pixel gross sein."
 
 msgid "Too many attempts. Please try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
+
+#, python-format
+msgid "This note was already sent at %(time)s."
+msgstr "Diese Mitteilung wurde bereits um %(time)s gesendet."
 
 msgid "Sign up now"
 msgstr "Jetzt anmelden"
@@ -634,6 +681,9 @@ msgstr "QR-Code: Link zur Startseite"
 msgid "All sessions and sign-up"
 msgstr "Alle Anlässe und Anmeldung"
 
+msgid "No notes sent yet."
+msgstr "Noch keine Mitteilungen gesendet."
+
 msgid "This session is cancelled; there is nothing to share."
 msgstr "Dieser Anlass ist abgesagt. Es gibt nichts zu teilen."
 
@@ -704,6 +754,14 @@ msgstr ""
 
 msgid "Home"
 msgstr "Start"
+
+#, python-format
+msgid "No email address, please tell them yourself: %(names)s"
+msgstr "Ohne E-Mail-Adresse, bitte selbst benachrichtigen: %(names)s"
+
+msgid "The number of families changed; check and send again."
+msgstr ""
+"Die Zahl der Familien hat sich geändert. Bitte prüfen und nochmals senden."
 
 #, python-format
 msgid "Remove the %(n)s example session and its sign-ups?"
@@ -913,6 +971,14 @@ msgstr ""
 #, python-format
 msgid "You have a place: %(title)s"
 msgstr "Sie haben einen Platz: %(title)s"
+
+#, python-format
+msgid "A note from %(club)s about %(title)s:"
+msgstr "Eine Mitteilung von %(club)s zu %(title)s:"
+
+#, python-format
+msgid "Note about «%(title)s»"
+msgstr "Mitteilung zu «%(title)s»"
 
 msgid "A reminder: you have a place in this session."
 msgstr "Zur Erinnerung: Sie haben einen Platz für diesen Anlass."
