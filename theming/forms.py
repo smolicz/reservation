@@ -56,7 +56,7 @@ class AppearanceForm(forms.ModelForm):
         model = Appearance
         fields = [
             "accent", "second_colour", "background", "font", "heading_font", "corners", "header",
-            "pattern", "layout", "dark_mode", "club_name", "welcome_text",
+            "pattern", "layout", "text_size", "dark_mode", "club_name", "welcome_text",
         ]
         widgets = {"second_colour": SecondColourInput}
         help_texts = {

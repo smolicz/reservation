@@ -96,6 +96,10 @@ class Appearance(models.Model):
         LIST = "list", _("List")
         CARDS = "cards", _("Picture cards")
 
+    class TextSize(models.TextChoices):
+        STANDARD = "standard", _("Standard")
+        LARGER = "larger", _("Larger")
+
     class DarkMode(models.TextChoices):
         AUTO = "auto", _("Follow the device")
         OFF = "off", _("Always light")
@@ -143,6 +147,13 @@ class Appearance(models.Model):
         help_text=_(
             "Picture cards show each session's picture large, in up to three columns on wide "
             "screens. Best when most sessions have a picture."
+        ),
+    )
+    text_size = models.CharField(
+        _("Text size"), max_length=10, choices=TextSize, default=TextSize.STANDARD,
+        help_text=_(
+            "Larger makes all text on the members' pages about an eighth bigger, for clubs with "
+            "many older members. Members can still zoom further in their browser."
         ),
     )
     dark_mode = models.CharField(
@@ -230,6 +241,7 @@ class EarlierLook(models.Model):
     header = models.CharField(max_length=10, default=Appearance.Header.LIGHT)
     pattern = models.CharField(max_length=10, default=Appearance.Pattern.NONE)
     layout = models.CharField(max_length=10, default=Appearance.Layout.LIST)
+    text_size = models.CharField(max_length=10, default=Appearance.TextSize.STANDARD)
     dark_mode = models.CharField(max_length=4, default=Appearance.DarkMode.AUTO)
     used_until = models.DateTimeField(db_index=True)
 

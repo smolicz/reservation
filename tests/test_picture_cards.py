@@ -49,7 +49,7 @@ HELP = ("Picture cards show each session's picture large, in up to three columns
         "Best when most sessions have a picture.")
 OLD = {"accent": "#1f6f5c", "background": "plain", "font": "standard", "corners": "soft",
        "header": "light", "pattern": "none", "layout": "cards", "dark_mode": "auto",
-       "second_colour": "", "heading_font": "same"}
+       "second_colour": "", "heading_font": "same", "text_size": "standard"}
 
 
 @pytest.fixture(autouse=True)
@@ -94,7 +94,7 @@ def test_models_need_no_further_migration():
 
 def test_layout_is_part_of_the_look_after_pattern():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "header", "pattern", "layout", "dark_mode")  # round 27 added the second colour, round 28 the heading font
+                    "header", "pattern", "layout", "text_size", "dark_mode")  # round 27 added the second colour, round 28 the heading font, round 30 the text size
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 
@@ -151,7 +151,7 @@ def test_editor_shows_layout_select_after_pattern_with_help(admin_client):
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("pattern")
-    assert names[start:start + 3] == ["pattern", "layout", "dark_mode"]
+    assert names[start:start + 4] == ["pattern", "layout", "text_size", "dark_mode"]  # round 30: text size
     select = re.search(r'<select name="layout"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
         ("list", "List"), ("cards", "Picture cards"),

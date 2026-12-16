@@ -30,8 +30,8 @@ def test_the_select_comes_after_header_and_pattern_with_its_help(admin_client):
     html = change_page(admin_client)
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("header")
-    # Round 23 added the pattern, round 25 the layout.
-    assert names[start:start + 4] == ["header", "pattern", "layout", "dark_mode"]
+    # Round 23 added the pattern, round 25 the layout, round 30 the text size.
+    assert names[start:start + 5] == ["header", "pattern", "layout", "text_size", "dark_mode"]
     assert "Choose “Always light” if your logo or cover picture does not suit a dark page." in html
     assert '<option value="auto" selected>' in html and "Always light" in html
 

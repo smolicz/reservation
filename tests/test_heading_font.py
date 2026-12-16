@@ -17,7 +17,7 @@ FONTS = ["standard", "rounded", "classic", "modern", "legible"]
 # The look as test_earlier_looks keeps it, with the heading font.
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "header": "light", "pattern": "none",
-        "layout": "list", "dark_mode": "auto"}
+        "layout": "list", "text_size": "standard", "dark_mode": "auto"}
 
 
 @pytest.fixture(autouse=True)
@@ -160,7 +160,7 @@ def test_the_theme_resolves_one_spelling_for_unsaved_looks():
 
 def test_the_heading_font_is_part_of_the_look_right_after_the_font():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "header", "pattern", "layout", "dark_mode")
+                    "header", "pattern", "layout", "text_size", "dark_mode")  # round 30 added the text size
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 

@@ -2,7 +2,7 @@ from theming.models import EarlierLook, normalise_heading
 from theming.palette import normalize_hex
 
 LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "header",
-        "pattern", "layout", "dark_mode")
+        "pattern", "layout", "text_size", "dark_mode")
 KEEP = 6
 
 
