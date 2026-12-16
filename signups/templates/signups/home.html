@@ -1,5 +1,5 @@
 {% extends "signups/base.html" %}
-{% load i18n %}
+{% load i18n daywords %}
 {% block cover %}{% if theme.cover %}<div class="cover"><img src="{{ theme.cover.small_url }}"{% if theme.cover.width > theme.cover.small_width %} srcset="{{ theme.cover.small_url }} {{ theme.cover.small_width }}w, {{ theme.cover.large_url }} {{ theme.cover.width }}w"{% endif %} sizes="100vw" width="{{ theme.cover.width }}" height="{{ theme.cover.height }}" alt="" fetchpriority="high" decoding="async" style="object-position: {{ theme.cover.position }}"></div>{% endif %}{% endblock %}
 {% block content %}
 {% if theme.logo_url or theme.welcome_text %}
@@ -15,6 +15,7 @@
 {% if months|length > 1 %}<h2 class="month">{{ month.grouper|date:"F Y" }}</h2>{% endif %}
 <ul class="session-list" role="list">
   {% for session, places_left in month.list %}
+  {% day_word session as word %}
   <li>
     <a class="card session-card" href="{% url 'session_detail' session.public_id %}">
       {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}
@@ -22,8 +23,11 @@
         <strong>{{ session.title }}</strong>
         <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>
         <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
-        {% if session.is_example or places_left is not None %}
+        {% if word or session.is_example or places_left is not None %}
         <span class="chips">
+        {% if word %}
+        <span class="chip chip-soon">{% include "signups/icons/calendar.svg" %}{{ word }}</span>
+        {% endif %}
         {% if session.is_example %}
         <span class="chip chip-neutral">{% include "signups/icons/info.svg" %}<span>{% translate "Example" %}</span></span>
         {% endif %}

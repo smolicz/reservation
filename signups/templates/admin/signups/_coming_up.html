@@ -1,11 +1,12 @@
-{% load i18n organiser %}
+{% load i18n organiser daywords %}
 <section class="module coming-up" aria-labelledby="coming-up-heading">
   <h2 id="coming-up-heading">{% translate "Coming up" %}</h2>
   {% if upcoming %}
   <ul>
     {% for s in upcoming %}
+    {% day_word s as word %}
     <li>
-      <span class="cu-when">{{ s.starts_at|date:"D" }}, {{ s.starts_at|date:"DATE_FORMAT" }}, {{ s.starts_at|date:"H:i" }}</span>
+      <span class="cu-when">{% if word %}{{ word }}{% else %}{{ s.starts_at|date:"D" }}{% endif %}, {{ s.starts_at|date:"DATE_FORMAT" }}, {{ s.starts_at|date:"H:i" }}</span>
       <a href="{% url 'admin:signups_session_change' s.pk %}" class="cu-title" id="cu-title-{{ s.pk }}">{{ s.title }}</a>
       {% if s.is_example %}<span class="cu-example">({% translate "Example" %})</span>{% endif %}
       <span class="cu-numbers">

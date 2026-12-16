@@ -232,7 +232,8 @@ def test_home_shows_no_places_once_a_session_has_started(client):
     make_signup(running, adults=1, children=1)
     html = page(client, "/")
     assert "Running" in html
-    assert 'class="chip ' not in html
+    assert html.count('class="chip ') == 1  # only the day word, no places
+    assert re.search(r'class="chip chip-soon">.*?Happening now</span>', html, re.S)
 
 
 def test_stepper_announces_the_field_label_with_the_number():
