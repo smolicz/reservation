@@ -345,3 +345,12 @@ club colour."; "Straight"; "Curve"; "Slant"; "Wave". With msgctxt "earlier look"
 - **1750p – Not done here.** The German (1714) is the main session's; no `makemessages` or
   `compilemessages` was run and `locale/` is untouched. `docs/test-tour.md` is unchanged:
   the plan does not ask for a step.
+
+## 5. The German (Ruling 1760)
+
+- **Ruling 1760 — the words in German.** The field reads «Rand der Kopfzeile», with the help
+  «Sichtbar bei der Kopfzeile in Vereinsfarbe.» (the choice it depends on is «Kopfzeile in
+  Vereinsfarbe»). The shapes are nouns, as an organiser would name them: «Gerade», «Bogen»,
+  «Schräge», «Welle». An earlier look names its edge with an adjective, beside «Kopfzeile in
+  Vereinsfarbe»: «Gerader Rand», «Gebogener Rand», «Schräger Rand», «Gewellter Rand».
+  `tests/test_german_round61.py` pins them all, and was red before the catalogue had them.

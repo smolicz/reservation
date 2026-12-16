@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 22:53+0100\n"
+"POT-Creation-Date: 2026-12-16 23:06+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2497,6 +2497,26 @@ msgctxt "earlier look"
 msgid "Confetti"
 msgstr "Konfettimuster"
 
+#. Translators: an earlier look's header band ends in a straight line.
+msgctxt "earlier look"
+msgid "Straight edge"
+msgstr "Gerader Rand"
+
+#. Translators: an earlier look's header band ends in one shallow arc.
+msgctxt "earlier look"
+msgid "Curved edge"
+msgstr "Gebogener Rand"
+
+#. Translators: an earlier look's header band ends in a slanted line.
+msgctxt "earlier look"
+msgid "Slanted edge"
+msgstr "Schräger Rand"
+
+#. Translators: an earlier look's header band ends in a row of soft waves.
+msgctxt "earlier look"
+msgid "Wavy edge"
+msgstr "Gewellter Rand"
+
 msgctxt "earlier look"
 msgid "List"
 msgstr "Startseite als Liste"
@@ -2972,6 +2992,22 @@ msgstr "Wellen"
 msgid "Confetti"
 msgstr "Konfetti"
 
+#. Translators: a choice for the lower edge of the header band: a straight line, as before.
+msgid "Straight"
+msgstr "Gerade"
+
+#. Translators: a choice for the lower edge of the header band: one shallow arc, lowest in the middle.
+msgid "Curve"
+msgstr "Bogen"
+
+#. Translators: a choice for the lower edge of the header band: a slanted line, lower at the right.
+msgid "Slant"
+msgstr "Schräge"
+
+#. Translators: a choice for the lower edge of the header band: a row of soft waves.
+msgid "Wave"
+msgstr "Welle"
+
 msgid "List"
 msgstr "Liste"
 
@@ -3052,6 +3088,13 @@ msgid ""
 msgstr ""
 "Ein dezentes Muster am Ende des Bands zuoberst, in einem Ton seiner eigenen "
 "Farbe. Zum Vereinsnamen hin wird es schwächer."
+
+#. Translators: the editor's choice of the shape of the header band's lower edge.
+msgid "Edge of the header"
+msgstr "Rand der Kopfzeile"
+
+msgid "Seen with the header in the club colour."
+msgstr "Sichtbar bei der Kopfzeile in Vereinsfarbe."
 
 msgid "Layout of the home page"
 msgstr "Darstellung der Startseite"
