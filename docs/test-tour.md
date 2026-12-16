@@ -1,0 +1,138 @@
+# A guided tour to test the app
+
+About 45 minutes. Each step says what to do and what should happen. If something
+behaves differently, note the step number.
+
+The pages follow your browser's language (German or English). To follow this tour with
+English labels, choose **English** at the bottom of any member page; the organiser area
+follows the same choice.
+
+## 0. Start it
+
+With Docker (see **Try it on your computer** in the README):
+
+```sh
+docker build -t reservation .
+docker run --rm --name reservation -p 8000:8000 \
+  -e SECRET_KEY=try-it-out -e SITE_URL=http://localhost:8000 reservation
+# in a second terminal:
+docker exec -it reservation python manage.py createsuperuser
+docker exec -it reservation python manage.py demo
+```
+
+Without Docker (Python 3.12):
+
+```sh
+python3.12 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+DEBUG=1 python manage.py migrate
+DEBUG=1 python manage.py createsuperuser
+DEBUG=1 python manage.py demo
+DEBUG=1 python manage.py runserver
+```
+
+Emails are not sent: they appear in the terminal where the server runs.
+
+To try it on your phone as well, use your computer's address in the same Wi-Fi (for
+example `192.168.1.20`) in `SITE_URL`, so that the links in emails and QR codes lead
+there: with Docker, `-e SITE_URL=http://192.168.1.20:8000`; without Docker,
+`SITE_URL=http://192.168.1.20:8000 DEBUG=1 python manage.py runserver 0.0.0.0:8000`.
+Then open that address on the phone.
+
+## 1. The organiser's first look
+
+1. Open <http://localhost:8000/admin/> and log in.
+   **Expect:** a start page with **First steps** (club name, look, first session,
+   remove examples) and **Coming up** with the example sessions, how full each is, and
+   links to Share, Poster, Attendance list and Copy.
+2. Click **Year in numbers**.
+   **Expect:** sessions held, families, children and adults, a small chart per month, the
+   best attended sessions; **Print** gives a clean page.
+
+## 2. Design the club's look
+
+Open **Website → Appearance**. The previews on the right follow every change at once.
+
+1. Type a club name and save.
+   **Expect:** the first step is ticked off on the start page.
+2. Click each **ready-made style** in turn.
+   **Expect:** colours, letters, corners and header change in the previews; nothing is
+   saved until you press Save.
+3. Type your own club colour (for example `#1f6f5c`) or use the colour picker. Try a
+   very light one (`#ffe066`).
+   **Expect:** text stays readable; a very light colour gets a darker outline on buttons.
+4. Upload a logo (PNG, JPEG or WebP, up to 300 KB).
+   **Expect:** its main colours appear under **From your logo**; one click uses one.
+5. **Second colour:** click a suggestion.
+   **Expect:** the date of each session and the chosen category take it; buttons stay in
+   the club colour.
+6. **Font** and **Font for headings:** choose Modern text and Classic headings.
+   **Expect:** the club name, page titles and session names change; the rest does not.
+7. **Header pattern** (dots, waves, confetti) and **Layout of the home page** (list or
+   picture cards).
+   **Expect:** the home preview changes; the pattern sits at the right end of the band.
+8. **Dark mode:** follow the device, or always light. Switch the preview to dark.
+9. Save, change something else, save again; then look under **Recently used**.
+   **Expect:** your earlier look is listed with a short description; one click brings it
+   back into the form.
+10. Add a **cover picture** and choose its focus.
+    **Expect:** it shows across the top of the home page.
+
+## 3. Sessions
+
+1. **Sessions → Add**: title, place, start and end, a fee, a maximum of 4 people, a
+   picture, and two categories (type a new one under **New category**).
+   **Expect:** the session appears on the home page with its picture and its
+   categories; with two categories in use, a filter row appears on the home page.
+2. Try an end before the start.
+   **Expect:** "The end must be after the start."
+3. Open the session again and look at **Share**.
+   **Expect:** the link, a WhatsApp message (**Open in WhatsApp**), a **Poster (A4)** with
+   a QR code, and a **Share picture** (1080 × 1350).
+4. **Copy session** at the top.
+   **Expect:** a new form filled in, one week later; nothing is saved until you save.
+5. **Print programme** (on the start page).
+   **Expect:** an A4 page with the coming sessions grouped by month and a QR code.
+
+## 4. As a family (best on a phone)
+
+1. Open the home page.
+   **Expect:** the club's look, the coming sessions, the category filter, and a card
+   **Always up to date** for subscribing to the calendar.
+2. Open your new session and sign up with a mistyped address such as
+   `anna@gmial.com`.
+   **Expect:** "Did you mean anna@gmail.com?"; one tap corrects it.
+3. Sign up for real.
+   **Expect:** the next page names the address the email went to. The email is in the
+   server's terminal; open its confirmation link.
+4. Use the link in the email to change the number of people, then to deregister.
+5. Fill the session (maximum 4), then sign up once more.
+   **Expect:** the form is now headed **Waiting list** and gives a number on the list.
+   Deregister one of the families: the first waiting family moves up and gets an email.
+6. **Add to calendar** and **Tell others** on the session page.
+7. Switch the phone to dark mode.
+   **Expect:** the pages follow (unless the look says always light).
+8. Choose **Deutsch** / **English** at the bottom of the page.
+
+## 5. Back as organiser
+
+1. On the session's page, **Write to the families**: write a note, **Preview**, send.
+   **Expect:** the email appears in the terminal, once per family.
+2. **Print attendance list**.
+3. Change the session's time.
+   **Expect:** every family gets an email about the change.
+4. Select the session in the list and **Cancel selected sessions**.
+   **Expect:** an email to everyone; the session shows as cancelled, and its page offers a
+   **Cancellation notice for the door**.
+5. On the start page, **Remove examples**.
+   **Expect:** a confirmation page listing the example sessions; after confirming only your
+   own session is left.
+
+## 6. Needs a real server
+
+These cannot be tested on your own computer:
+
+- Real emails (set the mail settings, see **Settings** in the README).
+- The WhatsApp link preview with the session's picture or the drawn link card.
+- **Add to Google Calendar** (Google only fetches from a site on the internet).
+- Reminders, which a scheduled command sends (see **Reminders**).
