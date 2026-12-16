@@ -220,3 +220,45 @@ to fold in. All are settled here.
     window. The app runs one gunicorn worker with threads, so "several
     workers" in Ruling 73 reads "restarts and threads"; the reason for cron
     stands.
+
+## 9. Final review amendments (binding)
+
+The whole-round review (with fixes) found one Important issue and ten Minor
+ones. Rulings 86–88 settle them; the fix wave implements 1–9 below.
+
+1. **Ruling 86 — say what `reminded_at` means.** Under §8.2 it is also set
+   when a family gets its place inside the window, when no reminder goes out.
+   The field gets the help text "Also set when the family got its place
+   within a day of the deadline: no reminder is needed then." (a migration
+   for the help text), and the README sentence becomes "The sign-up's page in
+   the organiser area shows when its reminder was sent, or that none was
+   needed."
+2. **The claim re-checks the session.** The claim filter adds
+   `session__cancelled_at__isnull=True`. After a successful claim the run
+   re-reads the session; if it is cancelled, or `now` is no longer inside
+   `[reminder_opens_at, cutoff_at)` (moved meanwhile), it releases its claim
+   and skips the send. The email is built from the fresh session, so it never
+   carries a time the organiser has just changed.
+3. **The failure log names the reason:**
+   `logger.warning("Could not send the reminder for sign-up %s: %s", pk, exc)`.
+4. **`Session.cutoff_at` is computed in UTC** (`self.starts_at.astimezone(UTC)
+   - timedelta(hours=...)`), so a form's Zurich-aware `starts_at` and a
+   database value give the same instant on a daylight-saving weekend.
+5. **Ruling 87 — a cutoff of 0 hours has no "late" sentence.** The "Please
+   note: deregistering less than N hours …" note in the confirm, moved-up and
+   reminder emails (text and HTML) shows only when `session.cutoff_hours`;
+   the session page's rule reads "You can deregister at any time before the
+   start." alone then.
+6. **Ruling 88 — a cutoff change tells the organiser what it does not do.**
+   The cutoff field's help text becomes "Deregistering later than this many
+   hours before the start is recorded as late. Families who already had
+   their reminder are not told about a change." (migration with item 1).
+7. **docs/modules.md** lists `reminder` among the message kinds.
+8. **README wording:** "for the example sessions"; "(they have just been
+   told, or have just acted)".
+9. **Test gap:** a family that deregisters between selection and claim gets
+   no reminder (the `status=CONFIRMED` condition of the claim is pinned).
+10. German wording (controller): "Zur Erinnerung: Sie haben einen Platz für
+    diesen Anlass." and the new strings.
+11. Not changed: the SQLite lock while an admin save sends emails (existed
+    before; nothing is lost or sent twice) — listed in the deferred minors.
