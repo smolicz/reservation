@@ -157,3 +157,103 @@ The script's words reach it through `data-` attributes on the field, translated 
 server. The script holds no text of its own.
 
 The main session adds the German after landing and proves it red first.
+
+## 4. The builder check (Rulings 872–879)
+
+A read-only check against the code. Where these rulings differ from §2 and §3, they win.
+
+- **Ruling 872 — the colours and the values, exactly.**
+  - A colour in a code is exactly six hex digits, checked with its own pattern.
+    `normalize_hex` also accepts three, but a code with `abc` is refused.
+  - `look_code(values)` first applies `normalise_look`, so the heading font is written
+    `same` when it is the text font's.
+  - It returns `""` when any value is not one this version offers or not a colour. A
+    stored row can hold such a value (`test_own_styles.py` builds `pattern="stripes"`).
+    Then the field shows «–» and no Copy button. A code its own reader would refuse is
+    never shown.
+- **Ruling 873 — more wrapping is forgiven.** As well as Ruling 861's list:
+  - curly quotes “ ” ‘ ’ „ ‚;
+  - a trailing `.`, `,` or `;`, as a sentence in an email leaves it;
+  - the zero-width characters U+200B and U+FEFF, which messengers insert.
+- **Ruling 874 — the script works beside the page's script, not through it.**
+  - `appearance-admin.js` binds each style button once at load and fills the fields
+    by assigning `.value`, without events. It calls its own `syncPicker()`, `syncNote()`
+    and `reloadPreviews()`. There is no undo note in the script, and the pattern note is
+    drawn on the server. Ruling 866's "same code path" is therefore impossible without
+    changing that script, and it is not changed (Ruling 869).
+  - So `look-code.js`:
+    - **recomputes** the code on every `input`, `change` and `click` that bubbles to the
+      form, in a `setTimeout(0)`, so it runs after the page script's own handlers. That
+      covers style buttons, swatches, the pickers and «No second colour», none of which
+      fire field events.
+    - **fills** the fields from a code by setting each value and dispatching an event:
+      - `change` for each select, after checking that the option exists, as the style
+        buttons do. Without the option, nothing is filled and the error is shown.
+      - `input` for the accent and the second colour, which runs the page script's
+        `syncPicker` and its preview reload.
+
+      It never clicks or creates a style button.
+  - **For viewers** (no look fields; `appearance-admin.js` stops early) the script only
+    adds the Copy button to the static code.
+- **Ruling 875 — the field in the admin.**
+  - `look_code` is a read-only field of `AppearanceAdmin` (`readonly_fields`), a method
+    that **ignores `obj`** and reads `_stored_look()`. After a failed POST, `obj` carries
+    the typed values, but the code shown is always the saved look's.
+  - It renders `<input type="text" readonly>` with **no `name`**, so nothing is posted
+    and the pinned list of posted names holds. Its `data-` attributes are:
+    - `data-look-fields`, from `" ".join(LOOK)` in Python, never by hand;
+    - the script's words.
+  - **Order in «Eigene Vorlagen»:**
+    - editors: `look_code`, `apply_code`, `save_style_as`, `remove_styles`, then round
+      51's planning fields;
+    - viewers: `look_code` alone. The section now shows for them, under the same
+      heading.
+  - **Pins that change (literals only):**
+    - `tests/test_editor_sections.py`: the section lists (56, 70), the viewer lists
+      (59–62, 66–71) and the posted-name order (157, `apply_code` before
+      `save_style_as`);
+    - `tests/test_own_styles.py`: `YOURS`, `YOURS_WITH_TICKS` (321–322), and the
+      viewer's last section and its "Your styles" absence (362, 366);
+    - `tests/test_reach_the_club.py`: the row order (312) and the viewer's last section
+      (294–298).
+
+    If round 51 has changed these lines, its literals are the base.
+- **Ruling 876 — a pasted code is applied before the form is cleaned.**
+  - Replacing `cleaned_data` in `clean()` leaves three gaps:
+    - a bad posted field keeps its error;
+    - an omitted second colour keeps the old one;
+    - `changed_data` (the "made a little darker" message, the change log) misses the
+      change.
+  - So `AppearanceForm.__init__`: when the form is bound and `apply_code` is a field,
+    read the posted code. If it reads, replace `self.data` with a mutable copy that
+    carries the thirteen look values (`second_colour` `""` for `-`).
+    `clean_apply_code` raises the one message for an unreadable code and leaves the data
+    alone. Every later check, `changed_data`, the change log and a re-shown form then see
+    the pasted look.
+  - Pasting the code of the look already saved changes nothing and records no earlier
+    look, as for any save without a change.
+- **Ruling 877 — the club's words.** §3 is corrected:
+  - Django's Save button is «Speichern» in this project (the catalogue overrides
+    «Sichern»). The apply help ends «… erst mit «Speichern».», and the live region says
+    «Erscheinungsbild übernommen. Mit «Speichern» behalten.».
+  - "Copy" and "Copied" already exist («Kopieren», «Kopiert»): reused, no new msgid.
+  - The fallback reuses "Select the text and copy it" («Bitte markieren Sie den Text und
+    kopieren Sie ihn»), used by the share panel, instead of a new sentence.
+  - The earlier looks are called «Zuletzt verwendet» in the editor. Ruling 867 refers to
+    them by that name.
+  - "Save as a style" is «Dieses Erscheinungsbild als Vorlage speichern» in the editor.
+    Ruling 867 refers to it by that name.
+- **Ruling 878 — the script's size and its tag.**
+  - The cap is **3500 bytes**. 2000 is not enough to build, parse, check options, fill,
+    copy and announce.
+  - It is loaded in `change_form.html`'s `extrahead` with `defer`.
+  - Its tag must not contain the text `appearance-admin.js`: three tests pick the first
+    tag that does.
+  - It looks up fields by name (`form.elements[name]`), never by the page script's
+    order.
+- **Ruling 879 — when the script fills.**
+  - On `paste` (after the paste lands, in a `setTimeout(0)`) and on `change`.
+  - On `input` only when the whole text reads, so typing a code by hand fills nothing
+    until it is complete.
+  - «Noch nicht gespeichert.» is drawn by the script, for editors only.
+  - The server's `max_length=400` counts the raw text, which leaves room for any wrapping.
