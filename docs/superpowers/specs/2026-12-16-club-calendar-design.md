@@ -134,3 +134,59 @@ programme, month headings make it quicker to find "the one in March".
 - Per-family private feeds (only their own sign-ups), feed tokens, filtering
   by category, alarms (`VALARM`), time-zone definitions (`VTIMEZONE`; UTC
   times are used as today), a "past sessions" page.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+The builder check (sonnet, read-only) found no hard blocker and a dozen
+points; all are settled here.
+
+1. **Month grouping in the template only.** `upcoming_sessions` sets
+   `session.month = timezone.localtime(session.starts_at).date().replace(day=1)`
+   in its existing loop (so the theme preview gets it too). `home.html` always
+   uses `{% regroup sessions by 0.month as months %}`; each group gets its own
+   `<ul class="session-list" role="list">`, and the `<h2 class="month">`
+   appears only `{% if months|length > 1 %}`. No `show_months` context key.
+   In the preview (three sessions) headings show only when those three span
+   two months; accepted.
+2. **One language for the example line (Ruling 64 extended).** The shared
+   event builder looks up the example line under
+   `translation.override(settings.LANGUAGE_CODE)`, so the single-session file
+   and the feed agree; the rest of the single-session file is unchanged.
+3. **Links (Ruling 63 amended).** `feed = settings.SITE_URL +
+   reverse("club_calendar")`; the subscribe link swaps its scheme
+   (`https`/`http`) for `webcal`. The Google link percent-encodes the
+   **https/http feed URL** itself (`quote(feed, safe="")`), the form certain to
+   be fetchable. Google fetches feeds from its own servers, so its link works
+   only for a public site, and Google refreshes subscribed calendars only
+   about every 12 to 24 hours whatever the feed says; the README says so.
+4. **Calendar-level lines** go through `_escape` (the club name may contain
+   commas or semicolons) and `_fold` like the event lines. The club name comes
+   from `theming.theme.club_name()`.
+5. **Headers.** The feed sends `Cache-Control: public, max-age=900` (a
+   cancellation reaches a calendar within 15 minutes plus the app's own polling
+   delay) and no `Vary` header (`LocaleMiddleware` adds `Vary:
+   Accept-Language`; the feed does not depend on it — remove it). The
+   single-session file keeps `attachment` (pinned by tests/test_calendar.py).
+6. **Query.** `Session.objects.filter(ends_at__gte=now - 60 days)
+   .order_by("-starts_at", "-pk")[:500]`, reversed in Python; one query for the
+   sessions plus the club name lookup; not `upcoming_sessions` (which drops
+   cancelled sessions).
+7. **The subscribe card** is
+   `<section class="card subscribe" aria-labelledby="subscribe-heading"><h2 id="subscribe-heading">…</h2>…</section>`,
+   rendered only `{% if not preview_mode %}`; the links come from the home
+   view's context only (never a context processor), so the preview context and
+   its query count stay as they are. Its links reuse the "Add to calendar"
+   link style; print hides the card.
+8. **Ruling 67 — organisers find the feed.** The organiser overview's
+   "Coming up" panel ends with one line: "Families can subscribe to the club
+   calendar:" ("Familien können den Vereinskalender abonnieren:") followed by
+   the feed's https/http URL in a `<code>` element (selectable, to paste into
+   an email or newsletter), shown whenever the panel is shown.
+9. **DTSTAMP** stays "now" (Session has no last-change time); no `SEQUENCE`.
+   Calendar apps update subscribed events by `UID`.
+10. **Budget.** site.css today 13845 bytes under the 14690 cap; this round may
+    use that headroom and add at most 300 bytes more (cap 14990, comment
+    "round 8").
+11. **Unchanged pins.** The home page's `<h1>` text, the single-session file's
+    bytes for a non-example session, and `<ul class="session-list"
+    role="list">` (now once per month group) stay as today.
