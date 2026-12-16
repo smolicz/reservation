@@ -14,11 +14,13 @@ from theming.theme import current_theme
 
 MONTH_OPTIONS = (1, 3, 6)
 DEFAULT_MONTHS = 3
-# Rows per density. Measured in Chrome (A4, three month headings, a logo in the header,
-# the foot with the QR code), one page holds 8 roomy rows with two-line titles, 14 compact
-# rows with one-line titles and 24 tight rows; longer lists flow onto further pages.
+# Rows per density, counted by `rows_weight`. Measured in Chrome (A4, a logo in the header,
+# the foot with the QR code), every list up to these weights fits one page; a longer list
+# steps down to tight rows, which take one line each, and flows onto further pages.
 ROOMY_MAX = 8
 COMPACT_MAX = 14
+# A title longer than this takes two lines in roomy and compact rows (Ruling 232).
+LONG_TITLE = 70
 
 
 def period(today: date, months: int) -> tuple[date, date, datetime]:
@@ -33,7 +35,17 @@ def period(today: date, months: int) -> tuple[date, date, datetime]:
     return date(today.year, today.month, 1), date(last_y, last_m + 1, 1), end
 
 
-def density(rows: int) -> str:
+def rows_weight(groups) -> float:
+    """How much of the page the list takes, in one-line rows (Ruling 232).
+
+    A title over LONG_TITLE characters takes a second line, and each month heading
+    after the first takes about half a row, so both count half a row more."""
+    sessions = [session for _month, rows in groups for session in rows]
+    long_titles = sum(len(session.title) > LONG_TITLE for session in sessions)
+    return len(sessions) + long_titles / 2 + max(len(groups) - 1, 0) / 2
+
+
+def density(rows: float) -> str:
     """A class on the sheet: smaller type and padding as the list grows."""
     if rows <= ROOMY_MAX:
         return "roomy"
@@ -42,9 +54,10 @@ def density(rows: int) -> str:
     return "tight"
 
 
-def _month(session: Session) -> tuple[int, int]:
+def _month(session: Session, first: date) -> tuple[int, int]:
+    """The month a session is listed under: its start's, or the period's first one."""
     local = timezone.localtime(session.starts_at)
-    return local.year, local.month
+    return max((local.year, local.month), (first.year, first.month))
 
 
 def programme_view(request):
@@ -64,7 +77,13 @@ def programme_view(request):
         session.ends_another_day = (
             timezone.localdate(session.ends_at) != timezone.localdate(session.starts_at)
         )
-    groups = [(date(y, m, 1), list(rows)) for (y, m), rows in groupby(sessions, key=_month)]
+        # Still running since an earlier month: listed under the first month, its badge
+        # with day and month so it does not read as a day of that month (Ruling 231).
+        session.since_earlier_month = timezone.localdate(session.starts_at) < first
+    groups = [
+        (date(y, m, 1), list(rows))
+        for (y, m), rows in groupby(sessions, key=lambda session: _month(session, first))
+    ]
     home = settings.SITE_URL + "/"
     modules = qr_modules(home)
     theme = current_theme()
@@ -73,7 +92,7 @@ def programme_view(request):
         # Overrides the context processor's light-and-dark CSS: paper is light.
         "theme_css": theme.css_for_mode("light"),
         "groups": groups,
-        "density": density(len(sessions)),
+        "density": density(rows_weight(groups)),
         "months": months,
         "month_options": MONTH_OPTIONS,
         "period_start": first,

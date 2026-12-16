@@ -193,6 +193,32 @@ def test_grouped_by_month_in_order(admin_client, freeze, english):
     assert rows == ["Dec", "Jan A", "Jan B", "Jan C", "Feb"]
 
 
+def test_a_session_running_since_before_the_period_is_under_its_first_month(admin_client, freeze, english):
+    # Ruling 231: a "November 2026" heading on a sheet for December to February confused.
+    from datetime import date
+    freeze(2026, 12, 16, 9, 0)
+    make_session(title="Lager", starts_at=local(2026, 11, 28, 10, 0), ends_at=local(2026, 12, 20, 16, 0))
+    make_session(title="Since yesterday", starts_at=local(2026, 12, 15, 10, 0), ends_at=local(2026, 12, 17, 11, 0))
+    make_session(title="Later", starts_at=local(2026, 12, 18, 10, 0), ends_at=local(2026, 12, 18, 12, 0))
+    r = get(admin_client)
+    groups = [(month, [s.title for s in rows]) for month, rows in r.context["groups"]]
+    assert groups == [(date(2026, 12, 1), ["Lager", "Since yesterday", "Later"])]
+    html = r.content.decode()
+    assert re.findall(r"<h2[^>]*>([^<]+)</h2>", html) == ["December 2026"]
+    assert "November" not in html
+    # The badge shows day and month, so it does not read as 28 December.
+    assert (
+        '<time datetime="2026-11-28T10:00:00+01:00" class="dt since"><span class="vh">Saturday, Nov. 28, 2026</span>'
+        '<span class="wd" aria-hidden="true">Sat</span><span class="day" aria-hidden="true">28/11</span></time>'
+    ) in html
+    # Started this month: the day number alone is right.
+    assert (
+        '<time datetime="2026-12-15T10:00:00+01:00" class="dt"><span class="vh">Tuesday, Dec. 15, 2026</span>'
+        '<span class="wd" aria-hidden="true">Tue</span><span class="day" aria-hidden="true">15</span></time>'
+    ) in html
+    assert html.count('class="dt since"') == 1
+
+
 def test_one_query_for_the_sessions(admin_client, freeze):
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
@@ -289,22 +315,38 @@ def test_meta_line_with_and_without_fee(admin_client, freeze, english):
     )
     html = get(admin_client).content.decode()
     assert meta(html) == "14:00–16:30 · Turnhalle Schulhaus Sonnenberg · CHF 5 per child"
-    assert '<span class="fee"> · CHF 5 per child</span></p>' in html  # the part a tight sheet leaves out
+    # Each part on its own, so the paper can cut the place and the fee each with its own
+    # ellipsis and never the time (Rulings 229, 233).
+    assert (
+        '<p class="meta"><span class="time">14:00–16:30</span>'
+        '<span class="place"> · Turnhalle Schulhaus Sonnenberg</span>'
+        '<span class="fee"> · CHF 5 per child</span></p>'  # the fee: the part a tight sheet leaves out
+    ) in html
     Session.objects.update(fee_text="")
     assert meta(get(admin_client).content.decode()) == "14:00–16:30 · Turnhalle Schulhaus Sonnenberg"
 
 
-def test_end_on_another_day_shows_its_weekday(admin_client, freeze, english):
+def test_end_on_another_day_shows_its_weekday_and_day(admin_client, freeze, english):
+    # Ruling 230: "Sun 11:00" alone read as the same weekend's Sunday, whichever it was.
     freeze(2026, 12, 16, 9, 0)
     make_session(place="Hut", starts_at=local(2027, 1, 9, 14, 0), ends_at=local(2027, 1, 10, 11, 0))
-    assert meta(get(admin_client).content.decode()) == "14:00 – Sun 11:00 · Hut"
+    assert meta(get(admin_client).content.decode()) == "14:00 – Sun 10, 11:00 · Hut"
+
+
+def test_a_stay_of_a_week_shows_which_saturday_it_ends(admin_client, freeze, english):
+    freeze(2026, 12, 16, 9, 0)
+    make_session(place="Hut", starts_at=local(2027, 1, 2, 14, 0), ends_at=local(2027, 1, 9, 11, 0))
+    html = get(admin_client).content.decode()
+    assert '<span class="wd" aria-hidden="true">Sat</span><span class="day" aria-hidden="true">2</span>' in html
+    assert meta(html) == "14:00 – Sat 9, 11:00 · Hut"
 
 
 def test_end_after_midnight_is_another_day(admin_client, freeze, settings):
     settings.LANGUAGE_CODE = "de"
     freeze(2026, 12, 16, 9, 0)
     make_session(place="Hut", starts_at=local(2027, 1, 9, 22, 0), ends_at=local(2027, 1, 10, 0, 30))
-    assert meta(get(admin_client).content.decode()) == "22:00 – So 00:30 · Hut"
+    # The German weekday and day number; the punctuation comes from the catalogue.
+    assert re.fullmatch(r"22:00 – So 10[.,] 00:30 · Hut", meta(get(admin_client).content.decode()))
 
 
 def test_example_is_marked(admin_client, freeze, english):
@@ -433,22 +475,89 @@ def test_standalone_and_light_only(admin_client):
 # ---- Density and paper ----
 
 def test_density_constants():
-    from signups.programme import COMPACT_MAX, ROOMY_MAX, density
-    assert (ROOMY_MAX, COMPACT_MAX) == (8, 14)
-    assert [density(n) for n in (0, 1, 8, 9, 14, 15, 40)] == [
-        "roomy", "roomy", "roomy", "compact", "compact", "tight", "tight",
+    from signups.programme import COMPACT_MAX, LONG_TITLE, ROOMY_MAX, density
+    assert (ROOMY_MAX, COMPACT_MAX, LONG_TITLE) == (8, 14, 70)
+    assert [density(n) for n in (0, 1, 8, 8.5, 9, 14, 14.5, 15, 40)] == [
+        "roomy", "roomy", "roomy", "compact", "compact", "compact", "tight", "tight", "tight",
     ]
+
+
+# The review's title: two lines in roomy and compact rows.
+LONG = "Familien-Waldtag mit Znüni, Feuerstelle, Geschichtenzelt und Spielen für Kinder ab drei Jahren"
+FIRST_DAYS = [local(2026, 12, 17, 10, 0)] + [local(2027, m, 4, 10, 0) for m in range(1, 6)]
+
+
+def rows(count, months=1, title="Play afternoon"):
+    """`count` sessions in the first `months` months of a six-month period, one a day."""
+    for i in range(count):
+        start = FIRST_DAYS[i % months] + timedelta(days=i // months)
+        make_session(title=title, starts_at=start, ends_at=start + timedelta(hours=2))
+
+
+def density_of(client):
+    r = get(client, "?months=6")
+    name = r.context["density"]
+    assert f'<main class="sheet {name}">' in r.content.decode()
+    return name
 
 
 @pytest.mark.parametrize("count, name", [(8, "roomy"), (9, "compact"), (14, "compact"), (15, "tight")])
 def test_density_class_by_number_of_rows(admin_client, freeze, count, name):
+    # One-line titles in one month: each row counts one.
     freeze(2026, 12, 16, 9, 0)
-    for i in range(count):
-        start = local(2026, 12, 17, 10, 0) + timedelta(days=4 * i)
-        make_session(starts_at=start, ends_at=start + timedelta(hours=2))
-    r = get(admin_client)
-    assert r.context["density"] == name
-    assert f'<main class="sheet {name}">' in r.content.decode()
+    rows(count)
+    assert density_of(admin_client) == name
+
+
+@pytest.mark.parametrize("long, short, name", [
+    (5, 0, "roomy"),     # 7.5
+    (5, 1, "compact"),   # 8.5
+    (9, 0, "compact"),   # 13.5
+    (9, 1, "tight"),     # 14.5
+    (14, 0, "tight"),    # the review's 14 compact rows with two-line titles: 21
+])
+def test_a_long_title_counts_one_and_a_half_rows(admin_client, freeze, long, short, name):
+    # Ruling 232: two-line titles pushed a row and the foot onto page 2.
+    assert len(LONG) > 70
+    freeze(2026, 12, 16, 9, 0)
+    rows(long, title=LONG)
+    rows(short)
+    assert density_of(admin_client) == name
+
+
+@pytest.mark.parametrize("length, name", [(70, "roomy"), (71, "compact")])
+def test_a_long_title_is_over_70_characters(admin_client, freeze, length, name):
+    freeze(2026, 12, 16, 9, 0)
+    rows(7)
+    rows(1, title="x" * length)
+    assert density_of(admin_client) == name
+
+
+@pytest.mark.parametrize("count, months, name", [
+    (7, 3, "roomy"),     # 7 + 2 × 0.5
+    (8, 2, "compact"),   # 8.5
+    (13, 3, "compact"),  # 14
+    (14, 2, "tight"),    # 14.5
+    (6, 6, "compact"),   # 8.5
+])
+def test_each_month_heading_after_the_first_counts_half_a_row(admin_client, freeze, count, months, name):
+    freeze(2026, 12, 16, 9, 0)
+    rows(count, months)
+    assert density_of(admin_client) == name
+
+
+def test_the_reviews_roomy_sheet_steps_down(admin_client, freeze):
+    # 8 rows with long titles over four months put the foot alone on page 2: 12 + 1.5.
+    freeze(2026, 12, 16, 9, 0)
+    rows(8, months=4, title=LONG)
+    assert density_of(admin_client) == "compact"
+
+
+def test_a_session_running_since_last_month_adds_no_heading(admin_client, freeze):
+    freeze(2026, 12, 16, 9, 0)
+    make_session(starts_at=local(2026, 11, 28, 10, 0), ends_at=local(2026, 12, 20, 16, 0))
+    rows(7)
+    assert density_of(admin_client) == "roomy"  # 8 rows under one heading
 
 
 def template_css():
@@ -474,21 +583,54 @@ def test_wide_screen_shows_the_page_and_grows_with_a_long_list():
     assert "display: block;" in first_sheet_rule and "overflow" not in first_sheet_rule
 
 
+def line_limits(css):
+    """The rules that hold on paper and in the on-screen preview of it."""
+    return re.search(r"@media print, \(min-width: 40\.01rem\) \{(.*?\}) \}", css).group(1)
+
+
+def rule(css, selector):
+    """The declarations of the rule for exactly this selector."""
+    return re.search(r"(?:^|\} )" + re.escape(selector) + r" \{([^}]*)\}", css).group(1)
+
+
 def test_rows_never_split_and_month_headings_stay_with_their_rows():
     css = template_css()
     assert "li, .foot { break-inside: avoid; }" in css
     assert re.search(r"(^|[ ,])h2 \{[^}]*break-after: avoid;", css)
-    clamps = re.search(r"@media print, \(min-width: 40\.01rem\) \{(.*?\}) \}", css).group(1)
-    assert "h3 { -webkit-line-clamp: 2; }" in clamps
-    assert ".meta { -webkit-line-clamp: 1; }" in clamps
+    assert "h3 { -webkit-line-clamp: 2; }" in line_limits(css)
 
 
-def test_tight_rows_are_one_line_without_the_fee():
+def test_the_time_stays_whole_and_the_place_and_the_fee_are_cut_each_on_its_own():
+    # Rulings 229 and 233: the details were clamped to one line as a whole, so a long
+    # place hid the fee. Now the time never shrinks, and the place and the fee each end
+    # in an ellipsis of their own; the fee keeps up to 40 % of the line.
+    limits = line_limits(template_css())
+    assert "-webkit-line-clamp: 1" not in limits
+    meta = rule(limits, ".meta")
+    assert "display: flex;" in meta and "white-space: nowrap;" in meta
+    assert "flex: none;" in rule(limits, ".time")
+    place, fee = rule(limits, ".place"), rule(limits, ".fee")
+    for part in (place, fee):
+        assert "min-width: 0;" in part and "overflow: hidden;" in part and "text-overflow: ellipsis;" in part
+    assert "flex: 0 1 auto;" in place
+    assert "flex: 1 0 40%;" in fee and "max-width: max-content;" in fee
+
+
+def test_tight_rows_give_the_title_its_own_ellipsis_and_keep_the_time():
+    # Ruling 229: tight rows cut the whole line at its end, so a long title hid the time
+    # and the place. The title now keeps about 45 % of the line (only its own length when
+    # shorter, more when the details are short) and ends in its own ellipsis.
     css = template_css()
-    assert ".tight h3, .tight .meta { display: inline;" in css
+    assert ".tight h3, .tight .meta { display: inline;" in css  # phones: one flowing line
     assert ".tight .fee { display: none; }" in css
-    clamps = re.search(r"@media print, \(min-width: 40\.01rem\) \{(.*?\}) \}", css).group(1)
-    assert ".tight .text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }" in clamps
+    limits = line_limits(css)
+    text = rule(limits, ".tight .text")
+    assert "display: flex;" in text and "white-space: nowrap;" in text and "ellipsis" not in text
+    title = rule(limits, ".tight h3")
+    assert "flex: 1 0 45%;" in title and "max-width: max-content;" in title and "min-width: 0;" in title
+    assert "overflow: hidden;" in title and "text-overflow: ellipsis;" in title
+    meta = rule(limits, ".tight .meta")
+    assert "display: flex;" in meta and "flex: 0 1 auto;" in meta and "min-width: 0;" in meta
 
 
 def test_visible_qr_code_is_28mm_wide():
