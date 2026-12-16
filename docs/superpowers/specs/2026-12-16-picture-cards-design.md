@@ -105,8 +105,8 @@ Built after round 24 (categories) is on the working branch: both edit
 
 ## 8. Builder check (binding over §1–§6)
 
-8.1 **Migration, model, look.** `theming/migrations/0008_layout.py` on
-`("theming", "0007_pattern")`, adding `appearance.layout` and
+8.1 **Migration, model, look.** `theming/migrations/0009_layout.py` (0008 is the pattern help text, Ruling 262) on
+`("theming", "0008_alter_appearance_pattern")`, adding `appearance.layout` and
 `earlierlook.layout` (like 0007). `Appearance.Layout`: `LIST = "list"`
 ("List"), `CARDS = "cards"` ("Picture cards"); field label "Layout of the
 home page", `max_length=10`, default list, after `pattern`. `EarlierLook.layout`

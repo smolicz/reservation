@@ -175,3 +175,24 @@ The builder read the code at 0e65800 (rounds 14 and 15 merged) and found the fol
   - Nothing private: fee, description and capacity are not among the texts passed to the draw.
 - **§8.16 First fetch.** A chat app fetches the page, then the image, so the first fetch of a new URL
   draws; the lock keeps that to one draw. No background warming.
+
+## 9. Final review follow-ups (binding)
+
+The final review at b855c8e found no Critical or Important defects. Four
+small ones are worth fixing:
+
+- **Ruling 258 — no card without its title.** A title in a script the
+  card's font lacks (Cyrillic, Arabic) or made only of emoji drew a card
+  with an empty title column. The page uses the card only when the card can
+  draw at least half of the title's letters; otherwise it falls back to the
+  cover or logo preview as before.
+- **Ruling 259 — the place gets its own line.** When "time · place" does
+  not fit on one line, the place moves to its own line under the time, in
+  the muted colour, and only that line is shortened. Ordinary Swiss places
+  ("Turnhalle Schulhaus Sonnenberg") then show whole.
+- **Ruling 260 — the database is read before the lock.** The cover's bytes
+  and the club name are read before the drawing lock (the club name from
+  the theme the version was computed from), as §8.11 says.
+- **Ruling 261 — the alt text says what the card shows.** It adds the place,
+  and starts with "Example:" for example sessions: "%(title)s –
+  %(weekday)s, %(date)s, %(start)s–%(end)s, %(place)s".

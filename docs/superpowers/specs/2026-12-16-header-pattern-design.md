@@ -169,3 +169,21 @@ The builder read the code at 6b504c9 and measured the colour rule with the app's
   before the print section; base.html one line; theming/admin.py two small hunks and change_form.html
   one attribute, after the fix wave. No edits to signups/views.py, urls.py, admin.py, _meta.html or
   the email templates (rounds 20 and 22).
+
+## 9. Final review follow-ups (binding)
+
+- **Ruling 262 — honest help text.** On a phone a long club name reaches the
+  pattern (it stays readable). The help text says what happens: "A quiet
+  pattern at the end of the header band, in a tone of its own colour. It
+  fades out towards the club name." German: "Ein dezentes Muster am Ende
+  des Bands zuoberst, in einem Ton seiner eigenen Farbe. Zum Vereinsnamen
+  hin wird es schwächer." (A model help-text change: migration
+  `theming/0008_alter_appearance_pattern`; round 25's layout migration
+  becomes 0009.)
+- **Ruling 263 — the strip sits on the physical right.** The fade is drawn
+  "to right", so the strip uses `right: 0`, not a logical inset, and cannot
+  fade the wrong way in a right-to-left page.
+- **Ruling 264 — say when a colour drops the pattern.** For a few saturated
+  colours on the club-colour band the pattern would be too faint and is
+  left out. The Appearance page then shows a note under the field: "With
+  this club colour the pattern would hardly show, so it is left out."
