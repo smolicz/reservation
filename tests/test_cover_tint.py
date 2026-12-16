@@ -561,8 +561,9 @@ def test_the_wrapper_and_its_layer():
 def test_the_duotone():
     screen = declared()
     assert screen[".cover-duo"] == [("background", PALE)]  # over site.css's placeholder var(--border)
-    # The grey is named once, so the dark rules and forced colours can reuse or empty it (Ruling 1850e).
-    assert screen[".cover-duo img"] == [("--grey", GREY), ("filter", "var(--grey)"), ("mix-blend-mode", "multiply")]
+    # At site.css's dark rules' specificity (0,3,1), and after them, so the grey stays in dark
+    # mode too, where the wrapper does the dimming (Ruling 1861; was 1850e).
+    assert screen[":root .cover.cover-duo img"] == [("filter", GREY), ("mix-blend-mode", "multiply")]
     # Screen, not lighten: the shadows ramp from the deep colour up (Ruling 1823).
     assert screen[".cover-duo::after"] == [("background", DEEP), ("mix-blend-mode", "screen")]
 
@@ -583,27 +584,26 @@ def test_site_css_dims_the_picture_as_the_spec_says():
     assert ':root[data-mode="dark"] .cover img { filter: brightness(.85); }' in screen[:screen.index("\n}\n")]
 
 
-def test_the_duotone_keeps_site_css_dimming_in_dark_mode():
-    """Ruling 1805: both rules, .cover-duo for .cover, in the same media, the grey kept."""
-    dimmed = [("filter", "var(--grey) brightness(.85)")]
-    assert declared()[':root[data-mode="dark"] .cover-duo img'] == dimmed
-    assert declared("@media (prefers-color-scheme: dark)") == {':root:not([data-mode="light"]) .cover-duo img': dimmed}
-    selectors = [selector for _c, selector, _d in rules(tint_css()) if selector.endswith(".cover-duo img")]
-    assert sorted(selector for selector in selectors if selector.startswith(":root")) == sorted(
-        f"{root} .cover-duo img" for root in DARK_ROOTS)
+def test_the_duotone_is_dimmed_whole_in_dark_mode():
+    """Ruling 1861 (was 1805): in dark mode the wrapper is dimmed, so the pale ground, the grey
+    picture and the deep layer all are, as site.css dims a picture as taken; in the same two
+    media as site.css's rules."""
+    dimmed = [("filter", "brightness(.85)")]
+    assert declared()[':root[data-mode="dark"] .cover-duo'] == dimmed
+    assert declared("@media (prefers-color-scheme: dark)") == {':root:not([data-mode="light"]) .cover-duo': dimmed}
+    css = tint_css()
+    assert "--grey" not in css and css.count("brightness(.85)") == 2
 
 
 def test_forced_colours_show_the_picture_as_taken():
-    """Ruling 1804: no layer, no grey and no blend. The empty --grey leaves site.css's own
-    filter: none in light mode, brightness(.85) in dark (Ruling 1850f). The system colours
-    replace the wrapper's background either way (Ruling 1850f)."""
+    """Ruling 1804: no layer, no grey and no blend; at the img rule's specificity and after it.
+    In dark mode the wrapper's dimming stands for site.css's (Rulings 1850f, 1861). The system
+    colours replace the wrapper's background either way (Ruling 1850f)."""
     forced = declared("@media (forced-colors: active)")
     assert forced == {".cover::after": [("content", "none")],
-                      ".cover-duo img": [("--grey", ""), ("mix-blend-mode", "normal")]}
-    # After the rules it undoes, so it wins at the same specificity.
+                      ":root .cover.cover-duo img": [("filter", "none"), ("mix-blend-mode", "normal")]}
     css = tint_css()
     assert css.index("@media (forced-colors: active)") > css.index("@media (prefers-color-scheme: dark)")
-    assert re.search(r"--grey: ;", css)  # empty, not "initial": the dark rules keep brightness(.85)
 
 
 # --- the editor's home previews draw it (Rulings 1803, 1807) -------------------------------------

@@ -289,3 +289,29 @@ model and the form.
   «Wie aufgenommen», «Sanft getönt», «In den Vereinsfarben» (the club colour is
   «Vereinsfarbe» everywhere else). `tests/test_german_round62.py` pins them on the model, the
   form and the editor, and was red before the catalogue had them.
+
+## 6. The review (Rulings 1861–1864)
+
+A read-only code review of the round (caabceb..70a1193) found no functional, privacy or
+accessibility bug. Byte for byte, «As taken» is the page as before; 72 views (three ways the
+picture sits × three tints × light and dark × 390 and 1,280 px × forced colours) behave.
+
+- **Ruling 1861 — the duotone dimmed whole in dark mode (amends 1805, 1850e, 1850f).** In
+  dark mode only the photo was dimmed; the pale ground and the deep layer were not, and the
+  dark palette's lighter deep colour lifted the shadows, so the duotone came out brighter
+  and flatter than the dimmed photo (grey mean 177 against 170, range 79 levels against
+  123). Now the two dark rules dim the wrapper `.cover-duo` with `filter: brightness(.85)`,
+  and the photo's own rule is `:root .cover.cover-duo img` (specificity (0,3,1), after
+  site.css), so the grey is kept in dark mode without a variable. Forced colours: the
+  photo's filter is `none` at that specificity; in dark mode the wrapper's dimming stands
+  for site.css's. Measured on the demo cover at 1,280 px: the duotone's grey mean is 193 in
+  light and 162 in dark, against 206 and 166 for the photo as taken. tint.css is 974 bytes.
+- **Ruling 1862 — a translator comment** for the help text as well as the label.
+- **Ruling 1863 — the README** says forced-colour modes (such as Windows' contrast
+  themes), not high-contrast modes: macOS's «Increase contrast» keeps the tint.
+- **Ruling 1864 — noted.** One run of seven test files in the main checkout failed in
+  `test_header_edge` while the checkout moved under it; it passed twice after and alone.
+  Not a fault of the round.
+
+Also: round 65's marks for pointing at the preview reach the cover's wrapper in the
+editor's previews; this round's tests now leave them out, as round 65 ruled (2150b).

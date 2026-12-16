@@ -634,8 +634,10 @@ previews** at the top.
   shade of the second colour (or of the club colour without one). The
   browser draws the tint, so the file stays as it is: link previews, the
   share picture, the poster and the two frames next to **Focus** show it as
-  taken, and so do older browsers and high-contrast modes. Like how it sits,
-  it belongs to the picture: styles, plans and look codes leave it alone.
+  taken, and so do older browsers and forced-colour modes (such as Windows'
+  contrast themes). In dark mode the tinted picture is dimmed a little, as
+  every picture is. Like how it sits, it belongs to the picture: styles,
+  plans and look codes leave it alone.
 - **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
 - **On the home screen:** members can add the site to their phone's home
   screen, where it opens like an app. The icon is drawn from the saved look:

@@ -334,6 +334,7 @@ class Appearance(models.Model):
     cover_tint = models.CharField(
         # Translators: the editor's choice of how the cover picture is coloured on the home page.
         _("Colours of the picture"), max_length=10, choices=CoverTint, default=CoverTint.NONE,
+        # Translators: help for that choice; "as taken" means as the photo was taken, untouched.
         help_text=_("Drawn by the browser: the file stays as it is, and link previews show it as taken."),
     )
     cover_is_sample = models.BooleanField(default=False, editable=False)
