@@ -127,6 +127,9 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     breath of the club colour. **Club colours**: its darks become a deep shade of
     the club colour and its lights a pale one, like a two-tone poster. Try it with a dark
     look too. A link shared in a chat still shows the photo as it was taken.
+    Then, with a welcome text of two lines, choose **First line as a headline** under
+    **Style of the welcome text** (in **Your club**): in each of the three ways, and without
+    a picture, the first line shows large in the font for headings, the rest below it.
 13. Under **Contact**, type a club email address and a link to your website or
     Instagram page, and save.
     **Expect:** the foot of every page shows the address and the link by name

@@ -644,7 +644,12 @@ previews** at the top.
   the logo on a white tile, or the club name's first letter in the font for
   headings on the club colour. The row shows how it looks on an iPhone and
   on Android.
-- **Welcome text:** a few words at the top of the home page.
+- **Welcome text:** a few words at the top of the home page. **Style of the
+  welcome text** can show its first line as a headline: large, in the font
+  for headings, with the lines after it in the usual size below (a first line
+  of more than 90 characters is set a little smaller). A short first line
+  works best. Like how the cover sits, the choice belongs to the text, not to
+  the look: styles, plans and look codes leave it as it is.
 - **Notice:** one short line for every family, such as "Summer break until
   12 August", shown in a band in a tint of the club colour under the header
   of every members' page (not in emails, posters or the printed programme);
@@ -667,12 +672,12 @@ previews** at the top.
 The preview shows the home page in light and dark mode, with your real
 upcoming sessions, and the confirmation email members receive; **Show**
 switches the two pages to a session page. It follows your changes as you
-make them, including the club name, the welcome text, the cover's focus, how
-it sits and its colours, and a new cover picture you have chosen but not yet
-saved (nothing is uploaded before **Save**). Click a part of a preview, such
-as the header, the cover or a session, and the page jumps to its setting and
-outlines it for a moment. Once you save, members see the new look straight
-away.
+make them, including the club name, the welcome text and its style, the
+cover's focus, how it sits and its colours, and a new cover picture you have
+chosen but not yet saved (nothing is uploaded before **Save**). Click a part
+of a preview, such as the header, the cover or a session, and the page jumps
+to its setting and outlines it for a moment. Once you save, members see the
+new look straight away.
 
 **Show the saved look**, beside **Show**, appears once you have changed
 something. Press it and the three previews show the club's look as last
