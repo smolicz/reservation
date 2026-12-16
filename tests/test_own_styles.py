@@ -345,7 +345,9 @@ def test_the_tick_boxes_come_once_there_is_a_style(admin_client):
     assert fieldsets_of(admin_client)[-1] == YOURS_WITH_TICKS
     give_a_cover()
     fieldsets = fieldsets_of(admin_client)
-    assert [name for name, _options in fieldsets] == [None, "Cover picture", "Contact", "Your styles"]
+    assert [name for name, _options in fieldsets] == [  # round 36: the first five sections
+        "Your club", "Colours", "Letters", "Shapes and header", "Home page",
+        "Cover picture", "Contact", "Your styles"]
 
 
 def test_viewers_see_neither_field_nor_a_style_name(client):

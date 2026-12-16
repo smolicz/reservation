@@ -460,7 +460,8 @@ def test_the_pattern_select_follows_the_header_with_its_help(admin_client):
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("header")
-    assert names[start:start + 5] == ["header", "pattern", "layout", "text_size", "dark_mode"]  # round 25: layout, round 30: text size
+    # Round 36: the pattern closes "Shapes and header"; the layout is "Home page" (Ruling 429).
+    assert names[start:start + 3] == ["header", "pattern", "layout"]
     select = re.search(r'<select name="pattern"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
         ("none", "No pattern"), ("dots", "Dots"), ("waves", "Waves"), ("confetti", "Confetti"),

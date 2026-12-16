@@ -647,7 +647,7 @@ def test_the_editor_shows_the_field_right_after_the_font(admin_client):
     html = editor(admin_client)
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("font")
-    assert names[start:start + 3] == ["font", "heading_font", "corners"]
+    assert names[start:start + 3] == ["font", "heading_font", "text_size"]  # round 36: "Letters"
     assert re.search(r'<label[^>]*for="id_heading_font"[^>]*>Font for headings:</label>', html)
     select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == OPTIONS

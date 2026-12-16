@@ -437,10 +437,16 @@ class AppearanceAdmin(admin.ModelAdmin):
             logo = ["current_logo"] if has_logo else []
             cover = ["cover_previews"] if has_cover else []
             styles = []  # neither is a field of the appearance: a read-only page cannot show them
+        # One heading per section, the club first (Rulings 420, 421, 447). The icons show the
+        # saved logo and name, so they follow them; the tick right after the logo's own fields
+        # (Rulings 351, 448). The look's fields keep their order within a section (Ruling 422).
         fieldsets = [
-            # The tick right after the logo's own fields (Ruling 351), with or without a logo.
-            (None, {"fields": [*LOOK, *logo, "logo_alone", "club_name", "home_screen_icons",
-                               "welcome_text"]})
+            (_("Your club"), {"fields": ["club_name", *logo, "logo_alone", "home_screen_icons",
+                                         "welcome_text"]}),
+            (_("Colours"), {"fields": ["accent", "second_colour", "background", "dark_mode"]}),
+            (_("Letters"), {"fields": ["font", "heading_font", "text_size"]}),
+            (_("Shapes and header"), {"fields": ["corners", "header", "pattern"]}),
+            (_("Home page"), {"fields": ["layout"]}),  # Ruling 423
         ]
         if cover:
             fieldsets.append((_("Cover picture"), {"fields": cover}))

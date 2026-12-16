@@ -279,16 +279,17 @@ def give_a_cover():
 
 def test_the_contact_fieldset_follows_the_cover_picture_for_editors(admin_client):
     fieldsets = fieldsets_of(admin_client)
-    # Round 34 appends "Your styles" after it for editors (Ruling 401).
-    assert len(fieldsets) == 4 and fieldsets[2] == CONTACT and fieldsets[3][0] == "Your styles"
-    assert fieldsets[1][0] == "Cover picture"
+    # Round 34 appends "Your styles" after it for editors (Ruling 401); round 36 puts five
+    # sections before the cover's (Ruling 429).
+    assert len(fieldsets) == 8 and fieldsets[6] == CONTACT and fieldsets[7][0] == "Your styles"
+    assert fieldsets[5][0] == "Cover picture"
 
 
 def test_it_comes_after_the_cover_picture_with_a_cover(admin_client):
     give_a_cover()
     fieldsets = fieldsets_of(admin_client)
-    assert fieldsets[1][0] == "Cover picture" and fieldsets[1][1]["fields"][0] == "cover_previews"
-    assert fieldsets[2] == CONTACT
+    assert fieldsets[5][0] == "Cover picture" and fieldsets[5][1]["fields"][0] == "cover_previews"
+    assert fieldsets[6] == CONTACT
 
 
 def test_viewers_see_it_read_only(client):

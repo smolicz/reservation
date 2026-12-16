@@ -290,11 +290,12 @@ SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appea
 LOOKS = 'const looks = [...names, "heading_font", "pattern", "layout", "text_size", "dark_mode"];'
 
 
-def test_the_editor_shows_the_field_between_the_layout_and_dark_mode(admin_client):
+def test_the_editor_shows_the_field_last_among_the_letters(admin_client):
     html = editor_page(admin_client)
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
-    start = names.index("layout")
-    assert names[start:start + 3] == ["layout", "text_size", "dark_mode"]
+    start = names.index("font")
+    # Round 36: "Letters" holds the two fonts and the text size (Ruling 429).
+    assert names[start:start + 4] == ["font", "heading_font", "text_size", "corners"]
     assert re.search(r'<label[^>]*for="id_text_size"[^>]*>Text size:</label>', html)
     select = re.search(r'<select name="text_size"[^>]*>(.*?)</select>', html, re.S)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == [

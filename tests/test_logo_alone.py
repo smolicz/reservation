@@ -139,15 +139,18 @@ def test_the_form_has_it_after_the_look_and_before_the_club_name():
 def test_without_a_logo_it_follows_the_logo_upload(admin_client):
     order = rows(editor_page(admin_client))
     start = order.index("logo_upload")
-    assert order[start:start + 3] == ["logo_upload", "logo_alone", "club_name"]
-    assert order[start - 1] == "dark_mode"
+    # Round 36: "Your club" opens with the name; the icons follow the tick (Ruling 448).
+    assert order[start:start + 3] == ["logo_upload", "logo_alone", "home_screen_icons"]
+    assert order[start - 1] == "club_name"
 
 
 def test_with_a_logo_it_follows_the_remove_box(admin_client):
     set_appearance(logo=PNG, logo_type="image/png")
     order = rows(editor_page(admin_client))
     start = order.index("current_logo")
-    assert order[start:start + 5] == ["current_logo", "logo_upload", "remove_logo", "logo_alone", "club_name"]
+    assert order[start:start + 5] == ["current_logo", "logo_upload", "remove_logo", "logo_alone",
+                                      "home_screen_icons"]
+    assert order[start - 1] == "club_name"  # round 36 (Ruling 448)
 
 
 def test_the_tick_has_its_label_and_help(admin_client):
@@ -182,18 +185,18 @@ def test_a_view_only_user_sees_it_without_a_box(client):
     set_appearance(logo=PNG, logo_type="image/png", logo_alone=True)
     html = editor_page(staff_client(client, "view_appearance"))
     order = rows(html)
-    assert order[order.index("current_logo"):order.index("current_logo") + 3] == [
-        "current_logo", "logo_alone", "club_name"]
+    assert order[order.index("current_logo") - 1:order.index("current_logo") + 3] == [
+        "club_name", "current_logo", "logo_alone", "home_screen_icons"]  # round 36 (Ruling 448)
     assert 'name="logo_alone"' not in html
-    row = html[html.index("field-logo_alone"):html.index("field-club_name")]
+    row = html[html.index("field-logo_alone"):html.index("field-home_screen_icons")]
     assert "Logo only in the header" in row
     assert re.search(r'<img src="[^"]*/admin/img/icon-yes\.svg" alt="True">', row)
     Appearance.objects.update(logo=None, logo_type="", logo_alone=False)
     cache.clear()
     order = rows(editor_page(client))
     assert "current_logo" not in order
-    assert order[order.index("dark_mode"):order.index("dark_mode") + 3] == [
-        "dark_mode", "logo_alone", "club_name"]
+    assert order[order.index("club_name"):order.index("club_name") + 3] == [
+        "club_name", "logo_alone", "home_screen_icons"]
 
 
 # --- the header (Rulings 353-356, §7.1-§7.3) --------------------------------------------------

@@ -151,7 +151,8 @@ def test_editor_shows_layout_select_after_pattern_with_help(admin_client):
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("pattern")
-    assert names[start:start + 4] == ["pattern", "layout", "text_size", "dark_mode"]  # round 30: text size
+    # Round 36: the layout is "Home page", before "Cover picture" (Rulings 423, 429).
+    assert names[start:start + 3] == ["pattern", "layout", "cover_upload"]
     select = re.search(r'<select name="layout"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
         ("list", "List"), ("cards", "Picture cards"),

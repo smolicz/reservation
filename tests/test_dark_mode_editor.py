@@ -26,12 +26,12 @@ def change_page(client):
     return client.get(CHANGE_URL, **EN).content.decode()
 
 
-def test_the_select_comes_after_header_and_pattern_with_its_help(admin_client):
+def test_the_select_closes_the_colours_with_its_help(admin_client):
     html = change_page(admin_client)
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
-    start = names.index("header")
-    # Round 23 added the pattern, round 25 the layout, round 30 the text size.
-    assert names[start:start + 5] == ["header", "pattern", "layout", "text_size", "dark_mode"]
+    start = names.index("accent")
+    # Round 36: the last of the "Colours" section, before "Letters" (Ruling 429).
+    assert names[start:start + 5] == ["accent", "second_colour", "background", "dark_mode", "font"]
     assert "Choose “Always light” if your logo or cover picture does not suit a dark page." in html
     assert '<option value="auto" selected>' in html and "Always light" in html
 

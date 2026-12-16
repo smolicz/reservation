@@ -630,7 +630,7 @@ def assert_home_screen_row(html: str):
     assert re.search(r"<figcaption[^>]*>iPhone</figcaption>", html)
     assert re.search(r"<figcaption[^>]*>Android</figcaption>", html)
     assert re.search(rf'<p class="help"[^>]*>{re.escape(escape(HELP))}</p>', html)
-    # In the main fieldset, right after the club name.
+    # In "Your club", after the name and the logo, before the welcome text (round 36, Ruling 448).
     assert html.index("field-club_name") < html.index("field-home_screen_icons") < html.index("field-welcome_text")
 
 
