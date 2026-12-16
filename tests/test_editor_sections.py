@@ -183,3 +183,152 @@ def test_a_viewer_sees_the_same_headings_less_the_empty_ones(client):
     assert [title for _label, _id, title in HEADING.findall(html)] == [
         "Your club", "Colours", "Letters", "Shapes and header", "Home page", "Contact",
     ]
+
+
+# --- the previews beside the form (Rulings 445, 446, 452) --------------------------------------
+
+from hashlib import sha256  # noqa: E402
+from html.parser import HTMLParser  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
+SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+# appearance-admin.js as round 34 left it: this round does not change it (Rulings 427, 452).
+SCRIPT_SHA256 = "0269e41dadfac6c724eebab30890e93d99d7cb84ef22a218bf785ab803ef0054"
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+class Outline(HTMLParser):
+    """Each element's ancestors, as (tag, id, classes), in document order."""
+
+    def __init__(self):
+        super().__init__()
+        self.stack, self.elements = [], []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        node = (tag, attrs.get("id") or "", tuple((attrs.get("class") or "").split()), attrs)
+        self.elements.append((node, tuple(self.stack)))
+        if tag not in VOID:
+            self.stack.append(node)
+
+    def handle_endtag(self, tag):
+        if tag in VOID:
+            return
+        while self.stack:
+            if self.stack.pop()[0] == tag:
+                break
+
+
+def outline(html):
+    parser = Outline()
+    parser.feed(html)
+    return parser.elements
+
+
+def inside(ancestors, css_class):
+    return any(css_class in classes for _tag, _id, classes, _attrs in ancestors)
+
+
+def find(elements, test):
+    return [(index, node, ancestors) for index, (node, ancestors) in enumerate(elements) if test(node)]
+
+
+def has_class(css_class):
+    return lambda node: css_class in node[2]
+
+
+def test_the_wrapper_holds_the_fieldsets_then_the_previews(admin_client):
+    elements = outline(editor(admin_client).content.decode())
+    [(_w, wrapper, wrapper_at)] = find(elements, has_class("appearance-editor"))
+    assert wrapper[0] == "div"
+    assert any(node[1] == "appearance_form" for node in wrapper_at)  # inside the form
+    [(fields_index, fields, fields_at)] = find(elements, has_class("appearance-fields"))
+    assert fields[0] == "div" and fields_at[-1] == wrapper  # a child of the wrapper
+    [(previews_index, previews, previews_at)] = find(elements, has_class("appearance-previews"))
+    assert previews[0] == "section" and previews_at[-1] == wrapper  # the wrapper's other child
+    assert fields_index < previews_index
+    fieldsets = find(elements, lambda node: node[0] == "fieldset")
+    assert len(fieldsets) == 8 and all(ancestors[-1] == fields for _i, _node, ancestors in fieldsets)
+    # The ready-made styles open the left column, so a click shows its preview beside it.
+    [(_p, _presets, presets_at)] = find(elements, lambda node: node[1] == "appearance-presets")
+    assert presets_at[-1] == fields
+    # Every preview, the page switch and the dark-mode note are in the previews' section.
+    for test in (lambda node: node[0] == "iframe", lambda node: node[1] == "appearance-page-switch",
+                 has_class("appearance-dark-note")):
+        found = find(elements, test)
+        assert found and all(previews in ancestors for _i, _node, ancestors in found)
+    assert len(find(elements, lambda node: node[0] == "iframe")) == 3
+
+
+def test_a_viewer_gets_the_same_wrapper(client):
+    elements = outline(editor(staff_client(client, "view_appearance")).content.decode())
+    [(_w, wrapper, _at)] = find(elements, has_class("appearance-editor"))
+    [(_f, fields, fields_at)] = find(elements, has_class("appearance-fields"))
+    [(_p, _previews, previews_at)] = find(elements, has_class("appearance-previews"))
+    assert fields_at[-1] == wrapper and previews_at[-1] == wrapper
+    fieldsets = find(elements, lambda node: node[0] == "fieldset")
+    assert len(fieldsets) == 6 and all(ancestors[-1] == fields for _i, _node, ancestors in fieldsets)
+
+
+def block(template, name):
+    match = re.search(r"{%% block %s %%}(.*?){%% endblock %%}" % name, template, re.S)
+    return match.group(1) if match else None
+
+
+def test_the_previews_left_after_field_sets():
+    template = TEMPLATE.read_text(encoding="utf-8")
+    assert not (block(template, "after_field_sets") or "").strip()
+    assert template.count('class="appearance-previews"') == 1
+    assert template.count('id="appearance-previews-heading"') == 1
+    fields = template[template.index("{% block field_sets %}"):]
+    assert fields.index('<div class="appearance-editor">') < fields.index('<div class="appearance-fields">') \
+        < fields.index("{{ block.super }}") < fields.index('<section class="appearance-previews"')
+
+
+WIDE = "@media (min-width: 1400px){"
+GRID = (".appearance-editor{display:grid;grid-template-columns:minmax(0, 1fr) minmax(26rem, 1fr);"
+        "gap:2rem;align-items:start}")
+STICKY = ".appearance-previews{position:sticky;top:1rem;max-block-size:calc(100vh - 2rem);overflow:auto"
+
+
+def wide_rules(template):
+    start = template.index(WIDE) + len(WIDE)
+    depth, i = 1, start
+    while depth:
+        depth += {"{": 1, "}": -1}.get(template[i], 0)
+        i += 1
+    return template[start:i - 1]
+
+
+def test_from_1400_px_a_grid_with_the_previews_sticky():
+    template = TEMPLATE.read_text(encoding="utf-8")
+    assert template.count(WIDE) == 1
+    rules = wide_rules(template)
+    assert GRID in rules
+    assert STICKY in rules
+    assert ".appearance-jump{display:none}" in rules
+    # In the narrower column the colour rows stack their extras under the box: the suggestions
+    # and "No second colour" (the script still puts them after the picker, Ruling 452).
+    assert (".appearance-fields .field-accent .flex-container,.appearance-fields .field-second_colour "
+            ".flex-container{display:grid;grid-template-columns:auto auto 1fr;justify-items:start;"
+            "align-items:center;gap:.5rem 0}") in rules
+    assert (".appearance-fields .appearance-logo-colours,.appearance-fields .appearance-second-none"
+            "{grid-column:2 / -1;margin-inline-start:0}") in rules
+    # Narrower, nothing changes the flow: the previews stay below.
+    outside = template.replace(WIDE + rules, "")
+    assert "sticky" not in outside and "display:grid" not in outside
+
+
+def test_a_link_above_the_first_section_leads_to_the_previews(admin_client):
+    html = editor(admin_client).content.decode()
+    link = re.search(r'<p class="appearance-jump"><a href="#appearance-previews-heading">([^<]*)</a></p>', html)
+    assert link and link.group(1) == "See the previews"
+    assert html.index('id="appearance-presets"') < link.start() < html.index("<fieldset")
+    assert '<h2 id="appearance-previews-heading">Preview</h2>' in html
+    assert html.count('href="#appearance-previews-heading"') == 1
+
+
+def test_the_script_is_unchanged():
+    assert sha256(SCRIPT.read_bytes()).hexdigest() == SCRIPT_SHA256

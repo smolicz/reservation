@@ -38,6 +38,14 @@
 .appearance-preview iframe{display:block;inline-size:100%;block-size:720px;border:1px solid var(--border-color);border-radius:4px}
 .appearance-preview-email{flex-basis:640px}
 .appearance-preview-email iframe{block-size:1000px}
+.appearance-jump{margin:0 0 1rem}
+@media (min-width: 1400px){
+.appearance-editor{display:grid;grid-template-columns:minmax(0, 1fr) minmax(26rem, 1fr);gap:2rem;align-items:start}
+.appearance-previews{position:sticky;top:1rem;max-block-size:calc(100vh - 2rem);overflow:auto;margin:0}
+.appearance-jump{display:none}
+.appearance-fields .field-accent .flex-container,.appearance-fields .field-second_colour .flex-container{display:grid;grid-template-columns:auto auto 1fr;justify-items:start;align-items:center;gap:.5rem 0}
+.appearance-fields .appearance-logo-colours,.appearance-fields .appearance-second-none{grid-column:2 / -1;margin-inline-start:0}
+}
 </style>
 {% if has_cover %}<style>
 .cover-previews{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px}
@@ -51,6 +59,8 @@
 {% endblock %}
 
 {% block field_sets %}
+<div class="appearance-editor">
+<div class="appearance-fields">
 <section class="appearance-presets" id="appearance-presets" aria-labelledby="appearance-presets-heading" hidden>
   <h2 id="appearance-presets-heading">{% translate "Ready-made styles" %}</h2>
   <div class="appearance-preset-row">
@@ -81,10 +91,9 @@
   </div>
   {% endif %}
 </section>
+<p class="appearance-jump"><a href="#appearance-previews-heading">{% translate "See the previews" %}</a></p>
 {{ block.super }}
-{% endblock %}
-
-{% block after_field_sets %}
+</div>
 <section class="appearance-previews" aria-labelledby="appearance-previews-heading">
   <h2 id="appearance-previews-heading">{% translate "Preview" %}</h2>
   <div class="appearance-page-switch" id="appearance-page-switch" role="group" aria-labelledby="appearance-page-switch-label" hidden>
@@ -102,4 +111,5 @@
   {% endfor %}
   </div>
 </section>
+</div>
 {% endblock %}
