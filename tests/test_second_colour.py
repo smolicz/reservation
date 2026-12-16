@@ -346,8 +346,8 @@ def script_tag(html):
 
 
 def test_the_second_colour_is_part_of_the_look_right_after_the_club_colour():
-    assert LOOK == ("accent", "second_colour", "background", "font", "corners", "header",
-                    "pattern", "layout", "dark_mode")
+    assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
+                    "header", "pattern", "layout", "dark_mode")  # round 28 added the heading font
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 

@@ -27,7 +27,7 @@ HELP = ("A quiet pattern at the end of the header band, in a tone of its own col
         "It fades out towards the club name.")
 OLD = {"accent": "#1f6f5c", "background": "plain", "font": "standard", "corners": "soft",
        "header": "light", "pattern": "waves", "layout": "list", "dark_mode": "auto",
-       "second_colour": ""}
+       "second_colour": "", "heading_font": "same"}
 
 
 def set_appearance(**values):
@@ -91,8 +91,8 @@ def test_the_models_need_no_further_migration():
 
 
 def test_the_pattern_is_part_of_the_look_after_the_header():
-    assert LOOK == ("accent", "second_colour", "background", "font", "corners", "header",
-                    "pattern", "layout", "dark_mode")  # round 25 added the layout, round 27 the second colour
+    assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
+                    "header", "pattern", "layout", "dark_mode")  # round 25 added the layout, round 27 the second colour, round 28 the heading font
 
 
 def test_an_earlier_look_keeps_its_pattern():

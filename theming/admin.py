@@ -25,7 +25,7 @@ from signups.views import upcoming_sessions
 from theming.forms import AppearanceForm
 from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
-from theming.models import BLOB_FIELDS, Appearance, EarlierLook
+from theming.models import BLOB_FIELDS, Appearance, EarlierLook, normalise_heading
 from theming.palette import normalize_hex
 from theming.presets import PRESETS
 from theming.theme import COVER_POSITIONS, Cover, second_colour_of, theme_from
@@ -98,11 +98,17 @@ def _same_second(a: str, b: str) -> bool:
     return _same_accent(a, b)
 
 
+def _heading_of(look: dict) -> str:
+    return normalise_heading(look["font"], look["heading_font"])
+
+
 def _look_changed(stored: dict, new: dict) -> bool:
     return (
         not _same_accent(stored["accent"], new["accent"])
         or not _same_second(stored["second_colour"], new["second_colour"])
-        or any(stored[name] != new[name] for name in LOOK if name not in ("accent", "second_colour"))
+        or _heading_of(stored) != _heading_of(new)
+        or any(stored[name] != new[name] for name in LOOK
+               if name not in ("accent", "second_colour", "heading_font"))
     )
 
 

@@ -8,7 +8,7 @@ from PIL import Image
 
 from signups.pictures import PictureError, ProcessedPicture, process_upload
 from theming.logo import MAX_LOGO_BYTES, sniff_image_type
-from theming.models import Appearance
+from theming.models import Appearance, normalise_heading
 
 MAX_LOGO_SIDE = 4096  # pixels; a logo is drawn at 512 at most
 HEADER_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning)
@@ -55,8 +55,8 @@ class AppearanceForm(forms.ModelForm):
     class Meta:
         model = Appearance
         fields = [
-            "accent", "second_colour", "background", "font", "corners", "header", "pattern",
-            "layout", "dark_mode", "club_name", "welcome_text",
+            "accent", "second_colour", "background", "font", "heading_font", "corners", "header",
+            "pattern", "layout", "dark_mode", "club_name", "welcome_text",
         ]
         widgets = {"second_colour": SecondColourInput}
         help_texts = {
@@ -120,6 +120,9 @@ class AppearanceForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        # One spelling of each look (§8.8): the text font as heading font is "same".
+        if cleaned.get("font") and cleaned.get("heading_font"):
+            cleaned["heading_font"] = normalise_heading(cleaned["font"], cleaned["heading_font"])
         if cleaned.get("cover_upload") and cleaned.get("remove_cover"):
             self.add_error(
                 "cover_upload",

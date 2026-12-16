@@ -31,6 +31,13 @@ def version_of(updated_at) -> int:
     return int(updated_at.timestamp()) * 1_000_000 + updated_at.microsecond
 
 
+def normalise_heading(font: str, heading: str) -> str:
+    """The heading font as stored: "same" when it is the text font, so no comparison ever
+    sees two spellings of one look (Ruling 312, §8.8). Lossy by design: with "same" the
+    headings follow a later change of the text font."""
+    return "same" if heading == font else heading
+
+
 def club_name_of(appearance: "Appearance") -> str:
     return appearance.club_name.strip() or settings.CLUB_NAME
 
@@ -50,6 +57,15 @@ class Appearance(models.Model):
         TINTED = "tinted", _("Tinted")
 
     class Font(models.TextChoices):
+        STANDARD = "standard", _("Standard")
+        ROUNDED = "rounded", _("Rounded")
+        CLASSIC = "classic", _("Classic")
+        MODERN = "modern", _("Modern")
+        LEGIBLE = "legible", _("Easy to read")
+
+    class HeadingFont(models.TextChoices):
+        """The text font's choices, after "same" (Ruling 311)."""
+        SAME = "same", _("Same as the text")
         STANDARD = "standard", _("Standard")
         ROUNDED = "rounded", _("Rounded")
         CLASSIC = "classic", _("Classic")
@@ -100,6 +116,13 @@ class Appearance(models.Model):
     )
     font = models.CharField(
         _("Font"), max_length=10, choices=Font, default=Font.STANDARD
+    )
+    heading_font = models.CharField(
+        _("Font for headings"), max_length=10, choices=HeadingFont, default=HeadingFont.SAME,
+        help_text=_(
+            "For the club name, page titles and session names. A clear contrast works best, "
+            "for example Classic headings with Modern text."
+        ),
     )
     corners = models.CharField(
         _("Corners"), max_length=10, choices=Corners, default=Corners.SOFT
@@ -164,6 +187,7 @@ class Appearance(models.Model):
             self.second_colour = normalize_hex(second) if second else ""
         except ValueError:
             raise ValidationError({"second_colour": _invalid_colour()}) from None
+        self.heading_font = normalise_heading(self.font, self.heading_font)
         self.club_name = self.club_name.strip()
         super().save(*args, **kwargs)
         cache.delete(CACHE_KEY)
@@ -201,6 +225,7 @@ class EarlierLook(models.Model):
     second_colour = models.CharField(max_length=7, blank=True, default="")
     background = models.CharField(max_length=10, default=Appearance.Background.PLAIN)
     font = models.CharField(max_length=10, default=Appearance.Font.STANDARD)
+    heading_font = models.CharField(max_length=10, default=Appearance.HeadingFont.SAME)
     corners = models.CharField(max_length=10, default=Appearance.Corners.SOFT)
     header = models.CharField(max_length=10, default=Appearance.Header.LIGHT)
     pattern = models.CharField(max_length=10, default=Appearance.Pattern.NONE)
@@ -224,4 +249,5 @@ class EarlierLook(models.Model):
                 self.second_colour = normalize_hex(self.second_colour)
             except ValueError:
                 pass
+        self.heading_font = normalise_heading(self.font, self.heading_font)
         super().save(*args, **kwargs)

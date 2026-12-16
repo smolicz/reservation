@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from django.templatetags.static import static
 from django.utils.safestring import SafeString
 
-from theming.models import Appearance, club_name_of, version_of
+from theming.models import Appearance, club_name_of, normalise_heading, version_of
 from theming.palette import (
     BLACK, WHITE, Palette, build_palettes, mix, normalize_hex, step_until,
 )
@@ -157,6 +157,7 @@ class Theme:
     font_preload: str | None = None  # URL of the latin file, for <link rel="preload">
     font: str = "standard"  # the saved font choice; the icons and the link card draw with it
     second_colour: str = ""  # the chosen second colour as "#rrggbb", or "" for none
+    heading_font: str = "standard"  # the headings' font choice, resolved: never "same"
 
     @property
     def icon_url(self) -> str:
@@ -256,6 +257,10 @@ def theme_from(appearance: Appearance) -> Theme:
             focus=appearance.cover_focus,
         )
     face = FONT_FACES.get(appearance.font)
+    # Resolved here too: the preview builds unsaved looks (§8.8). A value this version does
+    # not know counts as "same".
+    heading = normalise_heading(appearance.font, appearance.heading_font)
+    heading_font = heading if heading in FONT_STACKS else appearance.font
     return Theme(
         club_name=club_name_of(appearance),
         welcome_text=appearance.welcome_text,
@@ -276,6 +281,7 @@ def theme_from(appearance: Appearance) -> Theme:
         font_preload=font_url(face[1], "latin") if face else None,
         font=appearance.font,
         second_colour=second,
+        heading_font=heading_font,
     )
 
 
