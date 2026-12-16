@@ -1,0 +1,27 @@
+{% load i18n %}
+<section class="module coming-up" aria-labelledby="coming-up-heading">
+  <h2 id="coming-up-heading">{% translate "Coming up" %}</h2>
+  {% if upcoming %}
+  <ul>
+    {% for s in upcoming %}
+    <li>
+      <span class="cu-when">{{ s.starts_at|date:"D j M, H:i" }}</span>
+      <span class="cu-title">{{ s.title }}</span>
+      {% if s.is_example %}<span class="cu-example">({% translate "Example" %})</span>{% endif %}
+      <span class="cu-numbers">
+        {% if s.max_people %}{% blocktranslate with taken=s.taken max=s.max_people %}{{ taken }} of {{ max }} places taken{% endblocktranslate %}{% else %}{% blocktranslate with taken=s.taken %}{{ taken }} signed up{% endblocktranslate %}{% endif %}{% if s.pending %} · {% blocktranslate count n=s.pending %}{{ n }} not yet confirmed{% plural %}{{ n }} not yet confirmed{% endblocktranslate %}{% endif %}
+        {% if s.max_people %}<span class="cu-bar" aria-hidden="true"><span style="width:{{ s.percent }}%"></span></span>{% endif %}
+      </span>
+      <span class="cu-links">
+        <a href="{% url 'admin:signups_session_change' s.pk %}">{% translate "Open" %}</a>
+        <a href="{% url 'admin:signups_session_change' s.pk %}#share-heading">{% translate "Share" %}</a>
+        <a href="{% url 'admin:signups_session_poster' s.pk %}">{% translate "Poster" %}</a>
+        <a href="{% url 'admin:signups_session_attendance' s.pk %}">{% translate "Attendance list" %}</a>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="cu-empty">{% translate "No sessions coming up." %}{% if perms.signups.add_session %} <a href="{% url 'admin:signups_session_add' %}">{% translate "Add session" %}</a>{% endif %}</p>
+  {% endif %}
+</section>
