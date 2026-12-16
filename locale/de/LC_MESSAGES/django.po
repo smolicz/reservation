@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 08:50+0100\n"
+"POT-Creation-Date: 2026-12-16 09:02+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -462,17 +462,28 @@ msgstr[0] "Geht an %(n)d Familie."
 msgstr[1] "Geht an %(n)d Familien."
 
 #, python-format
+msgid "%(n)d family already got this note at %(time)s and is left out."
+msgid_plural ""
+"%(n)d families already got this note at %(time)s and are left out."
+msgstr[0] ""
+"%(n)d Familie hat diese Mitteilung um %(time)s schon erhalten und wird "
+"ausgelassen."
+msgstr[1] ""
+"%(n)d Familien haben diese Mitteilung um %(time)s schon erhalten und werden "
+"ausgelassen."
+
+#, python-format
 msgid "and %(n)d more"
 msgstr "und %(n)d weitere"
+
+msgid "The note could not be sent to any family."
+msgstr "Die Mitteilung konnte an keine Familie gesendet werden."
 
 #, python-format
 msgid "Note sent to %(n)d family."
 msgid_plural "Note sent to %(n)d families."
 msgstr[0] "Mitteilung an %(n)d Familie gesendet."
 msgstr[1] "Mitteilung an %(n)d Familien gesendet."
-
-msgid "The note could not be sent to any family."
-msgstr "Die Mitteilung konnte keiner Familie gesendet werden."
 
 msgid "Write to the families"
 msgstr "Den Familien schreiben"
@@ -482,6 +493,12 @@ msgid "Send to %(n)d family"
 msgid_plural "Send to %(n)d families"
 msgstr[0] "An %(n)d Familie senden"
 msgstr[1] "An %(n)d Familien senden"
+
+#, python-format
+msgid "%(reached)d of %(n)d family"
+msgid_plural "%(reached)d of %(n)d families"
+msgstr[0] "%(reached)d von %(n)d Familie"
+msgstr[1] "%(reached)d von %(n)d Familien"
 
 #, python-format
 msgid "%(n)d family"
@@ -509,8 +526,27 @@ msgid "Too many attempts. Please try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
 
 #, python-format
+msgid "This note was already sent at %(time)s to %(n)d family."
+msgid_plural "This note was already sent at %(time)s to %(n)d families."
+msgstr[0] ""
+"Diese Mitteilung wurde bereits um %(time)s an %(n)d Familie gesendet."
+msgstr[1] ""
+"Diese Mitteilung wurde bereits um %(time)s an %(n)d Familien gesendet."
+
+#, python-format
 msgid "This note was already sent at %(time)s."
 msgstr "Diese Mitteilung wurde bereits um %(time)s gesendet."
+
+#, python-format
+msgid "This note was already sent at %(time)s to %(reached)d of %(n)d family."
+msgid_plural ""
+"This note was already sent at %(time)s to %(reached)d of %(n)d families."
+msgstr[0] ""
+"Diese Mitteilung wurde bereits um %(time)s an %(reached)d von %(n)d Familie "
+"gesendet."
+msgstr[1] ""
+"Diese Mitteilung wurde bereits um %(time)s an %(reached)d von %(n)d Familien "
+"gesendet."
 
 msgid "Sign up now"
 msgstr "Jetzt anmelden"
@@ -724,6 +760,13 @@ msgstr "%(weekday)s %(day)s., %(time)s"
 msgid "No sessions in this period."
 msgstr "In diesem Zeitraum sind keine Anlässe geplant."
 
+#, python-format
+msgid "not reached: %(names)s"
+msgstr "nicht erreicht: %(names)s"
+
+msgid "with the waiting list"
+msgstr "mit Warteliste"
+
 msgid "No notes sent yet."
 msgstr "Noch keine Mitteilungen gesendet."
 
@@ -809,11 +852,20 @@ msgstr "Start"
 
 #, python-format
 msgid "No email address, please tell them yourself: %(names)s"
-msgstr "Ohne E-Mail-Adresse, bitte selbst benachrichtigen: %(names)s"
+msgstr "Ohne E-Mail-Adresse, bitte selbst informieren: %(names)s"
+
+msgid "The note changed since the preview; check and send again."
+msgstr ""
+"Die Mitteilung hat sich seit der Vorschau geändert. Bitte prüfen und "
+"nochmals senden."
 
 msgid "The number of families changed; check and send again."
 msgstr ""
 "Die Zahl der Familien hat sich geändert. Bitte prüfen und nochmals senden."
+
+#, python-format
+msgid "Subject: %(subject)s"
+msgstr "Betreff: %(subject)s"
 
 #, python-format
 msgid "Remove the %(n)s example session and its sign-ups?"
@@ -1119,8 +1171,8 @@ msgid "You have a place: %(title)s"
 msgstr "Sie haben einen Platz: %(title)s"
 
 #, python-format
-msgid "A note from %(club)s about %(title)s:"
-msgstr "Eine Mitteilung von %(club)s zu %(title)s:"
+msgid "A note from %(club)s about «%(title)s»:"
+msgstr "Eine Mitteilung von %(club)s zu «%(title)s»:"
 
 #, python-format
 msgid "Note about «%(title)s»"

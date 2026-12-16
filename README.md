@@ -176,9 +176,13 @@ first family will get it, how many families it goes to, and the names of
 those without an email address, whom you tell yourself. Each email has the
 family's own link to change or cancel their sign-up. Sent notes are listed
 with the time, the number of families and who sent them, and the session's
-history records each one. Pressing send twice sends the note once; if a
-family signs up or cancels while you check the preview, the page shows the
-new number and asks you to send again.
+history records each one. A family on the waiting list also reads its place
+on the list below the note. Pressing send twice sends the note once. If you
+change the text or the waiting-list box after the preview, or a family signs
+up or cancels meanwhile, the page shows the new preview and asks you to send
+again. If an email could not be delivered, the list of sent notes names the
+families not reached; sending the same note again within ten minutes goes only
+to the families that have not had it yet.
 
 **Year in numbers** (below **coming up**, and at the top of the session list)
 is for the annual report at the general meeting: how many sessions were held,
