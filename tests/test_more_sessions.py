@@ -41,8 +41,10 @@ OLD_ROW = """\
     </a>
 """
 CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
-# The list's <li> line in home.html; round 53 gives it an id with the month overview (Ruling 913).
-LI = '  <li{% if overview %} id="s-{{ session.public_id }}"{% endif %}>\n'
+# The list's <li> line in home.html; round 53 gives it an id with the month overview (Ruling 913),
+# round 65 its mark in the editor's preview (Ruling 2123).
+LI = ('  <li{% if overview %} id="s-{{ session.public_id }}"{% endif %}{% if preview_mode %} data-pick="cards" '
+      'data-pick-label="{% translate \'Cards\' %}"{% endif %}>\n')
 
 
 def old_home_source():

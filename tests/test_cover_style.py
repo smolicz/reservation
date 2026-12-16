@@ -573,9 +573,10 @@ def test_the_preview_follows_a_valid_parameter_and_keeps_the_saved_style_otherwi
 
 
 def preview(client, **params):
+    from tests.test_point_at_the_preview import unmarked  # round 65's marks are tested there
     response = client.get(PREVIEW_URL, params, **EN)
     assert response.status_code == 200
-    return response.content.decode()
+    return unmarked(response.content.decode())
 
 
 def test_the_home_preview_shows_the_chosen_style(admin_client):

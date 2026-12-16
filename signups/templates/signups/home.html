@@ -1,28 +1,28 @@
 {% extends "signups/base.html" %}
 {% load i18n static daywords %}
 {% block title %}{% if chosen_category %}{{ chosen_category.name }} – {% endif %}{{ club_name }}{% endblock %}
-{% block cover %}{# Beside puts the picture in the welcome card below (Rulings 1427, 1430). #}{% if theme.cover and theme.cover.style != "beside" %}<div class="cover{% if theme.cover.style == "tall" %} cover-tall{% endif %}{% if theme.cover.tint == "soft" %} cover-soft{% elif theme.cover.tint == "duo" %} cover-duo{% endif %}">{% if theme.cover.style == "tall" %}{# Drawn wider than the screen when cropped by its height (Ruling 1443). #}{% include "signups/_cover_picture.html" with sizes="max(100vw, min(107vw, 60.5rem), 25rem)" %}{% else %}{% include "signups/_cover_picture.html" with sizes="100vw" %}{% endif %}</div>{% endif %}{% endblock %}
+{% block cover %}{# Beside puts the picture in the welcome card below (Rulings 1427, 1430). #}{% if theme.cover and theme.cover.style != "beside" %}<div class="cover{% if theme.cover.style == "tall" %} cover-tall{% endif %}{% if theme.cover.tint == "soft" %} cover-soft{% elif theme.cover.tint == "duo" %} cover-duo{% endif %}"{% if preview_mode %} data-pick="cover" data-pick-label="{% translate 'Cover picture' %}"{% endif %}>{% if theme.cover.style == "tall" %}{# Drawn wider than the screen when cropped by its height (Ruling 1443). #}{% include "signups/_cover_picture.html" with sizes="max(100vw, min(107vw, 60.5rem), 25rem)" %}{% else %}{% include "signups/_cover_picture.html" with sizes="100vw" %}{% endif %}</div>{% endif %}{% endblock %}
 {% block scripts %}{% if theme.layout == "cards" %}<link rel="stylesheet" href="{% static 'signups/cards.css' %}">{% endif %}{% if spotlight %}<link rel="stylesheet" href="{% static 'signups/spotlight.css' %}">{% endif %}{% if overview %}<link rel="stylesheet" href="{% static 'signups/month.css' %}">{% endif %}{% if theme.cover and theme.cover.style != "band" %}<link rel="stylesheet" href="{% static 'signups/cover.css' %}">{% endif %}{% if any_more_dates %}<link rel="stylesheet" href="{% static 'signups/dates.css' %}">{% endif %}{% if has_signs %}<link rel="stylesheet" href="{% static 'signups/signs.css' %}">{% endif %}{% if theme.cover and theme.cover.tint != "none" %}<link rel="stylesheet" href="{% static 'signups/tint.css' %}">{% endif %}{% endblock %}
 {% block motion %}{% if theme.motion != "none" and not preview_mode %}<link rel="stylesheet" href="{% static 'signups/motion.css' %}">{% endif %}{% endblock %}
 {% block content %}
 {# A logo with no text and no cover is in the header already (Ruling 438). #}{% if theme.welcome_text or theme.logo_url and theme.cover %}
-<section class="card welcome{% if theme.cover.style == "beside" %} welcome-beside{% elif theme.cover %} welcome-over-cover{% endif %}">
+<section class="card welcome{% if theme.cover.style == "beside" %} welcome-beside{% elif theme.cover %} welcome-over-cover{% endif %}"{% if preview_mode %} data-pick="welcome" data-pick-label="{% translate 'Welcome text' %}"{% endif %}>
   {% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="">{% endif %}
   {% if theme.welcome_text %}<p>{{ theme.welcome_text|linebreaksbr }}</p>{% endif %}{% if theme.cover.style == "beside" %}
-  <div class="cover cover-beside{% if theme.cover.tint == "soft" %} cover-soft{% elif theme.cover.tint == "duo" %} cover-duo{% endif %}">{# Widths as drawn for a 16:9 photo (Rulings 1440f, 1443). #}{% if theme.layout == "cards" %}{% include "signups/_cover_picture.html" with sizes="(min-width: 48rem) min(66.7vw - 2rem, 42rem), min(100vw - 2rem, 34rem)" %}{% else %}{% include "signups/_cover_picture.html" with sizes="(min-width: 48rem) 22rem, min(100vw - 2rem, 34rem)" %}{% endif %}</div>{% endif %}
+  <div class="cover cover-beside{% if theme.cover.tint == "soft" %} cover-soft{% elif theme.cover.tint == "duo" %} cover-duo{% endif %}"{% if preview_mode %} data-pick="cover" data-pick-label="{% translate 'Cover picture' %}"{% endif %}>{# Widths as drawn for a 16:9 photo (Rulings 1440f, 1443). #}{% if theme.layout == "cards" %}{% include "signups/_cover_picture.html" with sizes="(min-width: 48rem) min(66.7vw - 2rem, 42rem), min(100vw - 2rem, 34rem)" %}{% else %}{% include "signups/_cover_picture.html" with sizes="(min-width: 48rem) 22rem, min(100vw - 2rem, 34rem)" %}{% endif %}</div>{% endif %}
 </section>
 {% endif %}
-<h1>{% translate "Upcoming sessions" %}</h1>
+<h1{% if preview_mode %} data-pick="heading" data-pick-label="{% translate 'Font for headings' %}"{% endif %}>{% translate "Upcoming sessions" %}</h1>
 {% include "signups/_category_row.html" %}
 {% if spotlight %}{% include "signups/_spotlight.html" %}{% endif %}{% if overview %}{% include "signups/_month_overview.html" %}{% endif %}
 {% if sessions %}
 {% regroup sessions by 0.month as months %}
 {% for month in months %}
-{% if months|length > 1 %}<h2 class="month">{{ month.grouper|date:"F Y" }}</h2>{% endif %}
+{% if months|length > 1 %}<h2 class="month"{% if preview_mode %} data-pick="heading" data-pick-label="{% translate 'Font for headings' %}"{% endif %}>{{ month.grouper|date:"F Y" }}</h2>{% endif %}
 <ul class="session-list{% if theme.layout == "cards" %} session-cards{% if theme.pattern != "none" %} session-cards-pattern-{{ theme.pattern }}{% endif %}{% endif %}" role="list">
   {% for session, places_left in month.list %}
   {% day_word session as word %}
-  <li{% if overview %} id="s-{{ session.public_id }}"{% endif %}>
+  <li{% if overview %} id="s-{{ session.public_id }}"{% endif %}{% if preview_mode %} data-pick="cards" data-pick-label="{% translate 'Cards' %}"{% endif %}>
     {# The partial is told the layout and, for picture cards, whether its picture loads at once: the first three of the first month (Ruling 516). #}{% if theme.layout != "cards" %}{% include "signups/_session_row.html" with cards=False chips="all" picture=True eager=False %}{% elif forloop.parentloop.first and forloop.counter <= 3 %}{% include "signups/_session_row.html" with cards=True chips="all" picture=True eager=True %}{% else %}{% include "signups/_session_row.html" with cards=True chips="all" picture=True eager=False %}{% endif %}{% if session.more_dates %}{% include "signups/_more_dates.html" with rows=session.more_dates %}{% endif %}
   </li>
   {% endfor %}

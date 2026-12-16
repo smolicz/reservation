@@ -383,7 +383,8 @@ def test_admin_backgrounds_match_the_installed_django():
 def test_preview_is_a_picture_not_a_page_to_use(admin_client):
     html = admin_client.get(PREVIEW_URL, {"mode": "light"}).content.decode()
     assert 'name="language"' not in html
-    assert re.search(r'<header class="site-header" inert>', html)
+    # Its parts are marked for pointing at (round 65, Ruling 2129); inert stays last.
+    assert re.search(r'<header class="site-header"[^>]* data-pick="header"[^>]* inert>', html)
     assert re.search(r'<main inert>', html)
     assert re.search(r'<footer class="site-footer" inert>', html)
     page = admin_client.get("/", HTTP_ACCEPT_LANGUAGE="en").content.decode()

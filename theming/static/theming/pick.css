@@ -1,0 +1,6 @@
+/* Point at the preview (round 65): the outline round the part under the pointer, and its tag. */
+#pick-box{position:fixed;pointer-events:none;box-sizing:border-box;outline:2px dashed var(--link);outline-offset:-4px;z-index:9}
+#pick-box::after{content:attr(data-label);position:absolute;left:2px;bottom:calc(100% - 4px);padding:0 6px;border-radius:3px 3px 0 0;background:var(--link);color:var(--bg);font:600 12px/1.4 system-ui,sans-serif;white-space:nowrap}
+#pick-box[data-in]::after{top:2px;bottom:auto;border-radius:0 0 3px}
+html[data-picking]{cursor:pointer}
+@media (forced-colors:active){#pick-box{outline-color:Highlight}#pick-box::after{forced-color-adjust:none;background:Highlight;color:HighlightText}}

@@ -30,9 +30,10 @@ def _english(settings):
 
 
 def get(client, **params):
+    from tests.test_point_at_the_preview import unmarked  # round 65's marks are tested there
     response = client.get(PREVIEW, params, **EN)
     assert response.status_code == 200
-    return response.content.decode()
+    return unmarked(response.content.decode())
 
 
 def cover_band(html):

@@ -12,7 +12,7 @@
 {% block motion %}{% if theme.motion != "none" and not preview_mode %}<link rel="stylesheet" href="{% static 'signups/motion.css' %}">{% endif %}{% endblock %}
 {% block content %}
 {% if picture %}<img class="session-hero{% if state == "cancelled" %} is-cancelled{% endif %}" src="{{ picture_large_url }}"{% if picture.width > picture.small_width %} srcset="{{ picture_small_url }} {{ picture.small_width }}w, {{ picture_large_url }} {{ picture.width }}w" sizes="(min-width: 36rem) 34rem, calc(100vw - 2rem)"{% endif %} width="{{ picture.width }}" height="{{ picture.height }}" alt="{{ picture.description }}" fetchpriority="high" decoding="async" style="object-position:{{ picture.object_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}
-<h1>{{ session.title }}</h1>
+<h1{% if preview_mode %} data-pick="heading" data-pick-label="{% translate 'Font for headings' %}"{% endif %}>{{ session.title }}</h1>
 {% if session.is_example %}<p class="notice" data-example>{% include "signups/icons/info.svg" %}<span>{% translate "This is an example. It shows how the page looks; nothing takes place." %}</span></p>{% endif %}
 {# A session that takes no sign-ups says so first, before its facts (Rulings 609, 621). #}
 {% if state == "cancelled" %}{% include "signups/_cancel_reason.html" %}
@@ -33,8 +33,8 @@
 {% if state == "cancelled" or state == "over" %}
   {# The section's own link takes over when it shows (Ruling 499). #}{% if preview_mode or not more_sessions %}<p class="way-on"><a href="{% url 'home' %}">{% translate "See upcoming sessions" %}</a></p>{% endif %}
 {% elif state != "closed" %}
-  <section class="card" id="signup" aria-labelledby="signup-heading">
-    <h2 id="signup-heading">{% if state == "full" %}{% translate "Waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</h2>
+  <section class="card" id="signup" aria-labelledby="signup-heading"{% if preview_mode %} data-pick="cards" data-pick-label="{% translate 'Cards' %}"{% endif %}>
+    <h2 id="signup-heading"{% if preview_mode %} data-pick="heading" data-pick-label="{% translate 'Font for headings' %}"{% endif %}>{% if state == "full" %}{% translate "Waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</h2>
     {% if state == "open" and places_left is not None %}
     <p class="hint">{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</p>
     {% endif %}
@@ -56,7 +56,7 @@
       <div class="field answer">{{ form.answer.label_tag }}{{ form.answer }}{{ form.answer.errors }}
         <p class="hint" id="answer-help">{{ form.answer.help_text }}</p></div>{% endif %}
       <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
-      <button type="submit">{% if state == "full" %}{% translate "Join the waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</button>
+      <button type="submit"{% if preview_mode %} data-pick="accent" data-pick-label="{% translate 'Club colour' %}"{% endif %}>{% if state == "full" %}{% translate "Join the waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</button>
     </form>
   </section>
   {# The rule invites rather than warns (Rulings 612, 625). #}

@@ -241,8 +241,12 @@ PAGES_NONE = {
     # each checked by a diff against the page without round 42. Re-taken for Ruling 1222 (round
     # 56): a diff against the page before the round shows only the footer's new «My sign-ups» link.
     ("session", "cards", "auto"): "4982602e18cda7497696ecbf3e72c88b7c5a85a7e369249284fa3d352382eef6",
-    ("preview", "list", "auto"): "7b7b5acddab55f4f6de1436ffe06a6a30b7aec8680ff56ad8971efa74c83457a",
-    ("preview", "cards", "on"): "e3250ee0b4530b4a58f23c70dfd552e095ff04bab83dbe2e331f2fe9391de4d0",
+    # The two previews re-taken for round 65 (Rulings 2123, 2127): a diff against each page before
+    # the round shows only pick.css and pick.js after site.css, and the data-pick and
+    # data-pick-label of the body, the header, the club name, the welcome card, the headings and
+    # the session rows. The real pages above are unchanged.
+    ("preview", "list", "auto"): "0866c0d33342ef42829eb9522e5a14731bff03089e07b19942949000ae166029",
+    ("preview", "cards", "on"): "8fc99bb010bda236c0ce25fe3cc2ddd171a4736010b2c3c0072de18f86264074",
 }
 
 

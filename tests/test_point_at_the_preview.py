@@ -1,0 +1,649 @@
+"""Round 65: point at the preview (Rulings 2101-2110; the builder check, 2121-2136, binds)."""
+import re
+from datetime import timedelta
+
+import pytest
+from django.urls import reverse
+from django.utils import timezone, translation
+
+from tests.factories import make_session
+from tests.test_appearance_admin import EN, PNG, set_appearance
+from tests.test_club_notice import member_pages
+from tests.test_cover_home import set_cover
+from tests.test_look_on_a_phone import wear
+from theming.models import Appearance
+
+pytestmark = pytest.mark.django_db
+PREVIEW = "/admin/theming/appearance/preview/"
+DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
+# Each key, the msgid of its label and the editor's field it leads to (Rulings 2123, 2124).
+LABELS = {"header": "Header", "logo": "Logo", "club": "Club name", "cover": "Cover picture",
+          "welcome": "Welcome text", "background": "Background", "cards": "Cards",
+          "heading": "Font for headings", "accent": "Club colour"}
+FIELDS = {"header": "id_header", "logo": "id_logo_upload", "club": "id_club_name", "cover": "id_cover_style",
+          "welcome": "id_welcome_text", "background": "id_background", "cards": "id_card_style",
+          "heading": "id_heading_font", "accent": "id_accent"}
+MARK = re.compile(r'<(\w+)\b([^<>]*?) data-pick="([^"]*)" data-pick-label="([^"]*)"([^<>]*)>')
+SHEET = '<link rel="stylesheet" href="/static/theming/pick.css">'
+SCRIPT_TAG = '<script src="/static/theming/pick.js" defer></script>'
+
+
+def unmarked(html):
+    """``html`` without the marks for pointing at: the other rounds' tests pin the preview's
+    markup as it was, and the marks are tested here (Ruling 2150b)."""
+    return re.sub(r' data-pick="\w+" data-pick-label="[^"]*"', "", html)
+
+
+def preview(client, headers=EN, **params):
+    response = client.get(PREVIEW, {"mode": "light", **params}, **headers)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def marks(html):
+    """(tag, key) of each marked part in page order; every label is its key's own."""
+    found = MARK.findall(html)
+    assert html.count("data-pick=") == len(found)
+    for _tag, _before, key, label, _after in found:
+        assert label == LABELS[key], key
+    return [(tag, key) for tag, _before, key, _label, _after in found]
+
+
+def two_months():
+    """Three sessions, the first in the spotlight: the preview's list then has one in each of
+    two months."""
+    starts = timezone.localtime() + timedelta(days=3)
+    make_session(title="Waldtag", starts_at=starts, spotlight=True)
+    make_session(title="Basteln", starts_at=starts + timedelta(hours=1))
+    make_session(title="Singen", starts_at=starts + timedelta(days=40))
+
+
+HOME = [("body", "background"), ("header", "header"), ("span", "club"), ("section", "welcome"),
+        ("h1", "heading"), ("h2", "heading"), ("li", "cards"), ("h2", "heading"), ("li", "cards")]
+
+
+# --- the marks (Rulings 2102, 2123; plan task 1) --------------------------------------------------
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_the_home_preview_marks_its_parts_in_both_layouts(admin_client, layout):
+    """Not the spotlight, the overview, the notice or the categories (Ruling 2123)."""
+    two_months()
+    set_appearance(welcome_text="Willkommen!", notice_text="Sommerpause", month_overview=True, layout=layout)
+    html = preview(admin_client)
+    assert "Sommerpause" in html and "Waldtag" in html  # the notice and the spotlight are there
+    assert marks(html) == HOME
+
+
+def test_the_session_preview_marks_its_parts(admin_client):
+    html = preview(admin_client, page="session")
+    assert marks(html) == [("body", "background"), ("header", "header"), ("span", "club"), ("h1", "heading"),
+                           ("section", "cards"), ("h2", "heading"), ("button", "accent")]
+    assert re.search(r'<section class="card" id="signup" aria-labelledby="signup-heading" data-pick="cards"', html)
+    assert re.search(r'<h2 id="signup-heading" data-pick="heading"', html)
+    assert re.search(r'<button type="submit" data-pick="accent"', html)
+
+
+def test_the_header_stays_inert_and_the_body_is_the_background(admin_client):
+    html = preview(admin_client)
+    assert re.search(r'<header class="site-header" data-pick="header" data-pick-label="Header" inert>', html)
+    assert '<body data-pick="background" data-pick-label="Background">' in html
+    # The name itself, not the brand link, which spans the header's row (Ruling 2150d).
+    assert '<a class="brand" href="/"><span data-pick="club" data-pick-label="Club name">' in html
+
+
+@pytest.mark.parametrize("alone", [False, True])
+def test_with_a_logo_the_logo_is_marked_and_the_name_beside_it(admin_client, alone):
+    set_appearance(logo=PNG, logo_type="image/png", logo_alone=alone)
+    html = preview(admin_client)
+    brand = re.search(r'<a class="brand[^"]*" href="/">(.*?)</a>', html).group(1)
+    assert re.fullmatch(r'<img [^>]* data-pick="logo" data-pick-label="Logo">'
+                        + ("" if alone else r'<span data-pick="club" data-pick-label="Club name">[^<]*</span>'), brand)
+    assert ("brand-alone" in html) == alone
+
+
+@pytest.mark.parametrize("style", ["band", "tall", "beside"])
+def test_each_cover_style_marks_the_cover_once(admin_client, style):
+    """Both places the cover renders (Ruling 2123): over the page, or in the welcome card."""
+    set_cover(cover_style=style, welcome_text="Willkommen!")
+    html = preview(admin_client)
+    found = marks(html)
+    assert found.count(("div", "cover")) == 1
+    tag = re.search(r'<div class="cover[^"]*"[^>]*>', html).group(0)
+    assert tag.endswith(' data-pick="cover" data-pick-label="Cover picture">')
+    if style == "beside":
+        assert '<div class="cover cover-beside" data-pick' in html
+        assert found.index(("section", "welcome")) < found.index(("div", "cover"))
+    else:
+        assert found.index(("div", "cover")) < found.index(("section", "welcome"))
+
+
+def test_a_cover_just_chosen_is_marked_too(admin_client):
+    html = preview(admin_client, cover="new", cover_style="tall")
+    assert '<div class="cover cover-tall" data-pick="cover" data-pick-label="Cover picture">' in html
+
+
+def test_the_dark_preview_is_marked_as_the_light_one(admin_client):
+    two_months()
+    set_appearance(welcome_text="Willkommen!")
+    assert marks(preview(admin_client, mode="dark")) == marks(preview(admin_client)) == HOME
+
+
+def test_the_labels_are_the_fields_german_names(admin_client):
+    """Rulings 2102, 2134: the outline reads «Kopfzeile» in German."""
+    two_months()
+    set_cover(welcome_text="Willkommen!")
+    html = preview(admin_client, DE)
+    labels = dict((key, label) for _tag, _b, key, label, _a in MARK.findall(html))
+    labels.update((key, label) for _tag, _b, key, label, _a in MARK.findall(preview(admin_client, DE, page="session")))
+    assert set(labels) == set(LABELS) - {"logo"}
+    with translation.override("de"):
+        assert labels == {key: translation.gettext(LABELS[key]) for key in labels}
+    assert labels["header"] == "Kopfzeile" and labels["cover"] == "Titelbild"
+
+
+# --- real pages are as they were (Rulings 2102, 2135) ---------------------------------------------
+
+def test_real_pages_carry_no_marks_and_no_pick_files(client):
+    set_cover(welcome_text="Willkommen!", notice_text="Sommerpause", cover_style="beside", layout="cards",
+              logo=PNG, logo_type="image/png")
+    for name, html in member_pages(client).items():
+        assert "data-pick" not in html and "pick.css" not in html and "pick.js" not in html, name
+
+
+@pytest.mark.parametrize("style", ["band", "tall"])
+def test_the_home_page_with_a_cover_carries_none(client, style):
+    set_cover(cover_style=style, welcome_text="Willkommen!")
+    html = client.get("/", **EN).content.decode()
+    assert "cover" in html and "data-pick" not in html and "pick." not in html
+
+
+def test_the_shared_look_preview_carries_none(client):
+    """Round 54's preview is a real page in a new look: no preview_mode (Ruling 2135)."""
+    session = make_session()
+    wear(client)
+    for url in ("/", reverse("session_detail", args=[session.public_id])):
+        html = client.get(url, **EN).content.decode()
+        assert "look-preview-band" in html and "data-pick" not in html and "pick." not in html, url
+
+
+# --- the links in the preview (Ruling 2127) -------------------------------------------------------
+
+@pytest.mark.parametrize("page", ["home", "session"])
+def test_the_preview_links_the_sheet_and_the_script_after_site_css(admin_client, page):
+    html = preview(admin_client, page=page)
+    head = html[:html.index("</head>")]
+    assert html.count(SHEET) == head.count(SHEET) == 1
+    assert html.count(SCRIPT_TAG) == head.count(SCRIPT_TAG) == 1
+    site = '<link rel="stylesheet" href="/static/signups/site.css">'
+    assert head.index(site) < head.index(SHEET) < head.index(SCRIPT_TAG)
+    # Not in the scripts block, which each page fills: right after site.css.
+    assert head[head.index(site) + len(site):].lstrip().startswith(SHEET)
+
+
+def test_the_email_preview_has_none(admin_client):
+    html = admin_client.get("/admin/theming/appearance/preview/email/", **EN).content.decode()
+    assert "data-pick" not in html and "pick." not in html
+
+
+def test_the_keys_in_the_pages_are_the_nine(admin_client):
+    set_cover(welcome_text="Willkommen!", logo=PNG, logo_type="image/png")
+    two_months()
+    keys = {key for _tag, key in marks(preview(admin_client)) + marks(preview(admin_client, page="session"))}
+    assert keys == set(FIELDS)
+    set_appearance(logo_type="")
+    assert ("img", "logo") not in marks(preview(admin_client))
+
+
+# --- the script and its sheet (Rulings 2104, 2122, 2124, 2127, 2130; plan task 2) -----------------
+
+import json  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+from html import unescape  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, staff_client  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+PICK_JS = ROOT / "theming/static/theming/pick.js"
+PICK_CSS = ROOT / "theming/static/theming/pick.css"
+HINT = "Click a part of a preview to go to its setting."
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+
+
+def editor(client) -> str:
+    Appearance.load()
+    response = client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def test_the_files_keep_to_their_caps():
+    assert 0 < PICK_JS.stat().st_size <= 3400  # Ruling 2150f (2122 said 2,200)
+    assert 0 < PICK_CSS.stat().st_size <= 900  # Ruling 2122
+
+
+def test_neither_file_reaches_out():
+    for path in (PICK_JS, PICK_CSS):
+        text = path.read_text(encoding="utf-8")
+        assert "http://" not in text and "https://" not in text and "url(" not in text, path.name
+        assert "@import" not in text, path.name
+
+
+def test_the_script_holds_no_words_of_its_own():
+    """Ruling 2127: every string is a name, a selector or the reduced-motion query, or holds no
+    letter; no single-quoted or template strings, and no HTML written."""
+    text = PICK_JS.read_text(encoding="utf-8")
+    assert text.startswith('"use strict";\n')
+    assert "'" not in text and "`" not in text
+    assert "innerHTML" not in text and "outerHTML" not in text and "insertAdjacentHTML" not in text
+    found = re.findall(r'"((?:[^"\\]|\\.)*)"', text)
+    assert found
+    for literal in found:
+        assert literal == "use strict" or literal == "(prefers-reduced-motion: reduce)" \
+            or re.fullmatch(r"[\w\[\]().:=-]+", literal) or not re.search(r"[A-Za-z]", literal), literal
+
+
+def test_the_map_is_the_nine_keys():
+    """Ruling 2124: one map, used by both sides."""
+    text = PICK_JS.read_text(encoding="utf-8")
+    assert dict(re.findall(r'\b(\w+): "(id_\w+)"', text)) == FIELDS
+    assert len(re.findall(r'"id_\w+"', text)) == 9
+
+
+def test_an_editor_has_the_nine_fields_and_a_viewer_none(client, admin_client):
+    """Ruling 2125: the preview asks the editor for each field, so a viewer gets no outline."""
+    html = editor(admin_client)
+    for key, field in FIELDS.items():
+        assert html.count(f'id="{field}"') == 1, key
+    viewer = editor(staff_client(client, "view_appearance"))
+    for key, field in FIELDS.items():
+        assert f'id="{field}"' not in viewer, key
+
+
+def test_the_sheet_draws_one_box_and_its_tag():
+    css = PICK_CSS.read_text(encoding="utf-8")
+    box = re.search(r"#pick-box\{([^}]*)\}", css).group(1)
+    for rule in ("position:fixed", "pointer-events:none", "box-sizing:border-box",
+                 "outline:2px dashed var(--link)", "outline-offset:-4px", "z-index:9"):
+        assert rule in box, rule
+    tag = re.search(r"#pick-box::after\{([^}]*)\}", css).group(1)
+    for rule in ("content:attr(data-label)", "position:absolute", "background:var(--link)", "color:var(--bg)",
+                 "font:600 12px/1.4 system-ui", "padding:"):
+        assert rule in tag, rule
+    assert "#pick-box[data-in]::after{" in css  # the tag inside when the part is at the top
+    assert "html[data-picking]{cursor:pointer}" in css
+    forced = css[css.index("@media (forced-colors:active)"):]
+    assert "outline-color:Highlight" in forced and "background:Highlight" in forced
+    assert "color:HighlightText" in forced
+    assert ":hover" not in css  # the preview is inert: the script reads the pointer (Ruling 2121)
+
+
+# --- the editor (Rulings 2106, 2126-2128) ----------------------------------------------------------
+
+TAG = '<script src="/static/theming/pick.js" defer></script>'
+
+
+def test_the_editor_links_the_script_after_look_mix_for_everyone(client, admin_client):
+    html = editor(admin_client)
+    head = html[:html.index("</head>")]
+    assert html.count(TAG) == head.count(TAG) == 1
+    assert head.index("/theming/appearance-admin.js") < head.index("/theming/look-code.js") \
+        < head.index("/theming/look-mix.js") < head.index(TAG)
+    assert "pick.css" not in html  # the editor draws no box
+    viewer = editor(staff_client(client, "view_appearance"))
+    head = viewer[:viewer.index("</head>")]
+    assert viewer.count(TAG) == head.count(TAG) == 1 and "look-mix.js" not in viewer
+    assert head.index("/theming/look-code.js") < head.index(TAG)
+
+
+@pytest.mark.parametrize("url", ["/admin/", "/admin/signups/session/add/", "/admin/auth/user/"])
+def test_no_other_admin_page_links_it(admin_client, url):
+    response = admin_client.get(url, **EN)
+    assert response.status_code == 200
+    assert "pick.js" not in response.content.decode()
+
+
+def test_the_hint_is_under_the_preview_heading_hidden_until_the_script_shows_it(admin_client):
+    html = editor(admin_client)
+    found = re.search(r'<h2 id="appearance-previews-heading">Preview</h2>\s*'
+                      r'<p class="appearance-pick-hint" hidden>([^<]*)</p>', html)
+    assert found and unescape(found.group(1)) == HINT
+    assert html.count("appearance-pick-hint") == 2  # the paragraph and its rule
+    assert ".appearance-pick-hint{margin:0 0 .5rem;font-size:.8125rem;color:var(--body-quiet-color)}" in html
+
+
+def test_the_highlight_rule_is_in_the_change_forms_style(admin_client):
+    html = editor(admin_client)
+    style = html[html.index(".appearance-presets{"):]
+    style = style[:style.index("</style>")]
+    assert ".appearance-picked{outline:2px solid var(--link-fg);outline-offset:2px}" in style
+
+
+# --- the script in node, on a stand-in page (Rulings 2121, 2122, 2125, 2126, 2128, 2131-2133) ------
+
+# A scenario sets up a preview or the editor, loads the script, plays events and returns a result.
+# Frames and timers run only when the scenario says so: step() and settle() for the animation
+# frames, wait() for the timers.
+PAGE = r"""
+const PICK_JS = process.argv[1];
+const FIELDS = JSON.parse(process.argv[2]);
+const ORIGIN = "http://club.test";
+const sent = [], frames = [], timers = [];
+function target(props) {
+  const listeners = {};
+  return Object.assign({
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    fire(type, props) {
+      const event = { type, ...props };
+      (listeners[type] || []).forEach(fn => fn(event));
+      if (this["on" + type]) this["on" + type](event);
+    },
+  }, props);
+}
+function element(props) {
+  const attributes = {}, classes = new Set();
+  return Object.assign({
+    style: {}, dataset: {}, hidden: false, up: null,
+    setAttribute(name, value) { attributes[name] = String(value); },
+    hasAttribute(name) { return name in attributes; },
+    toggleAttribute(name, force) {
+      if (force === undefined ? !(name in attributes) : force) attributes[name] = ""; else delete attributes[name];
+      return name in attributes;
+    },
+    contains(other) { for (let e = other; e; e = e.up) if (e === this) return true; return false; },
+    classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) },
+  }, props);
+}
+// A part: its key, its label, its rectangle [left, top, width, height] and the part around it.
+function part(key, label, [left, top, width, height], up = null) {
+  const p = element({ up, dataset: { pick: key, pickLabel: label } });
+  p.move = (l, t) => { left = l; top = t; };
+  p.getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height });
+  return p;
+}
+global.window = target({});
+global.addEventListener = window.addEventListener;
+global.location = { origin: ORIGIN };
+global.requestAnimationFrame = fn => frames.push(fn);
+let clock = 1000;
+global.setTimeout = (fn, ms, ...args) => timers.push({ fn, ms, args });
+global.clearTimeout = id => { if (id) timers[id - 1] = null; };
+let reduced = false;
+global.matchMedia = query => ({ matches: query === "(prefers-reduced-motion: reduce)" && reduced });
+// One frame, 16 ms on; or frames until none is asked for.
+const step = () => { clock += 16; frames.splice(0).forEach(fn => fn(clock)); };
+const settle = () => { for (let n = 0; frames.length && n < 100; n++) step(); };
+// Each timer runs once; an id is never given twice.
+const wait = () => timers.forEach((t, i) => { if (t) { timers[i] = null; t.fn(...t.args); } });
+// The waits still pending, by their delay.
+const pending = () => timers.filter(Boolean).map(t => t.ms);
+
+// A preview frame: inside the editor (framed) or alone, with the editor's fields given by id.
+let box = null, root = null;
+function preview(parts, { framed = true, ids = Object.values(FIELDS) } = {}) {
+  root = element({ clientWidth: 400, clientHeight: 300 });
+  const body = element({ appendChild(child) { return (box = child); } });
+  global.document = target({
+    documentElement: root, body,
+    querySelector: s => s === "[data-pick]" ? parts[0] || null : null,
+    querySelectorAll: s => s === "[data-pick]" ? parts : [],
+    createElement: tag => element({ tagName: tag }),
+  });
+  const editor = { getElementById: id => ids.includes(id) ? element({}) : null };
+  global.parent = framed ? { document: editor, postMessage: (data, origin) => sent.push([data, origin]) } : window;
+  require(PICK_JS);
+}
+const move = (x, y, pointerType = "mouse") => { document.fire("pointermove", { clientX: x, clientY: y, pointerType }); step(); };
+const click = (x, y) => document.fire("click", { clientX: x, clientY: y });
+const seen = () => box && (box.hidden ? null : box.dataset.label);
+// The box: top right bottom left in a 400 by 300 frame, 6px round the part and within the frame.
+const at = () => box && box.style.inset;
+const inside = () => box.hasAttribute("data-in");
+const picking = () => root.hasAttribute("data-picking");
+
+// The editor: a field and a row per id, the two preview frames and the email's.
+let fields = {}, hint = null;
+const light = {}, dark = {}, email = {};
+function theEditor({ ids = Object.values(FIELDS), rows = true } = {}) {
+  hint = element({ hidden: true });
+  fields = {};
+  for (const id of ids) {
+    const row = element({ id: "row-" + id }), parent = element({ id: "parent-" + id });
+    fields[id] = element({ id, parentNode: parent, scrolls: [], focuses: [],
+      closest: s => s === ".form-row" && rows ? row : null,
+      scrollIntoView(options) { this.scrolls.push(options); }, focus(options) { this.focuses.push(options); } });
+    fields[id].row = rows ? row : parent;
+  }
+  global.document = target({
+    querySelector: s => s === ".appearance-pick-hint" ? hint : null,
+    querySelectorAll: s => s === "iframe[data-preview-mode]:not([data-fit-height])"
+      ? [{ contentWindow: light }, { contentWindow: dark }] : [],
+    getElementById: id => fields[id] || null,
+  });
+  global.parent = window;
+  require(PICK_JS);
+}
+const message = (data, source = light, origin = ORIGIN) => window.fire("message", { data, source, origin });
+const lit = () => Object.values(fields).filter(f => f.row.classList.contains("appearance-picked")).map(f => f.id);
+const result = (function () { SCENARIO })();
+console.log(JSON.stringify(result));
+"""
+
+
+def in_page(scenario):
+    """Run ``scenario`` (the body of a JS function) on the stand-in page; its return value."""
+    out = subprocess.run(["node", "-e", PAGE.replace("SCENARIO", scenario), str(PICK_JS), json.dumps(FIELDS)],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+# The page, in page order: the background, the header with the logo in it, and a card.
+PARTS = """
+    const background = part("background", "Background", [0, -100, 400, 1000]);
+    const header = part("header", "Header", [0, 0, 400, 60], background);
+    const logo = part("logo", "Logo", [10, 10, 100, 40], header);
+    const card = part("cards", "Cards", [20, 100, 360, 80], background);
+    const parts = [background, header, logo, card];
+"""
+
+
+@needs_node
+def test_the_innermost_part_under_the_pointer_wins():
+    """Rulings 2121, 2132: the logo over the header, the header over the background."""
+    assert in_page(PARTS + """
+        preview(parts);
+        const before = [seen(), picking()];
+        move(50, 30); const onLogo = [seen(), at(), picking()];
+        move(200, 140); const onCard = [seen(), at(), inside()];
+        move(250, 30); const onHeader = seen();
+        return [before, onLogo, onCard, onHeader];
+    """) == [[None, False], ["Logo", "4px 284px 244px 4px", True],
+             ["Cards", "94px 14px 114px 14px", False], "Header"]
+
+
+@needs_node
+def test_of_two_parts_that_overlap_the_one_on_top_wins():
+    """The welcome card drawn over the cover wins there, though it is the larger (Ruling 2150a)."""
+    assert in_page("""
+        const background = part("background", "Background", [0, 0, 400, 1000]);
+        const cover = part("cover", "Cover picture", [0, 60, 400, 120], background);
+        const welcome = part("welcome", "Welcome text", [20, 150, 360, 200], background);
+        preview([background, cover, welcome]);
+        move(200, 100); const onCover = seen();
+        move(200, 160); const onBoth = seen();
+        move(200, 300);
+        return [onCover, onBoth, seen()];
+    """) == ["Cover picture", "Welcome text", "Welcome text"]
+
+
+@needs_node
+def test_the_box_goes_out_to_a_part_around_it_only_after_a_pause():
+    """Crossing the gap between two cards never flashes the whole page (Ruling 2150c)."""
+    assert in_page(PARTS + """
+        preview(parts);
+        move(200, 140);
+        move(200, 190);  // the gap under the card: the background, around it
+        const inGap = [seen(), frames.length];
+        move(200, 150); settle();  // back on the card before the pause is over
+        const back = seen();
+        move(200, 190);
+        const left = clock;
+        while (seen() == "Cards") step();
+        const paused = clock - left;
+        move(50, 30); move(250, 30);  // from the logo out to the header
+        const out = seen(); settle();
+        return [inGap, back, seen() && paused, out, seen()];
+    """) == [["Cards", 1], "Cards", 256, "Logo", "Header"]
+
+
+@needs_node
+def test_the_box_shows_what_is_in_the_frame_and_its_tag_goes_inside_at_the_top():
+    assert in_page(PARTS + """
+        preview(parts);
+        move(200, 250);
+        const page = [seen(), at(), inside()];
+        move(200, 140);
+        const onCard = inside();
+        // Scrolled: the box follows the card, off the pointer now, then goes to the background.
+        card.move(20, 12); window.fire("scroll"); step();
+        const followed = [seen(), at(), inside()];
+        settle();
+        return [page, onCard, followed, seen()];
+    """) == [["Background", "0px 0px 0px 0px", True], False, ["Cards", "6px 14px 202px 14px", True], "Background"]
+
+
+@needs_node
+def test_the_box_is_one_hidden_div_for_no_reader():
+    assert in_page(PARTS + """
+        preview(parts);
+        return [box.tagName, box.id, box.hidden, box.hasAttribute("aria-hidden")];
+    """) == ["div", "pick-box", True, True]
+
+
+@needs_node
+def test_leaving_the_frame_hides_the_box():
+    assert in_page(PARTS + """
+        preview(parts);
+        move(50, 30);
+        document.fire("pointerleave"); step();
+        return [seen(), picking(), frames.length];
+    """) == [None, False, 0]
+
+
+@needs_node
+def test_a_click_sends_the_key_of_the_smallest_part_to_the_editor():
+    assert in_page(PARTS + """
+        preview(parts);
+        click(50, 30); click(200, 140); click(200, 250); click(500, 30);
+        return sent;
+    """) == [[{"pick": key}, "http://club.test"] for key in ("logo", "cards", "background")]
+
+
+@needs_node
+def test_a_tap_picks_at_once_with_no_outline_first():
+    """Ruling 2131."""
+    assert in_page(PARTS + """
+        preview(parts);
+        move(50, 30, "touch");
+        const touched = seen();
+        click(50, 30);
+        return [touched, frames.length, sent];
+    """) == [None, 0, [[{"pick": "logo"}, "http://club.test"]]]
+
+
+@needs_node
+def test_no_message_and_no_box_outside_a_frame():
+    """Ruling 2125: opened on its own, the preview sends nothing."""
+    assert in_page(PARTS + """
+        preview(parts, { framed: false });
+        move(50, 30); click(50, 30);
+        return [box, sent];
+    """) == [None, []]
+
+
+@needs_node
+def test_a_viewer_gets_no_outline_and_sends_nothing():
+    """Ruling 2125: a part counts only when the editor has its field."""
+    assert in_page(PARTS + """
+        preview(parts, { ids: [] });
+        move(50, 30); move(200, 140); click(50, 30);
+        return [seen(), picking(), sent];
+    """) == [None, False, []]
+
+
+@needs_node
+def test_a_part_counts_only_if_its_field_is_in_the_editor():
+    assert in_page(PARTS + """
+        preview(parts, { ids: ["id_header", "id_background"] });
+        move(50, 30); click(50, 30);
+        return [seen(), sent];
+    """) == ["Header", [[{"pick": "header"}, "http://club.test"]]]
+
+
+@needs_node
+def test_the_editor_goes_to_the_field_and_lights_its_row():
+    """Ruling 2126: scrolled to the centre, smoothly; focused without a second scroll; the row lit
+    for two seconds."""
+    assert in_page("""
+        theEditor();
+        message({ pick: "cards" });
+        const field = fields.id_card_style;
+        const now = [field.scrolls, field.focuses, lit(), pending()];
+        wait();
+        return [now, lit()];
+    """) == [[[{"block": "center", "behavior": "smooth"}], [{"preventScroll": True}], ["id_card_style"], [2000]], []]
+
+
+@needs_node
+def test_with_reduced_motion_the_scroll_is_instant():
+    assert in_page("""
+        theEditor(); reduced = true;
+        message({ pick: "header" }, dark);
+        return fields.id_header.scrolls;
+    """) == [{"block": "center", "behavior": "auto"}]
+
+
+@needs_node
+def test_a_second_pick_moves_the_light():
+    assert in_page("""
+        theEditor();
+        message({ pick: "cards" });
+        message({ pick: "accent" });
+        const now = lit();
+        wait();
+        return [now, lit()];
+    """) == [["id_accent"], []]
+
+
+@needs_node
+def test_without_a_row_the_fields_parent_is_lit():
+    assert in_page("""
+        theEditor({ rows: false });
+        message({ pick: "welcome" });
+        return lit();
+    """) == ["id_welcome_text"]
+
+
+@needs_node
+def test_the_editor_ignores_other_origins_windows_and_keys():
+    """Ruling 2125: the origin, a preview frame (not the email's), a key of the map with its field."""
+    assert in_page("""
+        theEditor({ ids: ["id_header", "id_card_style"] });
+        message({ pick: "header" }, light, "http://elsewhere.test");
+        message({ pick: "header" }, email);
+        message({ pick: "header" }, window);
+        for (const key of ["nope", "constructor", "__proto__", "toString", "", null]) message({ pick: key });
+        message("header"); message(null); message({});
+        message({ pick: "accent" });  // in the map, but no field: a viewer's page
+        const fieldsTouched = Object.values(fields).map(f => f.scrolls.length + f.focuses.length);
+        return [fieldsTouched, lit(), pending()];
+    """) == [[0, 0], [], []]
+
+
+@needs_node
+@pytest.mark.parametrize("ids, shown", [(None, True), ([], False), (["id_accent"], True)])
+def test_the_hint_shows_when_a_field_is_there(ids, shown):
+    """Ruling 2128: revealed by the script, so only when it runs, and only for an editor."""
+    setup = "theEditor();" if ids is None else f"theEditor({{ ids: {json.dumps(ids)} }});"
+    assert in_page(setup + " return !hint.hidden;") is shown

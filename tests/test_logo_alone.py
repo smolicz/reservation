@@ -368,9 +368,10 @@ NAMED = '<a class="brand" href="/"><img src="{}" alt="" height="40"><span>{}</sp
 
 
 def preview(client, **params):
+    from tests.test_point_at_the_preview import unmarked  # round 65's marks are tested there
     response = client.get(PREVIEW_URL, params)
     assert response.status_code == 200
-    return header(response.content.decode())
+    return header(unmarked(response.content.decode()))
 
 
 @pytest.mark.parametrize("page", ["home", "session"])

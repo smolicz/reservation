@@ -108,7 +108,7 @@ def test_the_card_is_absent_in_the_theme_preview(admin_client, mode):
         "/admin/theming/appearance/preview/", {"page": "home", "mode": mode}, **EN
     )
     html = response.content.decode()
-    assert "<h1>Upcoming sessions</h1>" in html  # the home page did render
+    assert ">Upcoming sessions</h1>" in html  # the home page did render (its h1 marked, round 65)
     assert "subscribe-heading" not in html
     assert "webcal://" not in html
 
