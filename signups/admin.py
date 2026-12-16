@@ -798,7 +798,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             ),
             path(
                 "<int:pk>/attendance/",
-                self.admin_site.admin_view(attendance_view),
+                self.admin_site.admin_view(require_http_methods(["GET", "HEAD", "POST"])(attendance_view)),
                 name="signups_session_attendance",
             ),
             path(
