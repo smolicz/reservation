@@ -373,3 +373,293 @@ def test_days_are_local_around_zurich_midnight(zurich):
     assert [month.first for month in found.months] == [date(2030, 1, 1), date(2030, 2, 1)]
     assert day_of(found, date(2030, 1, 31)).sessions == (late,)
     assert day_of(found, date(2030, 2, 1)).sessions == (early,)
+
+
+# --- the page (Rulings 903, 904, 906, 913, 916, 917, 920, 921; plan task 3) --------------------
+
+from django.db import connection  # noqa: E402
+from django.template.loader import render_to_string  # noqa: E402
+from django.test.utils import CaptureQueriesContext  # noqa: E402
+
+from tests.test_card_style import EDGE, masked, rules  # noqa: E402
+
+MONTH_CSS = ROOT / "signups/static/signups/month.css"
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+SHEET = re.compile(r'<link rel="stylesheet" href="[^"]*/signups/month\.css">')
+BOX = re.compile(r'<section class="card month-box" aria-labelledby="month-overview-heading">.*?</section>', re.S)
+CUT = "More months are in the list below."
+SITE_CSS_SHA256 = "11c36723a4a09893b771d7966b5ca8e92143ddca29d98fb892905089ce077633"  # as round 52 left it
+
+
+def home(client, query=None, **extra):
+    response = client.get("/", query or {}, **{**EN, **extra})
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def box(html):
+    found = BOX.findall(html)
+    assert len(found) <= 1
+    return found[0] if found else None
+
+
+def a_programme(spotlight_first=True):
+    """Fixed sessions far ahead: two in March, one in April, the spotlight first or second."""
+    make_session(title="Basteln", place="Raum 1", starts_at=at(3, 14), public_id="month01",
+                 spotlight=spotlight_first)
+    make_session(title="Waldtag", place="Wald", starts_at=at(3, 16), public_id="month02",
+                 spotlight=not spotlight_first)
+    make_session(title="Singen", place="Saal", starts_at=at(4, 23), public_id="month03")
+
+
+def test_off_the_page_has_no_overview_no_ids_and_no_sheet(client, zurich):
+    a_programme()
+    html = home(client)
+    assert "month-box" not in html and 'id="s-' not in html and "month.css" not in html
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+@pytest.mark.parametrize("spotlight_first", [True, False])
+def test_on_the_page_differs_only_by_the_overview_the_ids_and_the_sheet(client, zurich, layout,
+                                                                         spotlight_first):
+    """Ruling 913: off, every page is as before (the golden pages keep their hashes); on, it
+    gains only the overview, the ids and the stylesheet link."""
+    a_programme(spotlight_first)
+    set_appearance(layout=layout, motion="fade")
+    off = masked(home(client))
+    set_appearance(month_overview=True)
+    on = masked(home(client))
+    assert box(on) and len(SHEET.findall(on)) == 1
+    ids = re.findall(r' id="s-[\w-]+"', on)
+    assert len(ids) == 3  # each shown session once: the rows, and the spotlight when the list leaves it out
+    stripped = re.sub(r' id="s-[\w-]+"', "", SHEET.sub("", BOX.sub("", on)))
+    assert stripped == off
+
+
+def test_the_ids_are_on_the_rows_and_on_the_spotlight_the_list_leaves_out(client, zurich):
+    a_programme(spotlight_first=True)
+    set_appearance(month_overview=True)
+    html = home(client)
+    assert '<div class="card spotlight-card" id="s-month01">' in html
+    assert '<li id="s-month02">' in html and '<li id="s-month03">' in html
+    overview = box(html)
+    assert overview.index('href="#s-month01"') < overview.index('href="#s-month02"') \
+        < overview.index('href="#s-month03"')
+
+
+def test_a_spotlight_the_list_keeps_has_no_id(client, zurich):
+    a_programme(spotlight_first=False)
+    set_appearance(month_overview=True)
+    html = home(client)
+    assert '<div class="card spotlight-card">' in html
+    assert all(f'<li id="s-month0{n}">' in html for n in (1, 2, 3))
+
+
+def test_a_page_whose_only_session_is_the_spotlight_shows_the_overview(client, zurich):
+    make_session(title="Basteln", starts_at=at(3, 14), public_id="only01", spotlight=True)
+    set_appearance(month_overview=True)
+    html = home(client)
+    assert "<li" not in html.split('class="spotlight')[1].split("</main>")[0]  # the list is empty
+    assert '<div class="card spotlight-card" id="s-only01">' in html
+    assert 'href="#s-only01"' in box(html)
+
+
+def test_the_box_comes_after_the_spotlight_and_before_the_list(client, zurich):
+    a_programme(spotlight_first=False)
+    set_appearance(month_overview=True)
+    html = home(client)
+    assert html.index('class="spotlight') < html.index("month-box") < html.index('<h2 class="month">')
+
+
+def test_the_session_page_never_carries_the_rows_ids(client, zurich):
+    """The ids are home.html's, never _session_row.html's, which the session page shares."""
+    a_programme()
+    set_appearance(month_overview=True)
+    response = client.get("/s/month01/", **EN)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "Waldtag" in html and 'id="s-' not in html and "month.css" not in html
+    assert "id=" not in (ROOT / "signups/templates/signups/_session_row.html").read_text()
+
+
+def test_the_stylesheet_only_with_an_overview_and_before_the_motion_sheet(client, zurich):
+    set_appearance(month_overview=True, motion="rise", layout="cards")
+    assert "month.css" not in home(client)  # ticked, but nothing to show
+    a_programme()
+    html = home(client)
+    sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', html)
+    assert sheets == ["site", "cards", "spotlight", "month", "motion"]  # motion stays last (Ruling 642)
+
+
+def test_the_query_count_is_the_same_on_and_off(client, zurich):
+    a_programme()
+    for n in range(6):
+        make_session(starts_at=at(5 + n % 3, 1 + n)).categories.add(
+            Category.objects.get_or_create(name=f"Kat {n % 2}", colour="orange")[0])
+
+    def count():
+        home(client)  # the cache warms up
+        with CaptureQueriesContext(connection) as queries:
+            home(client)
+        return len(queries.captured_queries)
+
+    off = count()
+    set_appearance(month_overview=True)
+    assert count() == off
+
+
+@pytest.mark.parametrize("sessions", [1, 10])
+def test_on_the_home_page_keeps_its_query_pin(client, django_assert_max_num_queries, sessions):
+    """test_member_pages pins at most 7 with a cold cache; the overview adds none (Ruling 908)."""
+    set_appearance(month_overview=True)
+    for n in range(sessions):
+        make_session(max_people=10, starts_at=timezone.now() + timedelta(days=1 + n))
+    with django_assert_max_num_queries(7):
+        assert "month-box" in home(client)
+
+
+def test_the_calendar_in_english(client, zurich):
+    orange = Category.objects.create(name="Basteln", colour="orange")
+    make_session(title="Wald, Feuer", starts_at=at(12, 17, 10), public_id="dec01").categories.add(orange)
+    make_session(title="Singen", starts_at=at(12, 17, 15), public_id="dec02")
+    set_appearance(month_overview=True)
+    overview = box(home(client))
+    assert '<h2 class="vh" id="month-overview-heading">Month overview</h2>' in overview
+    assert '<table class="month-grid">' in overview and "<caption>December 2030</caption>" in overview
+    assert ('<th scope="col"><span aria-hidden="true">Mon</span><span class="vh">Monday</span></th>'
+            in overview)
+    assert ('<td><a href="#s-dec01">17 <span class="vh">Tuesday, December 17: Wald, Feuer; Singen</span>'
+            '<span class="dots"><i class="dot" aria-hidden="true" style="background:#E69F00"></i>'
+            '<i class="dot dot-club" aria-hidden="true"></i></span></a></td>') in overview
+    assert "<td><span>18</span></td>" in overview  # a coming day without sessions
+    assert re.findall(r"<td></td>", overview)  # December 2030 starts on a Sunday
+    assert CUT not in overview
+
+
+def test_the_calendar_in_german(client, zurich):
+    make_session(title="Waldnachmittag", starts_at=at(12, 17, 10), public_id="dec01")
+    set_appearance(month_overview=True)
+    overview = box(home(client, HTTP_ACCEPT_LANGUAGE="de"))
+    assert "<caption>Dezember 2030</caption>" in overview
+    assert '<th scope="col"><span aria-hidden="true">Mo</span><span class="vh">Montag</span></th>' in overview
+    assert '<a href="#s-dec01">17 <span class="vh">Dienstag, 17. Dezember: Waldnachmittag</span>' in overview
+
+
+def test_today_and_past_days():
+    """Rendered from the data, so the days are fixed: «today» is 16 December 2030."""
+    make_session(title="Singen", starts_at=at(12, 17, 10), public_id="dec01")
+    with translation.override("en"):
+        found = month_overview(upcoming_sessions(timezone.now()), date(2030, 12, 16))
+        html = render_to_string("signups/_month_overview.html", {"overview": found})
+    assert '<td><span aria-current="date">16</span></td>' in html
+    assert '<td class="past"><span>15</span></td>' in html and '<td class="past"><span>1</span></td>' in html
+    assert html.count('class="past"') == 15
+    with translation.override("en"):
+        found = month_overview(upcoming_sessions(timezone.now()), date(2030, 12, 17))
+        html = render_to_string("signups/_month_overview.html", {"overview": found})
+    assert '<td><a href="#s-dec01" aria-current="date">17 <span class="vh">' in html
+
+
+def test_the_category_filter_gives_its_own_months(client, zurich):
+    crafts, songs = Category.objects.create(name="Basteln"), Category.objects.create(name="Singen")
+    Category.objects.create(name="Leer")  # exists, but no session has it
+    make_session(starts_at=at(3, 14), public_id="cat01").categories.add(crafts)
+    make_session(starts_at=at(5, 14), public_id="cat02").categories.add(songs)
+    set_appearance(month_overview=True)
+    crafts_box = box(home(client, {"category": "basteln"}))
+    assert "March 2030" in crafts_box and "May 2030" not in crafts_box and "#s-cat02" not in crafts_box
+    songs_box = box(home(client, {"category": "singen"}))
+    assert "May 2030" in songs_box and "March 2030" not in songs_box
+    html = home(client, {"category": "leer"})
+    assert box(html) is None and "month.css" not in html  # a chosen category with none: no overview
+    every = box(home(client, {"category": "unknown"}))
+    assert "March 2030" in every and "May 2030" in every
+
+
+def test_cut_months_are_said_after_the_last_calendar(client, zurich):
+    for month in (3, 4, 5, 6):
+        make_session(title=f"In {month}", starts_at=at(month, 14))
+    set_appearance(month_overview=True)
+    html = home(client)
+    overview = box(html)
+    assert overview.count('<table class="month-grid">') == 3 and "June 2030" not in overview
+    assert overview.rindex("</table>") < overview.index(f'<p class="hint">{CUT}</p>')
+    assert "In 6" in html  # the list still shows it
+
+
+# --- the editor's preview (Rulings 907, 912) ---------------------------------------------------
+
+def test_the_preview_shows_the_overview_when_ticked(admin_client, zurich):
+    for n in range(5):
+        make_session(title=f"Abend {n}", starts_at=at(3, 10 + n), public_id=f"prev0{n}")
+    html = admin_client.get(PREVIEW_URL, {"month_overview": "1"}, **EN).content.decode()
+    overview = box(html)
+    # The same first three as the list.
+    assert [f'href="#s-prev0{n}"' in overview for n in range(5)] == [True, True, True, False, False]
+    assert SHEET.search(html)
+    html = admin_client.get(PREVIEW_URL, {"month_overview": "0"}, **EN).content.decode()
+    assert box(html) is None and not SHEET.search(html) and 'id="s-' not in html
+
+
+def test_the_preview_without_sessions_has_no_overview(admin_client):
+    html = admin_client.get(PREVIEW_URL, {"month_overview": "1"}, **EN).content.decode()
+    assert box(html) is None and "There are no upcoming sessions at the moment." in html
+
+
+# --- month.css (Rulings 903, 905, 906, 917, 920, 921) ------------------------------------------
+
+def month_css():
+    return MONTH_CSS.read_text(encoding="utf-8")
+
+
+def test_the_sheet_stays_within_its_cap():
+    assert 0 < MONTH_CSS.stat().st_size <= 1800
+
+
+def test_the_sheet_uses_the_themes_properties_only():
+    css = re.sub(r"/\*.*?\*/", "", month_css(), flags=re.S)
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(|oklch\(", css)
+    for name in set(re.findall(r"var\((--[\w-]+)", css)):
+        assert name in ("--accent", "--accent-edge", "--card", "--text", "--muted", "--link", "--radius",
+                        "--font", "--heading-font"), name
+
+
+def test_the_grid_cells_and_dots():
+    found = {selector: dict(declarations) for context, selector, declarations in rules(month_css()) if not context}
+    assert found[".month-grid"]["table-layout"] == "fixed"
+    assert found[".month-box"]["padding-inline"] == ".5rem"  # Ruling 917
+    assert "minmax(min(100%, 17rem), 1fr)" in found[".month-box"]["grid-template-columns"]
+    assert found[".month-grid td > *"]["min-height"] == "3rem"  # the link fills its cell
+    assert found[".dot-club"]["background"] == "var(--accent)"
+    assert found[".month-grid .past"]["color"] == "var(--muted)"  # never opacity (Ruling 918)
+    assert "opacity" not in month_css()
+    assert found['.month-grid [aria-current="date"]']["box-shadow"] == "inset 0 0 0 2px var(--accent-edge)"
+
+
+def test_a_target_is_outlined_and_clear_of_the_top():
+    found = {selector: dict(declarations) for _context, selector, declarations in rules(month_css())}
+    target = found[".session-list > li:target, .spotlight-card:target"]
+    assert target["outline"] == "3px solid var(--accent-edge)"
+    assert target["outline-offset"] == "3px" and target["border-radius"] == "var(--radius)"
+    assert found[".session-list > li, .spotlight-card"]["scroll-margin-top"] == "1rem"
+
+
+def test_on_paper_the_overview_is_hidden():
+    assert ("@media print",) in {context for context, _selector, _declarations in rules(month_css())}
+    assert [(selector, declarations) for context, selector, declarations in rules(month_css())
+            if context == ("@media print",)] == [(".month-box", [("display", "none")])]
+
+
+def test_no_rule_draws_a_cards_edge():
+    """Ruling 572: the box is a card with the card style of round 41; this sheet leaves its edge."""
+    for _context, selector, declarations in rules(month_css()):
+        if "month-box" in selector or "spotlight-card" in selector:
+            assert not [name for name, _value in declarations if EDGE.match(name)], selector
+
+
+def test_site_css_is_unchanged():
+    """Ruling 921: site.css has no room; the overview's rules are in month.css."""
+    from hashlib import sha256
+
+    assert SITE_CSS.stat().st_size == 20190
+    assert sha256(SITE_CSS.read_bytes()).hexdigest() == SITE_CSS_SHA256

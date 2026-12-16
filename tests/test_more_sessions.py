@@ -41,12 +41,14 @@ OLD_ROW = """\
     </a>
 """
 CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+# The list's <li> line in home.html; round 53 gives it an id with the month overview (Ruling 913).
+LI = '  <li{% if overview %} id="s-{{ session.public_id }}"{% endif %}>\n'
 
 
 def old_home_source():
     """Today's home.html with the list's <li> contents as they were before the shared row."""
     source = (TEMPLATES / "home.html").read_text()
-    start = source.index("  <li>\n") + len("  <li>\n")
+    start = source.index(LI) + len(LI)
     end = source.index("  </li>\n", start)
     return source[:start] + OLD_ROW + source[end:]
 
@@ -94,7 +96,7 @@ def a_programme(spotlight=False):
 
 def test_the_home_list_includes_the_shared_row():
     source = (TEMPLATES / "home.html").read_text()
-    li = source[source.index("  <li>\n"):source.index("  </li>\n")]
+    li = source[source.index(LI):source.index("  </li>\n")]
     assert '{% include "signups/_session_row.html"' in li and "session-card" not in li
     row = (TEMPLATES / "_session_row.html").read_text()
     # The partial reads only what it is given: never the theme, never the outer loop.

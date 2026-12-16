@@ -23,7 +23,9 @@ from signups.categories import category_for_feed, home_filter
 from signups.links import club_calendar_links, signup_urls
 from signups.pictures import card_url, card_version, picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
+from signups.month import month_overview
 from signups.spotlight import pick_spotlight
+from theming.models import Appearance
 from theming.theme import club_name, current_theme
 
 
@@ -126,6 +128,11 @@ def more_sessions(session, now, limit=3, categories=None):
 def home(request):
     now = timezone.now()
     shown = home_filter(upcoming_sessions(now), request.GET.get("category", ""))
+    # From the rows before the spotlight, so the spotlight's day leads somewhere too (Ruling
+    # 912). The tick from the cached row: a plan never changes it (Ruling 900).
+    overview = None
+    if Appearance.load().month_overview:
+        overview = month_overview(shown["sessions"], timezone.localtime(now).date())
     spotlight, shown["sessions"] = pick_spotlight(shown["sessions"], now)
     chosen = shown["chosen_category"]
     return render(
@@ -134,6 +141,7 @@ def home(request):
         {
             **shown,
             "spotlight": spotlight,
+            "overview": overview,
             "calendar_links": club_calendar_links(),
             "category_calendar_links": club_calendar_links(chosen) if chosen else None,
         },

@@ -1,0 +1,15 @@
+{% load i18n categories %}{% comment %}
+The month overview above the home page's list (round 53): a calendar for each month with a
+session, at most three. A day with sessions is a link to the first of them, its number then
+the words a screen reader hears; the dots are hidden from them (Rulings 902, 914, 918).
+{% endcomment %}<section class="card month-box" aria-labelledby="month-overview-heading">
+  <h2 class="vh" id="month-overview-heading">{% translate "Month overview" %}</h2>
+  {% for month in overview.months %}<table class="month-grid">
+    <caption>{{ month.first|date:"F Y" }}</caption>
+    <thead><tr>{% for short, long in overview.weekdays %}<th scope="col"><span aria-hidden="true">{{ short }}</span><span class="vh">{{ long }}</span></th>{% endfor %}</tr></thead>
+    <tbody>{% for week in month.weeks %}
+      <tr>{% for day in week %}{% if not day.in_month %}<td></td>{% elif day.anchor %}<td><a href="#{{ day.anchor }}"{% if day.today %} aria-current="date"{% endif %}>{{ day.date.day }} <span class="vh">{{ day.label }}</span><span class="dots">{% for colour in day.dots %}{% day_dot colour %}{% endfor %}</span></a></td>{% else %}<td{% if day.quiet %} class="past"{% endif %}><span{% if day.today %} aria-current="date"{% endif %}>{{ day.date.day }}</span></td>{% endif %}{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}{% if overview.cut %}<p class="hint">{% translate "More months are in the list below." %}</p>
+{% endif %}</section>
