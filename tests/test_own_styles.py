@@ -318,9 +318,9 @@ def test_a_refused_form_saves_and_removes_nothing():
 
 # --- the admin (Rulings 394, 401, 405, 406; plan task 3) ------------------------------------
 
-YOURS = ("Your styles", {"fields": ["save_style_as"]})
-YOURS_WITH_TICKS = ("Your styles", {"fields": ["save_style_as", "remove_styles", "plan_style", "plan_from",
-                                                "plan_until"]})
+YOURS = ("Your styles", {"fields": ["look_code", "apply_code", "save_style_as"]})
+YOURS_WITH_TICKS = ("Your styles", {"fields": ["look_code", "apply_code", "save_style_as", "remove_styles",
+                                                "plan_style", "plan_from", "plan_until"]})
 
 
 def fieldsets_of(client):
@@ -360,11 +360,11 @@ def test_viewers_see_neither_field_nor_a_style_name(client):
     make_styles("Summer", "Hidden name")
     viewer = staff_client(client, "view_appearance")
     fieldsets = fieldsets_of(viewer)
-    assert fieldsets[-1] == CONTACT
+    assert fieldsets[-2:] == [CONTACT, ("Your styles", {"fields": ["look_code"]})]  # round 52 (Ruling 875)
     fields = [name for _title, options in fieldsets for name in options["fields"]]
     assert "save_style_as" not in fields and "remove_styles" not in fields
     html = editor(viewer)
-    assert "Your styles" not in html and "Hidden name" not in html and "save_style_as" not in html
+    assert "Hidden name" not in html and "save_style_as" not in html
     assert viewer.post(CHANGE_URL, form_data(save_style_as="Mine")).status_code == 403
     assert names() == ["Summer", "Hidden name"]
 

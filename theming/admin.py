@@ -26,6 +26,7 @@ from signups.views import upcoming_sessions
 from theming.forms import AppearanceForm
 from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
+from theming.look_code import look_code as code_of
 from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, SavedStyle, normalise_heading
 from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
@@ -459,7 +460,7 @@ def email_preview_view(request):
 @admin.register(Appearance)
 class AppearanceAdmin(admin.ModelAdmin):
     form = AppearanceForm
-    readonly_fields = ["current_logo", "cover_previews", "home_screen_icons"]
+    readonly_fields = ["current_logo", "cover_previews", "home_screen_icons", "look_code"]
     save_on_top = True
 
     def get_queryset(self, request):
@@ -481,8 +482,9 @@ class AppearanceAdmin(admin.ModelAdmin):
             # no style left, so a plan can always be removed (Ruling 834).
             has_styles = SavedStyle.objects.exists()
             has_plans = PlannedLook.objects.filter(ends_on__gte=timezone.localdate()).exists()
+            # The look's code first, then the field that takes one over (Ruling 875).
             styles = [
-                "save_style_as",
+                "look_code", "apply_code", "save_style_as",
                 *(["remove_styles", "plan_style", "plan_from", "plan_until"] if has_styles else []),
                 *(["remove_plans"] if has_plans else []),
             ]
@@ -490,7 +492,9 @@ class AppearanceAdmin(admin.ModelAdmin):
             # Viewing only: what members see, not a form's empty fields.
             logo = ["current_logo"] if has_logo else []
             cover = ["cover_previews"] if has_cover else []
-            styles = []  # none is a field of the appearance: a read-only page cannot show them
+            # The styles are no field of the appearance: a read-only page cannot show them. The
+            # code is how a committee member passes the look on (Rulings 863, 875).
+            styles = ["look_code"]
         # One heading per section, the club first (Rulings 420, 421, 447). The icons show the
         # saved logo and name, so they follow them; the tick right after the logo's own fields
         # (Rulings 351, 448). The look's fields keep their order within a section (Ruling 422).
@@ -507,8 +511,7 @@ class AppearanceAdmin(admin.ModelAdmin):
             fieldsets.append((_("Cover picture"), {"fields": cover}))
         # After the cover's (Ruling 377), for editors and, read only, for viewers.
         fieldsets.append((_("Contact"), {"fields": ["contact_email", "links"]}))
-        if styles:
-            fieldsets.append((_("Your styles"), {"fields": styles}))
+        fieldsets.append((_("Your styles"), {"fields": styles}))
         return fieldsets
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
@@ -579,6 +582,36 @@ class AppearanceAdmin(admin.ModelAdmin):
             figures,
             _("How the club appears when members add the page to their phone's home screen. "
               "Shows the saved look."),
+        )
+
+    @admin.display(description=_("Code of this look"))
+    def look_code(self, obj):
+        """The saved look as a code to pass on (Rulings 863, 872, 875), read fresh from the row:
+        never from ``obj``, which after a failed save carries the typed values. An input with no
+        name, so nothing is posted; look-code.js adds the Copy button and, for editors, follows
+        the fields, in the words it finds here. A stored look this version cannot write has no
+        code: a dash, and nothing to copy."""
+        code = code_of(_stored_look() or _look_of(Appearance.load()))
+        if not code:
+            return "–"
+        # The admin indents help beside a field; this one is inside the field, as the icons' is.
+        return format_html(
+            '<div class="look-code-row"><input type="text" class="look-code" value="{}" readonly '
+            'autocomplete="off" spellcheck="false" aria-label="{}" aria-describedby="look-code-help" '
+            'data-look-fields="{}" data-copy="{}" data-copied="{}" data-select="{}" data-unsaved="{}" '
+            'data-taken="{}" data-error="{}"></div>'
+            '<p class="help look-code-help" id="look-code-help">{}</p>',
+            code,
+            _("Code of this look"),
+            " ".join(LOOK),
+            _("Copy"),
+            _("Copied"),
+            _("Select the text and copy it"),
+            _("Not saved yet."),
+            _("Look taken over. Save to keep it."),
+            _("The site cannot read this code. Please paste the whole code."),
+            _("With this code another club – or you on another site – can take over this look. "
+              "It holds only colours and shapes, no names and no pictures."),
         )
 
     @admin.display(description=_("Current logo"))

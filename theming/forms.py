@@ -18,6 +18,7 @@ from signups.groups import LabelWithId, NamedBoxes
 from signups.pictures import PictureError, ProcessedPicture, process_upload
 from theming.links import MAX_LENGTH, MAX_LINKS, is_web_address
 from theming.logo import MAX_LOGO_BYTES, sniff_image_type
+from theming.look_code import read_look_code
 from theming.models import LOOK, Appearance, PlannedLook, SavedStyle, normalise_heading, style_key
 from theming.plans import make_plan, plan_label
 
@@ -81,6 +82,15 @@ class AppearanceForm(forms.ModelForm):
         help_text=_("Which part stays visible when the picture is cropped."),
     )
     remove_cover = forms.BooleanField(label=_("Remove cover picture"), required=False)
+    # A look passed on as one line (Rulings 866, 876): a readable code is taken over in
+    # __init__, so every check, changed_data and a re-shown form see it. Never stored.
+    apply_code = forms.CharField(
+        label=_("Paste a code"),
+        required=False,
+        max_length=400,  # the raw text, with room for any wrapping (Ruling 879)
+        help_text=_("Paste a code to take over its look. It is kept only when you save."),
+        widget=AdminTextInputWidget(attrs={"class": "vURLField", "autocomplete": "off", "spellcheck": "false"}),
+    )
     # Not part of the appearance: save_styles() keeps them apart (Rulings 389-391, 398, 399).
     save_style_as = forms.CharField(
         label=_("Save this look as a style"),
@@ -141,6 +151,8 @@ class AppearanceForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.is_bound and "apply_code" in self.fields:
+            self._take_over_a_pasted_look()
         self._cover_focus_before = self.instance.cover_focus
         self.fields["cover_focus"].initial = self._cover_focus_before
         self.fields["remove_styles"].queryset = SavedStyle.objects.all()
@@ -159,6 +171,24 @@ class AppearanceForm(forms.ModelForm):
         if "links" in self.fields:
             # The lines as typed, so an error names the line the organiser sees (§7.8).
             self.fields["links"].strip = False
+
+    def _take_over_a_pasted_look(self) -> None:
+        """A readable code in the paste field replaces the posted look fields, before anything
+        reads them (Ruling 876): a bad posted field loses its error, an omitted second colour is
+        the code's, and changed_data, the change log and a re-shown form see the pasted look.
+        The request's own data is left alone; an unreadable code leaves the data as posted."""
+        field = self.fields["apply_code"]
+        text = field.to_python(self.data.get(self.add_prefix("apply_code")))
+        if len(text) > field.max_length:
+            return  # refused by the field's own length check, counted as it counts
+        try:
+            look = read_look_code(text)
+        except ValueError:
+            return  # clean_apply_code says so, if there is anything to say
+        data = self.data.copy()
+        for name in LOOK:
+            data[self.add_prefix(name)] = look[name]
+        self.data = data
 
     @property
     def styles(self) -> list[SavedStyle]:
@@ -226,6 +256,19 @@ class AppearanceForm(forms.ModelForm):
         if errors:
             raise forms.ValidationError(errors)
         return "\n".join(kept)
+
+    def clean_apply_code(self) -> str:
+        """Always empty, so the field is never shown filled after a save: a readable code was
+        taken over in __init__. Anything else in it is the one message (Ruling 861)."""
+        text = self.cleaned_data.get("apply_code", "")
+        if text:
+            try:
+                read_look_code(text)
+            except ValueError:
+                raise forms.ValidationError(
+                    _("The site cannot read this code. Please paste the whole code."), code="unreadable"
+                ) from None
+        return ""
 
     def clean_save_style_as(self) -> str:
         """The name with its inner runs of spaces collapsed, then checked for length (Ruling

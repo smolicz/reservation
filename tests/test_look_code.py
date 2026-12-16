@@ -180,3 +180,368 @@ def test_the_choices_are_the_models():
         if name in ("accent", "second_colour"):
             continue
         assert list(module.CHOICES[name]) == [value for value, _label in Appearance._meta.get_field(name).choices]
+
+
+# --- the editor (Rulings 863, 866-868, 875-877; plan task 2) -----------------------------------
+
+import re  # noqa: E402
+from html import unescape  # noqa: E402
+from html.parser import HTMLParser  # noqa: E402
+
+from django.contrib.admin.models import LogEntry  # noqa: E402
+from django.http import QueryDict  # noqa: E402
+from django.utils import timezone, translation  # noqa: E402
+
+from tests.test_appearance_admin import ADJUSTED, CHANGE_URL, EN, form_data, set_appearance, staff_client  # noqa: E402
+from theming.forms import AppearanceForm  # noqa: E402
+from theming.models import EarlierLook, PlannedLook, SavedStyle  # noqa: E402
+
+HELP = ("With this code another club – or you on another site – can take over this look. "
+        "It holds only colours and shapes, no names and no pictures.")
+APPLY_HELP = "Paste a code to take over its look. It is kept only when you save."
+UNREADABLE = "The site cannot read this code. Please paste the whole code."
+WORDS = {"data-copy": "Copy", "data-copied": "Copied", "data-select": "Select the text and copy it",
+         "data-unsaved": "Not saved yet.", "data-taken": "Look taken over. Save to keep it.",
+         "data-error": UNREADABLE}
+
+
+class Inputs(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.found = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "input":
+            self.found.append(dict(attrs))
+
+
+def inputs(html) -> list[dict]:
+    parser = Inputs()
+    parser.feed(html)
+    return parser.found
+
+
+def code_inputs(html) -> list[dict]:
+    return [attrs for attrs in inputs(html) if "look-code" in (attrs.get("class") or "").split()]
+
+
+def page(client) -> str:
+    Appearance.load()
+    response = client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def shown_code(client) -> str:
+    [field] = code_inputs(page(client))
+    return field["value"]
+
+
+def stored() -> dict:
+    return Appearance.objects.filter(pk=1).values(*LOOK).get()
+
+
+def styles_section(response) -> list[str]:
+    with translation.override("en"):
+        [fields] = [list(options["fields"]) for name, options in response.context["adminform"].fieldsets
+                    if str(name) == "Your styles"]
+    return fields
+
+
+@pytest.mark.django_db
+def test_the_editor_shows_the_code_of_the_saved_look(admin_client):
+    set_appearance(**OTHER)
+    [field] = code_inputs(page(admin_client))
+    assert field["value"] == OTHER_CODE
+    assert field["type"] == "text" and "readonly" in field
+    assert "name" not in field  # nothing is posted (Ruling 875)
+    assert field["data-look-fields"] == " ".join(LOOK)
+    assert {name: field[name] for name in WORDS} == WORDS
+    assert field["aria-label"] == "Code of this look"
+    assert field["aria-describedby"] == "look-code-help"
+
+
+@pytest.mark.django_db
+def test_the_label_and_the_help(admin_client):
+    html = page(admin_client)
+    row = html[html.index("field-look_code"):html.index("field-apply_code")]
+    assert re.search(r"<label>Code of this look:</label>", row)
+    found = re.search(r'<p class="help look-code-help" id="look-code-help">(.*?)</p>', row, re.S)
+    assert unescape(found.group(1)) == HELP
+
+
+@pytest.mark.django_db
+def test_the_code_is_read_fresh_from_the_row_not_the_cache(admin_client):
+    Appearance.load()  # cached
+    Appearance.objects.filter(pk=1).update(accent="#e4572e")
+    assert shown_code(admin_client).startswith("look1/e4572e/")
+
+
+@pytest.mark.django_db
+def test_a_viewer_sees_the_code_alone_under_your_styles(client):
+    set_appearance(**OTHER)
+    SavedStyle.objects.create(name="Winter", **DEFAULT)
+    viewer = staff_client(client, "view_appearance")
+    response = viewer.get(CHANGE_URL, **EN)
+    assert styles_section(response) == ["look_code"]
+    html = response.content.decode()
+    [field] = code_inputs(html)
+    assert field["value"] == OTHER_CODE and "name" not in field
+    assert 'name="apply_code"' not in html and "Winter" not in html
+
+
+@pytest.mark.django_db
+def test_an_editor_gets_the_code_first_then_the_paste_field(admin_client):
+    Appearance.load()
+    response = admin_client.get(CHANGE_URL, **EN)
+    assert styles_section(response) == ["look_code", "apply_code", "save_style_as"]
+    SavedStyle.objects.create(name="Winter", **DEFAULT)
+    response = admin_client.get(CHANGE_URL, **EN)
+    assert styles_section(response)[:5] == ["look_code", "apply_code", "save_style_as", "remove_styles",
+                                            "plan_style"]
+
+
+@pytest.mark.django_db
+def test_the_paste_field(admin_client):
+    html = page(admin_client)
+    [field] = [attrs for attrs in inputs(html) if attrs.get("name") == "apply_code"]
+    assert field["type"] == "text" and field["maxlength"] == "400" and "required" not in field
+    assert "value" not in field  # never pre-filled
+    assert re.search(r'<label[^>]*for="id_apply_code"[^>]*>Paste a code:</label>', html)
+    found = re.search(r'<div class="help" id="id_apply_code_helptext">\s*<div>(.*?)</div>', html, re.S)
+    assert unescape(found.group(1)) == APPLY_HELP
+    assert html.index('class="look-code"') < html.index('name="apply_code"') < html.index('name="save_style_as"')
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("change", [{"pattern": "stripes"}, {"accent": "red;x"}])
+def test_a_saved_look_without_a_code_shows_a_dash(admin_client, change):
+    """Ruling 872: a row written from code can hold what this version cannot write."""
+    Appearance.load()
+    Appearance.objects.filter(pk=1).update(**change)
+    html = page(admin_client)
+    assert code_inputs(html) == []
+    row = html[html.index("field-look_code"):html.index("field-apply_code")]
+    assert re.search(r'<div class="readonly">\s*–\s*</div>', row)
+
+
+# --- pasting a code and saving (Rulings 866-868, 876) ------------------------------------------
+
+def post(client, **changes):
+    return client.post(CHANGE_URL, form_data(**changes), **EN)
+
+
+@pytest.mark.django_db
+def test_a_readable_code_replaces_the_posted_look(admin_client):
+    Appearance.load()
+    response = post(admin_client, apply_code=f"«{OTHER_CODE}».", accent="#000000", font="rounded")
+    assert response.status_code == 302
+    assert stored() == OTHER
+
+
+@pytest.mark.django_db
+def test_without_a_second_colour_in_the_post_the_codes_none_is_saved(admin_client):
+    set_appearance(second_colour="#2e86ab")
+    data = form_data(apply_code=DEFAULT_CODE)
+    del data["second_colour"]
+    assert admin_client.post(CHANGE_URL, data).status_code == 302
+    assert stored() == DEFAULT
+
+
+@pytest.mark.django_db
+def test_without_a_second_colour_in_the_post_the_codes_colour_is_saved(admin_client):
+    Appearance.load()
+    data = form_data(apply_code=OTHER_CODE)
+    del data["second_colour"]
+    assert admin_client.post(CHANGE_URL, data).status_code == 302
+    assert stored() == OTHER
+
+
+@pytest.mark.django_db
+def test_a_bad_posted_colour_gives_way_to_the_codes(admin_client):
+    Appearance.load()
+    assert post(admin_client, apply_code=OTHER_CODE, accent="nonsense", pattern="stripes").status_code == 302
+    assert stored() == OTHER
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("text", [
+    "look2/" + OTHER_CODE.removeprefix("look1/"),
+    OTHER_CODE.rsplit("/", 1)[0],
+    OTHER_CODE.replace("e4572e", "abc"),
+    OTHER_CODE.replace("/confetti/", "/stripes/"),
+    "Hello",
+    "​",
+])
+def test_an_unreadable_code_is_refused_and_nothing_is_saved(admin_client, text):
+    set_appearance(club_name="Sonnenberg")
+    before = EarlierLook.objects.count()
+    response = post(admin_client, apply_code=text, accent="#e4572e", club_name="Other")
+    assert response.status_code == 200
+    form = response.context["adminform"].form
+    assert form.errors["apply_code"] == [UNREADABLE]
+    assert form.errors.as_data()["apply_code"][0].code == "unreadable"
+    assert list(form.errors) == ["apply_code"]
+    assert stored() == DEFAULT and Appearance.objects.get().club_name == "Sonnenberg"
+    assert EarlierLook.objects.count() == before
+    html = response.content.decode()
+    assert UNREADABLE in html
+
+
+@pytest.mark.django_db
+def test_an_empty_or_blank_field_is_no_code(admin_client):
+    Appearance.load()
+    assert post(admin_client, apply_code="", accent="#e4572e").status_code == 302
+    assert stored()["accent"] == "#e4572e"
+    assert post(admin_client, apply_code="  \n ", accent="#2e86ab").status_code == 302
+    assert stored()["accent"] == "#2e86ab"
+
+
+def wrapped(length: int) -> str:
+    """OTHER_CODE with spaces inside it, ``length`` characters in all."""
+    head, tail = OTHER_CODE.split("/", 1)
+    return head + "/" + " " * (length - len(OTHER_CODE)) + tail
+
+
+@pytest.mark.django_db
+def test_a_code_longer_than_400_characters_is_refused(admin_client):
+    """The limit counts the wrapping too (Ruling 879), as the field counts it: without the
+    spaces around the text, which the field strips."""
+    Appearance.load()
+    assert len(wrapped(401)) == 401
+    response = post(admin_client, apply_code=wrapped(401))
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors.as_data()["apply_code"][0].code == "max_length"
+    assert stored() == DEFAULT
+    assert post(admin_client, apply_code=f"   {wrapped(400)}   ").status_code == 302
+    assert stored() == OTHER
+
+
+@pytest.mark.django_db
+def test_after_a_failed_save_the_code_is_still_the_saved_looks(admin_client):
+    """Ruling 875: obj carries the typed (or pasted) values; the code shown never does."""
+    set_appearance(**OTHER)
+    response = post(admin_client, apply_code=DEFAULT_CODE, links="javascript:alert(1)")
+    assert response.status_code == 200
+    html = response.content.decode()
+    [field] = code_inputs(html)
+    assert field["value"] == OTHER_CODE
+    # The form shows the pasted look, ready to save again.
+    form = response.context["adminform"].form
+    assert {name: form[name].value() for name in LOOK} == DEFAULT
+
+
+@pytest.mark.django_db
+def test_the_paste_field_is_empty_after_a_save(admin_client):
+    Appearance.load()
+    response = admin_client.post(CHANGE_URL, {**form_data(apply_code=OTHER_CODE), "_continue": "1"},
+                                 follow=True, **EN)
+    assert response.status_code == 200 and stored() == OTHER
+    [field] = [attrs for attrs in inputs(response.content.decode()) if attrs.get("name") == "apply_code"]
+    assert "value" not in field
+    [shown] = code_inputs(response.content.decode())
+    assert shown["value"] == OTHER_CODE
+
+
+@pytest.mark.django_db
+def test_the_replaced_look_is_kept_as_an_earlier_look(admin_client):
+    Appearance.load()
+    assert post(admin_client, apply_code=OTHER_CODE).status_code == 302
+    [earlier] = EarlierLook.objects.all()
+    assert {name: getattr(earlier, name) for name in LOOK} == DEFAULT
+    # The same code again, with the form's other look: nothing changes, nothing is recorded.
+    assert post(admin_client, apply_code=OTHER_CODE).status_code == 302
+    assert EarlierLook.objects.count() == 1 and stored() == OTHER
+
+
+@pytest.mark.django_db
+def test_the_code_of_the_saved_look_records_nothing(admin_client):
+    Appearance.load()
+    assert post(admin_client, apply_code=DEFAULT_CODE, accent="#e4572e").status_code == 302
+    assert EarlierLook.objects.count() == 0 and stored() == DEFAULT
+
+
+@pytest.mark.django_db
+def test_nothing_outside_the_look_changes(admin_client):
+    """Ruling 868: no name, logo, cover, welcome, notice, contact, links, styles or plans."""
+    from tests.test_appearance_admin import PNG
+
+    rest = {"club_name": "Sonnenberg", "welcome_text": "Willkommen", "notice_text": "Pause",
+            "contact_email": "verein@example.org", "links": "https://verein.example", "logo_alone": True}
+    set_appearance(**rest, logo=PNG, logo_type="image/png")
+    SavedStyle.objects.create(name="Winter", **DEFAULT)
+    today = timezone.localdate()
+    PlannedLook.objects.create(name="Winter", starts_on=today, ends_on=today, **DEFAULT)
+    columns = [field.attname for field in Appearance._meta.concrete_fields
+               if field.name not in LOOK and field.name != "updated_at"]
+
+    def others():
+        row = Appearance.objects.values(*columns).get()
+        return row, list(SavedStyle.objects.values()), list(PlannedLook.objects.values())
+
+    before = others()
+    data = form_data(apply_code=OTHER_CODE, **{**rest, "logo_alone": "on"})
+    assert admin_client.post(CHANGE_URL, data).status_code == 302
+    assert stored() == OTHER
+    assert others() == before
+
+
+@pytest.mark.django_db
+def test_a_pasted_look_is_no_style_unless_named(admin_client):
+    Appearance.load()
+    assert post(admin_client, apply_code=OTHER_CODE).status_code == 302
+    assert stored() == OTHER and SavedStyle.objects.count() == 0
+    assert post(admin_client, apply_code=DEFAULT_CODE, save_style_as="Back").status_code == 302
+    [style] = SavedStyle.objects.all()
+    assert (style.name, {name: getattr(style, name) for name in LOOK}) == ("Back", DEFAULT)
+
+
+@pytest.mark.django_db
+def test_the_made_darker_message_follows_the_codes_accent(admin_client):
+    Appearance.load()
+    light = DEFAULT_CODE.replace("1f6f5c", "f2b705")
+    response = admin_client.post(CHANGE_URL, form_data(apply_code=light), follow=True, **EN)
+    assert stored()["accent"] == "#f2b705"
+    assert ADJUSTED in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_change_log_names_the_pasted_fields(admin_client):
+    Appearance.load()
+    assert post(admin_client, apply_code=OTHER_CODE).status_code == 302
+    entry = LogEntry.objects.get()
+    with translation.override("en"):
+        message = entry.get_change_message()
+    assert "Club colour" in message and "Pattern" in message
+
+
+# --- the form on its own (Ruling 876) ----------------------------------------------------------
+
+@pytest.mark.django_db
+def test_the_form_takes_over_the_code_from_an_immutable_post():
+    instance = Appearance.load()
+    data = QueryDict(mutable=True)
+    data.update(form_data(apply_code=OTHER_CODE, accent="nonsense"))
+    data._mutable = False
+    form = AppearanceForm(data=data, instance=instance)
+    assert {name: form.data[name] for name in LOOK} == OTHER
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["apply_code"] == ""
+    assert {"accent", "second_colour", "pattern"} <= set(form.changed_data)
+    assert data["accent"] == "nonsense"  # the request's own data is left alone
+
+
+@pytest.mark.django_db
+def test_an_unreadable_code_leaves_the_data_alone():
+    instance = Appearance.load()
+    data = form_data(apply_code="look1/nothing", accent="#e4572e")
+    form = AppearanceForm(data=data, instance=instance)
+    assert form.data["accent"] == "#e4572e"
+    assert not form.is_valid() and form.errors["apply_code"] == [UNREADABLE]
+
+
+@pytest.mark.django_db
+def test_an_unbound_form_has_an_empty_paste_field():
+    form = AppearanceForm(instance=Appearance.load())
+    assert form["apply_code"].value() is None
+    assert form.fields["apply_code"].required is False and form.fields["apply_code"].max_length == 400

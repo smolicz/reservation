@@ -733,17 +733,19 @@ def your_styles(response):
 
 def test_the_planning_fields_come_with_a_style_and_the_boxes_with_a_plan(admin_client, on_the_13th):
     set_appearance()
-    assert your_styles(editor_page(admin_client)) == [["save_style_as"]]
+    # Round 52 puts the look's code and the paste field first (Ruling 875).
+    assert your_styles(editor_page(admin_client)) == [["look_code", "apply_code", "save_style_as"]]
     make_styles("Summer")
     assert your_styles(editor_page(admin_client)) == [
-        ["save_style_as", "remove_styles", "plan_style", "plan_from", "plan_until"]]
+        ["look_code", "apply_code", "save_style_as", "remove_styles", "plan_style", "plan_from", "plan_until"]]
     plan("Advent", day(20), day(26))
     assert your_styles(editor_page(admin_client)) == [
-        ["save_style_as", "remove_styles", "plan_style", "plan_from", "plan_until", "remove_plans"]]
+        ["look_code", "apply_code", "save_style_as", "remove_styles", "plan_style", "plan_from", "plan_until",
+         "remove_plans"]]
     SavedStyle.objects.all().delete()  # a plan can always be removed, even with no style left
-    assert your_styles(editor_page(admin_client)) == [["save_style_as", "remove_plans"]]
+    assert your_styles(editor_page(admin_client)) == [["look_code", "apply_code", "save_style_as", "remove_plans"]]
     PlannedLook.objects.update(starts_on=day(1), ends_on=day(12))  # ended: nothing to remove
-    assert your_styles(editor_page(admin_client)) == [["save_style_as"]]
+    assert your_styles(editor_page(admin_client)) == [["look_code", "apply_code", "save_style_as"]]
 
 
 def test_the_editor_shows_the_fields_and_a_tick_box_per_plan(admin_client, on_the_13th):
@@ -782,7 +784,7 @@ def test_a_viewer_sees_no_planning_field_and_cannot_plan(client, on_the_13th):
     plan("Hidden plan", day(1), day(26))
     viewer = staff_client(client, "view_appearance")
     response = editor_page(viewer)
-    assert your_styles(response) == []
+    assert your_styles(response) == [["look_code"]]  # round 52: the code alone (Ruling 875)
     html = response.content.decode()
     for name in ("plan_style", "plan_from", "plan_until", "remove_plans", "Hidden plan", "Plan for a while"):
         assert name not in html, name

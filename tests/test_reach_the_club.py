@@ -297,7 +297,7 @@ def test_it_comes_after_the_cover_picture_with_a_cover(admin_client):
 def test_viewers_see_it_read_only(client):
     set_appearance(contact_email=ADDRESS, links="https://verein.example\nhttps://wa.me/4179")
     viewer = staff_client(client, "view_appearance")
-    assert fieldsets_of(viewer)[-1] == CONTACT
+    assert fieldsets_of(viewer)[-2:] == [CONTACT, ("Your styles", {"fields": ["look_code"]})]  # round 52
     html = viewer.get(CHANGE_URL, **EN).content.decode()
     assert 'name="contact_email"' not in html and 'name="links"' not in html
     row = html[html.index("field-contact_email"):]
@@ -309,7 +309,8 @@ def test_the_editor_shows_the_labels_and_help(admin_client):
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     order = re.findall(r'<div class="form-row[^"]*\bfield-(\w+)', html)
     # Round 34's "Your styles" comes after them (Ruling 401).
-    assert order[order.index("cover_focus") + 1:] == ["contact_email", "links", "save_style_as"]
+    assert order[order.index("cover_focus") + 1:] == ["contact_email", "links", "look_code", "apply_code",
+                                                       "save_style_as"]
     assert re.search(r'<h2[^>]*>Contact</h2>', html)
     assert re.search(r'<label[^>]*for="id_contact_email"[^>]*>Email for questions:</label>', html)
     assert re.search(r'<input type="email" name="contact_email"[^>]*>', html)

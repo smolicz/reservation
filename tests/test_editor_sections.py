@@ -54,7 +54,7 @@ def test_an_editor_without_logo_cover_or_styles(admin_client):
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_upload", "cover_focus"]),
         CONTACT,
-        ("Your styles", ["save_style_as"]),
+        ("Your styles", ["look_code", "apply_code", "save_style_as"]),
     ]
 
 
@@ -68,7 +68,8 @@ def test_an_editor_with_logo_cover_and_styles(admin_client):
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_previews", "cover_upload", "cover_focus", "remove_cover"]),
         CONTACT,
-        ("Your styles", ["save_style_as", "remove_styles", "plan_style", "plan_from", "plan_until"]),
+        ("Your styles", ["look_code", "apply_code", "save_style_as", "remove_styles", "plan_style", "plan_from",
+                         "plan_until"]),
     ]
 
 
@@ -78,6 +79,7 @@ def test_a_viewer_without_logo_or_cover(client):
     assert sections(response) == [
         ("Your club", ["club_name", "logo_alone", "home_screen_icons", "welcome_text"]),
         NOTICE, COLOURS, LETTERS, SHAPES, HOME, CONTACT,
+        ("Your styles", ["look_code"]),  # round 52: the code alone (Ruling 875)
     ]
 
 
@@ -91,6 +93,7 @@ def test_a_viewer_with_logo_and_cover(client):
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_previews"]),
         CONTACT,
+        ("Your styles", ["look_code"]),
     ]
 
 
@@ -155,7 +158,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
         "layout",
         "cover_upload", "cover_focus",
         "contact_email", "links",
-        "save_style_as",
+        "apply_code", "save_style_as",
     ]
 
 
@@ -188,7 +191,7 @@ def test_no_section_has_a_description(admin_client):
 def test_a_viewer_sees_the_same_headings_less_the_empty_ones(client):
     html = editor(staff_client(client, "view_appearance")).content.decode()
     assert [title for _label, _id, title in HEADING.findall(html)] == [
-        "Your club", "Notice", "Colours", "Letters", "Shapes and header", "Home page", "Contact",
+        "Your club", "Notice", "Colours", "Letters", "Shapes and header", "Home page", "Contact", "Your styles",
     ]
 
 
@@ -273,7 +276,7 @@ def test_a_viewer_gets_the_same_wrapper(client):
     [(_p, _previews, previews_at)] = find(elements, has_class("appearance-previews"))
     assert fields_at[-1] == wrapper and previews_at[-1] == wrapper
     fieldsets = find(elements, lambda node: node[0] == "fieldset")
-    assert len(fieldsets) == 7 and all(ancestors[-1] == fields for _i, _node, ancestors in fieldsets)
+    assert len(fieldsets) == 8 and all(ancestors[-1] == fields for _i, _node, ancestors in fieldsets)
 
 
 def block(template, name):
