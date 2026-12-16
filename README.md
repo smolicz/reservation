@@ -313,9 +313,12 @@ want reminders simply does not schedule it.
 
 In the organiser area, open **Website → Appearance**.
 
-- **Ready-made styles:** six styles (Forest, Lake, Berry, Sunshine, Coral and
-  Slate) set the colour, background, letters, corners and header with one
-  click.
+- **Ready-made styles:** nine styles set the colours, background, letters,
+  corners and header with one click. Forest, Lake, Berry, Sunshine, Coral and
+  Slate have one colour and one font. Alpine, Meadow and Harbour show what
+  goes well together: each pairs the club colour with a second colour, and
+  the text with a different font for headings. Their buttons show both
+  colours.
 - **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
   the colour picker. Text always stays readable, in light and in dark mode.
   Where your colour would be hard to read as a link, the site uses a slightly
@@ -334,7 +337,8 @@ In the organiser area, open **Website → Appearance**.
   suggestions: colours from the logo and the cover picture that differ
   clearly from the club colour, and colours computed to go with it. **No
   second colour** removes it. It is adjusted for readability like the club
-  colour, in light and in dark mode. The ready-made styles clear it.
+  colour, in light and in dark mode. The ready-made styles set it: Alpine,
+  Meadow and Harbour their own, the others none.
 - **Background**, **Font** and **Corners:** a plain or lightly tinted
   background; square, soft or round corners; and one of five fonts:
   **Standard** (each device's own letters), **Rounded** (Nunito),
@@ -348,7 +352,8 @@ In the organiser area, open **Website → Appearance**.
   everything else stays in the text font. A clear contrast works best, for
   example **Classic** headings with **Modern** text. Posters, the printed
   programme, the share picture, link previews and the home-screen icon use
-  it too. The ready-made styles set it back to **Same as the text**.
+  it too. The ready-made styles set it: Alpine, Meadow and Harbour their own,
+  the others **Same as the text**.
 - **Header:** the band at the top of every page is either light, or in the
   club colour with the club name in white or dark letters, whichever reads
   better. In dark mode the band is a deep shade of the club colour. A logo
