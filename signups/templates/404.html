@@ -1,0 +1,10 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block meta %}{% endblock %}
+{% block title %}{% translate "Page not found" %} – {{ club_name }}{% endblock %}
+{% block content %}
+<div class="hero hero-mail">{% include "signups/icons/info.svg" %}</div>
+<h1 class="centred">{% translate "This page does not exist" %}</h1>
+<p class="centred">{% translate "The link may be incomplete, or the session was removed." %}</p>
+<p class="centred"><a class="button" href="{% url 'home' %}">{% translate "See upcoming sessions" %}</a></p>
+{% endblock %}

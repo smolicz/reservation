@@ -1,0 +1,10 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block meta %}{% endblock %}
+{% block title %}{% translate "The form has expired" %} – {{ club_name }}{% endblock %}
+{% block content %}
+<div class="hero hero-wait">{% include "signups/icons/alert.svg" %}</div>
+<h1 class="centred">{% translate "The form has expired" %}</h1>
+<p class="centred">{% translate "This happens when a page stays open for a long time, or when your browser blocks cookies for this site. Open the page again and send the form once more." %}</p>
+<p class="centred"><a class="button" href="{{ request.get_full_path }}">{% translate "Open the page again" %}</a></p>
+{% endblock %}

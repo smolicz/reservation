@@ -306,3 +306,9 @@ def session_picture(request, public_id, size):
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Security-Policy"] = "default-src 'none'"
     return response
+
+
+def csrf_failure(request, reason=""):
+    # `reason` can carry the Origin header: it is never shown. Only renders;
+    # the sign-up data of the request is not read.
+    return render(request, "signups/csrf_failure.html", status=403)
