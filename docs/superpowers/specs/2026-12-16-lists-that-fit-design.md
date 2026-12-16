@@ -447,3 +447,22 @@ Browser check (Chromium, its own server and database, both lists, German):
   - In forced colours every dot is CanvasText.
 - **Accessibility.** Axe finds no violation at 390 and 1440 px, light and dark, on either
   list, as before this round.
+
+## 6. After landing (Ruling 892)
+
+- **The start page's pin.** Round 48 was built before rounds 44 and 50 changed the start
+  page's style (help text size, the tools on a phone) and the app's name («Programm»). So
+  `INDEX_BEFORE` is re-taken from this branch just before round 48 landed. Without the
+  moved rules and the stylesheet link, today's start page is that page byte for byte.
+- **Ruling 892 — a viewer cannot mark or clear no-shows.**
+  - The build found that «Mark as no-show» and «Clear no-show» had no permission of their
+    own. Django lets anyone who may view the sign-ups list run its actions, so a view-only
+    user could change sign-ups.
+  - Both actions now say `permissions=["change"]`, as «Cancel selected sessions» does. A
+    viewer's list shows no action menu, and a forged post changes nothing.
+  - The test is `tests/test_admin.py::test_a_viewer_cannot_mark_no_shows`, red before the
+    change.
+- **German.** `tests/test_german_round48.py`, red with the old catalogue: «Plätze»,
+  «Familie», «Personen», «1 erwachsene Person», «2 Erwachsene, 1 Kind», «keine
+  E-Mail-Adresse», «von Hand erfasst» and «Im Rampenlicht» (as the existing «im
+  Rampenlicht zeigen»).
