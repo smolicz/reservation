@@ -136,6 +136,12 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    its picture, date, place and a **Sign up** button, and still in its month below.
    Tick the very next session instead: it moves up into the spotlight and is not shown
    twice. A family who chose a category sees the spotlight only if it is in it.
+8. Choose **Deutsch** at the bottom of a member page, then open a session in the
+   organiser area.
+   **Expect:** all three buttons at the bottom say «Speichern» («Speichern»,
+   «Speichern und neu hinzufügen», «Speichern und weiter bearbeiten»), the tool at the
+   top that lists the changes is «Verlauf», and the sidebar's section is «Programm».
+   Nowhere «Sichern», «Geschichte» or «ß». Switch back to **English** to go on.
 
 ## 4. As a family (best on a phone)
 

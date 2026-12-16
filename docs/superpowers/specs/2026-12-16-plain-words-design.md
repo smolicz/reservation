@@ -253,3 +253,76 @@ they win.
 - **Ruling 830 — Ruling 805's German page checks add** the history page of a session
   made in code (the no-history sentence) and a view-only user's change page
   («Schliessen», «Speichern und ansehen» where shown).
+
+## 5. Built (Rulings 830a–830h)
+
+Where the build differs from or adds to §2 and §4, these record what was done.
+
+- **Ruling 830a — the sweep finds eleven msgids.** Read from Django 5.2.20's compiled
+  `.mo` files, §4's list holds, with two more:
+  - «big-integer» is two msgids: "Big (8 byte) integer" and "Positive big integer";
+  - auth has its own wrong-password message ("Please enter a correct %(username)s and
+    password. …"), besides the admin's. The admin's login form replaces it, but other
+    auth forms would show it.
+
+  All eleven get Django's German with «ss» and nothing else changed. The admin's
+  JavaScript catalogue has none, as Ruling 802 says.
+- **Ruling 830b — Django's „…“ quotes stay.** The float message keeps Django's «Wert
+  „%(value)s“ muss eine Fliesskommazahl sein.», because Ruling 825 changes only «ß».
+  The app has no float field, so nobody sees it. The project's own German keeps «»
+  quotes.
+- **Ruling 830c — the module.** `signups/django_words.py` holds plain `gettext_noop`
+  calls in two commented groups: the words of Rulings 798 and 824, then the sweep. The
+  sweep's lines were generated from the `.mo` files and stay one msgid per line, even
+  where long, so each matches byte for byte.
+- **Ruling 830d — the JavaScript catalogue, tested directly.** `translation.gettext`
+  reads only the `django` domain, so a `djangojs` msgid with «ß» would pass a lookup
+  through it unnoticed. The test therefore checks that Django's `djangojs` German has
+  no «ß» at all. A future Django that adds one fails there (Ruling 802).
+- **Ruling 830e — where «Speichern und ansehen» shows.** Django shows it on an add page
+  to a user who may add and view but not change. It is tested on the sign-up add page
+  for such a user. A view-only user's change page shows only «Schliessen», and that is
+  tested too. The list titles read «Anlass auswählen» and «Anmeldung auswählen»
+  (Django fills in the singular).
+- **Ruling 830f — the time-zone warning stays 11 px below 1025 px.** Django's
+  `responsive.css` sets `.datetime .timezonewarning { font-size: .6875rem }` from
+  1024 px down. That rule outranks the help list and loads after it. The warning
+  («Achtung: Sie sind 1 Stunde hinter der Serverzeit.») appears only when the browser's
+  time zone differs from the server's. The headless browser ran on UTC; an organiser in
+  Switzerland does not see it. Ruling 821 repeats Django's list exactly, so it is left
+  as Django has it.
+- **Ruling 830g — tests and literals.**
+  - All new tests are in `tests/test_plain_words.py` (53).
+  - The «Sichern» check is `\b[Ss]ichern\b`, so it also catches «Als neu sichern». The
+    «Geschichte» check ignores the first letter's case, so it catches
+    «Änderungsgeschichte».
+  - The German organiser pages, the view-only change page and the login error are also
+    checked for «ß».
+  - Re-pinned literals are exactly Ruling 828's three. `test_failed_signup.py` keeps
+    its test name `…_keeps_djangos_own_messages_…`, though the children's line is now
+    ours.
+  - The README's paragraph on languages is re-wrapped around the new sentence.
+- **Ruling 830h — the browser check (Chromium; index, sessions list, a demo session's
+  change and history pages, sign-ups list; 390 and 1440 px; German; light and dark).**
+  - **Words:** as ruled everywhere: «Zuletzt bearbeitet» and «Von Ihnen»;
+    «Anlass auswählen»; the three «Speichern» buttons; «Verlauf» and «Verlauf: …»;
+    «Start › Programm › Anlässe» and «PROGRAMM» in the app list. No «Sichern»,
+    «Geschichte», «zur Änderung auswählen», «Neueste Aktionen» or «ß».
+  - **Help text:** 13 px with an 18.2 px line, where it was 11 px. The one exception
+    is Ruling 830f's warning at 390.
+  - **Top tools at 390:** 44 px tall, where they were 26 px. They wrap with a 6 px gap
+    and leave no sideways scroll. The red «Anlass absagen …» keeps its colour.
+  - **Top tools at 1440:** the same size and position for every tool, with and without
+    the new rules.
+  - **The add link:** its text ends 6 px before the icon's left edge at both widths,
+    and it keeps `padding-right: 26px`.
+  - **A view-only user:** the change page shows «Schliessen», and its two tools are
+    44 px tall at 390.
+  - **Axe (WCAG 2.0–2.2 A/AA):** no new violations. Every violation found is identical
+    with this round's CSS removed from the page:
+    - `target-size` on the list filters' links (sessions 8; sign-ups 20 at 390, 14 at
+      1440);
+    - `scrollable-region-focusable` on the view-only change page's sign-ups table
+      at 390.
+
+    Both were there before this round.
