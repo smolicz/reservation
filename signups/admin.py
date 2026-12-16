@@ -961,6 +961,8 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 context["share_title"] = saved.title
                 context["share_picture_name"] = share_picture_name(saved)
         copy_source = self._copy_source(request) if add else None
+        # The end follows the start and the durations set it, wherever the end can be edited (Ruling 951).
+        context["quick_dates"] = "ends_at" in context["adminform"].form.fields
         context["has_picture"] = _picture_of(obj or copy_source) is not None
         if copy_source is not None:
             context["copy_source"] = copy_source

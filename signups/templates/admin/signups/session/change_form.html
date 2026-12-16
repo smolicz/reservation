@@ -15,8 +15,8 @@
 .picture-frame-wide { width: 16rem; aspect-ratio: 16 / 9; }
 .picture-frame-strip { width: 12rem; aspect-ratio: 3 / 1; }
 .picture-frame-square { width: 7rem; aspect-ratio: 1; }
-</style>{% endif %}
-<style>
+</style>{% endif %}{% if quick_dates %}<script src="{% static 'signups/admin-dates.js' %}" defer></script>
+{% endif %}<style>
 /* A title is never cut off (Ruling 937). */
 #id_title{box-sizing:border-box;width:100%;max-width:40rem}
 .share-panel .form-row > * { vertical-align: middle; }

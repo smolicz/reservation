@@ -342,3 +342,232 @@ def test_the_description_escapes(admin_client, monkeypatch):
     monkeypatch.setitem(session_admin.ZONE_PLACES, "Europe/Zurich", "<b>Zurich</b> & co")
     html = html_of(admin_client, change_url(make_session()))
     assert description_of(html) == "All times are local time in &lt;b&gt;Zurich&lt;/b&gt; &amp; co."
+
+
+# ---- task 3: the script (Rulings 787-792, 951, 952, 957) ----
+
+import json  # noqa: E402
+import os  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from tests.factories import make_picture  # noqa: E402
+
+SCRIPT = Path(__file__).resolve().parent.parent / "signups/static/signups/admin-dates.js"
+TAG = '<script src="/static/signups/admin-dates.js" defer></script>'
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+
+
+def test_the_script_is_small_and_stands_alone():
+    assert 0 < len(SCRIPT.read_bytes()) <= 2800  # Ruling 791
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "django.jQuery" not in text and "import " not in text and "require(" not in text
+
+
+def test_every_event_it_sends_bubbles_and_only_from_the_end_boxes():
+    """Round 45's note listens on the document (Rulings 788, 952)."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert text.count("dispatchEvent(") == 1 and "{bubbles: true}" in text
+    assert "id_starts_at_0" in text and "id_ends_at_0" in text and "id_ends_at_1" in text
+    assert "innerHTML" not in text and "textContent" in text
+
+
+def test_the_script_holds_no_words_of_its_own():
+    """Its sentences come from the page (Ruling 786). Every string is a name (an id, a class, an
+    event, an option) or a placeholder, or holds no letter; no single-quoted or template strings."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    code = "\n".join(line.split("//")[0] for line in text.splitlines())
+    assert "'" not in code and "`" not in code
+    found = re.findall(r'"((?:[^"\\]|\\.)*)"', code)
+    assert found
+    for literal in found:
+        assert re.fullmatch(r"[.#]?[A-Za-z][\w-]*|\{(date|time)\}", literal) \
+            or not re.search(r"[A-Za-z]", literal), literal
+    for key in ("moved", "set", "first"):
+        assert f"words.{key}" in text, key
+
+
+def head_of(html) -> str:
+    return html[:html.index("</head>")]
+
+
+@pytest.mark.parametrize("url", ["add", "copy", "change"])
+def test_the_tag_is_on_every_page_with_an_editable_end_after_the_other_scripts(admin_client, url):
+    s = make_signup(make_session(), email="anna@example.ch").session  # the change page has its note
+    make_picture(s)  # and its picture script
+    html = html_of(admin_client, {"add": ADD, "copy": copy_url(s), "change": change_url(s)}[url])
+    assert html.count(TAG) == 1 and TAG in head_of(html)
+    scripts = re.findall(r'<script src="([^"]*)"', head_of(html))
+    assert scripts[-1] == "/static/signups/admin-dates.js", scripts
+    if url == "change":
+        assert "/static/signups/admin-change-note.js" in scripts and "/static/signups/admin-picture.js" in scripts
+
+
+def test_the_tag_is_not_there_for_a_viewer_or_on_the_list(admin_client, client):
+    s = make_session()
+    assert "admin-dates.js" not in html_of(admin_client, CHANGELIST)
+    viewer = staff(client, "view_session")
+    assert "admin-dates.js" not in html_of(viewer, change_url(s))
+
+
+def test_a_cancelled_sessions_page_still_edits_its_dates_and_has_the_script(admin_client):
+    s = make_session(cancelled_at=timezone.now())
+    assert html_of(admin_client, change_url(s)).count(TAG) == 1
+
+
+# The script in node, on a stand-in for the few parts of the page it touches. Each event sets a
+# box's value, then calls what the script listens for; a click on the group names the minutes.
+DATES_PAGE = r"""
+const [lang, values, events] = process.argv.slice(2).map(JSON.parse);
+const listeners = {}, sent = [], said = [];
+const on = name => (type, fn) => (listeners[name + type] = listeners[name + type] || []).push(fn);
+const boxes = {};
+for (const id of ["id_starts_at_0", "id_starts_at_1", "id_ends_at_0", "id_ends_at_1"]) {
+  boxes[id] = { id, value: values[id] || "", addEventListener: on(id),
+                dispatchEvent: e => sent.push([id, e.type, e.bubbles]) };
+}
+const words = { moved: "Moved to {date}.", set: "End: {date}, {time}", first: "Start first." };
+const group = { hidden: true, dataset: words, addEventListener: on("group") };
+const region = { set textContent(text) { said.push(text); }, get textContent() { return said.at(-1) || ""; } };
+global.document = {
+  documentElement: { lang },
+  querySelector: selector => ({ ".durations": group, ".dates-said": region })[selector] || null,
+  getElementById: id => boxes[id] || null,
+};
+require(process.argv[1]);
+for (const [type, target, value] of events) {
+  if (target === "group") {
+    (listeners.groupclick || []).forEach(fn => fn({ type, target: { dataset: value ? { minutes: value } : {} } }));
+  } else {
+    boxes[target].value = value;
+    (listeners[target + type] || []).forEach(fn => fn({ type, target: boxes[target] }));
+  }
+}
+const shown = Object.fromEntries(Object.values(boxes).map(box => [box.id.slice(3), box.value]));
+console.log(JSON.stringify({ hidden: group.hidden, boxes: shown, said, sent }));
+"""
+
+
+def dates_in_node(start, end, events=(), lang="de", zone="Europe/Zurich"):
+    """The page after the script ran and the events were played: start and end are (date, time)."""
+    values = dict(zip(("id_starts_at_0", "id_starts_at_1", "id_ends_at_0", "id_ends_at_1"), (*start, *end)))
+    out = subprocess.run(
+        ["node", "-e", DATES_PAGE, str(SCRIPT), json.dumps(lang), json.dumps(values),
+         json.dumps([list(event) for event in events])],
+        capture_output=True, text=True, check=True, timeout=30, env={**os.environ, "TZ": zone},
+    )
+    return json.loads(out.stdout)
+
+
+def typed(*dates):
+    """A start date as a date box sends it: `input` for each value, then `change` for the last."""
+    return [("input", "id_starts_at_0", date) for date in dates] + [("change", "id_starts_at_0", dates[-1])]
+
+
+def ends(page):
+    return page["boxes"]["ends_at_0"], page["boxes"]["ends_at_1"]
+
+
+SENT_DATE = [["id_ends_at_0", "input", True], ["id_ends_at_0", "change", True]]
+SENT_BOTH = SENT_DATE + [["id_ends_at_1", "input", True], ["id_ends_at_1", "change", True]]
+
+
+@needs_node
+def test_the_script_shows_the_durations_and_says_nothing_until_asked():
+    page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"))
+    assert not page["hidden"] and page["said"] == [] and page["sent"] == []
+
+
+@needs_node
+def test_a_same_day_end_follows_the_start_and_says_so():
+    page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"), typed("2026-12-22"))
+    assert ends(page) == ("2026-12-22", "11:00")  # never the time
+    assert page["said"] == ["Moved to 22. Dezember 2026."] and page["sent"] == SENT_DATE
+
+
+@needs_node
+def test_the_live_region_speaks_the_pages_language():
+    page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"), typed("2027-01-06"), lang="en")
+    assert page["said"] == ["Moved to January 6, 2027."]
+
+
+@needs_node
+def test_an_end_on_another_day_stays_and_nothing_is_said():
+    page = dates_in_node(("2026-12-21", "17:00"), ("2026-12-23", "15:00"), typed("2026-12-22"))
+    assert ends(page) == ("2026-12-23", "15:00") and page["said"] == [] and page["sent"] == []
+
+
+@needs_node
+def test_an_empty_end_follows_the_first_start():
+    page = dates_in_node(("", ""), ("", ""), typed("2026-12-21"))
+    assert ends(page) == ("2026-12-21", "") and page["said"] == ["Moved to 21. Dezember 2026."]
+
+
+@needs_node
+def test_the_end_follows_by_the_last_value_while_a_day_is_typed():
+    """Ruling 787: «2», then «25»: each a valid date, and the end follows both."""
+    page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"), typed("2026-12-02", "2026-12-25"))
+    assert ends(page)[0] == "2026-12-25"
+    assert page["said"] == ["Moved to 2. Dezember 2026.", "Moved to 25. Dezember 2026."]
+    assert page["sent"] == SENT_DATE * 2
+
+
+@needs_node
+def test_a_year_being_typed_is_not_yet_a_date():
+    """A date box holds 0002, 0020 and 0202 on the way to 2027: never said, never followed."""
+    page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"),
+                         typed("0002-12-21", "0020-12-21", "0202-12-21", "2027-12-21"))
+    assert ends(page)[0] == "2027-12-21"
+    assert page["said"] == ["Moved to 21. Dezember 2027."] and page["sent"] == SENT_DATE
+
+
+@needs_node
+def test_an_emptied_start_changes_nothing_and_the_end_still_follows_after():
+    page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"), typed("") + typed("2026-12-28"))
+    assert ends(page)[0] == "2026-12-28" and page["sent"] == SENT_DATE
+
+
+@needs_node
+@pytest.mark.parametrize("start, minutes, end, said", [
+    (("2026-12-21", "09:30"), "60", ("2026-12-21", "10:30"), "End: 21. Dezember 2026, 10:30"),
+    (("2026-12-21", "09:30"), "90", ("2026-12-21", "11:00"), "End: 21. Dezember 2026, 11:00"),
+    (("2026-12-21", "23:00"), "120", ("2026-12-22", "01:00"), "End: 22. Dezember 2026, 01:00"),
+    (("2026-12-31", "22:15"), "180", ("2027-01-01", "01:15"), "End: 1. Januar 2027, 01:15"),
+    (("2026-12-21", "09:30:15"), "60", ("2026-12-21", "10:30"), "End: 21. Dezember 2026, 10:30"),
+])
+def test_a_duration_sets_the_end_from_the_start(start, minutes, end, said):
+    page = dates_in_node(start, ("2026-12-29", "12:00:30"), [("click", "group", minutes)])
+    assert ends(page) == end and page["said"] == [said] and page["sent"] == SENT_BOTH
+
+
+@needs_node
+@pytest.mark.parametrize("zone, day", [("Europe/Zurich", "2026-10-25"), ("America/New_York", "2026-11-01"),
+                                       ("Europe/Zurich", "2026-03-29"), ("Pacific/Auckland", "2026-04-05")])
+def test_a_duration_counts_on_the_clock_whatever_the_devices_zone_and_its_clock_change(zone, day):
+    """Ruling 790: «3 h» from 01:30 is 04:30 on the clock, on any device, on a clock-change night."""
+    page = dates_in_node((day, "01:30"), (day, "02:00"), [("click", "group", "180")], zone=zone)
+    assert ends(page) == (day, "04:30")
+
+
+@needs_node
+@pytest.mark.parametrize("start", [("", "09:30"), ("2026-12-21", ""), ("0002-12-21", "09:30")])
+def test_a_duration_without_a_whole_start_asks_for_it_and_changes_nothing(start):
+    page = dates_in_node(start, ("2026-12-21", "11:00"), [("click", "group", "60")])
+    assert ends(page) == ("2026-12-21", "11:00") and page["said"] == ["Start first."] and page["sent"] == []
+
+
+@needs_node
+def test_a_click_beside_the_buttons_does_nothing():
+    page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"), [("click", "group", None)])
+    assert ends(page) == ("2026-12-21", "11:00") and page["said"] == [] and page["sent"] == []
+
+
+@needs_node
+def test_without_its_parts_the_script_leaves_the_page_alone():
+    out = subprocess.run(
+        ["node", "-e", "global.document = {querySelector: () => null, getElementById: () => null};"
+                       "require(process.argv[1]); console.log('ok')", str(SCRIPT)],
+        capture_output=True, text=True, check=True, timeout=30,
+    )
+    assert out.stdout.strip() == "ok"
