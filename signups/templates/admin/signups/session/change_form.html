@@ -52,8 +52,8 @@
   <p class="share-status">{% translate "The link, the WhatsApp message and the poster are ready once the session is saved." %}</p>
 </fieldset>{% endif %}{% endblock %}
 {% block submit_buttons_bottom %}{% if change_note %}
-{# What Save will do (Rulings 665, 708-711): the live region stays, and the script shows the block inside it while the start or the place differs from the saved session. #}
-<div role="status" class="change-note-region"><div class="change-note" data-saved-date="{{ change_note.saved_date }}" data-saved-time="{{ change_note.saved_time }}" data-saved-place="{{ change_note.saved_place }}"{% if not change_note.shown %} hidden{% endif %}>
+{# What Save will do (Rulings 665, 708-711): the live region stays, and the script shows the block inside it while the start or the place differs from the saved session. It says the sign-ups table is not counted once that has been changed (Ruling 882). #}
+<div role="status" class="change-note-region"><div class="change-note" data-saved-date="{{ change_note.saved_date }}" data-saved-time="{{ change_note.saved_time }}" data-saved-place="{{ change_note.saved_place }}" data-not-counted="{% translate 'Changes to the sign-ups below are not counted here.' %}"{% if not change_note.shown %} hidden{% endif %}>
 <p>{{ change_note.gets_email }}</p>
 {% if change_note.without_email %}<p>{% translate "No email address – please tell them yourself:" %}</p>
 <ul>{% for name in change_note.without_email %}<li>{{ name }}</li>{% endfor %}</ul>

@@ -1081,3 +1081,98 @@ def test_unticked_a_new_place_still_drops_the_pin(admin_client):
     response = save(admin_client, s, place="Gym", map_link=PIN)
     s.refresh_from_db()
     assert s.map_link == "" and any(text.startswith(PIN_DROPPED) for text in texts_of(response))
+
+
+# Ruling 882: the note counts the families as they are saved now.
+
+import json  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+
+NOT_COUNTED = "Changes to the sign-ups below are not counted here."
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+
+# The script on the session page, in node: a stand-in for the few parts of the page it
+# touches. The note's first child is the count's paragraph; `added` lists what the script
+# put after it. Each event goes to a box in the sign-ups table or to the place box.
+CHANGE_NOTE_PAGE = r"""
+const [saved, typed, events] = process.argv.slice(2).map(JSON.parse);
+const listeners = {}, timers = [], added = [];
+const on = prefix => (type, fn) => (listeners[prefix + type] = listeners[prefix + type] || []).push(fn);
+const boxes = {};
+for (const id of ["id_starts_at_0", "id_starts_at_1", "id_place"]) boxes[id] = { id, value: typed[id] };
+for (const box of Object.values(boxes)) box.closest = () => null;
+const inGroup = { id: "id_signups-0-name", closest: selector => (selector === "#signups-group" ? {} : null) };
+const note = { hidden: true, dataset: saved, firstElementChild: { tagName: "P", after: node => added.push(node) } };
+global.document = {
+  querySelector: selector => (selector === ".change-note" ? note : null),
+  getElementById: id => boxes[id] || null,
+  addEventListener: on(""),
+  createElement: tag => ({ tagName: tag.toUpperCase(), textContent: "" }),
+};
+global.addEventListener = on("window:");
+global.setTimeout = fn => timers.push(fn);
+require(process.argv[1]);
+for (const [type, where] of events) {
+  (listeners[type] || []).forEach(fn => fn({ type, target: where === "signups" ? inGroup : boxes.id_place }));
+  timers.splice(0).forEach(fn => fn());
+}
+console.log(JSON.stringify({ hidden: note.hidden, added: added.map(node => [node.tagName, node.textContent]) }));
+"""
+
+
+def note_in_node(saved=("16.12.2026", "14:00:00", "Hall A"), typed=None, events=()):
+    """The note after the script ran on the stand-in page and the events were played."""
+    date, time, place = saved
+    typed = typed or saved
+    data = {"savedDate": date, "savedTime": time, "savedPlace": place, "notCounted": NOT_COUNTED}
+    boxes = dict(zip(("id_starts_at_0", "id_starts_at_1", "id_place"), typed))
+    out = subprocess.run(
+        ["node", "-e", CHANGE_NOTE_PAGE, str(SCRIPT), json.dumps(data), json.dumps(boxes),
+         json.dumps([list(event) for event in events])],
+        capture_output=True, text=True, check=True, timeout=30,
+    )
+    return json.loads(out.stdout)
+
+
+def test_the_note_carries_what_it_cannot_count(admin_client):
+    s = a_session_with_families()
+    note = note_of(admin_client.get(change_url(s), **EN).content.decode())
+    block = re.search(r'<div class="change-note"([^>]*)>', note).group(1)
+    assert f'data-not-counted="{NOT_COUNTED}"' in block
+    assert block.index("data-saved-place") < block.index("data-not-counted")
+    assert NOT_COUNTED not in note.replace(block, "")  # the script says it, only when it applies
+
+
+@needs_node
+@pytest.mark.parametrize("events", [
+    [("input", "signups")],
+    [("change", "signups")],
+    [("click", "signups"), ("input", "signups"), ("change", "signups"), ("input", "signups")],
+])
+def test_a_change_in_the_signups_table_adds_the_sentence_once_after_the_count(events):
+    assert note_in_node(events=events)["added"] == [["P", NOT_COUNTED]]
+
+
+@needs_node
+@pytest.mark.parametrize("events", [
+    [],
+    [("input", "place"), ("change", "place")],
+    [("click", "signups"), ("focusin", "signups"), ("focusout", "signups")],
+])
+def test_nothing_else_adds_it(events):
+    assert note_in_node(events=events)["added"] == []
+
+
+def test_the_report_counts_the_families_as_the_same_save_left_them(admin_client):
+    s = make_session(place="Hall A")
+    anna = make_signup(s, name="Anna", email="anna@example.ch")
+    make_signup(s, name="Bea", email="bea@example.ch")
+    from tests.test_waiting_admin import row, table
+
+    data = session_post(s, place="Hall B")
+    data.update(table(row(0, anna, status=CANCELLED)))
+    response = admin_client.post(change_url(s), data, **EN)
+    assert response.status_code == 302
+    assert recipients() == [["bea@example.ch"]]
+    assert "The new time or place was sent to 1 family by email." in texts_of(response)
