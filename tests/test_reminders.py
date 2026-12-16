@@ -319,17 +319,21 @@ def reminded_signup(session):
     return make_signup(session, reminded_at=timezone.now())
 
 
-def local(dt):
+def local(dt, field="starts_at"):
     d = timezone.localtime(dt)
-    return {"starts_at_0": d.date(), "starts_at_1": d.time()}
+    return {f"{field}_0": d.date(), f"{field}_1": d.time()}
+
+
+def moved(s, by):
+    """Start and end both `by` later: a session ends after it starts (Ruling 309)."""
+    return local(s.starts_at + by) | local(s.ends_at + by, "ends_at")
 
 
 def test_session_start_moved_before_the_window_clears_reminded_at(admin_client):
     s = session_with_cutoff_at(now_s() + 10 * HOUR, max_people=1)
     a = reminded_signup(s)
     waiting = make_signup(s, status=WAITING, reminded_at=timezone.now())
-    new_start = s.starts_at + timedelta(days=3)
-    r = admin_client.post(change_url(s), session_post(s, max_people=1, **local(new_start)), **EN)
+    r = admin_client.post(change_url(s), session_post(s, max_people=1, **moved(s, timedelta(days=3))), **EN)
     assert r.status_code == 302
     assert fresh(a).reminded_at is None
     assert fresh(waiting).reminded_at is not None  # only CONFIRMED sign-ups
@@ -467,7 +471,7 @@ def test_an_organiser_added_signup_inside_the_window_is_due_via_the_add_view(adm
 def test_a_start_change_with_an_edited_inline_row_clears_reminders_and_saves_the_edit(admin_client):
     s = session_with_cutoff_at(now_s() + 10 * HOUR)
     a, b = reminded_signup(s), reminded_signup(s)
-    data = session_post(s, **local(s.starts_at + timedelta(days=3)))
+    data = session_post(s, **moved(s, timedelta(days=3)))
     data.update(table(row(0, a, name="Renamed"), row(1, b)))
     r = admin_client.post(change_url(s), data, **EN)
     assert r.status_code == 302

@@ -79,6 +79,12 @@ class Session(models.Model):
     def __str__(self) -> str:
         return f"{self.title} ({timezone.localtime(self.starts_at):%d.%m.%Y %H:%M})"
 
+    def clean(self):
+        # Every admin form (add, change, copy) checks it; sessions made in code are not
+        # checked (Ruling 309).
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({"ends_at": _("The end must be after the start.")})
+
     @property
     def cutoff_at(self):
         return self.starts_at.astimezone(UTC) - timedelta(hours=self.cutoff_hours)
