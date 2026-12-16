@@ -422,6 +422,19 @@ In the organiser area, open **Website → Appearance**.
   headings on the club colour. The row shows how it looks on an iPhone and
   on Android.
 - **Welcome text:** a few words at the top of the home page.
+- **Contact:** **Email for questions** appears at the foot of every page,
+  below the sign-up and waiting-list forms (also on a session that has taken
+  place or was cancelled) and on the printed programme. Every email to
+  families then gives it as the address for replies and ends with
+  "Questions? Just reply to this email."; the emails still come from
+  `DEFAULT_FROM_EMAIL`, since mail sent in the club's own name from this
+  server would fail the spam checks. Use a club address rather than a
+  private one: it is shown publicly. **Links** takes up to three web
+  addresses, one per line, each starting with `http://` or `https://`: the
+  club's website, Instagram or Facebook page, for example. They appear at
+  the foot of every page, named after the site (Instagram, Facebook,
+  YouTube, TikTok, LinkedIn, WhatsApp) or else by the address without
+  `www.`, such as `turnverein-muster.ch`. The previews show both once saved.
 
 The preview below the form shows the home page in light and dark mode side
 by side, with your real upcoming sessions, and the confirmation email members
@@ -484,7 +497,10 @@ Every page links to a privacy page at `/privacy/`. In plain words, it tells
 members what is stored, why, who sees it, when it is deleted and whom to
 write to with questions: the `PRIVACY_CONTACT` address, or `DEFAULT_FROM_EMAIL`
 if that is not set. It also says that the site uses only technical cookies and
-loads nothing from other servers.
+loads nothing from other servers. The **Email for questions** under
+**Appearance** does not change it: whoever runs the server names the person
+responsible for data protection, who may not be the one answering everyday
+questions.
 
 ## Settings
 
@@ -529,7 +545,9 @@ Google Cloud blocks outgoing mail on port 25. Use your mail provider's port
 ## Extending
 
 Sign-up identity, notifications and payments are replaceable modules; see
-[docs/modules.md](docs/modules.md).
+[docs/modules.md](docs/modules.md). A notifier gets the club's **Email for
+questions** as `message.reply_to` (empty when none is set); the built-in email
+notifier sends it as the `Reply-To` header, and your own may ignore it.
 
 ## Development
 

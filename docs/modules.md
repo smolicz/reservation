@@ -85,11 +85,13 @@ class Notifier:
     def send(self, signup, message: Message) -> None: ...
 ```
 
-`Message` has `kind`, `subject`, `body` (plain text) and `html`, an HTML
+`Message` has `kind`, `subject`, `body` (plain text), `html`, an HTML
 version of the body in the club's colours (an empty string when there is
-none). `html` is the last field and has a default, so `Message(kind, subject,
-body)` still works, and a notifier that only sends text can ignore it; the
-built-in email notifier sends both parts. The kinds are
+none), and `reply_to`, the club's **Email for questions** from the Appearance
+page (an empty string when none is set). `html` and `reply_to` come last and
+have defaults, so `Message(kind, subject, body)` still works, and a notifier
+that only sends text can ignore them; the built-in email notifier sends both
+parts and puts `reply_to` in the `Reply-To` header. The kinds are
 `confirm`, `manage_link`, `session_changed`, `session_cancelled`, `moved_up` (a place became free and
 the family on the waiting list has it) and `reminder` (the day before the deadline for deregistering). Raise
 `NotificationError` when the message cannot be handed over; the member or the
