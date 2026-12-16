@@ -117,3 +117,105 @@ notes already sent.
 
 Scheduling a note for later; SMS; attachments; replies collected in the
 app; notes to all sessions at once.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+The builder read the code at 6b504c9.
+
+- **§8.1 The message.** `NOTE = "note"` in signups/messages.py; `build_message(kind, signup, *,
+  note="")` puts `note` in the context (only `NOTE` reads it). Templates `note_subject.txt`,
+  `note_body.html`, `note_body.txt` in the shape of `session_changed_*`. `NOTE` joins `KINDS` and
+  `GOLDEN` in tests/test_email_html.py (with a default note in that fixture).
+- **§8.2 Preheader.** `" ".join(note.split())`, cut with `Truncator(...).chars(90)`.
+- **§8.3 Reused msgids.** "Preview", "Hello %(name)s," (`blocktranslate with name=signup.name`) and
+  "Manage my sign-up" are reused exactly. New ones are listed in §4 below.
+- **§8.4 Plurals** with `ngettext` / `blocktranslate count`, `%(n)d`: "Goes to %(n)d family." /
+  "families."; "Send to %(n)d family" / "families"; "Note sent to %(n)d family." / "families.";
+  the record line "%(n)d family" / "%(n)d families". German "bitte selbst informieren".
+- **§8.5 Without email.** Confirmed sign-ups (plus waiting when ticked) with `email=""`, in queue
+  order, autoescaped, joined with ", "; at most 20 names, then "and %(n)d more". Never put names
+  into a `messages.*` string.
+- **§8.6 When a note is allowed.** One helper `note_allowed(session, now)` in a new
+  `signups/notes.py`: not cancelled and `now < session.ends_at` (a note during a running session can
+  still help). It decides both the link and the view's 404. **Example sessions are allowed** (the
+  controller overrides the builder's suggestion): their addresses are reserved example domains
+  (Ruling 171), and organisers trying the app can try the note too.
+- **§8.7 Recipients.** `note_recipients(session, include_waiting) -> (with_email, without_email)` in
+  `signups/notes.py`, used by the page, the preview and the send; each sign-up gets
+  `signup.session = session`.
+- **§8.8 Sending.** `services.send_note(session, text, include_waiting, user, now=None) ->
+  SessionNote` holds the guard, the loop (`except NotificationError: failed += 1` plus a
+  `logger.warning` naming the sign-up's pk) and the record. The admin view calls it, then
+  `_warn_failed`.
+- **§8.9 Once only, safely.** Text is normalised (`\r\n`/`\r` → `\n`, ends stripped) before
+  validation, length counting, comparing and storing. Inside `transaction.atomic()`, lock the session
+  row (`select_for_update`, as `_lock` does), refuse when a note with the same session and exactly the
+  same normalised text has `sent_at >= now − 10 minutes`, else create the `SessionNote` (failed 0) and
+  commit; send after the commit; then update `failed`. The refusal names the earlier time in local
+  time ("14:02", `timezone.localtime`).
+- **§8.10 Count check.** The preview form carries hidden `text`, `include_waiting` and `expected`
+  (re-validated on Send, never trusted). Send recounts; a different count re-renders the preview with
+  the new count and the Ruling 201 message, and sends nothing. Preview and Send are POST with CSRF;
+  GET shows the empty form.
+- **§8.11 Preview.** `<iframe srcdoc="{{ preview_html }}" sandbox="">` with a fixed height. The HTML is
+  built with `build_message(NOTE, first_recipient, note=text)` but with placeholder links
+  (`SignupUrls("#", "#", "#")`, as the Appearance email preview does): no family's manage token
+  appears in the organiser's page. With nobody to write to, the preview uses a placeholder name.
+- **§8.12 Subject.** The title is a context value; a test checks a title with `<b>` is escaped in
+  the HTML `<title>` and raw in the subject.
+- **§8.13 Line breaks.** HTML: `{{ note|linebreaksbr }}` (escapes, then `<br>`); no `white-space:
+  pre-line` (classic Outlook ignores it). Text part: the raw note. Test: `a<script>b\nc` →
+  `&lt;script&gt;b<br>c` and `a<script>b\nc`.
+- **§8.14 Links** stay plain text (mail apps may still make them clickable); no `urlize`.
+- **§8.15 Model and migration.** `SessionNote`: `session` FK CASCADE `related_name="notes"`, `text`,
+  `include_waiting`, `recipients`, `failed` (default 0), `sent_at` (default now), `sent_by` FK user
+  `null=True, on_delete=SET_NULL`, `sent_by_name` (copy of the username), ordering
+  `["-sent_at", "-pk"]`. Migration `0008_sessionnote` (renumbered if another round's lands first).
+  Not registered in the admin. Notes go with their session (in practice: example sessions removed by
+  Remove examples, since sessions with sign-ups cannot be deleted).
+- **§8.16 History.** `self.log_change(request, session, message)` with the `ngettext` "Note sent to
+  %(n)d families." text.
+- **§8.17 View and URL.** `path("<int:pk>/note/", self.admin_site.admin_view(note_view),
+  name="signups_session_note")`; 403 without `signups.change_session`; 404 for an unknown or
+  disallowed session; context as `remove_examples_view`; template
+  `admin/signups/session/note.html` extending `admin/base_site.html`.
+- **§8.18 The session page.** New partial `admin/signups/session/_notes.html`, included on a new line
+  right after the `_share.html` include; `render_change_form` gets one line,
+  `context.update(notes_context(request, saved))`. The link shows when `note_allowed` and the user
+  may change; the record shows to anyone who may view: date and time, count, sender, and the text in
+  `<details>` whose `<summary>` is the first line.
+- **§8.19 Merge-friendly placement.** All logic in `signups/notes.py` (as poster.py and attendance.py);
+  admin.py gets only the URL entry (after the `share.png` entry) and the one context line; no edits
+  to `_coming_up.html` or `change_list.html`.
+- **§8.20 Tests** (tests/test_note.py): recipients (confirmed with email only; waiting when ticked;
+  no-email names listed and escaped); 404 for cancelled and ended, 200 for a running and for an
+  example session; 403 without change permission; no link for view-only or cancelled; empty,
+  whitespace-only and 1001 characters refused, 1000 accepted, CRLF counted once; escaping and line
+  breaks (§8.13); preview with count and no token; changed count sends nothing and stores nothing;
+  one mail per family with its own manage link and only its own address; German subject and greeting
+  under an English browser; second send within 10 minutes refused with the local time (winter and
+  summer), allowed after 10 minutes and for a different text, CRLF variant counts as the same; a
+  failing send counted, warned and stored, the others still sent; the record and the LogEntry; note
+  deleted with its session; the email-HTML suite includes `NOTE`; `makemigrations --check`.
+- **§8.21 Messages after sending.** "Note sent to N families." with N = recipients − failed, shown
+  only when N > 0; the `_warn_failed` warning when failed > 0. The note is stored either way.
+
+### §4 amended (German)
+
+| English | German |
+|---|---|
+| Write to the families | Den Familien schreiben |
+| Note about «%(title)s» | Mitteilung zu «%(title)s» |
+| A note from %(club)s about %(title)s: | Eine Mitteilung von %(club)s zu %(title)s: |
+| Also the waiting list | Auch an die Warteliste |
+| Goes to %(n)d family. / Goes to %(n)d families. | Geht an %(n)d Familie. / Geht an %(n)d Familien. |
+| No email address, please tell them yourself: %(names)s | Ohne E-Mail-Adresse, bitte selbst informieren: %(names)s |
+| and %(n)d more | und %(n)d weitere |
+| Send to %(n)d family / Send to %(n)d families | An %(n)d Familie senden / An %(n)d Familien senden |
+| The number of families changed; check and send again. | Die Zahl der Familien hat sich geändert. Bitte prüfen und nochmals senden. |
+| This note was already sent at %(time)s. | Diese Mitteilung wurde bereits um %(time)s gesendet. |
+| Note sent to %(n)d family. / Note sent to %(n)d families. | Mitteilung an %(n)d Familie gesendet. / Mitteilung an %(n)d Familien gesendet. |
+| Notes sent | Gesendete Mitteilungen |
+| No notes sent yet. | Noch keine Mitteilungen gesendet. |
+| Note | Mitteilung |
+| %(n)d family / %(n)d families | %(n)d Familie / %(n)d Familien |
