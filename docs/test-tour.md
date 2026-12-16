@@ -119,6 +119,10 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     Paste a long welcome text (several paragraphs): on a computer the picture keeps its
     shape at the top of the card and the text runs on beside it, never a thin stretched
     strip. Printing shows no picture in any of the three.
+    Then, under **Colours of the picture**, choose **Soft tint**: the picture takes on a
+    breath of the club colour. **Club colours**: its darks become a deep shade of
+    the club colour and its lights a pale one, like a two-tone poster. Try it with a dark
+    look too. A link shared in a chat still shows the photo as it was taken.
 13. Under **Contact**, type a club email address and a link to your website or
     Instagram page, and save.
     **Expect:** the foot of every page shows the address and the link by name
