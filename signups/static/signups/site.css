@@ -275,9 +275,8 @@ button, .button {
   border-color: var(--accent-edge); font-weight: 600;
 }
 @media (forced-colors: active) { .category-chip[aria-current] span { border-width: 2px; } }
-.categories { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
-.category-label { padding: 0 .5rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--muted); font-size: 1rem; line-height: 1.35; }
-.facts + .categories { margin: -.5rem 0 1.25rem; }
+.categories { color: var(--muted); }
+.category-label + .category-label::before { content: "·"; content: "·" / ""; padding: 0 .4em; }
 
 .title { font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
 .status { display: grid; gap: .5rem; justify-items: start; }

@@ -375,10 +375,12 @@ def test_css_block_follows_the_chips_rule_and_uses_the_club_colours():
     chosen = re.search(r"\.category-chip\[aria-current\] span \{(.*?)\}", block, re.S).group(1)
     assert "var(--accent)" in chosen and "var(--on-accent)" in chosen and "var(--accent-edge)" in chosen
     assert re.search(r"\.category-row ul \{[^}]*flex-wrap: wrap", block)  # wraps, no sideways scrolling
-    label = re.search(r"\.category-label \{(.*?)\}", block, re.S).group(1)
-    assert "var(--muted)" in label and "var(--bg)" in label and "var(--border)" in label
-    # Smaller and quieter than a status chip (17px, bold), and running text keeps 16px.
-    assert "var(--radius)" in label and "font-weight" not in label and "font-size: 1rem" in label
+    # Ruling 297 (§10): the labels are a fact line, muted text with dots, no box.
+    assert not re.search(r"\.category-label \{", block)
+    line = re.search(r"\.categories \{(.*?)\}", block, re.S).group(1)
+    assert "color: var(--muted)" in line and "border" not in line and "background" not in line
+    dot = re.search(r"\.category-label \+ \.category-label::before \{(.*?)\}", block, re.S).group(1)
+    assert 'content: "·"; content: "·" / "";' in dot  # an older browser keeps the plain dot
 
 
 def test_chosen_chip_has_a_thicker_border_in_forced_colours():
@@ -392,3 +394,38 @@ def test_chosen_chip_has_a_thicker_border_in_forced_colours():
     assert forced and re.fullmatch(
         r"\s*\.category-chip\[aria-current\] span \{ border-width: 2px; ", forced.group(1)
     )
+
+
+# ---- Ruling 297 (§10): the labels as a fact line ----
+
+TAG = 'viewBox="0 0 24 24"'
+
+
+def test_card_labels_are_a_meta_line_with_a_tag_icon(client):
+    toddlers, parents = categorised("Toddlers", "Parents")
+    session = make_session(title="Gym")
+    session.categories.add(toddlers, parents)
+    gym = card(home(client), "Gym")
+    line = gym[gym.rindex('<span class="meta">'):gym.index('class="chips"') if 'class="chips"' in gym else None]
+    assert line.index('<svg class="icon icon-tag"') < line.index('<span class="categories" role="list">')
+    assert labels(line) == ["Toddlers", "Parents"]
+
+
+def test_session_page_labels_are_a_row_of_the_facts(client):
+    session = make_session(title="Gym", place="Hall")
+    session.categories.add(*categorised("Toddlers", "Parents"))
+    html = client.get(reverse("session_detail", args=[session.public_id]), **EN).content.decode()
+    facts = html[html.index('<div class="facts">'):html.index("</dl>")]
+    row = facts[facts.index('<dt class="vh">Categories</dt>'):]
+    assert facts.index("Hall") < facts.index('<dt class="vh">Categories</dt>')
+    assert row.index("<dd>") < row.index('<svg class="icon icon-tag"') < row.index('class="categories"')
+    assert labels(row) == ["Toddlers", "Parents"]
+
+
+def test_confirm_and_manage_facts_show_no_categories():
+    from django.template.loader import render_to_string
+
+    session = make_session(title="Gym")
+    session.categories.add(*categorised("Toddlers"))
+    html = render_to_string("signups/_session_facts.html", {"session": session})
+    assert "categories" not in html and "Categories" not in html
