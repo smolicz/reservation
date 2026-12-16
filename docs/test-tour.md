@@ -81,6 +81,10 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    **Expect:** every box in both previews (the welcome, each session, the spotlight, the
    sign-up form) gets a thin line, then a thick dark outline with a solid shadow in the
    club colour. A ready-made style keeps your choice.
+   Then **Motion when scrolling** (after **Cards**): choose **Rise** and save; the
+   previews stay still, so open the real home page on a phone and scroll.
+   **Expect:** each session fades in and rises a little as it comes into view; with the
+   phone's reduce-motion setting on, nothing moves.
 8. **Text size:** choose Larger.
    **Expect:** all text in both previews grows by about an eighth; nothing runs off the
    side. The organiser area, emails and the printable programme keep their size.

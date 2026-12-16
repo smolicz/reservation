@@ -351,8 +351,8 @@ previews** at the top.
 - **Your styles:** to keep a look of your own, such as "Summer" or
   "Christmas market", type its name under **Save this look as a style** at
   the end of the page and save. The style keeps the whole look: colours,
-  fonts, background, corners, cards, header, pattern, layout, text size and
-  dark mode. Its button then appears under **Your styles**, between the
+  fonts, background, corners, cards, motion, header, pattern, layout, text
+  size and dark mode. Its button then appears under **Your styles**, between the
   ready-made styles and **Recently used**, and puts the look back into the
   form and the previews with one click. Saving a name you already used (in
   any capitals) replaces that style in its place. Up to six styles are
@@ -399,6 +399,12 @@ previews** at the top.
   **Outlined** (a thin line, no shadow) or **Bold** (a thick dark outline and
   a solid shadow in the club colour, for a playful look); the ready-made
   styles leave this choice as it is.
+- **Motion when scrolling:** **No motion** (the default), **Fade in** or
+  **Rise** (each session, the spotlight and the calendar box fade in, or fade
+  in and rise a little, as families scroll them into view); phones and
+  computers set to reduce motion, printed pages and the editor's previews stay
+  still, so try it on the real home page, and the ready-made styles leave
+  this choice as it is.
 - **Header:** the band at the top of every page is either light, or in the
   club colour with the club name in white or dark letters, whichever reads
   better. In dark mode the band is a deep shade of the club colour. A logo

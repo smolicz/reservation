@@ -464,7 +464,7 @@ def test_only_the_listed_elements_move_each_with_the_three_properties_in_order()
         assert declarations == [
             ("animation", f"motion-{motion} linear both"),
             ("animation-timeline", "view()"),
-            ("animation-range", "entry 0% entry 60%"),
+            ("animation-range", "entry 0% entry 50%"),  # Ruling 654c: tuned from 60 %
         ]
 
 

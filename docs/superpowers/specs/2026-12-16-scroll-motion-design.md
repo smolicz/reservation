@@ -237,3 +237,55 @@ editor script 15367 bytes). Its findings, decided:
   - `earlierlook` and `savedstyle`, plain, with default "none".
 
   It is modelled on 0018.
+
+## 5. Built (Rulings 654a–654g)
+
+What the build decided where the rulings above left it open or did not hold. Where one of
+them contradicts a ruling above, this section wins.
+
+- **Ruling 654a — the select and the buttons come with the field (moves part of plan task
+  3 to task 1).** (Builder.) As in round 41 (its Ruling 576a): once `motion` is in `LOOK`,
+  test_editor_sections wants every look field in a section, and test_own_styles and
+  test_earlier_looks want a style's or an earlier look's button to carry the whole look.
+  So the select in **Shapes and header** and the `data-motion` attributes land with the
+  field in task 1, and the suite passes at every commit. The attribute sits between
+  `data-card_style` and `data-header`, the look's order. Task 3 keeps the previews, the
+  earlier-look labels, `_NOT_IN_A_STYLE` and the script.
+- **Ruling 654b — pins Ruling 653 does not list.** (Builder.) Each changed only in its
+  literal:
+  - the look dictionaries the tests post and compare gain `"motion": "none"`: `form_data`
+    in test_appearance_admin, `BASE` in test_earlier_looks, test_heading_font,
+    test_own_styles, test_text_size and test_card_style, and `OLD` in test_pattern_band
+    and test_picture_cards;
+  - test_own_styles counts a style button's data attributes: 12 becomes 13;
+  - test_card_style's Shapes order, the three field names from `corners` on, and its two
+    button-attribute strings include the motion.
+- **Ruling 654c — the range is `entry 0% entry 50%` (tunes Ruling 587, as Ruling 592
+  allows).** (Builder.) Measured in Chromium with real wheel steps, the opacity follows
+  `.15 + .85 × entered / (range × height)` to within 0.0005, so the tallest element
+  decides. That is the spotlight with its picture: 640 px in the list layout at 1280×900,
+  720 px with **Larger** text. At 60 % the lowest opacity once a top edge is a fifth of
+  the viewport above the bottom was .548, and .504 with Larger text; a spotlight with a
+  160-character description and Larger text would fall to about .48, under the .5 of
+  Ruling 592. At 50 % the lowest is .628 (.575 with Larger text) across both sizes. An
+  element fully in view on load is still past its range and shows fully (Ruling 648
+  holds), and a short row still takes a visible scroll to fade in.
+- **Ruling 654d — the script is 15376 bytes.** (Builder.) Ruling 653 estimated about
+  15377: `"motion", ` adds ten bytes and «five» → «six» takes one away. The cap stays 15400.
+- **Ruling 654e — notes for translators on both pairs.** (Builder.) Besides the model's
+  Fade in and Rise (Ruling 644), the earlier-look labels Fade in and Rise carry a
+  `# Translators:` note too: with the "earlier look" context they are separate msgids,
+  and a bare «Rise» says little.
+- **Ruling 654f — the flight, seen.** (Builder.) Home → session → home with Rise, clicked
+  on the date tile of a row still faint and lowered (opacity .60–.91), list and picture
+  cards, at 390 and 1280 pixels: both ways run as view transitions, and on the way back
+  the tile lands exactly where it left, in its still half-risen row (same scroll, same
+  position to the pixel). A named element's snapshot leaves out its row's opacity, so the
+  tile flies at full strength and takes on the row's faintness as it lands, within the
+  .25 s flight. Accepted, as Ruling 590 allows.
+- **Ruling 654g — what moves with its section, and automated checks.** (Builder.) The
+  spotlight's «Not to be missed» and the calendar box's «Always up to date» are inside
+  the two sections and move with them; the page title, the month headings and «More
+  sessions» never move. As Ruling 650 expects, axe run without scrolling (or partway down)
+  reports colour contrast for the rows below the fold at .15, in forced colours too; at
+  the bottom of the page, and with reduced motion on every page, it reports none.

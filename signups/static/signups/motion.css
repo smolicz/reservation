@@ -8,12 +8,12 @@
     [data-motion="fade"] .session-list > li, [data-motion="fade"] .spotlight, [data-motion="fade"] .subscribe {
       animation: motion-fade linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 60%;
+      animation-range: entry 0% entry 50%;
     }
     [data-motion="rise"] .session-list > li, [data-motion="rise"] .spotlight, [data-motion="rise"] .subscribe {
       animation: motion-rise linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 60%;
+      animation-range: entry 0% entry 50%;
     }
   }
 }
