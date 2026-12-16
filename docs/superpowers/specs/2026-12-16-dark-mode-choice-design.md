@@ -113,3 +113,63 @@ says so: "Dark mode is off: devices in dark mode get the light page too."
   dark media query).
 - Presets leave `dark_mode` alone.
 - German strings.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+The builder check (sonnet, read-only) found three blockers and eight points
+to fold in. All are settled here.
+
+1. **Presets must not touch the choice (Ruling 81 made concrete).** The
+   script's preset loop sets every field in `names` from the button's data
+   attributes; a missing attribute would empty the select and break Save.
+   Keep the line `const names = ["accent", "background", "font", "corners", "header"];`
+   exactly (tests/test_header_style.py pins it) for the presets, and add
+   `const looks = [...names, "dark_mode"];` for the fields map, the
+   early-return guard, `previewUrl` and the change listeners. The preset
+   loop keeps `names`. A test reads the script and checks that the preset
+   loop iterates `names`, not `looks`.
+2. **The form.** `dark_mode` joins `AppearanceForm.Meta.fields`, after
+   `header`. The shared test helper `form_data()` in
+   tests/test_appearance_admin.py gains `"dark_mode": "auto"` (one line; it
+   feeds about 24 save tests).
+3. **German label (Ruling 82 detail).** The msgid "Dark mode" already
+   exists ("Dunkler Modus", the preview caption). The field's label reuses
+   it: German shows "Dunkler Modus" for both. The choices are "Wie das
+   Gerät" and "Immer hell".
+4. **The preview clamp** is one line in the preview view, right after `mode`
+   is computed: `if not theme.dark_mode: mode = "light"`; it covers
+   `css_for_mode`, `preview_mode` and `data-mode` for both pages.
+5. **Plumbing.** `LOOK` gains `dark_mode` after `header` (the fieldset order,
+   the initial preview URLs and `preview_appearance` follow); `_CHOICES`
+   gains `"dark_mode": Appearance.DarkMode.values`. `DarkMode` is nested in
+   `Appearance` like `Header`. `theme_from` sets
+   `dark_mode = appearance.dark_mode != Appearance.DarkMode.OFF`, so a bad
+   stored value follows the device.
+6. **No cache change.** `Theme` is rebuilt per call; only the row is cached
+   and the cache is cleared on save. The spec's caching aside is void.
+7. **base.html, byte-identical for `auto`:**
+   `<html lang="…"{% if preview_mode %} data-mode="{{ preview_mode }}"{% elif not theme.dark_mode %} data-mode="light"{% endif %}>`;
+   the two `theme-color` metas only `{% if theme.dark_mode %}`, else one
+   `<meta name="theme-color" content="{{ theme.theme_color_light }}">`.
+8. **CSS (Ruling 80).** Inside the dark media query the dimming rule becomes
+   `:root:not([data-mode="light"]) .cover img { filter: brightness(.85); }`;
+   after the `:root[data-mode="dark"]` block add
+   `:root[data-mode="dark"] .cover img { filter: brightness(.85); }`.
+   tests/test_cover_home.py's literal assertion on the old rule changes with
+   it (a spec-mandated change). Budgets: site.css 14990, script 10240.
+9. **The note, accessibly.** In change_form.html's preview loop, under the
+   dark preview's label only (`{% if preview.mode == "dark" %}` — the email
+   preview is mode "light"):
+   `<div class="appearance-dark-note" aria-live="polite"><p{% if not dark_off %} hidden{% endif %}>…</p></div>`;
+   the live region is always present and the script toggles `hidden` on the
+   inner `<p>` on the select's `change` event at once.
+   `render_change_form` sets `context["dark_off"] = obj.dark_mode == "off"`
+   (after a failed save `obj` carries the typed value). View-only organisers
+   get the server-rendered note.
+10. **Editor tests**: the select comes right after Header; a view-only
+    organiser gets no `name="dark_mode"` input; the note's visibility for
+    both saved values.
+11. **Scope confirmed.** Poster, attendance list, emails, the organiser
+    area's colours and the favicon are unaffected; there are no custom error
+    pages. tests/test_theming.py's check for `prefers-color-scheme: dark` on
+    `/` stays valid for `auto`.
