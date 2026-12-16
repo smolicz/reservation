@@ -327,6 +327,17 @@ In the organiser area, open **Website → Appearance**.
   goes well together: each pairs the club colour with a second colour, and
   the text with a different font for headings. Their buttons show both
   colours.
+- **Your styles:** to keep a look of your own, such as "Summer" or
+  "Christmas market", type its name under **Save this look as a style** at
+  the end of the page and save. The style keeps the whole look: colours,
+  fonts, background, corners, header, pattern, layout, text size and dark
+  mode. Its button then appears under **Your styles**, between the
+  ready-made styles and **Recently used**, and puts the look back into the
+  form and the previews with one click. Saving a name you already used (in
+  any capitals) replaces that style in its place. Up to six styles are
+  kept; **Remove styles** takes one away without changing the current look.
+  An earlier look under **Recently used** that equals one of your styles
+  carries its name.
 - **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
   the colour picker. Text always stays readable, in light and in dark mode.
   Where your colour would be hard to read as a link, the site uses a slightly
