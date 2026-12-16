@@ -1,6 +1,8 @@
 """German for round 55, a series of sessions: the Repeat link and page, its two steps, the
-button that counts, the refusals, the message and the history line (Ruling 1141)."""
+button that counts, the refusals, the message and the history line (Ruling 1141); after the
+code review, the reason in place of Make and a change meanwhile (Rulings 1143, 1145)."""
 import re
+from datetime import datetime, timedelta
 from html import unescape
 
 import pytest
@@ -8,7 +10,7 @@ from django.contrib.admin.models import LogEntry
 from django.utils import translation
 
 from signups.models import Session
-from tests.test_copy_session import admin, frozen, object_tools, source_session  # noqa: F401
+from tests.test_copy_session import ZURICH, admin, frozen, object_tools, source_session  # noqa: F401
 from tests.test_repeat_session import repeat_url, told
 
 pytestmark = pytest.mark.django_db
@@ -85,3 +87,21 @@ def test_the_history_line_is_in_the_clubs_language(admin, frozen, settings):
     entry = LogEntry.objects.latest("pk")
     with translation.override("de"):
         assert entry.get_change_message() == "Wiederholung von «Spielgruppe Sonnenberg»"
+
+
+def test_a_change_meanwhile_is_told_in_german(admin, frozen):
+    # Ruling 1145: the page posts the start it was shown with.
+    source = source_session()
+    shown = source.starts_at.isoformat()
+    Session.objects.filter(pk=source.pk).update(starts_at=source.starts_at + timedelta(weeks=1), ends_at=source.ends_at + timedelta(weeks=1))
+    response = admin.post(repeat_url(source), {"every": 1, "until": "2027-01-06", "starts": shown, "step": ["2"]}, **DE)
+    assert "Dieser Anlass wurde inzwischen geändert. Bitte die Daten noch einmal prüfen." in text(response.content.decode())
+
+
+def test_with_every_date_there_the_reason_is_german(admin, frozen):
+    # Ruling 1143.
+    source = source_session()
+    for day in ((2026, 12, 23), (2026, 12, 30), (2027, 1, 6)):
+        start = datetime(*day, 9, 30, tzinfo=ZURICH)
+        Session.objects.create(title=source.title, starts_at=start, ends_at=start + timedelta(minutes=90))
+    assert "Diese Daten gibt es schon." in text(german(admin, source, every=1, until="2027-01-06"))

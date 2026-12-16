@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 20:45+0100\n"
+"POT-Creation-Date: 2026-12-16 20:56+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1098,9 +1098,16 @@ msgid_plural "Make %(n)d sessions"
 msgstr[0] "%(n)d Anlass erstellen"
 msgstr[1] "%(n)d Anlässe erstellen"
 
+msgid "These dates are already there."
+msgstr "Diese Daten gibt es schon."
+
 #, python-format
 msgid "Repeat “%(title)s”"
 msgstr "«%(title)s» wiederholen"
+
+msgid "This session was changed in the meantime. Check the dates again."
+msgstr ""
+"Dieser Anlass wurde inzwischen geändert. Bitte die Daten noch einmal prüfen."
 
 #, python-format
 msgid "Repeated from “%(title)s”"
@@ -1108,9 +1115,6 @@ msgstr "Wiederholung von «%(title)s»"
 
 msgid "Tick at least one date."
 msgstr "Bitte mindestens ein Datum ankreuzen."
-
-msgid "These dates are already there."
-msgstr "Diese Daten gibt es schon."
 
 #, python-format
 msgid "%(n)d session made, on %(first)s."
