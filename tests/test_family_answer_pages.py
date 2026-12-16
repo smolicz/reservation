@@ -1,7 +1,7 @@
 """Round 60, task 3: the answer on the family's manage page and on the list at the door
 (Rulings 1604, 1607, 1608, 1610, 1626, 1627, 1629, 1634, 1635, 1650g-1650j)."""
 import re
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 from django.core import mail
@@ -49,9 +49,23 @@ def started(**values) -> Session:
     return make_session(starts_at=timezone.now() - timedelta(minutes=30), question=QUESTION, **values)
 
 
-def ended(hours) -> Session:
-    end = (timezone.now() - timedelta(hours=hours)).replace(microsecond=0)
+def ending(end) -> Session:
     return make_session(starts_at=end - timedelta(hours=2), ends_at=end, question=QUESTION)
+
+
+def midnight():
+    """The start of today on the club's clock."""
+    return timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
+
+
+def ended_today() -> Session:
+    """Over, ending as today began: its answers are kept until tonight (Ruling 1663)."""
+    return ending(midnight())
+
+
+def ended_yesterday() -> Session:
+    """Ending a second before today began: its answers have expired (Ruling 1663)."""
+    return ending(midnight() - timedelta(seconds=1))
 
 
 # ---- the form (Ruling 1626) ----
@@ -222,8 +236,8 @@ def test_with_the_question_removed_the_family_no_longer_sees_it(client):
 
 
 def test_the_answer_is_gone_from_the_page_a_day_after_the_session(client):
-    assert "Peanut" in manage(client, make_signup(ended(hours=23), answer=SECRET)).content.decode()
-    html = manage(client, make_signup(ended(hours=25), answer=SECRET)).content.decode()
+    assert "Peanut" in manage(client, make_signup(ended_today(), answer=SECRET)).content.decode()
+    html = manage(client, make_signup(ended_yesterday(), answer=SECRET)).content.decode()
     assert "Peanut" not in html and "answer-given" not in html
 
 
@@ -304,11 +318,11 @@ def test_the_question_above_the_table_is_escaped(admin_client):
 
 
 def test_the_list_shows_nothing_of_the_answers_a_day_after_the_session(admin_client):
-    s = ended(hours=25)
+    s = ended_yesterday()
     make_signup(s, name="Anna", answer=SECRET)
     html = door(admin_client, s)
     assert "Peanut" not in html and QUESTION not in html and '<p class="answers-question">' not in html
-    recent = ended(hours=23)
+    recent = ended_today()
     make_signup(recent, name="Bea", answer=SECRET)
     assert "Peanut" in door(admin_client, recent)
 

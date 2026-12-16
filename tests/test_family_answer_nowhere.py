@@ -1,6 +1,6 @@
 """Round 60, task 4: the answer is on no public page, in no feed and in nothing printed or
 shared but the list at the door (Rulings 1604, 1605, 1650n)."""
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 import pytest
 from django.urls import reverse
@@ -23,12 +23,13 @@ def _english(settings):
 
 @pytest.fixture
 def answered():
-    """A session to come and one that ended an hour ago (its answers not yet expired), each
-    with a confirmed, a pending and a waiting family that answered, and one that did not."""
-    now = timezone.now().replace(microsecond=0)
+    """A session to come and one that ended as today began (its answers not yet expired,
+    Ruling 1663), each with a confirmed, a pending and a waiting family that answered, and
+    one that did not."""
+    midnight = timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
     coming = make_session(title="Gym to come", question=QUESTION, max_people=4)
     ended = make_session(title="Gym just ended", question=QUESTION,
-                         starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1))
+                         starts_at=midnight - timedelta(hours=2), ends_at=midnight)
     quiet = {}
     for s in (coming, ended):
         make_signup(s, adults=1, children=1, answer=SECRET)

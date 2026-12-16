@@ -251,8 +251,8 @@ class SignupAdminForm(StaleCheckMixin, forms.ModelForm):
 def _answers_shown(session) -> bool:
     """Whether the session page's sign-up table has the answers' box (Rulings 1604, 1627,
     1634, 1650a): while the session asks a question or one of its sign-ups holds an answer,
-    and never from ANSWERS_KEPT after its end. Asked several times per page, so kept on
-    the session for the request."""
+    and never once its answers have expired, the day after its end (Ruling 1663). Asked
+    several times per page, so kept on the session for the request."""
     if session is None or session.pk is None:
         return False
     if not hasattr(session, "_answers_shown"):
@@ -1276,7 +1276,7 @@ class SignupAdmin(ConfirmedByDefaultMixin, AnswerBoxMixin, admin.ModelAdmin):
 
     def get_fields(self, request, obj=None):
         """The answer only on a sign-up's own page, while its session asks or it holds one,
-        and never from ANSWERS_KEPT after the session's end (Rulings 1627, 1650a)."""
+        and never once the session's answers have expired (Rulings 1627, 1650a, 1663)."""
         fields = super().get_fields(request, obj)
         session = obj.session if obj is not None else None
         if session is None or session.answers_expired() or not (session.question or obj.answer):

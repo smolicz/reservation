@@ -1,7 +1,7 @@
 import re
 import secrets
 import unicodedata
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, time, timedelta
 
 from urllib.parse import quote, urlencode
 
@@ -24,9 +24,15 @@ def new_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-# How long after a session's end its sign-ups' answers are kept (Rulings 1606, 1627): from
-# then on no page shows them, and the daily purge clears them.
-ANSWERS_KEPT = timedelta(hours=24)
+def answers_cutoff(now=None) -> datetime:
+    """The start of today on the club's clock (TIME_ZONE): the answers of a session that
+    ended before it have expired (Rulings 1606, 1627, 1663).
+
+    An answer is kept to the end of the local day on which its session ends. From midnight
+    no page shows it, and the purge, run daily at 03:15 (README), clears it that morning:
+    the day after the session, as the privacy page says. Session.answers_expired and the
+    purge both ask this, so they never disagree about a moment."""
+    return timezone.make_aware(datetime.combine(timezone.localdate(now or timezone.now()), time.min))
 
 
 def queue_order() -> tuple:
@@ -71,7 +77,8 @@ class Session(models.Model):
         ),
     )
     # One optional question for the families, such as allergies (Rulings 1601, 1602). Their
-    # answers are the organising team's only and kept until ANSWERS_KEPT after the end.
+    # answers are the organising team's only and kept to the end of the session's day
+    # (answers_cutoff).
     question = models.CharField(
         _("question for families"), max_length=200, blank=True, default="",
         help_text=_(
@@ -149,9 +156,10 @@ class Session(models.Model):
         return not self.is_cancelled and not self.has_started(now)
 
     def answers_expired(self, now=None) -> bool:
-        """True from ANSWERS_KEPT after the end: no page shows an answer any more, whether
-        or not the purge has cleared it yet (Ruling 1627). A called-off session too."""
-        return (now or timezone.now()) >= self.ends_at + ANSWERS_KEPT
+        """True from the midnight after the local day on which the session ends: no page
+        shows an answer any more, whether or not the purge has cleared it yet (Rulings 1627,
+        1663). A called-off session too."""
+        return self.ends_at < answers_cutoff(now)
 
     def headcount(self) -> tuple[int, int]:
         """Confirmed (adults, children)."""
@@ -298,7 +306,7 @@ class Signup(models.Model):
     children = models.PositiveSmallIntegerField(_("children"), default=0)
     # The answer to the session's question (Rulings 1603, 1625): "\n" line breaks, no space at
     # either end. Possibly health information: never in an email, a feed or a public page,
-    # never in the history, and cleared ANSWERS_KEPT after the session (Rulings 1605, 1606).
+    # never in the history, and cleared the day after the session (Rulings 1605, 1606, 1663).
     answer = models.TextField(_("answer"), max_length=500, blank=True, default="")
     status = models.CharField(
         _("status"), max_length=10, choices=Status.choices, default=Status.PENDING

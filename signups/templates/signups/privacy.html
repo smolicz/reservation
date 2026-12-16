@@ -19,7 +19,7 @@
 
 <h2>{% translate "When it is deleted" %}</h2>
 <p>{% blocktranslate count days=retention_days %}We delete your sign-up {{ days }} day after the session has ended.{% plural %}We delete your sign-up {{ days }} days after the session has ended.{% endblocktranslate %}</p>
-{# Ruling 1609: the answer to a session's question goes 24 hours after its end (purge_old_signups). #}<p>{% translate "If a session asks a question, only the club's organising team sees your answer, and it is deleted the day after the session." %}</p>
+{# Ruling 1609: the answer to a session's question goes at the midnight after the session's day (Ruling 1663, purge_old_signups). #}<p>{% translate "If a session asks a question, only the club's organising team sees your answer, and it is deleted the day after the session." %}</p>
 
 <h2>{% translate "Cookies and other servers" %}</h2>
 <p>{% translate "We only use technical cookies. One remembers your language. The other keeps the forms secure. We do not use tracking or advertising. These pages load nothing from other servers." %} {% translate "The links to Google Maps and Google Calendar lead to Google; Google only learns of your visit when you open one." %}</p>

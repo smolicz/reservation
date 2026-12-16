@@ -3,7 +3,7 @@ the purge (Rulings 1602, 1603, 1606, 1613, 1621, 1625, 1627, 1628, 1632, 1650a-1
 import importlib
 import json
 import re
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from io import StringIO
 
 import pytest
@@ -27,10 +27,29 @@ def ago(**delta):
     return timezone.now() - timedelta(**delta)
 
 
+def ending(end) -> Session:
+    """A session of two hours that ends at this moment."""
+    return make_session(starts_at=end - timedelta(hours=2), ends_at=end, question="Allergies?")
+
+
 def ended(**delta) -> Session:
     """A session of two hours that ended this long ago."""
-    end = ago(**delta).replace(microsecond=0)
-    return make_session(starts_at=end - timedelta(hours=2), ends_at=end, question="Allergies?")
+    return ending(ago(**delta).replace(microsecond=0))
+
+
+def midnight():
+    """The start of today on the club's clock."""
+    return timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
+
+
+def ended_today() -> Session:
+    """Over, ending as today began: its answers are kept until tonight (Ruling 1663)."""
+    return ending(midnight())
+
+
+def ended_yesterday() -> Session:
+    """Ending a second before today began: its answers have expired (Ruling 1663)."""
+    return ending(midnight() - timedelta(seconds=1))
 
 
 # ---- the fields (Rulings 1602, 1603, 1613, 1625, 1632) ----
@@ -67,25 +86,27 @@ def test_the_migration_is_0016_adds_both_fields_and_nothing_else():
 
 # ---- when answers expire (Ruling 1627) ----
 
-def test_answers_expire_24_hours_after_the_end():
+def test_answers_expire_at_the_midnight_after_the_end():
+    # Ruling 1663 (was 24 hours after the end): at the end of the session's day, local time.
     s = make_session()
+    the_day_after = timezone.make_aware(datetime.combine(timezone.localdate(s.ends_at) + timedelta(days=1), time.min))
     assert not s.answers_expired(now=s.ends_at)
-    assert not s.answers_expired(now=s.ends_at + timedelta(hours=24) - timedelta(seconds=1))
-    assert s.answers_expired(now=s.ends_at + timedelta(hours=24))
+    assert not s.answers_expired(now=the_day_after - timedelta(seconds=1))
+    assert s.answers_expired(now=the_day_after)
     assert s.answers_expired(now=s.ends_at + timedelta(days=30))
 
 
 def test_answers_expired_reads_the_clock_without_a_moment():
-    assert not ended(hours=23).answers_expired()
-    assert ended(hours=25).answers_expired()
+    assert not ended_today().answers_expired()
+    assert ended_yesterday().answers_expired()
     assert not make_session().answers_expired()
 
 
 def test_a_called_off_session_expires_like_any_other():
-    s = ended(hours=25)
+    s = ended_yesterday()
     Session.objects.filter(pk=s.pk).update(cancelled_at=s.starts_at - timedelta(days=1))
     s.refresh_from_db()
-    assert s.answers_expired() and not ended(hours=1).answers_expired()
+    assert s.answers_expired() and not ended_today().answers_expired()
 
 
 # ---- the session's form (Rulings 1602, 1621) ----
@@ -202,19 +223,25 @@ def test_the_table_checks_the_length_with_line_breaks_counted_once(admin_client)
 
 
 def test_once_expired_the_table_leaves_the_answer_out(admin_client):
-    s = ended(hours=25)
+    s = ended_yesterday()
     make_signup(s, answer=SECRET)
     response = admin_client.get(change_url(s), **EN)
     assert "answer" not in inline_fields(response)
     assert SECRET not in response.content.decode()
 
 
+def expire(s) -> None:
+    """Move the session's end to before today began, as if the day had passed."""
+    end = midnight() - timedelta(hours=1)
+    Session.objects.filter(pk=s.pk).update(ends_at=end, starts_at=end - timedelta(hours=2))
+
+
 def test_a_page_loaded_before_the_expiry_cannot_write_the_answer_back(admin_client):
-    s = ended(hours=23)
+    s = ended_today()
     signup = make_signup(s, answer=SECRET)
     stale = with_rows(session_post(s, question="Allergies?"), answer_row(0, signup, name="Renamed"))
     # The day passes and the purge clears the answer while the page is open.
-    Session.objects.filter(pk=s.pk).update(ends_at=ago(hours=25), starts_at=ago(hours=27))
+    expire(s)
     call_command("purge_old_signups", stdout=StringIO())
     assert admin_client.post(change_url(s), stale, **EN).status_code == 302
     saved = Signup.objects.get(pk=signup.pk)
@@ -236,7 +263,7 @@ def purged_behind_the_page(monkeypatch):
 
 
 def test_an_expired_answer_read_by_the_save_is_never_written(admin_client, purged_behind_the_page):
-    s = ended(hours=25)
+    s = ended_yesterday()
     signup = make_signup(s, answer=SECRET)
     data = with_rows(session_post(s, question="Allergies?"), answer_row(0, signup, name="Renamed"))
     assert admin_client.post(change_url(s), data, **EN).status_code == 302
@@ -289,17 +316,17 @@ def test_the_signups_page_without_a_question_or_an_answer_has_no_box(admin_clien
 
 
 def test_once_expired_the_signups_page_leaves_the_answer_out(admin_client):
-    signup = make_signup(ended(hours=25), answer=SECRET)
+    signup = make_signup(ended_yesterday(), answer=SECRET)
     response = admin_client.get(signup_page(signup), **EN)
     assert "answer" not in response.context["adminform"].form.base_fields
     assert SECRET not in response.content.decode()
 
 
 def test_a_signups_page_loaded_before_the_expiry_cannot_write_the_answer_back(admin_client):
-    s = ended(hours=23)
+    s = ended_today()
     signup = make_signup(s, answer=SECRET)
     stale = answer_post(signup, name="Renamed")
-    Session.objects.filter(pk=s.pk).update(ends_at=ago(hours=25), starts_at=ago(hours=27))
+    expire(s)
     assert admin_client.post(signup_page(signup), stale, **EN).status_code == 302
     # Not yet purged: the stored answer stays as it was, and nothing wrote it.
     saved = Signup.objects.get(pk=signup.pk)
@@ -311,7 +338,7 @@ def test_a_signups_page_loaded_before_the_expiry_cannot_write_the_answer_back(ad
 
 
 def test_an_expired_answer_read_by_the_pages_save_is_never_written(admin_client, purged_behind_the_page):
-    signup = make_signup(ended(hours=25), answer=SECRET)
+    signup = make_signup(ended_yesterday(), answer=SECRET)
     assert admin_client.post(signup_page(signup), answer_post(signup, name="Renamed"), **EN).status_code == 302
     saved = Signup.objects.get(pk=signup.pk)
     assert (saved.name, saved.answer) == ("Renamed", "")
@@ -370,12 +397,12 @@ def purge() -> list[str]:
     return out.getvalue().splitlines()
 
 
-def test_the_purge_clears_the_answers_of_sessions_that_ended_a_day_ago():
-    old = ended(hours=25)
+def test_the_purge_clears_the_answers_of_sessions_that_ended_before_today():
+    old = ended_yesterday()
     gone = [make_signup(old, answer=SECRET), make_signup(old, answer="x", status=Signup.Status.CANCELLED),
             make_signup(old, answer="y", status=Signup.Status.WAITING)]
     make_signup(old)  # no answer
-    recent = ended(hours=23)
+    recent = ended_today()
     kept = make_signup(recent, answer=SECRET)
     coming = make_signup(make_session(question="Allergies?"), answer=SECRET)
     assert purge() == ["Cleared 3 answers.", "Deleted 0 sign-ups."]
@@ -386,7 +413,7 @@ def test_the_purge_clears_the_answers_of_sessions_that_ended_a_day_ago():
 
 
 def test_the_purge_clears_with_one_update_of_the_rows_with_an_answer_then_deletes():
-    old = ended(hours=25)
+    old = ended_yesterday()
     make_signup(old, answer=SECRET)
     ancient = ended(days=400)
     make_signup(ancient, answer=SECRET)

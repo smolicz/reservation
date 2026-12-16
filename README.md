@@ -186,9 +186,10 @@ sign-up table (type in an answer given by phone there), on a sign-up's own
 page and under the names on the attendance list. They are never in an email,
 a calendar, the programme or any page families or the public see, and the
 history records that an answer changed, never what it says. They are deleted
-the day after the session (see **Deleting old data**); from then on no page
-shows them. The printed attendance list carries them too: throw the paper
-away after the session. Copy and Repeat take the question with the rest.
+the day after the session (see **Deleting old data**); from midnight after the
+session's day no page shows them. The printed attendance list carries them
+too: throw the paper away after the session. Copy and Repeat take the question
+with the rest.
 
 When a session with a maximum is full, its page keeps the same sign-up form
 under the heading **Waiting list**, and families who sign up there join the
@@ -684,8 +685,9 @@ Names and email addresses of sign-ups are deleted once the session ended more
 than `SIGNUP_RETENTION_DAYS` days ago (365 by default). This happens when the
 following command runs, so schedule it daily on the server with `crontab -e`.
 The same command first clears the answers to a session's question once the
-session ended more than a day ago, and says how many it cleared; the pages
-stop showing them at that moment even if the command has not run yet.
+day the session ended is over (local time), and says how many it cleared, so
+the run at 03:15 deletes them the day after the session; the pages stop
+showing them at midnight even if the command has not run yet.
 
 ```
 15 3 * * * cd /path/to/reservation && docker compose exec -T app python manage.py purge_old_signups
