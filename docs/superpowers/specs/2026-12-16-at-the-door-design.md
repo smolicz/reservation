@@ -155,3 +155,112 @@ families who did not arrive into no-shows.
 | Attendance (breadcrumb) | «Anwesenheit» |
 
 The main session adds the German after landing and proves it red first.
+
+## 5. The builder check (Rulings 685–700)
+
+A read-only builder check ran against HEAD; round 45 is due to land first. Its findings,
+decided. Where they differ from §3, these win.
+
+- **Ruling 685 — the migration.** It is signups 0015, and depends on round 45's 0014
+  (`Session.cancel_reason`). It is generated after round 45 lands, so there is a single
+  leaf.
+- **Ruling 686 — a stale save never unticks.** `_fields_but_reminded()` (signups/admin.py)
+  writes every column back except the pk and `reminded_at`. It is used by both the
+  sign-up admin and the session page's inline. Without a change, an organiser saving the
+  session page while someone ticks at the door would silently untick that family.
+  `arrived_at` joins `reminded_at` in the exclusions, and the docstring says why. A test
+  saves a stale inline form after a tick and finds the tick kept.
+- **Ruling 687 — in the sign-up admin.** `arrived_at` is in `SignupAdmin.fields` and
+  `readonly_fields`, next to `no_show`. It is on the form page only: not in
+  `list_display`, not in the inline (Ruling 682).
+- **Ruling 688 — calling off clears ticks.** `services.cancel_session` also sets
+  `arrived_at=None`, as it already clears `no_show`. The test in test_change_rules
+  that covers this is extended.
+- **Ruling 689 — what counts.** The year in numbers and the penalties page read only
+  `no_show`, unchanged. A tick alone changes no statistic; only the step of Ruling 678
+  does. Until someone runs it, an unticked family of a past session still counts as
+  having come, as today.
+- **Ruling 690 — the script, concretely.**
+  - Plain JavaScript; the page loads no framework and no JS catalogue.
+  - Each row form holds hidden inputs `signup` and `arrived`, plus the visible button
+    (`name="arrived"`), so the form works without the script.
+  - The script posts `new FormData(form)` after `fd.set("arrived", button.value)`, with
+    header `X-Requested-With: fetch` and `credentials: "same-origin"`. The CSRF token
+    travels in the form data from the row's `{% csrf_token %}`.
+  - A response that is not ok, or not JSON, counts as not saved.
+  - The failure text comes from `data-error` on the live line.
+  - The JSON carries the finished, translated live line as `"line"`. The script sets it
+    with `textContent` and never builds a sentence or a plural. The cap stays 1800
+    bytes.
+- **Ruling 691 — permissions and input, per method.**
+  - The view takes GET, HEAD and POST only; anything else is 405.
+  - GET needs view or change session, as today.
+  - POST needs that plus `signups.change_signup`, checked before the body is read.
+    Without it: 403.
+  - `signup` must parse as an int and `arrived` must be exactly "0" or "1"; anything
+    else is 400.
+  - The sign-up is looked up as a confirmed sign-up of this session, else 404.
+  - A tick or a no-show step on a cancelled session is 403.
+  - A no-show step before the start is 400; the button is not only hidden, the server
+    refuses too.
+  - Only `signup`, `arrived` and `action` are read from the POST.
+- **Ruling 692 — one atomic update.**
+  - A tick is `filter(...).update(arrived_at=Coalesce(F("arrived_at"), Value(now)),
+    no_show=False)`; an untick is `update(arrived_at=None)`.
+  - No read-modify-write, so two simultaneous ticks keep the first time.
+  - The JSON's counts are a fresh aggregate taken after the update.
+- **Ruling 693 — «today» in «Demnächst».** The label «Anwesenheit erfassen» uses the day
+  word's rule (`daywords.day_word`, "today" or "now"): it covers a session that starts
+  today in Zurich time and one that is under way. All others keep «Anwesenheitsliste».
+  The tests use explicit Zurich datetimes around midnight. `test_german_round3`'s pin
+  on a future session holds.
+- **Ruling 694 — the no-show step's count and repeat.**
+  - The button's count is every confirmed family without `arrived_at`. It stays stable,
+    and it matches the list.
+  - The message counts the rows that changed to `no_show=True`:
+    `filter(no_show=False, arrived_at__isnull=True).update(no_show=True)`.
+  - A repeat that changes nothing shows the info «Nichts geändert: Alle ohne «Da» sind
+    bereits als nicht erschienen markiert.».
+  - After the step, a no-show POST redirects to the top of the list, not to a row.
+- **Ruling 695 — hand corrections.**
+  - The session page's `no_show` box and the sign-up list's actions leave `arrived_at`
+    alone. The toggle shows `arrived_at` only.
+  - The step of Ruling 678 sets `no_show` from `arrived_at` for the whole session.
+    Running it again therefore overrides an earlier hand correction for that session.
+    That is the point of the step, and the button names the step.
+- **Ruling 696 — plurals (replaces §4's single row for the live line).**
+  - German plural forms vary on one number. The live line is therefore three msgids:
+    - `ngettext("%(n)d of %(total)d family", "%(n)d of %(total)d families", total)`;
+    - `ngettext("%(n)d of %(total)d person", "%(n)d of %(total)d people", all)`;
+    - `_("Here: %(families)s · %(people)s")`.
+  - Each plural follows its total ("1 von 1 Familie", "5 von 8 Familien").
+  - The button's count and the message are ngettext on their own count.
+- **Ruling 697 — words.**
+  - The button is `pgettext("attendance button", "Here")`, «Da».
+  - The toggle's accessible name «Angekommen: %(name)s» and the field «angekommen um»
+    keep «angekommen».
+  - The existing column heading "Arrived" («Anwesend») stays, since the
+    existing heading is pinned. The breadcrumb's last crumb is a new msgid,
+    "Attendance" («Anwesenheit»).
+  - The no-show button's msgid quotes with “…” and its German uses «…», as elsewhere.
+- **Ruling 698 — the 44 px target, and how it is tested.**
+  - The button has `min-inline-size: 44px; min-block-size: 44px`, inline-flex and
+    centred.
+  - The toggle cell's padding is `4px 8px` with `vertical-align: middle`, overriding
+    the admin's top alignment.
+  - The unit tests pin these declarations as strings. The real measurement at 390 wide,
+    the no-sideways-scroll check and axe run in the builder's browser check, as manual
+    steps; no browser harness is added to `tests/`.
+- **Ruling 699 — the square on screen and on paper.**
+  - The table gets class `can-tick` when toggles are shown. Then `.tick` is hidden on
+    screen and the forms are hidden in print.
+  - Without permission to tick, the page is today's page, with the square visible.
+  - In print, the square of a family with `arrived_at` holds a ✓ (centred; line-height
+    set).
+  - The live line joins the print-hidden list.
+- **Ruling 700 — breadcrumb and title.**
+  - The breadcrumb copies the note page's pattern (`note.html`), with `opts =
+    Session._meta`: Start › Anlässe › [session title, linked to its change page] ›
+    Anwesenheit.
+  - The page's `title` becomes "Attendance", with the session's title as `subtitle`, so
+    the tab reads «Anwesenheit | …». The h2 «Anwesenheitsliste» stays.
