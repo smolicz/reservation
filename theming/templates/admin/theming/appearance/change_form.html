@@ -35,6 +35,7 @@
 .appearance-preview p{margin:0 0 .25rem;font-weight:600}
 .appearance-dark-note p{margin:0 0 1rem;font-size:.8125rem;color:var(--body-quiet-color)}
 .appearance-pattern-note{margin:.25rem 0 0;padding:0;font-size:.8125rem;color:var(--body-fg)}
+.appearance-fields p.appearance-plan-notice{margin:0 0 1rem;padding:.5rem .75rem;border-inline-start:3px solid var(--primary);background:var(--darkened-bg);font-size:.8125rem;color:var(--body-fg)}
 .appearance-notice-ended{margin:.25rem 0 0;padding:0;font-size:.8125rem;color:var(--body-quiet-color)}
 .appearance-preview iframe{display:block;inline-size:100%;block-size:720px;border:1px solid var(--border-color);border-radius:4px}
 .appearance-preview-email{flex-basis:640px}
@@ -63,7 +64,8 @@
 {% block field_sets %}
 <div class="appearance-editor">
 <div class="appearance-fields">
-<section class="appearance-presets" id="appearance-presets" aria-labelledby="appearance-presets-heading" hidden>
+{% if plan_notice %}<p class="help appearance-plan-notice">{{ plan_notice }}</p>
+{% endif %}<section class="appearance-presets" id="appearance-presets" aria-labelledby="appearance-presets-heading" hidden>
   <h2 id="appearance-presets-heading">{% translate "Ready-made styles" %}</h2>
   <div class="appearance-preset-row">
   {% for preset in presets %}

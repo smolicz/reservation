@@ -27,7 +27,7 @@ from theming.forms import AppearanceForm
 from theming.history import LOOK
 from theming.icons import icons_version
 from theming.models import Appearance, EarlierLook, PlannedLook, SavedStyle, version_of
-from theming.plans import PLANS_KEY, days_of, make_plan, plan_for, planned
+from theming.plans import PLANS_KEY, days_of, make_plan, next_free_day, plan_for, planned
 from theming.theme import FONT_STACKS, current_theme, own_theme, theme_from
 
 pytestmark = pytest.mark.django_db
@@ -870,3 +870,90 @@ def test_a_plan_refused_at_the_last_moment_is_said(admin_client, on_the_13th, mo
     assert ("The style “Advent” was not planned: the plans or styles changed meanwhile. "
             "Check them and plan it again.") in messages_of(response)
     assert not any(text.startswith("Plan") for text in messages_of(response))
+
+
+# --- the editor's notice (Ruling 837; plan task 4) ---------------------------------------------
+
+def notice_of(html):
+    found = re.findall(r'<p class="help appearance-plan-notice">(.*?)</p>', html, re.S)
+    assert len(found) <= 1
+    return found[0] if found else None
+
+
+def test_the_notice_says_until_when_and_from_when(admin_client, on_the_13th):
+    set_appearance(accent="#a23b72")
+    plan('Advent <b>"&', day(1), day(26))
+    html = editor_page(admin_client).content.decode()
+    assert notice_of(html) == (
+        "Until Dec. 26, 2026 the site, with its icons and pictures, shows the style "
+        "“Advent &lt;b&gt;&quot;&amp;”. Changes to the look apply from Dec. 27, 2026, everything else at once.")
+
+
+def test_the_notice_sits_in_the_fields_before_the_presets_and_adds_no_fieldset(admin_client, on_the_13th):
+    from tests.test_editor_sections import find, has_class, outline  # it imports this module
+
+    set_appearance()
+    make_styles("Summer")
+    plan("Advent", day(1), day(26))
+    elements = outline(editor_page(admin_client).content.decode())
+    [(notice_index, _notice, notice_at)] = find(elements, has_class("appearance-plan-notice"))
+    [(_f, fields, _fields_at)] = find(elements, has_class("appearance-fields"))
+    [(presets_index, _presets, _presets_at)] = find(elements, lambda node: node[1] == "appearance-presets")
+    assert notice_at[-1] == fields and notice_index < presets_index
+    assert len(find(elements, lambda node: node[0] == "fieldset")) == 9
+
+
+def test_the_previews_keep_the_club_s_own_look_during_a_plan(admin_client, on_the_13th):
+    set_appearance(accent="#a23b72")
+    plan("Advent", day(1), day(26))
+    response = editor_page(admin_client)
+    assert all("accent=%23a23b72" in preview["url"] for preview in response.context["previews"][:2])
+    assert "accent=%231f4e8c" not in response.content.decode()
+
+
+def test_the_next_day_skips_plans_that_follow_on(admin_client, on_the_13th):
+    set_appearance()
+    plan("Advent", day(1), day(26))
+    plan("Between the years", day(27), day(31))
+    plan("New year", day(1, 1), day(2, 1))
+    plan("Later", day(10, 1), day(12, 1))
+    notice = notice_of(editor_page(admin_client).content.decode())
+    assert notice.startswith("Until Dec. 26, 2026 the site") and "“Advent”" in notice
+    assert "apply from Jan. 3, 2027," in notice
+
+
+@pytest.mark.parametrize("first, last", [(day(14), day(20)), (day(1), day(12))])
+def test_no_notice_without_a_plan_running_today(admin_client, on_the_13th, first, last):
+    set_appearance()
+    plan("Advent", first, last)
+    assert notice_of(editor_page(admin_client).content.decode()) is None
+
+
+def test_no_notice_without_any_plan(admin_client, on_the_13th):
+    set_appearance()
+    assert notice_of(editor_page(admin_client).content.decode()) is None
+
+
+def test_viewers_get_no_notice(client, on_the_13th):
+    set_appearance()
+    plan("Advent", day(1), day(26))
+    assert notice_of(editor_page(staff_client(client, "view_appearance")).content.decode()) is None
+
+
+def test_the_notice_comes_from_the_database_not_the_cache(admin_client, on_the_13th):
+    set_appearance()
+    assert plan_for(TODAY) is None  # an empty list is cached
+    plan("Advent", day(1), day(26))  # its commit would clear the list; here it stays cached
+    assert "“Advent”" in notice_of(editor_page(admin_client).content.decode())
+
+
+def test_next_free_day():
+    advent = PlannedLook(starts_on=day(1), ends_on=day(26))
+    assert next_free_day([advent], advent) == day(27)
+    after = PlannedLook(starts_on=day(27), ends_on=day(27))
+    gap = PlannedLook(starts_on=day(29), ends_on=day(31))
+    assert next_free_day([advent, after, gap], advent) == day(28)
+    assert next_free_day([advent, after, PlannedLook(starts_on=day(28), ends_on=day(2, 1))], advent) == day(3, 1)
+    # Plans written from code may overlap: the next free day is still the first no plan covers.
+    overlapping = PlannedLook(starts_on=day(20), ends_on=day(31))
+    assert next_free_day([advent, overlapping], advent) == day(1, 1)

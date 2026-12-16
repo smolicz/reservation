@@ -28,6 +28,7 @@ from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
 from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, SavedStyle, normalise_heading
 from theming.palette import normalize_hex
+from theming.plans import running_plan_notice
 from theming.presets import PRESETS
 from theming.theme import COVER_POSITIONS, Cover, second_colour_of, theme_from
 
@@ -636,6 +637,9 @@ class AppearanceAdmin(admin.ModelAdmin):
         context["saved_styles"] = saved_styles_for_row(styles)
         _note_a_left_out_pattern(context["adminform"].form, saved)
         _note_an_ended_notice(context["adminform"].form)
+        # While a plan runs the families see it, not the look below: the editor says so to
+        # those who edit it (Rulings 814, 837). The previews keep the club's own look.
+        context["plan_notice"] = running_plan_notice() if self.has_change_permission(request, obj) else ""
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,

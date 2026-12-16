@@ -5,6 +5,7 @@ an empty list is cached too: most clubs have no plan, and the home page asks onc
 session row. Today's plan is picked from the list by date, so the switch is exact at the
 club's midnight and costs no query once the list is cached (Ruling 831)."""
 import copy
+from datetime import date, timedelta
 
 from django.core.cache import cache
 from django.db import transaction
@@ -27,9 +28,11 @@ def _plans() -> list[PlannedLook]:
     return plans
 
 
-def plan_for(day) -> PlannedLook | None:
-    """The plan worn on ``day``, if any: the first in order whose days include it."""
-    return next((plan for plan in _plans() if plan.starts_on <= day <= plan.ends_on), None)
+def plan_for(day, plans=None) -> PlannedLook | None:
+    """The plan worn on ``day``, if any: the first in order whose days include it, from
+    ``plans`` (in their order) or else the cached list."""
+    return next((plan for plan in (_plans() if plans is None else plans)
+                 if plan.starts_on <= day <= plan.ends_on), None)
 
 
 def planned(appearance: Appearance) -> Appearance:
@@ -83,3 +86,30 @@ def plan_label(plan: PlannedLook, today) -> str:
     if plan.starts_on <= today <= plan.ends_on:
         label = f"{label} ({_('running now')})"
     return label
+
+
+def next_free_day(plans, plan: PlannedLook) -> date:
+    """The first day after ``plan`` that none of ``plans`` covers: adjacent plans run on, so
+    the club's own look comes back only after the last of them (Ruling 837)."""
+    day = plan.ends_on + timedelta(days=1)
+    while (covering := plan_for(day, plans)) is not None:
+        day = covering.ends_on + timedelta(days=1)
+    return day
+
+
+def running_plan_notice() -> str:
+    """The editor's notice while a plan runs (Ruling 837), "" without one. Read fresh from the
+    database, as the editor reads the saved look: it tells what was saved last."""
+    today = timezone.localdate()
+    plans = list(PlannedLook.objects.filter(ends_on__gte=today))
+    running = plan_for(today, plans)
+    if running is None:
+        return ""
+    return _(
+        "Until %(date)s the site, with its icons and pictures, shows the style “%(name)s”. "
+        "Changes to the look apply from %(next)s, everything else at once."
+    ) % {
+        "date": date_format(running.ends_on, "DATE_FORMAT"),
+        "name": running.name,
+        "next": date_format(next_free_day(plans, running), "DATE_FORMAT"),
+    }
