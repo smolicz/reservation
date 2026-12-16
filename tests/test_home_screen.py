@@ -1,0 +1,316 @@
+"""On the home screen: the app manifest and the icons drawn from the saved appearance
+(Rulings 126–134, §8)."""
+import io
+import math
+import warnings
+
+import pytest
+from django.core.cache import cache
+from PIL import Image, ImageChops, ImageColor
+
+from theming import fonts, icons
+from theming.icons import ICONS, render_icon
+from theming.models import Appearance
+from theming.theme import current_theme
+
+pytestmark = pytest.mark.django_db
+
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+LOGO_INK = "#c0392b"
+KINDS = list(ICONS)
+SIZES = {"apple": 180, "icon-192": 192, "icon-512": 512, "maskable-512": 512}
+
+
+def set_appearance(**values):
+    appearance = Appearance.load()
+    for key, value in values.items():
+        setattr(appearance, key, value)
+    appearance.save()
+    return appearance
+
+
+def opened(png: bytes) -> Image.Image:
+    assert png.startswith(PNG_MAGIC)
+    image = Image.open(io.BytesIO(png))
+    image.load()
+    return image
+
+
+def rgb(colour: str) -> tuple[int, int, int]:
+    return ImageColor.getrgb(colour)
+
+
+def ink_box(image: Image.Image, tile: str):
+    """The box of the pixels that differ from the tile colour by more than 64 (§8.13)."""
+    flat = Image.new("RGBA", image.size, rgb(tile) + (255,))
+    flat.alpha_composite(image.convert("RGBA"))
+    red, green, blue = ImageChops.difference(flat.convert("RGB"), Image.new("RGB", image.size, rgb(tile))).split()
+    most = ImageChops.lighter(ImageChops.lighter(red, green), blue)
+    return most.point(lambda value: 255 if value > 64 else 0).getbbox()
+
+
+def assert_in_content_box(box, size: int, shape: str):
+    """Centred within 3 % of the size, inside the 70 % × 52 % box (1 px slack), and for
+    maskable with every corner inside the 62 % circle."""
+    left, top, right, bottom = box
+    assert abs((left + right) / 2 - size / 2) <= 0.03 * size, box
+    assert abs((top + bottom) / 2 - size / 2) <= 0.03 * size, box
+    assert right - left <= 0.70 * size + 1, box
+    assert bottom - top <= 0.52 * size + 1, box
+    assert left >= 0.15 * size - 1 and right <= 0.85 * size + 1, box
+    assert top >= 0.24 * size - 1 and bottom <= 0.76 * size + 1, box
+    if shape == "maskable":
+        for x in (left, right):
+            for y in (top, bottom):
+                assert math.hypot(x - size / 2, y - size / 2) <= 0.31 * size + 1, box
+
+
+def assert_fills_content_box(box, size: int, shape: str):
+    """Fitted, not just inside: the box touches at least one of its limits (within 3 %)."""
+    left, top, right, bottom = box
+    width, height = right - left, bottom - top
+    reached = [width >= 0.67 * size, height >= 0.49 * size]
+    if shape == "maskable":
+        reached.append(math.hypot(width, height) >= 0.59 * size)
+    assert any(reached), box
+
+
+def logo_bytes(size=(200, 100), colour=LOGO_INK, fmt="PNG", mode="RGB", **save_kwargs) -> bytes:
+    out = io.BytesIO()
+    Image.new(mode, size, colour).save(out, format=fmt, **save_kwargs)
+    return out.getvalue()
+
+
+# ---- The icons (Rulings 126–128, 133) ----
+
+def test_the_four_icons():
+    assert ICONS == {
+        "apple": (180, "full"),
+        "icon-192": (192, "rounded"),
+        "icon-512": (512, "rounded"),
+        "maskable-512": (512, "maskable"),
+    }
+
+
+@pytest.mark.parametrize("kind,mode", [
+    ("apple", "RGB"), ("icon-192", "RGBA"), ("icon-512", "RGBA"), ("maskable-512", "RGB"),
+])
+@pytest.mark.parametrize("with_logo", [False, True])
+def test_each_icon_is_a_png_of_its_size_and_mode(kind, mode, with_logo):
+    image = opened(render_icon(current_theme(), logo_bytes() if with_logo else None, kind))
+    assert image.format == "PNG"
+    assert image.size == (SIZES[kind], SIZES[kind])
+    assert image.mode == mode
+
+
+@pytest.mark.parametrize("kind", ["apple", "maskable-512"])
+def test_apple_and_maskable_are_opaque_squares_in_the_club_colour(kind):
+    set_appearance(accent="#a23b72")
+    theme = current_theme()
+    image = opened(render_icon(theme, None, kind))
+    size = image.width
+    for corner in ((0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)):
+        assert image.getpixel(corner) == rgb(theme.light.accent)
+
+
+@pytest.mark.parametrize("kind", ["icon-192", "icon-512"])
+def test_rounded_icons_have_transparent_corners(kind):
+    theme = current_theme()
+    image = opened(render_icon(theme, None, kind))
+    size = image.width
+    for corner in ((0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)):
+        assert image.getpixel(corner)[3] == 0
+    # Inside the 22 % radius: still transparent just off the corner's diagonal.
+    assert image.getpixel((round(0.03 * size), round(0.03 * size)))[3] == 0
+    assert image.getpixel((size // 2, size // 2))[3] == 255
+    assert image.getpixel((size // 2, 1))[3] == 255  # the straight edge reaches the border
+    assert image.getpixel((size // 2, 2))[:3] == rgb(theme.light.accent)
+
+
+def test_the_letter_is_the_on_accent_colour_on_the_accent():
+    set_appearance(accent="#f2b705", club_name="Waldkinder")
+    theme = current_theme()
+    image = opened(render_icon(theme, None, "apple"))
+    colours = sorted(image.getcolors(maxcolors=180 * 180), reverse=True)
+    assert colours[0][1] == rgb(theme.light.accent)
+    assert colours[1][1] == rgb(theme.light.on_accent)
+    assert ink_box(image, theme.light.accent) is not None
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("name", ["Quartierverein", "Jugendtreff", "Waldkinder", "gartenclub", "Ölberg", "1. FC"])
+def test_the_letter_is_fitted_and_centred_by_its_ink(kind, name):
+    set_appearance(club_name=name)
+    theme = current_theme()
+    size, shape = ICONS[kind]
+    box = ink_box(opened(render_icon(theme, None, kind)), theme.light.accent)
+    assert_in_content_box(box, size, shape)
+    assert_fills_content_box(box, size, shape)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("letter", ["g", "Q", "J", "W"])
+@pytest.mark.parametrize("stem", sorted({fonts.stem_for(key) for key in Appearance.Font.values}))
+def test_any_letter_sits_in_the_optical_middle(kind, letter, stem):
+    # Descenders and wide letters: the ink box, not the line box, is centred (§8.4).
+    size, shape = ICONS[kind]
+    image = icons.letter_tile(letter, stem, "#1f6f5c", "#ffffff", size, shape)
+    box = ink_box(image, "#1f6f5c")
+    assert_in_content_box(box, size, shape)
+    assert_fills_content_box(box, size, shape)
+
+
+@pytest.mark.parametrize("key", [*Appearance.Font.values, "gone"])
+def test_the_letter_is_bold_in_the_club_font(monkeypatch, key):
+    set_appearance(club_name="Sonnenberg")
+    Appearance.objects.filter(pk=1).update(font=key)
+    cache.clear()
+    calls = []
+    real = fonts.load
+
+    def spy(*args):
+        calls.append(args)
+        return real(*args)
+
+    monkeypatch.setattr(fonts, "load", spy)
+    kind = "maskable-512"
+    box = ink_box(opened(render_icon(current_theme(), None, kind)), current_theme().light.accent)
+    assert {call[0] for call in calls} == {fonts.stem_for(key)}
+    assert {call[1] for call in calls} == {"latin"}
+    assert {call[3] for call in calls} == {700}
+    assert_in_content_box(box, *ICONS[kind])
+
+
+def test_a_letter_from_the_latin_ext_file(monkeypatch):
+    set_appearance(club_name="Łódź")
+    calls = []
+    real = fonts.load
+
+    def spy(*args):
+        calls.append(args)
+        return real(*args)
+
+    monkeypatch.setattr(fonts, "load", spy)
+    box = ink_box(opened(render_icon(current_theme(), None, "apple")), current_theme().light.accent)
+    assert {call[1] for call in calls} == {"latin-ext"}
+    assert_in_content_box(box, *ICONS["apple"])
+
+
+def same_picture(first: bytes, second: bytes) -> bool:
+    difference = ImageChops.difference(opened(first).convert("RGBA"), opened(second).convert("RGBA"))
+    return difference.getbbox(alpha_only=False) is None
+
+
+def test_an_empty_club_name_draws_the_installation_name(settings):
+    settings.CLUB_NAME = "Zebra"
+    set_appearance(club_name="")
+    empty = render_icon(current_theme(), None, "apple")
+    set_appearance(club_name="Zebra")
+    assert same_picture(empty, render_icon(current_theme(), None, "apple"))
+    set_appearance(club_name="Affe")
+    assert not same_picture(empty, render_icon(current_theme(), None, "apple"))
+
+
+@pytest.mark.parametrize("name", ["🎉", "Жуки", "日本クラブ", "مرحبا"])
+def test_a_name_the_fonts_cannot_draw_gives_a_question_mark(name):
+    # No letter at all, or one neither file has: never the fonts' empty box (§8.4).
+    set_appearance(club_name="?")
+    question = render_icon(current_theme(), None, "maskable-512")
+    set_appearance(club_name=name)
+    assert same_picture(render_icon(current_theme(), None, "maskable-512"), question)
+
+
+# ---- With a logo (Rulings 127, 133; §8.5, §8.6) ----
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("fmt", ["PNG", "JPEG", "WEBP"])
+def test_a_logo_sits_on_a_white_card_tile(kind, fmt):
+    theme = current_theme()
+    size, shape = ICONS[kind]
+    image = opened(render_icon(theme, logo_bytes(fmt=fmt), kind))
+    assert image.getpixel((size // 2, 3))[:3] == rgb(theme.light.card)
+    if shape != "rounded":
+        assert image.getpixel((0, 0)) == rgb(theme.light.card)
+    box = ink_box(image, theme.light.card)
+    assert_in_content_box(box, size, shape)
+    assert_fills_content_box(box, size, shape)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("logo_size", [(10, 200), (200, 10), (300, 300), (2000, 1000)])
+def test_any_logo_shape_fits_the_content_box(kind, logo_size):
+    theme = current_theme()
+    size, shape = ICONS[kind]
+    box = ink_box(opened(render_icon(theme, logo_bytes(logo_size), kind)), theme.light.card)
+    assert_in_content_box(box, size, shape)
+    assert_fills_content_box(box, size, shape)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_tiny_logo_is_enlarged_at_most_four_times(kind):
+    box = ink_box(opened(render_icon(current_theme(), logo_bytes((12, 8)), kind)), current_theme().light.card)
+    left, top, right, bottom = box
+    assert (right - left, bottom - top) == (48, 32)
+    assert_in_content_box(box, *ICONS[kind])
+
+
+def test_a_logo_keeps_its_transparency():
+    logo = Image.new("RGBA", (200, 100), (0, 0, 0, 0))
+    logo.paste(rgb(LOGO_INK) + (255,), (100, 0, 200, 100))  # only the right half is drawn
+    out = io.BytesIO()
+    logo.save(out, format="PNG")
+    theme = current_theme()
+    image = opened(render_icon(theme, out.getvalue(), "apple"))
+    left, top, right, bottom = ink_box(image, theme.light.card)
+    assert left >= 89 and right - left == 63  # the right half of a 126 px wide logo
+    assert image.getpixel((60, 90)) == rgb(theme.light.card)
+
+
+def test_a_logo_is_turned_upright():
+    exif = Image.Exif()
+    exif[0x0112] = 6  # stored on its side: turned 90° on display
+    box = ink_box(
+        opened(render_icon(current_theme(), logo_bytes((200, 40), fmt="JPEG", exif=exif), "apple")),
+        current_theme().light.card,
+    )
+    left, top, right, bottom = box
+    assert bottom - top > right - left
+
+
+def test_an_animated_logo_shows_its_first_frame():
+    frames = [Image.new("RGB", (100, 100), colour) for colour in (LOGO_INK, "#0000ff")]
+    out = io.BytesIO()
+    frames[0].save(out, format="PNG", save_all=True, append_images=frames[1:])
+    image = opened(render_icon(current_theme(), out.getvalue(), "apple"))
+    assert image.getpixel((90, 90)) == rgb(LOGO_INK)
+
+
+BROKEN = {
+    "junk": b"not a picture",
+    "cut short": logo_bytes()[:60],
+    "png header only": PNG_MAGIC + b"0" * 10,
+    "gif": logo_bytes(fmt="GIF"),  # not a logo type
+}
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("broken", list(BROKEN))
+def test_a_logo_that_cannot_be_drawn_gives_the_letter(kind, broken):
+    set_appearance(club_name="Sonnenberg")
+    theme = current_theme()
+    assert same_picture(render_icon(theme, BROKEN[broken], kind), render_icon(theme, None, kind))
+
+
+@pytest.mark.parametrize("warning", ["ignore", "error"])
+def test_a_logo_with_too_many_pixels_gives_the_letter(monkeypatch, warning):
+    # Pillow also checks the letter's own bitmap (about 300 × 300 px at the probe size),
+    # so the limit stays above that.
+    theme = current_theme()
+    letter = render_icon(theme, None, "apple")
+    with warnings.catch_warnings():
+        warnings.simplefilter(warning, Image.DecompressionBombWarning)
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 400 * 400 - 1)  # where Pillow warns
+        assert same_picture(render_icon(theme, logo_bytes((400, 400)), "apple"), letter)
+        assert same_picture(render_icon(theme, logo_bytes((600, 600)), "apple"), letter)  # Pillow's error
+        monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 400 * 400)
+        assert not same_picture(render_icon(theme, logo_bytes((400, 400)), "apple"), letter)
