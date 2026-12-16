@@ -40,7 +40,7 @@ def test_name_unique_ignoring_case():
     with translation.override("en"):
         with pytest.raises(ValidationError) as error:
             Category(name="TODDLERS").full_clean()
-    assert error.value.message_dict == {"name": ["A category with this name already exists."]}
+        assert error.value.message_dict == {"name": ["A category with this name already exists."]}
     with pytest.raises(IntegrityError), transaction.atomic():
         Category.objects.create(name="toddlers")
     assert Category.objects.count() == 1

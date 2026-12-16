@@ -115,6 +115,16 @@ with the link sees the picture, so choose one without recognisable children,
 or ask their parents first. **Remove picture** takes it away again. Changing
 the picture sends no email.
 
+**Categories** (for example "Toddlers", "School children", "Whole family")
+help families find what suits them. Tick one or more on a session; **Edit
+categories** below the boxes leads to the list, where you add, rename and
+order them. As soon as coming sessions use at least two categories, the home
+page shows a row of them under the heading: **All** and one entry per
+category, so a family can show only, say, the toddler sessions. The chosen
+category is in the page's address, so a link straight to it can be shared.
+Each session shows its categories as small labels, on the home page and on its
+own page. Copying a session copies its categories too.
+
 When a session with a maximum is full, its page keeps the same sign-up form
 under the heading **Waiting list**, and families who sign up there join the
 waiting list. They see their number on the list, can change their numbers or

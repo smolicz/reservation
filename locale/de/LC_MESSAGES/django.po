@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 08:26+0100\n"
+"POT-Creation-Date: 2026-12-16 08:42+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -101,6 +101,9 @@ msgstr "Teilnehmerzahl"
 msgid "%(adults)d adults + %(children)d children = %(total)d"
 msgstr "%(adults)d Erwachsene + %(children)d Kinder = %(total)d"
 
+msgid "Edit categories"
+msgstr "Kategorien bearbeiten"
+
 msgid "Preview"
 msgstr "Vorschau"
 
@@ -142,6 +145,9 @@ msgstr "Als nicht erschienen markieren"
 msgid "Clear no-show"
 msgstr "Markierung «nicht erschienen» entfernen"
 
+msgid "Coming sessions"
+msgstr "Kommende Anlässe"
+
 msgid "Sign-ups"
 msgstr "Anmeldungen"
 
@@ -153,6 +159,15 @@ msgstr ""
 #, python-format
 msgid "Cancelled: %(title)s"
 msgstr "Abgesagt: %(title)s"
+
+msgid "Toddlers"
+msgstr "Kleinkinder"
+
+msgid "School children"
+msgstr "Schulkinder"
+
+msgid "Whole family"
+msgstr "Ganze Familie"
 
 msgid "Parent-and-child gym"
 msgstr "Eltern-Kind-Turnen"
@@ -307,11 +322,29 @@ msgstr "abgesagt am"
 msgid "example"
 msgstr "Beispiel"
 
+msgid "categories"
+msgstr "Kategorien"
+
 msgid "session"
 msgstr "Anlass"
 
 msgid "sessions"
 msgstr "Anlässe"
+
+msgid "name"
+msgstr "Name"
+
+msgid "Order"
+msgstr "Reihenfolge"
+
+msgid "Lower numbers come first."
+msgstr "Kleinere Zahlen kommen zuerst."
+
+msgid "category"
+msgstr "Kategorie"
+
+msgid "A category with this name already exists."
+msgstr "Eine Kategorie mit diesem Namen gibt es schon."
 
 msgid "waiting for confirmation"
 msgstr "wartet auf Bestätigung"
@@ -324,9 +357,6 @@ msgstr "abgemeldet"
 
 msgid "on the waiting list"
 msgstr "auf der Warteliste"
-
-msgid "name"
-msgstr "Name"
 
 msgid "email"
 msgstr "E-Mail"
@@ -895,6 +925,19 @@ msgstr ""
 "Familien werden nach E-Mail-Adresse gezählt, Einträge ohne Adresse nach "
 "Namen."
 
+#, python-format
+msgid "%(n)s more"
+msgid_plural "%(n)s more"
+msgstr[0] "%(n)s weitere"
+msgstr[1] "%(n)s weitere"
+
+msgid "Categories"
+msgstr "Kategorien"
+
+msgctxt "category filter"
+msgid "All"
+msgstr "Alle"
+
 msgid "Open map"
 msgstr "Karte öffnen"
 
@@ -1142,6 +1185,12 @@ msgid "%(n)s place left"
 msgid_plural "%(n)s places left"
 msgstr[0] "Noch %(n)s Platz frei"
 msgstr[1] "Noch %(n)s Plätze frei"
+
+msgid "No sessions in this category right now."
+msgstr "In dieser Kategorie sind gerade keine Anlässe geplant."
+
+msgid "Show all sessions"
+msgstr "Alle Anlässe anzeigen"
 
 msgid "There are no upcoming sessions at the moment."
 msgstr "Zurzeit sind keine Anlässe geplant."
