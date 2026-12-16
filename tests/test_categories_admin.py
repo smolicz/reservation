@@ -341,3 +341,50 @@ def test_deleting_several_categories_says_it_for_each(admin_client):
     # Each line sits under its own category: Toddlers has one session, Parents two.
     ordered = [tag for _at, tag in sorted([(toddlers_at, "T"), (parents_at, "P"), (one, "1"), (two, "2")])]
     assert ordered in (["T", "1", "P", "2"], ["P", "2", "T", "1"])
+
+
+# ---- Remove examples (Ruling 299) ----
+
+GO_TOO = "Example categories no session uses go too."
+
+
+def remove_url():
+    return reverse("admin:signups_session_remove_examples")
+
+
+@pytest.fixture
+def examples(settings):
+    from signups import demo
+
+    settings.LANGUAGE_CODE = "en"
+    demo.create_examples()
+
+
+def test_remove_examples_page_says_example_categories_go_too(admin_client, examples):
+    assert GO_TOO in admin_client.get(remove_url(), **EN).content.decode()
+    # Only while one would go: once real sessions use them all, it says nothing of them.
+    real = make_session(title="Real")
+    real.categories.add(*Category.objects.all())
+    assert GO_TOO not in admin_client.get(remove_url(), **EN).content.decode()
+
+
+def test_remove_examples_page_without_categories_says_nothing_of_them(admin_client):
+    make_session(is_example=True)
+    assert GO_TOO not in admin_client.get(remove_url(), **EN).content.decode()
+
+
+def test_remove_examples_deletes_categories_only_with_their_delete_permission(client, examples):
+    helper = staff(client, "view_session", "delete_session")
+    assert GO_TOO not in helper.get(remove_url(), **EN).content.decode()
+    assert helper.post(remove_url(), **EN).status_code == 302
+    assert not Session.objects.exists()
+    assert Category.objects.filter(is_example=True).count() == 3
+
+    from signups import demo
+
+    demo.create_examples()  # finds the three again
+    assert Category.objects.count() == 3
+    User.objects.get(username="organiser").user_permissions.add(Permission.objects.get(codename="delete_category"))
+    assert GO_TOO in helper.get(remove_url(), **EN).content.decode()
+    helper.post(remove_url(), **EN)
+    assert not Category.objects.exists()

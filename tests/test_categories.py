@@ -194,3 +194,17 @@ def test_remove_examples_keeps_an_example_category_a_real_session_uses(settings)
     demo.remove_examples()
     assert list(Category.objects.values_list("name", flat=True)) == ["Whole family"]
     assert list(real.categories.all()) == [Category.objects.get()]
+    # It is the club's own now: the next Remove examples leaves it alone (Ruling 299).
+    assert not Category.objects.get().is_example
+
+
+def test_remove_examples_can_leave_the_categories(settings):
+    """Without permission to delete categories, Remove examples leaves them (Ruling 299)."""
+    settings.LANGUAGE_CODE = "en"
+    demo.create_examples()
+    real = make_session(title="Real")
+    real.categories.add(Category.objects.get(name="Toddlers"))
+    assert demo.remove_all_examples(categories=False) == (5, True)
+    assert list(Category.objects.values_list("name", "is_example")) == [
+        ("Toddlers", False), ("School children", True), ("Whole family", True),
+    ]

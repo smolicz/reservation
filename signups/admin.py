@@ -719,8 +719,9 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             messages.info(request, _("There are no example sessions."))
             return redirect("admin:index")
         with_cover = request.user.has_perm("theming.change_appearance")
+        with_categories = request.user.has_perm("signups.delete_category")  # Ruling 299
         if request.method == "POST":
-            count, _cover = demo.remove_all_examples(cover=with_cover)
+            count, _cover = demo.remove_all_examples(cover=with_cover, categories=with_categories)
             messages.success(
                 request,
                 ngettext(
@@ -738,6 +739,9 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             "signups": signups.count(),
             "with_email": signups.exclude(email="").exclude(_RESERVED_EXAMPLE_ADDRESS).exists(),
             "with_cover": with_cover and Appearance.load().cover_is_sample,
+            # Example categories that only example sessions use, if any.
+            "with_categories": with_categories and Category.objects.filter(is_example=True)
+            .exclude(sessions__is_example=False).exists(),
         }
         return TemplateResponse(
             request, "admin/signups/session/remove_examples.html", context

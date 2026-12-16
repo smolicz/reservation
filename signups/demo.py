@@ -139,15 +139,18 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         return [gym, forest, lantern, past, market]
 
 
-def remove_all_examples(*, cover: bool = True) -> tuple[int, bool]:
-    """Delete the example sessions (and, by cascade, their sign-ups), the example categories
-    no real session uses and, unless ``cover`` is false, the sample cover, which only counts
-    while it is still the sample. Returns (sessions, cover removed)."""
+def remove_all_examples(*, cover: bool = True, categories: bool = True) -> tuple[int, bool]:
+    """Delete the example sessions (and, by cascade, their sign-ups), unless ``categories``
+    is false the example categories no real session uses and, unless ``cover`` is false, the
+    sample cover, which only counts while it is still the sample. Example categories a real
+    session uses stay as the club's own (Ruling 299). Returns (sessions, cover removed)."""
     with transaction.atomic():
         sessions = Session.objects.filter(is_example=True)
         count = sessions.count()
         sessions.delete()
-        Category.objects.filter(is_example=True, sessions__isnull=True).delete()
+        Category.objects.filter(is_example=True, sessions__isnull=False).update(is_example=False)
+        if categories:
+            Category.objects.filter(is_example=True, sessions__isnull=True).delete()
         removed = False
         if cover:
             appearance = Appearance.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]
