@@ -3,6 +3,7 @@
 
 {% block extrahead %}{{ block.super }}
 <script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}"{% if logo_url %} data-logo-url="{{ logo_url }}"{% endif %} data-swatch-label="{% translate 'Use colour %s' %}" data-swatches-label="{% translate 'From your logo:' %}" defer></script>
+{% if has_cover %}<script src="{% static 'signups/admin-picture.js' %}" data-focus="id_cover_focus" data-frames=".cover-frame img" defer></script>{% endif %}
 {% endblock %}
 
 {% block extrastyle %}{{ block.super }}
@@ -26,6 +27,15 @@
 .appearance-preview-email{flex-basis:640px}
 .appearance-preview-email iframe{block-size:1000px}
 </style>
+{% if has_cover %}<style>
+.cover-previews{display:flex;flex-wrap:wrap;align-items:flex-end;gap:16px}
+.cover-previews figure{margin:0}
+.cover-previews figcaption{color:var(--body-quiet-color);font-size:.8125rem;padding-top:4px}
+.cover-frame{overflow:hidden;border:1px solid var(--border-color);border-radius:8px;background:var(--darkened-bg)}
+.cover-frame img{display:block;width:100%;height:100%;object-fit:cover}
+.cover-frame-wide{width:20rem;aspect-ratio: 4.5 / 1}
+.cover-frame-phone{width:11rem;aspect-ratio: 2.9 / 1}
+</style>{% endif %}
 {% endblock %}
 
 {% block field_sets %}

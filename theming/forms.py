@@ -1,6 +1,7 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from signups.pictures import PictureError, ProcessedPicture, process_upload
 from theming.logo import MAX_LOGO_BYTES, sniff_image_type
 from theming.models import Appearance
 
@@ -13,6 +14,23 @@ class AppearanceForm(forms.ModelForm):
         widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
     )
     remove_logo = forms.BooleanField(label=_("Remove logo"), required=False)
+    cover_upload = forms.FileField(
+        label=_("Cover picture"),
+        required=False,
+        help_text=_(
+            "JPEG, PNG or WebP, up to 20 MB. It is shown across the top of the home page. "
+            "It is made smaller and its location data is removed. Everyone with the link "
+            "sees it: choose a picture without recognisable children, or ask their parents first."
+        ),
+        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+    )
+    cover_focus = forms.ChoiceField(
+        label=_("Focus"),
+        choices=Appearance.CoverFocus.choices,
+        required=False,  # empty means unchanged
+        help_text=_("Which part stays visible when the picture is cropped."),
+    )
+    remove_cover = forms.BooleanField(label=_("Remove cover picture"), required=False)
 
     class Meta:
         model = Appearance
@@ -23,6 +41,11 @@ class AppearanceForm(forms.ModelForm):
                 "so that text stays readable."
             ),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._cover_focus_before = self.instance.cover_focus
+        self.fields["cover_focus"].initial = self._cover_focus_before
 
     def clean_logo_upload(self) -> tuple[bytes, str] | None:
         """Return the new logo as (bytes, MIME type), checked by its first bytes."""
@@ -44,6 +67,39 @@ class AppearanceForm(forms.ModelForm):
             )
         return data, content_type
 
+    def clean_cover_upload(self) -> ProcessedPicture | None:
+        upload = self.cleaned_data.get("cover_upload")
+        if not upload:
+            return None
+        # The admin view has usually processed it already, before its transaction.
+        result = getattr(upload, "processed", None) or process_upload(upload)
+        if isinstance(result, PictureError):
+            raise forms.ValidationError(str(result), code=result.code)
+        return result
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("cover_upload") and cleaned.get("remove_cover"):
+            self.add_error(
+                "cover_upload",
+                forms.ValidationError(
+                    _("Choose a new cover picture or remove it, not both."), code="both"
+                ),
+            )
+        return cleaned
+
+    def _apply_cover(self, appearance: Appearance) -> None:
+        data = self.cleaned_data
+        # The admin's model form has already copied the typed focus onto the instance.
+        focus = data.get("cover_focus") or self._cover_focus_before
+        appearance.cover_focus = focus
+        if data.get("cover_upload"):
+            appearance.set_cover(data["cover_upload"])  # also clears the sample flag
+        elif data.get("remove_cover"):
+            appearance.set_cover(None)
+        elif focus != self._cover_focus_before:
+            appearance.cover_is_sample = False
+
     def save(self, commit=True):
         appearance = super().save(commit=False)
         new_logo = self.cleaned_data.get("logo_upload")
@@ -51,6 +107,7 @@ class AppearanceForm(forms.ModelForm):
             appearance.logo, appearance.logo_type = new_logo
         elif self.cleaned_data.get("remove_logo"):
             appearance.logo, appearance.logo_type = None, ""
+        self._apply_cover(appearance)
         if commit:
             appearance.save()
             self._save_m2m()

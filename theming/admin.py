@@ -8,7 +8,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone, translation
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_safe
@@ -17,8 +17,9 @@ from signups.forms import SignupForm
 from signups.links import SignupUrls
 from signups.messages import CONFIRM, render_html_email
 from signups.models import Session, Signup
+from signups.pictures import process_upload
 from theming.forms import AppearanceForm
-from theming.models import Appearance
+from theming.models import BLOB_FIELDS, Appearance
 from theming.palette import normalize_hex
 from theming.presets import PRESETS
 from theming.theme import theme_from
@@ -113,14 +114,64 @@ def email_preview_view(request):
 @admin.register(Appearance)
 class AppearanceAdmin(admin.ModelAdmin):
     form = AppearanceForm
-    readonly_fields = ["current_logo"]
+    readonly_fields = ["current_logo", "cover_previews"]
     save_on_top = True
 
-    def get_fields(self, request, obj=None):
-        logo = ["logo_upload"]
-        if obj is not None and obj.logo_type:
-            logo = ["current_logo", "logo_upload", "remove_logo"]
-        return [*LOOK, *logo, "club_name", "welcome_text"]
+    def get_queryset(self, request):
+        # Pictures are served by their own views; the editor only needs their types and sizes.
+        return super().get_queryset(request).defer(*BLOB_FIELDS)
+
+    def get_fieldsets(self, request, obj=None):
+        has_logo = obj is not None and bool(obj.logo_type)
+        has_cover = obj is not None and bool(obj.cover_width)
+        if self.has_change_permission(request, obj):
+            logo = ["logo_upload"]
+            if has_logo:
+                logo = ["current_logo", "logo_upload", "remove_logo"]
+            cover = ["cover_upload", "cover_focus"]
+            if has_cover:
+                cover = ["cover_previews", *cover, "remove_cover"]
+        else:
+            # Viewing only: what members see, not a form's empty fields.
+            logo = ["current_logo"] if has_logo else []
+            cover = ["cover_previews"] if has_cover else []
+        fieldsets = [(None, {"fields": [*LOOK, *logo, "club_name", "welcome_text"]})]
+        if cover:
+            fieldsets.append((_("Cover picture"), {"fields": cover}))
+        return fieldsets
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        # Pillow can need a few seconds, and SQLite holds its write lock from the start of
+        # Django's save transaction (inside the view below): process the upload first.
+        upload = request.FILES.get("cover_upload") if request.method == "POST" else None
+        if upload is not None and self.has_change_permission(request):
+            upload.processed = process_upload(upload)
+        return super().changeform_view(request, object_id, form_url, extra_context)
+
+    @admin.display(description=_("Preview"))
+    def cover_previews(self, obj):
+        """The cover as visitors see it, from the small file; never reads the bytes."""
+        cover = theme_from(obj).cover
+        if cover is None:
+            return ""
+        frames = format_html_join(
+            "",
+            '<figure><div class="cover-frame cover-frame-{}">'
+            '<img src="{}" alt="" width="{}" height="{}" style="object-position: {}"></div>'
+            "<figcaption>{}</figcaption></figure>",
+            (
+                (name, cover.small_url, cover.small_width, cover.small_height,
+                 cover.position, caption)
+                for name, caption in (
+                    ("wide", _("On wide screens")), ("phone", _("On phones")),
+                )
+            ),
+        )
+        return format_html(
+            '<div class="cover-previews">{}</div>'
+            '<p><a href="{}" target="_blank" rel="noopener">{}</a></p>',
+            frames, reverse("home"), _("Open the home page"),
+        )
 
     @admin.display(description=_("Current logo"))
     def current_logo(self, obj):
@@ -190,6 +241,7 @@ class AppearanceAdmin(admin.ModelAdmin):
             )
         ]
         context["logo_url"] = theme_from(obj).logo_url
+        context["has_cover"] = bool(obj.cover_width)
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     def save_model(self, request, obj, form, change):
