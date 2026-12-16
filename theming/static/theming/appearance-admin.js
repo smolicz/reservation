@@ -73,7 +73,9 @@
   accent.addEventListener("input", syncPicker);
 
   // Up to five main colours of a logo or cover picture, as "#rrggbb", most common first.
-  function mainColours(img) {
+  // Photos (strict) keep only lightness 0.2-0.8: pale skies and dark shadows make poor club colours.
+  function mainColours(img, strict) {
+    const [dark, light] = strict ? [0.4, 1.6] : [0.24, 1.84];
     const context = document.createElement("canvas").getContext("2d");
     context.canvas.width = context.canvas.height = 64;
     // No smoothing: blending thin strokes with the white around them gives paler colours.
@@ -87,7 +89,7 @@
       const [hi, lo] = [Math.max(r, g, b) / 255, Math.min(r, g, b) / 255];
       const light2 = hi + lo; // twice the HSL lightness
       // Skip see-through pixels, near-black and near-white, and greys (saturation below 0.25).
-      if (alpha < 200 || light2 < 0.24 || light2 > 1.84 || hi - lo < 0.25 * (1 - Math.abs(light2 - 1))) {
+      if (alpha < 200 || light2 < dark || light2 > light || hi - lo < 0.25 * (1 - Math.abs(light2 - 1))) {
         continue;
       }
       counted++;
@@ -140,7 +142,7 @@
     const img = new Image();
     img.src = url || "";
     img.decode()
-      .then(() => mine === tokens[slot] && showSwatches(slot, mainColours(img), label))
+      .then(() => mine === tokens[slot] && showSwatches(slot, mainColours(img, slot === 1), label))
       .catch(() => mine === tokens[slot] && showSwatches(slot, [], label))
       .finally(() => revoke && URL.revokeObjectURL(url));
   }
@@ -151,8 +153,9 @@
   }
 
   // The cover row reuses the preview's object URL, which lives until the file changes.
+  // With the remove tick and no new file there is no cover, so no row.
   function coverChosen() {
-    picked(1, coverUrl || script.dataset.coverUrl, script.dataset.coverSwatchesLabel, false);
+    picked(1, coverUrl || (!remove?.checked && script.dataset.coverUrl), script.dataset.coverSwatchesLabel, false);
   }
 
   upload.onchange = logoChosen;
@@ -191,6 +194,7 @@
   for (const field of [focus, remove]) {
     field?.addEventListener("change", reloadPreviews);
   }
+  remove?.addEventListener("change", coverChosen);
   for (const field of [clubName, welcome]) {
     field.addEventListener("input", reloadSoon);
   }

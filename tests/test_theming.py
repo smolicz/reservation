@@ -290,3 +290,13 @@ def test_logo_colours_are_sampled_without_smoothing():
 def test_email_preview_is_refitted_when_the_window_changes_size():
     script = (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").read_text()
     assert re.search(r'addEventListener\("resize", \(\) => fit\(frame\)\)', script)
+
+
+def test_cover_colours_keep_only_mid_tones_and_go_with_the_remove_tick():
+    # Ruling 57: photos have big pale skies and dark shadows; the logo row keeps its range.
+    # Ruling 58: with the remove tick and no new file there is no cover row.
+    script = (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").read_text()
+    assert "strict ? [0.4, 1.6] : [0.24, 1.84]" in script
+    assert "mainColours(img, slot === 1)" in script
+    assert "!remove?.checked && script.dataset.coverUrl" in script
+    assert 'remove?.addEventListener("change", coverChosen)' in script
