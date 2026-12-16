@@ -80,6 +80,9 @@ Open **Website → Appearance**. The previews on the right follow every change a
 10. Save, change something else, save again; then look under **Recently used**.
     **Expect:** your earlier look is listed with a short description; one click brings
     it back into the form.
+    Type a name under **Save this look as a style** (for example «Sommer») and save.
+    **Expect:** it appears under **Your styles** at the top; one click brings the whole
+    look back, and up to six can be kept.
 11. Add a **cover picture** and choose its focus.
     **Expect:** it shows across the top of the home page.
 12. Under **Contact**, type a club email address and a link to your website or
