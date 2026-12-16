@@ -705,3 +705,103 @@ def test_every_font_draws_in_its_own_file(monkeypatch, font, stem):
     monkeypatch.setattr(share_picture, "_font", spy)
     link_card.draw(make_session(title="Łódź und Zürich"))
     assert {call[0] for call in calls} == {stem}
+
+
+# ---- The head tags (§8.12, §8.13) ----
+
+def meta_tags(html, key):
+    """Every content of the meta tag with this property or name, unescaped."""
+    import html as htmllib
+    found = re.findall(r'<meta (?:property|name)="%s" content="([^"]*)">' % re.escape(key), html)
+    return [htmllib.unescape(value) for value in found]
+
+
+def head_of(client, session):
+    response = client.get(reverse("session_detail", args=[session.public_id]), **EN)
+    assert response.status_code == 200
+    return response.content.decode().split("</head>")[0]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("language,alt", [
+    ("de", "Laternenumzug – Samstag, 6. März 2027, 14:00–16:30"),
+    ("en", "Laternenumzug – Saturday, March 6, 2027, 14:00–16:30"),
+])
+def test_a_session_without_a_picture_previews_as_the_card(client, settings, language, alt):
+    settings.LANGUAGE_CODE = language  # the card's language, whatever the browser asks for
+    settings.SITE_URL = "https://club.example"
+    with_cover(process(jpeg_bytes((1600, 600))))
+    Appearance.objects.filter(pk=1).update(logo=b"\x89PNG\r\n\x1a\n" + b"0" * 10, logo_type="image/png")
+    cache.clear()
+    session = make_session(title="Laternenumzug", starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30))
+    head = head_of(client, session)
+    path = card_url(session, current_theme())
+    assert meta_tags(head, "og:image") == ["https://club.example" + path]
+    assert meta_tags(head, "og:image:width") == ["1200"]
+    assert meta_tags(head, "og:image:height") == ["630"]
+    assert meta_tags(head, "og:image:type") == ["image/jpeg"]
+    assert meta_tags(head, "og:image:alt") == [alt]
+    assert meta_tags(head, "twitter:card") == ["summary_large_image"]
+    assert "og:image:secure_url" not in head
+    assert "/brand/cover/" not in head.split('property="og:image"')[1].split(">")[0]
+    # The address the page names is the current card, kept for good.
+    r = client.get(path, **EN)
+    assert r.status_code == 200 and r["Cache-Control"] == "public, max-age=31536000, immutable"
+
+
+@pytest.mark.django_db
+def test_the_alt_text_is_escaped_not_cleaned(client):
+    session = make_session(title='Fest "Zäme" <b>🎈</b> & Co')
+    head = head_of(client, session)
+    [alt] = meta_tags(head, "og:image:alt")
+    assert alt.startswith('Fest "Zäme" <b>🎈</b> & Co – ')
+    assert "<b>" not in head
+
+
+@pytest.mark.django_db
+def test_a_session_with_a_picture_keeps_it(client, settings):
+    settings.SITE_URL = "https://club.example"
+    session = make_session()
+    picture = make_picture(session, description="A tower")
+    head = head_of(client, session)
+    [image] = meta_tags(head, "og:image")
+    assert f"/s/{session.public_id}/picture/small.jpg?v=" in image
+    assert meta_tags(head, "og:image:width") == [str(picture.small_width)]
+    assert meta_tags(head, "og:image:alt") == ["A tower"]
+    assert "card-" not in head and meta_tags(head, "og:image:type") == []
+
+
+@pytest.mark.django_db
+def test_a_cancelled_session_keeps_the_cover_then_the_logo(client, settings):
+    settings.SITE_URL = "https://club.example"
+    session = make_session(cancelled_at=timezone.now())
+    assert meta_tags(head_of(client, session), "og:image") == []
+    Appearance.objects.update_or_create(pk=1, defaults={"logo": b"\x89PNG\r\n\x1a\n" + b"0" * 10,
+                                                        "logo_type": "image/png"})
+    cache.clear()
+    [logo] = meta_tags(head_of(client, session), "og:image")
+    assert logo.startswith("https://club.example/brand/logo?v=")
+    with_cover(process(jpeg_bytes((1600, 600))))
+    head = head_of(client, session)
+    [cover] = meta_tags(head, "og:image")
+    assert cover.startswith("https://club.example/brand/cover/small.jpg?v=")
+    assert "card-" not in head and meta_tags(head, "og:image:type") == []
+
+
+@pytest.mark.django_db
+def test_the_card_is_only_in_the_context_for_a_session_without_a_picture(client):
+    plain, pictured, cancelled = make_session(), make_session(), make_session(cancelled_at=timezone.now())
+    make_picture(pictured)
+    for session, has_card in ((plain, True), (pictured, False), (cancelled, False)):
+        response = client.get(reverse("session_detail", args=[session.public_id]), **EN)
+        assert ("card_url" in response.context) is has_card
+        assert ("card_alt" in response.context) is has_card
+
+
+@pytest.mark.django_db
+def test_the_home_page_keeps_its_preview(client):
+    with_cover(process(jpeg_bytes((1600, 600))))
+    make_session()
+    html = client.get("/", **EN).content.decode()
+    [image] = meta_tags(html, "og:image")
+    assert "/brand/cover/small.jpg?v=" in image and "card-" not in html

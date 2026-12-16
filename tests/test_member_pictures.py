@@ -147,7 +147,8 @@ def test_no_picture_no_hero(client):
     s = make_session()
     html = detail(client, s)
     assert "session-hero" not in html
-    assert "twitter:card" not in html
+    # Not cancelled, it previews as its link card (Ruling 178); cancelled, without a cover, as nothing.
+    assert "twitter:card" not in detail(client, make_session(cancelled_at=timezone.now()))
 
 
 def test_other_session_pages_show_no_hero(client):
@@ -184,7 +185,7 @@ def test_og_alt_omitted_when_not_described(client):
 def test_no_picture_means_no_picture_meta(client):
     html = get(client, "/")
     assert "og:image:width" not in html and "twitter:card" not in html
-    assert "og:image:width" not in detail(client, make_session())
+    assert "og:image:width" not in detail(client, make_session(cancelled_at=timezone.now()))
 
 
 def test_hostile_description_is_escaped(client):

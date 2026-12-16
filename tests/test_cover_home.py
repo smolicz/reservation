@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from django.core.cache import cache
 from django.urls import reverse
+from django.utils import timezone
 
 from signups.pictures import process
 from tests.factories import jpeg_bytes, make_picture, make_session, make_signup
@@ -126,9 +127,10 @@ def test_session_with_its_own_picture_keeps_it(client):
     assert "cover" not in meta(html, "og:image")
 
 
-def test_session_without_a_picture_uses_the_cover(client):
+def test_cancelled_session_without_a_picture_uses_the_cover(client):
+    # A session that is not cancelled previews as its link card (Ruling 178).
     set_cover()
-    session = make_session()
+    session = make_session(cancelled_at=timezone.now())
     html = page(client, reverse("session_detail", args=[session.public_id]))
     assert "/brand/cover/small.jpg?v=" in meta(html, "og:image")
     assert meta(html, "twitter:card") == "summary_large_image"
