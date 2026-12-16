@@ -3,6 +3,7 @@ from datetime import UTC, timedelta
 
 from urllib.parse import quote, urlencode
 
+from django.conf import settings
 from django.core.validators import MinValueValidator, URLValidator
 from django.db import models
 from django.db.models import Q, Sum
@@ -237,3 +238,29 @@ class SessionPicture(models.Model):
     @property
     def object_position(self) -> str:
         return self.position_of(self.focus)
+
+
+class SessionNote(models.Model):
+    """A note an organiser emailed to the families of a session (Rulings 199-203).
+
+    Kept as the session's record and to refuse sending the same text twice."""
+
+    session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="notes")
+    text = models.TextField()  # normalised: "\n" line breaks, no space at either end
+    include_waiting = models.BooleanField(default=False)
+    recipients = models.PositiveIntegerField()  # the families it was sent to
+    failed = models.PositiveIntegerField(default=0)  # of those, the sends that failed
+    sent_at = models.DateTimeField(default=timezone.now)
+    sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    sent_by_name = models.CharField(max_length=150, blank=True)  # kept when the user is deleted
+
+    class Meta:
+        # Named on the page that deletes a session (the only place the model shows).
+        verbose_name = _("Note")
+        verbose_name_plural = _("Notes sent")
+        ordering = ["-sent_at", "-pk"]
+
+    def __str__(self) -> str:
+        return self.text.split("\n", 1)[0]

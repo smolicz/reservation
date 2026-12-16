@@ -2,6 +2,7 @@
 from django.conf import settings
 from django.template.loader import render_to_string
 from django.utils import translation
+from django.utils.text import Truncator
 from django.utils.translation import gettext_lazy as _
 
 from modules.notifications import Message
@@ -14,6 +15,7 @@ SESSION_CHANGED = "session_changed"
 SESSION_CANCELLED = "session_cancelled"
 MOVED_UP = "moved_up"
 REMINDER = "reminder"
+NOTE = "note"  # an organiser's own words to the families of a session (Ruling 200)
 
 # The hidden first line that mail apps show next to the subject. The subject
 # already names the session and what happened, so this line adds when and where.
@@ -36,6 +38,9 @@ EMAIL_FONTS = {
 
 
 def preheader(kind: str, context: dict) -> str:
+    if kind == NOTE:
+        # The note is why the family gets this email; the facts follow inside.
+        return Truncator(" ".join(context["note"].split())).chars(90)
     when = render_to_string("signups/email/_when.txt", context)
     when_and_where = f"{when} · {context['session'].place}"
     if kind == SESSION_CHANGED:
@@ -46,8 +51,9 @@ def preheader(kind: str, context: dict) -> str:
 def render_html_email(kind: str, context: dict, theme, logo_url: str | None) -> tuple[str, str]:
     """The subject and HTML part of an email. Call inside the language override.
 
-    ``context`` needs ``session``, ``signup``, ``urls`` and ``club_name``; the
-    templates read ``moves_up`` and ``full_now`` as false when they are missing.
+    ``context`` needs ``session``, ``signup``, ``urls`` and ``club_name`` (and
+    ``note`` for NOTE); the templates read ``moves_up`` and ``full_now`` as
+    false when they are missing.
     """
     # Joining makes a plain str again, so the HTML template escapes the
     # subject in <title>; the subject template itself does not escape.
@@ -65,7 +71,8 @@ def render_html_email(kind: str, context: dict, theme, logo_url: str | None) -> 
     return subject, html
 
 
-def build_message(kind: str, signup) -> Message:
+def build_message(kind: str, signup, *, note: str = "") -> Message:
+    """The email of this kind for one sign-up. ``note`` is the organiser's text (only NOTE reads it)."""
     # services imports this module, so these come in here.
     from signups.services import moves_up_automatically, would_wait
 
@@ -76,6 +83,7 @@ def build_message(kind: str, signup) -> Message:
         "urls": signup_urls(signup),
         "club_name": theme.club_name,
         "moves_up": moves_up_automatically(),
+        "note": note,
     }
     if kind == CONFIRM:
         context["full_now"] = would_wait(signup)

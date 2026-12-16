@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
+
+{% blocktranslate with club=club_name title=session.title %}A note from {{ club }} about {{ title }}:{% endblocktranslate %}
+
+{{ note }}
+
+{% include "signups/email/_session.txt" %}
+{% translate "Manage my sign-up" %}:
+{{ urls.manage }}
+
+{{ club_name }}{% endautoescape %}

@@ -2,19 +2,21 @@
 import enum
 import logging
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from modules.loader import get_identity, get_notifier, get_payments
 from modules.notifications import NotificationError
 from signups import messages
-from signups.models import Session, Signup, queue_order
+from signups.models import Session, SessionNote, Signup, queue_order
 from signups.reminders import reminder_opens_at
 
 MAX_PARTY = 20
+NOTE_REPEAT_WINDOW = timedelta(minutes=10)
 
 logger = logging.getLogger("signups")
 
@@ -25,6 +27,19 @@ class SignupClosed(Exception):
 
 class NotEnoughPlaces(Exception):
     """The party does not fit into the places that are left."""
+
+
+class NoteAlreadySent(Exception):
+    """The same note went to this session's families a moment ago (a double click or a reload)."""
+
+    def __init__(self, sent_at):
+        super().__init__(sent_at)
+        self.sent_at = sent_at
+
+    def __str__(self) -> str:
+        return gettext("This note was already sent at %(time)s.") % {
+            "time": f"{timezone.localtime(self.sent_at):%H:%M}",
+        }
 
 
 class ConfirmOutcome(enum.Enum):
@@ -315,6 +330,41 @@ def cancel_session(session, now=None) -> int:
     session.save(update_fields=["cancelled_at"])
     session.signups.update(late_cancel=False, no_show=False)
     return _notify_attending(session, messages.SESSION_CANCELLED)
+
+
+def send_note(session, text: str, include_waiting: bool, user, now=None) -> SessionNote:
+    """Email the organiser's note to every family it is for, one email each (Ruling 205).
+
+    The note is stored before the first email goes out, so a second request with the
+    same text (a double click, a reload) is refused for ten minutes with NoteAlreadySent.
+    Returns the stored note, with ``failed`` counting the sends that failed.
+    """
+    # notes imports this module for its view, so this comes in here.
+    from signups.notes import normalise_note, note_recipients
+
+    now = now or timezone.now()
+    text = normalise_note(text)
+    with transaction.atomic():
+        locked = Session.objects.select_for_update().get(pk=session.pk)
+        earlier = locked.notes.filter(text=text, sent_at__gte=now - NOTE_REPEAT_WINDOW).first()
+        if earlier is not None:
+            raise NoteAlreadySent(earlier.sent_at)
+        recipients, _without_email = note_recipients(locked, include_waiting)
+        note = SessionNote.objects.create(
+            session=locked, text=text, include_waiting=include_waiting,
+            recipients=len(recipients), sent_at=now,
+            sent_by=user, sent_by_name=user.get_username() if user else "",
+        )
+    notifier = get_notifier()
+    for signup in recipients:
+        try:
+            notifier.send(signup, messages.build_message(messages.NOTE, signup, note=text))
+        except NotificationError:
+            note.failed += 1
+            logger.warning("Could not send the note for sign-up %s.", signup.pk)
+    if note.failed:
+        note.save(update_fields=["failed"])
+    return note
 
 
 @dataclass(frozen=True)

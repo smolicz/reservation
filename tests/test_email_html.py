@@ -12,8 +12,14 @@ pytestmark = pytest.mark.django_db
 ZURICH = zoneinfo.ZoneInfo("Europe/Zurich")
 KINDS = (
     messages.CONFIRM, messages.MANAGE_LINK, messages.SESSION_CHANGED, messages.SESSION_CANCELLED,
-    messages.MOVED_UP, messages.REMINDER,
+    messages.MOVED_UP, messages.REMINDER, messages.NOTE,
 )
+# What an organiser writes to the families (round 22); only NOTE reads it.
+DEFAULT_NOTE = "Please bring indoor shoes.\nWe meet at the back entrance."
+
+
+def build(kind, signup):
+    return messages.build_message(kind, signup, note=DEFAULT_NOTE)
 
 
 @pytest.fixture
@@ -147,6 +153,22 @@ GOLDEN = {
         "\n"
         "Family Club\n",
     ),
+    messages.NOTE: (
+        "Note about «Play afternoon»",
+        "Hello Anna,\n"
+        "\n"
+        "A note from Family Club about Play afternoon:\n"
+        "\n"
+        "Please bring indoor shoes.\n"
+        "We meet at the back entrance.\n"
+        "\n"
+        + FACTS +
+        "\n"
+        "Manage my sign-up:\n"
+        "https://club.example/m/golden-token/\n"
+        "\n"
+        "Family Club\n",
+    ),
 }
 
 
@@ -156,7 +178,7 @@ def test_text_part_is_unchanged(english, kind):
     if kind == messages.SESSION_CANCELLED:  # the real flow sets this before sending
         Session.objects.filter(pk=signup.session.pk).update(cancelled_at=dt.datetime.now(dt.UTC))
         signup.refresh_from_db()
-    message = messages.build_message(kind, signup)
+    message = build(kind, signup)
     assert (message.subject, message.body) == GOLDEN[kind]
 
 
@@ -215,7 +237,7 @@ def set_appearance(**values):
 
 
 def html_of(kind, signup=None):
-    return messages.build_message(kind, signup or fixed_signup()).html
+    return build(kind, signup or fixed_signup()).html
 
 
 @pytest.mark.parametrize("kind", KINDS)
@@ -259,7 +281,7 @@ def test_confirm_button_goes_to_the_confirm_link(english):
     assert f'href="{urls.manage}"' in html
 
 
-@pytest.mark.parametrize("kind", [messages.MANAGE_LINK, messages.SESSION_CHANGED])
+@pytest.mark.parametrize("kind", [messages.MANAGE_LINK, messages.SESSION_CHANGED, messages.NOTE])
 def test_manage_button_goes_to_the_manage_link(english, kind):
     signup = fixed_signup()
     [button] = Tags(html_of(kind, signup)).buttons()
@@ -368,6 +390,10 @@ def test_reminder_html_has_the_same_sentences(english):
         "Unfortunately this session will not take place:",
         "You do not need to do anything.",
     ]),
+    (messages.NOTE, [
+        "A note from Family Club about Play afternoon:",
+        "Please bring indoor shoes.<br>We meet at the back entrance.",
+    ]),
 ])
 def test_other_kinds_have_their_sentences(english, kind, phrases):
     html = html_of(kind)
@@ -389,7 +415,7 @@ def test_free_text_is_escaped(english, kind):
     signup = fixed_signup(name=HOSTILE)
     Session.objects.filter(pk=signup.session.pk).update(title=HOSTILE, place=HOSTILE, fee_text=HOSTILE)
     signup.refresh_from_db()
-    message = messages.build_message(kind, signup)
+    message = build(kind, signup)
     assert "<script>" not in message.html
     assert "&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Co&quot;" in message.html
     assert HOSTILE in message.body  # the text part stays unescaped
@@ -473,6 +499,8 @@ def preheader_of(html):
     (messages.SESSION_CANCELLED, WHEN_AND_WHERE),
     (messages.MOVED_UP, WHEN_AND_WHERE),
     (messages.REMINDER, WHEN_AND_WHERE),
+    # The note says why the family gets this email; the facts follow inside.
+    (messages.NOTE, "Please bring indoor shoes. We meet at the back entrance."),
 ])
 def test_preview_line_adds_when_and_where_instead_of_repeating_the_subject(english, kind, expected):
     html = html_of(kind)
