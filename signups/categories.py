@@ -24,6 +24,19 @@ def in_shown_order(categories) -> list[Category]:
     return sorted(categories, key=_row_order)
 
 
+# A card or a row draws its session's first three labels, then «+N» for the rest; the facts
+# draw them all. The labels' template and the views that link signs.css both take this count
+# through `drawn_labels`, so the link cannot drift from what is drawn (Ruling 2062).
+CARD_LABELS = 3
+
+
+def drawn_labels(categories, card: bool = False) -> list[Category]:
+    """The categories a session's labels draw, in the order pages show them: every one, or on
+    a card or row the first CARD_LABELS. From the loaded list, so it costs no query."""
+    ordered = in_shown_order(categories)
+    return ordered[:CARD_LABELS] if card else ordered
+
+
 def any_sign(*groups) -> bool:
     """Whether a category in these groups has a sign: a page that shows one links signs.css
     (Ruling 2024). From categories loaded already, so it costs no query."""

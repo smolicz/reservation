@@ -460,6 +460,70 @@ def test_the_editors_home_preview_links_the_signs_it_shows(admin_client):
     assert LINK not in html and not BADGE.search(html)
 
 
+# ---- Only what a card draws counts (Ruling 2062) ----
+
+MORE_ONE = ('<span class="category-label" role="listitem"><span aria-hidden="true">+1</span>'
+            '<span class="vh">1 more</span></span>')
+
+
+def four_and_plain():
+    """The review's case: «Four» has Aaa, Bbb (red), Ccc and, last in order, Zzz with the
+    puzzle, so a card or row draws the first three and «+1»; «Plain» has Ccc alone."""
+    from tests.factories import make_session
+
+    aaa, bbb = Category.objects.create(name="Aaa"), Category.objects.create(name="Bbb", colour="red")
+    ccc = Category.objects.create(name="Ccc", order=0)
+    zzz = Category.objects.create(name="Zzz", order=9, sign="puzzle")
+    four = make_session(title="Four")
+    four.categories.add(aaa, bbb, ccc, zzz)
+    plain = make_session(title="Plain")
+    plain.categories.add(ccc)
+    return four, plain
+
+
+def run_of(html, title):
+    """The labels on the card or row of the session with this title."""
+    return re.search(r'<span class="categories" role="list">(.*?)</span></span>$', card(html, title), re.S | re.M).group(1)
+
+
+def test_a_sign_behind_the_plus_brings_no_link(client):
+    _four, plain = four_and_plain()
+    html = session_page(client, plain)
+    more = html.split('<section class="more-sessions"')[1]
+    assert run_of(more, "Four") == " ".join([label("Aaa"), label("Bbb", dot("red")), label("Ccc"), MORE_ONE])
+    assert LINK not in html and not BADGE.search(html)
+
+
+def test_the_editors_preview_counts_only_the_drawn_labels(admin_client):
+    four_and_plain()
+    html = admin_client.get("/admin/theming/appearance/preview/", {"page": "home"}, **EN).content.decode()
+    assert run_of(html, "Four") == " ".join([label("Aaa"), label("Bbb", dot("red")), label("Ccc"), MORE_ONE])
+    assert LINK not in html and not BADGE.search(html)
+
+
+def test_the_home_row_still_draws_every_category(client):
+    """The row shows every category in use, so the sign behind a card's «+1» is in it."""
+    four_and_plain()
+    html = home(client)
+    assert f'<span>{sign("puzzle")}Zzz</span>' in nav(html) and run_of(html, "Four").endswith(MORE_ONE)
+    assert html.count(LINK) == 1
+
+
+def test_the_cards_and_the_link_take_one_count(client, admin_client, monkeypatch):
+    """One number says how many labels a card draws, for the template and the views alike, so
+    the link cannot drift from what is drawn."""
+    from signups import categories
+
+    assert categories.CARD_LABELS == 3
+    _four, plain = four_and_plain()
+    monkeypatch.setattr(categories, "CARD_LABELS", 4)
+    html = session_page(client, plain)
+    assert run_of(html.split('<section class="more-sessions"')[1], "Four").endswith(label("Zzz", sign("puzzle")))
+    assert LINK in html
+    preview = admin_client.get("/admin/theming/appearance/preview/", {"page": "home"}, **EN).content.decode()
+    assert run_of(preview, "Four").endswith(label("Zzz", sign("puzzle"))) and LINK in preview
+
+
 # ---- signs.css (Rulings 2007, 2025) ----
 
 SIGNS_CSS = ROOT / "signups/static/signups/signs.css"

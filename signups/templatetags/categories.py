@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
-from signups.categories import in_shown_order
+from signups.categories import drawn_labels, in_shown_order
 from signups.models import COLOUR_HEX, SIGN_KEYS
 from theming.palette import contrast
 
@@ -14,6 +14,19 @@ register = template.Library()
 def shown_order(categories):
     """A session's categories in the order pages show them (Ruling 296)."""
     return in_shown_order(categories or ())
+
+
+@register.filter
+def drawn(categories, card):
+    """`labels|drawn:card`: the labels drawn, all of them or a card's first few (Ruling 2062)."""
+    return drawn_labels(categories or (), card)
+
+
+@register.filter
+def left_over(categories, card):
+    """`labels|left_over:card`: how many labels a card leaves to its «+N» (Ruling 2062)."""
+    categories = list(categories or ())
+    return len(categories) - len(drawn_labels(categories, card))
 
 
 def colour_dot(hex_colour: str) -> str:
