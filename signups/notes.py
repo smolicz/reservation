@@ -124,9 +124,10 @@ def names_of(signups) -> str:
     return names
 
 
-def preview_html(session: Session, signup: Signup, text: str) -> str:
-    """The email as this family will get it, but with links that go nowhere: no
-    family's manage link reaches the organiser's page (as the Appearance preview)."""
+def preview_email(session: Session, signup: Signup, text: str) -> tuple[str, str]:
+    """The subject and HTML of the email as this family will get it, but with links that
+    go nowhere: no family's manage link reaches the organiser's page (as the Appearance
+    preview)."""
     theme = current_theme()
     context = {
         "signup": signup,
@@ -137,8 +138,14 @@ def preview_html(session: Session, signup: Signup, text: str) -> str:
         "note": text,
     }
     with translation.override(settings.LANGUAGE_CODE):
-        _subject, html = render_html_email(NOTE, context, theme, theme.logo_url)
-    return html.strip()
+        subject, html = render_html_email(NOTE, context, theme, theme.logo_url)
+    return subject, html.strip()
+
+
+def _previewed(data) -> tuple[str, bool]:
+    """The note and the waiting-list box as the preview showed them, from its hidden
+    copies. They are never sent: Send sends the box, and only while it says the same."""
+    return normalise_note(data.get("previewed_text", "")), data.get("previewed_waiting") == "1"
 
 
 def _expected(value) -> int | None:
@@ -167,13 +174,17 @@ def _send(request, session: Session, text: str, include_waiting: bool, expected:
         return redirect(change_url)
     sent = note.recipients - note.failed
     if sent:
-        done = ngettext("Note sent to %(n)d family.", "Note sent to %(n)d families.", sent) % {"n": sent}
-        messages.success(request, done)
-    else:  # every send failed; the warning below says so on the page
-        done = _("The note could not be sent to any family.")
-    _warn_failed(request, note.failed)
-    admin.site.get_model_admin(Session).log_change(request, session, done)
+        messages.success(request, _note_sent(sent))
+    _warn_failed(request, note.failed)  # when every send failed, this alone says so
+    # The history is the club's, in the installation's language (Ruling 256).
+    with translation.override(settings.LANGUAGE_CODE):
+        history = _note_sent(sent) if sent else _("The note could not be sent to any family.")
+    admin.site.get_model_admin(Session).log_change(request, session, history)
     return redirect(change_url)
+
+
+def _note_sent(count: int) -> str:
+    return ngettext("Note sent to %(n)d family.", "Note sent to %(n)d families.", count) % {"n": count}
 
 
 def note_view(request, pk: int):
@@ -202,17 +213,21 @@ def note_view(request, pk: int):
         "form": form,
     }
     if previewed and "send" in request.POST:
-        expected = _expected(request.POST.get("expected"))
-        changed = expected is None
-        if not changed and (families.to_send or families.earlier):
-            try:
-                return _send(request, session, text, include_waiting, expected)
-            except services.NoteCountChanged:  # changed meanwhile: counted under the lock
-                changed = True
-                families = note_families(session, text, include_waiting, timezone.now())
-        elif not changed:
-            changed = expected != 0  # nobody to write to, and the page said so
-        context["count_changed"] = changed
+        if _previewed(request.POST) != (text, include_waiting):
+            # Edited below the preview: show what would go out now (Ruling 248).
+            context["note_changed"] = True
+        else:
+            expected = _expected(request.POST.get("expected"))
+            changed = expected is None
+            if not changed and (families.to_send or families.earlier):
+                try:
+                    return _send(request, session, text, include_waiting, expected)
+                except services.NoteCountChanged:  # changed meanwhile: counted under the lock
+                    changed = True
+                    families = note_families(session, text, include_waiting, timezone.now())
+            elif not changed:
+                changed = expected != 0  # nobody to write to, and the page said so
+            context["count_changed"] = changed
     count = len(families.to_send)
     context.update({
         "goes_to": goes_to(count),
@@ -221,8 +236,10 @@ def note_view(request, pk: int):
     if previewed:
         first = families.to_send[0] if families.to_send else Signup(session=session, name="Anna")
         nobody_left = families.earlier is not None and not families.to_send
+        subject, html = preview_email(session, first, text)
         context.update({
-            "preview_html": preview_html(session, first, text),
+            "subject": subject,  # above the email, as a mail app shows it (Ruling 255)
+            "preview_html": html,
             "text": text,
             "include_waiting": include_waiting,
             "count": count,

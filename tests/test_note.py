@@ -18,7 +18,7 @@ from django.db import connection
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone, translation
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 
 from modules.notifications import EmailNotifier, NotificationError
 from signups import messages, services
@@ -741,8 +741,10 @@ def test_preview_shows_the_email_the_count_and_the_send_button(admin_client):
     assert html.count("Goes to 2 families.") == 2  # above the form and with the preview
     assert re.search(r'<input type="submit" name="send" value="Send to 2 families"', html)
     assert 'name="expected" value="2"' in html
-    assert re.search(r'<input type="hidden" name="text" value="Bring &lt;shoes&gt;\nand a snack"', html)
-    assert 'name="include_waiting"' not in html.split("<iframe", 1)[1]  # not ticked
+    assert re.search(
+        r'<input type="hidden" name="previewed_text" value="Bring &lt;shoes&gt;\nand a snack"', html
+    )
+    assert '<input type="hidden" name="previewed_waiting" value="0">' in html  # not ticked
     assert mail.outbox == [] and SessionNote.objects.count() == 0
 
 
@@ -752,8 +754,7 @@ def test_preview_keeps_the_text_in_the_box(admin_client):
     html = page(admin_client, s, text="Bring shoes", include_waiting="on")
     assert re.search(r"<textarea[^>]*>\s*Bring shoes</textarea>", html)
     assert re.search(r'<input type="checkbox" name="include_waiting"[^>]*checked', html)
-    send_form = html.split("<iframe", 1)[1]
-    assert '<input type="hidden" name="include_waiting" value="on">' in send_form
+    assert '<input type="hidden" name="previewed_waiting" value="1">' in html
 
 
 def test_preview_send_singular(admin_client):
@@ -772,7 +773,9 @@ def test_nobody_to_write_to_shows_the_count_and_no_send_button(admin_client):
     assert "Goes to 0 families." in html
     assert "<iframe" in html and "Hello Anna," in srcdoc(html)  # a placeholder family
     assert 'name="send"' not in html
-    response = admin_client.post(note_url(s), {"text": "Bring shoes", "send": "1", "expected": "0"}, **EN)
+    response = admin_client.post(
+        note_url(s), {"text": "Bring shoes", "previewed_text": "Bring shoes", "send": "1", "expected": "0"}, **EN
+    )
     assert response.status_code == 200 and mail.outbox == [] and SessionNote.objects.count() == 0
 
 
@@ -781,7 +784,7 @@ def test_a_changed_count_shows_the_preview_again_and_sends_nothing(admin_client)
     make_signup(s)
     make_signup(s)
     response = admin_client.post(
-        note_url(s), {"text": "Bring shoes", "send": "1", "expected": "1"}, **EN
+        note_url(s), {"text": "Bring shoes", "previewed_text": "Bring shoes", "send": "1", "expected": "1"}, **EN
     )
     html = response.content.decode()
     assert response.status_code == 200
@@ -807,7 +810,7 @@ def test_a_family_joining_between_the_check_and_the_lock_shows_the_preview_again
 
     monkeypatch.setattr(services, "send_note", joining_meanwhile)
     response = admin_client.post(
-        note_url(s), {"text": "Bring shoes", "send": "1", "expected": "1"}, **EN
+        note_url(s), {"text": "Bring shoes", "previewed_text": "Bring shoes", "send": "1", "expected": "1"}, **EN
     )
     html = response.content.decode()
     assert response.status_code == 200
@@ -823,14 +826,18 @@ def test_a_family_joining_between_the_check_and_the_lock_shows_the_preview_again
 def test_a_missing_or_odd_count_sends_nothing(admin_client, expected):
     s = make_session()
     make_signup(s)
-    admin_client.post(note_url(s), {"text": "Bring shoes", "send": "1", "expected": expected}, **EN)
+    admin_client.post(
+        note_url(s), {"text": "Bring shoes", "previewed_text": "Bring shoes", "send": "1", "expected": expected}, **EN
+    )
     assert mail.outbox == [] and SessionNote.objects.count() == 0
 
 
 def test_send_rechecks_the_text(admin_client):
     s = make_session()
     make_signup(s)
-    response = admin_client.post(note_url(s), {"text": "x" * 1001, "send": "1", "expected": "1"}, **EN)
+    response = admin_client.post(
+        note_url(s), {"text": "x" * 1001, "previewed_text": "x" * 1001, "send": "1", "expected": "1"}, **EN
+    )
     assert response.status_code == 200 and 'class="errorlist"' in response.content.decode()
     assert mail.outbox == [] and SessionNote.objects.count() == 0
 
@@ -853,14 +860,16 @@ def test_send_needs_the_csrf_token():
 
 
 def send(client, session, text="Bring indoor shoes", expected=None, **extra):
+    """Press Send on the preview of ``text``: the box and its hidden copies say the same."""
+    waiting = bool(extra.get("include_waiting"))
     if expected is None:  # the families the preview would count: those the note has not reached
-        families = notes.note_families(
-            session, notes.normalise_note(text), bool(extra.get("include_waiting")), timezone.now()
-        )
+        families = notes.note_families(session, notes.normalise_note(text), waiting, timezone.now())
         expected = len(families.to_send)
-    return client.post(
-        note_url(session), {"text": text, "send": "1", "expected": str(expected), **extra}, **EN
-    )
+    data = {
+        "text": text, "previewed_text": text, "previewed_waiting": "1" if waiting else "0",
+        "send": "1", "expected": str(expected), **extra,
+    }
+    return client.post(note_url(session), data, **EN)
 
 
 def test_send_emails_each_family_and_lands_on_the_session_page(admin_client):
@@ -1054,6 +1063,110 @@ def test_ticking_the_waiting_list_afterwards_sends_to_the_waiting_families_only(
     shown = messages_of(send(admin_client, s, text="Bring shoes", include_waiting="on"))
     assert shown == ["Note sent to 1 family."]
     assert [pk for pk, _message in recorder.sent] == [will.pk]
+
+
+# --- what is sent is what is in the box (Ruling 248) ---------------------------------
+
+def test_send_with_a_text_changed_after_the_preview_shows_the_preview_again(admin_client):
+    s = make_session()
+    make_signup(s)
+    page(admin_client, s, text="We meet at 13 Uhr")
+    # The organiser corrects the box below the preview, then presses Send.
+    response = admin_client.post(note_url(s), {
+        "text": "We meet at 12 Uhr", "previewed_text": "We meet at 13 Uhr", "previewed_waiting": "0",
+        "send": "1", "expected": "1",
+    }, **EN)
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "The note changed since the preview; check and send again." in html
+    assert "12 Uhr" in srcdoc(html) and "13 Uhr" not in srcdoc(html)
+    assert '<input type="hidden" name="previewed_text" value="We meet at 12 Uhr">' in html
+    assert "The number of families changed" not in html
+    assert mail.outbox == [] and SessionNote.objects.count() == 0
+    send(admin_client, s, text="We meet at 12 Uhr")  # Send on the new preview
+    [sent] = mail.outbox
+    assert "We meet at 12 Uhr" in sent.body and "13 Uhr" not in sent.body
+
+
+def test_ticking_the_waiting_list_after_the_preview_shows_the_preview_again(admin_client):
+    s = make_session()
+    make_signup(s)
+    make_signup(s, status=Signup.Status.WAITING)
+    response = admin_client.post(note_url(s), {
+        "text": "Bring shoes", "include_waiting": "on",
+        "previewed_text": "Bring shoes", "previewed_waiting": "0", "send": "1", "expected": "1",
+    }, **EN)
+    html = response.content.decode()
+    assert "The note changed since the preview; check and send again." in html
+    assert "Goes to 2 families." in html and 'value="Send to 2 families"' in html
+    assert '<input type="hidden" name="previewed_waiting" value="1">' in html
+    assert mail.outbox == [] and SessionNote.objects.count() == 0
+
+
+def test_send_without_the_previews_copy_sends_nothing(admin_client):
+    s = make_session()
+    make_signup(s)
+    response = admin_client.post(note_url(s), {"text": "Bring shoes", "send": "1", "expected": "1"}, **EN)
+    assert response.status_code == 200
+    assert "The note changed since the preview; check and send again." in response.content.decode()
+    assert mail.outbox == [] and SessionNote.objects.count() == 0
+
+
+def test_a_line_break_sent_as_crlf_is_the_same_note(admin_client):
+    s = make_session()
+    make_signup(s)
+    response = admin_client.post(note_url(s), {
+        "text": "Bring shoes\r\nand a snack", "previewed_text": "Bring shoes\nand a snack\r\n",
+        "previewed_waiting": "0", "send": "1", "expected": "1",
+    }, **EN)
+    assert response.status_code == 302 and len(mail.outbox) == 1
+
+
+def test_the_box_and_send_are_one_form(admin_client):
+    """Send posts the box itself; the preview's copies only check it (Ruling 248)."""
+    s = make_session()
+    make_signup(s)
+    html = page(admin_client, s, text="Bring shoes")
+    [form] = re.findall(r'<form method="post" class="note-form"[^>]*>.*?</form>', html, re.S)
+    for part in ('name="text"', 'name="include_waiting"', 'name="previewed_text"', 'name="send"', "<iframe"):
+        assert part in form, part
+    assert html.count("<form") == 2  # this one and the admin's sign-out form
+
+
+# --- the buttons are pressed once (Ruling 253) -------------------------------------
+
+def test_the_page_disables_its_buttons_when_the_form_is_sent(admin_client):
+    s = make_session()
+    make_signup(s)
+    html = page(admin_client, s, text="Bring shoes")
+    [script] = [js for js in re.findall(r"<script>(.*?)</script>", html, re.S) if "note-form" in js]
+    assert '"submit"' in script and ".disabled = " in script
+    assert "preventDefault" in script  # a second submit while the first is on its way
+    assert "setTimeout" in script  # disabled after the submit event, so "send" is still posted
+
+
+# --- the preview shows the subject (Ruling 255) --------------------------------------
+
+def test_preview_shows_the_subject_above_the_email(admin_client):
+    s = make_session(title="Fun <b>day</b>")
+    make_signup(s)
+    html = page(admin_client, s, text="Bring shoes")
+    assert "Subject: Note about «Fun &lt;b&gt;day&lt;/b&gt;»" in html
+    assert html.index("Subject: ") < html.index("<iframe")
+
+
+# --- the history in the club's language (Ruling 256) ---------------------------------
+
+def test_the_history_is_in_the_installations_language(admin_client, settings):
+    settings.LANGUAGE_CODE = "de"
+    s = make_session()
+    make_signup(s)
+    response = send(admin_client, s)
+    assert messages_of(response) == ["Note sent to 1 family."]  # the organiser's own language
+    with translation.override("de"):
+        german = ngettext("Note sent to %(n)d family.", "Note sent to %(n)d families.", 1) % {"n": 1}
+    assert german != "Note sent to 1 family."  # the catalogue has it
+    assert LogEntry.objects.get().get_change_message() == german
 
 
 def test_the_email_is_in_the_installations_language_under_an_english_browser(admin_client, settings):

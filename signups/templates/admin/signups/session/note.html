@@ -8,7 +8,41 @@
 .note-page .note-preview { margin-block-start: 2rem; }
 .note-page .note-preview iframe { display: block; inline-size: 100%; max-inline-size: 680px; block-size: 900px; margin: 0 0 1rem; border: 1px solid var(--border-color); border-radius: 4px; background: #fff; }
 .note-page .note-preview h2 { margin: 0 0 .5rem; font-size: 1rem; }
+.note-page .note-preview p { margin: 0 0 .5rem; }
+.note-page .note-subject { overflow-wrap: anywhere; }
 </style>
+{% endblock %}
+
+{% block extrahead %}{{ block.super }}
+<script>
+// Each button is pressed once (Ruling 253): a second click while the page is on its way
+// would post again. The server's guard stays the real protection.
+document.addEventListener("DOMContentLoaded", function () {
+  var form = document.querySelector("form.note-form");
+  if (!form) return;
+  var busy = false;
+  function buttons(disabled) {
+    form.querySelectorAll("[type=submit]").forEach(function (button) { button.disabled = disabled; });
+  }
+  form.addEventListener("submit", function (event) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    busy = true;
+    // Only after this event: the request names the button pressed (Send or Preview),
+    // and a disabled button would not be named.
+    setTimeout(function () { buttons(true); }, 0);
+  });
+  // Back on this page from the browser's history: the buttons work again.
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) {
+      busy = false;
+      buttons(false);
+    }
+  });
+});
+</script>
 {% endblock %}
 
 {% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} note-page{% endblock %}
@@ -28,6 +62,7 @@
   <p>{{ goes_to }}</p>
   {% if without_email %}<p>{% blocktranslate with names=without_email %}No email address, please tell them yourself: {{ names }}{% endblocktranslate %}</p>{% endif %}
 </div>
+{# One form: Send posts the box itself, and the preview's copies only check that it still says the same (Ruling 248). #}
 <form method="post" class="note-form">{% csrf_token %}
   <fieldset class="module aligned">
     <div class="form-row">
@@ -47,23 +82,25 @@
   <div class="submit-row">
     <input type="submit" value="{% translate 'Preview' %}"{% if not preview_html %} class="default"{% endif %}>
   </div>
-</form>
 {% if preview_html %}
 <section class="note-preview" aria-labelledby="note-preview-heading">
   <h2 id="note-preview-heading">{% translate "Preview" %}</h2>
+  {% if note_changed %}<p class="errornote">{% translate "The note changed since the preview; check and send again." %}</p>{% endif %}
   {% if count_changed %}<p class="errornote">{% translate "The number of families changed; check and send again." %}</p>{% endif %}
   <p>{{ goes_to }}</p>
   {% if already_sent %}<p>{{ already_sent }}</p>{% elif left_out %}<p>{{ left_out }}</p>{% endif %}
+  <p class="note-subject">{% blocktranslate with subject=subject %}Subject: {{ subject }}{% endblocktranslate %}</p>
   <iframe srcdoc="{{ preview_html }}" sandbox="" title="{% translate 'Preview' %}"></iframe>
-  {% if count %}<form method="post">{% csrf_token %}
-    <input type="hidden" name="text" value="{{ text }}">
-    {% if include_waiting %}<input type="hidden" name="include_waiting" value="on">{% endif %}
+  {% if count %}
+    <input type="hidden" name="previewed_text" value="{{ text }}">
+    <input type="hidden" name="previewed_waiting" value="{{ include_waiting|yesno:'1,0' }}">
     <input type="hidden" name="expected" value="{{ count }}">
     <div class="submit-row">
       <input type="submit" name="send" value="{{ send_label }}" class="default">
     </div>
-  </form>{% endif %}
+  {% endif %}
 </section>
 {% endif %}
+</form>
 </div>
 {% endblock %}
