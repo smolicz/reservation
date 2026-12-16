@@ -51,7 +51,8 @@ Then open that address on the phone.
 
 ## 2. Design the club's look
 
-Open **Website → Appearance**. The previews below the form follow every change at once.
+Open **Website → Appearance**. The previews follow every change at once: beside the form on a
+wide screen, below it on a narrower one.
 
 1. Type a club name and save.
    **Expect:** the first step is ticked off on the start page.

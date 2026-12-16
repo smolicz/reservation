@@ -324,7 +324,11 @@ want reminders simply does not schedule it.
 
 ## Your club's look
 
-In the organiser area, open **Website → Appearance**.
+In the organiser area, open **Website → Appearance**. The page is in
+sections (**Your club**, **Colours**, **Letters**, **Shapes and header**,
+**Home page**, **Cover picture**, **Contact** and **Your styles**); on a wide
+screen the previews sit beside them and stay in view as you scroll, and on a
+narrower one they follow the form, with **See the previews** at the top.
 
 - **Ready-made styles:** nine styles set the colours, background, letters,
   corners and header with one click. Forest, Lake, Berry, Sunshine, Coral and
@@ -452,13 +456,12 @@ In the organiser area, open **Website → Appearance**.
   YouTube, TikTok, LinkedIn, WhatsApp) or else by the address without
   `www.`, such as `turnverein-muster.ch`. The previews show both once saved.
 
-The preview below the form shows the home page in light and dark mode side
-by side, with your real upcoming sessions, and the confirmation email members
-receive; **Show** switches the two pages to a session page. It follows your
-changes as you make them, including the club name, the welcome text, the
-cover's focus and a new cover picture you have chosen but not yet saved
-(nothing is uploaded before **Save**). Once you save, members see the new look
-straight away.
+The preview shows the home page in light and dark mode, with your real
+upcoming sessions, and the confirmation email members receive; **Show**
+switches the two pages to a session page. It follows your changes as you
+make them, including the club name, the welcome text, the cover's focus and
+a new cover picture you have chosen but not yet saved (nothing is uploaded
+before **Save**). Once you save, members see the new look straight away.
 
 **Recently used**, below the ready-made styles, keeps the last six looks you
 replaced, with the date each was in use until. One click puts an earlier look
