@@ -85,6 +85,7 @@ apply.oninput = () => {
     field.value = look[n];
     field.dispatchEvent(new Event(field.options ? "change" : "input", { bubbles: true }));
   }
+  apply.value = ""; // taken over once: later edits win on Save (Ruling 971)
   mark(false);
 };
 apply.onblur = () => apply.value.trim() && !read() && mark(true);

@@ -92,10 +92,15 @@ def plan_label(plan: PlannedLook, today) -> str:
 def next_free_day(plans, plan: PlannedLook) -> date:
     """The first day after ``plan`` that none of ``plans`` covers: adjacent plans run on, so
     the club's own look comes back only after the last of them (Ruling 837)."""
-    day = plan.ends_on + timedelta(days=1)
-    while (covering := plan_for(day, plans)) is not None:
-        day = covering.ends_on + timedelta(days=1)
-    return day
+    day = plan.ends_on
+    # A plan written before Ruling 970 may run to the last date there is: it stops there.
+    while day < date.max:
+        day += timedelta(days=1)
+        covering = plan_for(day, plans)
+        if covering is None:
+            return day
+        day = covering.ends_on
+    return date.max
 
 
 def running_plan_notice() -> str:

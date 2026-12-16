@@ -373,3 +373,45 @@ Where the build differs from or adds to §2–§4, these record what was done.
     `remove_plans` into a viewer's page, and the test that a viewer sees no planning
     field caught it. The rule names no field now.
   - The test is `tests/test_plan_labels.py`.
+
+## 7. The code review (Rulings 970–974)
+
+A review of the theming diff of rounds 51 and 52 found these. Each fix has its test in
+`tests/test_plan_edges.py`, which failed before the fix.
+
+- **Ruling 970 — a plan's last day is at most two years ahead.**
+  - A plan from today until 31.12.9999, meaning "for ever", was saved. From then on the
+    editor answered 500 for every editor: `next_free_day` added a day to the last date
+    there is. Nothing in the editor could remove the plan.
+  - `_check_the_plan` now refuses a last day more than two years after today (the same
+    date, the 29th of February as the 28th): «The last day can be at most two years
+    ahead.» on the last-day field. A plan is for a while; the club's own look is the one
+    for good.
+  - `next_free_day` stops at `date.max`, so a plan saved before this ruling still lets the
+    editor open.
+- **Ruling 971 — a pasted code is taken over once.**
+  - The paste box kept its code after the script had filled the fields. Saving then took
+    the code over again on the server (Ruling 876) and undid every change made after the
+    paste, such as a colour or a ready-made style.
+  - `look-code.js` now empties the box once it has filled the fields. Only a page without
+    the script posts the code, and there the code is the only way the look changes.
+- **Ruling 972 — no refusal that the page can't show.**
+  - The style and plan fields (`OPTIONAL_FIELDS`) were always in the form, even when the
+    editor didn't show them. A plan ticked for removal that ended at midnight while the
+    page was open, or a style removed on another page, refused the whole post with
+    «Please correct the error below.» and no error to correct.
+  - Two changes:
+    - The admin's `get_form` leaves out the fields its page doesn't show.
+    - The remove boxes leave out ticked rows that are gone instead of refusing them
+      (`GoneIsFine`). A gone row is gone either way, and ended plans are pruned on save
+      anyway.
+  - A plan of a style that is gone, with no style left, is dropped with the hidden field.
+    The page after saving shows no plan.
+  - The logo's and the cover's remove ticks stay in the form: a tick box can't refuse.
+- **Ruling 973 — a code longer than 400 characters: no change.** The script has no length
+  limit, but the paste box has `maxlength="400"`, so a browser never holds a longer code.
+  The five control characters that Python reads as spaces and the script doesn't
+  (U+001C–U+001F, U+0085) are left as they are; no messenger puts them around a code.
+- **Ruling 974 — pasting when the saved look has no code: no change.** When the stored
+  look is one this version can't write (Ruling 872), the row shows a dash and the script
+  doesn't start, so a paste takes effect only on Save. This happens only after a downgrade.

@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib import admin, messages
+from django.contrib.admin.utils import flatten_fieldsets
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
@@ -24,7 +25,7 @@ from signups.month import month_overview
 from signups.pictures import process_upload
 from signups.spotlight import pick_spotlight
 from signups.views import upcoming_sessions
-from theming.forms import AppearanceForm
+from theming.forms import OPTIONAL_FIELDS, AppearanceForm
 from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
 from theming.look_code import look_code as code_of
@@ -474,6 +475,14 @@ class AppearanceAdmin(admin.ModelAdmin):
     def get_queryset(self, request):
         # Pictures are served by their own views; the editor only needs their types and sizes.
         return super().get_queryset(request).defer(*BLOB_FIELDS)
+
+    def get_form(self, request, obj=None, **kwargs):
+        """The form of the page: a style or plan field the page does not show is left out, so it
+        can never refuse a post with an error no one sees (Ruling 972)."""
+        fields = kwargs.pop("fields", None) or flatten_fieldsets(self.get_fieldsets(request, obj))
+        form = super().get_form(request, obj, fields=fields, **kwargs)
+        hidden = {name: None for name in OPTIONAL_FIELDS if name not in fields}
+        return type(form)(form.__name__, (form,), hidden) if hidden else form
 
     def get_fieldsets(self, request, obj=None):
         has_logo = obj is not None and bool(obj.logo_type)

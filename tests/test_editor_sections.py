@@ -100,9 +100,10 @@ def test_a_viewer_with_logo_and_cover(client):
 @pytest.mark.parametrize("logo, cover, styles", [(False, False, False), (True, True, True),
                                                  (True, False, True), (False, True, False)])
 def test_every_form_field_is_in_exactly_one_place(admin_client, logo, cover, styles):
-    """The form always has the four remove fields and the plan's three; a section shows each
-    remove field only when there is something to remove (as before this round), the plan's
-    with a style to plan (round 51)."""
+    """A section shows each remove field only when there is something to remove (as before
+    this round), the plan's with a style to plan (round 51). The form always has the logo's and
+    the cover's remove ticks; the styles' and plans' fields only when they are shown, so a
+    hidden one can never refuse a post (Ruling 972)."""
     if logo:
         with_a_logo()
     if cover:
@@ -114,9 +115,7 @@ def test_every_form_field_is_in_exactly_one_place(admin_client, logo, cover, sty
     assert [name for name, count in Counter(names).items() if count > 1] == []
     form = response.context["adminform"].form
     assert set(names) - READ_ONLY <= set(form.fields)
-    unshown = {"remove_logo": not logo, "remove_cover": not cover, "remove_styles": not styles,
-               "plan_style": not styles, "plan_from": not styles, "plan_until": not styles,
-               "remove_plans": True}
+    unshown = {"remove_logo": not logo, "remove_cover": not cover}
     assert set(form.fields) - set(names) == {name for name, left_out in unshown.items() if left_out}
     assert set(LOOK) <= set(names)
 

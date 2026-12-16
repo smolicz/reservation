@@ -26,6 +26,9 @@ MAX_LOGO_SIDE = 4096  # pixels; a logo is drawn at 512 at most
 MAX_STYLES = 6  # the limit's message says "six" (Ruling 390)
 MAX_PLANS = 6  # as many as the styles; the message says "six" (Ruling 809)
 PLAN_FIELDS = ("plan_style", "plan_from", "plan_until")
+# The editor shows these only when there is something to choose or remove (Rulings 401, 834);
+# its page leaves out the ones it does not show (Ruling 972).
+OPTIONAL_FIELDS = ("remove_styles", *PLAN_FIELDS, "remove_plans")
 HEADER_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning)
 
 
@@ -58,7 +61,32 @@ class OneLineField(forms.CharField):
         return " ".join(super().to_python(value).split())
 
 
-class PlanBoxes(forms.ModelMultipleChoiceField):
+def two_years_after(day):
+    """The same day two years on; the 29th of February becomes the 28th (Ruling 970)."""
+    try:
+        return day.replace(year=day.year + 2)
+    except ValueError:
+        return day.replace(year=day.year + 2, day=28)
+
+
+class GoneIsFine:
+    """Tick boxes whose ticked rows may be gone by the time the page is saved: removed on
+    another page, or a plan that ended while this one was open. They are gone either way, so
+    they are left out rather than refused; a refusal would name a box the page may no longer
+    show (Ruling 972). A key that is no number, or too long for one, is left out too."""
+
+    def clean(self, value):
+        if not isinstance(value, (list, tuple)):
+            return self.queryset.none()
+        keys = [key for key in map(str, value) if key.isdigit() and len(key) <= 18]
+        return self.queryset.filter(pk__in=keys)
+
+
+class StyleBoxes(GoneIsFine, forms.ModelMultipleChoiceField):
+    pass
+
+
+class PlanBoxes(GoneIsFine, forms.ModelMultipleChoiceField):
     """The plans of today and later as tick boxes, each named by its name and days, today's
     marked as running (Rulings 813, 836)."""
 
@@ -110,7 +138,7 @@ class AppearanceForm(forms.ModelForm):
             "you already used replaces that style. Up to six."
         ),
     )
-    remove_styles = forms.ModelMultipleChoiceField(
+    remove_styles = StyleBoxes(
         label=_("Remove styles"),
         queryset=SavedStyle.objects.none(),  # the styles of the moment, set per form
         required=False,
@@ -164,15 +192,18 @@ class AppearanceForm(forms.ModelForm):
             self._take_over_a_pasted_look()
         self._cover_focus_before = self.instance.cover_focus
         self.fields["cover_focus"].initial = self._cover_focus_before
-        self.fields["remove_styles"].queryset = SavedStyle.objects.all()
-        self.fields["remove_styles"].bound_field_class = LabelWithId
+        if "remove_styles" in self.fields:  # the admin leaves out what it does not show (Ruling 972)
+            self.fields["remove_styles"].queryset = SavedStyle.objects.all()
+            self.fields["remove_styles"].bound_field_class = LabelWithId
         self.style_refused = ""  # a name save_styles had no room for (Ruling 525)
         # The styles to plan, read once when first needed; the editor's rows use the same list,
         # so a page still reads the styles' names twice (Ruling 834).
         self._styles = None
-        self.fields["plan_style"].choices = self._style_choices
-        self.fields["remove_plans"].queryset = PlannedLook.objects.filter(ends_on__gte=timezone.localdate())
-        self.fields["remove_plans"].bound_field_class = LabelWithId
+        if "plan_style" in self.fields:
+            self.fields["plan_style"].choices = self._style_choices
+        if "remove_plans" in self.fields:
+            self.fields["remove_plans"].queryset = PlannedLook.objects.filter(ends_on__gte=timezone.localdate())
+            self.fields["remove_plans"].bound_field_class = LabelWithId
         self.plan_refused = ""  # a style save_plans could not plan after all (Ruling 834)
         # The name in use while the field is blank.
         if "club_name" in self.fields:  # a view-only user's form has no editable fields
@@ -348,6 +379,11 @@ class AppearanceForm(forms.ModelForm):
             return
         if last < timezone.localdate():
             self.add_error("plan_until", forms.ValidationError(_("The last day is in the past."), code="past"))
+            return
+        if last > two_years_after(timezone.localdate()):
+            # A plan is for a while: the club's own look is the one for good (Ruling 970).
+            self.add_error("plan_until", forms.ValidationError(
+                _("The last day can be at most two years ahead."), code="too_far"))
             return
         if style in {str(removed.pk) for removed in cleaned.get("remove_styles") or []}:
             self.add_error("plan_style", forms.ValidationError(
