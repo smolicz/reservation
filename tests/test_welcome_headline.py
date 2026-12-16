@@ -140,3 +140,279 @@ def test_a_planned_look_and_a_previewed_look_keep_the_saved_style():
     assert theme.layout == "cards" and theme.welcome_words == ("Hallo", "mehr", False)
     look = {name: getattr(Appearance.load(), name) for name in LOOK} | {"layout": "list"}
     assert preview_theme(look).welcome_style == "headline"
+
+
+# --- the home page (Rulings 2704-2707, 2721, 2722, 2730-2732; plan task 3) ----------------------
+
+import re  # noqa: E402
+from datetime import timedelta  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.template import engines  # noqa: E402
+from django.templatetags.static import static  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from signups import views  # noqa: E402
+from tests.factories import make_session, make_signup  # noqa: E402
+from tests.test_appearance_admin import PNG  # noqa: E402
+from tests.test_card_style import rules  # noqa: E402
+from tests.test_cover_tint import with_cover  # noqa: E402
+
+HOME = ROOT / "signups/templates/signups/home.html"
+WELCOME_CSS = ROOT / "signups/static/signups/welcome.css"
+SHEET = f'<link rel="stylesheet" href="{static("signups/welcome.css")}">'
+# What this round adds to home.html (Rulings 2721, 2722): the sheet before the tint's, and the
+# headline around the welcome's paragraph, which stays as it was.
+LINK = "{% if theme.welcome_words %}<link rel=\"stylesheet\" href=\"{% static 'signups/welcome.css' %}\">{% endif %}"
+OPEN = ('{% with words=theme.welcome_words %}{% if words %}<div class="welcome-words"><p class="welcome-lead'
+        '{% if words.2 %} long{% endif %}">{{ words.0 }}</p>{% if words.1 %}<p>{{ words.1|linebreaksbr }}</p>'
+        "{% endif %}</div>{% else %}")
+CLOSE = "{% endif %}{% endwith %}"
+PLAIN = "<p>{{ theme.welcome_text|linebreaksbr }}</p>"
+OLD_LINE = "  {% if theme.welcome_text %}<p>{{ theme.welcome_text|linebreaksbr }}</p>{% endif %}{% if theme.cover"
+TINT_LINK = ('{% if theme.cover and theme.cover.tint != "none" %}'
+             "<link rel=\"stylesheet\" href=\"{% static 'signups/tint.css' %}\">{% endif %}")
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+SHORT = "Willkommen beim Familienverein!"
+TEXT = SHORT + "\nWir basteln, singen und spielen.\nJeden Mittwoch im Gemeinschaftsraum."
+REST = "<p>Wir basteln, singen und spielen.<br>Jeden Mittwoch im Gemeinschaftsraum.</p>"
+
+
+def home(client, path="/"):
+    response = client.get(path, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def head(html):
+    return html[:html.index("</head>")]
+
+
+def welcome(html):
+    match = re.search(r'<section class="card welcome[^"]*"[^>]*>.*?</section>', html, re.S)
+    return match.group(0) if match else None
+
+
+def without_this_round():
+    """Today's home.html less this round's additions."""
+    return HOME.read_text(encoding="utf-8").replace(LINK, "").replace(OPEN, "").replace(PLAIN + CLOSE, PLAIN)
+
+
+def home_now_and_before(client, path="/"):
+    before = {}
+    real = views.render
+
+    def spy(request, template_name, context=None, *args, **kwargs):
+        before["html"] = engines["django"].from_string(without_this_round()).render(context, request)
+        return real(request, template_name, context, *args, **kwargs)
+
+    with mock.patch.object(views, "render", spy):
+        now = home(client, path)
+    return CSRF.sub("", now), CSRF.sub("", before["html"])
+
+
+def test_home_html_has_the_additions_once_each():
+    source = HOME.read_text(encoding="utf-8")
+    assert source.count(LINK) == 1 and source.count(OPEN) == 1 and source.count(PLAIN + CLOSE) == 1
+    assert source.count("welcome.css") == 1 and source.count("welcome_words") == 2
+    # The plain paragraph keeps its place on its one line, nothing around it moved (Ruling 2721).
+    assert "  {% if theme.welcome_text %}" + OPEN + PLAIN + CLOSE + "{% endif %}{% if theme.cover" in source
+    assert OLD_LINE in without_this_round()
+    # Before the tint's sheet, which ends the scripts block, after cover.css (Ruling 2722).
+    scripts = source[source.index("{% block scripts %}"):]
+    scripts = scripts[:scripts.index("{% endblock %}")]
+    assert scripts.endswith(LINK + TINT_LINK)
+    assert scripts.index("signups/cover.css") < scripts.index(LINK)
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+@pytest.mark.parametrize("fields", [
+    {}, {"welcome_text": TEXT}, {"welcome_text": SHORT, "logo": PNG, "logo_type": "image/png"},
+    {"welcome_text": TEXT, "cover": "band"}, {"welcome_text": TEXT, "cover": "tall"},
+    {"welcome_text": TEXT, "cover": "beside", "cover_tint": "duo"},
+    {"cover": "beside", "logo": PNG, "logo_type": "image/png"},
+    {"welcome_text": TEXT, "notice_text": "Sommerpause", "header": "colour", "edge": "wave"},
+])
+@pytest.mark.parametrize("style", ["plain", "big"])
+def test_plain_the_page_is_byte_for_byte_as_before(client, layout, fields, style):
+    """Rulings 2704, 2732: with «Plain text» (or a value this version does not know) every
+    addition renders empty."""
+    fields = dict(fields)
+    cover = fields.pop("cover", None)
+    if cover:
+        with_cover(cover_style=cover, layout=layout, welcome_style=style, **fields)
+    else:
+        set_appearance(layout=layout, welcome_style=style, **fields)
+    make_session(title="Soon")
+    now, before = home_now_and_before(client)
+    assert now == before
+    assert "welcome-words" not in now and "welcome-lead" not in now and "welcome.css" not in now
+
+
+@pytest.mark.parametrize("fields", [
+    {}, {"logo": PNG, "logo_type": "image/png"}, {"cover": "band"}, {"cover": "beside", "logo": PNG,
+                                                                     "logo_type": "image/png"},
+    {"welcome_text": "\nHallo\nmehr"}, {"welcome_text": "  \r\nHallo"},  # no first line: plain (Ruling 2703)
+])
+def test_a_headline_without_a_first_line_is_as_before(client, fields):
+    fields = dict(fields)
+    cover = fields.pop("cover", None)
+    if cover:
+        with_cover(cover_style=cover, welcome_style="headline", **fields)
+    else:
+        set_appearance(welcome_style="headline", **fields)
+    now, before = home_now_and_before(client)
+    assert now == before
+    assert "welcome-words" not in now and "welcome.css" not in now
+
+
+@pytest.mark.parametrize("logo", [False, True])
+@pytest.mark.parametrize("cover", [None, "band", "tall", "beside"])
+def test_the_headline_in_every_cover_style_and_none(client, cover, logo):
+    """Rulings 2704, 2706: the words sit where the paragraph sat; the logo keeps its place, the
+    cover is as before."""
+    fields = {"welcome_text": TEXT, "welcome_style": "headline"}
+    if logo:
+        fields.update(logo=PNG, logo_type="image/png")
+    if cover:
+        with_cover(cover_style=cover, **fields)
+    else:
+        set_appearance(**fields)
+    html = home(client)
+    card = welcome(html)
+    words = f'<div class="welcome-words"><p class="welcome-lead">{SHORT}</p>{REST}</div>'
+    assert html.count(words) == 1 and words in card
+    assert "<br>" not in card.split('<p class="welcome-lead">')[1].split("</p>")[0]
+    assert ('<img src="/brand/logo?v=' in card.split(words)[0]) is logo  # the logo first, as before
+    if cover == "beside":
+        assert card.index(words) < card.index('<div class="cover cover-beside')  # the picture after
+    classes = {None: "card welcome", "band": "card welcome welcome-over-cover",
+               "tall": "card welcome welcome-over-cover", "beside": "card welcome welcome-beside"}
+    assert card.startswith(f'<section class="{classes[cover]}">')
+    assert SHEET in head(html) and html.count("welcome.css") == 1
+    # The rest of the page is the plain page's: the same once the words are a paragraph again.
+    now, before = home_now_and_before(client)
+    assert now.replace(SHEET, "").replace(words, f"<p>{SHORT}<br>{REST[3:-4]}</p>") == before
+
+
+def test_a_welcome_of_one_line_has_no_second_paragraph(client):
+    set_appearance(welcome_text=SHORT, welcome_style="headline")
+    assert f'<div class="welcome-words"><p class="welcome-lead">{SHORT}</p></div>' in welcome(home(client))
+
+
+@pytest.mark.parametrize("length, long", [(90, False), (91, True)])
+def test_a_long_first_line_is_marked(client, length, long):
+    lead = ("Wort " * 20)[:length - 1] + "."
+    set_appearance(welcome_text=lead + "\nmehr", welcome_style="headline")
+    card = welcome(home(client))
+    assert f'<p class="welcome-lead{" long" if long else ""}">{lead}</p><p>mehr</p>' in card
+
+
+def test_html_in_the_text_is_escaped_in_both_parts(client):
+    set_appearance(welcome_text='<b>Hallo</b> & "ihr"\n<script>alert(1)</script>\n<i>x</i>', welcome_style="headline")
+    card = welcome(home(client))
+    assert ('<p class="welcome-lead">&lt;b&gt;Hallo&lt;/b&gt; &amp; &quot;ihr&quot;</p>'
+            "<p>&lt;script&gt;alert(1)&lt;/script&gt;<br>&lt;i&gt;x&lt;/i&gt;</p>") in card
+    assert "<script>alert" not in card and "<b>" not in card
+
+
+def test_the_first_line_is_no_heading(client):
+    """Ruling 2704: the page's outline stays «Upcoming sessions» first."""
+    set_appearance(welcome_text=TEXT, welcome_style="headline")
+    html = home(client)
+    assert not re.search(r"<h[1-6]", welcome(html))
+    main = html[html.index("<main"):]
+    assert re.search(r"<h([1-6])[^>]*>([^<]*)<", main).groups() == ("1", "Upcoming sessions")
+
+
+def test_the_sheet_comes_before_the_tint_and_after_cover_css(client):
+    with_cover(cover_style="tall", cover_tint="duo", layout="cards", month_overview=True, motion="fade",
+               welcome_text=TEXT, welcome_style="headline", header="colour", edge="curve")
+    make_session(title="Soon", spotlight=True)
+    make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
+    sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(home(client)))
+    assert sheets == ["site", "cards", "spotlight", "month", "cover", "welcome", "tint", "edge", "motion"]
+    set_appearance(cover_tint="none", cover_style="band")
+    sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(home(client)))
+    assert sheets == ["site", "cards", "spotlight", "month", "welcome", "edge", "motion"]
+
+
+def test_other_pages_never_show_it(client):
+    """Ruling 2710: only the home page."""
+    with_cover(cover_style="beside", welcome_text=TEXT, welcome_style="headline")
+    session = make_session()
+    signup = make_signup(session)
+    for path in (reverse("session_detail", args=[session.public_id]), "/privacy/", "/my/",
+                 reverse("manage", args=[signup.token])):
+        html = home(client, path)
+        assert "welcome-lead" not in html and "welcome.css" not in html, path
+
+
+def test_the_page_description_is_the_whole_text_as_before(client):
+    """The link previews' description reads the welcome text as it always did (Ruling 2710)."""
+    set_appearance(welcome_text=TEXT)
+    plain = re.search(r'<meta name="description" content="([^"]*)"', home(client)).group(1)
+    set_appearance(welcome_style="headline")
+    assert re.search(r'<meta name="description" content="([^"]*)"', home(client)).group(1) == plain
+
+
+# --- welcome.css (Rulings 2705, 2707, 2721, 2730, 2731) ------------------------------------------
+
+def welcome_css():
+    return WELCOME_CSS.read_text(encoding="utf-8")
+
+
+def declared(*context):
+    found = {}
+    for where, selector, declarations in rules(welcome_css()):
+        if where == context:
+            found.setdefault(selector, []).extend(declarations)
+    return found
+
+
+def test_the_sheet_stays_within_its_cap():
+    assert 0 < WELCOME_CSS.stat().st_size <= 800
+    css = re.sub(r"/\*.*?\*/", "", welcome_css(), flags=re.S)
+    assert "!important" not in css and "z-index" not in css and "forced-colors" not in css
+    assert "color" not in css.replace("font", "")  # the palette's text colour, as before (Ruling 2707)
+
+
+def test_the_headline_rules():
+    assert declared() == {
+        ".welcome-words": [("min-width", "0")],
+        ".welcome-lead": [
+            ("font-family", "var(--heading-font, var(--font))"), ("font-weight", "700"),
+            ("font-size", "clamp(1.4rem, 1rem + 1.8vw, 2rem)"), ("line-height", "1.2"),
+            ("letter-spacing", "-.01em"), ("text-wrap", "balance"), ("overflow-wrap", "break-word")],
+        ".welcome-lead.long": [("font-size", "clamp(1.15rem, 1rem + .6vw, 1.35rem)"), ("line-height", "1.3")],
+        # (0,2,1): above site.css's .welcome p { margin: 0 } at (0,1,1) (Ruling 2721).
+        ".welcome .welcome-lead + p": [("margin-top", ".5rem")],
+    }
+
+
+def test_beside_the_words_take_the_paragraphs_place():
+    """Ruling 2721: cover.css's .welcome-beside > p does not match the div."""
+    assert declared("@media screen and (min-width: 48rem)") == {
+        ".welcome-beside > .welcome-words": [("grid-area", "3 / 1")]}
+    cover = (ROOT / "signups/static/signups/cover.css").read_text(encoding="utf-8")
+    assert ".welcome-beside > p { grid-area: 3 / 1; }" in cover
+
+
+def test_on_paper_14_and_12_points():
+    assert declared("@media print") == {".welcome-lead": [("font-size", "14pt")],
+                                        ".welcome-lead.long": [("font-size", "12pt")]}
+
+
+def lead_px(width, long=False):
+    """The lead's size in px at a window ``width`` (16 px to the rem)."""
+    low, mid, high = (1.15, 0.6, 1.35) if long else (1.4, 1.8, 2.0)
+    return min(max(low * 16, 16 + mid * width / 100), high * 16)
+
+
+@pytest.mark.parametrize("width", [320, 390, 768, 1024, 1280, 1920])
+def test_the_lead_stays_below_the_h1(width):
+    """Ruling 2731: site.css's h1 is clamp(1.6rem, 5vw, 2.1rem)."""
+    h1 = min(max(1.6 * 16, 5 * width / 100), 2.1 * 16)
+    assert lead_px(width) < h1 and lead_px(width, long=True) < lead_px(width)
+    site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    assert "h1 { font-size: clamp(1.6rem, 5vw, 2.1rem);" in site
