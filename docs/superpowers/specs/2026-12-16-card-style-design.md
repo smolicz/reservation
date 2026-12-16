@@ -1,0 +1,153 @@
+# Round 41: a style for the cards
+
+Status: spec. Rulings 552–565. No questions were asked; every open point is decided
+below as a ruling.
+
+## 1. Why
+
+Everything a family reads sits on a card: the welcome, each session in the list, the
+spotlight, the sign-up form, the calendar box. Today every card has the same soft
+shadow. The club can choose its colours, letters, corners, header and pattern, but the
+cards, the biggest surfaces on the page, always look the same.
+
+Theme editors let the owner choose this. Shopify's theme settings give product, collection
+and blog cards a **Style** (standard or card), with a border and a shadow
+([Shopify help: theme settings](https://help.shopify.com/manual/online-store/themes/theme-structure/theme-settings)).
+Theme documentation describes the standard style as having no shadow, and the card style
+as having a background, border and shadow
+([ThemeFox: product cards](https://themefox.helpscoutdocs.com/article/97-theme-settings-product-cards)).
+
+The look of 2025–2026 also has a playful option. Neobrutalism uses high contrast, thick
+borders and solid offset shadows
+([NN/g: neobrutalism](https://www.nngroup.com/articles/neobrutalism/)). Trend pieces for
+2026 count hard-shadow cards among the current styles and name playfulness as the
+direction ([Liquid Web: website aesthetics 2026](https://www.liquidweb.com/blog/website-aesthetics/)).
+For a children's club or a youth group, a bold card is a real choice, not a gimmick.
+
+## 2. What changes
+
+- A new choice in the editor's **Shapes and header** section, after **Corners**:
+  **Cards**, with three options.
+  - **Soft shadow**: today's look, and the default.
+  - **Outlined**: flat, with a clear thin line and no shadow.
+  - **Bold**: a thick dark outline and a solid offset shadow in the club colour.
+- Every card on the families' pages follows the choice, in both previews at once.
+
+## 3. Rulings
+
+- **Ruling 552 — the field.** Add `Appearance.CardStyle(models.TextChoices)`:
+  - `SOFT = "soft", _("Soft shadow")`
+  - `OUTLINE = "outline", _("Outlined")`
+  - `BOLD = "bold", _("Bold")`
+
+  The field is `card_style = CharField(_("Cards"), max_length=10, choices=CardStyle,
+  default=SOFT, help_text=_("How the boxes on the families' pages stand out from the
+  page."))`. It follows `corners` in the model, the form and the **Shapes and header**
+  section. It is a radio select like **Corners**, if Corners is one; otherwise the same
+  widget Corners uses.
+- **Ruling 553 — in the look.** `card_style` joins `LOOK` after `corners`.
+  - `EarlierLook` and `SavedStyle` get the field with the same default, so an earlier
+    look or a saved style made before this round brings back «Soft shadow».
+  - The migration is theming 0018, or whatever number follows round 40's. It adds the
+    three fields with the default, and nothing else.
+- **Ruling 554 — the ready-made styles leave it alone.** A ready-made style sets colours,
+  letters, corners and header (Ruling 329). The card style is the club's own choice,
+  like the pattern and the layout, so clicking a style keeps it. `PRESETS` are
+  unchanged.
+- **Ruling 555 — how the page gets it.**
+  - `Theme` gets `card_style: str`.
+  - `theme_css` sets two custom properties, `--card-line` (the whole `border` value) and
+    `--card-shadow` (the whole `box-shadow` value), in each palette it writes (light,
+    and dark where the page has one), next to the palette's colours.
+  - In `site.css`, `.card` reads `border: var(--card-line, 1px solid var(--line));
+    box-shadow: var(--card-shadow, var(--shadow));`. Soft sets neither property, so a
+    soft page renders exactly as today, byte for byte apart from the `<style>` block.
+  - No other site.css rule changes. No new stylesheet.
+- **Ruling 556 — Outlined.**
+  - Light: `--card-line: 1px solid` the page's text colour mixed at 22% into transparent
+    (`color-mix(in srgb, var(--ink) 22%, transparent)` or the computed equivalent,
+    whichever the theme code already uses for mixes). `--card-shadow: none`.
+  - Dark: the same mix of the dark text colour, at 28%, so the line reads on the dark
+    card.
+  - The line must show at least 1.5:1 against both the card and the page background,
+    for every club colour and both backgrounds. It is not a control boundary, so 3:1 is
+    not required, but it must be visible. The builder measures this.
+- **Ruling 557 — Bold.**
+  - Light: `--card-line: 2px solid var(--ink)` (the page's text colour) and
+    `--card-shadow: 4px 4px 0` the club colour, as used for buttons (the darkened
+    accent where a very light club colour gets one; Round 1's outline rule).
+  - Dark: `2px solid` the dark text colour, and a `4px 4px 0` shadow in the dark
+    palette's accent.
+  - No blur and no spread: the shadow is a solid offset block.
+- **Ruling 558 — Bold and the corners.** Bold keeps the chosen corners: square, soft
+  and round all work with a hard shadow, and the box-shadow follows the radius.
+- **Ruling 559 — what is a card.** Exactly the elements that already have the class
+  `card` on the families' pages: the welcome, the session rows and picture cards, the
+  spotlight, the sign-up form, the calendar box, the "more sessions" rows, and the cards
+  on the sent, manage, cancelled and over pages.
+  - Date tiles, chips, the notice band, the filter row, the steppers and the inputs keep
+    their own look.
+  - The picture cards in `cards.css` and the spotlight in `spotlight.css` must not
+    override the border or shadow. If one does, that rule must read the same two
+    properties. The builder checks this.
+- **Ruling 560 — hover.** No new hover or press effect. If the session card already
+  changes its shadow on hover, that rule must also read the custom property, so a bold
+  card does not lose its offset on hover. The builder checks this.
+- **Ruling 561 — where it does not apply.**
+  - Print: the existing `.card { box-shadow: none; }` stays. A bold card prints with its
+    2px outline and no shadow.
+  - Forced colours: browsers drop box shadows and draw borders in CanvasText, so no rule
+    is needed.
+  - Emails, the printable programme, the poster, the share picture, the organiser area
+    and `500.html` are unchanged.
+- **Ruling 562 — the previews.** `card_style` joins the editor script's `looks` list, so
+  both previews follow at once. The preview view reads it like `corners`. The editor
+  script's size cap rises by the bytes this adds (rounded up to the next 40), and its
+  SHA-256 pin in `tests/test_own_styles.py` and `tests/test_editor_sections.py` is
+  updated. That is the only script change.
+- **Ruling 563 — the earlier-look description.** The short description names the card
+  style when it is not soft: «outlined cards» or «bold cards», each with the
+  `"earlier look"` context like the other parts.
+- **Ruling 564 — the size caps.** site.css may grow by the two `var()` fallbacks only,
+  about 40 bytes. It stays under the 20200 cap of Ruling 551. No test cap changes for
+  site.css.
+- **Ruling 565 — German.**
+
+  | English | German |
+  |---|---|
+  | Cards | «Karten» |
+  | Soft shadow | «Weicher Schatten» |
+  | Outlined | «Umrandet» |
+  | Bold | «Kräftig» |
+  | the help text | «Wie sich die Kästen auf den Seiten der Familien von der Seite abheben.» |
+  | outlined cards | «umrandete Karten» |
+  | bold cards | «kräftige Karten» |
+
+  The German is added by the main session after landing, proved red first.
+
+## 4. Tests (the implementer writes them first)
+
+- The model, form, `LOOK`, migration and defaults: an old earlier look and an old saved
+  style come back as soft.
+- Soft renders the home page byte for byte as before, except the `<style>` block. Pin
+  this against the rendered page before the change, with the `<style>` contents removed.
+- Outlined and bold set exactly the two properties, in light and dark. Bold's shadow is
+  the club colour, and the darkened one for a very light club colour.
+- The visibility measure of Ruling 556 for the nine ready-made colours, a very light and
+  a very dark one, plain and tinted backgrounds, and light and dark palettes.
+- The `.card` rule reads the properties. No other stylesheet sets `box-shadow` or
+  `border` on a `.card` without them. Print and forced colours are as ruled.
+- The editor: the radio in **Shapes and header** after Corners, the preview parameter,
+  the script pin, a ready-made style click keeping the card style (a JS unit test if the
+  suite has them; otherwise a source check), and the earlier-look description.
+- An axe-core run and a browser check of all three styles: 390 and 1280px, light and
+  dark, list and picture-card layouts, with the spotlight and the notice on. Check there
+  is no sideways scroll; a bold card's shadow must not be clipped at 320px.
+
+## 5. Not in this round
+
+- A per-card choice (only the spotlight bold, say): one choice for the whole site keeps
+  the look consistent.
+- A glass or blurred style: it costs contrast on pictures and power on old phones.
+- Changing the buttons: they follow the corners already. A bold button might come later
+  if clubs ask.

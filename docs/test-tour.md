@@ -94,6 +94,11 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     **Expect:** the foot of every page shows the address and the link by name
     («Instagram»); the session page ends with «Questions? Write to the club»; a reply to
     any of the club's emails goes to that address.
+13. Under **Notice**, type a short line (for example «Sommerpause bis 12. August»), pick
+    a day a few days ahead under **Show until**, and save.
+    **Expect:** every page the families see shows the line in a band under the header,
+    also on a phone. After that day it disappears by itself, and the editor says the
+    notice has ended. Empty the line to take it away at once.
 
 ## 3. Sessions
 
