@@ -1,14 +1,21 @@
 from theming.models import EarlierLook
 from theming.palette import normalize_hex
 
-LOOK = ("accent", "background", "font", "corners", "header", "pattern", "layout", "dark_mode")
+LOOK = ("accent", "second_colour", "background", "font", "corners", "header", "pattern", "layout",
+        "dark_mode")
 KEEP = 6
 
 
 def _clean(look: dict) -> dict:
+    """The look's fields, the colours normalised (a blank second colour stays blank)."""
     values = {name: look[name] for name in LOOK}
     try:
         values["accent"] = normalize_hex(values["accent"])
+    except ValueError:
+        pass
+    second = (values["second_colour"] or "").strip()
+    try:
+        values["second_colour"] = normalize_hex(second) if second else ""
     except ValueError:
         pass
     return values

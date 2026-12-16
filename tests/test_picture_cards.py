@@ -48,7 +48,8 @@ MASKS = "@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x))) {"
 HELP = ("Picture cards show each session's picture large, in up to three columns on wide screens. "
         "Best when most sessions have a picture.")
 OLD = {"accent": "#1f6f5c", "background": "plain", "font": "standard", "corners": "soft",
-       "header": "light", "pattern": "none", "layout": "cards", "dark_mode": "auto"}
+       "header": "light", "pattern": "none", "layout": "cards", "dark_mode": "auto",
+       "second_colour": ""}
 
 
 @pytest.fixture(autouse=True)
@@ -92,8 +93,8 @@ def test_models_need_no_further_migration():
 
 
 def test_layout_is_part_of_the_look_after_pattern():
-    assert LOOK == ("accent", "background", "font", "corners", "header", "pattern", "layout",
-                    "dark_mode")
+    assert LOOK == ("accent", "second_colour", "background", "font", "corners", "header",
+                    "pattern", "layout", "dark_mode")  # round 27 added the second colour
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 

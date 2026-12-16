@@ -2,7 +2,7 @@
 {% load i18n static %}
 
 {% block extrahead %}{{ block.super }}
-<script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}"{% if logo_url %} data-logo-url="{{ logo_url }}"{% endif %} data-swatch-label="{% translate 'Use colour %s' %}" data-swatches-label="{% translate 'From your logo:' %}"{% if cover_small_url %} data-cover-url="{{ cover_small_url }}"{% endif %} data-cover-swatches-label="{% translate 'From your cover picture:' %}" defer></script>
+<script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}"{% if logo_url %} data-logo-url="{{ logo_url }}"{% endif %} data-swatch-label="{% translate 'Use colour %s' %}" data-swatches-label="{% translate 'From your logo:' %}"{% if cover_small_url %} data-cover-url="{{ cover_small_url }}"{% endif %} data-cover-swatches-label="{% translate 'From your cover picture:' %}" data-second-picker-label="{% translate 'Pick the second colour' %}" data-second-swatch-label="{% translate 'Use %s as the second colour' %}" data-second-swatches-label="{% translate 'Suggestions:' %}" defer></script>
 {% if has_cover %}<script src="{% static 'signups/admin-picture.js' %}" data-focus="id_cover_focus" data-frames=".cover-frame img" defer></script>{% endif %}
 {% endblock %}
 
@@ -21,6 +21,8 @@
 .appearance-logo-colours button:focus-visible{outline:2px solid var(--body-fg);outline-offset:2px}
 .appearance-logo-colours button{inline-size:2rem;block-size:2rem;padding:0;border:1px solid var(--body-quiet-color);border-radius:50%;cursor:pointer}
 .appearance-picker{margin-inline-start:.5rem;inline-size:3rem;block-size:2rem;padding:0;vertical-align:middle;cursor:pointer}
+.appearance-second-none{margin-inline-start:.5rem;padding:.4rem .8rem;border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font:inherit;cursor:pointer}
+.appearance-second-none:focus-visible{outline:2px solid var(--body-fg);outline-offset:2px}
 .appearance-previews{margin:1.5rem 0}
 .appearance-previews h2{margin:0 0 .5rem;font-size:1rem}
 .appearance-page-switch{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 1rem}
@@ -53,7 +55,7 @@
   <h2 id="appearance-presets-heading">{% translate "Ready-made styles" %}</h2>
   <div class="appearance-preset-row">
   {% for preset in presets %}
-    <button type="button" class="appearance-preset" data-accent="{{ preset.accent }}" data-background="{{ preset.background }}" data-font="{{ preset.font }}" data-corners="{{ preset.corners }}" data-header="{{ preset.header }}">
+    <button type="button" class="appearance-preset" data-accent="{{ preset.accent }}" data-second_colour="" data-background="{{ preset.background }}" data-font="{{ preset.font }}" data-corners="{{ preset.corners }}" data-header="{{ preset.header }}">
       <span class="appearance-swatch" style="background:{{ preset.accent }}" aria-hidden="true"></span>{{ preset.label }}
     </button>
   {% endfor %}
@@ -62,7 +64,7 @@
   <h3 id="appearance-earlier-heading">{% translate "Recently used" %}</h3>
   <div class="appearance-preset-row" aria-labelledby="appearance-earlier-heading" role="group">
   {% for look in earlier_looks %}
-    <button type="button" class="appearance-preset" data-accent="{{ look.accent }}" data-background="{{ look.background }}" data-font="{{ look.font }}" data-corners="{{ look.corners }}" data-header="{{ look.header }}" data-pattern="{{ look.pattern }}" data-layout="{{ look.layout }}" data-dark_mode="{{ look.dark_mode }}">
+    <button type="button" class="appearance-preset" data-accent="{{ look.accent }}" data-second_colour="{{ look.second_colour }}" data-background="{{ look.background }}" data-font="{{ look.font }}" data-corners="{{ look.corners }}" data-header="{{ look.header }}" data-pattern="{{ look.pattern }}" data-layout="{{ look.layout }}" data-dark_mode="{{ look.dark_mode }}">
       <span class="appearance-swatch"{% if look.swatch %} style="background:{{ look.swatch }}"{% endif %} aria-hidden="true"></span><span class="appearance-preset-label">{{ look.label }}{% if look.colour %}<span class="visually-hidden">, {{ look.colour }}</span>{% endif %} <small>{% blocktranslate with date=look.until %}until {{ date }}{% endblocktranslate %}</small></span>
     </button>
   {% endfor %}

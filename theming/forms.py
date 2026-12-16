@@ -2,6 +2,7 @@ import io
 
 from django import forms
 from django.conf import settings
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
 
@@ -11,6 +12,18 @@ from theming.models import Appearance
 
 MAX_LOGO_SIDE = 4096  # pixels; a logo is drawn at 512 at most
 HEADER_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning)
+
+
+class SecondColourInput(forms.TextInput):
+    """The text box and, after it, the button that empties it (Ruling 284): with the
+    picker shown it is the only way to clear the field. Hidden until the editor's script
+    makes it work."""
+
+    def render(self, name, value, attrs=None, renderer=None):
+        return format_html(
+            '{}<button type="button" class="appearance-second-none" hidden>{}</button>',
+            super().render(name, value, attrs, renderer), _("No second colour"),
+        )
 
 
 class AppearanceForm(forms.ModelForm):
@@ -42,9 +55,10 @@ class AppearanceForm(forms.ModelForm):
     class Meta:
         model = Appearance
         fields = [
-            "accent", "background", "font", "corners", "header", "pattern", "layout", "dark_mode",
-            "club_name", "welcome_text",
+            "accent", "second_colour", "background", "font", "corners", "header", "pattern",
+            "layout", "dark_mode", "club_name", "welcome_text",
         ]
+        widgets = {"second_colour": SecondColourInput}
         help_texts = {
             "font": _(
                 "Standard uses each device's own letters. The others come with the site, "

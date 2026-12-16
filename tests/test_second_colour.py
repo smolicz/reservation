@@ -24,6 +24,11 @@ SAMPLES = ["#a8d8ea", "#2b1b4b", "#fff3b0", "#101010", "#ffff00", "#0000ff", "#e
 CLUB = ["#1f6f5c", "#f2b705", "#a23b72"]
 
 
+@pytest.fixture(autouse=True)
+def appearance():
+    return Appearance.load()
+
+
 def set_appearance(**values):
     appearance = Appearance.load()
     for key, value in values.items():
@@ -311,3 +316,203 @@ def test_the_chosen_category_page_carries_the_second_colour(client):
     html = client.get("/?category=parents", **EN).content.decode()
     assert re.search(r'<a class="category-chip" href="/\?category=parents" aria-current="page">', html)
     assert "--second:#e07a2e;" in inline_css(html)
+
+
+# --- the editor (Rulings 283-286, 288, 289, §8.5-§8.8, §8.11) ------------------------
+
+from datetime import timedelta  # noqa: E402
+from html import unescape  # noqa: E402
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from django.utils import timezone  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, PREVIEW_URL, form_data  # noqa: E402
+from tests.test_earlier_looks import BASE, MODERN, entries, labels, row_buttons  # noqa: E402
+from tests.test_earlier_looks import page as editor_page  # noqa: E402
+from tests.test_first_steps import card, progress, save_appearance  # noqa: E402
+from theming.forms import AppearanceForm  # noqa: E402
+from theming.history import LOOK, record_earlier_look  # noqa: E402
+from theming.presets import PRESETS  # noqa: E402
+
+NONE_BUTTON = '<button type="button" class="appearance-second-none" hidden>No second colour</button>'
+
+
+def editor(client):
+    return client.get(CHANGE_URL, **EN).content.decode()
+
+
+def script_tag(html):
+    return next(t for t in re.findall(r"<script[^>]*>", html) if "appearance-admin.js" in t)
+
+
+def test_the_second_colour_is_part_of_the_look_right_after_the_club_colour():
+    assert LOOK == ("accent", "second_colour", "background", "font", "corners", "header",
+                    "pattern", "layout", "dark_mode")
+    assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
+
+
+def test_the_editor_shows_the_field_after_the_club_colour_with_help_and_none(admin_client):
+    set_appearance(second_colour="#e07a2e")
+    html = editor(admin_client)
+    assert html.index('id="id_accent"') < html.index('id="id_second_colour"') < html.index('id="id_background"')
+    assert re.search(r'<label[^>]*for="id_second_colour"[^>]*>Second colour \(optional\):</label>', html)
+    field = re.search(r'<input[^>]*name="second_colour"[^>]*>', html).group(0)
+    assert 'type="text"' in field and 'value="#e07a2e"' in field and 'maxlength="7"' in field
+    assert 'aria-describedby="id_second_colour_helptext"' in field
+    assert HELP in html
+    # The None button comes right after the text box; the script shows it (Ruling 284).
+    assert field + NONE_BUTTON in html
+
+
+def test_the_script_gets_its_labels_from_the_page(admin_client):
+    tag = script_tag(editor(admin_client))
+    assert 'data-second-picker-label="Pick the second colour"' in tag
+    assert 'data-second-swatch-label="Use %s as the second colour"' in tag
+    assert 'data-second-swatches-label="Suggestions:"' in tag
+
+
+def test_a_view_only_organiser_gets_no_none_button(client):
+    from tests.test_appearance_admin import staff_client
+
+    set_appearance(second_colour="#e07a2e")
+    staff_client(client, "view_appearance")
+    html = editor(client)
+    assert "#e07a2e" in html and 'class="appearance-second-none"' not in html
+
+
+def test_save_reload_and_clear(admin_client):
+    Appearance.load()
+    assert admin_client.post(CHANGE_URL, form_data(second_colour="#E07A2E")).status_code == 302
+    assert Appearance.objects.get().second_colour == "#e07a2e"
+    assert 'value="#e07a2e"' in re.search(r'<input[^>]*name="second_colour"[^>]*>',
+                                          editor(admin_client)).group(0)
+    assert admin_client.post(CHANGE_URL, form_data(second_colour="")).status_code == 302
+    assert Appearance.objects.get().second_colour == ""
+
+
+def test_a_refused_colour_shows_the_error_and_the_previews_keep_the_saved_one(admin_client):
+    set_appearance(second_colour="#e07a2e")
+    response = admin_client.post(CHANGE_URL, form_data(second_colour="orange"), **EN)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert INVALID in html
+    assert Appearance.objects.get().second_colour == "#e07a2e"
+    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    previews = [src for src in sources if src.startswith(PREVIEW_URL + "?")]
+    assert len(previews) == 2
+    for src in previews:
+        assert parse_qs(urlsplit(src).query)["second_colour"] == ["orange"]
+        frame = admin_client.get(src).content.decode()
+        assert "--second:#e07a2e;" in inline_css(frame)
+
+
+def test_the_previews_open_with_the_saved_second_colour(admin_client):
+    set_appearance(second_colour="#e07a2e")
+    html = editor(admin_client)
+    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    assert len(sources) == 3
+    assert all(parse_qs(urlsplit(src).query)["second_colour"] == ["#e07a2e"] for src in sources)
+
+
+def preview_css(client, **params):
+    return inline_css(client.get(PREVIEW_URL, params).content.decode())
+
+
+def test_the_preview_follows_the_unsaved_second_colour(admin_client):
+    set_appearance(second_colour="#e07a2e")
+    assert "--second:#1d5fa8;" in preview_css(admin_client, second_colour="#1D5FA8")
+    # Present and blank means none; a colour that is not one keeps the saved one; absent too.
+    assert "--second" not in preview_css(admin_client, second_colour="")
+    assert "--second" not in preview_css(admin_client, second_colour="  ")
+    assert "--second:#e07a2e;" in preview_css(admin_client, second_colour="</style>")
+    assert "--second:#e07a2e;" in preview_css(admin_client)
+    # Dark mode gets the dark palette's own values.
+    dark = preview_css(admin_client, second_colour="#1d5fa8", mode="dark")
+    assert dark.startswith(":root{color-scheme:dark;")
+    assert "--second:#1d5fa8;--on-second:#ffffff;" in dark
+
+
+# comparisons (§8.5) and earlier looks (Ruling 285, §8.6)
+
+def test_a_second_colour_change_alone_records_the_old_look(admin_client):
+    admin_client.post(CHANGE_URL, form_data(second_colour="#e07a2e"))
+    assert entries() == [BASE]
+    admin_client.post(CHANGE_URL, form_data())  # back to none: the orange look is kept
+    assert entries() == [{**BASE, "second_colour": "#e07a2e"}]
+
+
+def test_spelling_alone_records_nothing(admin_client):
+    set_appearance(second_colour="#aabbcc")
+    admin_client.post(CHANGE_URL, form_data(second_colour="#ABC"))
+    admin_client.post(CHANGE_URL, form_data(second_colour="#AABBCC"))
+    assert EarlierLook.objects.count() == 0
+    set_appearance(second_colour="")
+    admin_client.post(CHANGE_URL, form_data(second_colour=""))
+    assert EarlierLook.objects.count() == 0
+
+
+def test_the_history_compares_the_second_colour_normalised():
+    now = timezone.now()
+    record_earlier_look({**BASE, "second_colour": "#E07A2E"}, BASE, now)
+    assert entries() == [{**BASE, "second_colour": "#e07a2e"}]
+    # The same look in other spelling replaces the entry instead of adding one.
+    record_earlier_look({**BASE, "second_colour": "#e07a2e"}, {**BASE, "font": "classic"}, now)
+    assert EarlierLook.objects.count() == 1
+    record_earlier_look({**BASE, "second_colour": " "}, {**BASE, "font": "modern"}, now)
+    assert EarlierLook.objects.filter(second_colour="").count() == 1
+
+
+def test_an_earlier_look_button_carries_its_second_colour(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "second_colour": "#e07a2e"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=now - timedelta(hours=1))
+    first, second = row_buttons(editor_page(admin_client))
+    assert 'data-second_colour="#e07a2e"' in first
+    assert 'data-second_colour=""' in second
+    # Named where it differs, right after the font and header, before the other differences.
+    assert labels(admin_client) == [
+        "Modern · Club-colour header · second colour #E07A2E · Soft corners",
+        "Modern · Club-colour header · no second colour · Round corners",
+    ]
+
+
+def test_the_second_colour_is_named_only_where_it_differs(admin_client):
+    set_appearance(**{**MODERN, "second_colour": "#e07a2e"})
+    EarlierLook.objects.create(**{**MODERN, "second_colour": "#E07A2E", "corners": "round"},
+                               used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+
+
+def test_a_second_colour_that_is_not_one_counts_as_none_in_the_row(admin_client):
+    set_appearance(**{**MODERN, "second_colour": "#e07a2e"})
+    EarlierLook.objects.create(**{**MODERN, "second_colour": "red;x"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · no second colour"]
+    (button,) = row_buttons(editor_page(admin_client))
+    assert 'data-second_colour=""' in button
+
+
+def test_a_preset_look_with_a_second_colour_is_not_the_preset(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**BASE, used_until=now)  # Forest exactly
+    EarlierLook.objects.create(**{**BASE, "second_colour": "#e07a2e"}, used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == [
+        "Forest · no second colour",
+        "Standard · Light header · second colour #E07A2E",
+    ]
+
+
+def test_ready_made_styles_clear_it(admin_client):
+    assert all("second_colour" not in preset for preset in PRESETS)
+    set_appearance(second_colour="#e07a2e")
+    html = editor(admin_client)
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    buttons = re.findall(r'<button type="button" class="appearance-preset"[^>]*>', ready_made)
+    assert len(buttons) == len(PRESETS)
+    assert all('data-second_colour=""' in button for button in buttons)
+
+
+def test_the_first_steps_look_step_does_not_count_it(admin_client):
+    save_appearance(second_colour="#e07a2e")
+    assert progress(card(admin_client)) == ("0", "3")

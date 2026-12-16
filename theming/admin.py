@@ -90,10 +90,34 @@ def _same_accent(a: str, b: str) -> bool:
         return False  # an unreadable colour counts as a change
 
 
+def _same_second(a: str, b: str) -> bool:
+    """Second colours compared normalised; blank (none) equals only blank (§8.5)."""
+    a, b = (a or "").strip(), (b or "").strip()
+    return a == b if not (a and b) else _same_accent(a, b)
+
+
 def _look_changed(stored: dict, new: dict) -> bool:
-    return not _same_accent(stored["accent"], new["accent"]) or any(
-        stored[name] != new[name] for name in LOOK if name != "accent"
+    return (
+        not _same_accent(stored["accent"], new["accent"])
+        or not _same_second(stored["second_colour"], new["second_colour"])
+        or any(stored[name] != new[name] for name in LOOK if name not in ("accent", "second_colour"))
     )
+
+
+def _second_shown(value: str) -> str:
+    """A second colour as the pages show it: "#rrggbb", or "" for none (blank, or not a
+    colour, which the theme ignores)."""
+    try:
+        return normalize_hex(value) if (value or "").strip() else ""
+    except ValueError:
+        return ""
+
+
+def _second_label(second: str):
+    """What an earlier look's button says about its second colour (Ruling 285, §8.6)."""
+    if second:
+        return pgettext_lazy("earlier look", "second colour %(colour)s") % {"colour": second.upper()}
+    return pgettext_lazy("earlier look", "no second colour")
 
 
 def _until(moment) -> str:
@@ -127,7 +151,10 @@ def _note_a_left_out_pattern(form, look: dict) -> None:
 
 
 def _preset_named(values: dict, swatch: str):
-    """The label of the preset this look equals in all but pattern, layout and dark mode, if any."""
+    """The label of the preset this look equals in all but pattern, layout and dark mode, if any.
+    A preset has no second colour (Ruling 286)."""
+    if values["second_colour"]:
+        return None
     for preset in PRESETS:
         if swatch == normalize_hex(preset["accent"]) and all(
             values[name] == preset[name] for name in ("background", "font", "corners", "header")
@@ -140,14 +167,17 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
     """The earlier looks to offer: every entry but the ``current`` look, newest first.
 
     Each label names the preset the look equals, else its font and header, then each of
-    background, corners, pattern, layout and dark mode whose value differs among the current
-    look and the looks shown (Ruling 152)."""
+    second colour, background, corners, pattern, layout and dark mode whose value differs
+    among the current look and the looks shown (Rulings 152, 285)."""
     fonts = dict(Appearance.Font.choices)
     shown = []
     for entry in EarlierLook.objects.all():
         values = {name: getattr(entry, name) for name in LOOK}
         if _look_changed(current, values):
-            shown.append((entry, values))
+            # The second colour as the pages showed it: that is what the button restores.
+            shown.append((entry, {**values, "second_colour": _second_shown(entry.second_colour)}))
+    seconds = {_second_shown(current["second_colour"]),
+               *(values["second_colour"] for _entry, values in shown)}
     differing = [
         name for name in _DIFFERENCES
         if len({current[name], *(values[name] for _entry, values in shown)}) > 1
@@ -161,6 +191,8 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
         preset = _preset_named(values, swatch) if swatch else None
         parts = [preset] if preset else [fonts.get(entry.font, entry.font),
                                          _HEADER_LABELS.get(entry.header, entry.header)]
+        if len(seconds) > 1:
+            parts.append(_second_label(values["second_colour"]))
         parts += [_DIFFERENCES[name].get(values[name], values[name]) for name in differing]
         colour = pgettext("earlier look", "colour %(hex)s") % {"hex": swatch.upper()} if swatch else ""
         rows.append({
@@ -193,6 +225,13 @@ def preview_appearance(params) -> Appearance:
         preview.accent = normalize_hex(params.get("accent", ""))
     except ValueError:
         pass  # keep the saved colour
+    # §8.11: present and blank means none; a colour that is not one keeps the saved one.
+    if "second_colour" in params:
+        second = params["second_colour"].strip()
+        try:
+            preview.second_colour = normalize_hex(second) if second else ""
+        except ValueError:
+            pass
     for name, allowed in _CHOICES.items():
         if params.get(name) in allowed:
             setattr(preview, name, params[name])

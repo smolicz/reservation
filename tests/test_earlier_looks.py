@@ -17,7 +17,7 @@ pytestmark = pytest.mark.django_db
 SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appearance-admin.js").read_text()
 BASE = {"accent": "#1f6f5c", "background": "plain", "font": "standard",
         "corners": "soft", "header": "light", "dark_mode": "auto", "pattern": "none",
-        "layout": "list"}
+        "layout": "list", "second_colour": ""}
 BERRY = {**BASE, "accent": "#a23b72", "font": "rounded", "header": "colour"}
 MODERN = {**BASE, "accent": "#a23b72", "font": "modern", "header": "colour"}  # no preset
 LAKE = {**BASE, "accent": "#1d5fa8", "font": "modern", "header": "colour"}  # the Lake preset
@@ -321,11 +321,15 @@ def test_every_button_names_each_field_that_differs_in_order(admin_client):
     set_appearance(**MODERN)
     now = timezone.now()
     EarlierLook.objects.create(**{**MODERN, "background": "tinted", "corners": "round"}, used_until=now)
-    EarlierLook.objects.create(**{**MODERN, "accent": "#445566", "dark_mode": "off"},
+    EarlierLook.objects.create(**{**MODERN, "accent": "#445566", "dark_mode": "off",
+                                  "second_colour": "#e07a2e"},
                                used_until=now - timedelta(hours=1))
+    # Round 27: the second colour comes right after the colour, in the field order.
     assert labels(admin_client) == [
-        "Modern · Club-colour header · Tinted background · Round corners · Dark mode follows the device",
-        "Modern · Club-colour header · Plain background · Soft corners · Always light",
+        "Modern · Club-colour header · no second colour · Tinted background · Round corners · "
+        "Dark mode follows the device",
+        "Modern · Club-colour header · second colour #E07A2E · Plain background · Soft corners · "
+        "Always light",
     ]
 
 
