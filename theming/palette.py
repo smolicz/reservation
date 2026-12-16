@@ -194,42 +194,42 @@ def _with_second(palette: Palette, second: str | None, edge_towards: str) -> Pal
     )
 
 
-def _shades(glow: str, base: str) -> list[str]:
-    """Every colour a gradient from ``glow`` to ``base`` draws, ``glow`` first and ``base`` last.
-    A browser draws ``round(t * glow + (1 - t) * base)`` per channel; each channel's value
-    changes only where that sum crosses a half, so the mixes at the crossings and between each
-    two neighbouring ones find every colour (Ruling 1540f)."""
-    cuts = {0.0, 1.0}
-    for g, b in zip(_channels(glow), _channels(base)):
-        cuts.update((k + 0.5 - b) / (g - b) for k in range(min(g, b), max(g, b)))
-    cuts = sorted(cuts, reverse=True)
-    points = [cuts[0]]
-    for high, low in zip(cuts, cuts[1:]):
-        points += [(high + low) / 2, low]
-    return list(dict.fromkeys(mix(glow, base, t) for t in points))
+def _box(glow: str, base: str) -> tuple[str, str]:
+    """The two corners of the box between ``glow`` and ``base`` (Ruling 1542): per channel the
+    lower of the two, then the higher. Every colour a browser draws for a gradient from one to
+    the other lies in the box, the exact mixes and the pixels a browser dithers around them
+    alike. Luminance rises with each channel, so the corners are the box's darkest and lightest
+    colours."""
+    pairs = list(zip(_channels(glow), _channels(base)))
+    return ("#%02x%02x%02x" % tuple(min(pair) for pair in pairs),
+            "#%02x%02x%02x" % tuple(max(pair) for pair in pairs))
 
 
-@lru_cache(maxsize=64)  # the pages build their theme per request; the shades make this the slow part
+@lru_cache(maxsize=64)  # the pages build their theme per request
 def _with_glow(
     palette: Palette, accent: str, second: str | None, base: str, towards: str, percents: range
 ) -> Palette:
-    """``palette`` with a soft glow (Rulings 1522, 1523, 1540f): the club colour and the second
+    """``palette`` with a soft glow (Rulings 1522, 1523, 1542): the club colour and the second
     colour (else the club colour again) mixed into ``base`` at the first of ``percents`` that
     the text and the muted text keep 4.5:1 against, both glows at one strength. Then the link
     (4.5:1), the lines and the edges (3:1) are stepped towards ``towards`` against the cards and
-    the glows, by the rule they follow without one. Against a glow means against every colour
-    its gradient draws down to the page: for a pale, very bright colour a shade in between can
-    be darker than both ends. ``palette`` itself when no strength passes. The header, its
-    pattern and the buttons keep their colours: the header is opaque and above the glow."""
+    the glows, by the rule they follow without one. Against a glow means against both corners
+    of its box (``_box``), which hold the page, the glow and every colour drawn between them: for
+    a pale, very bright colour a colour in between can be darker than both ends, and a dithered
+    pixel darker than every exact mix. No glow's box spans more than about 1.5:1 between its
+    corners, far below 3 × 3, so a colour that keeps 3:1 against both is darker or lighter than
+    the whole box, and keeps it against every colour in it. ``palette`` itself when no strength
+    passes. The header, its pattern and the buttons keep their colours: the header is opaque and
+    above the glow."""
     for percent in percents:
         glow_a = mix(accent, base, percent / 100)
         glow_b = mix(second or accent, base, percent / 100)
-        drawn = list(dict.fromkeys(_shades(glow_a, base) + _shades(glow_b, base)))
-        if all(contrast(text, shade) >= TEXT_MIN for text in (palette.text, palette.muted) for shade in drawn):
+        corners = list(dict.fromkeys(_box(glow_a, base) + _box(glow_b, base)))
+        if all(contrast(text, corner) >= TEXT_MIN for text in (palette.text, palette.muted) for corner in corners):
             break
     else:
         return palette
-    backgrounds = [palette.card, *drawn]  # the page is among the shades
+    backgrounds = [palette.card, *corners]  # the page and the glows lie in their boxes
     link = step_until(accent, towards, backgrounds)
     return replace(
         palette,

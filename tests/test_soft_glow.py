@@ -1,4 +1,5 @@
-"""Round 59: a soft glow (Rulings 1501-1510; the builder check, 1521-1536, binds)."""
+"""Round 59: a soft glow (Rulings 1501-1510; the builder check, 1521-1536, and the code review,
+1542, bind)."""
 from dataclasses import replace
 from itertools import product
 
@@ -6,7 +7,7 @@ import pytest
 
 from theming.palette import (
     BLACK, DARK_BG, GLOW_DARK_PERCENTS, GLOW_LIGHT_PERCENTS, LIGHT_BG, TEXT_MIN, UI_MIN, WHITE,
-    Palette, _shades, _with_glow, build_palettes, contrast, mix, step_until,
+    Palette, _luminance, _with_glow, build_palettes, contrast, mix, step_until,
 )
 from theming.presets import PRESETS
 
@@ -262,7 +263,7 @@ def test_the_glow_fields_are_last_and_empty_without_a_glow():
             assert palette.glow_a == palette.glow_b == ""
 
 
-# --- the glow's palettes (Rulings 1503, 1522, 1523) --------------------------------------------
+# --- the glow's palettes (Rulings 1503, 1522, 1523, 1542) --------------------------------------
 
 GRID = ["#%02x%02x%02x" % c for c in product(range(0, 256, 51), repeat=3)]
 # The colours above, the grid, and second colours from black to white on a few club colours.
@@ -276,14 +277,34 @@ def glows(accent, second, base, percent):
     return mix(accent, base, percent / 100), mix(second or accent, base, percent / 100)
 
 
-def drawn(glow_a, glow_b, base) -> list[str]:
-    """Every colour the two gradients draw, from each glow to the page (Ruling 1540f)."""
-    return list(dict.fromkeys(_shades(glow_a, base) + _shades(glow_b, base)))
+def channels(colour: str) -> list[int]:
+    return [int(colour[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def inside(colour: str, glow: str, base: str) -> bool:
+    """Whether ``colour`` lies in the box between a glow and the page: each channel between the
+    glow's and the page's."""
+    return all(min(g, b) <= c <= max(g, b) for c, g, b in zip(channels(colour), channels(glow), channels(base)))
+
+
+def corners(glow: str, base: str) -> tuple[str, str]:
+    """The two corners of the box between a glow and the page (Ruling 1542): per channel the
+    lower of the two, then the higher. Luminance rises with each channel, so they are the box's
+    darkest and lightest colours."""
+    pairs = list(zip(channels(glow), channels(base)))
+    return ("#%02x%02x%02x" % tuple(min(pair) for pair in pairs),
+            "#%02x%02x%02x" % tuple(max(pair) for pair in pairs))
+
+
+def boxes(glow_a, glow_b, base) -> list[str]:
+    """The corners of both glows' boxes: every colour a browser draws for the glows lies in one
+    of them (Ruling 1542)."""
+    return list(dict.fromkeys(corners(glow_a, base) + corners(glow_b, base)))
 
 
 def readable(palette, glow_a, glow_b) -> bool:
-    return all(contrast(fg, g) >= TEXT_MIN for fg in (palette.text, palette.muted)
-               for g in drawn(glow_a, glow_b, palette.bg))
+    return all(contrast(fg, corner) >= TEXT_MIN for fg in (palette.text, palette.muted)
+               for corner in boxes(glow_a, glow_b, palette.bg))
 
 
 def strength_of(palette, accent, second, base, percents):
@@ -315,16 +336,18 @@ def test_links_lines_and_edges_are_stepped_against_the_glows(accent, second):
         build_palettes(accent, second=second or None), (LIGHT, DARK),
     ):
         assert palette.glow_a  # every colour has a glow (Ruling 1540c)
-        # The page, the cards, both glows and every shade between them (Ruling 1540f).
-        backgrounds = [palette.card, *drawn(palette.glow_a, palette.glow_b, palette.bg)]
-        assert {palette.bg, palette.glow_a, palette.glow_b} <= set(backgrounds)
+        # The cards and the corners of both glows' boxes, which hold the page, the glows and
+        # everything a browser draws between them (Ruling 1542).
+        backgrounds = [palette.card, *boxes(palette.glow_a, palette.glow_b, palette.bg)]
+        assert all(inside(colour, glow, palette.bg) for glow in (palette.glow_a, palette.glow_b)
+                   for colour in (glow, palette.bg, *corners(glow, palette.bg)))
         for background in backgrounds:
             for fg in (palette.text, palette.muted, palette.link):
                 assert contrast(fg, background) >= TEXT_MIN, (fg, background)
             for line in (palette.border, palette.edge, palette.second_edge):
                 assert contrast(line, background) >= UI_MIN, (line, background)
-        # The same rule as without a glow, with the glows' colours as backgrounds too (Rulings
-        # 1523, 1540f).
+        # The same rule as without a glow, with the boxes' corners as backgrounds too (Rulings
+        # 1523, 1542).
         assert palette.link == step_until(accent, towards, backgrounds)
         assert palette.border == step_until(plain.border, towards, backgrounds, UI_MIN)
         assert palette.edge == step_until(plain.accent, towards, backgrounds, UI_MIN)
@@ -358,31 +381,51 @@ def test_without_a_second_colour_both_glows_are_the_club_colours(accent, second)
     ("#d4e0d8", LIGHT_BG), ("#f0f7f2", LIGHT_BG), ("#f3f7ea", LIGHT_BG), ("#312d16", DARK_BG),
     ("#2d1a1a", DARK_BG), (LIGHT_BG, LIGHT_BG), ("#000000", "#ffffff"),
 ])
-def test_the_shades_are_every_colour_a_gradient_draws(glow, base):
-    """A browser draws round(t * glow + (1 - t) * page) per channel for every t from 1 at the
-    corner to 0 where the glow ends: _shades finds each of those colours, the glow first."""
-    shades = _shades(glow, base)
-    assert (shades[0], shades[-1]) == (glow, base) and len(set(shades)) == len(shades)
-    assert {mix(glow, base, i / 20000) for i in range(20001)} <= set(shades)
-    # Nothing outside the box between the two ends, and at most one colour per crossing.
-    for shade in shades:
-        assert all(min(g, b) <= c <= max(g, b) for c, g, b in zip(*(
-            [int(colour[i:i + 2], 16) for i in (1, 3, 5)] for colour in (shade, glow, base))))
-    crossings = sum(abs(int(glow[i:i + 2], 16) - int(base[i:i + 2], 16)) for i in (1, 3, 5))
-    assert len(shades) <= 2 * crossings + 1
+def test_every_colour_a_gradient_draws_lies_in_its_box(glow, base):
+    """The exact colour of a gradient is round(t * glow + (1 - t) * page) per channel, for t from 1
+    in the page's top corner to 0 where the glow ends. A browser does not draw exactly that: Chromium
+    dithers, moving pixels by 1 per channel either way around the exact mix, while staying in the
+    box between the glow and the page (Ruling 1542). The box's two corners are its darkest and its
+    lightest colours, so they bound every pixel, exact or dithered."""
+    dark_corner, light_corner = corners(glow, base)
+    exact = {mix(glow, base, i / 2000) for i in range(2001)}
+    moved = ([c + d for c, d in zip(channels(colour), step)]
+             for colour in exact for step in product((-1, 0, 1), repeat=3))
+    drawn = {"#%02x%02x%02x" % tuple(colour) for colour in moved if all(0 <= c <= 255 for c in colour)}
+    drawn = {colour for colour in drawn if inside(colour, glow, base)}  # the exact mixes too
+    assert {glow, base} <= exact <= drawn
+    assert inside(dark_corner, glow, base) and inside(light_corner, glow, base)
+    for colour in drawn:
+        assert _luminance(dark_corner) <= _luminance(colour) <= _luminance(light_corner), colour
 
 
-def test_a_shade_between_page_and_glow_can_be_darker_than_both():
-    """Why Ruling 1540f checks every shade: for a pale, very bright colour the green channel
-    rises while red falls, and a shade in between is darker than the page and the glow. With
-    only the two (Ruling 1523 as written) this link has 4.49:1 there."""
+def test_a_pixel_can_be_darker_than_both_ends_and_than_every_exact_mix():
+    """Why Ruling 1542 checks the corners of the glow's box. For a pale, very bright colour the
+    green channel rises from the page to the glow while red falls, so an exact mix in between is
+    darker than both ends: with only the two (Ruling 1523 as written) #ccffff's link has 4.49:1
+    there (Ruling 1540f). And a browser dithers: for #ddffcc, Chromium drew #f5f5ed on the home
+    page (light, row 82, at 390 and 1280 wide), darker than every exact mix, where the link that
+    was stepped against the exact mixes (1540f) has 4.487:1. The box's dark corner is darker
+    still, and the link now keeps 4.5:1 on it."""
     light, _dark = build_palettes("#ccffff", glow=True)
     only_two = step_until("#ccffff", BLACK, [light.bg, light.card, light.glow_a, light.glow_b])
     shade = "#f5f5f0"
-    assert shade in _shades(light.glow_a, light.bg)
+    assert shade in {mix(light.glow_a, light.bg, i / 2000) for i in range(2001)}
     assert contrast(only_two, light.bg) >= TEXT_MIN and contrast(only_two, light.glow_a) >= TEXT_MIN
     assert contrast(only_two, shade) < TEXT_MIN
     assert light.link != only_two and contrast(light.link, shade) >= TEXT_MIN
+
+    light, _dark = build_palettes("#ddffcc", glow=True)
+    exact = {mix(light.glow_a, light.bg, i / 2000) for i in range(2001)}
+    pixel, stepped_on_the_mixes = "#f5f5ed", "#66755e"
+    assert pixel not in exact and inside(pixel, light.glow_a, light.bg)
+    assert all(_luminance(pixel) < _luminance(colour) for colour in exact)
+    assert min(contrast(stepped_on_the_mixes, colour) for colour in exact) >= TEXT_MIN
+    assert contrast(stepped_on_the_mixes, pixel) < TEXT_MIN
+    dark_corner = corners(light.glow_a, light.bg)[0]
+    assert _luminance(dark_corner) <= _luminance(pixel)
+    assert light.link != stepped_on_the_mixes
+    assert contrast(light.link, dark_corner) >= TEXT_MIN and contrast(light.link, pixel) >= TEXT_MIN
 
 
 def test_the_measured_strengths():
@@ -423,6 +466,183 @@ def test_adjusted_says_whether_the_club_colour_was_changed_for_buttons_or_links(
         light, dark = build_palettes(accent, second=second or None, glow=True)
         assert light.adjusted == (light.accent != accent or light.link != accent)
         assert dark.adjusted == (dark.link != accent)
+
+
+# --- the glow's box: the code review (Ruling 1542) ---------------------------------------------
+
+# What the review of round 59 found short in Chromium, which dithers the gradients: the club
+# colour, the colour that fell short and, where the review named it, the pixel it fell short on.
+REVIEWED = [
+    ("#ddffcc", "link", "#f5f5ed"), ("#aaff66", "link", "#edf6dd"), ("#aaffaa", "edge", None),
+    *[("#bbff%02x" % blue, "edge", None) for blue in range(0, 0x56, 0x11)],
+    ("#eeff66", "edge", None), ("#eeff77", "link", None), ("#eeff88", "link", None),
+    ("#99ffaa", "link", None), ("#66ffee", "link", None), ("#ff0022", "muted", None),
+]
+NEEDS = {"text": TEXT_MIN, "muted": TEXT_MIN, "link": TEXT_MIN,
+         "border": UI_MIN, "edge": UI_MIN, "second_edge": UI_MIN}
+
+
+def short_of_the_box(palette) -> list:
+    """Every colour on the page that falls short of its ratio against a corner of either glow's
+    box, or whose luminance lies between the box's corners (then the corners would not bound it)."""
+    short = []
+    for glow in (palette.glow_a, palette.glow_b):
+        dark_corner, light_corner = corners(glow, palette.bg)
+        for name, minimum in NEEDS.items():
+            colour = getattr(palette, name)
+            if min(contrast(colour, dark_corner), contrast(colour, light_corner)) < minimum or (
+                    _luminance(dark_corner) < _luminance(colour) < _luminance(light_corner)):
+                short.append((name, colour, glow))
+    return short
+
+
+@pytest.mark.parametrize("accent, name, pixel", REVIEWED, ids=lambda value: str(value))
+def test_what_the_review_found_reaches_its_ratio_on_both_corners(accent, name, pixel):
+    for palette in build_palettes(accent, glow=True):
+        assert palette.glow_a and short_of_the_box(palette) == []
+    if pixel:
+        light, _dark = build_palettes(accent, glow=True)
+        assert inside(pixel, light.glow_a, light.bg)
+        assert contrast(getattr(light, name), pixel) >= NEEDS[name]
+
+
+@pytest.mark.parametrize("red", range(0, 256, 17))
+def test_every_colour_of_the_17_step_grid_reaches_its_ratios_on_both_corners(red):
+    """The 4096 colours of a 17-step grid, as the club colour, light and dark: every colour on the
+    page keeps its ratio against both corners of each glow's box, and so against every colour in
+    the box, dithered or not (Ruling 1542)."""
+    for green, blue in product(range(0, 256, 17), repeat=2):
+        accent = "#%02x%02x%02x" % (red, green, blue)
+        for palette in build_palettes(accent, glow=True):
+            assert short_of_the_box(palette) == [], accent
+
+
+# The glow's palettes of every colour pinned above (the ready-made styles, black, white, pure
+# yellow and pure green), with and without the coloured header, as build_palettes(accent, False,
+# coloured_header, second, glow=True) gave them before Ruling 1542: the sixteen fields of the
+# pin above, then glow_a and glow_b. Generated by a script before the change and pasted in.
+GLOW_BEFORE = {
+    ("#1f6f5c", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #1f6f5c #ffffff #1e6d5a #1f6f5c #ffffff #1b2327 #d7e5e2 True #1f6f5c #ffffff #1f6f5c #d4e0d8 #d4e0d8",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #599486 #0b0f10 #599486 #599486 #1b2225 #e7ecea #263736 True #599486 #0b0f10 #599486 #142322 #142322",
+    ),
+    ("#1f6f5c", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #1f6f5c #ffffff #1e6d5a #1f6f5c #1f6f5c #ffffff #3c8271 True #1f6f5c #ffffff #1f6f5c #d4e0d8 #d4e0d8",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #599486 #0b0f10 #599486 #599486 #16312d #e7ecea #405653 True #599486 #0b0f10 #599486 #142322 #142322",
+    ),
+    ("#1d5fa8", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #717c81 #1d5fa8 #ffffff #1d5fa8 #1d5fa8 #ffffff #1b2327 #d6e2ef False #1d5fa8 #ffffff #1d5fa8 #d4dde4 #d4dde4",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5c8cc0 #0b0f10 #5c8cc0 #5c8cc0 #1b2225 #e7ecea #273541 True #5c8cc0 #0b0f10 #5c8cc0 #14212d #14212d",
+    ),
+    ("#1d5fa8", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #717c81 #1d5fa8 #ffffff #1d5fa8 #1d5fa8 #1d5fa8 #ffffff #4179b6 False #1d5fa8 #ffffff #1d5fa8 #d4dde4 #d4dde4",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5c8cc0 #0b0f10 #5c8cc0 #5c8cc0 #152d44 #e7ecea #3f5366 True #5c8cc0 #0b0f10 #5c8cc0 #14212d #14212d",
+    ),
+    ("#a23b72", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #a23b72 #ffffff #a23b72 #a23b72 #ffffff #1b2327 #eedce6 False #a23b72 #ffffff #a23b72 #ead9dd #ead9dd",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #bc7299 #0b0f10 #bc7299 #bc7299 #1b2225 #e7ecea #38303a True #bc7299 #0b0f10 #bc7299 #261c25 #261c25",
+    ),
+    ("#a23b72", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #a23b72 #ffffff #a23b72 #a23b72 #a23b72 #ffffff #b05887 False #a23b72 #ffffff #a23b72 #ead9dd #ead9dd",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #bc7299 #0b0f10 #bc7299 #bc7299 #3d2234 #e7ecea #604a59 True #bc7299 #0b0f10 #bc7299 #261c25 #261c25",
+    ),
+    ("#f2b705", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #f2b705 #0b0f10 #836303 #a98004 #ffffff #1b2327 #eae4d2 True #f2b705 #0b0f10 #a98004 #f6ebca #f6ebca",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #f2b705 #0b0f10 #f2b705 #f2b705 #1b2225 #e7ecea #423d1f False #f2b705 #0b0f10 #f2b705 #312d16 #312d16",
+    ),
+    ("#f2b705", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #f2b705 #0b0f10 #836303 #a98004 #f2b705 #0b0f10 #c69604 True #f2b705 #0b0f10 #a98004 #f6ebca #f6ebca",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #f2b705 #0b0f10 #f2b705 #f2b705 #554713 #e7ecea #74683d False #f2b705 #0b0f10 #f2b705 #312d16 #312d16",
+    ),
+    ("#e4572e", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #768286 #e4572e #0b0f10 #a94022 #db542c #ffffff #1b2327 #f4ded8 True #e4572e #0b0f10 #db542c #f4dcd1 #f4dcd1",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e55e36 #0b0f10 #e6613b #e55e36 #1b2225 #e7ecea #3f2d28 True #e55e36 #0b0f10 #e55e36 #2f201c #2f201c",
+    ),
+    ("#e4572e", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #768286 #e4572e #0b0f10 #a94022 #db542c #e4572e #0b0f10 #e97554 True #e4572e #0b0f10 #db542c #f4dcd1 #f4dcd1",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e55e36 #0b0f10 #e6613b #e55e36 #512a1f #e7ecea #705047 True #e55e36 #0b0f10 #e55e36 #2f201c #2f201c",
+    ),
+    ("#3d4a5c", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #3d4a5c #ffffff #3d4a5c #3d4a5c #ffffff #1b2327 #dcdee2 False #3d4a5c #ffffff #3d4a5c #dddddb #dddddb",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #838b97 #0b0f10 #838b97 #838b97 #1b2225 #e7ecea #2e353a True #838b97 #0b0f10 #838b97 #181e22 #181e22",
+    ),
+    ("#3d4a5c", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #3d4a5c #ffffff #3d4a5c #3d4a5c #3d4a5c #ffffff #606b79 False #3d4a5c #ffffff #3d4a5c #dddddb #dddddb",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #838b97 #0b0f10 #838b97 #838b97 #232a31 #e7ecea #4b5056 True #838b97 #0b0f10 #838b97 #181e22 #181e22",
+    ),
+    ("#1f4e8c", "#d52b1e", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #1f4e8c #ffffff #1f4e8c #1f4e8c #ffffff #1b2327 #d7dfea False #d52b1e #ffffff #d52b1e #d9dee2 #f2d9d3",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #6b8ab3 #0b0f10 #6b8ab3 #6b8ab3 #1b2225 #e7ecea #29353f True #d52b1e #ffffff #d52b1e #141f29 #2d1a1a",
+    ),
+    ("#1f4e8c", "#d52b1e", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #1f4e8c #ffffff #1f4e8c #1f4e8c #1f4e8c #ffffff #476ea1 False #d52b1e #ffffff #d52b1e #d9dee2 #f2d9d3",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #6b8ab3 #0b0f10 #6b8ab3 #6b8ab3 #16283c #e7ecea #404f5f True #d52b1e #ffffff #d52b1e #141f29 #2d1a1a",
+    ),
+    ("#2e7d32", "#f4a300", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #2e7d32 #ffffff #29702d #2e7d32 #ffffff #1b2327 #d9e8da True #f4a300 #0b0f10 #ab7200 #d7e2d2 #f7e8ca",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #58975b #0b0f10 #69a16b #58975b #1b2225 #e7ecea #26372f True #f4a300 #0b0f10 #f4a300 #16251c #322b16",
+    ),
+    ("#2e7d32", "#f4a300", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #2e7d32 #ffffff #29702d #2e7d32 #2e7d32 #ffffff #266729 True #f4a300 #0b0f10 #ab7200 #d7e2d2 #f7e8ca",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #58975b #0b0f10 #69a16b #58975b #1a3620 #e7ecea #435a48 True #f4a300 #0b0f10 #f4a300 #16251c #322b16",
+    ),
+    ("#0e6f7c", "#e4572e", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #0e6f7c #ffffff #0d6b77 #0e6f7c #ffffff #1b2327 #d4e5e7 True #e4572e #0b0f10 #d6522b #d2e0dd #f4dcd1",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #48929b #0b0f10 #5197a1 #48929b #1b2225 #e7ecea #23363a True #e4572e #0b0f10 #e4572e #112327 #2f201c",
+    ),
+    ("#0e6f7c", "#e4572e", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #0e6f7c #ffffff #0d6b77 #0e6f7c #0e6f7c #ffffff #0b5b66 True #e4572e #0b0f10 #d6522b #d2e0dd #f4dcd1",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #48929b #0b0f10 #5197a1 #48929b #113137 #e7ecea #3c565b True #e4572e #0b0f10 #e4572e #112327 #2f201c",
+    ),
+    ("#000000", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #000000 #ffffff #000000 #000000 #ffffff #1b2327 #d1d1d1 False #000000 #ffffff #000000 #dedcd8 #dedcd8",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #8a8a8a #0b0f10 #8a8a8a #8a8a8a #1b2225 #e7ecea #2f3537 True #8a8a8a #0b0f10 #8a8a8a #0f1416 #0f1416",
+    ),
+    ("#000000", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #000000 #ffffff #000000 #000000 #000000 #ffffff #2e2e2e False #000000 #ffffff #000000 #dedcd8 #dedcd8",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #8a8a8a #0b0f10 #8a8a8a #8a8a8a #25282a #e7ecea #4c4f50 True #8a8a8a #0b0f10 #8a8a8a #0f1416 #0f1416",
+    ),
+    ("#ffffff", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #ffffff #0b0f10 #707070 #8a8a8a #ffffff #1b2327 #e5e5e5 True #ffffff #0b0f10 #8a8a8a #f8f7f2 #f8f7f2",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ffffff #0b0f10 #ffffff #ffffff #1b2225 #e7ecea #444a4c False #ffffff #0b0f10 #ffffff #333739 #333739",
+    ),
+    ("#ffffff", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #ffffff #0b0f10 #707070 #8a8a8a #ffffff #0b0f10 #d1d1d1 True #ffffff #0b0f10 #8a8a8a #f8f7f2 #f8f7f2",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ffffff #0b0f10 #ffffff #ffffff #595d5e #e7ecea #494c4d False #ffffff #0b0f10 #ffffff #333739 #333739",
+    ),
+    ("#ffff00", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #ffff00 #0b0f10 #707000 #8f8f00 #ffffff #1b2327 #e5e5d1 True #ffff00 #0b0f10 #8f8f00 #f8f7ca #f8f7ca",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ffff00 #0b0f10 #ffff00 #ffff00 #1b2225 #e7ecea #444a1e False #ffff00 #0b0f10 #ffff00 #333716 #333716",
+    ),
+    ("#ffff00", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #ffff00 #0b0f10 #707000 #8f8f00 #ffff00 #0b0f10 #d1d100 True #ffff00 #0b0f10 #8f8f00 #f8f7ca #f8f7ca",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ffff00 #0b0f10 #ffff00 #ffff00 #595d12 #e7ecea #6a6e2c False #ffff00 #0b0f10 #ffff00 #333716 #333716",
+    ),
+    ("#00ff00", "", False): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #00ff00 #0b0f10 #007a00 #009e00 #ffffff #1b2327 #d1e8d1 True #00ff00 #0b0f10 #009e00 #cff7ca #cff7ca",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #00ff00 #0b0f10 #00ff00 #00ff00 #1b2225 #e7ecea #164a1e False #00ff00 #0b0f10 #00ff00 #0f3716 #0f3716",
+    ),
+    ("#00ff00", "", True): (
+        "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #00ff00 #0b0f10 #007a00 #009e00 #00ff00 #0b0f10 #00d100 True #00ff00 #0b0f10 #009e00 #cff7ca #cff7ca",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #00ff00 #0b0f10 #00ff00 #00ff00 #0d5d12 #e7ecea #347739 False #00ff00 #0b0f10 #00ff00 #0f3716 #0f3716",
+    ),
+}
+# What Ruling 1542 changed among them: pure green's light edges, one step darker, since the box's
+# dark corner #cff5ca (the glow's red and blue, the page's green) has 2.98:1 with #009e00.
+MOVED = {("#00ff00", "", header): {"edge": "#009900", "second_edge": "#009900"} for header in (False, True)}
+
+
+def test_the_glow_pin_covers_every_colour_with_and_without_header():
+    assert set(GLOW_BEFORE) == {(accent, second, header) for (accent, second), header
+                                in product(COLOURS, (False, True))}
+
+
+@pytest.mark.parametrize("key", list(GLOW_BEFORE), ids=lambda key: "-".join(map(str, key)))
+def test_the_glow_palettes_of_the_pinned_colours_are_as_before(key):
+    accent, second, header = key
+    light, dark = (palette_of(line) for line in GLOW_BEFORE[key])
+    assert build_palettes(accent, False, header, second or None, glow=True) == (
+        replace(light, **MOVED.get(key, {})), dark)
 
 
 # --- the choice and the migration (Rulings 1501, 1531) -----------------------------------------

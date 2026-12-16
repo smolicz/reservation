@@ -145,7 +145,8 @@ colour, found the following; each is settled here and overrides §2 where they d
 
 - **Where it is:**
   - `theming/palette.py`: `Palette.glow_a`/`glow_b` after `second_edge`;
-    `GLOW_LIGHT_PERCENTS`, `GLOW_DARK_PERCENTS`; `_shades` and `_with_glow` (cached);
+    `GLOW_LIGHT_PERCENTS`, `GLOW_DARK_PERCENTS`; `_shades` (replaced by `_box` in Ruling
+    1542) and `_with_glow` (cached);
     `build_palettes(..., glow=False)`, the glow applied last. `_light`, `_dark` and
     `_with_second` are untouched.
   - `theming/models.py`: `Appearance.Background.GLOW` "Soft glow" (migration `theming`
@@ -225,13 +226,18 @@ colour, found the following; each is settled here and overrides §2 where they d
   glow while red falls, a shade in between is darker than both ends (sRGB's gamma). With
   1523 as written, `#ccffff`'s light link has 4.5:1 on the page and the glow and 4.49:1 on
   the shade `#f5f5f0`; `#ddffcc`'s and `#eeff77`'s edges fall to 2.997:1. So the strength
-  loop and the stepping use every colour a browser draws between each glow and the page
-  (`_shades`, exact: the mixes at and between the points where a channel's rounding
-  changes) in place of the two glows. This changes no ready-made colour, none of the colours
+  loop and the stepping use every exact mix between each glow and the page (`_shades`: the
+  mixes `round(t × glow + (1 − t) × page)` at and between the points where a channel's
+  rounding changes) in place of the two glows. *Corrected by Ruling 1542:* this took a
+  browser to draw exactly those mixes, and it does not. Chromium dithers gradients, moving
+  pixels by 1 per channel around the exact mix, so a drawn pixel can be darker than every
+  exact mix, and a colour stepped against the mixes can fall just short on it (`#ddffcc`'s
+  link, 4.487:1). The list was every exact mix, not every colour drawn; 1542 steps against
+  the corners of the glow's box instead. This changes no ready-made colour, none of the colours
   pinned before the round, and 3 of the 4096 colours of a 17-step grid (those three). The
-  text and the muted text never dip. `_with_glow` is cached (`lru_cache`, 64 entries),
-  since a page builds its theme per request: about 4.4 ms for a glow look uncached, 0.24 ms
-  cached, as for plain.
+  text and the muted text never dip on an exact mix. `_with_glow` is cached (`lru_cache`,
+  64 entries), since a page builds its theme per request: about 4.4 ms for a glow look
+  uncached, 0.24 ms cached, as for plain.
 - **Ruling 1540g — when the variables are declared.** 1525 says both "only when the palette
   has a glow" and "a scheme whose loop found no glow declares `transparent`". Read together:
   `_colours(palette, second, glow)` declares `--glow-a` and `--glow-b` whenever the look's
@@ -248,3 +254,115 @@ colour, found the following; each is settled here and overrides §2 where they d
   technique. An earlier look's label says «Hintergrund mit sanftem Leuchten», beside
   «Hintergrund leicht getönt». `tests/test_german_round59.py` pins both, and the model's
   label, and was red before the catalogue had them.
+
+## Code review (Ruling 1542)
+
+- **The finding.** Ruling 1540f took a browser to draw exactly `round(t × glow + (1 − t) ×
+  page)` per channel, so `_shades` listed every colour a gradient draws and the link, the
+  lines and the edges were stepped until they reached 4.5:1 or 3:1 on all of them. Chromium
+  dithers gradients: pixels sit 1 above or below the exact mix in a channel, while staying in
+  the box between the glow and the page. For pale, bright colours whose channels move in
+  opposite directions, some pixels are darker than every exact mix, and a stepped colour falls
+  just short there: `#ddffcc`'s light link `#66755e` has 4.487:1 on the pixel `#f5f5ed` just
+  below the header of the home page (light, cover removed, at 390 and 1280 wide), and
+  `#aaff66`'s link `#527a31` 4.497:1 on `#edf6dd`. On bare gradients the review found the
+  edges of `#aaffaa`, `#bbff00`–`#bbff55` and `#eeff66`, the links of `#eeff77`, `#eeff88`,
+  `#99ffaa` and `#66ffee`, and `#ff0022`'s muted text (under the header only). Across a
+  17-step grid of 4096 colours it counted 101 that fall short somewhere, 13 of them in the
+  visible area. No ready-made style was affected.
+- **Ruling 1542 — the glow's box, not only its line.** The strength loop and the stepping
+  judge against the two corners of each glow's box: per channel the minimum, and the
+  maximum, of the glow and the page. Every pixel a browser draws, dithered or not, lies in the
+  box, and luminance rises with each channel, so the corners are the box's darkest and
+  lightest colours. A colour that keeps its ratio against both keeps it for any dithering
+  that stays in the box. Only colours whose channels move in opposite directions are
+  stepped further.
+- **The fix.** `theming/palette.py`: `_box(glow, base)` gives the two corners; `_with_glow`
+  judges `text` and `muted` against the corners of both glows' boxes in the strength loop.
+  It steps `link` (4.5:1) and `border`, `edge` and `second_edge` (3:1) against the card and
+  those corners. Nothing else changes: the header, its pattern, the buttons, the page, the
+  cards and the plain and tinted palettes are untouched, and `_with_glow` stays cached.
+- **Ruling 1542a — the corners alone; `_shades` goes.** Every exact mix lies in its box, so
+  the shades add nothing once the corners are checked. A colour whose luminance lies between
+  the corners' would need the box to span at least 3 × 3 = 9:1 between them to keep even
+  3:1 against both, and no glow's box spans more than 1.502:1 (the 17-step grid, light and
+  dark). So a colour that passes both corners is darker or lighter than the whole box, and
+  passes every colour in it. Checked: stepping against the shades and the corners together
+  gives the same palettes as the corners alone for all 4096 colours of the grid. The page
+  and the glows lie in their boxes too, so the backgrounds are the card and the corners.
+  Nothing else in the code used `_shades`; the tests make the exact mixes themselves where
+  they need them.
+- **Ruling 1542b — a box for each glow, not one for both.** "Each glow and the page colour"
+  is read as two boxes, glow-a's and glow-b's. One box spanning both glows and the page
+  would take, for a two-colour look, corners that no pixel has (one glow's red with the
+  other's green). It would change Alpine (light glows `#d9dee2`/`#f2d9d3` to
+  `#dde1e4`/`#f3ddd7`, dark link `#6b8ab3` to `#708eb5`) and Harbour's light glows. The two
+  glows do not meet: each fades out at 70 % of a radius of at most 70vw, so it reaches at
+  most 49 % of the viewport's width from its own side. The exception is a classic
+  (non-overlay) scrollbar in a window narrower than about 50 scrollbar widths (750 px for
+  15 px). There a strip in the middle shows both glows, together under 6 % opaque, a few
+  steps per channel from the page colour at most. The boxes do not cover that strip, and it
+  is left as it is: phones have overlay scrollbars, and the browser checks here have none.
+- **Ruling 1542c — what "unchanged" covers; pure green's edge moves.** The plain and tinted
+  palettes pinned before round 59 (1524's pin, and the pins of the palette tests) are
+  untouched, since the box only changes glow palettes. With a glow, all nine ready-made
+  styles keep every colour, with and without the coloured header, and so do black, white and
+  yellow. The one pinned colour that 1542 changes is pure green `#00ff00`: its light `edge`
+  and `second_edge` go from `#009e00` to `#009900`. `#009e00` has 2.98:1 on the box's dark
+  corner `#cff5ca` (the glow's red and blue with the page's green). In practice no pixel is
+  that dark, but 1542 rules on the corner, so it moves. The glow palettes of these 13
+  colours were pinned before the change (`GLOW_BEFORE`, 26 pairs), with this one difference
+  listed beside them.
+- **What changed on the grid.** 179 of the 4096 colours of the 17-step grid (171 light
+  palettes, 8 dark): light edges (and second edges) 99, links 57, borders 31. In 15 light
+  palettes the glow is one step weaker, because `muted` falls short on a corner at the old
+  strength; `#ff0022` goes from 14 % to 13 %, and its edge and border become slightly
+  lighter with it. 8 dark links change, and one of those palettes (`#ee00ee`) now counts as
+  adjusted. Under the review's own dither model (each exact mix, 1 up or down per channel,
+  kept in the box), the review's script finds 113 shortfalls in 108 grid colours on the code
+  before this ruling (the review counted 101 colours), and none after.
+- **Time.** `build_palettes` with a glow, measured again before and after the change on one
+  machine (the best of 7 runs of 200 calls; 1540f gave 4.4 ms uncached and 0.24 ms cached).
+  Uncached went from 3.0 to 0.40 ms (Forest), 7.0 to 0.54 ms (Alpine), 8.0 to 0.67 ms
+  (black) and 3.4 to 0.89 ms (`#ddffcc`). Cached stays at 0.16, 0.21, 0.23 and 0.35 ms, the
+  same as each colour's plain palettes. The cache is kept: a page builds its theme per
+  request.
+- **Tests** (`tests/test_soft_glow.py`, now 40 functions, 1420 cases). `readable` and the
+  stepping test use the boxes' corners. The two tests that pinned the exact mixes now say
+  what is true: every exact mix, and every pixel 1 up or down per channel from one that stays
+  in the box, lies between the corners' luminances; and a pixel can be darker than both
+  ends and than every exact mix (`#ccffff`'s shade `#f5f5f0`, and `#ddffcc`'s `#f5f5ed`
+  with the old link's 4.487:1). New tests:
+  - each colour the review found reaches 4.5:1 (text, muted, link) and 3:1 (border, edges)
+    against both corners of each glow's box, light and dark, and on the pixels the review
+    named;
+  - every colour of the 17-step grid does the same, and lies outside its box's range of
+    luminance;
+  - the glow pin of 1542c.
+
+  Before the change, 70 of these cases failed, all in the glow's palette tests. After it, the
+  module and the palette tests pass (2177 cases).
+- **The browser check** (Chromium; a check server on its own port and database, the demo
+  with the sample cover removed; follow the device, light and dark; 390 × 844 and 1280 ×
+  900; the body's background shot alone with every element hidden).
+  - The home page for `#ddffcc`, `#aaff66` and `#eeff88`: 12 pages, the header ending at
+    81 px.
+  - axe finds no violation on any of them. No pixel lies outside its glow's box; on each
+    page 7 to 44 of the 20 to 104 colours drawn are no exact mix (dithered).
+  - On the same pixels, before and after, light:
+    - `#ddffcc`'s link goes from `#66755e`, 4.4874:1 on `#f5f5ed` (y 82), to `#61705a`,
+      4.8234:1;
+    - `#aaff66`'s link goes from `#527a31`, 4.4967:1 on `#edf6dd`, to `#4e752f`, 4.8158:1;
+    - `#eeff88`'s link goes from `#6d753f`, 4.4845:1 on `#f6f5e7` (y 84), to `#69703c`,
+      4.8031:1.
+  - Below the header, the lowest of all 12 pages: text 11.03:1, muted 5.56:1, link 4.80:1,
+    border 3.31:1, edges 3.04:1. Over the whole page, the full-strength corner included:
+    10.29, 5.51, 4.79, 3.29 and 3.03.
+  - Bare gradients (the glow rule alone on an empty page, the whole viewport) for all 15
+    colours above, light and dark, at both widths: 60 shots.
+    - Before, with round 59's colours, 28 of the light shots fell short: links
+      4.473–4.499:1, edges 2.982–2.996:1. `#ff0022`'s glow is weaker now, so its two light
+      shots were taken again with the old 14 % glow `#f8d3d3`. There its muted had
+      4.4896:1 on `#f7d3d3`, in the corner under the header only (4.6505:1 from y 82).
+    - After, none falls short. Lowest light: muted 4.5546:1, link 4.6644:1, border
+      3.0193:1, edges 3.0217:1. Lowest dark: muted 5.51:1, link 4.71:1, border 3.45:1.
