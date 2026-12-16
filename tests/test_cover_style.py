@@ -264,3 +264,270 @@ def test_the_saved_style_reaches_the_families_theme():
     assert current_theme().cover.style == "tall"
     set_appearance(cover_style="beside", logo=PNG, logo_type="image/png")
     assert current_theme().cover.style == "beside"
+
+
+# --- the home page (Rulings 1403, 1406, 1426-1429, 1431, 1432, 1436; plan task 2) -----------------
+
+from datetime import timedelta  # noqa: E402
+from hashlib import sha256  # noqa: E402
+from pathlib import Path  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.template import engines  # noqa: E402
+from django.templatetags.static import static  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from signups import views  # noqa: E402
+from tests.factories import make_session, make_signup  # noqa: E402
+from tests.test_card_style import rules  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+COVER_CSS = ROOT / "signups/static/signups/cover.css"
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+HOME = ROOT / "signups/templates/signups/home.html"
+SHEET = f'<link rel="stylesheet" href="{static("signups/cover.css")}">'
+BESIDE_SIZES = "(min-width: 48rem) min(50vw, 24rem), min(100vw, 40rem)"
+# home.html's three lines as round 57 left them: the band's page is rendered from them too.
+OLD_COVER = (
+    '{% block cover %}{% if theme.cover %}<div class="cover"><img src="{{ theme.cover.small_url }}"'
+    '{% if theme.cover.width > theme.cover.small_width %} srcset="{{ theme.cover.small_url }} '
+    '{{ theme.cover.small_width }}w, {{ theme.cover.large_url }} {{ theme.cover.width }}w"{% endif %} '
+    'sizes="100vw" width="{{ theme.cover.width }}" height="{{ theme.cover.height }}" alt="" '
+    'fetchpriority="high" decoding="async" style="object-position: {{ theme.cover.position }}"></div>'
+    '{% endif %}{% endblock %}\n'
+)
+OLD_SCRIPTS = (
+    '{% block scripts %}{% if theme.layout == "cards" %}<link rel="stylesheet" href="{% static '
+    "'signups/cards.css' %}\">{% endif %}{% if spotlight %}<link rel=\"stylesheet\" href=\"{% static "
+    "'signups/spotlight.css' %}\">{% endif %}{% if overview %}<link rel=\"stylesheet\" href=\"{% static "
+    "'signups/month.css' %}\">{% endif %}{% endblock %}\n"
+)
+OLD_WELCOME = """\
+<section class="card welcome{% if theme.cover %} welcome-over-cover{% endif %}">
+  {% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="">{% endif %}
+  {% if theme.welcome_text %}<p>{{ theme.welcome_text|linebreaksbr }}</p>{% endif %}
+</section>
+"""
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+
+
+def home(client, path="/"):
+    response = client.get(path, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def line_of(source, start):
+    begin = source.index(start)
+    return source[begin:source.index("\n", begin) + 1]
+
+
+def old_home_source():
+    """Today's home.html with the cover block, the sheets and the welcome card of round 57."""
+    source = HOME.read_text(encoding="utf-8")
+    source = source.replace(line_of(source, "{% block cover %}"), OLD_COVER)
+    source = source.replace(line_of(source, "{% block scripts %}"), OLD_SCRIPTS)
+    begin = source.index('<section class="card welcome')
+    end = source.index("</section>\n", begin) + len("</section>\n")
+    return source[:begin] + OLD_WELCOME + source[end:]
+
+
+def home_now_and_before(client, path="/"):
+    before = {}
+    real = views.render
+
+    def spy(request, template_name, context=None, *args, **kwargs):
+        before["html"] = engines["django"].from_string(old_home_source()).render(context, request)
+        return real(request, template_name, context, *args, **kwargs)
+
+    with mock.patch.object(views, "render", spy):
+        now = home(client, path)
+    return CSRF.sub("", now), CSRF.sub("", before["html"])
+
+
+def head(html):
+    return html[:html.index("</head>")]
+
+
+def cover_div(html, classes):
+    match = re.search(r'<div class="%s"><img [^>]*></div>' % re.escape(classes), html)
+    return match.group(0) if match else None
+
+
+def welcome(html):
+    match = re.search(r'<section class="card welcome[^"]*">.*?</section>', html, re.S)
+    return match.group(0) if match else None
+
+
+def assert_one_picture(img, sizes):
+    """Ruling 1406: the same picture element in every style, only its sizes differ."""
+    assert re.search(r'src="/brand/cover/small\.jpg\?v=\d+"', img)
+    assert re.search(r'srcset="/brand/cover/small\.jpg\?v=\d+ 640w, /brand/cover/large\.jpg\?v=\d+ 1600w"', img)
+    for attribute in (f'sizes="{sizes}"', 'width="1600"', 'height="600"', 'alt=""', 'fetchpriority="high"',
+                      'decoding="async"', 'style="object-position: center bottom"'):
+        assert attribute in img, attribute
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+@pytest.mark.parametrize("fields", [
+    {}, {"cover_style": "band"}, {"cover_style": "band", "welcome_text": "Hello"},
+    {"cover_style": "beside"},  # beside with no card is the band (Ruling 1430)
+    {"cover_style": "band", "logo": PNG, "logo_type": "image/png", "welcome_text": "Hello"},
+])
+def test_the_band_page_is_byte_identical(client, layout, fields):
+    """Rulings 1403, 1429: the band is today's page, by the default and when chosen."""
+    with_cover(layout=layout, cover_focus="bottom", **fields)
+    make_session(title="Soon")
+    now, before = home_now_and_before(client)
+    assert now == before
+    assert '<div class="cover"><img ' in now and 'sizes="100vw"' in now
+    assert "cover-tall" not in now and "cover-beside" not in now and "welcome-beside" not in now
+    assert "cover.css" not in now
+
+
+def test_without_a_cover_a_stored_style_does_nothing(client):
+    """Ruling 1422: the page is today's, whatever style is stored."""
+    for style in ("tall", "beside"):
+        set_appearance(cover_style=style, welcome_text="Hello")
+        now, before = home_now_and_before(client)
+        assert now == before
+        assert 'class="cover' not in now and "cover.css" not in now
+        assert '<section class="card welcome">' in now
+
+
+def test_the_tall_picture_before_main_with_the_card_on_its_edge(client):
+    with_cover(cover_style="tall", cover_focus="bottom", welcome_text="Hello")
+    html = home(client)
+    div = cover_div(html, "cover cover-tall")
+    assert div and html.index("</header>") < html.index(div) < html.index("<main")
+    assert_one_picture(div, "100vw")
+    assert '<section class="card welcome welcome-over-cover">' in html
+    assert html.count("<img ") == 1
+
+
+def test_the_tall_picture_follows_the_notice(client):
+    """Ruling 1436: header, notice, cover, main."""
+    with_cover(cover_style="tall", notice_text="Summer break")
+    html = home(client)
+    assert html.index('class="notice-band"') < html.index('<div class="cover cover-tall">') < html.index("<main")
+
+
+def test_the_tall_picture_alone_without_a_card(client):
+    with_cover(cover_style="tall")
+    html = home(client)
+    assert cover_div(html, "cover cover-tall") and welcome(html) is None
+    assert SHEET in head(html)
+
+
+@pytest.mark.parametrize("logo, text", [(False, True), (True, False), (True, True)])
+def test_beside_puts_the_picture_in_the_welcome_card(client, logo, text):
+    fields = {"cover_style": "beside", "cover_focus": "bottom"}
+    if logo:
+        fields.update(logo=PNG, logo_type="image/png")
+    if text:
+        fields["welcome_text"] = "Hello <all>\nand welcome"
+    with_cover(**fields)
+    html = home(client)
+    main = html[html.index("<main"):]
+    assert 'class="cover' not in html[:html.index("<main")]  # no band before main (Ruling 1427)
+    card = welcome(main)
+    assert card.startswith('<section class="card welcome welcome-beside">')
+    assert "welcome-over-cover" not in html
+    div = cover_div(card, "cover cover-beside")
+    assert div and card.endswith(div + "\n</section>")  # after the logo and the text
+    assert_one_picture(div, BESIDE_SIZES)
+    assert ('<img src="/brand/logo?v=' in card) is logo
+    assert ("<p>Hello &lt;all&gt;<br>and welcome</p>" in card) is text
+    assert card.index("<p>" if text else "/brand/logo") < card.index(div)
+    assert SHEET in head(html)
+
+
+def test_the_sheet_is_linked_last_and_only_when_needed(client):
+    """Ruling 1431: after cards.css, spotlight.css and month.css; motion.css is its own block."""
+    with_cover(cover_style="tall", layout="cards", month_overview=True, motion="fade", welcome_text="Hi")
+    make_session(title="Soon", spotlight=True)
+    make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
+    html = head(home(client))
+    sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', html)
+    assert sheets == ["site", "cards", "spotlight", "month", "cover", "motion"]
+    assert html.count(SHEET) == 1
+    set_appearance(cover_style="band")
+    assert "cover.css" not in home(client)
+
+
+def test_other_pages_never_show_the_styles(client):
+    """Ruling 1411: only the home page has a cover."""
+    with_cover(cover_style="tall", welcome_text="Hello")
+    session = make_session()
+    signup = make_signup(session)
+    for path in (reverse("session_detail", args=[session.public_id]), "/privacy/",
+                 reverse("manage", args=[signup.token])):
+        html = home(client, path)
+        assert "cover-tall" not in html and "cover.css" not in html, path
+    set_appearance(cover_style="beside")
+    html = home(client, reverse("session_detail", args=[session.public_id]))
+    assert "cover-beside" not in html and "welcome-beside" not in html and "cover.css" not in html
+
+
+# --- cover.css (Rulings 1407, 1408, 1426, 1427, 1431) -------------------------------------------
+
+def cover_css():
+    return COVER_CSS.read_text(encoding="utf-8")
+
+
+def declared(context_test):
+    found = {}
+    for context, selector, declarations in rules(cover_css()):
+        if context_test(context):
+            found.setdefault(selector, []).extend(declarations)
+    return found
+
+
+def test_the_sheet_stays_within_its_cap():
+    assert 0 < COVER_CSS.stat().st_size <= 1500
+
+
+def test_every_rule_is_on_screen_only():
+    """Ruling 1431: print keeps site.css's rules (the picture hidden, the card in the flow)."""
+    found = rules(cover_css())
+    assert found and all(context and context[0].startswith("@media screen") for context, _s, _d in found)
+    css = re.sub(r"/\*.*?\*/", "", cover_css(), flags=re.S)
+    assert "print" not in css and "!important" not in css
+
+
+def test_the_large_picture():
+    screen = declared(lambda context: context == ("@media screen",))
+    assert screen[".cover-tall"] == [("height", "clamp(14rem, 60vw, 34rem)"), ("max-height", "70vh"),
+                                     ("max-height", "70svh")]
+    assert screen[".cover-tall + main .welcome-over-cover"] == [("margin-top", "-5rem")]
+
+
+def test_beside_stacks_below_48rem_and_sits_beside_from_it():
+    screen = declared(lambda context: context == ("@media screen",))
+    wide = declared(lambda context: context == ("@media screen and (min-width: 48rem)",))
+    assert ("aspect-ratio", "16 / 9") in screen[".welcome-beside .cover"]
+    assert ("order", "-1") in screen[".welcome-beside .cover"]
+    assert ("aspect-ratio", "4 / 3") in wide[".welcome-beside .cover"]
+    assert ("display", "grid") in wide[".welcome-beside"]
+    # Its own width, over cards.css's (Ruling 1431).
+    assert ("max-width", "none") in wide[".welcome-beside"]
+    # The picture on the inline-end side: logical margins only, so a right-to-left page mirrors it.
+    css = cover_css()
+    assert not re.search(r"\b(?:left|right)\b", css)
+
+
+def test_the_cover_classes_keep_the_dark_dimming_and_the_print_rule():
+    """Ruling 1428: every wrapper has the class cover, so site.css's .cover rules reach it."""
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert ':root[data-mode="dark"] .cover img { filter: brightness(.85); }' in css
+    assert ".cover { display: none; }" in css.split("@media print", 1)[1]
+    source = HOME.read_text(encoding="utf-8")
+    assert source.count('<div class="cover') == 2
+    assert '<div class="cover{% if' in source and '<div class="cover cover-beside">' in source
+
+
+def test_site_css_is_unchanged():
+    """Ruling 1407: site.css has no room; the new rules are in cover.css."""
+    assert SITE_CSS.stat().st_size == 20190
+    assert sha256(SITE_CSS.read_bytes()).hexdigest() == (
+        "11c36723a4a09893b771d7966b5ca8e92143ddca29d98fb892905089ce077633")

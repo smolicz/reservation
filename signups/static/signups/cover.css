@@ -1,0 +1,17 @@
+/* The cover's two other styles (round 58), linked last and only for them. On
+   screen only: on paper site.css hides the picture and keeps the card. */
+@media screen {
+  /* Large picture: the card rests further up on it, in its own colours. */
+  .cover-tall { height: clamp(14rem, 60vw, 34rem); max-height: 70vh; max-height: 70svh; }
+  .cover-tall + main .welcome-over-cover { margin-top: -5rem; }
+  /* Beside the welcome text; narrower, the card's header picture. */
+  .welcome-beside { flex-wrap: wrap; overflow: hidden; }
+  .welcome-beside .cover { order: -1; flex: 1 0 calc(100% + 2.5rem); height: auto; aspect-ratio: 16 / 9; margin: -1.25rem -1.25rem 0; }
+  .cover-beside img { max-width: none; max-height: none; }
+}
+@media screen and (min-width: 48rem) {
+  .welcome-beside { display: grid; grid-template: 1fr auto auto 1fr / 1fr 1fr; column-gap: 1.25rem; max-width: none; }
+  .welcome-beside > img { grid-area: 2 / 1; margin-bottom: 1rem; }
+  .welcome-beside > p { grid-area: 3 / 1; }
+  .welcome-beside .cover { grid-area: 1 / 2 / 5; align-self: stretch; aspect-ratio: 4 / 3; margin-block: -1.25rem; margin-inline: 0 -1.25rem; }
+}
