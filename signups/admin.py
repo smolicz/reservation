@@ -1,13 +1,16 @@
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
+from django.shortcuts import redirect
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
+from django.views.decorators.http import require_POST
 
 from signups import pictures, services
 from signups.links import session_url
@@ -435,6 +438,16 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         from signups.share_picture import share_picture_view
 
         return [
+            path(
+                "first-steps/hide/",
+                self.admin_site.admin_view(require_POST(self.hide_first_steps_view)),
+                name="signups_first_steps_hide",
+            ),
+            path(
+                "remove-examples/",
+                self.admin_site.admin_view(self.remove_examples_view),
+                name="signups_session_remove_examples",
+            ),
             path("penalties/", self.admin_site.admin_view(penalties_view), name="signups_penalties"),
             path(
                 "<int:pk>/attendance/",
@@ -453,6 +466,51 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 name="signups_session_share_picture",
             ),
         ] + super().get_urls()
+
+    def hide_first_steps_view(self, request):
+        request.session["first_steps_hidden"] = True
+        return redirect("admin:index")
+
+    def remove_examples_view(self, request):
+        """Confirm, then delete the example sessions with their sign-ups (and the sample cover).
+
+        The per-session guard against deleting sessions with sign-ups protects real data;
+        examples are not real, so the model-level permission decides here."""
+        from django.template.response import TemplateResponse
+
+        from signups import demo
+        from theming.models import Appearance
+
+        if not self.has_delete_permission(request):
+            raise PermissionDenied
+        examples = Session.objects.filter(is_example=True)
+        if not examples.exists():
+            messages.info(request, _("There are no example sessions."))
+            return redirect("admin:index")
+        with_cover = request.user.has_perm("theming.change_appearance")
+        if request.method == "POST":
+            count, _cover = demo.remove_all_examples(cover=with_cover)
+            messages.success(
+                request,
+                ngettext(
+                    "Removed %(n)d example session.", "Removed %(n)d example sessions.", count
+                ) % {"n": count},
+            )
+            return redirect("admin:index")
+        signups = Signup.objects.filter(session__is_example=True)
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.opts,
+            "title": _("Remove examples"),
+            "titles": list(examples.order_by("starts_at", "pk").values_list("title", flat=True)),
+            "sessions": examples.count(),
+            "signups": signups.count(),
+            "with_email": signups.exclude(email="").exists(),
+            "with_cover": with_cover and Appearance.load().cover_is_sample,
+        }
+        return TemplateResponse(
+            request, "admin/signups/session/remove_examples.html", context
+        )
 
     def get_actions(self, request):
         actions = super().get_actions(request)

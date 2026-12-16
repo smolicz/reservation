@@ -1,0 +1,26 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} delete-confirmation{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; {% translate "Remove examples" %}
+</div>
+{% endblock %}
+
+{% block content %}
+<p>{% blocktranslate count n=sessions %}Remove the {{ n }} example session and its sign-ups?{% plural %}Remove the {{ n }} example sessions and their sign-ups?{% endblocktranslate %}
+{% blocktranslate count n=signups %}{{ n }} sign-up is removed with it.{% plural %}{{ n }} sign-ups are removed with them.{% endblocktranslate %}
+{% if with_cover %}{% translate "The sample cover picture is removed too." %}{% endif %}</p>
+<ul id="deleted-objects">{% for title in titles %}<li>{{ title }}</li>{% endfor %}</ul>
+{% if with_email %}<p class="errornote">{% translate "Some of these sign-ups have an email address and may come from real families. They are removed without an email." %}</p>{% endif %}
+<form method="post">{% csrf_token %}
+  <div>
+    <input type="submit" value="{% translate 'Yes, remove the examples' %}">
+    <a href="{% url 'admin:index' %}" class="button cancel-link">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% endblock %}

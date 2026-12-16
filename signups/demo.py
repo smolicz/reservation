@@ -125,19 +125,22 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         return [gym, forest, lantern, past, market]
 
 
-def remove_all_examples() -> tuple[int, bool]:
-    """Delete the example sessions (and, by cascade, their sign-ups) and the sample cover,
-    which only counts while it is still the sample. Returns (sessions, cover removed)."""
+def remove_all_examples(*, cover: bool = True) -> tuple[int, bool]:
+    """Delete the example sessions (and, by cascade, their sign-ups) and, unless ``cover`` is
+    false, the sample cover, which only counts while it is still the sample.
+    Returns (sessions, cover removed)."""
     with transaction.atomic():
         sessions = Session.objects.filter(is_example=True)
         count = sessions.count()
         sessions.delete()
-        appearance = Appearance.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]
-        cover = appearance.cover_is_sample
+        removed = False
         if cover:
-            appearance.set_cover(None)
-            appearance.save()
-    return count, cover
+            appearance = Appearance.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]
+            removed = appearance.cover_is_sample
+            if removed:
+                appearance.set_cover(None)
+                appearance.save()
+    return count, removed
 
 
 def remove_examples() -> int:

@@ -25,7 +25,7 @@
 {% endblock %}
 {% block form_top %}
 {{ block.super }}
-{% if original.is_example %}<p class="help">{% translate "This is an example session. Remove all examples with: python manage.py demo --remove" %}</p>{% endif %}
+{% if original.is_example %}<p class="help">{% translate "This is an example session." %}{% if perms.signups.delete_session %} <a href="{% url 'admin:signups_session_remove_examples' %}">{% translate "Remove all examples" %}</a>{% endif %}</p>{% endif %}
 {% endblock %}
 {% block after_field_sets %}{{ block.super }}{% if change and original %}{% include "admin/signups/session/_share.html" %}{% elif add %}
 <fieldset class="module aligned share-panel" aria-labelledby="share-heading">

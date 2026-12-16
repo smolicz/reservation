@@ -1,0 +1,17 @@
+{% load i18n %}
+<section class="module first-steps" aria-labelledby="first-steps-heading">
+  <h2 id="first-steps-heading">{% translate "First steps" %}</h2>
+  <p class="fs-progress">{% blocktranslate with done=steps.done total=steps.total %}{{ done }} of {{ total }} done{% endblocktranslate %}
+    <span class="fs-bar" aria-hidden="true"><span style="width:{% widthratio steps.done steps.total 100 %}%"></span></span></p>
+  <ol>
+    {% for step in steps.steps %}
+    <li{% if step.done %} class="fs-done"{% endif %}>
+      {% if step.done %}<span class="fs-check" aria-hidden="true">&#10003;</span><span class="fs-sr">{% translate "Done:" %}</span> {{ step.title }}
+      {% else %}<span class="fs-title">{{ step.title }}</span> <a href="{{ step.url }}">{{ step.link }}</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  <form method="post" action="{% url 'admin:signups_first_steps_hide' %}" class="fs-hide">{% csrf_token %}
+    <button type="submit" class="fs-hide-button">{% translate "Hide these steps" %}</button>
+  </form>
+</section>

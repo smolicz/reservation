@@ -2,10 +2,15 @@
 from django import template
 from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Coalesce
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from signups.links import club_calendar_links
 from signups.models import Session, Signup
+from theming.history import LOOK
+from theming.models import Appearance, EarlierLook
+from theming.palette import normalize_hex
 
 register = template.Library()
 
@@ -46,3 +51,46 @@ def coming_up(user, limit=5):
 def club_calendar_feed():
     """The address of the public club calendar, for organisers to share."""
     return club_calendar_links().feed
+
+
+def _same_look(name, value) -> bool:
+    """Whether ``value`` is the model field's default (colours compared as normalised hex)."""
+    default = Appearance._meta.get_field(name).default
+    if name == "accent":
+        try:
+            return normalize_hex(value) == normalize_hex(default)
+        except ValueError:
+            return False
+    return value == default
+
+
+@register.simple_tag
+def first_steps(user, request):
+    """The organiser's setup checklist, or None when it is not for this user, was hidden,
+    or every step is done. Costs at most two queries: the appearance comes from the cache."""
+    if not user.has_perms(["theming.change_appearance", "signups.add_session"]):
+        return None
+    if request.session.get("first_steps_hidden"):
+        return None
+    appearance = Appearance.load()
+    kinds = set(Session.objects.values_list("is_example", flat=True).distinct())
+    looks_changed = bool(appearance.logo_type) or any(
+        not _same_look(name, getattr(appearance, name)) for name in LOOK
+    )
+    steps = [
+        {"key": "name", "title": _("Give the club its name"), "done": bool(appearance.club_name.strip()),
+         "url": reverse("admin:theming_appearance_changelist"), "link": _("Appearance")},
+        {"key": "look", "title": _("Make it look like your club"),
+         "done": looks_changed or EarlierLook.objects.exists(),
+         "url": reverse("admin:theming_appearance_changelist"), "link": _("Appearance")},
+        {"key": "session", "title": _("Add your first session"), "done": False in kinds,
+         "url": reverse("admin:signups_session_add"), "link": _("Add session")},
+    ]
+    if True in kinds:
+        steps.append({"key": "examples", "title": _("Remove the examples"), "done": False,
+                      "url": reverse("admin:signups_session_remove_examples"),
+                      "link": _("Remove examples")})
+    done = sum(step["done"] for step in steps)
+    if done == len(steps):
+        return None
+    return {"steps": steps, "done": done, "total": len(steps)}

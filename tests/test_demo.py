@@ -183,10 +183,13 @@ def test_admin_change_form_hint(admin_client):
     demo.create_examples()
     gym = by_title("Parent-and-child gym")
     url = reverse("admin:signups_session_change", args=[gym.pk])
-    assert "demo --remove" in admin_client.get(url, **EN).content.decode()
+    body = admin_client.get(url, **EN).content.decode()
+    assert reverse("admin:signups_session_remove_examples") in body
+    assert "demo --remove" not in body
     gym.is_example = False
     gym.save()
-    assert "demo --remove" not in admin_client.get(url, **EN).content.decode()
+    body = admin_client.get(url, **EN).content.decode()
+    assert reverse("admin:signups_session_remove_examples") not in body
 
 
 def test_remove_message_counts_one_session_in_the_singular():

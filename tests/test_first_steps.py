@@ -1,0 +1,298 @@
+import re
+
+import pytest
+from django.contrib.auth.models import Permission, User
+from django.contrib.messages import get_messages
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from signups import demo
+from signups.models import Session, Signup
+from tests.factories import make_session, make_signup
+from theming.models import Appearance, EarlierLook
+
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
+INDEX = "/admin/"
+REMOVE = "admin:signups_session_remove_examples"
+HIDE = "admin:signups_first_steps_hide"
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def _english(settings):
+    settings.LANGUAGE_CODE = "en"
+
+
+def staff_client(client, *codenames, appearance=True):
+    user = User.objects.create_user("helper", password="unused", is_staff=True)
+    user.user_permissions.add(
+        *Permission.objects.filter(content_type__app_label="signups", codename__in=codenames)
+    )
+    if appearance:
+        user.user_permissions.add(Permission.objects.get(codename="change_appearance"))
+    client.force_login(user)
+    return client
+
+
+def page(client):
+    response = client.get(INDEX, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def card(client):
+    html = page(client)
+    return html.split('aria-labelledby="first-steps-heading"', 1)[1].split("</section>", 1)[0] \
+        if "first-steps-heading" in html else None
+
+
+def save_appearance(**values):
+    row = Appearance.load()
+    for key, value in values.items():
+        setattr(row, key, value)
+    row.save()
+
+
+def progress(html):
+    return re.search(r"(\d+) of (\d+) done", html).groups()
+
+
+def test_fresh_install_shows_three_open_steps(admin_client):
+    html = card(admin_client)
+    assert html is not None and "First steps" in html
+    assert progress(html) == ("0", "3")
+    assert "Remove the examples" not in html
+    assert "Give the club its name" in html and "Add your first session" in html
+
+
+def test_name_step(admin_client):
+    save_appearance(club_name="   ")
+    assert progress(card(admin_client)) == ("0", "3")
+    save_appearance(club_name="Sonnenberg Families")
+    assert progress(card(admin_client)) == ("1", "3")
+
+
+@pytest.mark.parametrize(
+    "values",
+    [{"accent": "#112233"}, {"background": "tinted"}, {"font": "rounded"}, {"corners": "round"},
+     {"header": "colour"}, {"dark_mode": "off"}, {"logo_type": "image/png"}],
+)
+def test_look_step_done_by_each_change(admin_client, values):
+    save_appearance(**values)
+    assert progress(card(admin_client)) == ("1", "3")
+
+
+def test_look_step_default_accent_spelled_differently_is_not_a_change(admin_client):
+    save_appearance(accent="#1F6F5C")
+    assert progress(card(admin_client)) == ("0", "3")
+
+
+def test_look_step_done_by_an_earlier_look(admin_client):
+    EarlierLook.objects.create(
+        accent="#112233", background="plain", font="standard", corners="soft",
+        header="light", dark_mode="auto", used_until=timezone.now(),
+    )
+    assert progress(card(admin_client)) == ("1", "3")
+
+
+def test_sample_cover_is_not_a_look(admin_client):
+    demo.create_examples()
+    assert progress(card(admin_client)) == ("0", "4")
+
+
+def test_first_session_step(admin_client):
+    make_session(is_example=True)
+    assert progress(card(admin_client)) == ("0", "4")
+    make_session(title="Ours", cancelled_at=timezone.now())
+    assert progress(card(admin_client)) == ("1", "4")
+
+
+def test_examples_step_listed_only_while_examples_exist(admin_client):
+    make_session(is_example=True)
+    html = card(admin_client)
+    assert "Remove the examples" in html
+    assert reverse(REMOVE) in html
+    Session.objects.all().delete()
+    assert "Remove the examples" not in card(admin_client)
+
+
+def test_done_step_shows_check_and_hidden_prefix(admin_client):
+    save_appearance(club_name="Sonnenberg Families")
+    html = card(admin_client)
+    assert ">Done:</span>" in html
+    assert 'aria-hidden="true"' in html
+    assert "<ol" in html
+
+
+def test_card_gone_when_all_done(admin_client):
+    save_appearance(club_name="Sonnenberg Families", accent="#112233")
+    make_session()
+    assert card(admin_client) is None
+
+
+def test_card_needs_both_permissions(client):
+    staff_client(client, "view_session", "add_session", appearance=False)
+    assert card(client) is None
+    client.logout()
+    User.objects.all().delete()
+    staff_client(client, "view_session", appearance=True)
+    assert card(client) is None
+
+
+def test_card_for_a_user_with_both_permissions(client):
+    staff_client(client, "view_session", "add_session")
+    assert card(client) is not None
+
+
+def test_hide_is_post_only_and_hides(admin_client):
+    assert admin_client.get(reverse(HIDE)).status_code == 405
+    assert card(admin_client) is not None
+    response = admin_client.post(reverse(HIDE))
+    assert response.status_code == 302 and response["Location"] == reverse("admin:index")
+    assert card(admin_client) is None
+
+
+def test_hide_form_in_card_posts_with_csrf(admin_client):
+    html = card(admin_client)
+    assert f'action="{reverse(HIDE)}"' in html and 'method="post"' in html
+    assert "csrfmiddlewaretoken" in html
+
+
+def test_hide_needs_login(client):
+    response = client.post(reverse(HIDE))
+    assert response.status_code == 302 and "login" in response["Location"]
+
+
+def count_queries(client):
+    with CaptureQueriesContext(connection) as ctx:
+        page(client)
+    return len(ctx)
+
+
+def test_card_costs_at_most_two_queries(admin_client):
+    make_session(is_example=True)
+    count_queries(admin_client)  # warm the permission and content type caches
+    shown = count_queries(admin_client)
+    admin_client.post(reverse(HIDE))
+    count_queries(admin_client)
+    hidden = count_queries(admin_client)
+    assert 0 < shown - hidden <= 2
+
+
+def test_tag_returns_none_for_anonymous_like_user_without_perms(rf):
+    from signups.templatetags.organiser import first_steps
+
+    user = User.objects.create_user("plain", password="x", is_staff=True)
+    request = rf.get("/admin/")
+    request.session = {}
+    assert first_steps(user, request) is None
+
+
+# remove examples
+
+def examples_with_signups():
+    demo.create_examples()
+    return Session.objects.filter(is_example=True).count(), Signup.objects.count()
+
+
+def test_remove_page_shows_counts_titles_and_cover(admin_client):
+    sessions, signups = examples_with_signups()
+    response = admin_client.get(reverse(REMOVE), **EN)
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert f"Remove the {sessions} example sessions and their sign-ups?" in html
+    assert f"{signups} sign-ups are removed with them." in html
+    assert "Parent-and-child gym" in html
+    assert "The sample cover picture is removed too." in html
+    assert "have an email address" in html
+    assert "Yes, remove the examples" in html and "Cancel" in html
+
+
+def test_remove_page_singular(admin_client):
+    s = make_session(is_example=True)
+    make_signup(s, email="")
+    html = admin_client.get(reverse(REMOVE), **EN).content.decode()
+    assert "Remove the 1 example session and its sign-ups?" in html
+    assert "1 sign-up is removed with it." in html
+    assert "have an email address" not in html
+    assert "sample cover" not in html
+
+
+def test_remove_page_without_appearance_permission_says_nothing_of_cover(client):
+    examples_with_signups()
+    staff_client(client, "view_session", "delete_session", appearance=False)
+    html = client.get(reverse(REMOVE), **EN).content.decode()
+    assert "sample cover" not in html
+
+
+def test_post_removes_examples_and_cover_but_keeps_real_data(admin_client):
+    examples_with_signups()
+    real = make_session(title="Real one")
+    make_signup(real)
+    response = admin_client.post(reverse(REMOVE), **EN)
+    assert response.status_code == 302 and response["Location"] == reverse("admin:index")
+    assert list(Session.objects.all()) == [real]
+    assert Signup.objects.count() == 1
+    assert Appearance.objects.defer("cover_large", "cover_small", "logo").get(pk=1).cover_width == 0
+    assert "Removed 5 example sessions." in [str(m) for m in get_messages(response.wsgi_request)]
+
+
+def test_post_message_singular(admin_client):
+    make_session(is_example=True)
+    response = admin_client.post(reverse(REMOVE), **EN)
+    assert "Removed 1 example session." in [str(m) for m in get_messages(response.wsgi_request)]
+
+
+def test_post_without_appearance_permission_keeps_the_cover(client):
+    examples_with_signups()
+    staff_client(client, "view_session", "delete_session", appearance=False)
+    client.post(reverse(REMOVE), **EN)
+    assert not Session.objects.filter(is_example=True).exists()
+    assert Appearance.objects.defer("cover_large", "cover_small", "logo").get(pk=1).cover_width > 0
+
+
+def test_remove_needs_delete_permission(client):
+    make_session(is_example=True)
+    staff_client(client, "view_session", "change_session")
+    assert client.get(reverse(REMOVE)).status_code == 403
+    assert client.post(reverse(REMOVE)).status_code == 403
+    assert Session.objects.filter(is_example=True).exists()
+
+
+def test_remove_needs_login(client):
+    response = client.get(reverse(REMOVE))
+    assert response.status_code == 302 and "login" in response["Location"]
+
+
+def test_get_without_examples_redirects_with_info(admin_client):
+    make_session()
+    response = admin_client.get(reverse(REMOVE), **EN)
+    assert response.status_code == 302 and response["Location"] == reverse("admin:index")
+    assert "There are no example sessions." in [str(m) for m in get_messages(response.wsgi_request)]
+
+
+def test_remove_all_examples_cover_false_keeps_it():
+    demo.create_examples()
+    count, cover = demo.remove_all_examples(cover=False)
+    assert (count, cover) == (5, False)
+    assert Appearance.objects.defer("cover_large", "cover_small", "logo").get(pk=1).cover_is_sample
+
+
+def test_change_form_hint_links_to_remove_view(admin_client):
+    demo.create_examples()
+    gym = Session.objects.get(title="Parent-and-child gym")
+    html = admin_client.get(reverse("admin:signups_session_change", args=[gym.pk]), **EN).content.decode()
+    assert reverse(REMOVE) in html and "demo --remove" not in html
+
+
+def test_german(admin_client):
+    demo.create_examples()
+    html = admin_client.get(INDEX, **DE).content.decode()
+    assert "Erste Schritte" in html
+    assert "von 4 erledigt" in html
+    assert "Dem Verein einen Namen geben" in html
+    html = admin_client.get(reverse(REMOVE), **DE).content.decode()
+    assert "Beispiel-Anlässe und ihre" in html  # needs the German catalogue (added by the controller)
