@@ -180,3 +180,63 @@ page (month.js's tag, the nav with the wrapper's start, the wrapper's end), each
 once, and the bytes left are the pinned ones: round 63 still changed nothing else there, and
 this round changed only what it meant to. The other two pages must not have the nav or the
 script at all.
+
+## 8. The review (Rulings 2262–2266)
+
+These amend §2, §2b and §6; where they differ, they win.
+
+- **2262 — a quick second click on Next or Previous is not lost.** The script stepped from
+  `row.scrollLeft`. While a smooth scroll was still on its way, a second click found the same
+  month again, and the row stopped one month short.
+  - Now `want` holds the `left` the last click asked for, and a click steps from it while it
+    is set.
+  - At `scrollend` it is cleared. Where the browser has no `scrollend`, it is cleared once the
+    row has been still for 150 ms, by a timer that each `scroll` event starts again. A swipe
+    that cuts a glide short clears it too, so the next click steps from where the row is.
+  - The states still follow the scroll as in 2205: on `scrollend`, else on `scroll` once a
+    frame.
+  - The tests: in node (2265), with and without `scrollend`, a second click while the row
+    glides asks for the third month (632), not the second (316) again. After the stop and a
+    swipe back to the start, a click asks for the second month. Before the fix, the second
+    click asked for 316.
+  - In the browser (Chromium, 390 px, three months, the second click 60 ms after the first):
+    - before: the row stopped at 308 of 569;
+    - after: it reached 569, with «Next month» `aria-disabled`;
+    - the same without `scrollend`, and with reduced motion.
+- **2263 — focus does not fall to the page.** When the nav hides while one of its buttons has
+  the focus (a phone turned wide on the picture-cards layout), the focus went to `<body>`.
+  - Now `sync`, before it hides the nav, checks `nav.matches(":focus-within")`. If it matches,
+    the focus moves to the row's first `a[href]`, its first day link. With none, it moves to the
+    row's first `[href],button,input,select,textarea,[tabindex]`.
+  - `:focus-within` reads the focus without touching `document`, which the «touches nothing
+    else» test keeps to `querySelectorAll`. The three new strings join `NOT_WORDS`.
+  - In the browser (picture cards, 390×844 turned to 844×390 and to 1280×720, the focus on
+    either button by keyboard):
+    - before: `BODY`;
+    - after: the first day link, with `:focus-visible` and in view. Tab then goes on to the
+      next day link.
+    - The same without `scrollend`.
+- **2264 — accepted, no change.** When month.js arrives late (the review held it back 3 s),
+  unhiding the nav above the row shifts the layout by 0.0093. This is far under 0.1, the bound
+  of a good score. It is left as it is.
+- **2265 — month.js has a behaviour harness like pick.js's.** `ROW_PAGE` and `on_a_row()` in
+  `tests/test_month_overview.py` run month.js in node against a stand-in box. The row has three
+  months 300 px wide with the 16 px gap, after a 6 px padding, in a row 350 px wide, so the last
+  month's scroll stops at 594. It has `scrollLeft`, `scrollWidth`, `clientWidth`, the months'
+  `offsetLeft` and a `scrollTo` whose smooth scroll moves only on `glide()` and `arrive()`.
+  Frames and timers run only when the scenario says so. It asserts:
+  - Next's and Previous's targets, with and without `scrollend`, and `auto` under reduced
+    motion;
+  - `aria-disabled` at both ends and in the middle, a click on a disabled button asking
+    nothing, and the state following a swipe;
+  - the nav shown only while the row overflows by 2 px or more;
+  - the quick double click (2262), and Next then at once Previous landing back where it was;
+  - the focus moving into the row when the nav hides on a focused button (2263), and staying
+    where it is when the focus was elsewhere.
+
+  It is skipped when node is missing, as pick.js's is.
+- **2266 — month.js may hold 2,100 bytes (2262 said 1,700).** It holds 2,100.
+  - The 1,700 counted 2262's change alone. 2263's focus move and the stop without `scrollend`
+    (a timer) come on top.
+  - Without its comments the code is 1,692 bytes, against 1,369 before the review. Getting
+    under 1,700 with the comments would mean minifying, as 2150f found for pick.js.

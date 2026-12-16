@@ -266,3 +266,68 @@ The one new sentence, the hint under the preview's heading: «Click a part of a 
 its setting.» → «Klicken Sie auf einen Teil der Vorschau, um zu seiner Einstellung zu
 springen.» The outline's labels are the fields' own names, German already. Proven red first in
 `tests/test_german_round65.py`.
+
+## 7. The review (Rulings 2161–2163)
+
+These amend §2, §3 and §5; where they differ, they win.
+
+- **2161 — no part falls through to «Background» by mistake (replaces 2123's «not the
+  spotlight, overview, notice»).** A part with no mark of its own reached the mark on `<body>`.
+  Pointing at the notice band, the spotlight's card or the month overview outlined the whole
+  page, tagged «Background», and a click focused the background field.
+  - The notice band is `accent` («Club colour»): its tint is the club colour mixed into the
+    card colour.
+  - The spotlight's card and the month overview's card are `cards` («Cards»): they are cards,
+    and the «Cards» setting draws them.
+  - The footer stays the body's `background`: it sits on the page's background. A template
+    comment in `base.html` says so.
+  - The nine keys, pick.js's map and the labels do not change. The marks are
+    `{% if preview_mode %}` as before, so members' pages carry none (tested on the home page with
+    the notice, the spotlight and the overview).
+  - Tests in `tests/test_point_at_the_preview.py`:
+    - `HOME` now holds the spotlight's heading and card, and `HOME_ALL` adds the notice and the
+      overview. Both are pinned in page order.
+    - The exact tags are pinned for both layouts, and the notice on the session preview too.
+    - A node test lays the preview's own marks out over the body. Pointing at the notice, the
+      spotlight's heading, its card, the overview and the footer gives «Club colour», «Font for
+      headings», «Cards», «Cards» and «Background». A click on each sends `accent`, `heading`,
+      `cards`, `cards` and `background`. Before the change, all five gave «Background».
+  - The other rounds' tests:
+    - `test_motion`'s two preview pins were re-taken. A diff against each page before shows
+      only the marks on the notice band, the spotlight's heading and the spotlight's card (the
+      fixed programme has no overview).
+    - `test_club_notice`'s two preview band checks allow the mark between the label and
+      `inert`, as the header's check does (2129).
+    - `test_month_overview`'s preview tests read the page through `unmarked()` (its
+      `preview_page`), as 2150h's helpers do. Its `BOX` pattern stays the real page's
+      opening tag (Ruling 2228).
+- **2162 — the pause on the way out after a pause has run out (amends 2150c).** pick.js reset
+  `since` only when the part under the pointer was the shown one or not round it. After a pause
+  ran out with the pointer at rest, `since` stayed set. The next move out then went round the
+  whole page at once.
+  - Now the frame that ends a pause resets `since` too:
+    `if (now - since < 250) p = shown, soon(); else since = 0;`.
+  - The logic: `since` is set only while a pause runs. Every frame that ends one or moves
+    elsewhere clears it, so each move out waits its own 250 ms.
+  - pick.js holds 3,465 bytes, and its cap is 3,500 (replaces 2150f's 3,400).
+  - The test: from the logo out to the header, the pointer rests there, then makes one move
+    out to the background. The first frame still shows «Header», and «Background» comes after
+    256 ms of 16 ms frames. Before the fix, the first frame showed «Background».
+- **2163 — the spotlight's heading is `heading`.** «Not to be missed» is drawn in the headings'
+  font (site.css's `h1, h2`). It sits on the page outside the spotlight's card, so it too fell
+  through to «Background».
+  - The month overview's captions are in the headings' font as well, but they lie inside the
+    overview's card. They lead to «Cards» as the card does, and are not marked apart: the box
+    stays one part.
+  - The browser check (Chromium, 1440×900, device scale factor 2, the demo club with a notice,
+    a spotlight and the overview), English and German:
+
+    | Part pointed at | Tag | Field focused by a click |
+    |---|---|---|
+    | the notice band | «Club colour» / «Vereinsfarbe» | `id_accent` |
+    | the spotlight's heading | «Font for headings» / «Schrift für Überschriften» | `id_heading_font` |
+    | the spotlight's card | «Cards» / «Karten» | `id_card_style` |
+    | the overview, and a month's caption in it | «Cards» / «Karten» | `id_card_style` |
+    | the footer | «Background» / «Hintergrund» | `id_background` |
+
+    No script errors.
