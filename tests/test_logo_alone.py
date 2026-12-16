@@ -193,3 +193,109 @@ def test_a_view_only_user_sees_it_without_a_box(client):
     assert "current_logo" not in order
     assert order[order.index("dark_mode"):order.index("dark_mode") + 3] == [
         "dark_mode", "logo_alone", "club_name"]
+
+
+# --- the header (Rulings 353-356, §7.1-§7.3) --------------------------------------------------
+
+from pathlib import Path  # noqa: E402
+
+from django.conf import settings  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from tests.test_text_size import member_pages  # noqa: E402
+
+SITE_CSS = Path(__file__).resolve().parent.parent / "signups/static/signups/site.css"
+RULE = ".brand-alone img { height: 56px; max-width: 100%; object-fit: contain; }"
+
+
+def header(html):
+    """What is inside the member header, as sent."""
+    return re.search(r'<header class="site-header[^"]*"[^>]*>\n    (.*?)\n  </header>', html, re.S).group(1)
+
+
+def logo_url():
+    return current_theme().logo_url
+
+
+def test_with_a_logo_and_the_tick_the_link_holds_the_logo_alone(client):
+    set_appearance(club_name="FC Sonnenberg", logo=PNG, logo_type="image/png", logo_alone=True)
+    pages = member_pages(client)
+    assert len(pages) == 8  # home, session, sent, confirm, manage, privacy, 404, expired form
+    for html in pages:
+        assert header(html) == (
+            f'<a class="brand brand-alone" href="/"><img src="{logo_url()}" alt="FC Sonnenberg" height="56"></a>'
+        )
+        assert "<span>FC Sonnenberg</span></a>" not in html  # left out, not hidden
+
+
+def test_the_alt_text_is_the_name_in_use(client):
+    set_appearance(club_name="", logo=PNG, logo_type="image/png", logo_alone=True)
+    html = client.get("/", **EN).content.decode()
+    assert f'alt="{settings.CLUB_NAME}" height="56"' in header(html)
+    set_appearance(club_name='<b>&"Verein')
+    html = client.get("/", **EN).content.decode()
+    assert 'alt="&lt;b&gt;&amp;&quot;Verein" height="56"' in header(html)
+    assert "<b>&" not in html
+
+
+def test_without_the_tick_the_header_is_byte_for_byte_as_before(client):
+    set_appearance(club_name="FC Sonnenberg", logo=PNG, logo_type="image/png")
+    before = (f'<a class="brand" href="/"><img src="{logo_url()}" alt="" height="40">'
+              "<span>FC Sonnenberg</span></a>")
+    for html in member_pages(client):
+        assert header(html) == before
+        assert "brand-alone" not in html
+
+
+@pytest.mark.parametrize("tick", [False, True])
+def test_without_a_logo_the_tick_changes_nothing(client, tick):
+    """Ruling 353: no logo saved, so the name, whatever the tick says."""
+    set_appearance(club_name="FC Sonnenberg", logo_alone=tick)
+    for html in member_pages(client):
+        assert header(html) == '<a class="brand" href="/"><span>FC Sonnenberg</span></a>'
+
+
+def test_removing_the_logo_shows_the_name_again(admin_client, client):
+    set_appearance(club_name="FC Sonnenberg", logo=PNG, logo_type="image/png", logo_alone=True)
+    assert "brand-alone" in client.get("/", **EN).content.decode()
+    admin_client.post(CHANGE_URL, form_data(club_name="FC Sonnenberg", logo_alone="on", remove_logo="on"))
+    html = client.get("/", **EN).content.decode()
+    assert header(html) == '<a class="brand" href="/"><span>FC Sonnenberg</span></a>'
+    # A new logo later brings the choice back.
+    set_appearance(logo=PNG, logo_type="image/png")
+    assert 'class="brand brand-alone"' in client.get("/", **EN).content.decode()
+
+
+def test_the_coloured_header_and_a_pattern_keep_the_logo_alone(client):
+    set_appearance(logo=PNG, logo_type="image/png", logo_alone=True, header="colour", pattern="waves")
+    html = client.get("/", **EN).content.decode()
+    assert '<header class="site-header site-header-colour site-header-pattern-waves">' in html
+    assert header(html).startswith('<a class="brand brand-alone" href="/"><img ')
+
+
+def test_the_pictures_and_printouts_still_name_the_club(admin_client):
+    """Ruling 356: the programme and the poster keep the name in text."""
+    from tests.factories import make_session
+
+    set_appearance(club_name="FC Sonnenberg", logo=PNG, logo_type="image/png", logo_alone=True)
+    session = make_session()
+    for url in (reverse("admin:signups_session_programme"),
+                reverse("admin:signups_session_poster", args=[session.pk])):
+        html = admin_client.get(url, **EN).content.decode()
+        assert "FC Sonnenberg" in html and "brand-alone" not in html, url
+
+
+def test_the_500_page_has_no_header():
+    from tests.test_error_pages import render_500
+
+    set_appearance(logo=PNG, logo_type="image/png", logo_alone=True)
+    assert "brand" not in render_500()
+
+
+def test_site_css_sizes_the_logo_alone_after_the_brand_image():
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert css.count(RULE) == 1
+    # Equal specificity, later wins; width: auto carries over from the rule before it.
+    assert "\n.brand img { height: 40px; width: auto; }\n" + RULE + "\n" in css
+    assert css.count("brand-alone") == 1
+    assert len(css.encode()) <= 19000

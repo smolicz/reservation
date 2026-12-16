@@ -88,6 +88,7 @@ img { max-width: 100%; }
 .site-header-colour .brand img { background: #fff; padding: 4px; border-radius: min(var(--radius), 8px); }
 .site-header-colour .brand:focus-visible { outline-color: var(--on-header); }
 .brand img { height: 40px; width: auto; }
+.brand-alone img { height: 56px; max-width: 100%; object-fit: contain; }
 main { flex: 1; padding-block: .5rem 3rem; }
 .site-footer {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem;

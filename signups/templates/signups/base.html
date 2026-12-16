@@ -23,7 +23,7 @@
 <body>
   {# The organiser preview is a picture of the page: nothing in it can be used. #}
   <header class="site-header{% if theme.header == 'colour' %} site-header-colour{% endif %}{% if theme.pattern and theme.pattern != 'none' %} site-header-pattern-{{ theme.pattern }}{% endif %}"{% if preview_mode %} inert{% endif %}>
-    <a class="brand" href="{% url 'home' %}">{% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="" height="40">{% endif %}<span>{{ club_name }}</span></a>
+    {# Logo alone (Ruling 354): the image names the link, so the name is left out, not hidden. #}{% if theme.logo_url and theme.logo_alone %}<a class="brand brand-alone" href="{% url 'home' %}"><img src="{{ theme.logo_url }}" alt="{{ club_name }}" height="56"></a>{% else %}<a class="brand" href="{% url 'home' %}">{% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="" height="40">{% endif %}<span>{{ club_name }}</span></a>{% endif %}
   </header>
   {% block cover %}{% endblock %}
   <main{% if preview_mode %} inert{% endif %}>
