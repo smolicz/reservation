@@ -13,6 +13,7 @@ MANAGE_LINK = "manage_link"
 SESSION_CHANGED = "session_changed"
 SESSION_CANCELLED = "session_cancelled"
 MOVED_UP = "moved_up"
+REMINDER = "reminder"
 
 # The hidden first line that mail apps show next to the subject. The subject
 # already names the session and what happened, so this line adds when and where.

@@ -24,6 +24,7 @@
 
 <h2>{% translate "Email" %}</h2>
 <p>{% translate "The emails we send you go out through the email provider of the club." %}</p>
+<p>{% translate "Before a session you have a place in, we send you one reminder." %}</p>
 
 <h2>{% translate "Questions" %}</h2>
 <p>{% translate "If you have a question, or want your data deleted sooner, please write to us:" %} {% if privacy_address %}<a href="mailto:{{ privacy_address }}">{{ privacy_contact }}</a>{% else %}{{ privacy_contact }}{% endif %}</p>
