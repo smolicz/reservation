@@ -446,6 +446,7 @@ from tests.test_card_style import EDGE, masked, rules  # noqa: E402
 MONTH_CSS = ROOT / "signups/static/signups/month.css"
 SITE_CSS = ROOT / "signups/static/signups/site.css"
 SHEET = re.compile(r'<link rel="stylesheet" href="[^"]*/signups/month\.css">')
+MONTH_TAG = re.compile(r'<script src="[^"]*/signups/month\.js" defer></script>')  # Ruling 2226
 BOX = re.compile(r'<section class="card month-box" aria-labelledby="month-overview-heading">.*?</section>', re.S)
 CUT = "More months are in the list below."
 SITE_CSS_SHA256 = "11c36723a4a09893b771d7966b5ca8e92143ddca29d98fb892905089ce077633"  # as round 52 left it
@@ -483,16 +484,17 @@ def test_off_the_page_has_no_overview_no_ids_and_no_sheet(client, zurich):
 def test_on_the_page_differs_only_by_the_overview_the_ids_and_the_sheet(client, zurich, layout,
                                                                          spotlight_first):
     """Ruling 913: off, every page is as before (the golden pages keep their hashes); on, it
-    gains only the overview, the ids and the stylesheet link."""
+    gains only the overview, the ids, the stylesheet link and, with two months, the script's
+    tag (Ruling 2226)."""
     a_programme(spotlight_first)
     set_appearance(layout=layout, motion="fade")
     off = masked(home(client))
     set_appearance(month_overview=True)
     on = masked(home(client))
-    assert box(on) and len(SHEET.findall(on)) == 1
+    assert box(on) and len(SHEET.findall(on)) == 1 and len(MONTH_TAG.findall(on)) == 1
     ids = re.findall(r' id="s-[\w-]+"', on)
     assert len(ids) == 3  # each shown session once: the rows, and the spotlight when the list leaves it out
-    stripped = re.sub(r' id="s-[\w-]+"', "", SHEET.sub("", BOX.sub("", on)))
+    stripped = re.sub(r' id="s-[\w-]+"', "", MONTH_TAG.sub("", SHEET.sub("", BOX.sub("", on))))
     assert stripped == off
 
 
@@ -825,3 +827,29 @@ def test_the_preview_has_no_buttons(admin_client, zurich):
     overview = box(html)
     assert overview.count('<table class="month-grid">') == 3 and ROW.search(overview)
     assert "month-nav" not in overview and "<button" not in overview
+
+
+@pytest.mark.parametrize("count, tags", [(0, 0), (1, 0), (2, 1), (3, 1), (4, 1)])
+def test_the_script_only_with_two_months_or_more(client, zurich, count, tags):
+    """Rulings 2207, 2226: month.js, deferred, in the scripts block right after the sheet, only
+    when there are buttons for it."""
+    months_of(count)
+    set_appearance(month_overview=True)
+    html = home(client)
+    head = html[:html.index("</head>")]
+    assert len(MONTH_TAG.findall(html)) == len(MONTH_TAG.findall(head)) == tags
+    assert html.count("month.js") == tags
+    if tags:
+        assert re.search(SHEET.pattern + MONTH_TAG.pattern, head)
+
+
+def test_no_script_without_the_overview(client, zurich):
+    months_of(3)
+    assert "month.js" not in home(client)
+
+
+def test_the_preview_has_no_script(admin_client, zurich):
+    """Ruling 2227: left out on the server, as motion.css is; the row's sheet stays."""
+    months_of(3)
+    html = admin_client.get(PREVIEW_URL, {"month_overview": "1"}, **EN).content.decode()
+    assert box(html) and SHEET.search(html) and "month.js" not in html
