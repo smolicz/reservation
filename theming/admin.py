@@ -72,6 +72,7 @@ _DIFFERENCES = {
     "dark_mode": {
         "auto": pgettext_lazy("earlier look", "Dark mode follows the device"),
         "off": pgettext_lazy("earlier look", "Always light"),
+        "on": pgettext_lazy("earlier look", "Always dark"),  # Ruling 543
     },
 }
 # Ruling 320, §8.10: an earlier look's heading font, named where the rows differ in it.
@@ -615,6 +616,11 @@ class AppearanceAdmin(admin.ModelAdmin):
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,
                 "cover_focus": obj.cover_focus, "logo_alone": "1" if obj.logo_alone else "0"}
+        # Both previews stay, so the organiser can compare; the one families never get says so
+        # (Rulings 533, 542). From the form's value, like the note: it changes on the next save.
+        dark_mode = obj.dark_mode
+        light_label = _("Light mode (not shown)") if dark_mode == Appearance.DarkMode.ON else _("Light mode")
+        dark_label = _("Dark mode (not shown)") if dark_mode == Appearance.DarkMode.OFF else _("Dark mode")
         context["previews"] = [
             {
                 "mode": mode,
@@ -626,15 +632,15 @@ class AppearanceAdmin(admin.ModelAdmin):
                 "sandbox": sandbox,
             }
             for mode, label, title, base_url, extra, css_class, sandbox in (
-                ("light", _("Light mode"), _("Preview, light mode"), preview_url,
+                ("light", light_label, _("Preview, light mode"), preview_url,
                  {"mode": "light", "page": "home", **text}, "", None),
-                ("dark", _("Dark mode"), _("Preview, dark mode"), preview_url,
+                ("dark", dark_label, _("Preview, dark mode"), preview_url,
                  {"mode": "dark", "page": "home", **text}, "", None),
                 ("light", _("Email"), _("Preview, confirmation email"), email_url,
                  {"club_name": obj.club_name}, "appearance-preview-email", "allow-same-origin"),
             )
         ]
-        context["dark_off"] = obj.dark_mode == Appearance.DarkMode.OFF
+        context["dark_off"] = dark_mode == Appearance.DarkMode.OFF
         context["logo_url"] = theme_from(obj).logo_url
         context["has_cover"] = bool(obj.cover_width)
         cover = theme_from(obj).cover

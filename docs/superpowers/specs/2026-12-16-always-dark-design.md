@@ -116,3 +116,14 @@ where a ruling below differs from §3, this section wins.
   header, which puts a white plate behind the logo. With the light header, always dark
   shows the logo on the dark header colour, as a dark device does today. The help text
   says so: «Always dark» suits a logo that reads on dark.
+- **Ruling 545a — the headings after a failed save.** (Builder.) Ruling 542 reads the
+  headings from the saved value. After a save that fails, the form, the dark-mode note and
+  the first previews show the typed choice; the headings follow that same value, so the page
+  never contradicts itself. On every other load it is the saved value.
+- **Ruling 545b — print, in practice.** (Builder.) Three details of Ruling 540. (1) site.css's
+  `:root:not([data-mode]) { color-scheme: light dark; }` goes into the screen-only block too:
+  it outweighs the theme's `:root` in specificity, so on paper a dark device would otherwise
+  keep the dark colour scheme for the browser's own colours. (2) The editor's previews carry
+  no print block: they are never printed. (3) The change costs 91 bytes, not 20, past round
+  38's cap: site.css is 19885 bytes and the cap is raised to 20200 (it also stays under
+  test_cover_home's own 20000).

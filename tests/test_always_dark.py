@@ -312,3 +312,82 @@ def test_site_css_stays_within_the_caps():
     size = SITE_CSS.stat().st_size
     assert size <= 20200  # Ruling 540
     assert size < 20_000  # test_cover_home's own cap
+
+
+# --- the editor (Rulings 533, 534, 542, 543; 545a) ---------------------------------------------
+
+def preview_headings(html):
+    return re.findall(r'<div class="appearance-preview[^"]*">\s*<p>(.*?)</p>', html, re.S)
+
+
+@pytest.mark.parametrize("stored, light, dark", [
+    ("auto", "Light mode", "Dark mode"),
+    ("off", "Light mode", "Dark mode (not shown)"),
+    ("on", "Light mode (not shown)", "Dark mode"),
+])
+def test_the_preview_headings_say_which_mode_families_get(admin_client, client, stored, light, dark):
+    set_appearance(dark_mode=stored)
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert preview_headings(html) == [light, dark, "Email"]
+    # Both previews stay, light first, each asked for its own mode (Ruling 533).
+    assert re.findall(r'data-preview-mode="(\w+)"', html) == ["light", "dark", "light"]
+    from tests.test_appearance_admin import staff_client
+    viewer = staff_client(client, "view_appearance").get(CHANGE_URL, **EN).content.decode()
+    assert preview_headings(viewer) == [light, dark, "Email"]
+
+
+def test_the_headings_change_with_the_next_save(admin_client):
+    set_appearance()
+    assert admin_client.post(CHANGE_URL, form_data(dark_mode="on"), **EN).status_code == 302
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert preview_headings(html) == ["Light mode (not shown)", "Dark mode", "Email"]
+
+
+def test_a_failed_save_heads_the_previews_by_the_typed_choice(admin_client):
+    # Ruling 545a: like the note and the first previews, the form's own value.
+    set_appearance()
+    response = admin_client.post(CHANGE_URL, form_data(dark_mode="on", accent="nonsense"), **EN)
+    assert response.status_code == 200
+    assert preview_headings(response.content.decode()) == ["Light mode (not shown)", "Dark mode", "Email"]
+
+
+def test_an_earlier_look_names_always_dark(admin_client):
+    from django.utils import timezone
+    from datetime import timedelta
+
+    from tests.test_earlier_looks import BASE, MODERN, labels
+    from theming.models import EarlierLook
+
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "dark_mode": "on"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "dark_mode": "off"}, used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**BASE, "dark_mode": "on"}, used_until=now - timedelta(hours=2))
+    assert labels(admin_client) == [
+        "Modern · Club-colour header · Always dark",
+        "Modern · Club-colour header · Always light",
+        "Forest · Always dark",  # dark mode is never part of a preset: it follows the name
+    ]
+
+
+def test_the_label_is_a_msgid_with_the_earlier_look_context():
+    from theming.admin import _DIFFERENCES
+
+    source = (Path(__file__).resolve().parent.parent / "theming/admin.py").read_text(encoding="utf-8")
+    assert '"on": pgettext_lazy("earlier look", "Always dark"),' in source
+    with translation.override("en"):
+        assert str(_DIFFERENCES["dark_mode"]["on"]) == "Always dark"
+
+
+def test_a_style_and_an_earlier_look_keep_always_dark(admin_client):
+    from theming.models import EarlierLook, SavedStyle
+
+    set_appearance()
+    response = admin_client.post(CHANGE_URL, form_data(dark_mode="on", save_style_as="Night"), **EN)
+    assert response.status_code == 302
+    assert SavedStyle.objects.get().dark_mode == "on"
+    admin_client.post(CHANGE_URL, form_data(dark_mode="auto"), **EN)
+    assert list(EarlierLook.objects.values_list("dark_mode", flat=True)) == ["on"]
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    # The style's button and the earlier look's both put the choice back.
+    assert html.count('data-dark_mode="on"') == 2

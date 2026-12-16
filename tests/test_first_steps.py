@@ -100,6 +100,7 @@ def test_name_field_placeholder_shows_the_name_in_use(admin_client, settings):
     "values",
     [{"accent": "#112233"}, {"background": "tinted"}, {"font": "rounded"}, {"corners": "round"},
      {"header": "colour"}, {"pattern": "dots"}, {"layout": "cards"}, {"dark_mode": "off"},
+     {"dark_mode": "on"},  # round 40: always dark
      {"text_size": "larger"},  # round 30: counts like the layout and dark mode (§8.8)
      {"logo_type": "image/png"}],
 )
