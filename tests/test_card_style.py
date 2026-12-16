@@ -518,7 +518,7 @@ def test_the_subjects_helper_finds_the_card():
 def test_site_css_stays_within_the_caps():
     size = SITE_CSS.stat().st_size
     assert size <= 20200  # Ruling 564: no cap rises
-    assert size < 20_000  # test_cover_home's own cap
+    assert size <= 20_200  # test_cover_home's own cap, raised by round 43 (Ruling 620)
 
 
 # --- the pages, soft (Ruling 555) --------------------------------------------------------------
@@ -533,7 +533,8 @@ VARYING = [
 PAGES_BEFORE = {
     ("home", "list", "auto"): "d081338c8c46cddb4f6c75d011678f809f0e76a2825d3cdd40ddb1083dd40312",
     ("home", "cards", "on"): "2b431248f52821bdfb81971ad1d5cb1320444115cf003e5f11eb0ad8c04e74be",
-    ("session", "list", "off"): "dbc622df85a1e4db70383d81d7c38281de9a05877914031b48491d14d87738b0",
+    # Re-taken after round 43 changed the session page (its notices, links and form).
+    ("session", "list", "off"): "429ec414b40cbafb8c964148438f2fba2f4b2e6ac368f3c2d2e2bb1110211c83",
 }
 
 
