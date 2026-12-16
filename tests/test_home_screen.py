@@ -1,8 +1,10 @@
 """On the home screen: the app manifest and the icons drawn from the saved appearance
 (Rulings 126–134, §8)."""
 import io
+import json
 import math
 import warnings
+from datetime import datetime, timezone as dt_timezone
 
 import pytest
 from django.core.cache import cache
@@ -314,3 +316,172 @@ def test_a_logo_with_too_many_pixels_gives_the_letter(monkeypatch, warning):
         assert same_picture(render_icon(theme, logo_bytes((600, 600)), "apple"), letter)  # Pillow's error
         monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 400 * 400)
         assert not same_picture(render_icon(theme, logo_bytes((400, 400)), "apple"), letter)
+
+
+# ---- The icon views (Rulings 126, 130; §8.2, 8.8, 8.11) ----
+
+IMMUTABLE = "public, max-age=31536000, immutable"
+ICON_URLS = {
+    "/apple-touch-icon.png": "apple",
+    "/apple-touch-icon-precomposed.png": "apple",
+    "/icons/icon-192.png": "icon-192",
+    "/icons/icon-512.png": "icon-512",
+    "/icons/maskable-512.png": "maskable-512",
+}
+MANIFEST_URL = "/manifest.webmanifest"
+
+
+@pytest.mark.parametrize("url", list(ICON_URLS))
+def test_each_icon_url_serves_its_png(client, url):
+    kind = ICON_URLS[url]
+    response = client.get(url)
+    assert response.status_code == 200
+    assert response["Content-Type"] == "image/png"
+    assert response["X-Content-Type-Options"] == "nosniff"
+    assert response["Content-Security-Policy"] == "default-src 'none'"
+    image = opened(response.content)
+    assert image.size == (SIZES[kind], SIZES[kind])
+    assert same_picture(response.content, render_icon(current_theme(), None, kind))
+
+
+@pytest.mark.parametrize("url", [
+    "/icons/apple.png", "/icons/icon-1024.png", "/icons/maskable-192.png", "/icons/icon-192.jpg",
+    "/icons/icon-192.png/", "/apple-touch-icon-180x180.png",
+])
+def test_other_icon_names_are_not_found(client, url):
+    assert client.get(url).status_code == 404
+
+
+def test_the_icons_draw_the_saved_logo(client):
+    set_appearance(logo=logo_bytes(), logo_type="image/png")
+    theme = current_theme()
+    image = opened(client.get("/apple-touch-icon.png").content)
+    assert image.getpixel((0, 0)) == rgb(theme.light.card)
+    assert image.getpixel((90, 90)) == rgb(LOGO_INK)
+
+
+def test_a_damaged_saved_logo_gives_the_letter(client):
+    set_appearance(club_name="Sonnenberg", logo=PNG_MAGIC + b"0" * 10, logo_type="image/png")
+    response = client.get("/icons/maskable-512.png")
+    assert response.status_code == 200
+    assert same_picture(response.content, render_icon(current_theme(), None, "maskable-512"))
+
+
+def test_the_logo_bytes_are_read_only_when_there_is_a_logo(client):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    current_theme()  # the cached appearance
+    with CaptureQueriesContext(connection) as queries:
+        client.get("/apple-touch-icon.png")
+    assert len(queries) == 0
+    set_appearance(logo=logo_bytes(), logo_type="image/png")
+    current_theme()
+    with CaptureQueriesContext(connection) as queries:
+        client.get("/apple-touch-icon.png")
+    assert len(queries) == 1
+
+
+@pytest.mark.parametrize("url", [*ICON_URLS, MANIFEST_URL])
+def test_cached_for_good_only_under_the_current_version(client, url):
+    version = current_theme().version
+    assert client.get(f"{url}?v={version}")["Cache-Control"] == IMMUTABLE
+    for stale in (url, f"{url}?v=1", f"{url}?v={version}0", f"{url}?v="):
+        response = client.get(stale)
+        assert response.status_code == 200
+        assert response["Cache-Control"] == "no-cache", stale
+
+
+@pytest.mark.parametrize("url", [*ICON_URLS, MANIFEST_URL])
+def test_the_same_for_every_language(client, url):
+    # Not "Vary: Accept-Language": a shared cache keeps one copy (§8.8).
+    for language in ("de", "en"):
+        response = client.get(url, HTTP_ACCEPT_LANGUAGE=language)
+        assert "accept-language" not in response.get("Vary", "").lower()
+
+
+@pytest.mark.parametrize("url", [*ICON_URLS, MANIFEST_URL])
+def test_head_works_and_post_is_refused(client, url):
+    head = client.head(url)
+    assert head.status_code == 200
+    assert head["Content-Type"] == client.get(url)["Content-Type"]
+    assert client.post(url).status_code == 405
+
+
+def test_saving_the_appearance_moves_the_version(client):
+    Appearance.load()
+    Appearance.objects.filter(pk=1).update(updated_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc))
+    cache.clear()
+    old = current_theme().version
+    set_appearance(accent="#a23b72")
+    new = current_theme().version
+    assert new != old
+    assert client.get(f"/icons/icon-512.png?v={old}")["Cache-Control"] == "no-cache"
+    assert client.get(f"/icons/icon-512.png?v={new}")["Cache-Control"] == IMMUTABLE
+    assert {icon["src"].rpartition("?v=")[2] for icon in manifest(client)["icons"]} == {str(new)}
+
+
+# ---- The manifest (Ruling 129; §8.9) ----
+
+def manifest(client, **extra) -> dict:
+    response = client.get(MANIFEST_URL, **extra)
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("application/manifest+json")
+    return json.loads(response.content.decode("utf-8"))
+
+
+def test_the_manifest(client, settings):
+    settings.LANGUAGE_CODE = "de"
+    set_appearance(club_name="Quartierverein Sonnenberg", accent="#a23b72", background="tinted")
+    theme = current_theme()
+    version = theme.version
+    # The visitor's language changes nothing: every visitor gets the same file.
+    assert manifest(client, HTTP_ACCEPT_LANGUAGE="en") == {
+        "id": "/",
+        "name": "Quartierverein Sonnenberg",
+        "start_url": "/",
+        "scope": "/",
+        "display": "minimal-ui",
+        "lang": "de",
+        "dir": "ltr",
+        "theme_color": theme.light.accent,
+        "background_color": theme.light.bg,
+        "icons": [
+            {"src": f"/icons/icon-192.png?v={version}", "sizes": "192x192", "type": "image/png",
+             "purpose": "any"},
+            {"src": f"/icons/icon-512.png?v={version}", "sizes": "512x512", "type": "image/png",
+             "purpose": "any"},
+            {"src": f"/icons/maskable-512.png?v={version}", "sizes": "512x512", "type": "image/png",
+             "purpose": "maskable"},
+        ],
+    }
+
+
+def test_the_manifest_icons_are_served(client):
+    for icon in manifest(client)["icons"]:
+        response = client.get(icon["src"])
+        assert response.status_code == 200
+        assert response["Content-Type"] == icon["type"]
+        assert opened(response.content).size == tuple(int(n) for n in icon["sizes"].split("x"))
+        assert response["Cache-Control"] == IMMUTABLE
+
+
+@pytest.mark.parametrize("name", ['Club "Elan" </script><b>&', "Zäme für Familie – Łódź", "a\\b\nc"])
+def test_the_club_name_round_trips(client, name):
+    set_appearance(club_name=name)
+    assert manifest(client)["name"] == name.strip()
+
+
+def test_the_manifest_is_utf8_without_escapes(client):
+    set_appearance(club_name="Zäme")
+    assert "Zäme".encode() in client.get(MANIFEST_URL).content
+
+
+def test_an_empty_club_name_gives_the_installation_name(client, settings):
+    settings.CLUB_NAME = "Familienzentrum"
+    set_appearance(club_name="")
+    assert manifest(client)["name"] == "Familienzentrum"
+
+
+def test_the_manifest_carries_no_picture_headers(client):
+    assert "Content-Security-Policy" not in client.get(MANIFEST_URL)

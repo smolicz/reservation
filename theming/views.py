@@ -1,11 +1,19 @@
+import json
 import unicodedata
+from datetime import datetime
 
+from django.conf import settings
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
+from django.urls import reverse
 from django.views.decorators.http import require_safe
 
+from theming.icons import ICONS, render_icon
 from theming.models import Appearance, version_of
 from theming.theme import current_theme
+
+# The manifest's icons, with what launchers may do with them (Ruling 129).
+MANIFEST_ICONS = (("icon-192", "any"), ("icon-512", "any"), ("maskable-512", "maskable"))
 
 
 def first_letter(name: str) -> str:
@@ -43,14 +51,22 @@ def favicon_ico(request):
     return HttpResponseRedirect(current_theme().icon_url)
 
 
-@require_safe
-def brand_logo(request):
-    # Straight from the database: the cached appearance has no logo bytes.
+def _saved_logo() -> tuple[bytes, str, datetime] | None:
+    """(bytes, type, updated_at) of the logo, straight from the database: the cached
+    appearance has no logo bytes. None without a logo."""
     row = Appearance.objects.filter(pk=1).values_list("logo", "logo_type", "updated_at").first()
     if row is None or not row[0] or not row[1]:
-        raise Http404
+        return None
     logo, logo_type, updated_at = row
-    return _image_response(request, bytes(logo), logo_type, updated_at)
+    return bytes(logo), logo_type, updated_at
+
+
+@require_safe
+def brand_logo(request):
+    saved = _saved_logo()
+    if saved is None:
+        raise Http404
+    return _image_response(request, *saved)
 
 
 @require_safe
@@ -65,12 +81,71 @@ def brand_cover(request, size):
     return _image_response(request, bytes(data), "image/jpeg", updated_at)
 
 
-def _image_response(request, data, content_type, updated_at):
-    response = HttpResponse(data, content_type=content_type)
-    if request.GET.get("v") == str(version_of(updated_at)):
+@require_safe
+def app_icon(request, name):
+    """A home-screen icon, drawn from the saved appearance on every request (Ruling 130):
+    it takes milliseconds, and browsers keep it for a year under its version."""
+    if name not in ICONS:
+        raise Http404
+    theme = current_theme()
+    saved = _saved_logo() if theme.logo_url else None  # no query without a logo
+    logo = saved[0] if saved else None
+    response = HttpResponse(render_icon(theme, logo, name), content_type="image/png")
+    _cache_headers(response, request, theme.version)
+    _picture_headers(response)
+    response.drop_vary = True  # the same picture in every language
+    return response
+
+
+@require_safe
+def manifest(request):
+    """The web app manifest (Ruling 129). The site's language, not the visitor's, so every
+    visitor gets the same file."""
+    theme = current_theme()
+    data = {
+        "id": "/",
+        "name": theme.club_name,
+        "start_url": "/",
+        "scope": "/",
+        "display": "minimal-ui",
+        "lang": settings.LANGUAGE_CODE,
+        "dir": "ltr",
+        "theme_color": theme.light.accent,
+        "background_color": theme.light.bg,
+        "icons": [
+            {
+                "src": f"{reverse('app_icon', kwargs={'name': name})}?v={theme.version}",
+                "sizes": "{0}x{0}".format(ICONS[name][0]),
+                "type": "image/png",
+                "purpose": purpose,
+            }
+            for name, purpose in MANIFEST_ICONS
+        ],
+    }
+    response = HttpResponse(
+        json.dumps(data, ensure_ascii=False), content_type="application/manifest+json"
+    )
+    _cache_headers(response, request, theme.version)
+    response.drop_vary = True  # the same file in every language
+    return response
+
+
+def _cache_headers(response, request, version) -> None:
+    """Kept for good only under the current version; any other (an old one, or none)
+    is checked again every time."""
+    if request.GET.get("v") == str(version):
         response["Cache-Control"] = "public, max-age=31536000, immutable"
-    else:  # an old or missing version: never keep it for good
+    else:
         response["Cache-Control"] = "no-cache"
+
+
+def _picture_headers(response) -> None:
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Security-Policy"] = "default-src 'none'"
+
+
+def _image_response(request, data, content_type, updated_at):
+    response = HttpResponse(data, content_type=content_type)
+    _cache_headers(response, request, version_of(updated_at))
+    _picture_headers(response)
     return response
