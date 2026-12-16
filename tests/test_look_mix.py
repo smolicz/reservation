@@ -251,3 +251,302 @@ def test_a_seeded_random_gives_the_same_look_twice():
                             ("draw", CURRENT, list(GROUPS), OPTIONS, [7, 8])])
     assert first == again
     assert first[0] != first[1]
+
+
+# --- the box on the page (Rulings 1302-1305, 1312, 1313, 1323, 1324, 1326, 1334; plan task 2) ---
+
+import re  # noqa: E402
+from html import unescape  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, EN, staff_client  # noqa: E402
+from tests.test_editor_sections import HEADING, find, outline  # noqa: E402
+from tests.test_look_code import page  # noqa: E402
+
+TAG = '<script src="/static/theming/look-mix.js" defer></script>'
+HELP = ("Mixes the colours, the letters, the shapes and the header. Text size, dark mode, motion when "
+        "scrolling and the home page stay as they are. Nothing is kept until you save.")
+SAID = {"data-mixed": "A new look is in the previews. Save to keep it.",
+        "data-back": "The look before is back.",
+        "data-none": "Nothing left to mix: untick a box."}
+OPEN = '<section class="appearance-presets look-mix" aria-labelledby="look-mix-heading"'
+
+
+def the_box(html) -> str:
+    start = html.index(OPEN)
+    return html[start:html.index("</section>", start) + len("</section>")]
+
+
+@pytest.mark.django_db
+def test_an_editor_gets_the_box_hidden_until_the_script_shows_it(admin_client):
+    html = page(admin_client)
+    assert html.count(OPEN) == 1
+    box = the_box(html)
+    opening = box[:box.index(">") + 1]
+    assert opening.endswith(" hidden>")
+    for name, words in SAID.items():  # the words the script says (Ruling 1313)
+        assert f'{name}="{words}"' in opening
+    assert '<h2 id="look-mix-heading">Try a new look</h2>' in box
+
+
+@pytest.mark.django_db
+def test_the_help_and_the_two_buttons(admin_client):
+    box = the_box(page(admin_client))
+    found = re.search(r'<p class="help" id="look-mix-help">(.*?)</p>', box, re.S)
+    assert unescape(found.group(1)) == HELP
+    buttons = re.findall(r"<button([^>]*)>([^<]*)</button>", box)
+    assert buttons == [(' type="button" class="button" aria-describedby="look-mix-help"', "Try a new look"),
+                       (' type="button" class="button"', "Back")]
+
+
+@pytest.mark.django_db
+def test_keep_is_a_group_of_three_ticks_named_like_the_sections(admin_client):
+    """Rulings 1304, 1324: no fieldset, and ticks without a name, so nothing is posted."""
+    box = the_box(page(admin_client))
+    assert "<fieldset" not in box
+    group = re.search(r'<div class="look-mix-row look-mix-keep" role="group" aria-labelledby="look-mix-keep">'
+                      r'\s*<span id="look-mix-keep">Keep:</span>(.*?)</div>', box, re.S)
+    ticks = re.findall(r'<label for="([\w-]+)"><input type="checkbox" id="([\w-]+)" value="(\w+)" '
+                       r'autocomplete="off">([^<]*)</label>', group.group(1))
+    assert ticks == [("look-mix-colours", "look-mix-colours", "colours", "Colours"),
+                     ("look-mix-letters", "look-mix-letters", "letters", "Letters"),
+                     ("look-mix-shapes", "look-mix-shapes", "shapes", "Shapes and header")]
+    assert " name=" not in box and "checked" not in box
+
+
+@pytest.mark.django_db
+def test_the_live_region_is_there_and_empty(admin_client):
+    box = the_box(page(admin_client))
+    assert box.count('role="status"') == 1
+    assert re.search(r'<p class="look-mix-said" role="status"></p>\s*</section>$', box)
+
+
+@pytest.mark.django_db
+def test_the_box_follows_the_ready_made_styles_in_the_left_column(admin_client):
+    """Ruling 1323: the script moves it before the Colours section; without it, it stays hidden."""
+    html = page(admin_client)
+    assert html.index('id="appearance-presets"') < html.index("</section>") < html.index(OPEN) \
+        < html.index('<p class="appearance-jump">') < html.index("<fieldset")
+    elements = outline(html)
+    [(_f, fields, _at)] = find(elements, lambda node: "appearance-fields" in node[2])
+    [(_b, _box, box_at)] = find(elements, lambda node: "look-mix" in node[2])
+    assert box_at[-1] == fields
+
+
+@pytest.mark.django_db
+def test_a_viewer_gets_no_box_and_no_script(client):
+    html = page(staff_client(client, "view_appearance"))
+    assert "look-mix" not in html and "Try a new look" not in html
+
+
+@pytest.mark.django_db
+def test_the_three_scripts_in_order(admin_client):
+    """Ruling 1326: after the editor's script and the look code's, deferred."""
+    html = page(admin_client)
+    head = html[:html.index("</head>")]
+    assert html.count(TAG) == 1 and TAG in head
+    assert head.index("/theming/appearance-admin.js") < head.index("/theming/look-code.js") < head.index(TAG)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url", ["/admin/", "/admin/signups/session/add/", "/admin/auth/user/"])
+def test_the_tag_is_nowhere_else(admin_client, url):
+    response = admin_client.get(url, **EN)
+    assert response.status_code == 200
+    assert "look-mix" not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_ticks_say_the_german_section_headings(admin_client):
+    """Ruling 1304: the headings' own msgids, so the words match the page in every language."""
+    Appearance.load()
+    html = admin_client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE="de").content.decode()
+    headings = [title for _label, _id, title in HEADING.findall(html)]
+    labels = re.findall(r'autocomplete="off">([^<]*)</label>', the_box(html))
+    assert labels == [headings[2], headings[3], headings[4]]
+    assert labels[0] != "Colours"  # really German
+
+
+# --- the script on the page (Rulings 1311, 1314, 1322, 1326, 1328, 1333) ------------------------
+
+def test_the_script_is_small():
+    assert 0 < SCRIPT.stat().st_size <= 5000  # Ruling 1328
+
+
+def literals(text):
+    return re.findall(r'"((?:[^"\\]|\\.)*)"', text)
+
+
+def test_the_script_holds_no_words_of_its_own():
+    """Its words come from the page (Ruling 1313). Every string is a name (a tag, an event, a
+    selector, an attribute, a field, a value) or holds no letter; no single-quoted or template
+    strings."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert text.startswith('"use strict";\n')
+    assert "'" not in text and "`" not in text
+    found = literals(text)
+    assert found
+    for literal in found:
+        assert literal == "use strict" or re.fullmatch(r"[A-Za-z.\[][\w./=\[\]-]*", literal) \
+            or not re.search(r"[A-Za-z]", literal), literal
+
+
+def test_the_script_reads_the_words_the_page_gives_it():
+    text = SCRIPT.read_text(encoding="utf-8")
+    for key in ("mixed", "back", "none"):
+        assert f"words.{key}" in text, key
+    assert "innerHTML" not in text and "outerHTML" not in text and "insertAdjacentHTML" not in text
+    assert "textContent" in text
+
+
+def test_the_script_leaves_the_forms_handlers_alone():
+    """Ruling 1326: addEventListener only; look-code.js owns form.oninput and the others."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert not re.search(r"\.on[a-z]+\s*=", text)
+    assert "addEventListener(" in text
+    assert ".click()" not in text and "appearance-preset\"" not in text
+    assert "dispatchEvent(new Event(" in text and "bubbles: true" in text
+
+
+# The page as far as the script sees it: the box, its buttons, ticks and region; the form's
+# nine fields (selects with their options, two text boxes) and the Colours section.
+PAGE = r"""
+const vm = require("vm"), fs = require("fs");
+const [path, input] = process.argv.slice(1);
+const { values, options, missing, steps } = JSON.parse(input);
+const events = [];
+let timers = [], moved = false;
+const node = (extra) => {
+  const attrs = {}, handlers = {};
+  return Object.assign({
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return k in attrs ? attrs[k] : null; },
+    addEventListener(type, fn) { (handlers[type] = handlers[type] || []).push(fn); },
+    fire(type) { for (const fn of handlers[type] || []) fn({ type, target: this }); },
+  }, extra);
+};
+const elements = {};
+for (const [name, value] of Object.entries(values)) {
+  if (missing.includes(name)) continue;
+  elements[name] = node({ name, value, options: options[name] && options[name].map((v) => ({ value: v })),
+    closest: (s) => (s === "fieldset" && name === "accent" ? colours : no(s)),
+    dispatchEvent(event) { events.push([name, event.type, event.bubbles]); return true; } });
+}
+const no = (s) => { throw new Error("unknown selector " + s); };
+const buttons = [node({}), node({})];
+const ticks = ["colours", "letters", "shapes"].map((value) => node({ value, checked: false }));
+const region = node({ textContent: "" });
+const box = node({ hidden: true, dataset: { mixed: "M", back: "B", none: "N" },
+  closest: (s) => (s === "form" ? form : no(s)),
+  querySelector: (s) => (s === "[role=status]" ? region : no(s)),
+  querySelectorAll: (s) => (s === "button" ? buttons : s === "input" ? ticks : no(s)) });
+const colours = { before: (n) => (moved = n === box) };
+const form = { elements };
+const document = { querySelector: (s) => (s === ".look-mix" ? box : no(s)) };
+class Event { constructor(type, init = {}) { this.type = type; this.bubbles = !!init.bubbles; } }
+vm.runInNewContext(fs.readFileSync(path, "utf8"), { document, Event, setTimeout: (fn) => timers.push(fn) });
+const snap = () => ({ values: Object.fromEntries(Object.entries(elements).map(([n, f]) => [n, f.value])),
+  mix: buttons[0].getAttribute("aria-disabled"), back: buttons[1].getAttribute("aria-disabled"),
+  hidden: box.hidden, moved });
+const out = [snap()];
+for (const [kind, a, b] of steps) {
+  events.length = 0;
+  if (kind === "mix") buttons[0].fire("click");
+  if (kind === "back") buttons[1].fire("click");
+  if (kind === "tick") { const tick = ticks.find((t) => t.value === a); tick.checked = b; tick.fire("change"); }
+  if (kind === "edit") elements[a].value = b;
+  const before = region.textContent;
+  const queued = timers;
+  timers = [];
+  queued.forEach((fn) => fn());
+  out.push({ ...snap(), events: [...events], right_after: before, said: region.textContent });
+}
+console.log(JSON.stringify(out));
+"""
+
+
+def on_the_page(steps, missing=(), values=CURRENT):
+    setup = {"values": values, "options": OPTIONS, "missing": list(missing), "steps": steps}
+    out = subprocess.run(["node", "-e", PAGE, str(SCRIPT), json.dumps(setup)],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+def changed(before, after):
+    return {name for name in NINE if before["values"][name] != after["values"][name]}
+
+
+@needs_node
+@pytest.mark.parametrize("name", NINE)
+def test_without_one_of_the_nine_the_box_stays_hidden(name):
+    """Ruling 1322: a viewer's page, or a form without the field."""
+    start, pressed = on_the_page([["mix"]], missing=[name])
+    assert start["hidden"] is True and start["moved"] is False and start["mix"] is None
+    assert pressed["events"] == [] and pressed["said"] == ""
+
+
+@needs_node
+def test_the_box_is_moved_before_the_colours_and_shown():
+    [start] = on_the_page([])
+    assert start["hidden"] is False and start["moved"] is True
+    assert (start["mix"], start["back"]) == ("false", "true")  # nothing to go back to yet
+    assert start["values"] == CURRENT
+
+
+@needs_node
+def test_a_press_changes_fields_each_with_its_own_event():
+    """Ruling 1311: change on a select, input on a text box, bubbling; nothing for the others."""
+    start, *presses = on_the_page([["mix"]] * 5)
+    before = start
+    for pressed in presses:
+        fields = changed(before, pressed)
+        assert fields
+        assert sorted(pressed["events"]) == sorted(
+            [name, "input" if name in ("accent", "second_colour") else "change", True] for name in fields)
+        assert (pressed["right_after"], pressed["said"]) == ("", "M")  # emptied first (Ruling 1334)
+        assert (pressed["mix"], pressed["back"]) == ("false", "false")
+        before = pressed
+
+
+@needs_node
+def test_back_puts_each_press_back_in_turn():
+    start, one, two, back, back_again, nothing = on_the_page([["mix"], ["mix"], ["back"], ["back"], ["back"]])
+    assert back["values"] == one["values"] and back_again["values"] == start["values"]
+    assert sorted(back["events"]) == sorted(
+        [name, "input" if name in ("accent", "second_colour") else "change", True] for name in changed(two, back))
+    assert (back["right_after"], back["said"]) == ("", "B")
+    assert (back["back"], back_again["back"]) == ("false", "true")
+    # Ruling 1332: with nothing to go back to, silent: no event and the region as it was.
+    assert nothing["events"] == [] and nothing["values"] == start["values"]
+    assert nothing["right_after"] == nothing["said"] == "B"
+
+
+@needs_node
+def test_a_kept_section_holds_also_through_back():
+    """Ruling 1329: Back puts back what the press was free to change, whatever is ticked now; a
+    hand edit to a kept field stays, one to a mixed field is undone."""
+    start, ticked, pressed, edited, edited_too, unticked, back = on_the_page([
+        ["tick", "colours", True], ["mix"], ["edit", "accent", "#123456"], ["edit", "font", "modern"],
+        ["tick", "colours", False], ["back"]])
+    assert changed(start, pressed) and not changed(start, pressed) & set(GROUPS["colours"])
+    assert back["values"] == {**start["values"], "accent": "#123456"}
+    assert ["accent", "input", True] not in back["events"]
+
+
+@needs_node
+def test_all_kept_the_button_says_so_and_changes_nothing():
+    """Rulings 1305, 1333: aria-disabled, kept current on every tick, and a press only speaks."""
+    steps = [["tick", group, True] for group in GROUPS] + [["mix"], ["tick", "letters", False], ["mix"]]
+    start, *ticked, pressed, untick, mixed = on_the_page(steps)
+    assert [step["mix"] for step in ticked] == ["false", "false", "true"]
+    assert pressed["events"] == [] and pressed["values"] == start["values"]
+    assert (pressed["right_after"], pressed["said"]) == ("", "N")
+    assert (pressed["back"], untick["mix"]) == ("true", "false")
+    assert changed(start, mixed) <= set(GROUPS["letters"]) and changed(start, mixed)
+
+
+@needs_node
+def test_back_keeps_at_most_twenty_looks():
+    steps = [["mix"]] * 25 + [["back"]] * 21
+    out = on_the_page(steps)
+    assert out[25 + 20]["values"] == out[5]["values"]  # the five oldest fell off
+    assert out[25 + 20]["back"] == "true" and out[25 + 21]["events"] == []
