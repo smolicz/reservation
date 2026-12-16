@@ -348,3 +348,62 @@ findings, decided. Where they differ from §3, these win.
   - English copy in round 45 says "called off" throughout; the existing action label
     stays.
   - A test confirms `makemigrations --check` passes after the migration (0014).
+
+## 7. Built (Rulings 716a–716q)
+
+Where the build differs from or adds to §3 and §6, these record what was done.
+
+- **Ruling 716a — the reports are built from sentences.** «Called off.» or «%(n)d
+  sessions called off.» (ngettext, with a singular) comes first, and «%(n)d families
+  were told by email.» (ngettext) is added when anyone was told. So there is no single
+  "Called off. %(n)d families told by email." msgid. When nobody was told, the message
+  is «Called off.» alone. After a change, «The new time or place was sent to …» shows
+  only when at least one family was told.
+- **Ruling 716b — the names message.** It reuses the note msgid "No email address,
+  please tell them yourself: %(names)s" and adds the full stop in code (Ruling 714).
+- **Ruling 716c — the cancel page's headings.** The h1 is «Call off» and the session's
+  title is the subtitle (h2), as on the admin's other pages. In the list's form, each
+  session has its own h2.
+- **Ruling 716d — one module.** The cancel page, its form, the families' counts and the
+  reports live in `signups/calling_off.py`. `admin.py` keeps the URL, the view's
+  permission check and the action, and delegates.
+- **Ruling 716e — the guarded update, from the caller's side.** `cancel_session`
+  normalises the reason itself too. A request that loses the guarded update leaves its
+  instance unchanged, so the view sees `not session.is_cancelled` and says «This
+  session is already called off.» instead of reporting.
+- **Ruling 716f — `attending()` read after calling off.** The views read
+  `services.attending(session)` once, after `cancel_session`, for the report. Nobody
+  can join or leave a session that is called off, so it is the same list the emails
+  went to.
+- **Ruling 716g — the script listens on the document (refines Ruling 707).** The
+  calendar and clock boxes hang from `<body>`, outside the form, so their clicks never
+  reach the form. The script listens on `document` to `input`, `change`, `focusin`,
+  `focusout` and `click`, re-checks in `setTimeout(…, 0)`, checks once on load and
+  again on `pageshow`. It trims the values and reads «14:00:00» as «14:00». It is
+  1203 bytes.
+- **Ruling 716h — the note's style.** The hidden rule is scoped:
+  `.change-note[hidden] { display: none !important; }`. The note's rules are written
+  only when the note is. The note uses the admin's warning colours.
+- **Ruling 716i — no site.css change.** The families' notice puts the sentence and the
+  reason in the existing `status` class (grid gap, paragraphs without margin).
+- **Ruling 716j — the include holds the whole notice.** `signups/_cancel_reason.html`
+  is the whole `<div class="notice notice-bad">`, icon included. The session page and
+  the manage page include it in place of the old `<p>`.
+- **Ruling 716k — one warning for failed sends after a change (refines Ruling 712).**
+  When the start or the place changed, the failed moved-up emails are counted in the
+  same one warning as the failed change emails, after Django's message
+  (`test_waiting_admin` pins one warning). The moved-up names stay where they were.
+  Without a change of start or place, the moved-up failures are warned as before.
+- **Ruling 716l — the correction message needs families.** «The families were not
+  told (only a correction).» shows only when there were families to tell.
+- **Ruling 716m — the note with nobody to email.** The note shows when anyone is
+  signed up, even if none has an address: it then says 0 families get an email and
+  names those to tell.
+- **Ruling 716n — the cancel URL takes GET, HEAD and POST only.** Other methods get
+  405.
+- **Ruling 716o — date order.** The list's page lists the sessions by start, then pk.
+- **Ruling 716p — «Not changed:».** Each skipped session shows its title and its day
+  and time.
+- **Ruling 716q — axe.** The only finding on the change page, an empty
+  `<th class="original">` in the inline's table head, is Django's own `tabular.html`
+  and was there before this round. The cancel pages and the families' pages have none.

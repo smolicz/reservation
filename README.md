@@ -197,9 +197,16 @@ arrive. After the session, tick **did not turn up** where needed. **Late
 cancellations and no-shows**, at the top of the session list, shows them
 across all sessions and can be downloaded as a CSV file.
 
-To call a session off, select it in the list and choose **Cancel selected
-sessions**. Everyone signed up gets an email. Changing the time or place of a
-session also emails everyone signed up.
+To call a session off, press **Call off session …** at the top of its page, or
+select sessions in the list and choose **Cancel selected sessions**. A page
+first says how many families get an email and names those without an address,
+whom you tell yourself; an optional reason, such as "No forest afternoon today
+because of the snow.", goes into the email and onto the session's page. A
+session that has already taken place cannot be called off.
+
+Changing the time or place of a session emails everyone signed up. Before you
+save, a note above **Save** says how many families will get that email; tick
+**Only a correction – send no email** to fix a typo without telling anyone.
 
 **Write to the families**, in **Notes sent** on a session's page, sends a
 short note by email to every family signed up, for example "Bring indoor
