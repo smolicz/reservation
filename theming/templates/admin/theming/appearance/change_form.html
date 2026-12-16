@@ -33,9 +33,13 @@
 .appearance-picked{outline:2px solid var(--link-fg);outline-offset:2px}
 .appearance-page-switch{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:0 0 1rem}
 .appearance-page-switch[hidden]{display:none}
-.appearance-page-switch button{padding:.4rem .8rem;border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font:inherit;cursor:pointer}
-.appearance-page-switch button[aria-pressed="true"]{border-width:3px;padding:calc(.4rem - 2px) calc(.8rem - 2px);border-color:var(--body-fg);font-weight:700}
-.appearance-page-switch button:focus-visible{outline:2px solid var(--body-fg);outline-offset:2px}
+.appearance-page-switch button,.appearance-compare{padding:.4rem .8rem;border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font:inherit;cursor:pointer}
+.appearance-page-switch button[aria-pressed="true"],.appearance-compare[aria-pressed="true"]{border-width:3px;padding:calc(.4rem - 2px) calc(.8rem - 2px);border-color:var(--body-fg);font-weight:700}
+.appearance-page-switch button:focus-visible,.appearance-compare:focus-visible{outline:2px solid var(--body-fg);outline-offset:2px}
+.appearance-preview-tools{display:flex;flex-wrap:wrap;align-items:center;column-gap:1.5rem}
+.appearance-compare{margin:0 0 1rem}
+.appearance-compare-said{margin:0 0 1rem;padding:.5rem .75rem;border-inline-start:3px solid var(--primary);background:var(--darkened-bg);font-size:.8125rem;color:var(--body-fg)}
+.appearance-compare[hidden],.appearance-compare-said[hidden]{display:none}
 .appearance-preview-row{display:flex;flex-wrap:wrap;gap:1rem}
 .appearance-preview{flex:1 1 320px;margin:0}
 .appearance-preview p{margin:0 0 .25rem;font-weight:600}
@@ -141,12 +145,18 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 <section class="appearance-previews" aria-labelledby="appearance-previews-heading">
   <h2 id="appearance-previews-heading">{% translate "Preview" %}</h2>
   <p class="appearance-pick-hint" hidden>{% translate "Click a part of a preview to go to its setting." %}</p>
-  <div class="appearance-page-switch" id="appearance-page-switch" role="group" aria-labelledby="appearance-page-switch-label" hidden>
+  {% if has_change_permission %}<div class="appearance-preview-tools">
+  {% endif %}<div class="appearance-page-switch" id="appearance-page-switch" role="group" aria-labelledby="appearance-page-switch-label" hidden>
     <span id="appearance-page-switch-label">{% translate "Show" %}</span>
     <button type="button" data-page="home" aria-pressed="true">{% translate "Home page" %}</button>
     <button type="button" data-page="session" aria-pressed="false">{% translate "Session page" %}</button>
   </div>
-  <div class="appearance-dark-note" aria-live="polite"><p{% if not dark_off %} hidden{% endif %}>{% translate "Dark mode is off: devices in dark mode get the light page too." %}</p></div>
+  {% if has_change_permission %}{# Translators: a toggle button above the Appearance editor's previews. Pressed, the previews show the club's look as saved; pressed again, they show the changes not saved yet. #}
+  <button type="button" class="appearance-compare" aria-pressed="false" hidden>{% translate "Show the saved look" %}</button>
+  </div>
+  {# Translators: under the button «Show the saved look» while it is pressed, above the Appearance editor's previews. #}
+  <p class="appearance-compare-said" hidden>{% translate "The previews show the saved look. Press again to see your changes." %}</p>
+  {% endif %}<div class="appearance-dark-note" aria-live="polite"><p{% if not dark_off %} hidden{% endif %}>{% translate "Dark mode is off: devices in dark mode get the light page too." %}</p></div>
   <div class="appearance-preview-row">
   {% for preview in previews %}
     <div class="appearance-preview{% if preview.css_class %} {{ preview.css_class }}{% endif %}">
