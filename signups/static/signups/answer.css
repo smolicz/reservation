@@ -7,3 +7,7 @@
   resize: vertical;
 }
 .answer textarea[aria-invalid="true"] { border-color: var(--bad); }
+/* The answer as text once the manage page can no longer be changed (Ruling 1626). */
+.answer-given { margin: 1rem 0 0; }
+.answer-given dt { font-weight: 600; }
+.answer-given dd { margin: .25rem 0 0; overflow-wrap: anywhere; }

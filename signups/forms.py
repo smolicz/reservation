@@ -97,6 +97,19 @@ class NumbersForm(forms.Form):
         return cleaned
 
 
+class ManageForm(NumbersForm):
+    """The manage page's form: the numbers, and the box for the session's question when it
+    asks one (Ruling 1626). Without one the answer is never written."""
+
+    def __init__(self, *args, session=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_answer(self, session)
+
+    def full_clean(self):
+        super().full_clean()
+        describe_answer_error(self)
+
+
 # The email field's help line and its mail hint, in the session page and on «My sign-ups».
 DESCRIBED_BY = "email-help mail-hint"
 

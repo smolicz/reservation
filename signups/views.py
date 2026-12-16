@@ -18,7 +18,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 from modules.loader import get_identity, get_payments
 from modules.notifications import NotificationError
 from signups import link_card, mine, ratelimit, services
-from signups.forms import MySignupsForm, NumbersForm, SignupForm
+from signups.forms import ManageForm, MySignupsForm, SignupForm
 from signups.calendar import club_ics, session_ics
 from signups.categories import category_for_feed, home_filter
 from signups.links import club_calendar_links, signup_urls
@@ -409,11 +409,15 @@ def manage(request, token):
                 if rejoined == Signup.Status.WAITING:
                     return redirect(reverse("manage", args=[signup.token]) + "?waiting=1")
             elif action == "update":
-                numbers = NumbersForm(request.POST)
+                numbers = ManageForm(request.POST, session=session)
                 if numbers.is_valid():
-                    services.change_numbers(
-                        signup, numbers.cleaned_data["adults"], numbers.cleaned_data["children"]
-                    )
+                    adults, children = numbers.cleaned_data["adults"], numbers.cleaned_data["children"]
+                    answer = numbers.cleaned_data.get("answer")  # None without a question: kept
+                    if answer is not None and (adults, children) == (signup.adults, signup.children):
+                        # Only the answer: nobody moves up and nobody is emailed (Ruling 1626).
+                        services.change_answer(signup, answer)
+                    else:
+                        services.change_numbers(signup, adults, children, answer=answer)
                     # Only a change of numbers comes back «Saved» (Rulings 606, 623), at the
                     # notice: without a fragment of its own the redirect would keep the
                     # form's #numbers, below it (Ruling 626m).
@@ -429,6 +433,20 @@ def manage(request, token):
     now = timezone.now()
     moves_up = services.moves_up_automatically()
     editable = session.is_open(now)
+    cancelled = signup.status == Signup.Status.CANCELLED
+    # The box while the page can be changed; after that the answer as text until it
+    # expires; never for a cancelled sign-up, nor once the question is removed (Rulings
+    # 1626, 1627, 1634).
+    answer_box = editable and not cancelled and bool(session.question)
+    answer_text = (
+        signup.answer
+        if not editable and not cancelled and session.question and not session.answers_expired(now)
+        else ""
+    )
+    numbers = numbers or ManageForm(
+        initial={"adults": signup.adults, "children": signup.children, "answer": signup.answer},
+        session=session,
+    )
     # Never on a page that comes back from a POST (the question, an error), whose
     # address still carries ?saved=1 from the page it was sent from (Ruling 626g).
     saved = (
@@ -456,10 +474,14 @@ def manage(request, token):
         "moves_up": moves_up,
         "joined_waiting_list": bool(request.GET.get("waiting"))
         and signup.status == Signup.Status.WAITING,
-        "numbers": numbers
-        or NumbersForm(initial={"adults": signup.adults, "children": signup.children}),
+        "numbers": numbers,
+        "answer_box": answer_box,
+        "answer_text": answer_text,
     }
-    return render(request, "signups/manage.html", context)
+    response = render(request, "signups/manage.html", context)
+    if answer_text or (answer_box and (numbers["answer"].value() or "").strip()):
+        keep_answer_from_caches(response)
+    return response
 
 
 @require_safe

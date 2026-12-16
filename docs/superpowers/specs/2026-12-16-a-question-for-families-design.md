@@ -181,3 +181,21 @@ these bind.
   sent with `Cache-Control: private, no-store`, as the admin's pages are: the sign-up form
   sent back with an answer in its box (an error, too many attempts), and the manage page
   that shows one. A page with an empty box is cached as before.
+- **1650h – The manage page.** With the box, the section's heading reads «Change your
+  sign-up» (the form holds more than the numbers); without it «Change the numbers» as
+  before. The box sits under the numbers, before Save, as on the sign-up form, with the
+  stored answer in it. Once the page can no longer be changed, the answer shows as text at
+  the end of the sign-up's card, `<dl class="answer-given">` with the question as `<dt>`,
+  for every status but a cancelled one, only while the session still asks (Ruling 1634) and
+  until it expires. answer.css is linked when either shows, and styles both.
+- **1650i – Saving only the answer.** When the posted numbers are the stored ones and the
+  form has the box, `services.change_answer` writes `answer` alone, under the session's
+  lock and only while the session is open; otherwise `change_numbers(..., answer=…)`
+  writes it with the numbers and moves up as before. A save that changed nothing writes
+  the answer alone too, so it no longer runs the move up, which had nothing new to do.
+- **1650j – The list at the door.** The question, or «Answers», is a bold line between the
+  live count and the table, not a heading, shown only when a confirmed family's answer is
+  shown. The answer is under the name in the name cell, in the admin's quiet colour on
+  screen and black on paper; it wraps with the cell's `overflow-wrap: anywhere`. Measured
+  at 390 × 844 with a 500-character answer: nothing scrolls sideways and every Here button
+  stays at 292–367 px.

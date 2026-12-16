@@ -292,9 +292,11 @@ def rejoin_signup(signup, now=None) -> Signup.Status:
         return Signup.Status(signup.status)
 
 
-def change_numbers(signup, adults: int, children: int, now=None) -> int:
+def change_numbers(signup, adults: int, children: int, now=None, *, answer: str | None = None) -> int:
     """Change the party. Returns the number of failed emails: a smaller party
-    lets waiting families move up (a waiting party that got smaller may be one)."""
+    lets waiting families move up (a waiting party that got smaller may be one).
+
+    ``answer``, when given, is written with the numbers (Ruling 1626)."""
     now = now or timezone.now()
     with transaction.atomic():
         session = _lock(signup)
@@ -307,9 +309,25 @@ def change_numbers(signup, adults: int, children: int, now=None) -> int:
             if signup.status == Signup.Status.CONFIRMED and not _fits(session, signup, new_size):
                 raise NotEnoughPlaces
         signup.adults, signup.children = adults, children
-        signup.save(update_fields=["adults", "children"])
+        fields = ["adults", "children"]
+        if answer is not None:
+            signup.answer = answer
+            fields.append("answer")
+        signup.save(update_fields=fields)
         moved = move_up(session, now)
     return send_moved_up(moved)
+
+
+def change_answer(signup, answer: str, now=None) -> None:
+    """Change only the answer to the session's question (Ruling 1626): the numbers stay, so
+    nobody moves up and nobody is emailed. Only while the session is open, as the numbers."""
+    now = now or timezone.now()
+    with transaction.atomic():
+        session = _lock(signup)
+        if not session.is_open(now):
+            raise SignupClosed
+        signup.answer = answer
+        signup.save(update_fields=["answer"])
 
 
 def move_up(session, now=None) -> list[Signup]:

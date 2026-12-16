@@ -81,6 +81,12 @@ def attendance_view(request, pk: int):
     )
     adults = sum(s.adults for s in rows)
     children = sum(s.children for s in rows)
+    # Each answer under its name until it expires; the question once above the table, as it
+    # is now, or «Answers» once it is removed (Rulings 1627, 1629).
+    expired = session.answers_expired()
+    for row in rows:
+        row.shown_answer = "" if expired else row.answer
+    answered = any(row.shown_answer for row in rows)
     # Without change_signup, or on a called-off session, the page stays the printable
     # list it was (Rulings 672, 699).
     ticking = user.has_perm("signups.change_signup") and not session.is_cancelled
@@ -94,6 +100,7 @@ def attendance_view(request, pk: int):
         "adults": adults,
         "children": children,
         "total": adults + children,
+        "answers_question": (session.question or _("Answers")) if answered else "",
         "pending_count": sum(1 for s in signups if s.status == Signup.Status.PENDING),
         "waiting_count": sum(1 for s in signups if s.status == Signup.Status.WAITING),
         "ticking": ticking,
