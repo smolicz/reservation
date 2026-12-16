@@ -1,5 +1,7 @@
 // Under the email field, a hint for a mistyped mail domain: "Did you mean …?".
-// It only suggests. The form is sent as typed, and nothing here goes to the server.
+// It only suggests: the form is sent as typed. What was typed is kept in this tab
+// (sessionStorage), so "Check your email" can name the address and a link can bring
+// it back to correct. Nothing here goes to the server.
 (function () {
   "use strict";
 
@@ -91,5 +93,60 @@
     };
     field.addEventListener("blur", show);
     field.addEventListener("input", function () { if (shown) show(); });
+  }
+
+  // What was typed, per session, until the tab closes. Storage errors (private mode,
+  // a full quota) are ignored.
+  function key(id) { return "signup:" + id; }
+  function remember(id, entry) {
+    try { sessionStorage.setItem(key(id), JSON.stringify(entry)); } catch (e) { /* ignored */ }
+  }
+  function recall(id) {
+    try { return JSON.parse(sessionStorage.getItem(key(id))); } catch (e) { return null; }
+  }
+  function forget(id) {
+    try { sessionStorage.removeItem(key(id)); } catch (e) { /* ignored */ }
+  }
+
+  var FIELDS = ["name", "email", "adults", "children"];
+  var form = document.querySelector("form[data-session]");
+  if (form) {
+    var id = form.getAttribute("data-session");
+    // Shown with errors: this attempt never appears on a later "Check your email".
+    if (form.parentNode.querySelector(".errorlist, [role=alert]")) forget(id);
+    // Back from "Not your address?": the form as it was sent, the address selected.
+    var entry = location.hash === "#fix-address" && recall(id);
+    if (entry) {
+      FIELDS.forEach(function (name) {
+        var input = form.elements.namedItem(name);
+        if (!input || typeof entry[name] !== "string") return;
+        input.value = entry[name];
+        input.dispatchEvent(new Event("input", { bubbles: true })); // the − and + follow
+      });
+      var email = form.elements.namedItem("email");
+      email.focus();
+      email.select();
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    form.addEventListener("submit", function () {
+      var sent = {};
+      FIELDS.forEach(function (name) {
+        var input = form.elements.namedItem(name);
+        if (input) sent[name] = input.value.trim();
+      });
+      remember(id, sent);
+    });
+  }
+
+  // "Check your email": the address it went to, in this tab only.
+  var line = document.querySelector("[data-sent-to]");
+  var box = line && line.closest("[data-session]");
+  var stored = box && recall(box.getAttribute("data-session"));
+  if (stored && stored.email) {
+    var strong = document.createElement("strong");
+    strong.textContent = stored.email;
+    var parts = line.getAttribute("data-sent-to").split("{address}");
+    line.append(parts[0], strong, parts.slice(1).join(""));
+    box.hidden = false;
   }
 })();

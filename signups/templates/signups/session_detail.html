@@ -35,7 +35,7 @@
     <p class="hint">{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</p>
     {% endif %}
     {% if send_error %}<p class="notice notice-bad" role="alert">{% include "signups/icons/alert.svg" %}<span>{{ send_error }}</span></p>{% endif %}
-    <form method="post" novalidate>
+    <form method="post" novalidate data-session="{{ session.public_id }}">
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{% include "signups/icons/alert.svg" %}{{ form.non_field_errors }}</div>{% endif %}
       <div class="field">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>

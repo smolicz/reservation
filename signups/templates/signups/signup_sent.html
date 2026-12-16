@@ -1,8 +1,15 @@
 {% extends "signups/base.html" %}
-{% load i18n %}
+{% load i18n static %}
+{% block scripts %}<script src="{% static 'signups/address.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="hero hero-mail">{% include "signups/icons/mail.svg" %}</div>
 <h1 class="centred">{% translate "Check your email" %}</h1>
+{# Shown by address.js, only in the tab where the address was just typed (Rulings 270-272). #}
+<div class="sent-to centred" data-session="{{ session.public_id }}" hidden>
+  {# Translators: on the "Check your email" page. Keep {address}: the address the email went to goes there, in bold. #}
+  <p data-sent-to="{% translate "We sent it to {address}." %}"></p>
+  <p>{% translate "Not your address?" %} <a href="{% url 'session_detail' session.public_id %}#fix-address">{% translate "Sign up again with the right address" %}</a></p>
+</div>
 <ol class="steps card" role="list">
   <li>{% translate "Open the email we have just sent you." %}</li>
   <li>{% translate "Tap the link in it. Your sign-up counts once you have opened that link." %}</li>
