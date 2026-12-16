@@ -14,7 +14,10 @@ def kind_key(session) -> tuple:
     """What dates of a kind share (Rulings 1901, 1925): the title and the place, trimmed and
     without case; the fee text, trimmed; the local start and end time of day, so a 09:00
     afternoon stays together across the change to summer time; the set of category ids,
-    from the prefetch. The limit, the picture and the description may differ."""
+    from the prefetch. The limit, the picture and the description may differ.
+
+    An example is never of a kind with a real session (Ruling 1962): **Copy** and **Repeat**
+    leave the flag behind, so their copies of a demo session would match it."""
     return (
         session.title.strip().casefold(),
         session.place.strip().casefold(),
@@ -22,6 +25,7 @@ def kind_key(session) -> tuple:
         timezone.localtime(session.starts_at).time(),
         timezone.localtime(session.ends_at).time(),
         frozenset(category.pk for category in session.categories.all()),
+        session.is_example,
     )
 
 

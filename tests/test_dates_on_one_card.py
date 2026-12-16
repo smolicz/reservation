@@ -811,3 +811,51 @@ def test_a_kind_of_two_still_keeps_both_dates_beside_a_long_run(client):
     three = weekly(3, hour=18, title="Lantern evening")
     response = client.get(url(sessions[0]), **EN)
     assert [s.pk for s in response.context["more_sessions"]] == [two[0].pk, three[0].pk, two[1].pk]
+
+
+# --- code review: examples never group with real sessions (Ruling 1962) ------------------------
+
+from django.test import Client  # noqa: E402
+
+from signups import demo  # noqa: E402
+from signups.models import Session  # noqa: E402
+from tests.test_copy_session import NOW, admin, frozen  # noqa: E402, F401 (admin and frozen are fixtures)
+
+
+def repeated_example(admin):
+    """The demo, and three copies of its forest afternoon made by **Repeat** itself: the same
+    title, place, fee, times and categories, but not examples (Ruling 1962)."""
+    examples = demo.create_examples(NOW)
+    forest = examples[1]  # Saturday 26 December 2026, 14:00 to 17:00
+    response = admin.post(reverse("admin:signups_session_repeat", args=[forest.pk]),
+                          {"every": 1, "until": "2027-01-16", "step": ["1", "2", "3"]}, **EN)
+    assert response.status_code == 303
+    copies = list(Session.objects.filter(title=forest.title).exclude(pk=forest.pk).order_by("starts_at"))
+    assert len(copies) == 3 and not any(copy.is_example for copy in copies)
+    return {"gym": examples[0], "forest": forest, "lantern": examples[2]}, copies
+
+
+def test_the_example_s_card_carries_no_real_dates(admin):
+    examples, copies = repeated_example(admin)
+    context = Client().get("/", **EN).context
+    cards = {session.pk: session for session, _left in context["sessions"]}
+    assert not hasattr(cards[examples["forest"].pk], "more_dates")
+    assert [s.pk for s, _left in cards[copies[0].pk].more_dates] == [c.pk for c in copies[1:]]
+    assert dates.kind_key(cards[examples["forest"].pk]) != dates.kind_key(cards[copies[0].pk])
+
+
+def test_a_real_date_s_page_shows_no_example_among_its_other_dates(admin):
+    examples, copies = repeated_example(admin)
+    response = Client().get(url(copies[0]), **EN)
+    assert pks(response.context["other_dates"]) == [c.pk for c in copies[1:]]
+    block = BLOCK.search(response.content.decode()).group(0)
+    assert url(examples["forest"]) not in block
+    # The example's own page has no «Other dates»: it is a kind of one.
+    assert Client().get(url(examples["forest"]), **EN).context["other_dates"] == []
+
+
+def test_more_sessions_elsewhere_keeps_the_real_dates(admin):
+    examples, copies = repeated_example(admin)
+    # The gym shares «Whole family» with the forest afternoon, example and copies alike.
+    more = Client().get(url(examples["gym"]), **EN).context["more_sessions"]
+    assert [s.pk for s in more] == [examples["forest"].pk, copies[0].pk, examples["lantern"].pk]
