@@ -7,7 +7,7 @@ import pytest
 from django.contrib import admin
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from theming import models as theming_models
 from theming.history import LOOK
@@ -18,6 +18,12 @@ BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font":
         "heading_font": "same", "corners": "soft", "header": "light", "pattern": "none",
         "layout": "list", "text_size": "standard", "dark_mode": "auto"}
 NOW = datetime(2026, 12, 16, 6, 12, tzinfo=dt_timezone.utc)
+
+
+@pytest.fixture(autouse=True)
+def _english():
+    with translation.override("en"):
+        yield
 
 
 def look_of(row) -> dict:
@@ -142,3 +148,152 @@ def test_the_migration_follows_round_32():
 
 def test_no_migration_is_missing():
     call_command("makemigrations", "theming", "--check", "--dry-run", stdout=StringIO())
+
+
+# --- the form (Rulings 389-391, 398, 399, 403; plan task 2) ---------------------------------
+
+from tests.test_appearance_admin import form_data  # noqa: E402
+from theming.forms import AppearanceForm  # noqa: E402
+from theming.models import Appearance  # noqa: E402
+
+SIX = ["Summer", "Winter", "Spring", "Autumn", "Christmas market", "Sports day"]
+FULL = "You already have six styles. Remove one to save another."
+HELP = ("Give it a name, such as “Summer” or “Christmas market”. It is saved with the look when "
+        "you save this page and appears under “Your styles” at the top. Saving a name you "
+        "already used replaces that style. Up to six.")
+
+
+def make_styles(*style_names, **look):
+    """Saved styles in this order, a minute apart, a day ago."""
+    start = timezone.now() - timedelta(days=1)
+    for minutes, name in enumerate(style_names):
+        style = SavedStyle.objects.create(name=name, **{**BASE, **look})
+        SavedStyle.objects.filter(pk=style.pk).update(saved_at=start + timedelta(minutes=minutes))
+
+
+def pks(*style_names):
+    return [str(SavedStyle.objects.get(name=name).pk) for name in style_names]
+
+
+def bound(**changes):
+    return AppearanceForm(data=form_data(**changes), instance=Appearance.load())
+
+
+def submit(**changes):
+    """Validate and save the form as the admin does, then save the styles."""
+    form = bound(**changes)
+    assert form.is_valid(), form.errors
+    appearance = form.save()
+    return form.save_styles(appearance)
+
+
+def style_errors(**changes):
+    form = bound(**changes)
+    assert not form.is_valid()
+    return form.errors.get("save_style_as", [])
+
+
+def test_the_two_fields_are_declared_with_their_labels_and_help():
+    form = AppearanceForm()
+    name, remove = form.fields["save_style_as"], form.fields["remove_styles"]
+    assert (str(name.label), str(name.help_text), name.required) == ("Save this look as a style", HELP, False)
+    assert (str(remove.label), remove.required) == ("Remove styles", False)
+    assert remove.widget.__class__.__name__ == "CheckboxSelectMultiple"
+    assert "save_style_as" not in AppearanceForm.Meta.fields  # not part of the appearance
+
+
+def test_the_tick_boxes_are_the_styles_of_the_moment_by_name():
+    form = AppearanceForm()
+    assert list(form.fields["remove_styles"].choices) == []
+    make_styles("Summer", "<b>Winter</b>")
+    choices = [(str(value), label) for value, label in AppearanceForm().fields["remove_styles"].choices]
+    assert choices == list(zip(pks("Summer", "<b>Winter</b>"), ["Summer", "<b>Winter</b>"]))
+
+
+def test_a_new_name_stores_the_look_as_saved():
+    saved = submit(accent="#ABC", second_colour="E07A2E", font="classic", heading_font="classic",
+                   pattern="dots", layout="cards", text_size="larger", dark_mode="off",
+                   save_style_as="  Summer   look ")
+    assert saved == ("Summer look", [])
+    style = SavedStyle.objects.get()
+    assert (style.name, style.name_key) == ("Summer look", "summer look")
+    assert look_of(style) == {**BASE, "accent": "#aabbcc", "second_colour": "#e07a2e", "font": "classic",
+                              "heading_font": "same", "pattern": "dots", "layout": "cards",
+                              "text_size": "larger", "dark_mode": "off"}
+    assert look_of(style) == look_of(Appearance.objects.get())
+
+
+def test_the_same_name_in_other_capitals_replaces_it_in_its_place():
+    make_styles("Summer", "Winter")
+    before = SavedStyle.objects.get(name="Summer")
+    submit(accent="#a23b72", save_style_as="SUMMER")
+    assert names() == ["SUMMER", "Winter"]
+    style = SavedStyle.objects.get(name="SUMMER")
+    assert (style.pk, style.saved_at) == (before.pk, before.saved_at)
+    assert style.accent == "#a23b72"
+    assert SavedStyle.objects.count() == 2
+
+
+@pytest.mark.parametrize("blank", ["", "   ", "\t \n"])
+def test_a_blank_name_saves_no_style_and_raises_no_error(blank):
+    assert submit(save_style_as=blank) == ("", [])
+    assert SavedStyle.objects.count() == 0
+
+
+def test_inner_spaces_are_collapsed_before_the_length_is_checked():
+    collapses_to_40 = "a" * 20 + "     " + "b" * 19
+    assert len(collapses_to_40) == 44 and len(" ".join(collapses_to_40.split())) == 40
+    assert submit(save_style_as=collapses_to_40)[0] == "a" * 20 + " " + "b" * 19
+    assert style_errors(save_style_as="c" * 41) == [
+        "Ensure this value has at most 40 characters (it has 41)."]
+    assert SavedStyle.objects.count() == 1
+
+
+def test_a_seventh_new_name_is_refused_on_the_field():
+    make_styles(*SIX)
+    assert style_errors(save_style_as="Seventh") == [FULL]
+    assert names() == SIX
+
+
+def test_replacing_a_name_is_allowed_with_six():
+    make_styles(*SIX)
+    submit(accent="#445566", save_style_as="  christmas  MARKET ")
+    assert names() == [*SIX[:4], "christmas MARKET", SIX[5]]
+
+
+def test_removing_and_saving_in_one_submit_counts_the_removal_first():
+    make_styles(*SIX)
+    assert submit(remove_styles=pks("Winter"), save_style_as="Seventh") == ("Seventh", ["Winter"])
+    assert names() == [name for name in SIX if name != "Winter"] + ["Seventh"]
+
+
+def test_ticking_a_style_and_typing_its_name_saves_it_anew_in_last_place():
+    make_styles("Summer", "Winter", "Spring")
+    submit(accent="#445566", remove_styles=pks("Summer"), save_style_as="summer")
+    assert names() == ["Winter", "Spring", "summer"]
+    assert SavedStyle.objects.get(name="summer").accent == "#445566"
+
+
+def test_tick_and_retype_counts_as_new_but_the_removal_makes_room():
+    make_styles(*SIX)
+    submit(remove_styles=pks("Summer"), save_style_as="Summer")
+    assert names() == [*SIX[1:], "Summer"]
+
+
+def test_removing_alone():
+    make_styles("Summer", "Winter", "Spring")
+    assert submit(remove_styles=pks("Summer", "Spring")) == ("", ["Summer", "Spring"])
+    assert names() == ["Winter"]
+
+
+def test_removing_never_changes_the_look():
+    make_styles("Loud", accent="#cc00ff", font="classic")
+    submit(remove_styles=pks("Loud"))
+    assert look_of(Appearance.objects.get()) == BASE
+
+
+def test_a_refused_form_saves_and_removes_nothing():
+    make_styles(*SIX)
+    form = bound(remove_styles=pks("Summer"), save_style_as="New", accent="nonsense")
+    assert not form.is_valid() and "accent" in form.errors
+    assert names() == SIX

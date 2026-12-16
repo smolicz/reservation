@@ -3,6 +3,7 @@ import io
 from django import forms
 from django.conf import settings
 from django.contrib.admin.widgets import AdminEmailInputWidget, AdminTextareaWidget
+from django.core.validators import MaxLengthValidator
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
@@ -10,9 +11,10 @@ from PIL import Image
 from signups.pictures import PictureError, ProcessedPicture, process_upload
 from theming.links import MAX_LENGTH, MAX_LINKS, is_web_address
 from theming.logo import MAX_LOGO_BYTES, sniff_image_type
-from theming.models import Appearance, normalise_heading
+from theming.models import LOOK, Appearance, SavedStyle, normalise_heading, style_key
 
 MAX_LOGO_SIDE = 4096  # pixels; a logo is drawn at 512 at most
+MAX_STYLES = 6  # the limit's message says "six" (Ruling 390)
 HEADER_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning)
 
 
@@ -53,6 +55,22 @@ class AppearanceForm(forms.ModelForm):
         help_text=_("Which part stays visible when the picture is cropped."),
     )
     remove_cover = forms.BooleanField(label=_("Remove cover picture"), required=False)
+    # Not part of the appearance: save_styles() keeps them apart (Rulings 389-391, 398, 399).
+    save_style_as = forms.CharField(
+        label=_("Save this look as a style"),
+        required=False,
+        help_text=_(
+            "Give it a name, such as “Summer” or “Christmas market”. It is saved with the look "
+            "when you save this page and appears under “Your styles” at the top. Saving a name "
+            "you already used replaces that style. Up to six."
+        ),
+    )
+    remove_styles = forms.ModelMultipleChoiceField(
+        label=_("Remove styles"),
+        queryset=SavedStyle.objects.none(),  # the styles of the moment, set per form
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
 
     class Meta:
         model = Appearance
@@ -79,6 +97,7 @@ class AppearanceForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self._cover_focus_before = self.instance.cover_focus
         self.fields["cover_focus"].initial = self._cover_focus_before
+        self.fields["remove_styles"].queryset = SavedStyle.objects.all()
         # The name in use while the field is blank.
         if "club_name" in self.fields:  # a view-only user's form has no editable fields
             self.fields["club_name"].widget.attrs["placeholder"] = settings.CLUB_NAME
@@ -143,6 +162,14 @@ class AppearanceForm(forms.ModelForm):
             raise forms.ValidationError(errors)
         return "\n".join(kept)
 
+    def clean_save_style_as(self) -> str:
+        """The name with its inner runs of spaces collapsed, then checked for length (Ruling
+        398); "" (also for a name made only of spaces) means no style."""
+        name = " ".join(self.cleaned_data.get("save_style_as", "").split())
+        if name:
+            MaxLengthValidator(SavedStyle._meta.get_field("name").max_length)(name)
+        return name
+
     def clean_cover_upload(self) -> ProcessedPicture | None:
         upload = self.cleaned_data.get("cover_upload")
         if not upload:
@@ -165,7 +192,36 @@ class AppearanceForm(forms.ModelForm):
                     _("Choose a new cover picture or remove it, not both."), code="both"
                 ),
             )
+        self._check_room_for_the_style(cleaned)
         return cleaned
+
+    def _check_room_for_the_style(self, cleaned) -> None:
+        """At most six styles (Rulings 390, 403): the ticked ones count as gone, so a name
+        that is ticked and typed again counts as new; replacing a kept one is always allowed."""
+        name = cleaned.get("save_style_as")
+        if not name:
+            return
+        removed = [style.pk for style in cleaned.get("remove_styles") or []]
+        kept = SavedStyle.objects.exclude(pk__in=removed)
+        if kept.count() >= MAX_STYLES and not kept.filter(name_key=style_key(name)).exists():
+            self.add_error("save_style_as", forms.ValidationError(
+                _("You already have six styles. Remove one to save another."), code="too_many"
+            ))
+
+    def save_styles(self, appearance: Appearance) -> tuple[str, list[str]]:
+        """Remove the ticked styles, then keep ``appearance``'s look under the typed name,
+        replacing a style of that name in its place (Rulings 389, 391, 403). Call it once the
+        appearance is saved, so the look is the one stored. Returns the name saved ("" for
+        none) and the names removed, for the messages (Ruling 406)."""
+        removed = list(self.cleaned_data.get("remove_styles") or [])
+        SavedStyle.objects.filter(pk__in=[style.pk for style in removed]).delete()
+        name = self.cleaned_data.get("save_style_as", "")
+        if name:
+            SavedStyle.objects.update_or_create(
+                name_key=style_key(name),
+                defaults={"name": name, **{field: getattr(appearance, field) for field in LOOK}},
+            )
+        return name, [style.name for style in removed]
 
     def _apply_cover(self, appearance: Appearance) -> None:
         data = self.cleaned_data
