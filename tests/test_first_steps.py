@@ -204,7 +204,7 @@ def test_remove_page_shows_counts_titles_and_cover(admin_client):
     html = response.content.decode()
     assert response.status_code == 200
     assert f"Remove the {sessions} example sessions and their sign-ups?" in html
-    assert f"{signups} sign-ups are removed with them." in html
+    assert f"{signups} sign-ups are removed too." in html
     assert "Parent-and-child gym" in html
     assert "The sample cover picture is removed too." in html
     # The demo's sign-ups use example.org, a reserved domain: no warning (Ruling 171).
@@ -236,7 +236,7 @@ def test_remove_page_singular(admin_client):
     make_signup(s, email="")
     html = admin_client.get(reverse(REMOVE), **EN).content.decode()
     assert "Remove the 1 example session and its sign-ups?" in html
-    assert "1 sign-up is removed with it." in html
+    assert "1 sign-up is removed too." in html
     assert "have an email address" not in html
     assert "sample cover" not in html
 
@@ -342,7 +342,10 @@ def test_step_order_and_done_class(admin_client):
     assert re.search(r'<li class="fs-done"[^>]*>(?:(?!</li>).)*Give the club its name', html, re.S)
     assert html.count("fs-done") == 1
     assert '<ol role="list"' in html
-    assert 'aria-describedby="fs-title-look"' in html
+    # Ruling 196: each link is named by its own id plus its step title.
+    assert 'id="fs-link-look"' in html
+    assert 'aria-labelledby="fs-link-look fs-title-look"' in html
+    assert "aria-describedby" not in html
 
 
 def test_hide_without_csrf_token_is_refused():

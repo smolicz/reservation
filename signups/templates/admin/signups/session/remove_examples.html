@@ -13,7 +13,7 @@
 
 {% block content %}
 <p>{% blocktranslate count n=sessions %}Remove the {{ n }} example session and its sign-ups?{% plural %}Remove the {{ n }} example sessions and their sign-ups?{% endblocktranslate %}
-{% blocktranslate count n=signups %}{{ n }} sign-up is removed with it.{% plural %}{{ n }} sign-ups are removed with them.{% endblocktranslate %}
+{% blocktranslate count n=signups %}{{ n }} sign-up is removed too.{% plural %}{{ n }} sign-ups are removed too.{% endblocktranslate %}
 {% if with_cover %}{% translate "The sample cover picture is removed too." %}{% endif %}</p>
 <ul id="deleted-objects">{% for title in titles %}<li>{{ title }}</li>{% endfor %}</ul>
 {% if with_email %}<p class="errornote">{% translate "Some of these sign-ups have an email address and may come from real families. They are removed without an email." %}</p>{% endif %}

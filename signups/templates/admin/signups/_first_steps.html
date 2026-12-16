@@ -7,7 +7,7 @@
     {% for step in steps.steps %}
     <li{% if step.done %} class="fs-done"{% endif %}>
       {% if step.done %}<span class="fs-check" aria-hidden="true">&#10003;</span><span class="fs-sr">{% translate "Done:" %}</span> <span id="fs-title-{{ step.key }}">{{ step.title }}</span>
-      {% else %}<span class="fs-title" id="fs-title-{{ step.key }}">{{ step.title }}</span> <a href="{{ step.url }}" aria-describedby="fs-title-{{ step.key }}">{{ step.link }}</a>{% endif %}
+      {% else %}<span class="fs-title" id="fs-title-{{ step.key }}">{{ step.title }}</span> <a href="{{ step.url }}" id="fs-link-{{ step.key }}" aria-labelledby="fs-link-{{ step.key }} fs-title-{{ step.key }}">{{ step.link }}</a>{% endif %}
     </li>
     {% endfor %}
   </ol>
