@@ -297,6 +297,8 @@ def test_the_bands_styles_are_in_the_pages_own_style(client):
     assert "background:#1b1b1b" in band_css and "color:#fff" in band_css
     assert "1px solid #5c5c5c" in band_css
     assert "min-height:44px" in band_css
+    # The link: a 44 px target from its padding, its line as tall as the others (Ruling 1040d).
+    assert "padding-block:calc(22px - .75em);margin-block:calc(.75em - 22px)" in band_css
     assert "var(--accent" not in band_css and "var(--link" not in band_css  # the same in every look
     assert "sticky" not in band_css and "fixed" not in band_css
     assert "<style" not in html[html.index("<body"):]

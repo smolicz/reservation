@@ -24,15 +24,18 @@ SALT = "theming.look-preview"
 
 # The band's styles, after the page's own in its <style> (Ruling 1027): the same in every look,
 # dark grey with white text and an edge, so no preview's colours reach it (Ruling 1007). It
-# lines up with the header; the link is a 44 px target and follows the words, so on a phone the
-# band takes as few lines as it can. It prints, in black on white with its edge: browsers leave
-# backgrounds off paper, and «End preview» means nothing there (Ruling 1040d).
+# lines up with the header. The link follows the words, so on a phone the band takes as few
+# lines as it can; its padding makes it a 44 px target and its negative margins keep its line
+# as tall as the others, and the band's padding is the same, so the target stays inside it
+# (1.5em is the line). It prints, in black on white with its edge: browsers leave backgrounds
+# off paper, and «End preview» means nothing there (Ruling 1040d).
 BAND_CSS = SafeString(
-    ".look-preview-band{padding:.25rem max(1rem,(100% - var(--col))/2);"
+    ".look-preview-band{min-height:44px;padding:calc(22px - .75em) max(1rem,(100% - var(--col))/2);"
     "border-block-end:1px solid #5c5c5c;background:#1b1b1b;color:#fff;"
-    'font:.875rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'
-    ".look-preview-band p{min-height:44px;margin:0}"
-    ".look-preview-band a{display:inline-flex;align-items:center;min-height:44px;color:#fff;font-weight:700}"
+    'font:.875rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}'
+    ".look-preview-band p{margin:0}"
+    ".look-preview-band a{display:inline-block;padding-block:calc(22px - .75em);"
+    "margin-block:calc(.75em - 22px);color:#fff;font-weight:700}"
     ".look-preview-band a:focus-visible{outline-color:#fff}"
     "@media print{.look-preview-band{border:1px solid #000;background:#fff;color:#000}"
     ".look-preview-band a{display:none}}"

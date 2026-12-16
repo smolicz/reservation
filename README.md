@@ -413,6 +413,18 @@ previews** at the top.
   or an email do not matter; a code that cannot be read, such as one cut
   short, is refused with a message and changes nothing. Organisers who may
   only view the appearance see the code and can copy it.
+- **See it on a phone:** below the code, **See it on a phone** opens, in a new
+  tab, a page with a QR code for the look in the form, saved or not. Scan it
+  with the phone's camera: the site opens on the phone in that look, under a
+  slim dark band that says it is a preview and until when, with **End
+  preview**. Only that phone's browser sees it, for two days at most; everyone
+  else keeps the saved look, and so do the organiser area, the emails and the
+  pictures. The club's name, texts, logo and cover stay the saved ones. The
+  page's link can be sent to the board as it is. Nothing is stored: the link
+  carries the look, signed by the site so it can't be changed, and can't be
+  taken back before its two days are over; after that it says the preview has
+  ended. The link is built from `SITE_URL`, so the phone must reach that
+  address.
 - **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
   the colour picker. Text always stays readable, in light and in dark mode.
   Where your colour would be hard to read as a link, the site uses a slightly

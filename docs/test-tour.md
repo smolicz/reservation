@@ -132,6 +132,15 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     and a day with sessions has a coloured dot for each, at most three. Tap a day: the
     page jumps to its first session, outlined and fully shown, also with **Rise**.
     Choose a category: only its days stay marked. Print the page: no calendar.
+17. Change the club colour without saving, then click **See it on a phone** under the
+    code.
+    **Expect:** a new tab with a QR code, the end two days from now, and the link. Scan
+    the code with a phone (on the same network, with `SITE_URL` set to the computer's
+    address).
+    **Expect:** the home page in the new colour, under a dark band «Preview of a look
+    that is not saved. Only in this browser, until …» with **End preview**; a session
+    page wears it too. On the computer the home page keeps the saved colour. Tap **End
+    preview**: the phone shows the saved look again.
 
 ## 3. Sessions
 

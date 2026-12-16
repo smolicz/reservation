@@ -335,12 +335,15 @@ Where the build differs from or adds to §2 and §4, these record what was done.
   the context processor runs for it, but it draws the saved look and keeps its own headers.
   A response that sets a new cookie keeps it, even when the old cookie was bad.
 - **Ruling 1040d — the band's own look.** Besides Ruling 1007's colours: the system font
-  stack at .875rem (rem, so a look's larger text and the reader's own setting still apply),
-  aligned with the header's column. The words and «End preview» are one paragraph, the link
-  an `inline-flex` 44 px target right after the words, so on a phone the band takes as few
-  lines as it can. Its focus ring is white. On paper it is black on white with a black
-  1 px edge, because browsers leave backgrounds off paper, and «End preview» is left out
-  there.
+  stack at .875rem with a line of 1.5em (rem, so a look's larger text and the reader's own
+  setting still apply), aligned with the header's column. The words and «End preview» are one
+  paragraph, the link right after the words, so on a phone the band takes as few lines as it
+  can. The link is an `inline-block` whose padding makes it a 44 px target and whose negative
+  margins keep its line as tall as the others; the band's own padding is the same, so the
+  target stays inside the band and the lines are evenly spaced. One line is 44 px, two are
+  66 px. Its focus ring is white, and it is the page's first Tab stop. On paper it is black
+  on white with a black 1 px edge, because browsers leave backgrounds off paper, and
+  «End preview» is left out there.
 - **Ruling 1040e — the 410 page and the cookie's seconds.** The 410 page is
   `theming/templates/theming/look_ended.html`, built like the 404 page: no share tags, the
   heading as the page title with the club's name («This preview has ended. – Sonnenberg»), a
@@ -360,3 +363,19 @@ Where the build differs from or adds to §2 and §4, these record what was done.
   - In the editor the link and its hidden «(opens in a new tab)» are one paragraph,
     `<p class="look-phone-row">`, between the code's row and its help. look-code.js finds it
     with `document.querySelector("a.look-phone")`, once, beside the other nodes it keeps.
+- **Ruling 1040g — two lines on a phone, in English.** At 390 px the English band takes two
+  lines (66 px), at 1440 px too, since it keeps to the header's column. §3's German,
+  «Vorschau eines Erscheinungsbilds, das noch nicht gespeichert ist. Nur in diesem Browser,
+  bis %(when)s.» with «Vorschau beenden», is about 140 characters with the date and takes
+  three lines (87 px) at 390 px; no readable size fits it in two. Measured in Chromium, a
+  shorter German does fit in two, for example «Vorschau, nicht gespeichert. Nur in diesem
+  Browser, bis %(when)s.» or «Nicht gespeicherte Vorschau, nur in diesem Browser, bis
+  %(when)s.». The German is the main session's to choose (§3); the band works either way.
+- **Ruling 1040h — axe's one finding is the landmark rule, by design.** With the band, axe
+  reports one thing more than without it, on the home page and on a session page, in light
+  and dark: the best-practice rule `region` (moderate), «content should be contained by
+  landmarks», for `.look-preview-band`. That is Rulings 1007 and 1030 choosing that the band
+  is not a landmark: it is the first thing in `<body>`, read first, and a landmark would add
+  it to every landmark list for a page that is only being tried. No WCAG rule and no contrast
+  rule finds anything on the band (white on #1b1b1b), and axe on the band alone finds
+  nothing.
