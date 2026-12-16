@@ -3,6 +3,7 @@
 {% for entry in entries %}{% with session=entry.session signup=entry.signup %}{{ session.title }}
 {% translate "When" %}: {% include "signups/email/_when.txt" %}
 {% translate "Where" %}: {{ session.place }}
+{% translate "Name" %}: {{ signup.name }}
 {% translate "Your sign-up" %}: {% include "signups/_people.html" %}
 {% if entry.state %}{{ entry.state }}
 {% endif %}{{ entry.label }}: {{ entry.link }}

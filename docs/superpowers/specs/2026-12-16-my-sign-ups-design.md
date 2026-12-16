@@ -352,3 +352,33 @@ holds before and after. §2's line in the other emails stays dropped (Ruling 121
   Website von %(club)s die Anmeldungen dieser Adresse angefordert hat.» The line for the
   rest: «%(n)d weitere Anmeldung ist hier nicht aufgeführt.» / «%(n)d weitere Anmeldungen
   sind hier nicht aufgeführt.»
+
+## 6. After the code review (Rulings 1242–1245)
+
+The review found that the page tells nothing about an address: the status, the redirect,
+the body, the cookies and both limits are the same for a known, an unknown and a past-only
+address; only the time to send differs, as Ruling 1203 accepts. Four things were settled.
+
+- **1242 – A flood cannot reset an address's count.** The limits counted in Django's default
+  cache, which holds 300 entries and drops the oldest third when full: about 280 posts for
+  other addresses from rotating IPv6 addresses pushed the victim's count out, and three more
+  emails went to the victim each round. The limits now have a cache of their own
+  (`CACHES["ratelimit"]`, 50,000 entries), which nothing else fills, and an IPv6 device is
+  counted by its /64 network, the part a household or a phone is given; an IPv4 address
+  written as IPv6 is that IPv4 address. A flood now needs some 17,000 posts from as many
+  /64 networks within the hour. The admin login's counts and the sign-up form's move with
+  them, so a flood no longer resets those either. A restart still empties the counts, as it
+  always did; an attacker cannot cause one.
+- **1243 – «n more» never below none.** The 31 rows and the count are two reads; a sign-up
+  cancelled between them could give «-1 more sign-ups…». The number is now at least 0, and
+  no transaction is opened for it (under SQLite's IMMEDIATE mode that would take the write
+  lock for a read).
+- **1244 – Up to an hour means up to an hour.** Django's memory cache drops an expired entry
+  only when it is read again or the cache is full, so on a quiet site a device address or a
+  coded email address stayed in memory long after the hour the privacy page names. The
+  rate limits' cache deletes the counts past their time, at most once a minute, and every
+  request to the site gives it the chance. The privacy page stays as it is.
+- **1245 – Each entry names its sign-up.** A sign-up someone made with a mistyped address
+  appeared in that address's email as «Your sign-up», with a button that confirms it. Each
+  entry now shows the name the sign-up was made under, in both parts of the email, so a
+  stranger's sign-up is seen for what it is.

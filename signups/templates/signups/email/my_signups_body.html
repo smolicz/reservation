@@ -10,6 +10,8 @@
       <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{% include "signups/email/_when.txt" %}</td></tr>
     <tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "Where" %}</td>
       <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{{ session.place }}</td></tr>
+    <tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "Name" %}</td>
+      <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{{ signup.name }}</td></tr>
     <tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "Your sign-up" %}</td>
       <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{% include "signups/_people.html" %}</td></tr>
   </table>

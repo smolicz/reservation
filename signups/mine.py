@@ -44,7 +44,8 @@ def coming_signups(address: str, now) -> tuple[list[Signup], int]:
     rows = list(found[: MOST + 1])
     if len(rows) <= MOST:
         return rows, 0
-    return rows[:MOST], found.count() - MOST
+    # Never below none: a sign-up cancelled between the two reads (Ruling 1243).
+    return rows[:MOST], max(found.count() - MOST, 0)
 
 
 def send_coming(address: str, now, lang: str) -> None:

@@ -5,6 +5,7 @@ from datetime import timedelta
 from unittest import mock
 
 import pytest
+from django.core.cache import caches
 from django.db import connection
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
@@ -146,3 +147,84 @@ def test_more_than_30_give_the_first_30_and_how_many_more():
         listed, more = coming_signups(ANNA, timezone.now())
     assert listed == signups[:30] and more == 2
     assert len(queries) == 2 and "COUNT" in queries[1]["sql"].upper()
+
+
+# --- after the code review (Rulings 1242-1245) -------------------------------------------------
+
+def test_the_limits_count_in_a_cache_of_their_own(settings):
+    """Ruling 1242: a flood of other keys in Django's default cache (300 entries) once pushed
+    an address's count out, and the address could be mailed again."""
+    from django.core.cache import cache as default
+
+    assert settings.CACHES["ratelimit"]["OPTIONS"]["MAX_ENTRIES"] >= 50000
+    assert isinstance(caches["ratelimit"], ratelimit.ForgettingCache)
+    assert [ratelimit.allow_key("ratelimit:my-address:victim", 3, 3600) for _ in range(3)] == [True] * 3
+    for n in range(1000):
+        default.set(f"junk:{n}", n)
+    for n in range(1000):
+        ratelimit.allow_key(f"ratelimit:my-address:junk{n}", 3, 3600)
+    assert ratelimit.allow_key("ratelimit:my-address:victim", 3, 3600) is False
+
+
+@pytest.mark.parametrize(
+    ("address", "device"),
+    [
+        ("203.0.113.5", "203.0.113.5"),
+        ("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"),
+        ("2001:db8:1:2::1", "2001:db8:1:2::/64"),
+        ("::ffff:203.0.113.5", "203.0.113.5"),
+        ("not an address", "not an address"),
+    ],
+    ids=["ipv4", "ipv6", "ipv6-same-64", "ipv4-mapped", "other"],
+)
+def test_an_ipv6_device_is_its_64_network(address, device):
+    """Ruling 1242: a /64 is one household or one phone; changing the rest is no new device."""
+    assert ratelimit.client_address(request_from(address)) == device
+
+
+def test_addresses_of_one_64_share_their_limit():
+    one, other = request_from("2001:db8:1:2::1"), request_from("2001:db8:1:2:ffff::9")
+    assert [ratelimit.allow(one, limit=2), ratelimit.allow(other, limit=2), ratelimit.allow(one, limit=2)] == [
+        True, True, False,
+    ]
+    assert ratelimit.allow(request_from("2001:db8:1:3::1"), limit=2)  # the next /64 is another device
+
+
+def test_the_proxys_address_is_read_the_same_way(settings):
+    settings.TRUST_PROXY = True
+    request = RequestFactory().post("/my/", REMOTE_ADDR="10.0.0.1", HTTP_X_FORWARDED_FOR="2001:db8::5, 10.0.0.1")
+    assert ratelimit.client_address(request) == "2001:db8::/64"
+
+
+def test_counts_past_their_time_are_deleted_not_only_skipped():
+    """Ruling 1244: LocMemCache drops an expired entry only when it is read again or the cache is
+    full; the rate limits' cache deletes them, at most once a minute."""
+    store = caches["ratelimit"]
+    ratelimit.allow_key("ratelimit:my:203.0.113.5", 10, 3600)
+    ratelimit.allow_key("ratelimit:my:203.0.113.6", 10, 1)
+    later = __import__("time").time() + 5
+    store._swept = 0.0
+    assert store.sweep(later) == 1
+    assert [key for key in store._cache if "203.0.113" in key] == [store.make_and_validate_key("ratelimit:my:203.0.113.5")]
+    assert store.sweep(later + 30) == 0  # within the minute: not again
+    store._swept = 0.0
+    assert store.sweep(later + 3600) == 1 and not store._cache
+
+
+@pytest.mark.django_db
+def test_every_request_gives_the_sweep_a_chance(client):
+    store = caches["ratelimit"]
+    with mock.patch.object(type(store), "sweep", autospec=True, return_value=0) as sweep:
+        client.get("/")
+        client.get("/privacy/")
+    assert sweep.call_count == 2
+
+
+@pytest.mark.django_db
+def test_the_more_line_never_counts_below_none():
+    """Ruling 1243: a sign-up cancelled between the two reads once gave «-1 more»."""
+    for _ in range(MOST + 1):
+        make_signup(make_session(), email=ANNA)
+    with mock.patch("django.db.models.query.QuerySet.count", return_value=MOST - 1):
+        rows, more = coming_signups(ANNA, timezone.now())
+    assert len(rows) == MOST and more == 0

@@ -338,3 +338,23 @@ def test_the_privacy_page_says_what_my_sign_ups_keeps(client):
     assert html.index(mine) < html.index("<h2>Why we store it</h2>")
     # Round 54's paragraph about the preview cookie stays where it is (Ruling 1043).
     assert html.index("<h2>Cookies and other servers</h2>") < html.index("a third cookie")
+
+
+@pytest.mark.django_db
+def test_each_entry_names_the_sign_up_in_both_parts(client):
+    """Ruling 1245: a sign-up made by someone else under this address must not read as one's
+    own; each entry names the sign-up as it was made."""
+    anna_coming(name="Familie Huber")
+    send(client)
+    [email] = mail.outbox
+    assert "Name: Familie Huber\nYour sign-up: " in email.body
+    html = email.alternatives[0][0]
+    assert re.search(r">Name</td>\s*<td[^>]*>Familie Huber</td></tr>\s*<tr><td[^>]*>Your sign-up</td>", html)
+
+
+@pytest.mark.django_db
+def test_the_name_is_escaped_in_the_html_part(client):
+    anna_coming(name="<b>Huber</b>")
+    send(client)
+    [email] = mail.outbox
+    assert "&lt;b&gt;Huber&lt;/b&gt;" in email.alternatives[0][0] and "<b>Huber</b>" in email.body

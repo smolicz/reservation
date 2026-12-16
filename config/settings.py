@@ -30,6 +30,16 @@ SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
 DEFAULT_CLUB_NAME = "Verein"
 CLUB_NAME = os.environ.get("CLUB_NAME", DEFAULT_CLUB_NAME)
 TRUST_PROXY = env_bool("TRUST_PROXY")
+# The rate limits keep their counts in a cache of their own, with room for a flood of
+# addresses and their counts deleted once their time is up (Rulings 1242, 1244).
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "ratelimit": {
+        "BACKEND": "signups.ratelimit.ForgettingCache",
+        "LOCATION": "ratelimit",
+        "OPTIONS": {"MAX_ENTRIES": 50000},
+    },
+}
 SIGNUP_RETENTION_DAYS = int(os.environ.get("SIGNUP_RETENTION_DAYS", "365"))
 
 _site_host = SITE_URL.split("://", 1)[-1].split("/", 1)[0].split(":", 1)[0]
