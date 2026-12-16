@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 07:22+0100\n"
+"POT-Creation-Date: 2026-12-16 07:30+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -497,11 +497,17 @@ msgstr "Plakat"
 msgid "Attendance list"
 msgstr "Anwesenheitsliste"
 
+msgid "Copy"
+msgstr "Kopieren"
+
 msgid "No sessions coming up."
 msgstr "Zurzeit sind keine Anlässe geplant."
 
 msgid "Add session"
 msgstr "Anlass hinzufügen"
+
+msgid "Print programme"
+msgstr "Programm drucken"
 
 msgid ""
 "Families subscribe to the club calendar on the home page. For “subscribe by "
@@ -600,6 +606,34 @@ msgstr "Abgesagt"
 msgid "This session has been cancelled."
 msgstr "Dieser Anlass wurde abgesagt."
 
+#, python-format
+msgid "Programme – %(club)s"
+msgstr "Programm – %(club)s"
+
+msgid "Programme"
+msgstr "Programm"
+
+msgid "Back to the start page"
+msgstr "Zurück zur Startseite"
+
+msgid "Period"
+msgstr "Zeitraum"
+
+#, python-format
+msgid "%(n)s month"
+msgid_plural "%(n)s months"
+msgstr[0] "%(n)s Monat"
+msgstr[1] "%(n)s Monate"
+
+msgid "No sessions in this period."
+msgstr "In diesem Zeitraum sind keine Anlässe geplant."
+
+msgid "QR code: link to the home page"
+msgstr "QR-Code: Link zur Startseite"
+
+msgid "All sessions and sign-up"
+msgstr "Alle Anlässe und Anmeldung"
+
 msgid "This session is cancelled; there is nothing to share."
 msgstr "Dieser Anlass ist abgesagt. Es gibt nichts zu teilen."
 
@@ -644,6 +678,16 @@ msgstr "QR-Code (PNG)"
 
 msgid "Print attendance list"
 msgstr "Anwesenheitsliste drucken"
+
+#, python-format
+msgid ""
+"Copy of «%(title)s» (%(date)s). Check the date and the details, then save."
+msgstr ""
+"Kopie von «%(title)s» (%(date)s). Prüfen Sie Datum und Angaben, dann "
+"speichern Sie."
+
+msgid "The picture is copied too."
+msgstr "Das Bild wird mitkopiert."
 
 msgid "This is an example session."
 msgstr "Dies ist ein Beispielanlass."
