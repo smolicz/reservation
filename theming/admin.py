@@ -28,7 +28,7 @@ from theming.history import LOOK, record_earlier_look
 from theming.models import BLOB_FIELDS, Appearance, EarlierLook
 from theming.palette import normalize_hex
 from theming.presets import PRESETS
-from theming.theme import COVER_POSITIONS, Cover, theme_from
+from theming.theme import COVER_POSITIONS, Cover, second_colour_of, theme_from
 
 # A valid 1x1 transparent GIF: the editor's script fills in the chosen cover file.
 BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
@@ -93,7 +93,9 @@ def _same_accent(a: str, b: str) -> bool:
 def _same_second(a: str, b: str) -> bool:
     """Second colours compared normalised; blank (none) equals only blank (§8.5)."""
     a, b = (a or "").strip(), (b or "").strip()
-    return a == b if not (a and b) else _same_accent(a, b)
+    if not a or not b:
+        return a == b
+    return _same_accent(a, b)
 
 
 def _look_changed(stored: dict, new: dict) -> bool:
@@ -102,15 +104,6 @@ def _look_changed(stored: dict, new: dict) -> bool:
         or not _same_second(stored["second_colour"], new["second_colour"])
         or any(stored[name] != new[name] for name in LOOK if name not in ("accent", "second_colour"))
     )
-
-
-def _second_shown(value: str) -> str:
-    """A second colour as the pages show it: "#rrggbb", or "" for none (blank, or not a
-    colour, which the theme ignores)."""
-    try:
-        return normalize_hex(value) if (value or "").strip() else ""
-    except ValueError:
-        return ""
 
 
 def _second_label(second: str):
@@ -175,8 +168,8 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
         values = {name: getattr(entry, name) for name in LOOK}
         if _look_changed(current, values):
             # The second colour as the pages showed it: that is what the button restores.
-            shown.append((entry, {**values, "second_colour": _second_shown(entry.second_colour)}))
-    seconds = {_second_shown(current["second_colour"]),
+            shown.append((entry, {**values, "second_colour": second_colour_of(entry.second_colour)}))
+    seconds = {second_colour_of(current["second_colour"]),
                *(values["second_colour"] for _entry, values in shown)}
     differing = [
         name for name in _DIFFERENCES

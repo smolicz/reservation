@@ -216,17 +216,23 @@ class Theme:
         )
 
 
+def second_colour_of(value: str) -> str:
+    """A stored second colour as the pages show it: "#rrggbb", or "" for none (blank, or
+    a value written outside save() that is not a colour)."""
+    value = (value or "").strip()
+    try:
+        return normalize_hex(value) if value else ""
+    except ValueError:
+        return ""
+
+
 def theme_from(appearance: Appearance) -> Theme:
     try:
         normalize_hex(appearance.accent)
         accent = appearance.accent
     except ValueError:
         accent = DEFAULT_ACCENT  # a row written outside save()
-    second = (appearance.second_colour or "").strip()
-    try:
-        second = normalize_hex(second) if second else ""
-    except ValueError:
-        second = ""  # a row written outside save(): no second colour
+    second = second_colour_of(appearance.second_colour)
     light, dark = build_palettes(
         accent,
         tinted=appearance.background == Appearance.Background.TINTED,
