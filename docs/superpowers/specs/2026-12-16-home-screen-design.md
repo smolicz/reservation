@@ -180,3 +180,81 @@ New msgids, all in the admin:
 - Admin: the preview row shows both images and captions on the change and
   view-only pages.
 - German: the four msgids, RED with the old catalogue.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+The builder check read the code and ran Pillow. The controller's rulings
+on its points:
+
+1. **Names.** Use `theming.theme.current_theme()` (cached 60 s, cleared by
+   `Appearance.save()`), `theme.light.card/.bg/.accent/.on_accent`,
+   `theme.club_name` (already falls back to `settings.CLUB_NAME`),
+   `theme.version`, and `theme.logo_url` (None without a logo) to decide
+   whether a logo exists. `first_letter` stays in `theming/views.py`.
+2. **Cache headers.** Extract `_cache_headers(response, request, version)`
+   from `_image_response` (Cache-Control only) and use it in the logo,
+   cover, icon and manifest views. PNG icons also get `nosniff` and
+   `Content-Security-Policy: default-src 'none'`, as the logo does; the
+   manifest gets neither CSP nor anything else. The `v` check compares
+   with `current_theme().version` (one cached read). It can lag up to 60 s
+   after a save; a stale `v` only means `no-cache`.
+3. **One font loader, public.** Round 15 starts after round 14 is merged.
+   Its first step moves the round 14 font code out of
+   `signups/share_picture.py` into a public `theming/fonts.py`:
+   `stem_for(font_key)` (`FONT_FACES[key]` stem, else `"figtree"` for
+   standard and unknown keys), `load(stem, subset, size, weight)`
+   (lru-cached, sets the weight with `set_variation_by_axes`),
+   `subset_of(text)` and the run helpers round 14 needs. The share
+   picture then imports from there; its behaviour and tests do not change.
+4. **Letter ink box.** Measure with `font.getmask(letter).getbbox()` at a
+   probe size (400 px), compute
+   `scale = min(box_w / ink_w, box_h / ink_h)` (and, for maskable, also
+   `0.62·S / hypot(ink_w, ink_h)`), load the font at `round(400 · scale)`,
+   measure again, and paste the rendered mask so its ink box is centred.
+   Never scale the bitmap. The letter's subset file is `subset_of(letter)`,
+   latin when None. If the ink box is None (a glyph the fonts lack), draw
+   "?" instead.
+5. **Content box.** W × H = 0.70·S × 0.52·S for every icon;
+   for maskable, additionally `hypot(w, h) ≤ 0.62·S`.
+   Logos: `scale = min(fit_scale, 4.0)`.
+6. **Logo handling.** Read bytes only when `theme.logo_url` is set, with
+   the `values_list("logo", "logo_type", "updated_at")` pattern of
+   `brand_logo`. Open, `ImageOps.exif_transpose`, take frame 0,
+   `convert("RGBA")`, resize with LANCZOS, `Image.alpha_composite` onto
+   the tile. Any of `OSError` (includes `UnidentifiedImageError`),
+   `ValueError`, `SyntaxError`, `Image.DecompressionBombError` falls back
+   to the letter; `DecompressionBombWarning` is turned into that error
+   with `warnings.catch_warnings()` + `simplefilter("error")` around the
+   open/convert.
+7. **Rounded square.** Draw the mask at 4× with
+   `ImageDraw.rounded_rectangle` (radius 0.22·S at 1×) and downsample with
+   LANCZOS; corners are alpha 0. Colours via `ImageColor.getrgb`.
+8. **Vary.** Set `response.drop_vary = True` on the manifest and the icon
+   views (signups/middleware.py drops `Vary: Accept-Language` then): their
+   content does not depend on the language.
+9. **Manifest response.** `HttpResponse(json.dumps(data, ensure_ascii=False),
+   content_type="application/manifest+json")`; tests compare the content
+   type with `startswith`. No `crossorigin` on the link.
+10. **Error pages.** 404 and csrf_failure extend `base.html` and so carry
+    the tags; that is correct. 500.html is standalone and stays bare.
+11. **Code shape.** One `render_icon(theme, logo_bytes, kind) -> bytes` in
+    `theming/icons.py` and one table
+    `ICONS = {"apple": (180, "full"), "icon-192": (192, "rounded"),
+    "icon-512": (512, "rounded"), "maskable-512": (512, "maskable")}`.
+    One view `app_icon(request, name)`; `/apple-touch-icon.png` and
+    `/apple-touch-icon-precomposed.png` are two `path()` entries on it with
+    `{"name": "apple"}`; `/icons/<name>.png` takes the other three (unknown
+    names 404).
+12. **Admin preview.** `home_screen_icons` joins `readonly_fields`, sits
+    after `"club_name"` in the main fieldset (view and change), built with
+    `format_html` from `theme_from(obj).version`, and renders its help as
+    `<p class="help">…</p>` inside the field.
+13. **Tests.** Measure geometry on the output: the ink is the pixels that
+    differ from the tile colour by more than 64 (`ImageChops.difference`,
+    then `getbbox()`), with 1 px slack; centred within 3 % of S; maskable
+    ink corners within `0.31·S + 1` of the centre. Letters "g", "Q", "J",
+    "W" and logos 10 × 200 and 200 × 10; every font key. No pixel hashes.
+    Version tests fetch the home page before and after a save and compare
+    the `v` values. The manifest name test checks that a name with quotes
+    and `</script>` round-trips exactly. German RED covers the two long
+    msgids ("iPhone" and "Android" translate to themselves).
