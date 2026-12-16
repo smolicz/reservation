@@ -49,17 +49,19 @@ def gather(rows, least=LEAST) -> list:
     return firsts(rows, least)
 
 
-def other_dates(session, rows, now, least=LEAST, most=PAGE_DATES) -> tuple[list, bool]:
+def other_dates(session, rows, now, least=LEAST, most=PAGE_DATES) -> tuple[list, list]:
     """A session page's «Other dates» (Ruling 1905) from the home page's ``rows``:
-    ``(rows, cut)``.
+    ``(shown, every)``.
 
     Only for a page whose session is in the list and has not started (so never one under
     way, over or cancelled), of a kind with ``least - 1`` or more other dates not started.
-    At most ``most``, in date order: the ones that follow it first, then the nearest
-    before; ``cut`` tells whether some were left out."""
+    ``shown`` holds at most ``most``, in date order: the ones that follow it first, then
+    the nearest before (Ruling 1950f). ``every`` holds all of them, in date order: «More
+    sessions» leaves them all out (Ruling 1961), and with more than ``most`` the page
+    offers them behind «All N dates» (Ruling 1963)."""
     at = next((n for n, row in enumerate(rows) if row[0].pk == session.pk), None)
     if at is None or rows[at][0].has_started(now):
-        return [], False
+        return [], []
     key = kind_key(rows[at][0])  # the list's own copy, with its categories prefetched
 
     def same(part):
@@ -67,9 +69,9 @@ def other_dates(session, rows, now, least=LEAST, most=PAGE_DATES) -> tuple[list,
 
     before, after = same(rows[:at]), same(rows[at + 1:])
     if len(before) + len(after) < least - 1:
-        return [], False
+        return [], []
     shown = after[:most]
     room = most - len(shown)
     if room:
         shown = before[-room:] + shown
-    return shown, len(before) + len(after) > most
+    return shown, before + after

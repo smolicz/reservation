@@ -264,13 +264,13 @@ def test_the_home_page_asks_no_more_with_kinds(client):
 
 def test_other_dates_are_the_kinds_other_upcoming_dates():
     sessions = weekly(4)
-    found, cut = dates.other_dates(sessions[1], rows(), timezone.now())
-    assert pks(found) == [sessions[0].pk, sessions[2].pk, sessions[3].pk] and cut is False
+    found, every = dates.other_dates(sessions[1], rows(), timezone.now())
+    assert pks(found) == pks(every) == [sessions[0].pk, sessions[2].pk, sessions[3].pk]
 
 
 def test_other_dates_need_two_others():
     sessions = weekly(2)
-    assert dates.other_dates(sessions[0], rows(), timezone.now()) == ([], False)
+    assert dates.other_dates(sessions[0], rows(), timezone.now()) == ([], [])
     sessions.append(weekly(1, first=(3, 21))[0])
     assert len(dates.other_dates(sessions[0], rows(), timezone.now())[0]) == 2
 
@@ -282,11 +282,11 @@ def test_other_dates_leave_out_dates_under_way():
     under_way = make_session(**same, starts_at=start, ends_at=start + timedelta(hours=2))
     later = [make_session(**same, starts_at=start + timedelta(weeks=n), ends_at=start + timedelta(weeks=n, hours=2))
              for n in (1, 2, 3)]
-    found, _cut = dates.other_dates(later[0], rows(now), now)
-    assert pks(found) == [later[1].pk, later[2].pk]
+    found, every = dates.other_dates(later[0], rows(now), now)
+    assert pks(found) == pks(every) == [later[1].pk, later[2].pk]
     # Only one other date not under way: no «Other dates».
     later[2].delete()
-    assert dates.other_dates(later[0], rows(now), now) == ([], False)
+    assert dates.other_dates(later[0], rows(now), now) == ([], [])
 
 
 def test_no_other_dates_for_a_page_under_way_cancelled_or_over():
@@ -301,24 +301,26 @@ def test_no_other_dates_for_a_page_under_way_cancelled_or_over():
         make_session(**same, starts_at=start + timedelta(weeks=n), ends_at=start + timedelta(weeks=n, hours=2))
     found = rows(now)
     for page in (under_way, over, cancelled):
-        assert dates.other_dates(page, found, now) == ([], False)
+        assert dates.other_dates(page, found, now) == ([], [])
 
 
 def test_at_most_twelve_the_following_ones_first():
     sessions = weekly(20)
-    first, cut = dates.other_dates(sessions[0], rows(), timezone.now())
-    assert pks(first) == [s.pk for s in sessions[1:13]] and cut is True
-    middle, cut = dates.other_dates(sessions[12], rows(), timezone.now())
+    first, every = dates.other_dates(sessions[0], rows(), timezone.now())
+    assert pks(first) == [s.pk for s in sessions[1:13]] and pks(every) == [s.pk for s in sessions[1:]]
+    middle, every = dates.other_dates(sessions[12], rows(), timezone.now())
     # The seven that follow, then the five nearest before, shown in date order.
-    assert pks(middle) == [s.pk for s in sessions[7:12] + sessions[13:20]] and cut is True
-    last, _cut = dates.other_dates(sessions[19], rows(), timezone.now())
+    assert pks(middle) == [s.pk for s in sessions[7:12] + sessions[13:20]]
+    # Every one of them, in date order (Rulings 1961, 1963).
+    assert pks(every) == [s.pk for s in sessions[:12] + sessions[13:]]
+    last, _every = dates.other_dates(sessions[19], rows(), timezone.now())
     assert pks(last) == [s.pk for s in sessions[7:19]]
 
 
 def test_twelve_others_are_not_cut():
     sessions = weekly(13)
-    found, cut = dates.other_dates(sessions[5], rows(), timezone.now())
-    assert len(found) == 12 and cut is False
+    found, every = dates.other_dates(sessions[5], rows(), timezone.now())
+    assert len(found) == 12 and found == every
 
 
 # --- «More sessions» (Ruling 1905, amending Rulings 495 and 496) -----------------------------
@@ -779,3 +781,33 @@ def test_the_chip_date_is_translatable(settings):
         assert chip_date(timezone.localtime(when)) == "Thu 24 Dec"
     source = (ROOT / "signups/templatetags/daywords.py").read_text()
     assert 'pgettext("date chip", "D j M")' in source
+
+
+# --- code review: «More sessions» leaves out the page's whole kind (Ruling 1961) -------------
+
+@pytest.mark.parametrize("count, where", [(14, "first"), (16, "first"), (30, "middle"), (30, "first"), (16, "middle")])
+@pytest.mark.parametrize("shared", [False, True], ids=["no-category", "shared-category"])
+def test_more_sessions_leaves_out_every_date_of_the_pages_kind(client, count, where, shared):
+    music = Category.objects.create(name="Music")
+    sessions = weekly(count)
+    lantern = make_session(title="Lantern evening", starts_at=at(3, 10))
+    singing = make_session(title="Singing", starts_at=at(3, 11))
+    if shared:  # the run and «Singing» share a category, which «More sessions» puts first
+        for session in [*sessions, singing]:
+            session.categories.set([music])
+    own = sessions[0] if where == "first" else sessions[count // 2]
+    response = client.get(url(own), **EN)
+    assert len(response.context["other_dates"]) == 12  # «Other dates» shows only twelve of them
+    more = [s.pk for s in response.context["more_sessions"]]
+    assert not set(more) & {s.pk for s in sessions}
+    assert more == ([singing.pk, lantern.pk] if shared else [lantern.pk, singing.pk])
+
+
+def test_a_kind_of_two_still_keeps_both_dates_beside_a_long_run(client):
+    # Ruling 1905's "at most one date of any other kind" as amended by 1950h (confirmed by
+    # 1961): another kind of two keeps both its dates, one of three or more only its first.
+    sessions = weekly(20)
+    two = weekly(2, hour=10, title="Singing")
+    three = weekly(3, hour=18, title="Lantern evening")
+    response = client.get(url(sessions[0]), **EN)
+    assert [s.pk for s in response.context["more_sessions"]] == [two[0].pk, three[0].pk, two[1].pk]

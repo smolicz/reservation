@@ -113,8 +113,9 @@ def more_sessions(session, now, limit=3, categories=None, rows=None, leave_out=(
     thousands. ``categories`` are the page's own when it has them loaded already.
 
     ``rows`` are that list when the page has fetched it already, and ``leave_out`` the
-    sessions it shows elsewhere: its «Other dates». Of any kind of three dates or more, only
-    the first (Ruling 1905, amending Rulings 495 and 496)."""
+    sessions it offers elsewhere: every date of its kind when it shows «Other dates» (Ruling
+    1961). Of any kind of three dates or more, only the first (Ruling 1905, amending Rulings
+    495 and 496)."""
     if categories is None:
         categories = session.categories.all()
     if rows is None:
@@ -228,15 +229,16 @@ def session_detail(request, public_id):
     categories = list(session.categories.all())  # for the facts and the choice (Ruling 520)
     state = _session_state(session, timezone.now())
     rows = upcoming_sessions(now)  # once, for «Other dates» and «More sessions» (Ruling 1905)
-    others, others_cut = dates.other_dates(session, rows, now)
+    others, every = dates.other_dates(session, rows, now)
     context = {
         **context_picture,
         "session": session,
         "session_categories": categories,
         "other_dates": others,
-        "other_dates_cut": others_cut,
+        "other_dates_cut": len(every) > len(others),
+        # The whole kind, not only the twelve shown (Ruling 1961).
         "more_sessions": more_sessions(session, now, categories=categories, rows=rows,
-                                       leave_out=[other for other, _left in others]),
+                                       leave_out=[other for other, _left in every]),
         "state": state,
         # The sign-up bar and its sheet: only where there is a form (Rulings 627, 630, 721).
         # The editor's preview renders the template without this view, so never there.
