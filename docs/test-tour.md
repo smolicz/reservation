@@ -100,23 +100,31 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     look back, and up to six can be kept.
 11. Add a **cover picture** and choose its focus.
     **Expect:** it shows across the top of the home page.
-12. Under **Contact**, type a club email address and a link to your website or
+12. Under **Cover picture**, choose **Large picture** under **How the picture sits** and save;
+    then **Beside the welcome text**.
+    **Expect:** the previews follow each choice at once. Large: on the home page the picture
+    is taller, the welcome card rests on its lower edge, and on a phone held upright the
+    heading **Upcoming sessions** is still in view. Beside: on a computer the picture sits
+    beside the welcome text in one card; on a phone (and in the narrow preview) it is the
+    card's picture above the text. With neither welcome text nor logo it is the band.
+    Printing shows no picture in any of the three.
+13. Under **Contact**, type a club email address and a link to your website or
     Instagram page, and save.
     **Expect:** the foot of every page shows the address and the link by name
     («Instagram»); the session page ends with «Questions? Write to the club»; a reply to
     any of the club's emails goes to that address.
-13. Under **Notice**, type a short line (for example «Sommerpause bis 12. August»), pick
+14. Under **Notice**, type a short line (for example «Sommerpause bis 12. August»), pick
     a day a few days ahead under **Show until**, and save.
     **Expect:** every page the families see shows the line in a band under the header,
     also on a phone. After that day it disappears by itself, and the editor says the
     notice has ended. Empty the line to take it away at once.
-14. With a style saved (step 10), choose it under **Plan for a while**, pick today under
+15. With a style saved (step 10), choose it under **Plan for a while**, pick today under
     **from** and tomorrow under **until**, and save.
     **Expect:** «Plan … saved.»; a note at the top of the editor says until when the site
     shows the style, while the editor's previews keep the club's own look. The home page
     and a session page wear the style, the club's name and notice unchanged. Tick the
     plan under **Remove plans** and save: the home page is the club's own again.
-15. Under **Your styles**, click **Copy** next to **Code of this look**; then click a
+16. Under **Your styles**, click **Copy** next to **Code of this look**; then click a
     ready-made style and save.
     **Expect:** «Copied»; while the style is not saved, «Not saved yet.» shows under the
     code, and after saving the code is the style's. Paste the copied code into **Paste a
@@ -125,14 +133,14 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     «Look taken over. Save to keep it.»; save, and the home page has its first look
     again. Paste only half a code and leave the field: «The site cannot read this code.
     Please paste the whole code.», and nothing changes.
-16. Under **Home page**, tick **Show a month overview** and save; open the home page on a
+17. Under **Home page**, tick **Show a month overview** and save; open the home page on a
     phone.
     **Expect:** the home preview shows it at once. Above the list, a calendar for each
     month with sessions (Monday first): today has a ring, the days before it are grey,
     and a day with sessions has a coloured dot for each, at most three. Tap a day: the
     page jumps to its first session, outlined and fully shown, also with **Rise**.
     Choose a category: only its days stay marked. Print the page: no calendar.
-17. Change the club colour without saving, then click **See it on a phone** under the
+18. Change the club colour without saving, then click **See it on a phone** under the
     code.
     **Expect:** a new tab with a QR code, the end two days from now, and the link. Scan
     the code with a phone (on the same network, with `SITE_URL` set to the computer's

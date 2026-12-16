@@ -10,8 +10,9 @@
   .cover-beside img { max-width: none; max-height: none; }
 }
 @media screen and (min-width: 48rem) {
-  .welcome-beside { display: grid; grid-template: 1fr auto auto 1fr / 1fr 1fr; column-gap: 1.25rem; max-width: none; }
+  /* Side by side, the text centred; no row gaps (.welcome has one). */
+  .welcome-beside { display: grid; grid-template: 1fr auto auto 1fr / 1fr 1fr; gap: 0 1.25rem; max-width: none; }
   .welcome-beside > img { grid-area: 2 / 1; margin-bottom: 1rem; }
   .welcome-beside > p { grid-area: 3 / 1; }
-  .welcome-beside .cover { grid-area: 1 / 2 / 5; align-self: stretch; aspect-ratio: 4 / 3; margin-block: -1.25rem; margin-inline: 0 -1.25rem; }
+  .welcome-beside .cover { grid-area: 1 / 2 / 5; place-self: stretch; aspect-ratio: 4 / 3; margin-block: -1.25rem; margin-inline: 0 -1.25rem; }
 }

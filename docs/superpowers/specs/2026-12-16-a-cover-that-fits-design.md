@@ -176,3 +176,86 @@ here and overrides §2 and §3 where they differ.
   landscape; the browser check also checks a 844×390 landscape phone for tall.
 - **1438 – The cards layout.** With picture cards, cards.css widens `.welcome`; beside
   must look right in both layouts, and the browser check covers both.
+
+## 6. What was built (Rulings 1440a–1440i)
+
+- **Where it is:**
+  - `Appearance.CoverStyle` and `Appearance.cover_style` (migration `theming` 0023), right
+    after `cover_focus` in the model. Not in `LOOK`, `Meta.fields` or `OPTIONAL_FIELDS`.
+  - `AppearanceForm.cover_style`, declared and saved like the focus (`_cover_style_before`,
+    `_apply_cover`); in the editor's *Cover picture* section right after the focus.
+  - `Cover.style` (default `"band"`) after `focus`; `theme.cover_style_of()` decides the
+    effective style once and `theme_from` stores it.
+  - `signups/templates/signups/home.html` and the new partial
+    `signups/templates/signups/_cover_picture.html`.
+  - `signups/static/signups/cover.css`: 1205 of 1500 bytes. `site.css` is unchanged.
+  - `theming/admin.py`: the preview's parameter, the first previews, and the new file's
+    placeholder cover.
+  - `appearance-admin.js`: 15743 of 15800 bytes, the three lines of Ruling 1424.
+  - README (the cover picture's paragraph) and `docs/test-tour.md` (a new step 12; the
+    later steps move up by one).
+- **Tests:** `tests/test_cover_style.py`, 74 tests. Re-pinned by Ruling 1422: the
+  section lists and the field order in `test_editor_sections.py`, the rows after the focus
+  in `test_reach_the_club.py`. Re-pinned by Ruling 1425: the cap in
+  `test_month_overview.py`, `test_card_style.py`, `test_dark_mode_editor.py`,
+  `test_earlier_looks.py`, `test_logo_alone.py`, `test_text_size.py`,
+  `test_two_colour_styles.py` and `test_theming.py` (not in the ruling's list; the grep
+  found it); the length and SHA-256 in `test_card_style.py`, `test_motion.py` and
+  `test_own_styles.py`; the SHA-256 in `test_editor_sections.py`.
+- **The browser check** (Chromium, a check server with the demo, a 1600 × 900 and a
+  900 × 1200 JPEG):
+  - 84 page views: band, tall and beside in both layouts with the landscape cover; tall
+    and beside with the portrait one; beside and band with a logo; beside and band with
+    larger text; each at 390 × 844, 768 × 1024 and 1280 × 900, light and dark. In all
+    84: nothing scrolls sideways, axe (WCAG 2.1 A/AA and best practice) finds nothing,
+    the welcome text has the band's contrast on an opaque card (15.95 light, 13.50 dark),
+    the picture is dimmed to `brightness(.85)` in dark and only there, and print emulation
+    shows no cover and keeps the card.
+  - Tall at 390 × 844: the picture is 234 px high and the heading «Kommende Anlässe» ends
+    at 475 px. At 844 × 390 the picture is 273 px, exactly 70 % of the height (Ruling
+    1437).
+  - Beside: at 767 px the picture is above the text, at 768 px beside it (Ruling 1427).
+  - In the editor, choosing each style in the select reloads both home previews with it
+    (cover.css linked for tall and beside); the email preview is not sent it. A cover file
+    chosen but not saved shows in the beside card. The preview frame is 515 px wide, so
+    beside shows its stacked form there (Ruling 1433).
+- **Ruling 1440a — the sample flag.** A new style does not clear `cover_is_sample`, as a
+  new focus does. The style is how any cover sits, not a choice about this picture: `demo
+  --remove` still removes a sample cover, and the style stays for the next one.
+- **Ruling 1440b — one picture element.** `_cover_picture.html` draws the `<img>` for
+  both places; the caller passes `sizes`. It ends without a newline, like
+  `_session_row.html`, so the band's page stays byte for byte (a test renders round 57's
+  cover block, sheets and welcome card from the same context and compares).
+- **Ruling 1440c — beside's width.** From 48rem the beside card takes the whole column
+  (`max-width: none`, over cards.css): 34rem in the list layout, as before, and the 64rem
+  column with picture cards. Below 48rem cards.css's 34rem stays.
+- **Ruling 1440d — beside's shape.** The picture runs to the card's edges, as a picture
+  card's does: negative margins of the card's 1.25rem padding and `overflow: hidden`,
+  which rounds its corners with the card's. Below 48rem it is the card's first line at
+  16 / 9, and the logo and the text share the next line when they fit (a longer text goes
+  under the logo). From 48rem the grid is `1fr auto auto 1fr / 1fr 1fr`: the logo above
+  the text, both centred, and the picture fills the inline-end half from top to bottom,
+  taller than 4 / 3 when the text is.
+- **Ruling 1440e — a new file in the preview.** The placeholder cover for a file chosen
+  but not saved gets `cover_style_of()` of the preview's appearance, so it sits as the
+  form says, as a saved cover would.
+- **Ruling 1440f — `sizes` for beside, measured (Ruling 1432).** Below 48rem the picture
+  is the card's width, 356 px at 390. From 48rem it is 261 px in the list layout and 357
+  px (768) to 501 px (1280) with picture cards. So `sizes` follows the layout: list
+  `(min-width: 48rem) 16.5rem, min(100vw - 2rem, 34rem)`, cards `(min-width: 48rem)
+  min(50vw - 1.5rem, 31.5rem), min(100vw - 2rem, 34rem)`. A screen with two pixels per
+  point now takes the 640 px file for the list's 261 px picture; the spec's suggestion
+  would have sent the 1600 px one.
+- **Ruling 1440g — no row gaps.** The first build left site.css's `.welcome { gap: 1rem }`
+  as the grid's row gap: three gaps around the empty rows made the card 48 px taller and
+  the text sit low, and the picture, stretched only in height, took its width from 4 / 3
+  and ran 67 px past the card's end. `gap: 0 1.25rem` and `place-self: stretch` fix both;
+  a test pins them.
+- **Ruling 1440h — left as they are.** The editor's two cover frames («On wide screens»,
+  «On phones») keep showing the band's crops, and the upload's help keeps «It is shown
+  across the top of the home page»: changing it would change a translated text outside
+  this round's words. The live home previews show the chosen style.
+- **Ruling 1440i — "the first session's heading".** Read as the sessions' heading, «Kommende
+  Anlässe», which is in view at 390 × 844 in every style. The demo's first session is in
+  the spotlight, whose title is below its own picture: at 859 px with the band and 933 px
+  with the large picture, below the fold in both.

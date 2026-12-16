@@ -286,7 +286,10 @@ COVER_CSS = ROOT / "signups/static/signups/cover.css"
 SITE_CSS = ROOT / "signups/static/signups/site.css"
 HOME = ROOT / "signups/templates/signups/home.html"
 SHEET = f'<link rel="stylesheet" href="{static("signups/cover.css")}">'
-BESIDE_SIZES = "(min-width: 48rem) min(50vw, 24rem), min(100vw, 40rem)"
+# What beside's picture really takes, as measured (Rulings 1432, 1440f): below 48rem the card's
+# width; from 48rem half of the 34rem card, or half of the 64rem column with picture cards.
+BESIDE_SIZES = {"list": "(min-width: 48rem) 16.5rem, min(100vw - 2rem, 34rem)",
+                "cards": "(min-width: 48rem) min(50vw - 1.5rem, 31.5rem), min(100vw - 2rem, 34rem)"}
 # home.html's three lines as round 57 left them: the band's page is rendered from them too.
 OLD_COVER = (
     '{% block cover %}{% if theme.cover %}<div class="cover"><img src="{{ theme.cover.small_url }}"'
@@ -419,9 +422,10 @@ def test_the_tall_picture_alone_without_a_card(client):
     assert SHEET in head(html)
 
 
+@pytest.mark.parametrize("layout", ["list", "cards"])
 @pytest.mark.parametrize("logo, text", [(False, True), (True, False), (True, True)])
-def test_beside_puts_the_picture_in_the_welcome_card(client, logo, text):
-    fields = {"cover_style": "beside", "cover_focus": "bottom"}
+def test_beside_puts_the_picture_in_the_welcome_card(client, logo, text, layout):
+    fields = {"cover_style": "beside", "cover_focus": "bottom", "layout": layout}
     if logo:
         fields.update(logo=PNG, logo_type="image/png")
     if text:
@@ -435,7 +439,7 @@ def test_beside_puts_the_picture_in_the_welcome_card(client, logo, text):
     assert "welcome-over-cover" not in html
     div = cover_div(card, "cover cover-beside")
     assert div and card.endswith(div + "\n</section>")  # after the logo and the text
-    assert_one_picture(div, BESIDE_SIZES)
+    assert_one_picture(div, BESIDE_SIZES[layout])
     assert ('<img src="/brand/logo?v=' in card) is logo
     assert ("<p>Hello &lt;all&gt;<br>and welcome</p>" in card) is text
     assert card.index("<p>" if text else "/brand/logo") < card.index(div)
@@ -511,6 +515,11 @@ def test_beside_stacks_below_48rem_and_sits_beside_from_it():
     assert ("display", "grid") in wide[".welcome-beside"]
     # Its own width, over cards.css's (Ruling 1431).
     assert ("max-width", "none") in wide[".welcome-beside"]
+    # No row gaps: site.css's .welcome gap of 1rem would add three around the empty rows, and
+    # the picture is stretched both ways, so it is its column wide and the card high (Ruling 1440g).
+    assert ("gap", "0 1.25rem") in wide[".welcome-beside"]
+    assert ("grid-template", "1fr auto auto 1fr / 1fr 1fr") in wide[".welcome-beside"]
+    assert ("place-self", "stretch") in wide[".welcome-beside .cover"]
     # The picture on the inline-end side: logical margins only, so a right-to-left page mirrors it.
     css = cover_css()
     assert not re.search(r"\b(?:left|right)\b", css)

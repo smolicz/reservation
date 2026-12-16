@@ -9,7 +9,7 @@
 <section class="card welcome{% if theme.cover.style == "beside" %} welcome-beside{% elif theme.cover %} welcome-over-cover{% endif %}">
   {% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="">{% endif %}
   {% if theme.welcome_text %}<p>{{ theme.welcome_text|linebreaksbr }}</p>{% endif %}{% if theme.cover.style == "beside" %}
-  <div class="cover cover-beside">{% include "signups/_cover_picture.html" with sizes="(min-width: 48rem) min(50vw, 24rem), min(100vw, 40rem)" %}</div>{% endif %}
+  <div class="cover cover-beside">{# Widths as measured (Ruling 1440f). #}{% if theme.layout == "cards" %}{% include "signups/_cover_picture.html" with sizes="(min-width: 48rem) min(50vw - 1.5rem, 31.5rem), min(100vw - 2rem, 34rem)" %}{% else %}{% include "signups/_cover_picture.html" with sizes="(min-width: 48rem) 16.5rem, min(100vw - 2rem, 34rem)" %}{% endif %}</div>{% endif %}
 </section>
 {% endif %}
 <h1>{% translate "Upcoming sessions" %}</h1>

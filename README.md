@@ -573,6 +573,14 @@ previews** at the top.
   both. Pages without a picture of their own also use it in link previews,
   for example in WhatsApp. Choose a picture without recognisable children,
   or ask their parents first. **Remove cover picture** takes it away again.
+  **How the picture sits** offers three ways: **Band across the page** (as
+  described), **Large picture**, taller and with the welcome card resting
+  on its lower edge, but never more than 70 % of the screen's height, and
+  **Beside the welcome text**, which puts it in the welcome card: beside the
+  text on wider screens, above it on a phone and in the editor's narrow
+  previews. Without welcome text or a logo, beside shows the band. Like the
+  focus, the choice is the club's, not part of the look: styles, plans and
+  look codes leave it as it is.
 - **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
 - **On the home screen:** members can add the site to their phone's home
   screen, where it opens like an app. The icon is drawn from the saved look:
