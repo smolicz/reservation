@@ -333,7 +333,7 @@ def test_category_labels_and_the_row_stay_in_the_cards_layout(client):
     gym = html.split('<a class="card session-card"')[1].split("</a>")[0]
     text = gym.split('<span class="session-text">', 1)[1]
     assert ('<span class="categories" role="list"><span class="category-label" role="listitem">Toddlers'
-            '</span><span class="category-label" role="listitem">School children</span></span>') in text
+            '</span> <span class="category-label" role="listitem">School children</span></span>') in text
     filtered = home(client, f"?category={toddlers.slug}")
     assert "Gym" in filtered and "Lanterns" not in filtered and "session-cards" in filtered
 

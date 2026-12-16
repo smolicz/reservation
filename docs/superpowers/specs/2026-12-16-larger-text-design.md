@@ -119,3 +119,21 @@ it binds.
 - **8.10 Nothing to do** for the theme cache, view transitions, forced colours, the
   manifest and the icons.
 - **8.11 README.** A **Text size** bullet after **Layout of the home page**.
+
+## 9. After the review (rounds 29, 30 and 33 together)
+
+- **Ruling 440 — category labels wrap.** The labels were printed with nothing between them
+  and the «·» came from CSS, so three or four names made one unbreakable run: with Larger
+  text the session page and the list scrolled sideways at 320–390 px (scroll width up to
+  412), and the cards clipped (with Standard text already at 320–360 px). Now a space
+  sits between the labels (the separator's padding becomes `0 .4em 0 .15em`, so it looks
+  the same), `.facts dl` gets `grid-template-columns: minmax(0, 1fr)`, and
+  `.facts dd > span, .meta > span` get `min-width: 0`, so one long word cannot push the
+  facts off the screen either. Checked with four categories at 320, 360, 375, 390, 700
+  and 1280 px, list and cards, Standard and Larger: no sideways scroll, nothing clipped.
+- **Ruling 441 — the whole-club line on the category card.** Round 33's Ruling 384 asked for
+  «a second, smaller line»; the line uses the site's `hint` style, which is muted but the
+  body size. It stays so: «smaller» is read as «quieter», and with Larger text chosen for
+  older members a smaller line would work against the choice.
+- **Ruling 442 — the category feed's cap.** The category feed filters by category before
+  the 500-session cap, not after; above 500 sessions this gives the fuller feed. Kept.
