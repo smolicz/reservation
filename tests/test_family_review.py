@@ -7,12 +7,15 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 import pytest
+from django.contrib import messages
+from django.contrib.messages import get_messages
 from django.core.management import call_command
 from django.urls import reverse
 from django.utils import timezone
 
 from signups.models import Signup
 from tests.factories import make_session, make_signup
+from tests.test_family_question import answer_post, ended_yesterday, signup_page
 
 pytestmark = pytest.mark.django_db
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
@@ -136,3 +139,74 @@ def test_the_purge_clears_exactly_what_the_pages_stopped_showing(monkeypatch, no
         session = signup.session
         cleared = answer_of(signup) == ""
         assert cleared == session.answers_expired() == session.answers_expired(now=now) == (end < midnight), end
+
+
+# ---- a move takes the answer only to the same question (Ruling 1664) ----
+
+MOVED_AWAY = "The new session does not ask the same question, so the family's answer was removed."
+
+
+def notices(response) -> list:
+    return [(message.level, str(message)) for message in get_messages(response.wsgi_request)]
+
+
+def move(admin_client, signup, to, **changes):
+    response = admin_client.post(signup_page(signup), answer_post(signup, session=to.pk, **changes), **EN)
+    assert response.status_code == 302
+    assert Signup.objects.get(pk=signup.pk).session_id == to.pk
+    return response
+
+
+@pytest.mark.parametrize("old, new", [
+    (QUESTION, "Anything we should know?"),
+    (QUESTION, ""),  # an empty question is another question
+    ("", QUESTION),  # the question was removed from the old session, Ruling 1634
+])
+def test_a_move_to_another_question_removes_the_answer_and_says_so(admin_client, old, new):
+    signup = make_signup(make_session(question=old), answer=SECRET)
+    response = move(admin_client, signup, make_session(title="Elsewhere", question=new))
+    assert answer_of(signup) == ""
+    assert (messages.WARNING, MOVED_AWAY) in notices(response)
+
+
+@pytest.mark.parametrize("old, new", [
+    (QUESTION, QUESTION),
+    (QUESTION, f"  {QUESTION} "),  # compared without the spaces at either end
+    ("", ""),
+])
+def test_a_move_to_the_same_question_keeps_the_answer_and_says_nothing(admin_client, old, new):
+    signup = make_signup(make_session(question=old), answer=SECRET)
+    response = move(admin_client, signup, make_session(title="Elsewhere", question=new))
+    assert answer_of(signup) == SECRET
+    assert MOVED_AWAY not in [text for _level, text in notices(response)]
+
+
+def test_a_move_without_an_answer_says_nothing(admin_client):
+    signup = make_signup(make_session(question=QUESTION))
+    response = move(admin_client, signup, make_session(title="Elsewhere", question="Another?"))
+    assert answer_of(signup) == ""
+    assert MOVED_AWAY not in [text for _level, text in notices(response)]
+
+
+def test_an_answer_typed_with_the_move_goes_only_to_the_same_question(admin_client):
+    s = make_session(question=QUESTION)
+    same, other = make_session(question=QUESTION), make_session(question="Another?")
+    signup = make_signup(s, answer=SECRET)
+    move(admin_client, signup, same, answer="Typed by phone")
+    assert answer_of(signup) == "Typed by phone"
+    signup.refresh_from_db()
+    response = move(admin_client, signup, other, answer="Typed again")
+    assert answer_of(signup) == ""
+    assert (messages.WARNING, MOVED_AWAY) in notices(response)
+
+
+@pytest.mark.parametrize("new", [QUESTION, "Another?"])
+def test_an_expired_answer_never_goes_along_though_the_page_had_no_box(admin_client, new):
+    # Its session ended before today and the purge has not run: the page shows no box, the
+    # save writes the answer all the same, and says nothing of an answer it never showed.
+    signup = make_signup(ended_yesterday(), answer=SECRET)
+    page = admin_client.get(signup_page(signup), **EN)
+    assert "answer" not in page.context["adminform"].form.base_fields
+    response = move(admin_client, signup, make_session(title="Elsewhere", question=new))
+    assert answer_of(signup) == ""
+    assert MOVED_AWAY not in [text for _level, text in notices(response)]

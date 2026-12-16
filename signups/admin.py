@@ -116,6 +116,26 @@ def _warn_without_email(request, signups) -> None:
         )
 
 
+def _drop_answer_on_move(request, signup, old_session_id) -> bool:
+    """A sign-up moved to another session takes its answer only to the same question,
+    compared without the spaces at either end (an empty one is another question), and never
+    an answer that has expired. Returns True when the answer must be written: the save then
+    writes it, box or not (Ruling 1664).
+
+    The organiser is told when an answer the pages still showed goes; an expired one goes
+    without a word, as no page showed it any more."""
+    old = Session.objects.only("question", "ends_at").get(pk=old_session_id)
+    expired = old.answers_expired()
+    if not expired and old.question.strip() == signup.session.question.strip():
+        return False
+    if signup.answer and not expired:
+        messages.warning(
+            request, _("The new session does not ask the same question, so the family's answer was removed.")
+        )
+    signup.answer = ""
+    return True
+
+
 def _report_moved_up(request, moved) -> None:
     """Name the families moved up, in queue order.
 
@@ -1344,13 +1364,16 @@ class SignupAdmin(ConfirmedByDefaultMixin, AnswerBoxMixin, admin.ModelAdmin):
         if old_session_id not in (None, obj.session_id) and obj.status == Signup.Status.WAITING:
             obj.waiting_since = timezone.now()  # another session's list: joins it at the end
         moved_session = old_session_id not in (None, obj.session_id)
+        answer_dropped = False
         if moved_session:
             obj.reminded_at = None  # the new session's window decides (shown on the page)
             obj.arrived_at = None  # the tick was for the old session's door (Ruling 700a)
+            answer_dropped = _drop_answer_on_move(request, obj, old_session_id)
         _prepare_for_save(obj, is_new=not change)
         if change:
-            # Never writes either back, nor an answer the page had no box for (Ruling 1650b).
-            obj.save(update_fields=_fields_but_reminded(answer="answer" in form.fields))
+            # Never writes either back, nor an answer the page had no box for (Ruling 1650b),
+            # unless the move dropped it (Ruling 1664).
+            obj.save(update_fields=_fields_but_reminded(answer="answer" in form.fields or answer_dropped))
             if moved_session:
                 Signup.objects.filter(pk=obj.pk).update(reminded_at=None, arrived_at=None)
         else:
