@@ -305,3 +305,86 @@ def test_the_dot_keeps_its_colour_in_forced_colours_after_the_chips_block():
 
 def test_site_css_stays_in_its_budget():
     assert len(site_css().encode()) <= 19400  # Ruling 437
+
+
+# ---- The organiser area (Ruling 433) ----
+
+def admin_page(admin_client, url):
+    response = admin_client.get(url, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def test_the_category_form_offers_the_colours_as_radio_buttons_with_dots(admin_client):
+    from django.contrib import admin as django_admin
+
+    from signups.admin import CategoryAdmin
+
+    assert CategoryAdmin.fields == ["name", "order", "colour"]
+    assert CategoryAdmin.radio_fields == {"colour": django_admin.HORIZONTAL}
+    html = admin_page(admin_client, reverse("admin:signups_category_add"))
+    # One group, named by the field's label, like the session's boxes (Ruling 300).
+    assert '<label id="id_colour_label">Colour:</label>' in html
+    group = re.search(r'<div id="id_colour" role="group" aria-labelledby="id_colour_label" '
+                      r'class="radiolist inline">(.*?</label>\n</div>)\n</div>', html, re.S).group(1)
+    assert re.findall(r'name="colour" value="([^"]*)"', group) == ["", *PALETTE]
+    # No colour, chosen for a new category, has no dot: as Django writes it.
+    assert re.search(r'<label for="id_colour_0"><input type="radio" name="colour" value=""[^>]* checked>\n '
+                     r'No colour</label>', group)
+    names = ["Orange", "Sky blue", "Green", "Yellow", "Blue", "Red", "Purple"]
+    for n, (key, name) in enumerate(zip(PALETTE, names), start=1):
+        # The radio, then the dot, then the name.
+        assert re.search(rf'<label for="id_colour_{n}"><input type="radio" name="colour" value="{key}"[^>]*>\n '
+                         rf'{re.escape(dot(key))}{name}</label>', group)
+    assert group.count('class="dot"') == 7
+
+
+def test_the_category_form_saves_a_colour_and_refuses_an_unknown_one(admin_client):
+    url = reverse("admin:signups_category_add")
+    assert admin_client.post(url, {"name": "Toddlers", "order": 1, "colour": "sky"}, **EN).status_code == 302
+    assert Category.objects.get().colour == "sky"
+    response = admin_client.post(url, {"name": "Parents", "order": 2, "colour": "teal"}, **EN)
+    assert response.status_code == 200 and list(response.context["adminform"].form.errors) == ["colour"]
+    change = reverse("admin:signups_category_change", args=[Category.objects.get().pk])
+    assert admin_client.post(change, {"name": "Toddlers", "order": 1, "colour": ""}, **EN).status_code == 302
+    assert Category.objects.get().colour == ""
+    html = admin_page(admin_client, change)
+    assert re.search(r'<input [^>]*value=""[^>]*checked', html)
+
+
+def test_the_category_list_has_a_colour_column_after_the_name(admin_client):
+    Category.objects.create(name="Toddlers", colour="orange", order=1)
+    Category.objects.create(name="Parents", order=2)
+    Category.objects.create(name="Old", order=3, colour="teal")
+    html = admin_page(admin_client, reverse("admin:signups_category_changelist"))
+    columns = re.findall(r'<th scope="col" class="[^"]*column-(\w+)', html)
+    assert columns == ["name", "colour_column", "order", "coming_sessions"]
+    assert '<th scope="col" class="column-colour_column">\n   \n   <div class="text"><span>Colour</span></div>' in html
+    cells = re.findall(r'<td class="field-colour_column">(.*?)</td>', html)
+    assert cells == [dot("orange") + "Orange", "-", "-"]
+    assert 'name="form-0-order"' in html and 'name="form-0-colour"' not in html  # the order alone
+
+
+def test_the_sessions_category_boxes_show_the_dots(admin_client):
+    toddlers = Category.objects.create(name="Toddlers", colour="red", order=1)
+    parents = Category.objects.create(name="Parents", order=2)
+    html = admin_page(admin_client, reverse("admin:signups_session_add"))
+    group = re.search(r'<div id="id_categories"[^>]*>(.*?</label>\n</div>)\n</div>', html, re.S).group(1)
+    assert re.search(
+        rf'<label for="id_categories_0"><input type="checkbox" name="categories" value="{toddlers.pk}"[^>]*>\n '
+        rf'{re.escape(dot("red"))}Toddlers</label>', group)
+    # Without a colour, as Django writes it.
+    assert re.search(
+        rf'<label for="id_categories_1"><input type="checkbox" name="categories" value="{parents.pk}"[^>]*>\n '
+        r'Parents</label>', group)
+    assert group.count('class="dot"') == 1
+
+
+def test_the_admin_has_one_dot_rule(admin_client):
+    html = admin_page(admin_client, reverse("admin:signups_category_changelist"))
+    rule = re.findall(r"\.dot\{([^}]*)\}", html)
+    assert len(rule) == 1
+    for part in ("display:inline-block", "inline-size:.75em", "block-size:.75em",
+                 "border:1px solid currentColor", "border-radius:50%", "margin-inline-end:.3em",
+                 "forced-color-adjust:none"):
+        assert part in rule[0]

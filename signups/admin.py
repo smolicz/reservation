@@ -4,7 +4,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from django import forms
 from django.contrib import admin, messages
-from django.contrib.admin.widgets import AdminSplitDateTime
+from django.contrib.admin.widgets import AdminRadioSelect, AdminSplitDateTime
 from django.core.exceptions import PermissionDenied
 from django.core.validators import MaxLengthValidator
 from django.db import transaction
@@ -23,9 +23,10 @@ from django.views.decorators.http import require_POST, require_safe
 from signups import pictures, services
 from signups.copying import CopyDates, copy_dates
 from signups.links import session_url
-from signups.models import Category, Session, SessionPicture, Signup, category_key, queue_order
+from signups.models import COLOUR_HEX, Category, Session, SessionPicture, Signup, category_key, queue_order
 from signups.reminders import reminder_opens_at
 from signups.sharing import share_text, whatsapp_url
+from signups.templatetags.categories import colour_dot
 
 
 def _fields_but_reminded() -> list[str]:
@@ -289,9 +290,30 @@ class HttpsURLField(forms.URLField):
 
 
 class CategoryBoxes(forms.CheckboxSelectMultiple):
-    """The session's categories: one group of boxes, named by the field's label (Ruling 300)."""
+    """The session's categories: one group of boxes, named by the field's label (Ruling 300),
+    each with the category's dot before its name, as the members see it (Ruling 433)."""
 
     template_name = "signups/widgets/category_boxes.html"
+    option_template_name = "signups/widgets/dot_option.html"
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        category = getattr(value, "instance", None)
+        option["dot"] = colour_dot(category.colour_hex) if isinstance(category, Category) else ""
+        return option
+
+
+class ColourRadios(AdminRadioSelect):
+    """A category's colour: one group named by the field's label, like the session's boxes
+    (Ruling 300); each choice the radio, then the colour's dot, then its name (Ruling 433)."""
+
+    template_name = "signups/widgets/category_boxes.html"
+    option_template_name = "signups/widgets/dot_option.html"
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        option["dot"] = colour_dot(COLOUR_HEX.get(value, ""))
+        return option
 
 
 class LabelWithId(BoundField):
@@ -880,11 +902,20 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    """The club's categories: the name on its own page, the order right in the list."""
+    """The club's categories: the name and colour on its own page, the order right in the list."""
 
-    list_display = ["name", "order", "coming_sessions"]
+    list_display = ["name", "colour_column", "order", "coming_sessions"]
     list_editable = ["order"]
-    fields = ["name", "order"]
+    fields = ["name", "order", "colour"]
+    radio_fields = {"colour": admin.HORIZONTAL}
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        if db_field.name != "colour":
+            return super().formfield_for_choice_field(db_field, request, **kwargs)
+        kwargs["widget"] = ColourRadios(attrs={"class": "radiolist inline"})  # radio_fields' class
+        field = super().formfield_for_choice_field(db_field, request, **kwargs)
+        field.bound_field_class = LabelWithId
+        return field
 
     def get_queryset(self, request):
         # Coming as the home page counts them: not over yet, not cancelled.
@@ -896,6 +927,13 @@ class CategoryAdmin(admin.ModelAdmin):
     @admin.display(description=_("Coming sessions"), ordering="coming")
     def coming_sessions(self, obj):
         return obj.coming
+
+    @admin.display(description=Category._meta.get_field("colour").verbose_name)
+    def colour_column(self, obj):
+        """The dot and the colour's name, as the form shows them; nothing for none."""
+        if not obj.colour_hex:
+            return self.get_empty_value_display()
+        return format_html("{}{}", colour_dot(obj.colour_hex), obj.get_colour_display())
 
     def get_deleted_objects(self, objs, request):
         """Django's list without the rows that tie a category to its sessions ("Session-category
