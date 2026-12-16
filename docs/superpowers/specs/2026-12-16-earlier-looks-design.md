@@ -217,3 +217,13 @@ button text and the context).
 
 German for the new strings is added later by the controller (§4 style);
 until then the German page shows them in English.
+
+## 10. Final review fixes (second pass)
+
+- **Ruling 195: every part of an earlier look's label names its field,** in the words of the form:
+  "Light header" / "Club-colour header", "Plain/Tinted background", "Square/Soft/Round corners",
+  "Dark mode follows the device" / "Always light" (German: "Kopfzeile hell" / "Kopfzeile in
+  Vereinsfarbe", "Hintergrund schlicht / leicht getönt", "Ecken eckig / sanft / rund", "Dunkler Modus
+  wie Gerät" / "Immer hell"). So "Kopfzeile hell" and "Immer hell" no longer read as the same thing.
+  The hidden colour starts with a comma, so a screen reader does not run it into the label, and the
+  swatch keeps its shape when a long label wraps on a phone.

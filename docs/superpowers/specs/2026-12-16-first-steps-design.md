@@ -213,3 +213,22 @@ The browser check (Chrome, German, axe clean on the start page, the
 confirmation page and the appearance page) removed the five demo sessions
 and their 20 sign-ups and showed "5 Beispielanlässe entfernt."; the card
 then read "2 von 3 erledigt".
+
+## 11. Final review fixes
+
+The final review found that the card could stay open for good, so it came back at every sign-in.
+
+- **Ruling 191: the name step is done when setup already named the club.** A club named by
+  `CLUB_NAME` in `.env` (any value other than the built-in "Verein") counts as named. The Appearance
+  page shows that name as the club name field's placeholder, so a blank field visibly means "this name".
+- **Ruling 192: the look step is done once the organiser has chosen.** Besides a changed look, a logo
+  or an earlier look, an uploaded cover picture of the club's own (not the sample) or any save of the
+  Appearance page in the admin counts. Keeping the default look is a choice too; one save says so. The
+  admin log is read only when nothing cheaper decided.
+- **Ruling 193: hiding says what happened.** "The first steps are hidden until you next sign in."
+- **Ruling 194: the done tick and the progress bars use the link colour,** which the admin lightens in
+  dark mode, so they stay visible there (measured at 3:1 or more for every preset).
+- **Ruling 196: each "Appearance" link has its own name.** The link is labelled by itself and its step
+  ("Appearance Give the club its name"), so a screen reader's list of links tells them apart.
+- **Ruling 197: the remove page says "N sign-ups are removed too."** The old sentence's "with it/them"
+  followed the sign-up count, not the session count.
