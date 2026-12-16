@@ -34,7 +34,7 @@
     return;
   }
   const names = ["accent", "background", "font", "corners", "header"];
-  const looks = [...names, "dark_mode"];
+  const looks = [...names, "pattern", "dark_mode"]; // ready-made styles carry neither
   const fields = Object.fromEntries(looks.map((name) => [name, form.elements.namedItem(name)]));
   if (looks.some((name) => !fields[name]) || !form.elements.logo_upload) {
     return;

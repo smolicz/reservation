@@ -41,7 +41,10 @@ class AppearanceForm(forms.ModelForm):
 
     class Meta:
         model = Appearance
-        fields = ["accent", "background", "font", "corners", "header", "dark_mode", "club_name", "welcome_text"]
+        fields = [
+            "accent", "background", "font", "corners", "header", "pattern", "dark_mode",
+            "club_name", "welcome_text",
+        ]
         help_texts = {
             "font": _(
                 "Standard uses each device's own letters. The others come with the site, "

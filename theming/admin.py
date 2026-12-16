@@ -37,6 +37,7 @@ _CHOICES = {
     "font": Appearance.Font.values,
     "corners": Appearance.Corners.values,
     "header": Appearance.Header.values,
+    "pattern": Appearance.Pattern.values,
     "dark_mode": Appearance.DarkMode.values,
 }
 # Ruling 152: what an earlier look's button adds for a field whose value differs in the row.
@@ -49,6 +50,12 @@ _DIFFERENCES = {
         "square": pgettext_lazy("earlier look", "Square corners"),
         "soft": pgettext_lazy("earlier look", "Soft corners"),
         "round": pgettext_lazy("earlier look", "Round corners"),
+    },
+    "pattern": {
+        "none": pgettext_lazy("earlier look", "No pattern"),
+        "dots": pgettext_lazy("earlier look", "Dots"),
+        "waves": pgettext_lazy("earlier look", "Waves"),
+        "confetti": pgettext_lazy("earlier look", "Confetti"),
     },
     "dark_mode": {
         "auto": pgettext_lazy("earlier look", "Dark mode follows the device"),
@@ -95,7 +102,7 @@ def _until(moment) -> str:
 
 
 def _preset_named(values: dict, swatch: str):
-    """The label of the preset this look equals in all but dark mode, if any."""
+    """The label of the preset this look equals in all but pattern and dark mode, if any."""
     for preset in PRESETS:
         if swatch == normalize_hex(preset["accent"]) and all(
             values[name] == preset[name] for name in ("background", "font", "corners", "header")
@@ -108,8 +115,8 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
     """The earlier looks to offer: every entry but the ``current`` look, newest first.
 
     Each label names the preset the look equals, else its font and header, then each of
-    background, corners and dark mode whose value differs among the current look and
-    the looks shown (Ruling 152)."""
+    background, corners, pattern and dark mode whose value differs among the current look
+    and the looks shown (Ruling 152)."""
     fonts = dict(Appearance.Font.choices)
     shown = []
     for entry in EarlierLook.objects.all():

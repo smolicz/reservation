@@ -395,3 +395,76 @@ def test_saved_message_and_breadcrumb_name_the_club(admin_client):
     assert re.search(r"Erscheinungsbild „<a [^>]*>Familienzentrum</a>“ wurde", html)
     assert "Erscheinungsbild</a>\n&rsaquo; Familienzentrum\n</div>" in html
     assert ">Erscheinungsbild</a>“" not in html
+
+
+# --- round 23: the header pattern (§8.8) --------------------------------------
+
+PATTERN_HELP = ("A quiet pattern in the header band, in a tone of its own colour. "
+                "It stays clear of the club name.")
+
+
+def test_the_pattern_select_follows_the_header_with_its_help(admin_client):
+    Appearance.load()
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    start = names.index("header")
+    assert names[start:start + 3] == ["header", "pattern", "dark_mode"]
+    select = re.search(r'<select name="pattern"[^>]*>(.*?)</select>', html, re.S).group(1)
+    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
+        ("none", "No pattern"), ("dots", "Dots"), ("waves", "Waves"), ("confetti", "Confetti"),
+    ]
+    assert '<option value="none" selected>' in select
+    assert PATTERN_HELP in html
+
+
+def test_the_form_names_the_pattern_right_after_the_header():
+    from theming.forms import AppearanceForm
+
+    fields = AppearanceForm.Meta.fields
+    assert fields[fields.index("header") + 1] == "pattern"
+
+
+def test_the_editor_saves_a_pattern_and_refuses_an_unknown_one(admin_client):
+    Appearance.load()
+    assert admin_client.post(CHANGE_URL, form_data(pattern="waves")).status_code == 302
+    assert Appearance.objects.get().pattern == "waves"
+    response = admin_client.post(CHANGE_URL, form_data(pattern="stripes"), **EN)
+    assert response.status_code == 200 and "Select a valid choice." in response.content.decode()
+    assert Appearance.objects.get().pattern == "waves"
+
+
+def test_the_preview_follows_an_unsaved_pattern(admin_client):
+    html = admin_client.get(PREVIEW_URL, {"pattern": "dots"}).content.decode()
+    assert '<header class="site-header site-header-pattern-dots"' in html
+    set_appearance(pattern="waves")
+    html = admin_client.get(PREVIEW_URL, {"pattern": "</style>"}).content.decode()
+    assert "site-header-pattern-waves" in html  # an invalid value keeps the saved one
+    html = admin_client.get(PREVIEW_URL, {"pattern": "none"}).content.decode()
+    assert "site-header-pattern" not in html
+    dark = admin_client.get(PREVIEW_URL, {"pattern": "confetti", "header": "colour", "mode": "dark"})
+    assert "site-header-colour site-header-pattern-confetti" in dark.content.decode()
+    tone = build_palettes("#1f6f5c", coloured_header=True)[1].pattern
+    assert f"--pattern:{tone};" in style_of(dark)
+    assert Appearance.objects.get().pattern == "waves"  # nothing saved
+
+
+def test_the_previews_open_with_the_saved_pattern(admin_client):
+    set_appearance(pattern="confetti")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    pages = [src for src in sources if src.startswith(PREVIEW_URL + "?")]
+    assert len(pages) == 2
+    assert all(parse_qs(urlsplit(src).query)["pattern"] == ["confetti"] for src in pages)
+
+
+def test_the_script_sends_the_pattern_and_presets_leave_it(admin_client):
+    script = (Path(__file__).resolve().parent.parent
+              / "theming/static/theming/appearance-admin.js").read_text()
+    assert 'const names = ["accent", "background", "font", "corners", "header"];' in script
+    assert 'const looks = [...names, "pattern", "dark_mode"];' in script
+    # Ready-made styles carry no pattern, so a click keeps the chosen one (as with dark mode).
+    assert all("pattern" not in preset for preset in PRESETS)
+    set_appearance(pattern="dots")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    assert ready_made.count("data-header=") == len(PRESETS) and "data-pattern" not in ready_made

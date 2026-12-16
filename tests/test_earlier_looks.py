@@ -216,8 +216,7 @@ def test_the_row_has_one_button_per_other_look(admin_client, frozen):
     assert len(buttons) == 1
     button = buttons[0]
     for name, value in BASE.items():
-        if name != "pattern":  # the button learns the pattern with the editor (round 23)
-            assert f'data-{name}="{value}"' in button
+        assert f'data-{name}="{value}"' in button
     assert 'class="appearance-preset"' in button
     # BASE is the Forest preset exactly (Ruling 152): its name, not "Standard · Light".
     assert "Standard · Light header" not in button
@@ -397,3 +396,54 @@ def test_the_swatch_keeps_its_shape_when_the_label_wraps():
             / "theming/templates/admin/theming/appearance/change_form.html").read_text()
     rule = re.search(r"\.appearance-swatch\{([^}]*)\}", html).group(1)
     assert "flex:none" in rule
+
+
+# --- round 23: the pattern ----------------------------------------------------
+
+def test_a_new_pattern_alone_keeps_the_old_look(admin_client):
+    admin_client.post(CHANGE_URL, form_data(pattern="dots"))
+    assert entries() == [BASE]
+
+
+def test_the_button_carries_the_pattern(admin_client):
+    set_appearance(**BERRY)
+    EarlierLook.objects.create(**look(pattern="waves"), used_until=timezone.now())
+    (button,) = row_buttons(page(admin_client))
+    assert 'data-pattern="waves"' in button
+
+
+def test_a_look_that_differs_only_in_its_pattern_says_so(admin_client):
+    set_appearance(**{**MODERN, "pattern": "dots"})
+    now = timezone.now()
+    EarlierLook.objects.create(**MODERN, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "pattern": "confetti"}, used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Modern · Club-colour header · No pattern",
+                                    "Modern · Club-colour header · Confetti"]
+
+
+def test_the_pattern_is_named_only_when_patterns_differ(admin_client):
+    set_appearance(**{**MODERN, "pattern": "waves"})
+    EarlierLook.objects.create(**{**MODERN, "pattern": "waves", "corners": "round"},
+                               used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+
+
+def test_the_pattern_comes_before_dark_mode(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "pattern": "waves", "dark_mode": "off"},
+                               used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Waves · Always light"]
+
+
+def test_a_preset_look_with_a_pattern_keeps_the_preset_name(admin_client):
+    set_appearance(**BERRY)
+    EarlierLook.objects.create(**look(pattern="dots"), used_until=timezone.now())  # Forest, dots
+    assert labels(admin_client) == ["Forest · Dots"]
+
+
+def test_a_pattern_this_version_does_not_know_is_shown_as_stored(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "pattern": "stripes"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · stripes"]
+    (button,) = row_buttons(page(admin_client))
+    assert 'data-pattern="stripes"' in button  # the script sets only a value the select offers
