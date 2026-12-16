@@ -270,7 +270,7 @@ def test_a_logo_sits_on_a_white_card_tile(kind, fmt):
 
 
 @pytest.mark.parametrize("kind", KINDS)
-@pytest.mark.parametrize("logo_size", [(10, 200), (200, 10), (300, 300), (2000, 1000)])
+@pytest.mark.parametrize("logo_size", [(70, 200), (200, 70), (300, 300), (2000, 1000)])
 def test_any_logo_shape_fits_the_content_box(kind, logo_size):
     theme = current_theme()
     size, shape = ICONS[kind]
@@ -303,7 +303,7 @@ def test_a_logo_is_turned_upright():
     exif = Image.Exif()
     exif[0x0112] = 6  # stored on its side: turned 90° on display
     box = ink_box(
-        opened(render_icon(current_theme(), logo_bytes((200, 40), fmt="JPEG", exif=exif), "apple")),
+        opened(render_icon(current_theme(), logo_bytes((100, 40), fmt="JPEG", exif=exif), "apple")),
         current_theme().light.card,
     )
     left, top, right, bottom = box
@@ -421,9 +421,9 @@ def test_the_logo_bytes_are_read_only_when_there_is_a_logo(client):
     assert len(queries) == 1
 
 
-@pytest.mark.parametrize("url", [*ICON_URLS, MANIFEST_URL])
+@pytest.mark.parametrize("url", list(ICON_URLS))
 def test_cached_for_good_only_under_the_current_version(client, url):
-    version = current_theme().version
+    version = icons.icons_version(current_theme())
     assert client.get(f"{url}?v={version}")["Cache-Control"] == IMMUTABLE
     for stale in (url, f"{url}?v=1", f"{url}?v={version}0", f"{url}?v="):
         response = client.get(stale)
@@ -451,9 +451,9 @@ def test_saving_the_appearance_moves_the_version(client):
     Appearance.load()
     Appearance.objects.filter(pk=1).update(updated_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc))
     cache.clear()
-    old = current_theme().version
+    old = icons.icons_version(current_theme())
     set_appearance(accent="#a23b72")
-    new = current_theme().version
+    new = icons.icons_version(current_theme())
     assert new != old
     assert client.get(f"/icons/icon-512.png?v={old}")["Cache-Control"] == "no-cache"
     assert client.get(f"/icons/icon-512.png?v={new}")["Cache-Control"] == IMMUTABLE
@@ -469,11 +469,17 @@ def manifest(client, **extra) -> dict:
     return json.loads(response.content.decode("utf-8"))
 
 
+def test_the_manifest_is_never_cached_for_good(client):
+    version = icons.icons_version(current_theme())
+    for url in (MANIFEST_URL, f"{MANIFEST_URL}?v={version}", f"{MANIFEST_URL}?v=1"):
+        assert client.get(url)["Cache-Control"] == "no-cache"
+
+
 def test_the_manifest(client, settings):
     settings.LANGUAGE_CODE = "de"
     set_appearance(club_name="Quartierverein Sonnenberg", accent="#a23b72", background="tinted")
     theme = current_theme()
-    version = theme.version
+    version = icons.icons_version(theme)
     # The visitor's language changes nothing: every visitor gets the same file.
     assert manifest(client, HTTP_ACCEPT_LANGUAGE="en") == {
         "id": "/",
@@ -539,18 +545,18 @@ def head_of(html: str) -> str:
 
 def test_member_pages_carry_the_three_tags(client):
     set_appearance(club_name='Zäme "Elan" & <Co>')
-    version = current_theme().version
+    version = icons.icons_version(current_theme())
     session = make_session()
     for url in ("/", f"/s/{session.public_id}/", "/privacy/", "/no-such-page/"):
         response = client.get(url)
         head = head_of(response.content.decode())
         assert HEAD_TAGS.findall(head) == [
-            f'<link rel="manifest" href="/manifest.webmanifest?v={version}">',
+            '<link rel="manifest" href="/manifest.webmanifest">',
             f'<link rel="apple-touch-icon" href="/apple-touch-icon.png?v={version}">',
             '<meta name="apple-mobile-web-app-title" content="Zäme &quot;Elan&quot; &amp; &lt;Co&gt;">',
         ], url
         # After the tab icon, which stays as it is.
-        assert head.index(f'<link rel="icon" href="/favicon.svg?v={version}">') < head.index('rel="manifest"')
+        assert head.index(f'<link rel="icon" href="/favicon.svg?v={current_theme().version}">') < head.index('rel="manifest"')
         assert len(HEAD_TAGS.findall(response.content.decode())) == 3
 
 
@@ -579,6 +585,10 @@ def tag_versions(client) -> set[str]:
     return {tag.rpartition("?v=")[2].rstrip('">') for tag in HEAD_TAGS.findall(head) if "?v=" in tag}
 
 
+def manifest_versions(client) -> set[str]:
+    return {icon["src"].rpartition("?v=")[2] for icon in manifest(client)["icons"]}
+
+
 def test_saving_the_appearance_changes_the_version_in_the_tags(client):
     Appearance.load()
     Appearance.objects.filter(pk=1).update(updated_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc))
@@ -587,7 +597,7 @@ def test_saving_the_appearance_changes_the_version_in_the_tags(client):
     set_appearance(accent="#a23b72")
     after = tag_versions(client)
     assert len(before) == len(after) == 1
-    assert before != after == {str(current_theme().version)}
+    assert before != after == {icons.icons_version(current_theme())}
 
 
 # ---- The organiser's preview (Ruling 132; §8.12) ----
@@ -602,14 +612,20 @@ def image_tag(html: str, src: str) -> str:
 
 
 def assert_home_screen_row(html: str):
-    version = current_theme().version
+    version = icons.icons_version(current_theme())
     assert "On the home screen" in html
     apple = image_tag(html, f"/apple-touch-icon.png?v={version}")
     android = image_tag(html, f"/icons/maskable-512.png?v={version}")
-    for tag in (apple, android):
-        assert 'alt=""' in tag and 'width="60"' in tag and 'height="60"' in tag
+    assert 'alt=""' in apple and 'width="60"' in apple and 'height="60"' in apple
+    assert 'alt=""' in android and 'width="75"' in android and 'height="75"' in android
     assert "border-radius:13px" in apple
-    assert "border-radius:50%" in android
+    assert "border-radius:50%" not in android  # the circle is the wrapper's, not the image's
+    assert re.search(
+        r'<span style="[^"]*width:60px;height:60px;[^"]*border-radius:50%;[^"]*overflow:hidden[^"]*">\s*'
+        + re.escape(android),
+        html,
+    )
+    assert "width:75px;height:75px" in android and "margin:-7.5px" in android
     assert html.index(apple) < html.index("<figcaption") < html.index(android)
     assert re.search(r"<figcaption[^>]*>iPhone</figcaption>", html)
     assert re.search(r"<figcaption[^>]*>Android</figcaption>", html)
@@ -651,8 +667,201 @@ def test_the_preview_shows_the_saved_version_after_a_save(admin_client):
 def test_the_preview_images_are_served(admin_client, client):
     Appearance.load()
     html = admin_client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE="en").content.decode()
-    version = current_theme().version
+    version = icons.icons_version(current_theme())
     for src in (f"/apple-touch-icon.png?v={version}", f"/icons/maskable-512.png?v={version}"):
         image_tag(html, src)
         response = client.get(src)
         assert response.status_code == 200 and response["Content-Type"] == "image/png"
+
+
+# ---- Round 15 fix wave (Rulings 213–220) ----
+
+def sliver_png(width, height) -> bytes:
+    return logo_bytes((width, height))
+
+
+def test_a_stored_logo_with_too_many_pixels_gives_the_letter():
+    # 5000 × 4000 = 20 million: above 16 million, however small the file.
+    set_appearance(club_name="Sonnenberg")
+    theme = current_theme()
+    data = logo_bytes((5000, 4000))
+    assert len(data) < 300 * 1024
+    assert same_picture(render_icon(theme, data, "apple"), render_icon(theme, None, "apple"))
+
+
+def test_a_big_logo_is_shrunk_before_it_is_converted(monkeypatch):
+    seen = []
+    real = Image.Image.convert
+
+    def spy(self, *args, **kwargs):
+        seen.append(self.size)
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Image.Image, "convert", spy)
+    theme = current_theme()
+    image = opened(render_icon(theme, logo_bytes((3900, 3000)), "icon-192"))
+    assert image.getpixel((96, 96))[:3] == rgb(LOGO_INK)
+    assert max(max(size) for size in seen) <= 4 * 192 * 2
+
+
+def test_a_big_jpeg_logo_still_draws():
+    image = opened(render_icon(current_theme(), logo_bytes((3000, 2000), fmt="JPEG"), "apple"))
+    assert image.getpixel((90, 90))[:3] == pytest.approx(rgb(LOGO_INK), abs=6)
+
+
+def test_a_logo_over_4096_pixels_is_refused_on_upload():
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from theming.forms import AppearanceForm
+
+    message = "This logo is too large: at most 4096 × 4096 pixels. Please save it smaller."
+    for size in ((5000, 10), (10, 5000)):
+        data = logo_bytes(size)
+        assert len(data) < 5000
+        form = AppearanceForm(files={"logo_upload": SimpleUploadedFile("l.png", data)})
+        assert not form.is_valid()
+        assert form.errors["logo_upload"] == [message]
+    ok = AppearanceForm(files={"logo_upload": SimpleUploadedFile("l.png", logo_bytes((4096, 10)))})
+    ok.is_valid()
+    assert "logo_upload" not in ok.errors
+
+
+def test_the_upload_check_reads_only_the_header(monkeypatch):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from theming.forms import AppearanceForm
+
+    upload = SimpleUploadedFile("l.png", logo_bytes((5000, 10)))
+    monkeypatch.setattr(Image.Image, "load", lambda self, *a, **k: pytest.fail("decoded"))
+    form = AppearanceForm(files={"logo_upload": upload})
+    assert not form.is_valid()
+
+
+class CountingDraw:
+    def __init__(self, monkeypatch):
+        self.calls = 0
+        real = icons.render_icon
+
+        def counting(*args, **kwargs):
+            self.calls += 1
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr("theming.views.render_icon", counting)
+
+
+def test_each_icon_is_drawn_once_per_version(client, monkeypatch):
+    counter = CountingDraw(monkeypatch)
+    token = icons.icons_version(current_theme())
+    first = client.get(f"/icons/icon-192.png?v={token}")
+    junk = client.get("/icons/icon-192.png?v=junk")
+    assert counter.calls == 1
+    assert first.content == junk.content
+    assert first["Cache-Control"] == IMMUTABLE and junk["Cache-Control"] == "no-cache"
+    client.get(f"/icons/icon-512.png?v={token}")
+    assert counter.calls == 2
+    set_appearance(accent="#a23b72")
+    client.get("/icons/icon-192.png")
+    assert counter.calls == 3
+
+
+def test_the_icon_bytes_live_under_a_named_cache_key(client):
+    token = icons.icons_version(current_theme())
+    body = client.get("/apple-touch-icon.png").content
+    assert cache.get(f"app-icon:apple:{token}") == body
+
+
+def test_the_token_is_twelve_hex_digits_of_a_hash():
+    assert re.fullmatch(r"[0-9a-f]{12}", icons.icons_version(current_theme()))
+
+
+def test_the_token_follows_the_club_name_setting(client, settings):
+    set_appearance(club_name="")
+    settings.CLUB_NAME = "Alpha"
+    before = icons.icons_version(current_theme())
+    head_before, manifest_before = tag_versions(client), manifest_versions(client)
+    settings.CLUB_NAME = "Beta"
+    after = icons.icons_version(current_theme())
+    assert before != after
+    assert head_before == manifest_before == {before}
+    assert tag_versions(client) == manifest_versions(client) == {after}
+
+
+def test_the_token_follows_the_language_setting(client, settings):
+    settings.LANGUAGE_CODE = "de"
+    before = icons.icons_version(current_theme())
+    settings.LANGUAGE_CODE = "en"
+    after = icons.icons_version(current_theme())
+    assert before != after
+    assert tag_versions(client) == manifest_versions(client) == {after}
+
+
+def test_the_token_follows_the_drawing_revision(client, monkeypatch):
+    before = icons.icons_version(current_theme())
+    monkeypatch.setattr(icons, "ICONS_REVISION", icons.ICONS_REVISION + 1)
+    after = icons.icons_version(current_theme())
+    assert before != after
+    assert tag_versions(client) == manifest_versions(client) == {after}
+
+
+def test_the_manifest_link_has_no_query(client):
+    head = head_of(client.get("/").content.decode())
+    assert '<link rel="manifest" href="/manifest.webmanifest">' in head
+
+
+def test_a_new_club_name_setting_draws_a_new_icon(client, settings):
+    set_appearance(club_name="")
+    settings.CLUB_NAME = "Alpha"
+    first = client.get("/apple-touch-icon.png").content
+    settings.CLUB_NAME = "Zebra"
+    assert not same_picture(first, client.get("/apple-touch-icon.png").content)
+
+
+def test_the_android_preview_is_the_inner_80_percent(admin_client):
+    Appearance.load()
+    html = admin_client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert_home_screen_row(html)
+
+
+def test_the_icon_draws_with_the_font_of_the_theme_it_is_given():
+    import dataclasses
+
+    set_appearance(club_name="Sonnenberg", font="standard")
+    saved = current_theme()
+    other = dataclasses.replace(saved, font="classic")
+    assert fonts.stem_for(other.font) != fonts.stem_for(saved.font)
+    assert not same_picture(render_icon(saved, None, "maskable-512"), render_icon(other, None, "maskable-512"))
+
+
+def test_a_letter_with_an_accent_the_font_lacks_falls_back_to_its_base():
+    stem = fonts.stem_for("legible")  # Atkinson
+    assert not fonts.has_glyph(stem, "Ō")
+    base = icons.letter_tile("O", stem, "#1f6f5c", "#ffffff", 180, "full")
+    drawn = icons.letter_tile("Ō", stem, "#1f6f5c", "#ffffff", 180, "full")
+    assert ImageChops.difference(drawn, base).getbbox(alpha_only=False) is None
+
+
+def test_a_name_starting_with_such_a_letter_draws_the_base_letter():
+    set_appearance(club_name="Ōtsuki", font="legible")
+    theme = current_theme()
+    assert same_picture(render_icon(theme, None, "apple"), render_icon(
+        dataclasses_replace(theme, club_name="Otsuki"), None, "apple"))
+
+
+def dataclasses_replace(theme, **changes):
+    import dataclasses
+
+    return dataclasses.replace(theme, **changes)
+
+
+@pytest.mark.parametrize("logo_size,is_logo", [
+    ((600, 200), True), ((200, 600), True), ((640, 200), False), ((200, 640), False),
+])
+def test_a_very_wide_or_tall_logo_gives_the_letter(logo_size, is_logo):
+    set_appearance(club_name="Sonnenberg")
+    theme = current_theme()
+    drawn = render_icon(theme, logo_bytes(logo_size), "apple")
+    letter = render_icon(theme, None, "apple")
+    assert same_picture(drawn, letter) is (not is_logo)
+
+
+def test_the_shared_fonts_say_why_they_are_safe():
+    source = open(fonts.__file__, encoding="utf-8").read()
+    assert "free-threaded" in source and "GIL" in source

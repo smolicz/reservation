@@ -1,10 +1,16 @@
+import io
+
 from django import forms
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
+from PIL import Image
 
 from signups.pictures import PictureError, ProcessedPicture, process_upload
 from theming.logo import MAX_LOGO_BYTES, sniff_image_type
 from theming.models import Appearance
+
+MAX_LOGO_SIDE = 4096  # pixels; a logo is drawn at 512 at most
+HEADER_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning)
 
 
 class AppearanceForm(forms.ModelForm):
@@ -72,6 +78,16 @@ class AppearanceForm(forms.ModelForm):
         if content_type is None:
             raise forms.ValidationError(
                 _("Please choose a PNG, JPEG or WebP picture."), code="wrong_type"
+            )
+        try:
+            with Image.open(io.BytesIO(data)) as header:  # the header only: no decoding
+                width, height = header.size
+        except HEADER_ERRORS:
+            width = height = 0  # not ours to judge; drawing falls back to the letter
+        if width > MAX_LOGO_SIDE or height > MAX_LOGO_SIDE:
+            raise forms.ValidationError(
+                _("This logo is too large: at most 4096 × 4096 pixels. Please save it smaller."),
+                code="too_many_pixels",
             )
         return data, content_type
 

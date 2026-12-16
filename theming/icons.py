@@ -3,13 +3,16 @@
 
 With a logo: the logo on a white (light card) tile. Without one, or with one Pillow
 cannot read: the club name's first letter, bold, in the club's font, on the club colour."""
+import hashlib
 import io
 import math
+import unicodedata
+
+from django.conf import settings
 
 from PIL import Image, ImageColor, ImageDraw, ImageOps
 
 from theming import fonts
-from theming.models import Appearance
 from theming.theme import Theme
 
 # name: (size, shape). "full": an opaque square (iOS rounds it itself); "rounded": a
@@ -29,6 +32,11 @@ MAX_LOGO_SCALE = 4.0  # a tiny logo stays crisp but small rather than blurry
 LETTER_WEIGHT = 700
 PROBE_SIZE = 400
 SUPERSAMPLE = 4
+MAX_LOGO_PIXELS = 16_000_000  # a logo stored before the upload limit may be bigger: not drawn
+MAX_LOGO_ASPECT = 3  # wider than 3:1 or taller than 1:3 is a sliver at 60 px: the letter instead
+SHRINK_TO = 4  # a logo is shrunk to at most this many times the icon size before it is converted
+# Bump when the drawing changes, so that browsers and the server's cache draw the icons again.
+ICONS_REVISION = 1
 LOGO_FORMATS = ("PNG", "JPEG", "WEBP")
 # Unreadable, damaged or too big; KeyError and TypeError come from broken EXIF. The
 # warning is raised by Image.open itself where warnings are made errors (python -W error),
@@ -37,6 +45,14 @@ LOGO_ERRORS = (
     OSError, ValueError, SyntaxError, KeyError, TypeError,
     Image.DecompressionBombError, Image.DecompressionBombWarning,
 )
+
+
+def icons_version(theme: Theme) -> str:
+    """One token for everything the icons depend on: the saved appearance, the installation
+    name (drawn while the name field is blank), the site language (the manifest's), and the
+    drawing code. It is in the icon URLs and the server's cache key."""
+    parts = (str(theme.version), settings.CLUB_NAME, settings.LANGUAGE_CODE, str(ICONS_REVISION))
+    return hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()[:12]
 
 
 def render_icon(theme: Theme, logo_bytes: bytes | None, kind: str) -> bytes:
@@ -50,7 +66,7 @@ def render_icon(theme: Theme, logo_bytes: bytes | None, kind: str) -> bytes:
         from theming.views import first_letter
 
         image = letter_tile(
-            first_letter(theme.club_name), fonts.stem_for(Appearance.load().font),
+            first_letter(theme.club_name), fonts.stem_for(theme.font),
             theme.light.accent, theme.light.on_accent, size, shape,
         )
     if shape == "rounded":
@@ -76,8 +92,17 @@ def _tile(colour: str, size: int) -> Image.Image:
 
 # ---- The logo ----
 
-def _open_logo(data: bytes) -> Image.Image | None:
-    """The logo's first frame, upright, in RGBA; None if Pillow cannot draw it."""
+ORIENTATIONS = {
+    2: Image.Transpose.FLIP_LEFT_RIGHT, 3: Image.Transpose.ROTATE_180,
+    4: Image.Transpose.FLIP_TOP_BOTTOM, 5: Image.Transpose.TRANSPOSE,
+    6: Image.Transpose.ROTATE_270, 7: Image.Transpose.TRANSVERSE, 8: Image.Transpose.ROTATE_90,
+}
+
+
+def _open_logo(data: bytes, size: int) -> Image.Image | None:
+    """The logo's first frame, upright, in RGBA, shrunk early to at most SHRINK_TO times
+    ``size`` on its longer side; None if Pillow cannot draw it, it has too many pixels, or
+    it is a very wide or tall sliver."""
     try:
         with Image.open(io.BytesIO(data), formats=LOGO_FORMATS) as source:
             # Pillow's own limit (None: no limit), checked here rather than by turning its
@@ -86,8 +111,26 @@ def _open_logo(data: bytes) -> Image.Image | None:
             limit = Image.MAX_IMAGE_PIXELS
             if limit and source.width * source.height > limit:
                 return None
+            if source.width * source.height > MAX_LOGO_PIXELS:
+                return None
+            if max(source.size) > MAX_LOGO_ASPECT * min(source.size):
+                return None
+            orientation = source.getexif().get(0x0112)
             source.seek(0)
-            return ImageOps.exif_transpose(source).convert("RGBA")
+            target = SHRINK_TO * size
+            if source.format == "JPEG":  # the decoder itself skips most of the work
+                longer = max(source.size)
+                source.draft(None, tuple(max(1, target * side // longer) for side in source.size))
+            source.load()
+            image = source
+            if source.mode not in ("RGB", "RGBA", "L", "LA"):
+                image = source.convert("RGBA")  # the other modes cannot all be reduced
+            factor = max(image.size) // target
+            if factor > 1:
+                image = image.reduce(factor)
+            if orientation in ORIENTATIONS:
+                image = image.transpose(ORIENTATIONS[orientation])
+            return image.convert("RGBA")
     except LOGO_ERRORS:
         return None
 
@@ -95,7 +138,7 @@ def _open_logo(data: bytes) -> Image.Image | None:
 def logo_tile(data: bytes, tile: str, size: int, shape: str) -> Image.Image | None:
     """The logo fitted to the content box and centred on the tile colour, never enlarged
     beyond MAX_LOGO_SCALE; None if the logo cannot be drawn."""
-    logo = _open_logo(data)
+    logo = _open_logo(data, size)
     if logo is None:
         return None
     scale = min(_fit(logo.width, logo.height, size, shape), MAX_LOGO_SCALE)
@@ -110,12 +153,15 @@ def logo_tile(data: bytes, tile: str, size: int, shape: str) -> Image.Image | No
 
 def _drawable(letter: str, stem: str) -> tuple[str, str, Image.Image]:
     """(letter, subset, ink at the probe size), with "?" in place of a letter the font
-    lacks (it would draw the missing-glyph box) or one that draws nothing."""
-    if fonts.has_glyph(stem, letter):
-        subset = fonts.subset_of(letter)
-        ink = fonts.ink_mask(fonts.load(stem, subset, PROBE_SIZE, LETTER_WEIGHT), letter)
-        if ink is not None:
-            return letter, subset, ink
+    lacks (it would draw the missing-glyph box) or one that draws nothing; its base letter
+    ("Ō" gives "O") is tried first."""
+    base = unicodedata.normalize("NFD", letter)[:1]  # "Ō" has no glyph in some files, "O" does
+    for candidate in dict.fromkeys((letter, base)):
+        if fonts.has_glyph(stem, candidate):
+            subset = fonts.subset_of(candidate)
+            ink = fonts.ink_mask(fonts.load(stem, subset, PROBE_SIZE, LETTER_WEIGHT), candidate)
+            if ink is not None:
+                return candidate, subset, ink
     return "?", "latin", fonts.ink_mask(fonts.load(stem, "latin", PROBE_SIZE, LETTER_WEIGHT), "?")
 
 

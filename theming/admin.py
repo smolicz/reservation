@@ -23,6 +23,7 @@ from signups.models import Session, Signup
 from signups.pictures import process_upload
 from signups.views import upcoming_sessions
 from theming.forms import AppearanceForm
+from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
 from theming.models import BLOB_FIELDS, Appearance, EarlierLook
 from theming.palette import normalize_hex
@@ -329,19 +330,30 @@ class AppearanceAdmin(admin.ModelAdmin):
     def home_screen_icons(self, obj):
         """The saved iPhone and Android icons at phone size, cut as the phones cut them
         (Ruling 132)."""
-        version = theme_from(obj).version
-        figures = format_html_join(
-            "",
+        version = icons_version(theme_from(obj))
+        caption = (
+            '<figcaption style="color:var(--body-quiet-color);font-size:.8125rem;padding-top:4px">'
+            "{}</figcaption></figure>"
+        )
+        iphone = format_html(
             '<figure style="margin:0">'
             '<img src="{}?v={}" alt="" width="60" height="60" '
-            'style="display:block;border-radius:{};box-shadow:0 0 0 1px var(--border-color)">'
-            '<figcaption style="color:var(--body-quiet-color);font-size:.8125rem;padding-top:4px">'
-            "{}</figcaption></figure>",
-            (
-                (reverse("apple_touch_icon"), version, "13px", _("iPhone")),
-                (reverse("app_icon", kwargs={"name": "maskable-512"}), version, "50%", _("Android")),
-            ),
+            'style="display:block;border-radius:13px;box-shadow:0 0 0 1px var(--border-color)">'
+            + caption,
+            reverse("apple_touch_icon"), version, _("iPhone"),
         )
+        # Launchers show at most the inner 80 % of the maskable square, in a circle: a 60 px
+        # circle holding the 512 px picture at 75 px, moved up and left by 7.5 px.
+        android = format_html(
+            '<figure style="margin:0">'
+            '<span style="display:block;width:60px;height:60px;border-radius:50%;overflow:hidden;'
+            'box-shadow:0 0 0 1px var(--border-color)">'
+            '<img src="{}?v={}" alt="" width="75" height="75" '
+            'style="display:block;width:75px;height:75px;max-width:none;margin:-7.5px">'
+            "</span>" + caption,
+            reverse("app_icon", kwargs={"name": "maskable-512"}), version, _("Android"),
+        )
+        figures = format_html("{}{}", iphone, android)
         # The admin indents help beside a field; this one is inside the field.
         return format_html(
             '<div style="display:flex;flex-wrap:wrap;gap:24px;text-align:center">{}</div>'

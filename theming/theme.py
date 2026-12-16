@@ -143,6 +143,7 @@ class Theme:
     dark_mode: bool = True  # False: always light, whatever the device says
     font_faces: str = ""  # the @font-face rules of the chosen family; empty for standard
     font_preload: str | None = None  # URL of the latin file, for <link rel="preload">
+    font: str = "standard"  # the font choice's key; the icons draw their letter with it
 
     @property
     def icon_url(self) -> str:
@@ -240,6 +241,7 @@ def theme_from(appearance: Appearance) -> Theme:
         dark_mode=appearance.dark_mode != Appearance.DarkMode.OFF,
         font_faces=font_faces_css(*face) if face else "",
         font_preload=font_url(face[1], "latin") if face else None,
+        font=appearance.font,
     )
 
 

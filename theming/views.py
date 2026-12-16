@@ -3,16 +3,18 @@ import unicodedata
 from datetime import datetime
 
 from django.conf import settings
+from django.core.cache import cache
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_safe
 
-from theming.icons import ICONS, render_icon
+from theming.icons import ICONS, icons_version, render_icon
 from theming.models import Appearance, version_of
 from theming.theme import current_theme
 
 # The manifest's icons, with what launchers may do with them (Ruling 129).
+ICON_CACHE_SECONDS = 24 * 60 * 60
 MANIFEST_ICONS = (("icon-192", "any"), ("icon-512", "any"), ("maskable-512", "maskable"))
 
 
@@ -83,15 +85,22 @@ def brand_cover(request, size):
 
 @require_safe
 def app_icon(request, name):
-    """A home-screen icon, drawn from the saved appearance on every request (Ruling 130):
-    it takes milliseconds, and browsers keep it for a year under its version."""
+    """A home-screen icon, drawn from the saved appearance once per version (Rulings 130,
+    214): the bytes are kept in the cache, and browsers keep them for a year under the
+    version. A request with another version still gets the current picture."""
     if name not in ICONS:
         raise Http404
     theme = current_theme()
-    saved = _saved_logo() if theme.logo_url else None  # no query without a logo
-    logo = saved[0] if saved else None
-    response = HttpResponse(render_icon(theme, logo, name), content_type="image/png")
-    _cache_headers(response, request, theme.version)
+    token = icons_version(theme)
+    key = f"app-icon:{name}:{token}"
+    png = cache.get(key)
+    if png is None:
+        saved = _saved_logo() if theme.logo_url else None  # no query without a logo
+        logo = saved[0] if saved else None
+        png = render_icon(theme, logo, name)
+        cache.set(key, png, ICON_CACHE_SECONDS)
+    response = HttpResponse(png, content_type="image/png")
+    _cache_headers(response, request, token)
     _picture_headers(response)
     response.drop_vary = True  # the same picture in every language
     return response
@@ -102,6 +111,7 @@ def manifest(request):
     """The web app manifest (Ruling 129). The site's language, not the visitor's, so every
     visitor gets the same file."""
     theme = current_theme()
+    token = icons_version(theme)
     data = {
         "id": "/",
         "name": theme.club_name,
@@ -114,7 +124,7 @@ def manifest(request):
         "background_color": theme.light.bg,
         "icons": [
             {
-                "src": f"{reverse('app_icon', kwargs={'name': name})}?v={theme.version}",
+                "src": f"{reverse('app_icon', kwargs={'name': name})}?v={token}",
                 "sizes": "{0}x{0}".format(ICONS[name][0]),
                 "type": "image/png",
                 "purpose": purpose,
@@ -125,7 +135,8 @@ def manifest(request):
     response = HttpResponse(
         json.dumps(data, ensure_ascii=False), content_type="application/manifest+json"
     )
-    _cache_headers(response, request, theme.version)
+    # A stable URL, always checked again: it is tiny, and installed apps re-read it.
+    response["Cache-Control"] = "no-cache"
     response.drop_vary = True  # the same file in every language
     return response
 
