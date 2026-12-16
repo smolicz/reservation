@@ -83,3 +83,61 @@ In the form, a new section **Your styles**:
 - Sharing or exporting styles.
 - Reordering or renaming in place (save under the new name and remove the old one).
 - Styles for the organiser area.
+
+## 6. Builder check (binds; overrides §2–§4 where they differ)
+
+A read-only check against the code after round 30. Each point below is a ruling.
+
+- **Ruling 398 — a blank name means no style.** `save_style_as` is optional. A blank name,
+  or one made only of spaces, saves no style and raises no error (this replaces "refused"
+  in Ruling 396). A typed name has its inner runs of spaces collapsed to one *before* the
+  40-character check, and is stored collapsed.
+- **Ruling 399 — where it happens.** The limit check lives in `AppearanceForm.clean()`
+  (both fields are cleaned by then); its error attaches to `save_style_as`. Removing and
+  saving happen in `AppearanceAdmin.save_model`, after the Appearance is saved, from the
+  saved object's look (so the cleaned values), inside the change view's transaction, with
+  `update_or_create(name_key=…, defaults=…)`. The logic sits in one form method the admin
+  calls, so it can be tested without the admin. `SavedStyle.save()` normalises the look
+  as `EarlierLook.save()` does, through one shared helper, not a fourth copy, and sets
+  `name_key`.
+- **Ruling 400 — the row.** Inside `<section id="appearance-presets">`, after the
+  ready-made row and before **Recently used**, guarded by `saved_styles and
+  has_change_permission`, with its own `<h3>` and `role="group" aria-labelledby`, like
+  **Recently used**. A button is the earlier-look button without the date: class
+  `appearance-preset`, the same eleven `data-*` attributes, the name in
+  `.appearance-preset-label`, a decorative swatch from the *normalised* colours (none if
+  a stored colour is not valid). `appearance-admin.js` is not changed in this round.
+- **Ruling 401 — the fieldset.** `get_fieldsets` appends a fieldset **Your styles** only
+  in its may-change branch; `remove_styles` is listed only when a style exists. A
+  view-only user's fieldsets name neither field (else the view-only page fails).
+  `remove_styles` is a `ModelMultipleChoiceField` with tick boxes; its queryset is set
+  per form.
+- **Ruling 402 — key and order.** `name_key = " ".join(name.split()).casefold()`,
+  `max_length=120` (case-folding can lengthen a name: «ß» becomes «ss», so «Straße» and
+  «Strasse» are one style — accepted). `saved_at` is set when a style is created and never
+  on a replacement; ordering `["saved_at", "id"]`.
+- **Ruling 403 — tick and retype.** Ticking a style *and* typing its name in one submit
+  removes it and saves the name anew, in last place; the limit counts it as new.
+- **Ruling 404 — naming earlier looks.** A style names an earlier look when all eleven
+  look fields are equal after normalising (accent and second colour as hex, the heading
+  font in its one spelling, the rest as stored). If several match, the first in place
+  wins. The label is the name alone. An earlier look without a valid colour is not
+  compared, as with the ready-made styles. `earlier_looks_for_row` reads the styles once
+  per page.
+- **Ruling 405 — no cache, no link, one permission.** Styles are read only by the editor,
+  never cached. No foreign key to `Appearance` (like `EarlierLook`). Who may change the
+  appearance may save and remove styles; the `SavedStyle` model permissions are not used.
+  The model is not registered in the admin.
+- **Ruling 406 — saying what happened.** After a save that stored or removed styles, the
+  page shows «Style «%(name)s» saved.» and/or «Style «%(name)s» removed.» (one message
+  per style), as the logo messages do.
+- **Ruling 407 — long names.** `.appearance-preset-label { overflow-wrap: anywhere; }` and
+  `.appearance-preset { max-inline-size: 100%; }` in the editor's own styles, so a
+  40-character name without spaces wraps on a phone.
+
+Tests added by this check: a blank and a spaces-only name save the page and create
+nothing; a 41-character name without spaces is refused, a name that collapses to 40 is
+kept; tick-and-retype goes last; two styles equal to one earlier look, the first names it;
+a view-only user sees no style names and no style fields; the script is byte-identical to
+before this round; a name `<b>"&` and a stored accent `red;x` are escaped or left out; the
+migration depends on round 32's.
