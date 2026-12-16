@@ -270,3 +270,143 @@ def test_the_stepper_buttons_match_the_number_box_at_every_text_size():
     assert "px" not in step
     box = re.search(r"\ninput\[type=text\], input\[type=email\], input\[type=number\] \{([^}]*)\}", css).group(1)
     assert "min-height: 3rem;" in box
+
+
+# --- the editor (Rulings 341, 342, §8.7) -------------------------------------------------
+
+from datetime import timedelta  # noqa: E402
+from html import unescape  # noqa: E402
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, form_data  # noqa: E402
+from tests.test_earlier_looks import MODERN, entries, labels, row_buttons  # noqa: E402
+from tests.test_earlier_looks import BASE as LOOK_BASE  # noqa: E402
+from tests.test_earlier_looks import page as editor_page  # noqa: E402
+from tests.test_two_colour_styles import ALPINE  # noqa: E402
+from theming.presets import PRESETS  # noqa: E402
+
+SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appearance-admin.js").read_text(
+    encoding="utf-8")
+LOOKS = 'const looks = [...names, "heading_font", "pattern", "layout", "text_size", "dark_mode"];'
+
+
+def test_the_editor_shows_the_field_between_the_layout_and_dark_mode(admin_client):
+    html = editor_page(admin_client)
+    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    start = names.index("layout")
+    assert names[start:start + 3] == ["layout", "text_size", "dark_mode"]
+    assert re.search(r'<label[^>]*for="id_text_size"[^>]*>Text size:</label>', html)
+    select = re.search(r'<select name="text_size"[^>]*>(.*?)</select>', html, re.S)
+    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == [
+        ("standard", "Standard"), ("larger", "Larger")]
+    assert '<option value="standard" selected>' in select.group(1)
+    assert 'aria-describedby="id_text_size_helptext"' in select.group(0)
+    assert unescape(HELP) in unescape(html)
+
+
+def test_save_reload_and_refuse_an_unknown_size(admin_client):
+    assert admin_client.post(CHANGE_URL, form_data(text_size="larger")).status_code == 302
+    assert Appearance.objects.get().text_size == "larger"
+    select = re.search(r'<select name="text_size"[^>]*>(.*?)</select>', editor_page(admin_client), re.S)
+    assert '<option value="larger" selected>' in select.group(1)
+    response = admin_client.post(CHANGE_URL, form_data(text_size="huge"), **EN)
+    assert response.status_code == 200 and "Select a valid choice." in response.content.decode()
+    assert Appearance.objects.get().text_size == "larger"
+
+
+def test_the_preview_follows_the_unsaved_text_size(admin_client):
+    from theming.admin import _CHOICES
+
+    assert _CHOICES["text_size"] == ["standard", "larger"]
+    for mode in ("light", "dark"):
+        for page in ("home", "session"):
+            html = admin_client.get(PREVIEW_URL, {"text_size": "larger", "mode": mode, "page": page}).content.decode()
+            assert inline_css(html).count(RULE) == 1
+    set_appearance(text_size="larger")
+    html = admin_client.get(PREVIEW_URL, {"text_size": "standard"}).content.decode()
+    assert "font-size" not in inline_css(html)
+    # An unknown value keeps the saved size.
+    assert RULE in inline_css(admin_client.get(PREVIEW_URL, {"text_size": "</style>"}).content.decode())
+    assert Appearance.objects.get().text_size == "larger"  # nothing saved
+
+
+def test_the_previews_open_with_the_saved_text_size(admin_client):
+    set_appearance(text_size="larger")
+    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', editor_page(admin_client))]
+    pages = [src for src in sources if src.startswith(PREVIEW_URL + "?")]
+    assert len(pages) == 2
+    assert all(parse_qs(urlsplit(src).query)["text_size"] == ["larger"] for src in pages)
+
+
+def test_the_script_sends_it_after_the_layout():
+    assert LOOKS in SCRIPT
+    assert 'const names = ["accent", "background", "font", "corners", "header"];' in SCRIPT
+    # The looks drive the preview's parameters, the listeners and the buttons' loop, which
+    # skips a part a button does not carry.
+    assert "new URLSearchParams(looks.map((name) => [name, fields[name].value]))" in SCRIPT
+    assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
+    assert ("const value = button.dataset[name];\n          if (value === undefined) {\n"
+            "            continue;") in SCRIPT
+    assert len(SCRIPT.encode()) < 15360
+
+
+def test_ready_made_styles_leave_the_text_size(admin_client):
+    assert all("text_size" not in preset for preset in PRESETS)
+    set_appearance(text_size="larger")
+    html = editor_page(admin_client)
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    assert ready_made.count("data-header=") == len(PRESETS) and "data-text_size" not in ready_made
+
+
+# earlier looks (Ruling 341, §8.7)
+
+def test_a_text_size_change_alone_records_the_old_look(admin_client):
+    admin_client.post(CHANGE_URL, form_data(text_size="larger"))
+    assert entries() == [LOOK_BASE]
+    admin_client.post(CHANGE_URL, form_data())
+    assert entries() == [{**LOOK_BASE, "text_size": "larger"}]
+
+
+def test_an_earlier_look_names_its_text_size_only_where_the_rows_differ(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "text_size": "larger", "dark_mode": "off"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "layout": "cards"}, used_until=now - timedelta(hours=1))
+    # After the layout and before dark mode, as in the form.
+    assert labels(admin_client) == [
+        "Modern · Club-colour header · List · Larger text · Always light",
+        "Modern · Club-colour header · Picture cards · Standard text size · Dark mode follows the device",
+    ]
+    first, second = row_buttons(editor_page(admin_client))
+    assert 'data-text_size="larger"' in first and 'data-text_size="standard"' in second
+    assert first.index("data-layout=") < first.index("data-text_size=") < first.index("data-dark_mode=")
+    # Where no row differs in it, nothing is said.
+    EarlierLook.objects.filter(text_size="larger").delete()
+    assert labels(admin_client) == ["Modern · Club-colour header · Picture cards"]
+
+
+def test_with_larger_text_now_a_standard_row_says_so(admin_client):
+    set_appearance(**{**MODERN, "text_size": "larger"})
+    EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners · Standard text size"]
+
+
+def test_after_a_styles_name_the_text_size_may_follow(admin_client):
+    """Styles do not set it, so a style's name does not say it (Rulings 350, 378)."""
+    from theming.admin import _NOT_IN_A_STYLE
+
+    assert _NOT_IN_A_STYLE == ("pattern", "layout", "text_size", "dark_mode")
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**ALPINE, "text_size": "larger"}, used_until=now)
+    EarlierLook.objects.create(**ALPINE, used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Alpine · Larger text", "Alpine · Standard text size"]
+    first, _second = row_buttons(editor_page(admin_client))
+    for name, value in {**ALPINE, "text_size": "larger"}.items():
+        assert f'data-{name}="{value}"' in first
+
+
+def test_an_unknown_text_size_in_history_is_shown_as_stored(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "text_size": "huge"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · huge"]

@@ -40,6 +40,7 @@ _CHOICES = {
     "header": Appearance.Header.values,
     "pattern": Appearance.Pattern.values,
     "layout": Appearance.Layout.values,
+    "text_size": Appearance.TextSize.values,
     "dark_mode": Appearance.DarkMode.values,
 }
 # Ruling 152: what an earlier look's button adds for a field whose value differs in the row.
@@ -63,6 +64,10 @@ _DIFFERENCES = {
         "list": pgettext_lazy("earlier look", "List"),
         "cards": pgettext_lazy("earlier look", "Picture cards"),
     },
+    "text_size": {
+        "standard": pgettext_lazy("earlier look", "Standard text size"),
+        "larger": pgettext_lazy("earlier look", "Larger text"),
+    },
     "dark_mode": {
         "auto": pgettext_lazy("earlier look", "Dark mode follows the device"),
         "off": pgettext_lazy("earlier look", "Always light"),
@@ -83,7 +88,7 @@ _HEADER_LABELS = {
     "colour": pgettext_lazy("earlier look", "Club-colour header"),
 }
 # Ruling 350: what no ready-made style sets, so the only parts after a style's name.
-_NOT_IN_A_STYLE = ("pattern", "layout", "dark_mode")
+_NOT_IN_A_STYLE = ("pattern", "layout", "text_size", "dark_mode")
 
 
 def _look_of(appearance: Appearance) -> dict:
@@ -162,7 +167,8 @@ def _note_a_left_out_pattern(form, look: dict) -> None:
 
 
 def _preset_named(values: dict, swatch: str):
-    """The label of the preset this look equals in all but pattern, layout and dark mode, if any.
+    """The label of the preset this look equals in all but pattern, layout, text size and dark
+    mode, if any.
     Its second colour (normalised; none equals only none) and its heading font (in its one
     spelling) count like the rest (Ruling 332)."""
     second, heading = second_colour_of(values["second_colour"]), _heading_of(values)
@@ -181,10 +187,11 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
     """The earlier looks to offer: every entry but the ``current`` look, newest first.
 
     Each label names the preset the look equals, else its font and header, then each of
-    second colour, background, corners, pattern, layout and dark mode whose value differs
-    among the current look and the looks shown (Rulings 152, 285); the heading font, where
-    it differs, comes right after the font (Ruling 320, §8.10). After a preset's name only
-    the pattern, the layout and dark mode can follow: the name says the rest (Ruling 350)."""
+    second colour, background, corners, pattern, layout, text size and dark mode whose value
+    differs among the current look and the looks shown (Rulings 152, 285, 341); the heading
+    font, where it differs, comes right after the font (Ruling 320, §8.10). After a preset's
+    name only the pattern, the layout, the text size and dark mode can follow: the name says
+    the rest (Ruling 350)."""
     fonts = dict(Appearance.Font.choices)
     shown = []
     for entry in EarlierLook.objects.all():
