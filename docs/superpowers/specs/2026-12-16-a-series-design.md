@@ -149,3 +149,115 @@ A holiday is a tick taken away.
 | No date fits. Choose a later day. | Kein Datum passt. Bitte einen späteren Tag wählen. |
 | %(count)s session made, on %(first)s. / %(count)s sessions made, from %(first)s to %(last)s. | %(count)s Anlass erstellt, am %(first)s. / %(count)s Anlässe erstellt, vom %(first)s bis %(last)s. |
 | Repeated from “%(title)s” | Wiederholt von «%(title)s» |
+
+## 3. The builder check (Rulings 1111–1125)
+
+A read-only check against the code. Where this section and §2 disagree, this section wins.
+The round is built after round 49 lands: both touch `signups/admin.py` and the session's
+`change_form.html`, though not the same lines.
+
+- **Ruling 1111 — the dates: `copying.series_dates(start, end, step_weeks, until_day, now)`.**
+  - Round 19's `copy_dates` can't be reused: it jumps to the first free week after now.
+  - Each date is `_moved(source, k * step)` for k = 1, 2, …, never one moved from the
+    last. Chaining would drift for good after a skipped hour.
+  - A date is in when the local day of its start is on or before the until day.
+  - The end follows by the same wall-clock weeks, with `copy_dates`'s fallback for the
+    hour the clocks go back.
+  - **Never in the past (this check's question, settled):** a date whose start isn't after
+    now is left out. An old session can be repeated into the future, but its first steps
+    that have gone by are not listed.
+- **Ruling 1112 — a new session is built directly, not through the add form.**
+  - `Session(**{name: getattr(source, name) for name in COPIED_FIELDS}, starts_at=…,
+    ends_at=…).save()`, then `.categories.set(...)` with the source's category keys.
+  - `.save()`, not `bulk_create`: `Session.save` tidies the place, and the categories
+    need keys.
+  - The model's defaults give the rest: no spotlight, not cancelled, not an example, a
+    new public link. Notes (round 22) and sign-ups are not copied.
+  - Creating sends nothing. A test checks `mail.outbox`.
+- **Ruling 1113 — the picture: its bytes are copied once per session, read once.**
+  - `_copy_picture` gains an optional `picture=` argument. The source's picture row is read
+    once and saved again for each new session, so there is one blob SELECT for the
+    series.
+  - Each copy keeps its own bytes, as with Copy. A 20 MB picture times 52 copies grows the
+    database. The page says nothing about this; README's paragraph mentions it in one
+    sentence.
+- **Ruling 1114 — the link:**
+  - `<li>` with «Repeat» right after Copy in `object-tools-items`;
+  - shown with `original`, `change` and `perms.signups.add_session`;
+  - the URL is `{% url 'admin:signups_session_repeat' original.pk %}`;
+  - the pinned order (Print … < Copy < History < Call off) holds.
+- **Ruling 1115 — the route and who may use it.**
+  - `path("<int:pk>/repeat/", …, name="signups_session_repeat")` goes in
+    `SessionAdmin.get_urls`, before `super().get_urls()`.
+  - It needs `has_add_permission` **and** `has_view_permission` for the session. Round 19's
+    copy needs view too, and this page shows the session's data. Otherwise 403 (GET and
+    POST); 404 for a missing session.
+  - **Template:** `admin/signups/session/repeat.html`, modelled on `note.html` (its
+    `extrastyle`, `bodyclass`, breadcrumbs and an inline `<script>`).
+- **Ruling 1116 — the form posts the rule, and the ticks are step numbers.**
+  - Step 2's POST form carries `every` and `until` as hidden fields. The server works the
+    dates out again from them.
+  - Each tick's value is its step number `k`. A number that isn't one of the dates the
+    rule gives, or a rule that doesn't hold (bad `every`, `until` out of bounds), answers
+    400. No date is parsed from the POST.
+  - **Taken dates:** one query, `title` equal, not cancelled, `starts_at` among the
+    candidates. Same instant, to the microsecond. After round 49 all starts made in the
+    admin are whole minutes.
+  - **Inside the transaction:** the source row is locked with `select_for_update()` (as
+    `services._lock` does), and the taken query runs again there.
+- **Ruling 1117 — Make in one transaction; when nothing is left to make.**
+  - `transaction.atomic()` around everything. About five queries per session: linear in
+    the number of dates.
+  - If every ticked date has become taken, nothing is made. The page comes back with the
+    dates shown as taken and a warning: «These dates are already there.»
+- **Ruling 1118 — the history: one entry per session, in the club's language.**
+  - `LogEntry.objects.log_actions(..., action_flag=ADDITION, change_message=…)` writes all
+    entries in one query.
+  - The message «Repeated from “%(title)s”» is a plain string, written under
+    `translation.override(settings.LANGUAGE_CODE)`, as `notes.py` writes its own.
+  - Twelve additions fill the start page's recent actions with the twelve new sessions
+    (Ruling 895). That is what happened, and it is accepted. Each line names its date.
+- **Ruling 1119 — the redirect and the message.**
+  - A 303 to the sessions list with `?q=<title>`. The admin's search also finds other
+    titles containing the words, and places. That is accepted: the new sessions are among
+    what it shows, by date.
+  - The message uses `ngettext` with the house keys:
+    - «%(n)d session made, on %(first)s.»
+    - «%(n)d sessions made, from %(first)s to %(last)s.»
+  - `first` and `last` come from `_day_and_date` («Mo, 11. Januar 2027»).
+- **Ruling 1120 — a date's label.**
+  - `date_format(local, "D")`, `"DATE_FORMAT"`, and the start and end `"H:i"` joined
+    with «–»: «Mo, 11. Januar 2027, 09:00–11:00».
+  - A taken date adds «(already there)».
+- **Ruling 1121 — the until day's bounds.**
+  - At most **365 days** after the later of the session's day and today. No
+    `replace(year=…)`, which fails on 29 February.
+  - With every week, that gives 52 dates at most.
+  - The default is twelve weeks after the session's day, or after today for an old
+    session.
+  - Before the first date: «No date fits. Choose a later day.»
+- **Ruling 1122 — CSRF and access as the admin does them.**
+  - Step 1 is a GET without a token.
+  - Make is a POST with `{% csrf_token %}`.
+  - Anonymous users go to the login page.
+  - A cancelled session can be repeated.
+- **Ruling 1123 — the tick list.**
+  - No "tick all" or "untick all": the dates start ticked, and a term has only a few
+    holidays.
+  - The button's own text carries the count and changes as boxes are ticked: «Make 11
+    sessions». A screen reader hears it on the button, with no live region needed.
+  - Taken dates are disabled and not posted. The server's own check is the guard.
+- **Ruling 1124 — words.**
+  - No msgid in §2's table exists yet. The plurals use `%(n)d`, as «%(n)d Anlass
+    abgesagt.» does.
+  - The German follows the catalogue: «Anlass» and «Anlässe», «Datum».
+  - Two msgids change in §2's table:
+    - «Make %(n)d session» / «Make %(n)d sessions» (German «%(n)d Anlass erstellen» /
+      «%(n)d Anlässe erstellen»);
+    - «%(n)d session made, on %(first)s.» / «%(n)d sessions made, from %(first)s to
+      %(last)s.» (German «%(n)d Anlass erstellt, am %(first)s.» / «%(n)d Anlässe
+      erstellt, vom %(first)s bis %(last)s.»).
+  - One msgid is new: «These dates are already there.» → «Diese Daten gibt es schon.».
+- **Ruling 1125 — docs.**
+  - README's organiser section: a Repeat paragraph after Copy's.
+  - `docs/test-tour.md`: a step after "Copy session".
