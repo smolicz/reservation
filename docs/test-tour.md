@@ -151,6 +151,10 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     and a day with sessions has a coloured dot for each, at most three. Tap a day: the
     page jumps to its first session, outlined and fully shown, also with **Rise**.
     Choose a category: only its days stay marked. Print the page: no calendar.
+    With sessions in two or three months, the months sit in a row on a phone: one fills
+    the card, the edge of the next peeks in, and you swipe from one to the next. The two
+    arrows above the row do the same, and each greys out at its end. On a wide screen
+    with **Picture cards**, the months stand side by side as before.
 18. Change the club colour without saving, then click **See it on a phone** under the
     code.
     **Expect:** a new tab with a QR code, the end two days from now, and the link. Scan

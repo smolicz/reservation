@@ -141,6 +141,32 @@ read in order, with nothing hidden from them.
   320, the buttons, swiping and their states, focus rings not cut, axe clean, no sideways
   scroll of the page itself; 1280 px unchanged.
 
-## 5. German
+## 5. German (Ruling 2260)
 
-To be written by the main session after the code lands (Ruling 2260).
+«Previous month» → «Vorheriger Monat», «Next month» → «Nächster Monat»: the words a screen
+reader says for the two buttons; the chevrons say nothing. Proven red first in
+`tests/test_german_round66.py` (the buttons read «Previous month» on a German page before the
+catalogue had them).
+
+## 6. What was built (Rulings 2250a–2250g)
+
+Recorded in full in the plan; in short:
+
+- **2250a** The chevrons are two icon partials, `icons/chevron-left.svg` and
+  `chevron-right.svg`, drawn like the other icons and hidden from screen readers.
+- **2250b** The script tells the buttons apart by their order, without a data attribute.
+- **2250c** The narrow rules apply only with two months or more
+  (`.months:has(> :nth-child(2))`, `.months > :not(:only-child)`): one month looks as before.
+- **2250d** `gap` and `align-items` are not repeated inside the container query.
+- **2250e** Next goes to the first month that starts after the row's scroll position,
+  Previous to the last that starts before it (2 px of slack); `aria-disabled="true"` at the
+  ends.
+- **2250f** One listener, on `scrollend` where the browser has it and otherwise on `scroll`,
+  once a frame.
+- **2250g** The narrow row is `position: relative`, so the day words hidden for sight scroll
+  and clip with it: without it the page was 921 px wide on a 390 px screen.
+
+Checked in a browser at 390 and 320 px, light and dark, with axe clean; month.css is 2,358
+bytes (cap 2,400) and month.js 1,553 (cap 1,600). Known: at the last month the scroll is
+clamped, so the Sunday column of the month before shows at the left edge (from the 86 %
+width; left as specified).

@@ -259,3 +259,10 @@ These amend §2 and §3; where they differ, they win.
   (help.shopify.com, «Customizing with the Preview inspector»).
 - Shopify's developer notes on marking sections and blocks for the editor
   (shopify.dev, preview inspector best practices).
+
+## 6. German (Ruling 2160)
+
+The one new sentence, the hint under the preview's heading: «Click a part of a preview to go to
+its setting.» → «Klicken Sie auf einen Teil der Vorschau, um zu seiner Einstellung zu
+springen.» The outline's labels are the fields' own names, German already. Proven red first in
+`tests/test_german_round65.py`.

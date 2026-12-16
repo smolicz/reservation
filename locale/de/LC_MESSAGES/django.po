@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 23:54+0100\n"
+"POT-Creation-Date: 2026-12-16 23:57+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1730,6 +1730,12 @@ msgstr[1] "Noch %(n)s Plätze frei"
 msgid "Month overview"
 msgstr "Monatsübersicht"
 
+msgid "Previous month"
+msgstr "Vorheriger Monat"
+
+msgid "Next month"
+msgstr "Nächster Monat"
+
 msgid "More months are in the list below."
 msgstr "Weitere Monate finden Sie in der Liste unten."
 
@@ -1793,6 +1799,9 @@ msgstr ""
 msgid "Upcoming sessions"
 msgstr "Kommende Anlässe"
 
+msgid "Background"
+msgstr "Hintergrund"
+
 #, python-format
 msgid ""
 "Preview of a look that is not saved. Only in this browser, until %(when)s."
@@ -1800,6 +1809,15 @@ msgstr "Vorschau, nicht gespeichert. Nur in diesem Browser, bis %(when)s."
 
 msgid "End preview"
 msgstr "Vorschau beenden"
+
+msgid "Header"
+msgstr "Kopfzeile"
+
+msgid "Logo"
+msgstr "Logo"
+
+msgid "Club name"
+msgstr "Vereinsname"
 
 msgid "Notice from the club"
 msgstr "Hinweis des Vereins"
@@ -2028,6 +2046,19 @@ msgstr ""
 #, python-format
 msgid "Changed: %(title)s"
 msgstr "Geändert: %(title)s"
+
+msgid "Cover picture"
+msgstr "Titelbild"
+
+msgid "Welcome text"
+msgstr "Begrüssungstext"
+
+msgid "Font for headings"
+msgstr "Schrift für Überschriften"
+
+#. Translators: the editor's choice of how the boxes on the families' pages look.
+msgid "Cards"
+msgstr "Karten"
 
 msgid "No sessions in this category right now."
 msgstr "In dieser Kategorie sind gerade keine Anlässe geplant."
@@ -2382,6 +2413,9 @@ msgstr "Bitte prüfen Sie Ihre Angaben"
 msgid "We send you one email with a link to confirm."
 msgstr "Wir schicken Ihnen eine E-Mail mit einem Link zur Bestätigung."
 
+msgid "Club colour"
+msgstr "Vereinsfarbe"
+
 #, python-format
 msgid ""
 "You can deregister until the start. Please do so at least %(hours)s hours "
@@ -2686,9 +2720,6 @@ msgstr "Formen und Kopfzeile"
 msgid "Home page"
 msgstr "Startseite"
 
-msgid "Cover picture"
-msgstr "Titelbild"
-
 msgid "Contact"
 msgstr "Kontakt"
 
@@ -2814,9 +2845,6 @@ msgstr "Website"
 
 msgid "No second colour"
 msgstr "Keine zweite Farbe"
-
-msgid "Logo"
-msgstr "Logo"
 
 msgid "PNG, JPEG or WebP, at most 300 KB."
 msgstr "PNG, JPEG oder WebP, höchstens 300 KB."
@@ -3059,9 +3087,6 @@ msgstr "Hochgleiten"
 msgid "Light"
 msgstr "Hell"
 
-msgid "Club colour"
-msgstr "Vereinsfarbe"
-
 msgid "No pattern"
 msgstr "Kein Muster"
 
@@ -3118,14 +3143,8 @@ msgstr ""
 "Optional. Wird sparsam eingesetzt: für das Datum jedes Anlasses und die "
 "gewählte Kategorie. Schaltflächen und Links bleiben in der Vereinsfarbe."
 
-msgid "Background"
-msgstr "Hintergrund"
-
 msgid "Font"
 msgstr "Schrift"
-
-msgid "Font for headings"
-msgstr "Schrift für Überschriften"
 
 msgid ""
 "For the club name, page titles and session names. A clear contrast works "
@@ -3137,10 +3156,6 @@ msgstr ""
 
 msgid "Corners"
 msgstr "Ecken"
-
-#. Translators: the editor's choice of how the boxes on the families' pages look.
-msgid "Cards"
-msgstr "Karten"
 
 msgid "How the boxes on the families' pages stand out from the page."
 msgstr "Wie sich die Karten auf den Seiten der Familien von der Seite abheben."
@@ -3154,9 +3169,6 @@ msgid ""
 msgstr ""
 "Wie die Anlässe erscheinen, wenn Familien scrollen. Auf Handys und Computern "
 "mit «Bewegung reduzieren» bewegt sich nichts."
-
-msgid "Header"
-msgstr "Kopfzeile"
 
 msgid "The band at the top of every page."
 msgstr "Das Band zuoberst auf jeder Seite."
@@ -3222,9 +3234,6 @@ msgstr ""
 "Über der Liste ein kleiner Kalender für jeden Monat mit Anlässen. Ein Tag "
 "mit einem Anlass führt zu ihm."
 
-msgid "Club name"
-msgstr "Vereinsname"
-
 msgid "Logo only in the header"
 msgstr "Nur das Logo in der Kopfzeile"
 
@@ -3237,9 +3246,6 @@ msgstr ""
 "Kopfzeile zeigt das Logo dann grösser und ohne den Namen daneben; "
 "Screenreader lesen den Namen weiterhin vor. Ohne Logo zeigt die Kopfzeile "
 "den Vereinsnamen."
-
-msgid "Welcome text"
-msgstr "Begrüssungstext"
 
 msgid "Email for questions"
 msgstr "E-Mail für Fragen"
@@ -3418,6 +3424,11 @@ msgstr "Behalten:"
 
 msgid "See the previews"
 msgstr "Vorschau ansehen"
+
+msgid "Click a part of a preview to go to its setting."
+msgstr ""
+"Klicken Sie auf einen Teil der Vorschau, um zu seiner Einstellung zu "
+"springen."
 
 msgid "Session page"
 msgstr "Anlass-Seite"
