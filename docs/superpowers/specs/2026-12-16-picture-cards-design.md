@@ -212,3 +212,28 @@ the theming files named above, `views.py`, `home.html`, the tests in 8.7.
 cards of the first month". Ruling 242: the tile shape only, coloured from
 the accent edge. Known and accepted: a very wide picture is enlarged more
 than its slot suggests; a portrait picture loads the large file.
+
+## 9. Final review and what it settles
+
+The final review (browser at 320–1440 px, axe, print, forced colours, full suite) found
+no correctness bug. Its findings are settled here.
+
+- **Ruling 323 — shorter cards on phones (amends 241).** In one column
+  (`max-width: 36.99rem`) a picture is cropped to 2:1 and a panel without a picture to
+  4:1. At 390 px the first session's name then shows without scrolling under a welcome
+  text, and a session without a picture no longer spends a screen's third on a tint. In
+  two and three columns the 3:2 crop stays, so the rows stay even. Event sites use wide
+  pictures for the same reason.
+- **Ruling 324 — a long word breaks.** `.session-text > * { min-width: 0; }` in
+  `site.css`, for the list and the cards: a 60-letter German compound breaks inside the
+  card instead of being cut off (cards) or pushing the page sideways (list).
+- **Ruling 325 — forced colours.** In the cards the date tile gets
+  `outline: 2px solid CanvasText`, because forced colours drop its rings.
+- **Ruling 326 — chips stay neat when they wrap.** Every chip's radius becomes `1.1em`
+  instead of `999px`: one line still looks like a pill; two lines look like a rounded
+  box, not a lozenge.
+- **Ruling 327 — the welcome and calendar cards line up.** From 55rem (three columns), in
+  the cards layout, they are as wide as two columns and their gap:
+  `max-width: calc((200% - 1rem) / 3)`.
+- **Ruling 328 — German labels of an earlier look.** "Startseite als Liste" and
+  "Startseite mit Bildkarten", so the row says what the choice is about.
