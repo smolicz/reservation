@@ -171,6 +171,9 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     same tab, then come back with the browser's **Back** button.
     **Expect:** wherever the browser kept the fields' new values, the previews and «Not
     saved yet.» follow them.
+20. Point at the header in the light home preview, then click it.
+    **Expect:** a dashed outline with «Header» round it; the page jumps to **Header**,
+    which has the focus and is outlined for two seconds.
 
 ## 3. Sessions
 

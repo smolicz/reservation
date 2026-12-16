@@ -157,6 +157,89 @@ These amend §2; where they differ, they win.
 - **2136 — accessibility.** The box is `aria-hidden` and the preview stays inert. The focus
   move to the field is the announcement. Every setting stays reachable from the form.
 
+## 5. What was built (Rulings 2150a–2150k)
+
+These amend §2 and §3; where they differ, they win.
+
+- **2150a — the last part at the point wins (replaces «smallest area» in 2121 and 2132).**
+  pick.js reads the parts in page order and chooses the last one whose rectangle holds the
+  pointer. A part inside another comes after it, so the innermost wins; where two overlap, the
+  one drawn on top wins. 2132's cases come out the same: the beside cover wins over the welcome
+  card, the logo over the header, and `background` only where nothing else is. The two rules
+  differ where the welcome card lies over the cover and is the larger of the two. Smallest area
+  would then outline the cover under the card, but the pointer is on the card. The parts are
+  read once per load, as every field change reloads the frame (2133).
+- **2150b — the brand's marks sit on the logo `<img>` and the name `<span>`, not on
+  `<a class="brand">` (amends 2123).** The link holds both, so with a logo and the name it
+  could lead to only one field. Now the logo leads to `id_logo_upload` and the name to
+  `id_club_name`. With the logo alone, only the logo is marked: the name is there only for
+  screen readers.
+- **2150c — no jitter: one drawing per frame, and a pause on the way out.** Pointer moves and
+  scrolls only ask for the next animation frame, and the box is drawn there. A move out to a
+  part that holds the shown one waits 250 ms of frame time before the box moves. Examples are
+  a card to the gap between cards, which is the background, or the beside cover to the text
+  of its welcome card. Meanwhile the box stays on the shown part and keeps following it. A move
+  in, or across to a neighbour, is at once. So a sweep down the list never flashes the
+  background between the cards.
+- **2150d — scrolling: the box follows (the brief's choice).** `scroll` on the preview's window
+  asks for a frame, and the box is drawn again from the part's new rectangle. It is not hidden.
+- **2150e — the box and its tag (amends 2122).**
+  - The box is the part's rectangle grown by 6 px on every side and clamped to the frame. With
+    the outline 4 px inside, the dashes lie 2–4 px outside the part, so they cover no letter
+    and no card edge.
+  - The tag sits on the box's top line at its left, as a tab with rounded top corners:
+    `left:2px;bottom:calc(100% - 4px)`. It covers nothing of the part.
+  - Where the part's top is less than 19 px from the frame's top edge (the header, the
+    background), there is no room for the tab. pick.js then sets `data-in`, and the tag hangs
+    inside under the line.
+  - The tag's font falls back to `sans-serif`, and it does not wrap.
+  - In forced colours, `forced-color-adjust:none` keeps the tag filled `Highlight` with
+    `HighlightText` letters.
+  - The cover's outline crosses the welcome card that lies over it. This is meant: it shows
+    how far the picture reaches.
+- **2150f — pick.js may hold 3,400 bytes (replaces 2,200 in 2122).** It holds 3,373.
+  - The 2,200 did not count what this round's feel needs: drawing per frame, the pause, the
+    scroll, the clamp and the tag inside. A plain version without them was already about
+    2,300.
+  - Getting under 2,200 would mean minifying, unlike every other script here.
+  - pick.css keeps its 900 (it holds 711).
+- **2150g — handlers.** In the preview, pick.js sets `document.onpointermove`,
+  `onpointerleave`, `onclick` and `window.onscroll`. No other script on those pages sets them,
+  and the properties keep the file small. The editor listens for `message` with
+  `addEventListener`, as its other scripts share the window.
+- **2150h — the other rounds' tests.** These pinned the preview's markup and now strip or
+  allow the marks:
+  - `unmarked()` in `tests/test_point_at_the_preview.py` strips the two attributes. The
+    preview helpers of `test_preview_home`, `test_cover_style` and `test_logo_alone` return
+    the page through it.
+  - `test_cover_style`'s source check, `test_home_months`'s heading and
+    `test_more_sessions`'s `LI` allow the marks.
+  - `test_appearance_admin`'s header is the regex of 2129.
+  - The two preview pins in `test_motion` were re-taken. A diff against each page before the
+    round shows only this round's link tags and marks.
+  - The script order (appearance-admin, look-code, look-mix, pick; look-code before pick for
+    a viewer) is tested in this round's file, so `test_look_mix` is unchanged.
+- **2150i — the German.** The only new msgid is the hint, «Click a part of a preview to go to
+  its setting.». The nine labels reuse msgids the form already has, and each was checked
+  against its German. The German for the hint is left to the main session, which writes the
+  catalogue. Until then the hint reads in English on a German page.
+- **2150j — the browser check** (Chromium, device scale factor 2, at 1440×900 and 1280×900).
+  - Every part outlines with its German tag, in light and dark, on the home page (list and
+    picture cards; band, tall and beside covers; logo with and without the name) and on the
+    session page.
+  - Box against part: off by 0 px in every case read, during a wheel scroll too.
+  - Slow (4 px a frame) and quick sweeps changed no rectangle within one part and never
+    flashed the background.
+  - Tall cover with a long welcome text: the overlap gives «Begrüssungstext». Beside: from the
+    picture to the text, the box moves after 250 ms.
+  - A click focuses the right field for each part, centred (its top at about 435 of 900).
+    The field shows `:focus-visible`, and the row's outline lasts about 2 s.
+  - Smooth scrolling is still at 0 after 60 ms, and reduced motion is at its end by then.
+  - At 1280 the previews sit below the form, and every click still lands.
+  - A view-only user gets no hint, no box and no message.
+  - axe-core on the editor (WCAG 2 A and AA, 2.1 AA, best practice): no violations.
+- **2150k — not done here.** The hint's German (2150i). No `locale/` file was touched.
+
 ## 4. Sources
 
 - Shopify's preview inspector: clicking an outlined element in the preview opens its setting,
