@@ -98,3 +98,59 @@ With the WCAG formula and OKLCH hues (a short script, before the build):
 
 Meadow's first choice, Sunshine's yellow `#f2b705`, was only 59° from the green, so
 the warmer marigold `#f4a300` replaced it.
+
+## 7. Builder check (folded in before planning)
+
+A read-only check of the spec against the code after rounds 27 and 28.
+
+1. **Data.** The styles are in `theming/presets.py`; each entry has `key, label,
+   accent, background, font, corners, header`. Add `second_colour` (`""`) and
+   `heading_font` (`"same"`) to all nine. The new three set no pattern, layout or dark
+   mode, like the old six. Header keys are `colour` and `light`, so Alpine and Harbour say
+   `"header": "colour"`.
+2. **Buttons.** `change_form.html` hard-codes `data-second_colour=""` and
+   `data-heading_font="same"` on every style button; both now come from the entry. The
+   attribute order stays font, heading font, corners (a test pins it).
+3. **Script.** `appearance-admin.js` needs no change: it already applies each
+   `data-*` value it finds, and an empty or six-digit second colour. Two comments that
+   say styles "clear" the fields become stale; fix them only within the file's size cap.
+   There is no node harness for the style buttons (the node tests call `suggestions()`
+   only), so §4's script test becomes a test of the rendered attributes.
+4. **Swatch.** The swatch is an inline `style="background:…"` on a decorative span;
+   the admin has no Content-Security-Policy, so an inline `linear-gradient` fits. The
+   six old swatches stay byte-for-byte; keep `flex:none` in the swatch rule (a test pins
+   it). Forced colours keep the border; no new CSS.
+5. **Name matching.** `_preset_named` today gives up when a look has a second colour or
+   a heading font. It now compares both with the entry (the second colour normalised to
+   lower case).
+6. **First steps.** Every new style changes the club colour, so choosing one already
+   counts (Ruling 335 holds with no code). The first-steps test loops over all styles.
+7. **Tests to update.** The lists of six in `test_appearance_admin.py`,
+   `test_fonts_everywhere.py`, `test_header_style.py` and `test_palette.py`; the
+   "no style carries a second colour / heading font" tests in `test_second_colour.py`
+   and `test_heading_font.py` are inverted.
+8. **README.** The list of styles and the lines saying the styles clear the second
+   colour and reset the heading font.
+9. **German.** Labels are plain `gettext_lazy` msgids, like "Forest" → "Wald".
+
+### Recomputed numbers (replaces §6)
+
+With the app's own palette builder (`theming/palette.py`), every background and header:
+
+| Style | Hue distance | Second vs page / card, light | Edge, light | Second vs page / card, dark | Text on second |
+|---|---|---|---|---|---|
+| Alpine | 133° | 4.60 / 5.01 | the colour | 3.61 / 3.22 | white 5.01 |
+| Meadow | 71° | 1.91 / 2.08 | `#be7f00`: 3.10 / 3.37 | 8.68 / 7.75 | dark 9.25 |
+| Harbour | 173° | 3.38 / 3.68 | the colour | 4.91 / 4.38 | dark 5.23 |
+
+All meet Ruling 331. Alpine in dark mode is the tightest (3.22:1 on the card), so the
+test asserts on the edge colour against both the page and the card.
+
+### Ruling from the check
+
+- **Ruling 350 — a style's name says it all.** Once an earlier look is named after a
+  style, its label adds only what styles do not set (pattern, layout, dark mode); the
+  second colour and the heading font are part of the name. This settles the clash between
+  Ruling 332 ("labelled 'Alpine'") and the rule that adds the parts in which the looks
+  on offer differ. The two tests that expect "Forest · No second colour" and "Forest ·
+  Same font for headings" now expect "Forest".
