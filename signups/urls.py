@@ -4,6 +4,7 @@ from signups import views
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("calendar.ics", views.club_calendar, name="club_calendar"),
     path("s/<str:public_id>/", views.session_detail, name="session_detail"),
     path("s/<str:public_id>/calendar.ics", views.session_calendar, name="session_calendar"),
     path("s/<str:public_id>/picture/<str:size>.jpg", views.session_picture, name="session_picture"),

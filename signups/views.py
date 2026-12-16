@@ -1,3 +1,4 @@
+from datetime import timedelta
 from email.utils import parseaddr
 
 from django.conf import settings
@@ -6,7 +7,7 @@ from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
 
@@ -14,8 +15,9 @@ from modules.loader import get_identity, get_payments
 from modules.notifications import NotificationError
 from signups import ratelimit, services
 from signups.forms import NumbersForm, SignupForm
-from signups.calendar import session_ics
+from signups.calendar import club_ics, session_ics
 from signups.links import signup_urls
+from theming.theme import club_name
 from signups.pictures import picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
 
@@ -166,6 +168,21 @@ def session_calendar(request, public_id):
     session = get_object_or_404(Session, public_id=public_id)
     response = HttpResponse(session_ics(session), content_type="text/calendar; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{session.public_id}.ics"'
+    return response
+
+
+@require_safe
+def club_calendar(request):
+    now = timezone.now()
+    newest = Session.objects.filter(ends_at__gte=now - timedelta(days=60)).order_by("-starts_at", "-pk")[:500]
+    sessions = list(newest)[::-1]
+    with translation.override(settings.LANGUAGE_CODE):
+        body = club_ics(sessions, club_name(), now=now)
+    response = HttpResponse(body, content_type="text/calendar; charset=utf-8")
+    response["Content-Disposition"] = 'inline; filename="calendar.ics"'
+    response["Cache-Control"] = "public, max-age=900"
+    # The feed is the same in every language; drop the Vary that LocaleMiddleware adds.
+    response.drop_vary = True
     return response
 
 

@@ -1,6 +1,8 @@
 """Absolute links, as they appear in emails and in the organiser area."""
 from dataclasses import dataclass
 
+from urllib.parse import quote
+
 from django.conf import settings
 from django.urls import reverse
 
@@ -21,4 +23,21 @@ def signup_urls(signup) -> SignupUrls:
         confirm=settings.SITE_URL + reverse("confirm", args=[signup.token]),
         manage=settings.SITE_URL + reverse("manage", args=[signup.token]),
         session=session_url(signup.session),
+    )
+
+
+@dataclass(frozen=True)
+class ClubCalendarLinks:
+    feed: str
+    webcal: str
+    google: str
+
+
+def club_calendar_links() -> ClubCalendarLinks:
+    feed = settings.SITE_URL + reverse("club_calendar")
+    scheme, _, rest = feed.partition("://")
+    return ClubCalendarLinks(
+        feed=feed,
+        webcal="webcal://" + rest,
+        google="https://calendar.google.com/calendar/r?cid=" + quote(feed, safe=""),
     )
