@@ -183,15 +183,32 @@ def _preset_named(values: dict, swatch: str):
     return None
 
 
-def earlier_looks_for_row(current: dict) -> list[dict]:
+def _comparable(look: dict) -> tuple:
+    """A look as a saved style and an earlier look are compared (Ruling 404): the colours as
+    hex (the second as the pages show it), the heading font in its one spelling, the rest as
+    stored."""
+    try:
+        accent = normalize_hex(look["accent"])
+    except ValueError:
+        accent = look["accent"]  # equals no earlier look: those are compared only with a colour
+    return (accent, second_colour_of(look["second_colour"]), _heading_of(look),
+            *(look[name] for name in LOOK if name not in ("accent", "second_colour", "heading_font")))
+
+
+def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
     """The earlier looks to offer: every entry but the ``current`` look, newest first.
 
-    Each label names the preset the look equals, else its font and header, then each of
+    A look equal to one of the club's ``styles`` (read here when not given) is labelled with
+    its name alone, the first in place winning (Rulings 393, 404). Else each label names the
+    preset the look equals, else its font and header, then each of
     second colour, background, corners, pattern, layout, text size and dark mode whose value
     differs among the current look and the looks shown (Rulings 152, 285, 341); the heading
     font, where it differs, comes right after the font (Ruling 320, §8.10). After a preset's
     name only the pattern, the layout, the text size and dark mode can follow: the name says
     the rest (Ruling 350)."""
+    own_names = {}
+    for style in SavedStyle.objects.all() if styles is None else styles:
+        own_names.setdefault(_comparable({name: getattr(style, name) for name in LOOK}), style.name)
     fonts = dict(Appearance.Font.choices)
     shown = []
     for entry in EarlierLook.objects.all():
@@ -214,8 +231,11 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
             swatch = normalize_hex(entry.accent)
         except ValueError:
             swatch = ""  # an entry written from code can hold anything: no fill, no colour named
-        preset = _preset_named(values, swatch) if swatch else None
-        if preset:
+        own = own_names.get(_comparable(values)) if swatch else None
+        preset = _preset_named(values, swatch) if swatch and not own else None
+        if own:
+            parts, named = [own], []  # the style sets every field: nothing follows its name
+        elif preset:
             parts = [preset]
             named = [name for name in differing if name in _NOT_IN_A_STYLE]
         else:
@@ -550,8 +570,9 @@ class AppearanceAdmin(admin.ModelAdmin):
         # Fresh, as save_model reads it: a read between a save's cache clear and its commit
         # can put the replaced look back in the cache, which would hide it here (Ruling 153).
         saved = _stored_look() or _look_of(Appearance.load())
-        context["earlier_looks"] = earlier_looks_for_row(saved)
-        context["saved_styles"] = saved_styles_for_row(SavedStyle.objects.all())
+        styles = list(SavedStyle.objects.all())  # never cached (Ruling 405); read once
+        context["earlier_looks"] = earlier_looks_for_row(saved, styles)
+        context["saved_styles"] = saved_styles_for_row(styles)
         _note_a_left_out_pattern(context["adminform"].form, saved)
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.

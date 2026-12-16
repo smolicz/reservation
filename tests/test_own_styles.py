@@ -555,3 +555,103 @@ def test_a_long_name_may_wrap_and_a_button_never_overflows():
     assert rule.endswith(";max-inline-size:100%")
     # The editor's own styles, not the members' stylesheet.
     assert "appearance-preset" not in (ROOT / "signups/static/signups/site.css").read_text()
+
+
+# --- earlier looks named after a style (Rulings 393, 404; plan task 5) ----------------------
+
+from django.db import connection  # noqa: E402
+from django.test.utils import CaptureQueriesContext  # noqa: E402
+
+from tests.test_earlier_looks import labels, row_buttons  # noqa: E402
+from theming.admin import earlier_looks_for_row  # noqa: E402
+
+MODERN = {**BASE, "accent": "#a23b72", "font": "modern", "header": "colour"}  # no ready-made style
+
+
+def earlier(*looks):
+    """Earlier looks, newest first."""
+    now = timezone.now()
+    for hours, look in enumerate(looks):
+        EarlierLook.objects.create(**look, used_until=now - timedelta(hours=hours))
+
+
+def test_an_earlier_look_equal_to_a_style_carries_its_name_alone(admin_client):
+    set_appearance(**MODERN)
+    summer = {**BASE, "accent": "#e4572e", "pattern": "dots", "layout": "cards", "dark_mode": "off"}
+    make_styles("Summer", **summer)
+    earlier(summer, {**MODERN, "corners": "round"})
+    # Pattern, layout and dark mode differ in the row, yet nothing follows the name: the style sets them.
+    assert labels(admin_client) == [
+        "Summer",
+        "Modern · Club-colour header · Round corners · No pattern · List · Dark mode follows the device",
+    ]
+    first, _second = row_buttons(editor(admin_client))
+    assert '<span class="visually-hidden">, colour #E4572E</span>' in first  # as every earlier look
+    for name, value in summer.items():
+        assert f'data-{name}="{value}"' in first
+
+
+def test_one_field_apart_is_not_the_style(admin_client):
+    set_appearance(**MODERN)
+    make_styles("Summer", **{**BASE, "accent": "#e4572e"})
+    earlier({**BASE, "accent": "#e4572e", "text_size": "larger"})
+    assert labels(admin_client) == ["Standard · Light header · Larger text"]
+
+
+def test_a_style_comes_before_a_ready_made_style_of_the_same_look(admin_client):
+    set_appearance(**MODERN)
+    make_styles("Our forest")  # BASE is Forest exactly
+    earlier(BASE, {**BASE, "dark_mode": "off"})
+    assert labels(admin_client) == ["Our forest", "Forest · Always light"]
+
+
+def test_the_first_style_in_place_names_it(admin_client):
+    set_appearance(**MODERN)
+    make_styles("Older", "Newer", accent="#e4572e")
+    earlier({**BASE, "accent": "#e4572e"})
+    assert labels(admin_client) == ["Older"]
+
+
+def test_the_look_is_compared_normalised(admin_client):
+    set_appearance(**MODERN)
+    make_styles("Shouty", font="classic")
+    # Written outside save(): capitals, the second colour padded, the text font spelt out.
+    SavedStyle.objects.update(accent="#E4572E", second_colour=" #D52B1E", heading_font="classic")
+    earlier({**BASE, "accent": "#e4572e", "second_colour": "#d52b1e", "font": "classic"})
+    EarlierLook.objects.update(accent="#E4572E")
+    assert labels(admin_client) == ["Shouty"]
+
+
+def test_an_earlier_look_without_a_valid_colour_is_not_compared(admin_client):
+    set_appearance(**MODERN)
+    make_styles("Odd")
+    SavedStyle.objects.update(accent="red;x")
+    earlier({**BASE, "accent": "red;x"})
+    assert labels(admin_client) == ["Standard · Light header"]
+
+
+def test_the_name_is_escaped_in_the_row(admin_client):
+    set_appearance(**MODERN)
+    make_styles('<b>"&', accent="#e4572e")
+    earlier({**BASE, "accent": "#e4572e"})
+    (button,) = row_buttons(editor(admin_client))
+    assert '<span class="appearance-preset-label">&lt;b&gt;&quot;&amp;<span class="visually-hidden">' in button
+
+
+def test_the_styles_are_read_once_per_page(admin_client):
+    make_styles("Summer", "Winter", accent="#e4572e")
+    earlier(*({**BASE, "accent": f"#00000{number}"} for number in range(6)))
+    current = {**MODERN}
+    with CaptureQueriesContext(connection) as queries:
+        earlier_looks_for_row(current)
+    assert sum('"theming_savedstyle"' in query["sql"] for query in queries.captured_queries) == 1
+    styles = list(SavedStyle.objects.all())
+    with CaptureQueriesContext(connection) as queries:
+        rows = earlier_looks_for_row(current, styles)
+    assert not any('"theming_savedstyle"' in query["sql"] for query in queries.captured_queries)
+    assert len(rows) == 6
+    # The page reads them once for the row and the earlier looks, once more for the tick boxes.
+    with CaptureQueriesContext(connection) as queries:
+        editor(admin_client)
+    reads = [query["sql"] for query in queries.captured_queries if '"theming_savedstyle"."name"' in query["sql"]]
+    assert len(reads) == 2, reads
