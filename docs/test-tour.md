@@ -107,7 +107,9 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     heading **Upcoming sessions** is still in view. Beside: on a computer the picture sits
     beside the welcome text in one card; on a phone (and in the narrow preview) it is the
     card's picture above the text. With neither welcome text nor logo it is the band.
-    Printing shows no picture in any of the three.
+    Paste a long welcome text (several paragraphs): on a computer the picture keeps its
+    shape at the top of the card and the text runs on beside it, never a thin stretched
+    strip. Printing shows no picture in any of the three.
 13. Under **Contact**, type a club email address and a link to your website or
     Instagram page, and save.
     **Expect:** the foot of every page shows the address and the link by name
@@ -149,13 +151,17 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     that is not saved. Only in this browser, until …» with **End preview**; a session
     page wears it too. On the computer the home page keeps the saved colour. Tap **End
     preview**: the phone shows the saved look again.
-18. Above **Colours**, press **Try a new look** a few times.
+19. Above **Colours**, press **Try a new look** a few times.
     **Expect:** each press puts a new mix of colours, fonts, corners, cards, header and
     pattern into the fields and the previews, with «A new look is in the previews. Save
     to keep it.»; text size, dark mode, motion and the home page stay. Tick **Colours**
     under **Keep** and press again: the colours stay. Tick all three: the button looks
     dimmed and a press says «Nothing left to mix: untick a box.». Untick them and press
     **Back** until it is dimmed: the saved look is back and «Not saved yet.» is gone.
+    Press **Try a new look** once more, open the home page from the editor's link in the
+    same tab, then come back with the browser's **Back** button.
+    **Expect:** wherever the browser kept the fields' new values, the previews and «Not
+    saved yet.» follow them.
 
 ## 3. Sessions
 
