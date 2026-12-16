@@ -136,7 +136,10 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    **Expect:** "The end must be after the start."
 3. Open the session again and look at **Share**.
    **Expect:** the link, a WhatsApp message (**Open in WhatsApp**), a **Poster (A4)** with
-   a QR code, and a **Share picture** (1080 × 1350).
+   a QR code, and a **Share picture** (1080 × 1350). At the top, a card gives the day, time,
+   place and how full it is, with **Write to the families**, **Share**, **Poster** and
+   **Attendance list**; the form is under **What and where**, **When**, **Places and fee**
+   and **Picture**, and the title box shows a long title whole.
 4. **Copy session** at the top.
    **Expect:** a new form filled in, one week later; nothing is saved until you save.
 5. **Print programme** (on the start page).
@@ -236,8 +239,9 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    without an address. After confirming: «Called off. … told by email.»; an email to
    every family in the terminal, with the reason; the reason under «This session has
    been cancelled.» on the families' session page and on the page their email links
-   to; the session's page offers a **Cancellation notice for the door**. Selecting
-   sessions in the list and **Cancel selected sessions** asks the same question.
+   to; the session's page offers a **Cancellation notice for the door**, and its card says
+   «Called off on …» with the reason and keeps only **Poster** and **Attendance list**.
+   Selecting sessions in the list and **Cancel selected sessions** asks the same question.
 8. On the start page, **Remove examples**.
    **Expect:** a confirmation page listing the example sessions; after confirming only your
    own session is left.

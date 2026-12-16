@@ -239,3 +239,71 @@ Tests to expect to re-pin, in literals only: `tests/test_admin.py` (the headcoun
 and any test that counts «Plakat», «Teilen» or the attendance link on the change page
 (`test_session_over.py`, `test_poster.py`). The change page has no query ceiling; the
 card adds one query.
+
+## 5. Built (Rulings 940–946)
+
+Where the build differs from or adds to §2 and §4, these record what was done.
+
+- **Ruling 940 — the rows leave in task 1, their words come back in task 2.** Task 1
+  takes the headcount, «Abgesagt am» and the reason out of the form. Until task 2's card
+  the page shows none of them, so task 1's re-pins of `tests/test_admin.py` and
+  `tests/test_tell_families.py` say only that the rows left, and task 2 re-pins the same
+  tests to the card's words. At the round's end each test means what it meant before:
+  - the headcount is the places cell's people line («5 signed up», «2 adults,
+    3 children»);
+  - «Called off on …» comes before «Reason: …», which is escaped and never a box.
+
+  An empty reason now shows no line at all, only the date (Ruling 932), so the test of an
+  empty reason pins the note «Called off on».
+- **Ruling 941 — the card's markup.** `{% if glance %}`: `glance` is set only with
+  `change` and a saved session, so it is Ruling 938's `change and original`.
+  - `<h2 id="glance-heading">`: the heading, then the badges inside it.
+  - `<p class="gl-place">`: the place.
+  - `<p class="gl-places">`: `places_column`'s output, unchanged.
+  - A called-off session: one `<p class="errornote">` with «Called off on …», a `<br>`,
+    then «Reason: …». Its heading begins with the weekday, because `day_word` gives no
+    word for a called-off session.
+  - The card reads the session from the database (its one query), so after a failed save
+    it shows the saved session, not what was typed, as the share kit does.
+- **Ruling 942 — when a session has taken place.** The badge, and the bar's Share and
+  Poster, use `Session.has_taken_place` (the end has passed), the same moment as Call
+  off's limit and the note page's. A session under way has not taken place: it keeps
+  Share and Poster, and says «Läuft gerade» and «Anwesenheit erfassen».
+- **Ruling 943 — the bar's words and links.**
+  - The links are written in the template with existing msgids: "Write to the families"
+    (the notes panel's link since round 22, so not a new msgid), "Share", "Poster",
+    "Record attendance" and "Attendance list".
+  - Share is the bare fragment `#share-heading` on the same page.
+  - `daywords.at_the_door(session, now)` is the one test, today or under way. «Demnächst»
+    sets `at_the_door` from it, so its query count is unchanged.
+  - A past session still shows the share kit further down; the bar leaves Share out, as
+    Ruling 933 says.
+- **Ruling 944 — the sheet: 747 bytes more, 3309 of 3400.**
+  - The card has a hairline border and no background of its own, so the link colours
+    read on `--body-bg` as Ruling 739 wants.
+  - Django's `.module p` pads every paragraph of a module, the error note included, so
+    `.session-glance>.errornote` gives that note its own padding back.
+  - A job is `min-height:44px` in the content box, so with its 2 px borders it is 48 px
+    tall.
+  - The plain jobs keep the link colour on hover, because the sheet comes after Django's
+    `a:hover`. Only the filled first job changes on hover, to `--button-hover-bg`.
+- **Ruling 945 — the notes heading in German, and what stays.**
+  `tests/test_german_round22.py` checks that the German page's heading is
+  `gettext("Notes to the families")` and that «Gesendete Mitteilungen» is gone. When the
+  main session adds the German, it pins «Mitteilungen an die Familien» there.
+  `SessionNote`'s `verbose_name_plural` "Notes sent" stays, because changing it needs a
+  migration, and this round has none.
+- **Ruling 946 — the browser check, measured.** Done at 390 and 1440, light and dark, on
+  an open, a called-off, a past, an example and an under-way session.
+  - No page scrolls sideways. Every job is 48 px tall. The title box is 360 px wide at
+    390 (was 320) and 640 px at 1440 (was 274).
+  - Axe finds one thing on every page, before this round as after: `empty-table-header`
+    (minor) on the sign-up table's empty first heading, Django's tabular inline. Nothing
+    is new.
+  - On a phone «Wann» is the second heading of the form, but it is lower on the page
+    than the old seventh field. The date boxes are at 1869 px, 424 px further down than
+    before (1445 px), because the card takes about 330 px above the form. The day and
+    time are in the card's heading at 422 px, on the first screen, and so are the jobs.
+  - Not changed, as before this round: at 1440 Django's floated top tools lie over a
+    long subtitle (the session's name and date). Ruling 735 keeps the top tools as
+    Django draws them.

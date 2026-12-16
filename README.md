@@ -197,7 +197,11 @@ time, place and fee, and a QR code that opens the club's home page. With
 many sessions the rows get more compact, so a typical quarter fits on one
 page.
 
-On the session's page you see the headcount and everyone who signed up. People
+A saved session's page opens with a card: the day and time, the place, how
+full it is (or, once called off, when and why), and the jobs **Write to the
+families**, **Share**, **Poster** and the **Attendance list**. The form below
+it is grouped under **What and where**, **When**, **Places and fee** and
+**Picture**. Further down you see everyone who signed up. People
 who answer some other way can be added by hand in the same table. Before the
 session, **Print attendance list** at the top of the same page gives you a
 list of everyone confirmed, sorted by name, with a box to tick as people
@@ -220,9 +224,10 @@ Changing the time or place of a session emails everyone signed up. Before you
 save, a note above **Save** says how many families will get that email; tick
 **Only a correction – send no email** to fix a typo without telling anyone.
 
-**Write to the families**, in **Notes sent** on a session's page, sends a
-short note by email to every family signed up, for example "Bring indoor
-shoes" or "We meet at the south entrance". Tick **Also the waiting list** to
+**Write to the families**, in **Notes to the families** on a session's page
+(and in its card at the top), sends a short note by email to every family
+signed up, for example "Bring indoor shoes" or "We meet at the south
+entrance". Tick **Also the waiting list** to
 include families still waiting. **Preview** shows the email exactly as the
 first family will get it, how many families it goes to, and the names of
 those without an email address, whom you tell yourself. Each email has the
