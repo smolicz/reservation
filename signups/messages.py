@@ -6,20 +6,36 @@ from django.utils.translation import gettext_lazy as _
 
 from modules.notifications import Message
 from signups.links import signup_urls
-from theming.theme import current_theme
+from theming.theme import FONT_STACKS, current_theme
 
 CONFIRM = "confirm"
 MANAGE_LINK = "manage_link"
 SESSION_CHANGED = "session_changed"
 SESSION_CANCELLED = "session_cancelled"
 
-# The hidden first line that mail apps show next to the subject.
-PREHEADERS = {
-    CONFIRM: _("Please confirm your sign-up for %(title)s."),
-    MANAGE_LINK: _("Your link to view, change or cancel your sign-up for %(title)s."),
-    SESSION_CHANGED: _("The time or place of %(title)s has changed."),
-    SESSION_CANCELLED: _("%(title)s will not take place."),
+# The hidden first line that mail apps show next to the subject. The subject
+# already names the session and what happened, so this line adds when and where.
+CHANGED_PREHEADER = _("New details: %(when_and_where)s")
+
+# Classic Outlook for Windows uses only the first font in the list and falls
+# back to Times New Roman when it does not know that one, so emails name a
+# Windows font first. Other mail apps lack Segoe UI and use the rest of the
+# list; Georgia is on every system.
+EMAIL_FONTS = {
+    FONT_STACKS["standard"]: '"Segoe UI", system-ui, -apple-system, Roboto, sans-serif',
+    FONT_STACKS["rounded"]: (
+        '"Segoe UI", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, Roboto, sans-serif'
+    ),
+    FONT_STACKS["classic"]: 'Georgia, ui-serif, Cambria, "Times New Roman", serif',
 }
+
+
+def preheader(kind: str, context: dict) -> str:
+    when = render_to_string("signups/email/_when.txt", context)
+    when_and_where = f"{when} · {context['session'].place}"
+    if kind == SESSION_CHANGED:
+        return CHANGED_PREHEADER % {"when_and_where": when_and_where}
+    return when_and_where
 
 
 def build_message(kind: str, signup) -> Message:
@@ -31,14 +47,16 @@ def build_message(kind: str, signup) -> Message:
         "club_name": theme.club_name,
     }
     with translation.override(settings.LANGUAGE_CODE):
+        # Joining makes a plain str again, so the HTML template escapes the
+        # subject in <title>; the subject template itself does not escape.
         subject = " ".join(render_to_string(f"signups/email/{kind}_subject.txt", context).split())
         body = render_to_string(f"signups/email/{kind}_body.txt", context)
         html = render_to_string(f"signups/email/{kind}_body.html", {
             **context,
             "subject": subject,
-            "preheader": PREHEADERS[kind] % {"title": signup.session.title},
+            "preheader": preheader(kind, context),
             "palette": theme.light,
-            "font_stack": theme.font_stack,
+            "font_stack": EMAIL_FONTS.get(theme.font_stack, theme.font_stack),
             "button_radius": theme.button_radius,
             "logo_url": settings.SITE_URL + theme.logo_url if theme.logo_url else None,
             "lang": settings.LANGUAGE_CODE,

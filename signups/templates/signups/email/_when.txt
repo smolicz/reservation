@@ -1,0 +1,1 @@
+{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}

@@ -3,7 +3,7 @@
   <p style="margin:0 0 8px;font-size:18px;line-height:1.3;font-weight:700;color:{{ palette.text }};">{{ session.title }}</p>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
     <tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "When" %}</td>
-      <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</td></tr>
+      <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{% include "signups/email/_when.txt" %}</td></tr>
     <tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "Where" %}</td>
       <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{{ session.place }}</td></tr>
     {% if session.fee_text %}<tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "Admission fee" %}</td>

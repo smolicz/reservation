@@ -237,10 +237,10 @@ def test_confirm_html_has_the_same_sentences(english):
         "If you did not sign up, you can ignore this email.",
         "Family Club",
         "You are receiving this email because this address was used to sign up for Play afternoon.",
-        "Please confirm your sign-up for Play afternoon.",
     ):
         assert sentence in html, sentence
-    order = [html.index(s) for s in (
+    body = html[html.index("</div>"):]  # after the hidden preview line
+    order = [body.index(s) for s in (
         "Hello Anna,", "Confirm sign-up", "Community hall", "Change or deregister",
         "Please note:", "You are receiving",
     )]
@@ -347,3 +347,66 @@ def test_notifiers_written_for_three_fields_still_work(english):
     signup = fixed_signup()
     OldNotifier().send(signup, messages.build_message(messages.CONFIRM, signup))
     assert seen == [("confirm", *GOLDEN[messages.CONFIRM], "")]
+
+
+WHEN_AND_WHERE = "Saturday, March 6, 2027, 14:00–16:00 · Community hall"
+
+
+def preheader_of(html):
+    start = html.index('<div style="display:none;')
+    return html[html.index(">", start) + 1:html.index("</div>", start)]
+
+
+@pytest.mark.parametrize("kind,expected", [
+    (messages.CONFIRM, WHEN_AND_WHERE),
+    (messages.MANAGE_LINK, WHEN_AND_WHERE),
+    (messages.SESSION_CHANGED, "New details: " + WHEN_AND_WHERE),
+    (messages.SESSION_CANCELLED, WHEN_AND_WHERE),
+])
+def test_preview_line_adds_when_and_where_instead_of_repeating_the_subject(english, kind, expected):
+    html = html_of(kind)
+    assert preheader_of(html) == expected
+    assert "mso-hide:all" in html[:html.index("</div>")]  # hidden in classic Outlook too
+
+
+def test_preview_line_escapes_the_place(english):
+    signup = fixed_signup()
+    Session.objects.filter(pk=signup.session.pk).update(place=HOSTILE)
+    signup.refresh_from_db()
+    assert preheader_of(html_of(messages.CONFIRM, signup)).endswith(
+        "&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;Co&quot;"
+    )
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_nothing_external_and_no_style_sheets(english, kind):
+    html = html_of(kind).lower()
+    for banned in ("<style", "<link", "url(", "@import", "<script"):
+        assert banned not in html, banned
+
+
+def test_card_is_capped_at_600_px_also_in_classic_outlook(english):
+    html = html_of(messages.CONFIRM)
+    assert "max-width:600px" in html
+    assert '<!--[if mso]><table role="presentation" width="600" align="center"' in html
+    assert html.count("<!--[if mso]>") == 2
+
+
+def test_button_keeps_its_padding_in_classic_outlook(english):
+    assert "mso-padding-alt:12px 22px" in html_of(messages.CONFIRM)
+
+
+@pytest.mark.parametrize("font,first", [
+    ("standard", '"Segoe UI"'), ("rounded", '"Segoe UI"'), ("classic", "Georgia"),
+])
+def test_email_fonts_name_a_font_classic_outlook_knows_first(english, font, first):
+    set_appearance(font=font)
+    html = html_of(messages.CONFIRM).replace("&quot;", '"')
+    assert f"font-family:{first}," in html
+    assert "font-family:system-ui" not in html and "font-family:ui-" not in html
+
+
+def test_wide_logo_shrinks_to_fit_narrow_screens(english):
+    set_appearance(logo=PNG, logo_type="image/png")
+    [img] = Tags(html_of(messages.CONFIRM)).all("img")
+    assert "max-width:100%" in img["style"]
