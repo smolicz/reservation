@@ -1,4 +1,5 @@
 """Turns the stored appearance into CSS custom properties."""
+import hashlib
 from dataclasses import dataclass
 
 from django.templatetags.static import static
@@ -10,6 +11,7 @@ from theming.models import Appearance, club_name_of, normalise_heading, version_
 from theming.palette import (
     BLACK, WHITE, Palette, build_palettes, mix, normalize_hex, step_until,
 )
+from theming.plans import planned
 
 DEFAULT_ACCENT = "#1f6f5c"
 
@@ -163,7 +165,7 @@ class Theme:
     radius: str
     button_radius: str
     logo_url: str | None
-    version: int = 0  # changes on every save; keeps browsers from old icons
+    version: int = 0  # changes on every save and with a plan; keeps browsers from old icons
     cover: Cover | None = None
     header: str = "light"  # the style: "light" or "colour"
     pattern: str = "none"  # the header band's pattern: "none", "dots", "waves" or "confetti"
@@ -303,6 +305,17 @@ def notice_of(appearance: Appearance) -> str:
     return ""
 
 
+def planned_version(base: int, stamp) -> int:
+    """The theme's version: the saved one without a plan, byte for byte; with one, a number
+    from it and the plan's ``(id, planned_at)``, so the icons, the favicon and the share
+    picture drawn in the plan's colours are not served from a cache after it (Ruling 832)."""
+    if stamp is None:
+        return base
+    plan_id, planned_at = stamp
+    digest = hashlib.sha256(f"{base}:{plan_id}:{version_of(planned_at)}".encode()).hexdigest()
+    return int(digest[:13], 16)
+
+
 def theme_from(appearance: Appearance) -> Theme:
     try:
         normalize_hex(appearance.accent)
@@ -317,14 +330,16 @@ def theme_from(appearance: Appearance) -> Theme:
         second=second or None,
     )
     radius, button_radius = RADII.get(appearance.corners, RADII["soft"])
-    version = version_of(appearance.updated_at)
-    # Decided by the type: the cached appearance carries no logo bytes.
-    logo_url = f"/brand/logo?v={version}" if appearance.logo_type else None
+    base = version_of(appearance.updated_at)
+    # Decided by the type: the cached appearance carries no logo bytes. The logo's and the
+    # cover's bytes never change with a plan, and their views check exactly this version
+    # (Ruling 832).
+    logo_url = f"/brand/logo?v={base}" if appearance.logo_type else None
     cover = None
     if appearance.cover_width:
         cover = Cover(
-            large_url=f"/brand/cover/large.jpg?v={version}",
-            small_url=f"/brand/cover/small.jpg?v={version}",
+            large_url=f"/brand/cover/large.jpg?v={base}",
+            small_url=f"/brand/cover/small.jpg?v={base}",
             width=appearance.cover_width,
             height=appearance.cover_height,
             small_width=appearance.cover_small_width,
@@ -350,7 +365,7 @@ def theme_from(appearance: Appearance) -> Theme:
         radius=radius,
         button_radius=button_radius,
         logo_url=logo_url,
-        version=version,
+        version=planned_version(base, getattr(appearance, "plan_stamp", None)),
         cover=cover,
         header=appearance.header,
         # Only a known value: it becomes a class name on every page.
@@ -378,8 +393,15 @@ def theme_from(appearance: Appearance) -> Theme:
 
 
 def current_theme() -> Theme:
-    return theme_from(Appearance.load())
+    """The look the families see today: the club's own, or the plan for today's (Ruling 833).
+    For their pages, the emails, the pictures, the icons, the poster and the programme."""
+    return theme_from(planned(Appearance.load()))
 
 
 def club_name() -> str:
     return club_name_of(Appearance.load())
+
+
+def own_theme() -> Theme:
+    """The club's own look, whatever is planned: for the organiser area (Ruling 833)."""
+    return theme_from(Appearance.load())

@@ -16,7 +16,7 @@ from signups.models import Session, Signup
 from signups.penalties import _safe_cell
 from signups.poster import may_see_sessions
 from theming.palette import BLACK, UI_MIN, WHITE, contrast, mix, step_until
-from theming.theme import ADMIN_DARK_BACKGROUNDS, ADMIN_LIGHT_BACKGROUNDS, current_theme
+from theming.theme import ADMIN_DARK_BACKGROUNDS, ADMIN_LIGHT_BACKGROUNDS, own_theme
 
 BEST = 5
 CSV_HEADER = ["date", "title", "place", "families", "adults", "children", "no_shows", "maximum"]
@@ -266,6 +266,6 @@ def year_view(request):
         # The shown year is always in the list, even before its first session.
         "year_options": sorted({*years, year}, reverse=True),
         "data": data,
-        "colours": chart_colours(current_theme()),
+        "colours": chart_colours(own_theme()),  # the organiser's page: the club's own (Ruling 833)
     }
     return render(request, "admin/signups/year.html", context)

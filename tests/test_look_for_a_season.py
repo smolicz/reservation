@@ -1,19 +1,30 @@
 """Round 51: a look for a season (Rulings 808-819; the builder check, 831-841, binds)."""
+import hashlib
 import importlib
+import json
+import re
 from datetime import date, timedelta
 from io import StringIO
 
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
+from django.core import mail
 from django.db import IntegrityError, transaction
+from django.urls import reverse
+from django.utils import timezone
 
-from tests.test_appearance_admin import set_appearance
+from signups import services
+from signups.year import chart_colours
+from tests.factories import make_session
+from tests.test_appearance_admin import CHANGE_URL, set_appearance
 from tests.test_club_notice import at_zurich
 from tests.test_own_styles import BASE, look_of, make_styles
 from theming.history import LOOK
-from theming.models import Appearance, PlannedLook, SavedStyle
+from theming.icons import icons_version
+from theming.models import Appearance, PlannedLook, SavedStyle, version_of
 from theming.plans import PLANS_KEY, make_plan, plan_for, planned
+from theming.theme import FONT_STACKS, current_theme, own_theme, theme_from
 
 pytestmark = pytest.mark.django_db
 ADVENT = {**BASE, "accent": "#1f4e8c", "background": "tinted", "font": "classic", "corners": "round",
@@ -242,3 +253,145 @@ def test_a_queryset_removal_clears_it_too(monkeypatch, django_capture_on_commit_
     with django_capture_on_commit_callbacks(execute=True) as callbacks:
         PlannedLook.objects.all().delete()
     assert len(callbacks) == 1 and cache.get(PLANS_KEY) is None
+
+
+# --- who wears it, and the versions (Rulings 810, 832, 833; plan task 2) -----------------------
+
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+BLUE = {**BASE, "accent": "#1f4e8c", "font": "modern"}  # follows the device, so the light colours show
+
+
+def accent_of(look) -> str:
+    """The light palette's accent the pages print for ``look``."""
+    return theme_from(Appearance(**look)).light.accent
+
+
+def today_plan(**look):
+    """A plan from yesterday to tomorrow, so it is worn whatever the clock says."""
+    today = timezone.localdate()
+    return plan("Blue days", today - timedelta(days=1), today + timedelta(days=1), **{**BLUE, **look})
+
+
+def ended_plan(**look):
+    """A plan that ended yesterday."""
+    today = timezone.localdate()
+    return plan("Over", today - timedelta(days=3), today - timedelta(days=1), **{**BLUE, **look})
+
+
+def test_the_home_page_wears_the_plan_and_keeps_the_club_s_name_and_notice(client):
+    own()
+    today_plan()
+    html = client.get(reverse("home"), **EN).content.decode()
+    style = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
+    assert f"--accent:{accent_of(BLUE)};" in style
+    assert f"--accent:{accent_of({**BASE, 'accent': '#a23b72'})};" not in style
+    assert FONT_STACKS["modern"] in style
+    assert "Sonnenberg" in html and "Bring a hat" in html
+    assert "Blue days" not in html  # nothing on the families' pages names the plan (Ruling 816)
+
+
+def test_the_day_after_the_home_page_is_the_club_s_own_again(client):
+    own()
+    ended_plan()
+    style = re.search(r"<style>(.*?)</style>", client.get(reverse("home"), **EN).content.decode(), re.S).group(1)
+    assert f"--accent:{accent_of({**BASE, 'accent': '#a23b72'})};" in style
+    assert f"--accent:{accent_of(BLUE)};" not in style
+
+
+def test_a_session_page_and_the_poster_wear_it(client, admin_client):
+    own()
+    today_plan()
+    session = make_session()
+    page = client.get(reverse("session_detail", args=[session.public_id]), **EN).content.decode()
+    assert f"--accent:{accent_of(BLUE)};" in page
+    poster = admin_client.get(reverse("admin:signups_session_poster", args=[session.pk]), **EN).content.decode()
+    assert f"--accent:{accent_of(BLUE)};" in poster  # families read it on the door
+
+
+def test_the_organiser_area_keeps_the_club_s_own_colours(admin_client):
+    own()
+    today_plan()
+    assert current_theme().admin_css != own_theme().admin_css
+    for url in (reverse("admin:index"), reverse("admin:signups_session_changelist"), CHANGE_URL):
+        html = admin_client.get(url, **EN).content.decode()
+        assert own_theme().admin_css in html, url
+        assert current_theme().admin_css not in html, url
+
+
+def test_the_year_page_draws_in_the_club_s_own_colour(admin_client):
+    own()
+    today_plan()
+    html = admin_client.get(reverse("admin:signups_session_year"), **EN).content.decode()
+    own_colours, plan_colours = chart_colours(own_theme()), chart_colours(current_theme())
+    assert own_colours.light_children != plan_colours.light_children
+    assert f"--yin-c:{own_colours.light_children}" in html
+    assert plan_colours.light_children not in html
+
+
+def test_the_manifest_and_the_icons_wear_it(client):
+    own()
+    today_plan()
+    data = json.loads(client.get(reverse("manifest")).content)
+    assert data["theme_color"] == accent_of(BLUE)
+    token = icons_version(current_theme())
+    assert token != icons_version(own_theme())
+    assert all(icon["src"].endswith(f"?v={token}") for icon in data["icons"])
+    html = client.get(reverse("home"), **EN).content.decode()
+    assert f'?v={token}"' in html  # the apple-touch icon
+    assert f"/favicon.svg?v={current_theme().version}" in html
+
+
+def test_the_logo_and_cover_addresses_do_not_change_with_a_plan():
+    appearance = set_appearance(logo_type="image/png", cover_width=1200, cover_height=600,
+                                cover_small_width=640, cover_small_height=320)
+    base = version_of(appearance.updated_at)
+    without = theme_from(Appearance.load())
+    today_plan()
+    worn = current_theme()
+    assert worn.version != base
+    assert worn.logo_url == without.logo_url == f"/brand/logo?v={base}"
+    assert worn.cover == without.cover
+    assert worn.cover.large_url == f"/brand/cover/large.jpg?v={base}"
+    assert worn.icon_url == f"/brand/logo?v={base}"  # the logo is the icon, as before
+
+
+def test_the_version_is_the_saved_one_without_a_plan_and_another_with_each_plan(
+        django_capture_on_commit_callbacks):
+    appearance = own()
+    base = version_of(appearance.updated_at)
+    assert current_theme().version == own_theme().version == base
+    with django_capture_on_commit_callbacks(execute=True):
+        first = today_plan()
+    expected = int(hashlib.sha256(f"{base}:{first.pk}:{version_of(first.planned_at)}".encode())
+                   .hexdigest()[:13], 16)
+    assert current_theme().version == expected
+    assert own_theme().version == base
+    with django_capture_on_commit_callbacks(execute=True):
+        first.delete()
+        second = today_plan()  # the same days and look: another plan all the same
+    assert current_theme().version not in (base, expected)
+    assert current_theme().version == int(hashlib.sha256(
+        f"{base}:{second.pk}:{version_of(second.planned_at)}".encode()).hexdigest()[:13], 16)
+
+
+def test_an_email_sent_during_a_plan_wears_its_colour():
+    own()
+    today_plan()
+    session = make_session()
+    services.request_signup(session, name="Anna", email="anna@example.ch", adults=1, children=1)
+    (message,) = mail.outbox
+    html = message.alternatives[0][0]
+    assert accent_of(BLUE) in html
+    assert accent_of({**BASE, "accent": "#a23b72"}) not in html
+
+
+@pytest.mark.parametrize("with_a_plan", [True, False])
+def test_the_switch_at_midnight_needs_no_query(monkeypatch, django_assert_num_queries, with_a_plan):
+    own()
+    if with_a_plan:
+        plan("Last day", date(2026, 12, 1), date(2026, 12, 26), **BLUE)
+    at_zurich(monkeypatch, 2026, 12, 26, 23, 59, 30)
+    assert current_theme().light.accent == accent_of(BLUE if with_a_plan else {**BASE, "accent": "#a23b72"})
+    at_zurich(monkeypatch, 2026, 12, 27, 0, 0, 30)
+    with django_assert_num_queries(0):
+        assert current_theme().light.accent == accent_of({**BASE, "accent": "#a23b72"})
