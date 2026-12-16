@@ -1,26 +1,12 @@
-from theming.models import EarlierLook, normalise_heading
-from theming.palette import normalize_hex
+from theming.models import LOOK, EarlierLook, normalise_look
 
-LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "header",
-        "pattern", "layout", "text_size", "dark_mode")
 KEEP = 6
 
 
 def _clean(look: dict) -> dict:
     """The look's fields, the colours normalised (a blank second colour stays blank) and the
     heading font in its one spelling."""
-    values = {name: look[name] for name in LOOK}
-    try:
-        values["accent"] = normalize_hex(values["accent"])
-    except ValueError:
-        pass
-    second = (values["second_colour"] or "").strip()
-    try:
-        values["second_colour"] = normalize_hex(second) if second else ""
-    except ValueError:
-        pass
-    values["heading_font"] = normalise_heading(values["font"], values["heading_font"])
-    return values
+    return normalise_look({name: look[name] for name in LOOK})
 
 
 def record_earlier_look(old: dict, new: dict, now) -> None:

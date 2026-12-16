@@ -15,6 +15,9 @@ CACHE_KEY = "theming.appearance"
 CACHE_SECONDS = 60
 # Columns that pages never read: only the views that serve them do.
 BLOB_FIELDS = ("logo", "cover_large", "cover_small")
+# The fields that make a look, in the form's order.
+LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "header",
+        "pattern", "layout", "text_size", "dark_mode")
 
 
 def _invalid_colour():
@@ -36,6 +39,30 @@ def normalise_heading(font: str, heading: str) -> str:
     sees two spellings of one look (Ruling 312, §8.8). Lossy by design: with "same" the
     headings follow a later change of the text font."""
     return "same" if heading == font else heading
+
+
+def normalise_look(values: dict) -> dict:
+    """A copy of ``values`` (a look) as earlier looks and saved styles keep it: the colours
+    normalised (a blank second colour is none) and the heading font in its one spelling. A
+    value that is not a colour is kept as it is: a look kept for later is not the place to
+    refuse it."""
+    values = dict(values)
+    try:
+        values["accent"] = normalize_hex(values["accent"])
+    except ValueError:
+        pass
+    second = (values["second_colour"] or "").strip()
+    try:
+        values["second_colour"] = normalize_hex(second) if second else ""
+    except ValueError:
+        pass
+    values["heading_font"] = normalise_heading(values["font"], values["heading_font"])
+    return values
+
+
+def style_key(name: str) -> str:
+    """What makes two style names one (Ruling 402): inner spaces collapsed, case folded."""
+    return " ".join(name.split()).casefold()
 
 
 def club_name_of(appearance: "Appearance") -> str:
@@ -251,8 +278,8 @@ class Appearance(models.Model):
         return appearance
 
 
-class EarlierLook(models.Model):
-    """A look the club used before: the look settings and when it was replaced.
+class StoredLook(models.Model):
+    """The look settings as earlier looks and saved styles keep them.
 
     No choices and no link to Appearance: a value a later version no longer offers
     must still load, and an entry stands alone."""
@@ -268,6 +295,20 @@ class EarlierLook(models.Model):
     layout = models.CharField(max_length=10, default=Appearance.Layout.LIST)
     text_size = models.CharField(max_length=10, default=Appearance.TextSize.STANDARD)
     dark_mode = models.CharField(max_length=4, default=Appearance.DarkMode.AUTO)
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        look = normalise_look({name: getattr(self, name) for name in LOOK})
+        for name, value in look.items():
+            setattr(self, name, value)
+        super().save(*args, **kwargs)
+
+
+class EarlierLook(StoredLook):
+    """A look the club used before: the look settings and when it was replaced."""
+
     used_until = models.DateTimeField(db_index=True)
 
     class Meta:
@@ -275,16 +316,24 @@ class EarlierLook(models.Model):
         verbose_name_plural = _("earlier looks")
         ordering = ["-used_until", "-id"]
 
+
+class SavedStyle(StoredLook):
+    """A look the club saved under a name of its own (Rulings 388, 402). Read only by the
+    Appearance editor, never cached (Ruling 405)."""
+
+    name = models.CharField(max_length=40)
+    name_key = models.CharField(max_length=120, unique=True, editable=False)
+    # Set when the style is created, never on a replacement: a button keeps its place.
+    saved_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("saved style")
+        verbose_name_plural = _("saved styles")
+        ordering = ["saved_at", "id"]
+
+    def __str__(self):
+        return self.name
+
     def save(self, *args, **kwargs):
-        # A value that is not a colour is kept as it is: history is not the place to refuse it.
-        try:
-            self.accent = normalize_hex(self.accent)
-        except ValueError:
-            pass
-        if self.second_colour.strip():
-            try:
-                self.second_colour = normalize_hex(self.second_colour)
-            except ValueError:
-                pass
-        self.heading_font = normalise_heading(self.font, self.heading_font)
+        self.name_key = style_key(self.name)
         super().save(*args, **kwargs)
