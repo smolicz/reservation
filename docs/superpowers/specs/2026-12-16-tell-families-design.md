@@ -407,3 +407,65 @@ Where the build differs from or adds to §3 and §6, these record what was done.
 - **Ruling 716q — axe.** The only finding on the change page, an empty
   `<th class="original">` in the inline's table head, is Django's own `tabular.html`
   and was there before this round. The cancel pages and the families' pages have none.
+
+## 8. The code review (Rulings 880–886)
+
+A code review of rounds 42–45 (`4cb308b..809b4e4`) found nothing serious in permissions,
+CSRF, escaping, plurals, `time_range`, the motion sheet or the sign-up bar. It found six
+edges in this round. Each gets a ruling and a test that fails first.
+
+- **Ruling 880 — a Save never undoes a call-off.**
+  - The change form reads the session without a lock and writes every column back. On
+    Postgres, a Save that started before another organiser called the session off
+    would make it live again, reason and all.
+  - So:
+    - `SessionAdmin.save_model` saves a changed session with `update_fields` set to
+      every field except `cancelled_at` and `cancel_reason`. Neither is on the form, so
+      nothing the organiser did is lost.
+    - `save_related` re-reads `cancelled_at` and `cancel_reason` before it decides on
+      the "changed" email. A session called off in the meantime gets no "changed"
+      email, and no move-up emails either: `move_up` already refuses a cancelled
+      session, and now sees it as one.
+    - `cancel_session` calls `session.refresh_from_db()` after a successful claim,
+      inside the transaction. The cancellation email then carries the time and place
+      as stored, even if a Save changed them a moment before.
+  - **Tests:**
+    - a Save built from a stale, live copy leaves a called-off session called off,
+      with its reason;
+    - no "changed" email for it;
+    - the cancellation email carries the place stored after a concurrent Save. Both
+      are simulated by changing the row between reading and saving.
+- **Ruling 881 — «Nur eine Korrektur» keeps the map pin.** A typo fixed in the place is
+  not a new meeting point (Ruling 666). `clean()` keeps `map_link` when the box is
+  ticked, and the "map link removed" warning is not shown. Unticked, Ruling 135 stands.
+- **Ruling 882 — the note says what it cannot count.**
+  - The note counts the families as they are saved now. When anything in the sign-ups
+    table below has been changed in the same form, the note adds: «Änderungen an den
+    Anmeldungen unten sind hier nicht mitgezählt.» ("Changes to the sign-ups below are
+    not counted here.")
+  - The text reaches the script through a `data-` attribute. The report after Save
+    stays the exact count.
+- **Ruling 883 — the script and the server agree on "changed".**
+  - **The script:**
+    - compares times by hours, minutes and seconds as numbers ("9:00" = "09:00:00");
+    - compares dates by year, month and day as numbers. A four-digit first group is
+      year-month-day, otherwise day-month-year. A two-digit year is 20yy, as Django's
+      `%y` reads it.
+  - **The server:**
+    - takes the place's stored value without surrounding spaces as the form's initial
+      value, so a place stored with spaces (shell, import) is not "changed" by every
+      Save;
+    - `Session.save()` strips the place, so new rows never carry spaces.
+  - `admin-change-note.js` stays within its 1500-byte cap.
+- **Ruling 884 — the test stands on its own.**
+  `test_the_reason_field_is_not_editable_and_never_copied` reads the English label
+  inside `translation.override("en")`, so it passes when its file runs alone.
+- **Ruling 885 — a long reason wraps.** In `site.css`:
+  - `.notice>div{min-width:0}`, so the reason's block can shrink;
+  - `.cancel-reason{overflow-wrap:anywhere}`.
+
+  A 300-character unbroken reason causes no sideways scroll at 390 px; this is checked in
+  the browser.
+- **Ruling 886 — not changed.** The review's other checks hold. A row lock for every
+  Save was considered and refused: `update_fields` closes the gap without holding a lock
+  while emails go out.
