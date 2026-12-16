@@ -238,15 +238,24 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    Then tap **Deregister**.
    **Expect:** the question «Deregister from “…”?», focused, saying what happens to
    your places. **Keep my sign-up** changes nothing; **Yes, deregister** deregisters.
-7. Sign up so that three places or fewer are left.
+7. Open **Parent-and-child gym**, which asks «Allergies, or anything we should know?»,
+   and sign up with an answer of two lines.
+   **Expect:** one optional box under the numbers, labelled with the question, and a line
+   saying only the organising team sees the answer. The email in the terminal and the
+   «Check your email» page do not show it. On the page the email links to, the box under
+   **Change your sign-up** holds your answer; change only the answer and **Save**:
+   «Saved: …», and no email. In the organiser area the session's sign-up table and its
+   **Attendance list** show the answers, Anna Meier's and Sara Keller's too, the list
+   with the question above the table.
+8. Sign up so that three places or fewer are left.
    **Expect:** on the home page the session's «places left» chip turns amber.
    Fill the session (maximum 4), then sign up once more.
    **Expect:** the form is now headed **Waiting list** and gives a number on the list.
    Deregister one of the families: the first waiting family moves up and gets an email.
-8. **Add to calendar** and **Tell others** on the session page.
+9. **Add to calendar** and **Tell others** on the session page.
    **Expect:** at the end of the page, **More sessions**: up to three other coming
    sessions, those in the same category first, and a link **All sessions**.
-9. At the bottom of the page, tap **My sign-ups** («Meine Anmeldungen»). Type
+10. At the bottom of the page, tap **My sign-ups** («Meine Anmeldungen»). Type
    `anna@gmial.com` first, then the address you signed up with, and tap **Send me my
    sign-ups**.
    **Expect:** the same "Did you mean …?" hint as on the sign-up form; then «Check your
@@ -256,9 +265,9 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    on the waiting list where you are on it. Opening a button leads to that sign-up.
    Try an address that has not signed up, or one used only for the example sessions.
    **Expect:** the same page, and no email.
-10. Switch the phone to dark mode.
+11. Switch the phone to dark mode.
    **Expect:** the pages follow (unless the look says always light).
-11. Choose **Deutsch** / **English** at the bottom of the page.
+12. Choose **Deutsch** / **English** at the bottom of the page.
 
 ## 5. Back as organiser
 

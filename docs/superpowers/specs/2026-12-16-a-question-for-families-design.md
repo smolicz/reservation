@@ -143,7 +143,7 @@ these bind.
   `linebreaksbr`; the label (the question) is escaped like any label. A test uses
   `<script>` in both.
 
-## 4. What was built (Rulings 1650a–)
+## 4. What was built (Rulings 1650a–1650n)
 
 ### The builder's rulings
 
@@ -199,3 +199,108 @@ these bind.
   screen and black on paper; it wraps with the cell's `overflow-wrap: anywhere`. Measured
   at 390 × 844 with a 500-character answer: nothing scrolls sideways and every Here button
   stays at 292–367 px.
+- **1650k – The demo's words.** The question and the two answers are marked for translation
+  like the demo's titles and descriptions, so a German demo shows them in German once the
+  German is written (Ruling 1612 gives the question's; the answers, «Lukas is allergic to
+  nuts.» and «We bring a pram for the little one.», have a translators' comment each). Anna
+  Meier and Sara Keller are confirmed, so the list at the door shows both; no other example
+  asks or answers, and test_demo's counts stay.
+- **1650l – The privacy sentence.** A paragraph of its own under «When it is deleted», right
+  after the deletion paragraph, in Ruling 1609's words. It names no number («the day after
+  the session»), so it does not follow `SIGNUP_RETENTION_DAYS`.
+- **1650m – README and the tour.** The README's paragraph follows the spotlight's, where the
+  session's fields are described: where to type the question, who sees the answers and
+  where, that no email, calendar, programme or public page holds them and the history only
+  names the field, when they go, that the printed list is the organisers' to throw away
+  (Ruling 1629), and that Copy and Repeat take the question. The purge paragraph says the
+  command clears the answers first and that the pages stop showing them at that moment even
+  before it runs. The test tour has a new step 7 in «As a family» (sign up for
+  «Parent-and-child gym» with an answer, change only the answer, look at the organisers'
+  table and list); the steps after it move down by one.
+- **1650n – The admin's lists.** The answer has no column in the sessions' or the sign-ups'
+  list, and the sign-ups' search looks in the name and the email only, as before: an
+  organiser reads an answer on the sign-up's page, in the session's table or on the list at
+  the door (Ruling 1604), never in a list shown on a shared screen.
+
+### Where it is
+
+`signups/models.py` (`Session.question`, `Signup.answer`, `ANSWERS_KEPT`,
+`Session.answers_expired`), migration `0016_session_question_signup_answer`;
+`signups/forms.py` (`AnswerField`, `add_answer`, `describe_answer_error`, `ManageForm`);
+`signups/services.py` (`request_signup(..., answer=)`, `change_numbers(..., answer=)`,
+`change_answer`); `signups/views.py` (the session and manage pages,
+`keep_answer_from_caches`); `signups/admin.py` (the field in «Places and fee», the box in the
+inline and on the sign-up's page, `_answers_shown`, `_fields_but_reminded(answer=)`);
+`signups/attendance.py` and `admin/signups/attendance.html`; `signups/session_detail.html`,
+`signups/manage.html`, `signups/privacy.html`; `signups/static/signups/answer.css` (new,
+761 bytes); `purge_old_signups`; `signups/demo.py`; README; `docs/test-tour.md`.
+`site.css` and `address.js` are unchanged.
+
+### Tests
+
+102 new tests in five files. `tests/test_family_question.py` (29): the fields and the
+migration, the expiry, the admin's field, table and page, Copy and Repeat, a stale page or
+a save that read an expired answer never writing it back, the history naming the field and
+never the text, the purge. `tests/test_family_answer_form.py` (33): the box, its label, help,
+length and error, the summary, the saving and the pending re-send, escaping, the page
+byte for byte without a question, no email of any kind holding the answer (the confirmation,
+the link again, the move up, the reminder, a note, «My sign-ups», a changed time, the
+calling off), signing up writing no history, `address.js` remembering its four fields only
+(in node, with a sent form holding an answer), `autocomplete="off"` and `no-store`.
+`tests/test_family_answer_pages.py` (30): the manage page's box and its saving, the answer as
+text after the start, the question removed, the page a day after, `no-store`, the list at the
+door and in print, escaping. `tests/test_family_question_words.py` (6): the privacy sentence
+and the demo. `tests/test_family_answer_nowhere.py` (4): with answers of confirmed, pending
+and waiting families of a session to come and of one just ended, no public page, feed or
+picture (home, both calendars, the session page, «Check your email», «My sign-ups», another
+family's manage page, the link card) and nothing printed or shared (programme, year in
+numbers and its CSV, poster, QR code, picture to share) nor the admin's lists holds it, while
+the list at the door does.
+
+**Re-pinned**, each for the new field only: `tests/test_admin.py`'s `session_post` sends
+`question` back as loaded (the session form has the field, Ruling 1602);
+`tests/test_copy_session.py`'s source session and `COPIED` gain the question (Copy takes
+it); `tests/test_session_at_a_glance.py`'s `PLACES` gains `question` (Ruling 1621). The page
+hashes in `test_card_style` and `test_motion` were not touched: without a question the
+session page is the same byte for byte (Ruling 1623).
+
+### English msgids
+
+All without context: "question for families"; "Optional. Families can answer it when they
+sign up, for example about allergies. Answers are deleted the day after the session.";
+"answer"; "Optional. Only the club's organising team sees your answer, and it is deleted
+the day after the session."; "Please shorten your answer to %(limit_value)d characters (it
+has %(show_value)d)."; "Change your sign-up"; "Answers"; "If a session asks a question, only
+the club's organising team sees your answer, and it is deleted the day after the session.";
+"Allergies, or anything we should know?"; "Lukas is allergic to nuts."; "We bring a pram for
+the little one.".
+
+### Browser check
+
+Playwright and Chromium, an own server and database made by `demo`, at 390 × 844 and
+1280 × 900, light and dark; screenshots in the scratchpad. axe (WCAG 2.0/2.1 A and AA and
+best practice) finds nothing on any page checked: the gym's session page with its question,
+the lantern session's without one, the form sent back with a 520-character answer, the
+manage page with the box, the manage page of a started session with the answer as text, and
+the list at the door of both sessions. Nothing scrolls sideways on any of them. The box is
+316 × 89 px at 390 and 502 × 89 px at 1280, 17 px text, the card's colours in both modes,
+`aria-describedby="answer-help"`; with the length error `aria-invalid="true"` and
+`aria-describedby="id_answer_error answer-help"`, the sentence «Please shorten your answer to
+500 characters (it has 520).» under it and the red border. A sent sign-up leaves one entry in
+the tab's storage, `signup:<id>` with the name, email and numbers only, and no answer, before
+and after sending; «Check your email» does not show it, and the four confirmation emails
+in the server's console hold none of it. Saving only the answer on the manage page comes back
+«Gespeichert: 2 Erwachsene · 1 Kind» with the new answer in the box and sends no email. The
+form sent back with an answer and both manage pages are `Cache-Control: private, no-store`;
+the list at the door has the admin's `no-store`. On the list at 390 the answers wrap under
+the names and every Here button stays at 292–367 px, the table ending at 375. Printed (print
+emulation and a PDF), the question is above the table and the answers under the names in
+black.
+
+### Not done here
+
+The German (Rulings 1612, 1633) is the main session's, including the two demo answers, for
+which 1612 has no words; so is a look at the German pages at 390, where the session's
+question is the label and the German help line is longer. `tests/test_my_signups_email.py::
+test_the_subject_and_the_text_in_english` fails before this round as after it: its golden
+text lacks the «Name: …» line of `my_signups_body.txt`.

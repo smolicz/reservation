@@ -176,6 +176,20 @@ page, «Not to be missed», with its picture, date, place and a **Sign up**
 button; it also keeps its place in the list, unless it is the very next session
 anyway. A copy of the session starts without the tick.
 
+To ask families something before a session, type one **Question for families**
+(under **Places and fee**), for example "Allergies, or anything we should
+know?". The sign-up form then shows one optional box labelled with it, under
+the numbers, and a family can change or clear its answer on the page its
+email links to, as long as it can change the numbers. The answers may be
+health information, so only the organising team sees them: in the session's
+sign-up table (type in an answer given by phone there), on a sign-up's own
+page and under the names on the attendance list. They are never in an email,
+a calendar, the programme or any page families or the public see, and the
+history records that an answer changed, never what it says. They are deleted
+the day after the session (see **Deleting old data**); from then on no page
+shows them. The printed attendance list carries them too: throw the paper
+away after the session. Copy and Repeat take the question with the rest.
+
 When a session with a maximum is full, its page keeps the same sign-up form
 under the heading **Waiting list**, and families who sign up there join the
 waiting list. They see their number on the list, can change their numbers or
@@ -655,7 +669,10 @@ and start it again.
 
 Names and email addresses of sign-ups are deleted once the session ended more
 than `SIGNUP_RETENTION_DAYS` days ago (365 by default). This happens when the
-following command runs, so schedule it daily on the server with `crontab -e`:
+following command runs, so schedule it daily on the server with `crontab -e`.
+The same command first clears the answers to a session's question once the
+session ended more than a day ago, and says how many it cleared; the pages
+stop showing them at that moment even if the command has not run yet.
 
 ```
 15 3 * * * cd /path/to/reservation && docker compose exec -T app python manage.py purge_old_signups

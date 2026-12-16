@@ -35,7 +35,7 @@ def _session(day, start, end, *, picture, **values) -> Session:
 
 def _signup(session, name, adults, children, status=Signup.Status.CONFIRMED, *,
             confirmed_at=None, cancelled_at=None, waiting_since=None, late=False, no_show=False,
-            manual=False):
+            manual=False, answer=""):
     first, last = name.lower().split()
     if status == Signup.Status.CONFIRMED:
         confirmed_at = confirmed_at or session.starts_at - timedelta(days=5)
@@ -43,7 +43,7 @@ def _signup(session, name, adults, children, status=Signup.Status.CONFIRMED, *,
         session=session, name=name, email="" if manual else f"{first}.{last}@example.org",
         adults=adults, children=children, status=status, manual=manual,
         confirmed_at=confirmed_at, cancelled_at=cancelled_at, waiting_since=waiting_since,
-        late_cancel=late, no_show=no_show,
+        late_cancel=late, no_show=no_show, answer=answer,
     )
 
 
@@ -82,11 +82,16 @@ def create_examples(now: datetime | None = None) -> list[Session]:
             fee_text=_("CHF 5 per family, paid on arrival"),
             description=_("Climbing, balancing and running games for children and their parents. "
                           "Please bring indoor shoes."),
+            # A question families answer, seen in a first look: on a session to come, whose
+            # answers the purge leaves (Rulings 1611, 1631).
+            question=_("Allergies, or anything we should know?"),
         )
         gym.categories.add(toddlers, whole_family)
-        _signup(gym, "Anna Meier", 2, 1)
+        # Translators: an example family's answer to «Allergies, or anything we should know?».
+        _signup(gym, "Anna Meier", 2, 1, answer=_("Lukas is allergic to nuts."))
         _signup(gym, "Luca Brunner", 1, 2)
-        _signup(gym, "Sara Keller", 2, 2)
+        # Translators: an example family's answer to «Allergies, or anything we should know?».
+        _signup(gym, "Sara Keller", 2, 2, answer=_("We bring a pram for the little one."))
         _signup(gym, "Noah Huber", 2, 1)
         _signup(gym, "Mia Schneider", 1, 1, pending)
         _signup(gym, "Elias Weber", 2, 1, cancelled, cancelled_at=now - timedelta(days=2),
