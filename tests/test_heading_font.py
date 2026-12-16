@@ -721,14 +721,17 @@ def test_the_script_sends_it_and_styles_set_it():
     assert "for (const name of looks) {\n          const value = button.dataset[name];" in SCRIPT
 
 
-def test_ready_made_styles_set_the_same_font_for_headings(admin_client):
-    assert all(preset["heading_font"] == "same" for preset in PRESETS[:6])
+def test_ready_made_styles_set_their_own_font_for_headings(admin_client):
+    # Round 29 (Ruling 329): the old six set "same", the three two-font styles their own.
+    assert [preset["heading_font"] == "same" for preset in PRESETS] == [True] * 6 + [False] * 3
     set_appearance(font="modern", heading_font="classic")
     html = editor(admin_client)
     ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
     buttons = re.findall(r'<button type="button" class="appearance-preset"[^>]*>', ready_made)
     assert len(buttons) == len(PRESETS)
-    assert all('data-font="' in button and 'data-heading_font="same"' in button for button in buttons)
+    assert all('data-font="' in button for button in buttons)
+    assert [re.search(r'data-heading_font="([^"]*)"', button).group(1) for button in buttons] == [
+        preset["heading_font"] for preset in PRESETS]
     # Right after the font, as in the form.
     assert all(button.index("data-font=") < button.index("data-heading_font=") < button.index("data-corners=")
                for button in buttons)

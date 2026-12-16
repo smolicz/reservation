@@ -1,15 +1,20 @@
 """Round 29: ready-made styles with two colours and two fonts (Rulings 329-336, 350, §7)."""
+import re
 from itertools import product
+from pathlib import Path
 
 import pytest
 from django.utils import translation
 from django.utils.functional import Promise
 
+from tests.test_appearance_admin import CHANGE_URL
 from tests.test_second_colour import apart, oklch
+from theming.models import Appearance
 from theming.palette import TEXT_MIN, UI_MIN, build_palettes, contrast
 from theming.presets import PRESETS
 
 pytestmark = pytest.mark.django_db
+ROOT = Path(__file__).resolve().parent.parent
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 # The six styles as they were before this round, every old key (Ruling 330).
 OLD = [
@@ -43,6 +48,11 @@ NEW_KEYS = ["alpine", "meadow", "harbour"]
 
 def style(key):
     return next(preset for preset in PRESETS if preset["key"] == key)
+
+
+@pytest.fixture(autouse=True)
+def appearance():
+    return Appearance.load()
 
 
 def english(preset):
@@ -95,3 +105,60 @@ def test_the_second_colour_keeps_round_27s_guarantees(key, tinted, coloured_head
 def test_the_second_colour_is_a_second_hue_not_a_shade(key):
     preset = style(key)
     assert apart(oklch(preset["accent"])[2], oklch(preset["second_colour"])[2]) >= 60
+
+
+# --- the buttons and the swatch (Rulings 329, 333, 334, §7.2, §7.4) -------------------
+
+def style_buttons(client):
+    """The ready-made styles' buttons, whole, in the page's order (no earlier looks here)."""
+    html = client.get(CHANGE_URL, **EN).content.decode()
+    section = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    assert "Recently used" not in section
+    return re.findall(r'<button type="button" class="appearance-preset".*?</button>', section, re.S)
+
+
+def test_nine_buttons_the_new_three_last(admin_client):
+    buttons = style_buttons(admin_client)
+    assert len(buttons) == 9
+    assert [re.search(r"</span>(\w+)\s*</button>", button).group(1) for button in buttons] == [
+        "Forest", "Lake", "Berry", "Sunshine", "Coral", "Slate", "Alpine", "Meadow", "Harbour"]
+
+
+def test_each_button_carries_its_style_in_the_forms_order(admin_client):
+    for button, preset in zip(style_buttons(admin_client), PRESETS, strict=True):
+        assert button.startswith(
+            '<button type="button" class="appearance-preset"'
+            f' data-accent="{preset["accent"]}" data-second_colour="{preset["second_colour"]}"'
+            f' data-background="{preset["background"]}" data-font="{preset["font"]}"'
+            f' data-heading_font="{preset["heading_font"]}" data-corners="{preset["corners"]}"'
+            f' data-header="{preset["header"]}">'), preset["key"]
+
+
+def test_the_old_six_buttons_are_unchanged(admin_client):
+    # Byte for byte as before this round, swatch included.
+    for button, old in zip(style_buttons(admin_client), OLD):
+        assert button == (
+            f'<button type="button" class="appearance-preset" data-accent="{old["accent"]}"'
+            f' data-second_colour="" data-background="{old["background"]}" data-font="{old["font"]}"'
+            f' data-heading_font="same" data-corners="{old["corners"]}" data-header="{old["header"]}">\n'
+            f'      <span class="appearance-swatch" style="background:{old["accent"]}"'
+            f' aria-hidden="true"></span>{old["label"]}\n'
+            "    </button>")
+
+
+def test_a_two_colour_style_has_a_split_swatch(admin_client):
+    buttons = style_buttons(admin_client)
+    for button, new in zip(buttons[6:], NEW, strict=True):
+        swatch = (f'<span class="appearance-swatch" style="background:linear-gradient(90deg,'
+                  f' {new["accent"]} 50%, {new["second_colour"]} 50%)" aria-hidden="true"></span>')
+        assert swatch + new["label"] in button
+    assert all("gradient" not in button for button in buttons[:6])
+
+
+def test_the_swatch_rule_is_unchanged():
+    # The split swatch is the same circle: no new CSS, the border kept for forced colours.
+    template = (ROOT / "theming/templates/admin/theming/appearance/change_form.html").read_text()
+    assert (".appearance-swatch{flex:none;display:inline-block;width:1rem;height:1rem;"
+            "border-radius:50%;border:1px solid var(--body-quiet-color)}") in template
+    assert template.count(".appearance-swatch") == 1
+    assert ".appearance-preset-row{display:flex;flex-wrap:wrap;gap:.5rem}" in template

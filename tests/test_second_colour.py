@@ -503,14 +503,16 @@ def test_a_preset_look_with_a_second_colour_is_not_the_preset(admin_client):
     ]
 
 
-def test_ready_made_styles_clear_it(admin_client):
-    assert all(preset["second_colour"] == "" for preset in PRESETS[:6])
+def test_ready_made_styles_set_their_own(admin_client):
+    # Round 29 (Ruling 329): the old six clear it, the three two-colour styles set theirs.
+    assert [preset["second_colour"] == "" for preset in PRESETS] == [True] * 6 + [False] * 3
     set_appearance(second_colour="#e07a2e")
     html = editor(admin_client)
     ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
     buttons = re.findall(r'<button type="button" class="appearance-preset"[^>]*>', ready_made)
     assert len(buttons) == len(PRESETS)
-    assert all('data-second_colour=""' in button for button in buttons)
+    assert [re.search(r'data-second_colour="([^"]*)"', button).group(1) for button in buttons] == [
+        preset["second_colour"] for preset in PRESETS]
 
 
 def test_the_first_steps_look_step_does_not_count_it(admin_client):

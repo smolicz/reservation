@@ -55,8 +55,8 @@
   <h2 id="appearance-presets-heading">{% translate "Ready-made styles" %}</h2>
   <div class="appearance-preset-row">
   {% for preset in presets %}
-    <button type="button" class="appearance-preset" data-accent="{{ preset.accent }}" data-second_colour="" data-background="{{ preset.background }}" data-font="{{ preset.font }}" data-heading_font="same" data-corners="{{ preset.corners }}" data-header="{{ preset.header }}">
-      <span class="appearance-swatch" style="background:{{ preset.accent }}" aria-hidden="true"></span>{{ preset.label }}
+    <button type="button" class="appearance-preset" data-accent="{{ preset.accent }}" data-second_colour="{{ preset.second_colour }}" data-background="{{ preset.background }}" data-font="{{ preset.font }}" data-heading_font="{{ preset.heading_font }}" data-corners="{{ preset.corners }}" data-header="{{ preset.header }}">
+      <span class="appearance-swatch" style="background:{% if preset.second_colour %}linear-gradient(90deg, {{ preset.accent }} 50%, {{ preset.second_colour }} 50%){% else %}{{ preset.accent }}{% endif %}" aria-hidden="true"></span>{{ preset.label }}
     </button>
   {% endfor %}
   </div>
