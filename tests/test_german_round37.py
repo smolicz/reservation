@@ -26,7 +26,7 @@ def test_the_spotlight_in_german(client):
     card = spot(html)
     assert '<h2 id="spotlight-heading">Nicht verpassen</h2>' in html
     when = re.search(r'<span class="spotlight-when" id="spotlight-when">([^<]*)</span>', card).group(1)
-    assert re.fullmatch(r"\w+, \d{1,2}\. \w+ \d{4} · 14:00–17:00", when), when
+    assert re.fullmatch(r"\w+, \d{1,2}\. \w+ \d{4} · 14:00\u2060–\u206017:00", when), when
     assert when.split(",")[0] in {"Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"}
     assert "Anmelden" in card
 

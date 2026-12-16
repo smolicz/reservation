@@ -34,7 +34,7 @@ def test_day_words_in_german(client, monkeypatch):
     words = re.findall(r'<span class="chip chip-soon"><svg.*?</svg>([^<]*)</span>', html, re.S)
     assert words == ["Läuft gerade", "Heute", "Morgen"]
     page = client.get(f"/s/{running.public_id}/", **DE).content.decode()
-    assert "<strong>Läuft gerade</strong> · 08:00–10:00" in page
+    assert "<strong>Läuft gerade</strong> · 08:00\u2060–\u206010:00" in page
 
 
 def test_map_link_in_german(client, admin_client):

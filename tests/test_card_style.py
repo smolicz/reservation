@@ -532,10 +532,12 @@ VARYING = [
 ]
 # sha256 of each page below as served before this round, with VARYING blanked.
 PAGES_BEFORE = {
-    ("home", "list", "auto"): "d081338c8c46cddb4f6c75d011678f809f0e76a2825d3cdd40ddb1083dd40312",
-    ("home", "cards", "on"): "2b431248f52821bdfb81971ad1d5cb1320444115cf003e5f11eb0ad8c04e74be",
-    # Re-taken after round 43 changed the session page (its notices, links and form).
-    ("session", "list", "off"): "429ec414b40cbafb8c964148438f2fba2f4b2e6ac368f3c2d2e2bb1110211c83",
+    # Re-taken after round 44 joined the time ranges (Ruling 729): only the joiners changed.
+    ("home", "list", "auto"): "89c42a3ab760f51300481bb0429acd637df936d61fce5dd7ab7fa2a046b425bc",
+    ("home", "cards", "on"): "f11a6e490728e9247bd25b85606276ade2c0d1177f85444288a416656bd20e11",
+    # Re-taken after round 43 changed the session page (its notices, links and form), and
+    # after round 44 joined its time ranges.
+    ("session", "list", "off"): "ed979544df0a096b4c4ab59d02669a935d6a4989a1ad7a6f6c179d6c624d5fdf",
 }
 
 

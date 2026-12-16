@@ -8,13 +8,14 @@ It reads only what it is given, never the theme or an outer loop:
 - eager: a picture card's picture loads at once (the home page's first three);
 - still: the date tile has no transition name (the session page's rows, Ruling 577): a
   name there would match the same session on the next page, so it would fly unclicked.
-{% endcomment %}<a class="card session-card" href="{% url 'session_detail' session.public_id %}">
+{% endcomment %}{% load i18n daywords %}<a class="card session-card" href="{% url 'session_detail' session.public_id %}">
       {% if still %}{% include "signups/_date_tile.html" with when=session.starts_at vt_name="" %}{% else %}{% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}{% endif %}
       <span class="session-text">
         <strong>{{ session.title }}</strong>
-        <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>
+        <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|time_range:session.ends_at }}</span></span>
         <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
-        {% include "signups/_category_labels.html" with labels=session.categories.all card=True %}
+        {% if session.fee_text %}<span class="meta">{% include "signups/icons/ticket.svg" %}<span><span class="vh">{% translate "Admission fee" %}: </span>{{ session.fee_text }}</span></span>
+        {% endif %}{% include "signups/_category_labels.html" with labels=session.categories.all card=True %}
         {% if chips == "all" %}{% include "signups/_session_chips.html" %}{% elif chips == "example" %}{% include "signups/_session_chips.html" with word="" places_left=None %}{% endif %}
       </span>
       {% if cards %}{% if session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}"{% if session.pic_large_w > session.pic_w %} srcset="{{ session.pic_url }} {{ session.pic_w }}w, {{ session.pic_large_url }} {{ session.pic_large_w }}w" sizes="(min-width: 55rem) min(20.75rem, calc((100vw - 4rem) / 3)), (min-width: 37rem) calc((100vw - 3rem) / 2), calc(100vw - 2rem)"{% endif %} alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}"{% if not eager %} loading="lazy" decoding="async"{% endif %} style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% else %}<span class="session-panel" aria-hidden="true"></span>{% endif %}{% elif picture and session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}" alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}" loading="lazy" decoding="async" style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}

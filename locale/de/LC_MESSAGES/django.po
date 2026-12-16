@@ -1088,8 +1088,8 @@ msgstr "Nicht verpassen"
 
 #. Translators: the date line of the session in the spotlight on the home page, e.g. "Saturday, 19 December 2026 · 10:00–11:30".
 #, python-format
-msgid "%(weekday)s, %(day)s · %(start)s–%(end)s"
-msgstr "%(weekday)s, %(day)s · %(start)s–%(end)s"
+msgid "%(weekday)s, %(day)s · %(times)s"
+msgstr "%(weekday)s, %(day)s · %(times)s"
 
 msgid "Join the waiting list"
 msgstr "Auf die Warteliste setzen"

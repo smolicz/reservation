@@ -32,7 +32,7 @@ OLD_ROW = """\
       {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}
       <span class="session-text">
         <strong>{{ session.title }}</strong>
-        <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>
+        <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|time_range:session.ends_at }}</span></span>
         <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
         {% include "signups/_category_labels.html" with labels=session.categories.all card=True %}
         {% include "signups/_session_chips.html" %}
