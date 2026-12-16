@@ -121,6 +121,7 @@ main { flex: 1; padding-block: .5rem 3rem; }
 .facts dd, .meta, .party, .capacity p { display: flex; gap: .5rem; align-items: flex-start; }
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .facts .icon, .meta .icon, .party .icon, .capacity .icon { margin-top: .2em; color: var(--muted); }
+.facts .map-link { display: block; min-block-size: 1.5rem; }
 
 .capacity { margin: 0 0 1.5rem; }
 .capacity p { margin: 0 0 .5rem; color: var(--muted); font-variant-numeric: tabular-nums; }

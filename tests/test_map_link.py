@@ -168,10 +168,30 @@ def test_session_page_shows_the_link_with_escaped_ampersand(client):
     s = make_session(place=PLACE)
     body = client.get(reverse("session_detail", args=[s.public_id]), **EN).content.decode()
     href = SEARCH.replace("&", "&amp;")
+    # Ruling 274: the link is its own line under the place, in the place's span.
     assert (
-        f"<span>{PLACE.replace('&', '&amp;')} · "
-        f'<a href="{href}" rel="noreferrer">Open map</a></span>'
+        f"<span>{PLACE.replace('&', '&amp;')} "
+        f'<a class="map-link" href="{href}" rel="noreferrer">Open map</a></span>'
     ) in body
+
+
+@pytest.mark.parametrize("page", ["session_detail", "confirm", "manage"])
+def test_no_dot_before_the_map_link(client, page):
+    s = make_session(place=PLACE)
+    arg = s.public_id if page == "session_detail" else make_signup(s).token
+    body = client.get(reverse(page, args=[arg]), **EN).content.decode()
+    where = re.search(r'<dt class="vh">Where</dt><dd>.*?</dd>', body, re.S).group(0)
+    assert '<a class="map-link"' in where
+    assert "·" not in where
+
+
+def test_map_link_line_is_a_block_with_a_24px_target():
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parent.parent / "signups/static/signups/site.css").read_text()
+    rule = re.search(r"^\.facts \.map-link \{([^}]*)\}", css, re.M).group(1)
+    assert "display: block" in rule
+    assert "min-block-size: 1.5rem" in rule
 
 
 def test_session_page_uses_the_organisers_link(client):
