@@ -86,7 +86,7 @@ def test_rendered_subscribe_links_both_have_svg(client, settings):
 
 
 def test_site_css_stays_within_budget():
-    assert len(CSS.encode()) <= 18000  # round 24 added the categories
+    assert len(CSS.encode()) <= 18500  # round 24 added the categories, round 26 the mail hint
 
 
 def test_a_wrapped_footer_link_lines_up_with_the_club_name():

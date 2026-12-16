@@ -169,6 +169,13 @@ input[aria-invalid="true"] { border-color: var(--bad); }
   background: var(--bad); color: var(--card); font-size: .75rem; font-weight: 800;
 }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+/* "Did you mean …?" under the email field: empty, it takes no space. */
+.mail-hint { margin: .4rem 0 0; }
+.mail-hint button {
+  display: inline-block; width: auto; min-height: 1.5rem; padding: 0;
+  color: var(--link); background: none; border: 0; border-radius: 0;
+  line-height: inherit; text-align: start; text-decoration: underline; text-underline-offset: .15em;
+}
 
 /* Buttons: primary by default, .secondary outlined, .danger outlined in --bad */
 button, .button {

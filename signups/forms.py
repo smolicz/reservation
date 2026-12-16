@@ -30,6 +30,10 @@ class NumbersForm(forms.Form):
         return cleaned
 
 
+# The email field's help line and its mail hint, in the session page.
+DESCRIBED_BY = "email-help mail-hint"
+
+
 class SignupForm(NumbersForm):
     name = forms.CharField(label=_("Name"), max_length=200)
     email = forms.EmailField(label=_("Email"), max_length=254)
@@ -41,5 +45,22 @@ class SignupForm(NumbersForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["name"].widget.attrs["autocomplete"] = "name"
-        self.fields["email"].widget.attrs["autocomplete"] = "email"
+        self.fields["email"].widget.attrs.update(
+            {
+                "autocomplete": "email",
+                # The help line, then the line address.js fills with a hint (Ruling 269).
+                "aria-describedby": DESCRIBED_BY,
+                # Translators: under the email field when its domain looks mistyped. Keep {address}: the suggested address goes there, as a button.
+                "data-hint": _("Did you mean {address}?"),
+            }
+        )
         self.fields["website"].widget.attrs.update({"tabindex": "-1", "autocomplete": "off"})
+
+    def full_clean(self):
+        super().full_clean()
+        # Set on the widget, the description replaces the one Django gives a field with
+        # an error, so the error list is named first here, as Django would.
+        if self.has_error("email"):
+            self.fields["email"].widget.attrs["aria-describedby"] = (
+                f"{self['email'].auto_id}_error {DESCRIBED_BY}"
+            )
