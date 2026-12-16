@@ -53,6 +53,10 @@ def font_faces_css(family: str, stem: str, weights: str) -> str:
         for subset, ranges in FONT_SUBSETS
     )
 
+# The stored dark mode choice as the mode the pages show (Rulings 529, 538).
+MODES = {Appearance.DarkMode.AUTO: "auto", Appearance.DarkMode.OFF: "light",
+         Appearance.DarkMode.ON: "dark"}
+
 # Larger text (Ruling 338): 18px at the usual 16px, scaled by the member's own setting. Every
 # size on the members' pages is in rem, so this one root size scales them all.
 LARGER_TEXT = "html{font-size:112.5%}"
@@ -158,7 +162,7 @@ class Theme:
     header: str = "light"  # the style: "light" or "colour"
     pattern: str = "none"  # the header band's pattern: "none", "dots", "waves" or "confetti"
     layout: str = "list"  # the home page's sessions: "list" or "cards" (picture cards)
-    dark_mode: bool = True  # False: always light, whatever the device says
+    mode: str = "auto"  # "auto" follows the device; "light" or "dark" whatever it says (Ruling 538)
     font_faces: str = ""  # the @font-face rules of the text and heading families; empty for standard
     font_preload: str | None = None  # URL of the text font's latin file, for <link rel="preload">
     font: str = "standard"  # the saved text font; the drawn pictures write their facts in it
@@ -315,7 +319,7 @@ def theme_from(appearance: Appearance) -> Theme:
         # Only a known value: it becomes a class name on every page.
         pattern=appearance.pattern if appearance.pattern in Appearance.Pattern.values else "none",
         layout=appearance.layout if appearance.layout in Appearance.Layout.values else "list",
-        dark_mode=appearance.dark_mode != Appearance.DarkMode.OFF,
+        mode=MODES.get(appearance.dark_mode, "auto"),  # an unknown value follows the device
         font_faces=(font_faces_css(*face) if face else "")
         + (font_faces_css(*heading_face) if heading_face else ""),
         font_preload=font_url(face[1], "latin") if face else None,

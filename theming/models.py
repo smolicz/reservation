@@ -130,6 +130,7 @@ class Appearance(models.Model):
     class DarkMode(models.TextChoices):
         AUTO = "auto", _("Follow the device")
         OFF = "off", _("Always light")
+        ON = "on", _("Always dark")  # Ruling 528: the same dark palette on every device
 
     accent = models.CharField(
         _("Club colour"), max_length=7, default="#1f6f5c", validators=[validate_colour]
@@ -187,7 +188,9 @@ class Appearance(models.Model):
         _("Dark mode"), max_length=4, choices=DarkMode, default=DarkMode.AUTO,
         help_text=_(
             "Phones and computers set to dark mode get a dark version of the pages. "
-            "Choose “Always light” if your logo or cover picture does not suit a dark page."
+            "Choose “Always light” if your logo or cover picture does not suit a dark page, "
+            "or “Always dark” if the club's look is dark (your logo must then read on a dark "
+            "background)."
         ),
     )
     club_name = models.CharField(_("Club name"), max_length=100, blank=True)

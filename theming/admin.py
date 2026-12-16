@@ -416,7 +416,7 @@ def preview_view(request):
         position = COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"])
         theme = replace(theme, cover=Cover(BLANK, BLANK, 640, 240, 640, 240, position))
     mode = "dark" if request.GET.get("mode") == "dark" else "light"
-    if not theme.dark_mode:
+    if theme.mode == "light":
         mode = "light"  # an always-light club's dark preview shows what a dark-mode device gets
     if request.GET.get("page") == "session":
         return render(request, "signups/session_detail.html", preview_context(theme, mode))

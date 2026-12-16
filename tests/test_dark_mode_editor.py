@@ -32,8 +32,14 @@ def test_the_select_closes_the_colours_with_its_help(admin_client):
     start = names.index("accent")
     # Round 36: the last of the "Colours" section, before "Letters" (Ruling 429).
     assert names[start:start + 5] == ["accent", "second_colour", "background", "dark_mode", "font"]
-    assert "Choose “Always light” if your logo or cover picture does not suit a dark page." in html
+    # Round 40 (Rulings 528, 544, 545): the help names "Always dark" and what it asks of the logo.
+    assert (
+        "Choose “Always light” if your logo or cover picture does not suit a dark page, "
+        "or “Always dark” if the club's look is dark (your logo must then read on a dark "
+        "background)."
+    ) in html
     assert '<option value="auto" selected>' in html and "Always light" in html
+    assert '<option value="on">Always dark</option>' in html
 
 
 def test_a_view_only_organiser_gets_no_select_but_the_note(client):
