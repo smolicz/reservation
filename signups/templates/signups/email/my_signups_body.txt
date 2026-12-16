@@ -1,0 +1,12 @@
+{% load i18n %}{% autoescape off %}{% translate "Hello," %}
+
+{% for entry in entries %}{% with session=entry.session signup=entry.signup %}{{ session.title }}
+{% translate "When" %}: {% include "signups/email/_when.txt" %}
+{% translate "Where" %}: {{ session.place }}
+{% translate "Your sign-up" %}: {% include "signups/_people.html" %}
+{% if entry.state %}{{ entry.state }}
+{% endif %}{{ entry.label }}: {{ entry.link }}
+
+{% endwith %}{% endfor %}{% if more_line %}{{ more_line }}
+
+{% endif %}{% include "signups/email/_questions.txt" %}{{ club_name }}{% endautoescape %}

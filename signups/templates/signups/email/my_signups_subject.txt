@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate with club=club_name %}Your sign-ups at {{ club }}{% endblocktranslate %}{% endautoescape %}
