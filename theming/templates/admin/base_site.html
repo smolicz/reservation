@@ -4,7 +4,7 @@
 
 {% block extrastyle %}{{ block.super }}
 {# The club name link uses the branding colour; buttons that are not in the club colour keep Django's white text; links in messages take the message's text colour; paginator hover text stays readable on the hover colour in both modes. #}
-<style>{{ theme.admin_css }}#site-name a:link,#site-name a:visited{color:var(--header-branding-color)}#site-name img{vertical-align:middle;margin-inline-end:.5rem}.deletelink,.closelink,.cancel-link,.delete-confirmation input[type="submit"],.calendar td.selected a,.calendar-cancel,.object-tools a{--button-fg:#ffffff;--object-tools-fg:#ffffff}ul.messagelist li a{color:inherit;text-decoration:underline}.paginator a:focus,.paginator a:hover{color:var(--body-bg)}</style>
+<style>{{ theme.admin_css }}#site-name a:link,#site-name a:visited{color:var(--header-branding-color)}#site-name img{vertical-align:middle;margin-inline-end:.5rem}.deletelink,.closelink,.cancel-link,.delete-confirmation input[type="submit"],.calendar td.selected a,.calendar-cancel,.object-tools a{--button-fg:#ffffff;--object-tools-fg:#ffffff}ul.messagelist li a{color:inherit;text-decoration:underline}.paginator a:focus,.paginator a:hover{color:var(--body-bg)}.toplinks a{display:inline-block;min-block-size:24px;line-height:24px}</style>
 {% endblock %}
 
 {% block branding %}
