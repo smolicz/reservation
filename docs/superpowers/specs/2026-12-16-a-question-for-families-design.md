@@ -327,3 +327,108 @@ text lacks the «Name: …» line of `my_signups_body.txt`.
     English like the command's other lines.
   - `tests/test_german_round60.py` (7 tests) was red on the catalogue before and is green.
     The catalogue has 810 translated messages.
+
+## 6. Code review (Rulings 1661–1666)
+
+A review of the code as built. Where it found a gap, these bind; they replace what they name.
+The tests are in `tests/test_family_review.py` (50), besides the re-pinned ones named below.
+
+- **1661 – Tests that do not depend on the order they run in.** Found:
+  `test_the_field_is_the_questions_and_optional` and
+  `test_500_characters_with_line_breaks_pass_and_501_do_not` built `SignupForm` outside a
+  request and compared English words; run alone they met German, the default, and failed.
+  Done: both pin English with `translation.override("en")`. Every `tests/test_family_*.py`
+  file then passes on its own, one file per run.
+  - **1667a – One test per run, too.** Each of the 152 tests of the six family files also
+    passes run alone, one test per pytest run; no other test had the problem.
+- **1662 – No filtering by answer.** Found: `/admin/signups/signup/?answer__icontains=Nuss`
+  listed the matches (Django's `lookup_allowed` accepts any lookup on the model's own
+  fields), against Ruling 1650n and putting health words into addresses and logs. Done:
+  `SignupAdmin.lookup_allowed` refuses every lookup whose first part is `answer`, and the
+  list answers 400. Tested with `answer__icontains`, `answer`, `answer__regex` and
+  `answer__isnull`; the list, its five filters, the search by name and by email and the
+  ordering work as before, and a search for a word of an answer finds nothing.
+  - **1667b – Through the sessions' list.** `/admin/signups/session/?signups__answer__icontains=`
+    was already refused by Django (a lookup across a relation must be a list filter); a test
+    pins it, and nothing else changed there.
+- **1663 – Answers expire at the end of the session's day.** Found: the pages hid an answer 24
+  hours after the end (`ANSWERS_KEPT`) and the purge cleared it from then, so with the daily
+  run at 03:15 an answer could stay in the database for up to about 48 hours, while the
+  privacy page says «deleted the day after the session». Done: `ANSWERS_KEPT` is gone.
+  `signups.models.answers_cutoff(now=None)` gives the start of today on the club's clock
+  (Europe/Zurich); `Session.answers_expired(now)` is `ends_at < answers_cutoff(now)`, and
+  `purge_old_signups` clears the answers of sessions with `ends_at < answers_cutoff(now)`, so
+  the two agree at every instant and the 03:15 run deletes the answers on the day after the
+  session. This replaces the 24 hours of Rulings 1606, 1627, 1628, 1650a and 1650c. The
+  comments, docstrings, the command's help and the README's two paragraphs say so; the words
+  families read («the day after the session») were already right and stay. Tested across both
+  daylight-saving nights of 2027 (an evening session the day before 28 March and one ending at
+  00:30 on it; the same on 30/31 October), each with the purge of the morning before (clears
+  nothing) and of the morning after (clears it), and, at eight instants including midnight,
+  the last second before the spring jump and both passes of the autumn's 02:30, that the purge
+  clears exactly the answers that `answers_expired()` hides.
+  - **1663b – An end moved forward.** A past session whose end an organiser moves to today
+    before the purge has run shows its answers again, and the purge then keeps them to the end
+    of that day. The window is from midnight to the 03:15 run, at most 3¼ hours; accepted.
+  - **1667c – A session that ends at midnight.** It ends on the new day, so its answers are
+    kept to the end of that day: the rule is the local date of `ends_at`, without exceptions.
+    An evening session's answers go about four hours after its end; one that ends at 00:30
+    keeps them almost a day (22½ hours on the short spring day).
+  - **1667d – Re-pinned tests.** The tests that assumed 24 hours (in `test_family_question.py`,
+    `test_family_answer_pages.py` and the fixture of `test_family_answer_nowhere.py`) built
+    sessions that ended 23 or 25 hours, or one hour, ago; under the new rule their meaning
+    would depend on the time of day the suite runs (a session that ended 23 hours ago is
+    yesterday's unless it runs after 23:00, one that ended an hour ago is yesterday's from
+    midnight to 01:00). They now build a session that ended as today began (kept until
+    tonight) or a second before (expired). `test_answers_expire_24_hours_after_the_end`
+    became `test_answers_expire_at_the_midnight_after_the_end`, and
+    `test_the_purge_clears_the_answers_of_sessions_that_ended_a_day_ago` became
+    `…_that_ended_before_today`.
+- **1664 – A move takes the answer only to the same question.** Found: moving a sign-up to
+  another session on its own admin page kept its answer, though the answer may belong to a
+  question the new session does not ask. Done: `SignupAdmin.save_model` compares the old and
+  the new session's questions after `strip()` (an empty question is another question than a
+  non-empty one); when they differ it clears the answer in the same save, writing `answer`
+  even when the page had no box for it, and tells the organiser with a `messages.warning`.
+  The same question keeps the answer and says nothing.
+  - **1667e – Only an answer that was there.** The warning comes only when an answer was
+    removed: moving a sign-up without one says nothing. An answer typed into the box with
+    the move counts as the answer: kept for the same question, removed (with the warning) for
+    another.
+  - **1667f – An expired answer never goes along.** When the old session's answers have
+    expired (the purge has not run yet), the move clears the answer whatever the questions,
+    so an answer due for deletion never shows again under a session to come. It goes without
+    a word: no page showed it any more, and the page had no box for it.
+  - **1667g – The words.** «The new session does not ask the same question, so the family's
+    answer was removed.», in the voice of the map link's notice.
+- **1665 – Nothing is written to a cancelled sign-up.** Found: an old manage tab sent after
+  deregistering in another one still went through: `change_answer` rewrote the answer, and
+  `change_numbers` the numbers and the answer, of the cancelled sign-up, and the page came
+  back to «?saved=1#saved», which shows no notice for a cancelled sign-up. Done: both services
+  leave a cancelled sign-up as it is, checked under the session's lock after re-reading it;
+  the manage view treats «update» from a cancelled sign-up as a stale post and goes back to
+  the page (302, no `saved`), as it does for «Deregister» on a sign-up already deregistered
+  or «Sign up again» on one that is not.
+  - **1667h – The numbers too.** `change_numbers` on a cancelled sign-up writes neither the
+    numbers nor the answer, moves nobody up and returns 0: the page of a cancelled sign-up
+    has no form to change, so such a post is always stale, and «Sign up again» comes back with
+    the numbers the family had when it deregistered.
+- **1666 – A sent form with an answer says where the answer is changed.** Found: a family
+  already signed up (confirmed, waiting or cancelled) that sends the form again gets only
+  its link (Ruling 1624), and the answer it typed is dropped without a word. Done: the view
+  adds `?answered=1` to the redirect to «Check your email» whenever the form's answer is not
+  empty after trimming, whatever the address's state, the honeypot's catch included, so the
+  address and the flag tell nothing; the flag says only that an answer was given, never what
+  it was, and nothing goes into the session. With the flag the page adds one line between
+  the steps and «Nothing there…»: «Already signed up? Then your earlier answer stays; you can
+  change it with the link in the email.» Without an answer, or without a question, the
+  address and the page are as before, byte for byte.
+  - **1667i – A pending sign-up and a cancelled one.** A pending sign-up's re-send takes the
+    new answer (Ruling 1624), so for it the line's first half does not hold; but it is not
+    signed up yet (it counts once the link is opened, as the page's steps say), and the line
+    stays as it is. A cancelled family changes its answer once it has signed up again on the
+    page the link opens.
+  - **1667j – The English msgids** (no context): «The new session does not ask the same
+    question, so the family's answer was removed.» and «Already signed up? Then your earlier
+    answer stays; you can change it with the link in the email.», the second with a
+    translators' comment. The German is the main session's.
