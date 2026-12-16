@@ -379,3 +379,16 @@ def test_css_block_follows_the_chips_rule_and_uses_the_club_colours():
     assert "var(--muted)" in label and "var(--bg)" in label and "var(--border)" in label
     # Smaller and quieter than a status chip (17px, bold), and running text keeps 16px.
     assert "var(--radius)" in label and "font-weight" not in label and "font-size: 1rem" in label
+
+
+def test_chosen_chip_has_a_thicker_border_in_forced_colours():
+    """Ruling 298: forced colours drop the fill, so the chosen chip's border is 2px there."""
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parent.parent / "signups/static/signups/site.css").read_text()
+    block = css[css.index("/* Categories (round 24)"):]
+    block = block[: block.index("\n\n")]
+    forced = re.search(r"@media \(forced-colors: active\) \{(.*?)\}\s*\}", block, re.S)
+    assert forced and re.fullmatch(
+        r"\s*\.category-chip\[aria-current\] span \{ border-width: 2px; ", forced.group(1)
+    )
