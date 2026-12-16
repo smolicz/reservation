@@ -391,7 +391,9 @@ class AppearanceAdmin(admin.ModelAdmin):
             logo = ["current_logo"] if has_logo else []
             cover = ["cover_previews"] if has_cover else []
         fieldsets = [
-            (None, {"fields": [*LOOK, *logo, "club_name", "home_screen_icons", "welcome_text"]})
+            # The tick right after the logo's own fields (Ruling 351), with or without a logo.
+            (None, {"fields": [*LOOK, *logo, "logo_alone", "club_name", "home_screen_icons",
+                               "welcome_text"]})
         ]
         if cover:
             fieldsets.append((_("Cover picture"), {"fields": cover}))

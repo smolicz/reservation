@@ -105,3 +105,91 @@ def test_saving_clears_the_cached_appearance():
     assert Appearance.load().logo_alone is True
     cache.clear()
     assert Appearance.load().logo_alone is True
+
+
+# --- the form and its place (Ruling 351, §7.4) ------------------------------------------------
+
+import re  # noqa: E402
+from html import unescape  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, form_data, staff_client  # noqa: E402
+from theming.forms import AppearanceForm  # noqa: E402
+from theming.history import LOOK  # noqa: E402
+
+
+def editor_page(client):
+    Appearance.load()  # the one row the page edits
+    response = client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def rows(html):
+    """The editor's field rows in page order, by their field name."""
+    return re.findall(r'<div class="form-row[^"]*\bfield-(\w+)', html)
+
+
+def test_the_form_has_it_after_the_look_and_before_the_club_name():
+    fields = AppearanceForm.Meta.fields
+    assert tuple(fields[:len(LOOK)]) == LOOK
+    assert fields[len(LOOK):] == ["logo_alone", "club_name", "welcome_text"]
+
+
+def test_without_a_logo_it_follows_the_logo_upload(admin_client):
+    order = rows(editor_page(admin_client))
+    start = order.index("logo_upload")
+    assert order[start:start + 3] == ["logo_upload", "logo_alone", "club_name"]
+    assert order[start - 1] == "dark_mode"
+
+
+def test_with_a_logo_it_follows_the_remove_box(admin_client):
+    set_appearance(logo=PNG, logo_type="image/png")
+    order = rows(editor_page(admin_client))
+    start = order.index("current_logo")
+    assert order[start:start + 5] == ["current_logo", "logo_upload", "remove_logo", "logo_alone", "club_name"]
+
+
+def test_the_tick_has_its_label_and_help(admin_client):
+    html = editor_page(admin_client)
+    box = re.search(r'<input type="checkbox" name="logo_alone"[^>]*>', html).group(0)
+    assert 'id="id_logo_alone"' in box and "checked" not in box
+    assert 'aria-describedby="id_logo_alone_helptext"' in box
+    assert re.search(r'<label[^>]*for="id_logo_alone"[^>]*>Logo only in the header</label>', html)
+    help_text = re.search(r'<div class="help" id="id_logo_alone_helptext">\s*<div>(.*?)</div>', html, re.S)
+    assert unescape(help_text.group(1)) == HELP
+    set_appearance(logo_alone=True)
+    assert re.search(r'<input type="checkbox" name="logo_alone"[^>]*\bchecked\b', editor_page(admin_client))
+
+
+def test_the_editor_saves_and_clears_the_tick(admin_client):
+    set_appearance(logo=PNG, logo_type="image/png")
+    assert admin_client.post(CHANGE_URL, form_data(logo_alone="on")).status_code == 302
+    assert Appearance.objects.get().logo_alone is True
+    assert admin_client.post(CHANGE_URL, form_data()).status_code == 302
+    assert Appearance.objects.get().logo_alone is False
+
+
+def test_removing_the_logo_keeps_the_tick(admin_client):
+    """Without a logo the header shows the name; a new logo brings the choice back (Ruling 353)."""
+    set_appearance(logo=PNG, logo_type="image/png")
+    admin_client.post(CHANGE_URL, form_data(logo_alone="on", remove_logo="on"))
+    appearance = Appearance.objects.get()
+    assert appearance.logo_alone is True and appearance.logo_type == ""
+
+
+def test_a_view_only_user_sees_it_without_a_box(client):
+    set_appearance(logo=PNG, logo_type="image/png", logo_alone=True)
+    html = editor_page(staff_client(client, "view_appearance"))
+    order = rows(html)
+    assert order[order.index("current_logo"):order.index("current_logo") + 3] == [
+        "current_logo", "logo_alone", "club_name"]
+    assert 'name="logo_alone"' not in html
+    row = html[html.index("field-logo_alone"):html.index("field-club_name")]
+    assert "Logo only in the header" in row
+    assert re.search(r'<img src="[^"]*/admin/img/icon-yes\.svg" alt="True">', row)
+    Appearance.objects.update(logo=None, logo_type="", logo_alone=False)
+    cache.clear()
+    order = rows(editor_page(client))
+    assert "current_logo" not in order
+    assert order[order.index("dark_mode"):order.index("dark_mode") + 3] == [
+        "dark_mode", "logo_alone", "club_name"]
