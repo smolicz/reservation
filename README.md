@@ -169,7 +169,8 @@ where there is none.
 In the organiser area, open **Website → Appearance**.
 
 - **Ready-made styles:** six styles (Forest, Lake, Berry, Sunshine, Coral and
-  Slate) set the colour, background, letters and corners with one click.
+  Slate) set the colour, background, letters, corners and header with one
+  click.
 - **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
   the colour picker. Text always stays readable, in light and in dark mode.
   Where your colour would be hard to read as a link, the site uses a slightly
@@ -179,10 +180,17 @@ In the organiser area, open **Website → Appearance**.
   shape.
   Once a logo is saved, or as soon as you choose a new logo file, its main
   colours appear next to the colour picker under **From your logo**; one
-  click makes a colour the club colour.
+  click makes a colour the club colour. The cover picture's main colours
+  appear the same way under **From your cover picture** (only mid-tones: pale
+  skies and dark shadows make poor club colours).
 - **Background**, **Font** and **Corners:** a plain or lightly tinted
   background, standard, rounded or classic letters, and square, soft or round
   corners.
+- **Header:** the band at the top of every page is either light, or in the
+  club colour with the club name in white or dark letters, whichever reads
+  better. In dark mode the band is a deep shade of the club colour. A logo
+  sits on a small white plate there, so dark logos stay legible. On Android
+  phones the browser bar takes the same colour.
 - **Logo:** a PNG, JPEG or WebP picture of at most 300 KB. It appears at the top
   of every page, in the organiser area, in emails, on posters and in link
   previews, for example in WhatsApp. Some mail programs, such as the classic
@@ -198,9 +206,13 @@ In the organiser area, open **Website → Appearance**.
 - **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
 - **Welcome text:** a few words at the top of the home page.
 
-The preview below the form shows a session page in light and dark mode side
-by side, and the confirmation email members receive, and follows your changes
-as you make them. Once you save, members see the new look straight away.
+The preview below the form shows the home page in light and dark mode side
+by side, with your real upcoming sessions, and the confirmation email members
+receive; **Show** switches the two pages to a session page. It follows your
+changes as you make them, including the club name, the welcome text, the
+cover's focus and a new cover picture you have chosen but not yet saved
+(nothing is uploaded before **Save**). Once you save, members see the new look
+straight away.
 
 Emails to members carry the club's colours, font and logo too; each one also
 has a plain-text version for mail programs that prefer it.

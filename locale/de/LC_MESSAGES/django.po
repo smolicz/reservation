@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 03:14+0100\n"
+"POT-Creation-Date: 2026-12-16 03:58+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -24,6 +24,19 @@ msgstr[1] ""
 "%(count)d E-Mails konnten nicht gesendet werden. Bitte informieren Sie diese "
 "Personen selbst."
 
+#, python-format
+msgid "Moved up from the waiting list: %(names)s."
+msgstr "Von der Warteliste nachgerückt: %(names)s."
+
+#, python-format
+msgid ""
+"These families on the waiting list are larger than the new maximum and "
+"cannot move up: %(names)s. Please tell them."
+msgstr ""
+"Diese Familien auf der Warteliste sind grösser als die neue maximale "
+"Personenzahl und können nicht nachrücken: %(names)s. Bitte informieren Sie "
+"sie."
+
 #, python-brace-format
 msgid "{field}, date"
 msgstr "{field}, Datum"
@@ -31,6 +44,13 @@ msgstr "{field}, Datum"
 #, python-brace-format
 msgid "{field}, time"
 msgstr "{field}, Zeit"
+
+msgid ""
+"This sign-up was changed meanwhile, by the family or by the waiting list. "
+"Reload the page to see the change."
+msgstr ""
+"Diese Anmeldung wurde inzwischen geändert, von der Familie oder durch die "
+"Warteliste. Laden Sie die Seite neu, um die Änderung zu sehen."
 
 msgid "Delete"
 msgstr "Löschen"
@@ -1077,6 +1097,9 @@ msgstr "Sanft"
 msgid "Round"
 msgstr "Rund"
 
+msgid "Light"
+msgstr "Hell"
+
 msgid "Club colour"
 msgstr "Vereinsfarbe"
 
@@ -1088,6 +1111,12 @@ msgstr "Schrift"
 
 msgid "Corners"
 msgstr "Ecken"
+
+msgid "Header"
+msgstr "Kopfzeile"
+
+msgid "The band at the top of every page."
+msgstr "Das Band zuoberst auf jeder Seite."
 
 msgid "Club name"
 msgstr "Vereinsname"
@@ -1126,5 +1155,17 @@ msgstr "Farbe %%s verwenden"
 msgid "From your logo:"
 msgstr "Aus Ihrem Logo:"
 
+msgid "From your cover picture:"
+msgstr "Aus Ihrem Titelbild:"
+
 msgid "Ready-made styles"
 msgstr "Vorlagen"
+
+msgid "Show"
+msgstr "Anzeigen"
+
+msgid "Home page"
+msgstr "Startseite"
+
+msgid "Session page"
+msgstr "Anlass-Seite"
