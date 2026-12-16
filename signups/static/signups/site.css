@@ -263,7 +263,7 @@ button, .button {
 .session-list { display: grid; gap: .875rem; margin: 0; padding: 0; list-style: none; }
 .session-card { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin: 0; color: var(--text); text-decoration: none; }
 .session-card:hover, .session-card:focus-visible { border-color: var(--link); }
-.session-text { flex: 1 1 10rem; display: grid; gap: .2rem; min-width: 0; }
+.session-text { flex: 1 1 10rem; display: grid; gap: .2rem; min-width: 0; text-wrap: pretty; }
 .session-text > * { min-width: 0; }
 .session-text strong { font-size: 1.125rem; line-height: 1.3; margin-bottom: .1rem; }
 .session-thumb { order: -1; flex: 1 0 100%; width: 100%; height: auto; aspect-ratio: 3 / 1; object-fit: cover; border-radius: var(--radius); }
