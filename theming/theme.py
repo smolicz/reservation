@@ -67,6 +67,18 @@ LARGER_TEXT = "html{font-size:112.5%}"
 # Agrees with SessionPicture.position_of (a test checks it); theming cannot import signups.
 COVER_POSITIONS = {"top": "center top", "middle": "center", "bottom": "center bottom"}
 
+# The soft glow (Rulings 1526, 1527): two radial glows from the top corners over the page
+# colour, left and right in both languages, the sizes radii. `html body`, so it beats site.css's
+# `body` rule, which comes later. Then the plain page where more contrast is asked for, in forced
+# colours and on paper.
+GLOW_CSS = (
+    "html body{background:"
+    "radial-gradient(min(70vw, 60rem) 45rem at 0 0, var(--glow-a), transparent 70%) no-repeat,"
+    "radial-gradient(min(70vw, 60rem) 45rem at 100% 0, var(--glow-b), transparent 70%) no-repeat,"
+    "var(--bg)}"
+    "@media (prefers-contrast: more), (forced-colors: active), print{html body{background:var(--bg)}}"
+)
+
 # (card radius, button radius)
 RADII = {
     "square": ("4px", "4px"),
@@ -119,9 +131,11 @@ def _admin_dark(palette: Palette, link: str) -> str:
     ])
 
 
-def _colours(palette: Palette, second: bool = False) -> str:
+def _colours(palette: Palette, second: bool = False, glow: bool = False) -> str:
     """The palette's custom properties. The second colour's only when the club chose one
-    (§8.2): without them site.css falls back to the club colour's."""
+    (§8.2): without them site.css falls back to the club colour's. The glow's only with a soft
+    glow, ``transparent`` for a scheme that has none (Ruling 1525), so it never shows the
+    other scheme's."""
     colours = (
         f"--bg:{palette.bg};--card:{palette.card};--text:{palette.text};"
         f"--muted:{palette.muted};--border:{palette.border};"
@@ -135,6 +149,8 @@ def _colours(palette: Palette, second: bool = False) -> str:
             f"--second:{palette.second};--on-second:{palette.on_second};"
             f"--second-edge:{palette.second_edge};"
         )
+    if glow:
+        colours += f"--glow-a:{palette.glow_a or 'transparent'};--glow-b:{palette.glow_b or 'transparent'};"
     return colours
 
 
@@ -188,6 +204,10 @@ class Theme:
     card_style: str = "soft"  # "soft", "outline" or "bold": how the cards stand out (Ruling 552)
     motion: str = "none"  # "none", "fade" or "rise": how the sessions appear when scrolling (Ruling 641)
     month_overview: bool = False  # a small calendar above the home page's list (Ruling 900)
+    glow: bool = False  # the soft glow behind the members' pages (Ruling 1505)
+    # The organiser area's (light, dark) palettes when they are not light and dark: without the
+    # glow, which steps the families' link (Rulings 1508, 1540e).
+    admin_palettes: tuple[Palette, Palette] | None = None
 
     @property
     def icon_url(self) -> str:
@@ -232,13 +252,18 @@ class Theme:
         return LARGER_TEXT if self.text_size == "larger" else ""
 
     @property
+    def _glow(self) -> str:
+        # Nothing without a glow: plain and tinted stay byte for byte (Ruling 1524).
+        return GLOW_CSS if self.glow else ""
+
+    @property
     def css(self) -> SafeString:
         light, dark = self.light, self.dark
         return SafeString(
-            f":root{{color-scheme:light dark;{_colours(light, self.has_second)}{self._card_props(light)}"
-            f"{self._shape()}}}"
-            f"{self._text}"
-            f"@media (prefers-color-scheme: dark){{:root{{{_colours(dark, self.has_second)}"
+            f":root{{color-scheme:light dark;{_colours(light, self.has_second, self.glow)}"
+            f"{self._card_props(light)}{self._shape()}}}"
+            f"{self._text}{self._glow}"
+            f"@media (prefers-color-scheme: dark){{:root{{{_colours(dark, self.has_second, self.glow)}"
             f"{self._card_props(dark)}}}}}"
             f"{self.font_faces}"
         )
@@ -251,7 +276,7 @@ class Theme:
         screen = self.css if self.mode == "auto" else self.css_for_mode(self.mode, only=True, text=True)
         light = self.light
         return SafeString(
-            f"{screen}@media print{{:root{{color-scheme:light;{_colours(light, self.has_second)}"
+            f"{screen}@media print{{:root{{color-scheme:light;{_colours(light, self.has_second, self.glow)}"
             f"{self._card_props(light)}}}}}"
         )
 
@@ -263,10 +288,11 @@ class Theme:
         ``html[data-theme=…]`` (set by its colour-theme toggle), so the light
         block matches both to win in every mode.
         """
-        light_link, dark_link = admin_links(self.light, self.dark)
-        dark = _admin_dark(self.dark, dark_link)
+        light, dark = self.admin_palettes or (self.light, self.dark)
+        light_link, dark_link = admin_links(light, dark)
+        dark = _admin_dark(dark, dark_link)
         return SafeString(
-            f":root,html[data-theme]{{{_admin_light(self.light, light_link)}}}"
+            f":root,html[data-theme]{{{_admin_light(light, light_link)}}}"
             f'@media (prefers-color-scheme: dark){{:root:not([data-theme="light"]){{{dark}}}}}'
             f'html[data-theme="dark"]{{{dark}}}'
         )
@@ -274,15 +300,17 @@ class Theme:
     def css_for_mode(self, mode: str, only: bool = False, text: bool = False) -> SafeString:
         """One mode's variables. `only` also refuses browsers' own darkening of the page
         (Chrome's and Samsung Internet's "dark websites"), for a club that keeps its pages light.
-        `text` adds the text size and the cards' style, for members' pages: the programme and
-        the poster size their text for paper and have no cards (§8.1, Ruling 567)."""
+        `text` adds the text size, the cards' style and the soft glow, for members' pages and
+        the editor's previews: the programme and the poster size their text for paper and have
+        no cards and no glow (§8.1, Rulings 567, 1528)."""
         mode = "dark" if mode == "dark" else "light"
         palette = self.dark if mode == "dark" else self.light
         scheme = f"only {mode}" if only else mode
         cards = self._card_props(palette) if text else ""
         return SafeString(
-            f":root{{color-scheme:{scheme};{_colours(palette, self.has_second)}{cards}{self._shape()}}}"
-            f"{self._text if text else ''}"
+            f":root{{color-scheme:{scheme};{_colours(palette, self.has_second, self.glow)}{cards}"
+            f"{self._shape()}}}"
+            f"{self._text + self._glow if text else ''}"
             f"{self.font_faces}"
         )
 
@@ -338,12 +366,13 @@ def theme_from(appearance: Appearance) -> Theme:
     except ValueError:
         accent = DEFAULT_ACCENT  # a row written outside save()
     second = second_colour_of(appearance.second_colour)
-    light, dark = build_palettes(
-        accent,
-        tinted=appearance.background == Appearance.Background.TINTED,
-        coloured_header=appearance.header == Appearance.Header.COLOUR,
-        second=second or None,
-    )
+    glow = appearance.background == Appearance.Background.GLOW
+    colours = {
+        "tinted": appearance.background == Appearance.Background.TINTED,
+        "coloured_header": appearance.header == Appearance.Header.COLOUR,
+        "second": second or None,
+    }
+    light, dark = build_palettes(accent, **colours, glow=glow)
     radius, button_radius = RADII.get(appearance.corners, RADII["soft"])
     base = version_of(appearance.updated_at)
     # Decided by the type: the cached appearance carries no logo bytes. The logo's and the
@@ -406,6 +435,8 @@ def theme_from(appearance: Appearance) -> Theme:
         # Only a known value: it becomes an attribute on every page (Ruling 641).
         motion=appearance.motion if appearance.motion in Appearance.Motion.values else "none",
         month_overview=bool(appearance.month_overview),
+        glow=glow,
+        admin_palettes=build_palettes(accent, **colours) if glow else None,
     )
 
 

@@ -4,6 +4,7 @@ colours (round 59)."""
 
 import re
 from dataclasses import dataclass, replace
+from functools import lru_cache
 
 LIGHT_BG = "#f7f5f0"
 LIGHT_CARD = "#ffffff"
@@ -193,25 +194,42 @@ def _with_second(palette: Palette, second: str | None, edge_towards: str) -> Pal
     )
 
 
+def _shades(glow: str, base: str) -> list[str]:
+    """Every colour a gradient from ``glow`` to ``base`` draws, ``glow`` first and ``base`` last.
+    A browser draws ``round(t * glow + (1 - t) * base)`` per channel; each channel's value
+    changes only where that sum crosses a half, so the mixes at the crossings and between each
+    two neighbouring ones find every colour (Ruling 1540f)."""
+    cuts = {0.0, 1.0}
+    for g, b in zip(_channels(glow), _channels(base)):
+        cuts.update((k + 0.5 - b) / (g - b) for k in range(min(g, b), max(g, b)))
+    cuts = sorted(cuts, reverse=True)
+    points = [cuts[0]]
+    for high, low in zip(cuts, cuts[1:]):
+        points += [(high + low) / 2, low]
+    return list(dict.fromkeys(mix(glow, base, t) for t in points))
+
+
+@lru_cache(maxsize=64)  # the pages build their theme per request; the shades make this the slow part
 def _with_glow(
     palette: Palette, accent: str, second: str | None, base: str, towards: str, percents: range
 ) -> Palette:
-    """``palette`` with a soft glow (Rulings 1522, 1523): the club colour and the second colour
-    (else the club colour again) mixed into ``base`` at the first of ``percents`` that the text
-    and the muted text keep 4.5:1 against, both glows at one strength. Then the link (4.5:1),
-    the lines and the edges (3:1) are stepped towards ``towards`` against the page, the cards and
-    both glows, by the rule they follow without one. ``palette`` itself when no strength
-    passes. The header, its pattern and the buttons keep their colours: the header is opaque
-    and above the glow."""
+    """``palette`` with a soft glow (Rulings 1522, 1523, 1540f): the club colour and the second
+    colour (else the club colour again) mixed into ``base`` at the first of ``percents`` that
+    the text and the muted text keep 4.5:1 against, both glows at one strength. Then the link
+    (4.5:1), the lines and the edges (3:1) are stepped towards ``towards`` against the cards and
+    the glows, by the rule they follow without one. Against a glow means against every colour
+    its gradient draws down to the page: for a pale, very bright colour a shade in between can
+    be darker than both ends. ``palette`` itself when no strength passes. The header, its
+    pattern and the buttons keep their colours: the header is opaque and above the glow."""
     for percent in percents:
         glow_a = mix(accent, base, percent / 100)
         glow_b = mix(second or accent, base, percent / 100)
-        if all(contrast(text, glow) >= TEXT_MIN
-               for text in (palette.text, palette.muted) for glow in (glow_a, glow_b)):
+        drawn = list(dict.fromkeys(_shades(glow_a, base) + _shades(glow_b, base)))
+        if all(contrast(text, shade) >= TEXT_MIN for text in (palette.text, palette.muted) for shade in drawn):
             break
     else:
         return palette
-    backgrounds = [palette.bg, palette.card, glow_a, glow_b]
+    backgrounds = [palette.card, *drawn]  # the page is among the shades
     link = step_until(accent, towards, backgrounds)
     return replace(
         palette,

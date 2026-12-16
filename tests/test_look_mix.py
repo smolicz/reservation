@@ -164,11 +164,14 @@ def test_the_accent_and_the_second_colour_keep_to_their_ranges():
 
 
 @needs_node
-def test_the_background_and_the_pattern_are_none_or_plain_half_the_time():
+def test_the_background_is_even_and_the_pattern_none_half_the_time():
     looks = draws(GROUPS)
     background = Counter(look["background"] for look in looks)
-    assert set(background) == {"plain", "tinted"}
-    assert 0.4 * len(looks) < background["plain"] < 0.6 * len(looks)
+    # Re-pinned by Rulings 1509 and 1534 (round 59): drawn evenly from the select's options as
+    # before, which now hold the soft glow too, so a third each instead of half.
+    assert set(background) == set(OPTIONS["background"]) == {"plain", "tinted", "glow"}
+    for value in OPTIONS["background"]:
+        assert 0.27 * len(looks) < background[value] < 0.40 * len(looks), background
     pattern = Counter(look["pattern"] for look in looks)
     assert 0.4 * len(looks) < pattern["none"] < 0.6 * len(looks)
     for value in ("dots", "waves", "confetti"):

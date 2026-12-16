@@ -162,3 +162,31 @@ colour, found the following; each is settled here and overrides §2 where they d
   argument (`GLOW_LIGHT_PERCENTS = range(16, 5, -1)`, `GLOW_DARK_PERCENTS = range(14, 5,
   -1)`, beside `PATTERN_PERCENTS`), and `build_palettes` passes each palette's own `bg` as
   the base, which for a glow look is the plain page colour.
+- **Ruling 1540e — the organiser area keeps the plain look's colours.** The glow steps the
+  families' link for some colours (Forest's light link `#1f6f5c` becomes `#1e6d5a`), and
+  `admin_css` builds the organiser area's header, buttons and links from the palette's link.
+  So that `/admin/` is unaffected (1508), `Theme` carries `admin_palettes`, the palettes
+  without the glow, for a glow look only (else `None`), and `admin_css` uses them. Emails,
+  the link card, the share picture and the icons keep reading the palette as the pages have
+  it: they read only its plain `bg` as a background (1529), and their links and edges are
+  the families' own.
+- **Ruling 1540f — every colour the glow draws, not only its strongest.** 1523 steps the
+  colours against `glow_a` and `glow_b`, and 1533 takes a weaker glow to be safer. For a
+  pale, very bright colour it is not: when the green channel rises from the page towards the
+  glow while red falls, a shade in between is darker than both ends (sRGB's gamma). With
+  1523 as written, `#ccffff`'s light link has 4.5:1 on the page and the glow and 4.49:1 on
+  the shade `#f5f5f0`; `#ddffcc`'s and `#eeff77`'s edges fall to 2.997:1. So the strength
+  loop and the stepping use every colour a browser draws between each glow and the page
+  (`_shades`, exact: the mixes at and between the points where a channel's rounding
+  changes) in place of the two glows. This changes no ready-made colour, none of the colours
+  pinned before the round, and 3 of the 4096 colours of a 17-step grid (those three). The
+  text and the muted text never dip. `_with_glow` is cached (`lru_cache`, 64 entries),
+  since a page builds its theme per request: about 4.4 ms for a glow look uncached, 0.24 ms
+  cached, as for plain.
+- **Ruling 1540g — when the variables are declared.** 1525 says both "only when the palette
+  has a glow" and "a scheme whose loop found no glow declares `transparent`". Read together:
+  `_colours(palette, second, glow)` declares `--glow-a` and `--glow-b` whenever the look's
+  background is glow (`Theme.glow`), with `transparent` for a scheme without one, so the
+  dark block always replaces the light block's glows. Every emitter carries them, the
+  poster's and the programme's `css_for_mode` too (1525); only the rule is left out there
+  (1528).

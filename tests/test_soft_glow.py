@@ -6,7 +6,7 @@ import pytest
 
 from theming.palette import (
     BLACK, DARK_BG, GLOW_DARK_PERCENTS, GLOW_LIGHT_PERCENTS, LIGHT_BG, TEXT_MIN, UI_MIN, WHITE,
-    Palette, _with_glow, build_palettes, contrast, mix, step_until,
+    Palette, _shades, _with_glow, build_palettes, contrast, mix, step_until,
 )
 from theming.presets import PRESETS
 
@@ -276,8 +276,14 @@ def glows(accent, second, base, percent):
     return mix(accent, base, percent / 100), mix(second or accent, base, percent / 100)
 
 
+def drawn(glow_a, glow_b, base) -> list[str]:
+    """Every colour the two gradients draw, from each glow to the page (Ruling 1540f)."""
+    return list(dict.fromkeys(_shades(glow_a, base) + _shades(glow_b, base)))
+
+
 def readable(palette, glow_a, glow_b) -> bool:
-    return all(contrast(fg, g) >= TEXT_MIN for fg in (palette.text, palette.muted) for g in (glow_a, glow_b))
+    return all(contrast(fg, g) >= TEXT_MIN for fg in (palette.text, palette.muted)
+               for g in drawn(glow_a, glow_b, palette.bg))
 
 
 def strength_of(palette, accent, second, base, percents):
@@ -309,13 +315,16 @@ def test_links_lines_and_edges_are_stepped_against_the_glows(accent, second):
         build_palettes(accent, second=second or None), (LIGHT, DARK),
     ):
         assert palette.glow_a  # every colour has a glow (Ruling 1540c)
-        backgrounds = [palette.bg, palette.card, palette.glow_a, palette.glow_b]
+        # The page, the cards, both glows and every shade between them (Ruling 1540f).
+        backgrounds = [palette.card, *drawn(palette.glow_a, palette.glow_b, palette.bg)]
+        assert {palette.bg, palette.glow_a, palette.glow_b} <= set(backgrounds)
         for background in backgrounds:
             for fg in (palette.text, palette.muted, palette.link):
                 assert contrast(fg, background) >= TEXT_MIN, (fg, background)
             for line in (palette.border, palette.edge, palette.second_edge):
                 assert contrast(line, background) >= UI_MIN, (line, background)
-        # The same rule as without a glow, with two more backgrounds (Ruling 1523).
+        # The same rule as without a glow, with the glows' colours as backgrounds too (Rulings
+        # 1523, 1540f).
         assert palette.link == step_until(accent, towards, backgrounds)
         assert palette.border == step_until(plain.border, towards, backgrounds, UI_MIN)
         assert palette.edge == step_until(plain.accent, towards, backgrounds, UI_MIN)
@@ -343,6 +352,37 @@ def test_without_a_second_colour_both_glows_are_the_club_colours(accent, second)
         assert palette.glow_b == mix(second or accent, base, percent / 100)
         if not second:
             assert palette.glow_a == palette.glow_b
+
+
+@pytest.mark.parametrize("glow, base", [
+    ("#d4e0d8", LIGHT_BG), ("#f0f7f2", LIGHT_BG), ("#f3f7ea", LIGHT_BG), ("#312d16", DARK_BG),
+    ("#2d1a1a", DARK_BG), (LIGHT_BG, LIGHT_BG), ("#000000", "#ffffff"),
+])
+def test_the_shades_are_every_colour_a_gradient_draws(glow, base):
+    """A browser draws round(t * glow + (1 - t) * page) per channel for every t from 1 at the
+    corner to 0 where the glow ends: _shades finds each of those colours, the glow first."""
+    shades = _shades(glow, base)
+    assert (shades[0], shades[-1]) == (glow, base) and len(set(shades)) == len(shades)
+    assert {mix(glow, base, i / 20000) for i in range(20001)} <= set(shades)
+    # Nothing outside the box between the two ends, and at most one colour per crossing.
+    for shade in shades:
+        assert all(min(g, b) <= c <= max(g, b) for c, g, b in zip(*(
+            [int(colour[i:i + 2], 16) for i in (1, 3, 5)] for colour in (shade, glow, base))))
+    crossings = sum(abs(int(glow[i:i + 2], 16) - int(base[i:i + 2], 16)) for i in (1, 3, 5))
+    assert len(shades) <= 2 * crossings + 1
+
+
+def test_a_shade_between_page_and_glow_can_be_darker_than_both():
+    """Why Ruling 1540f checks every shade: for a pale, very bright colour the green channel
+    rises while red falls, and a shade in between is darker than the page and the glow. With
+    only the two (Ruling 1523 as written) this link has 4.49:1 there."""
+    light, _dark = build_palettes("#ccffff", glow=True)
+    only_two = step_until("#ccffff", BLACK, [light.bg, light.card, light.glow_a, light.glow_b])
+    shade = "#f5f5f0"
+    assert shade in _shades(light.glow_a, light.bg)
+    assert contrast(only_two, light.bg) >= TEXT_MIN and contrast(only_two, light.glow_a) >= TEXT_MIN
+    assert contrast(only_two, shade) < TEXT_MIN
+    assert light.link != only_two and contrast(light.link, shade) >= TEXT_MIN
 
 
 def test_the_measured_strengths():
@@ -383,3 +423,280 @@ def test_adjusted_says_whether_the_club_colour_was_changed_for_buttons_or_links(
         light, dark = build_palettes(accent, second=second or None, glow=True)
         assert light.adjusted == (light.accent != accent or light.link != accent)
         assert dark.adjusted == (dark.link != accent)
+
+
+# --- the choice and the migration (Rulings 1501, 1531) -----------------------------------------
+
+import importlib  # noqa: E402
+import json  # noqa: E402
+import re  # noqa: E402
+from io import StringIO  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.core.management import call_command  # noqa: E402
+from django.utils import translation  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, EN, PREVIEW_URL, form_data, set_appearance  # noqa: E402
+from tests.test_card_style import LOOKS, all_css  # noqa: E402
+from theming.look_code import look_code, read_look_code  # noqa: E402
+from theming.models import Appearance, EarlierLook, PlannedLook, SavedStyle  # noqa: E402
+from theming.theme import GLOW_CSS, Theme, _colours, current_theme, theme_from  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+GLOW_RULE = (
+    "html body{background:"
+    "radial-gradient(min(70vw, 60rem) 45rem at 0 0, var(--glow-a), transparent 70%) no-repeat,"
+    "radial-gradient(min(70vw, 60rem) 45rem at 100% 0, var(--glow-b), transparent 70%) no-repeat,"
+    "var(--bg)}"
+)
+COMFORT_RULE = "@media (prefers-contrast: more), (forced-colors: active), print{html body{background:var(--bg)}}"
+# Alpine: a second colour, so the two glows differ.
+ALPINE = {"accent": "#1f4e8c", "second_colour": "#d52b1e", "font": "modern", "heading_font": "classic",
+          "header": "colour", "background": "glow"}
+
+
+def test_soft_glow_is_the_third_background():
+    field = Appearance._meta.get_field("background")
+    assert Appearance.Background.GLOW == "glow"
+    assert Appearance.Background.values == ["plain", "tinted", "glow"]
+    assert (field.max_length, field.default) == (10, "plain")
+    with translation.override("en"):
+        assert [str(label) for label in Appearance.Background.labels] == ["Plain", "Tinted", "Soft glow"]
+        assert str(field.verbose_name) == "Background"
+
+
+def test_the_stored_looks_keep_it_as_they_keep_any_value():
+    for model in (EarlierLook, SavedStyle, PlannedLook):
+        field = model._meta.get_field("background")
+        assert (field.max_length, field.choices) == (10, None)
+
+
+def test_the_migration_changes_only_the_choices():
+    migration = importlib.import_module("theming.migrations.0024_background_glow").Migration
+    assert migration.dependencies == [("theming", "0023_cover_style")]
+    [operation] = migration.operations
+    assert (type(operation).__name__, operation.model_name, operation.name) == (
+        "AlterField", "appearance", "background")
+    assert operation.field.choices == [("plain", "Plain"), ("tinted", "Tinted"), ("glow", "Soft glow")]
+    assert (operation.field.default, operation.field.max_length) == ("plain", 10)
+    assert operation.field.verbose_name == "Background"
+
+
+@pytest.mark.django_db
+def test_no_migration_is_missing():
+    call_command("makemigrations", "theming", "--check", "--dry-run", stdout=StringIO())
+
+
+@pytest.mark.django_db
+def test_the_editor_offers_and_saves_it(admin_client):
+    set_appearance()
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    select = re.search(r'<select name="background".*?</select>', html, re.S).group(0)
+    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
+        ("plain", "Plain"), ("tinted", "Tinted"), ("glow", "Soft glow")]
+    response = admin_client.post(CHANGE_URL, form_data(background="glow"), **EN)
+    assert response.status_code == 302
+    assert Appearance.objects.get().background == "glow"
+
+
+# --- the theme (Rulings 1505, 1524, 1525) ------------------------------------------------------
+
+def test_the_theme_says_whether_the_page_glows():
+    assert Theme.__dataclass_fields__["glow"].default is False
+    for background, glow in (("plain", False), ("tinted", False), ("glow", True), ("aurora", False)):
+        theme = theme_from(Appearance(background=background))
+        assert theme.glow is glow
+        assert bool(theme.light.glow_a) is glow and bool(theme.dark.glow_a) is glow
+
+
+def test_theme_from_builds_the_glow_palettes():
+    theme = theme_from(Appearance(**ALPINE))
+    assert (theme.light, theme.dark) == build_palettes("#1f4e8c", False, True, "#d52b1e", glow=True)
+    assert theme.light.glow_a != theme.light.glow_b  # the second colour's glow
+
+
+@pytest.mark.parametrize("name", LOOKS)
+def test_plain_and_tinted_write_no_glow(name):
+    """Every CSS the theme writes for plain and tinted looks is as before (test_card_style and
+    test_motion pin their bytes) and names no glow."""
+    css = all_css(LOOKS[name])
+    assert "--glow" not in css and "radial-gradient" not in css and "html body" not in css
+
+
+def test_the_variables_are_declared_with_the_glow_only():
+    light, dark = build_palettes("#1f6f5c", glow=True)
+    assert _colours(light, glow=True).endswith(f"--glow-a:{light.glow_a};--glow-b:{light.glow_b};")
+    assert _colours(dark, second=True, glow=True).endswith(
+        f"--second-edge:{dark.second_edge};--glow-a:{dark.glow_a};--glow-b:{dark.glow_b};")
+    assert "--glow" not in _colours(light) + _colours(dark, second=True)
+    # A scheme whose loop found no glow (Ruling 1525): transparent, so the rule still works and
+    # never shows the other scheme's glow.
+    none = replace(dark, glow_a="", glow_b="")
+    assert _colours(none, glow=True).endswith("--glow-a:transparent;--glow-b:transparent;")
+
+
+def test_the_glow_css_is_the_rule_then_the_comfort_and_paper_fallback():
+    assert GLOW_CSS == GLOW_RULE + COMFORT_RULE
+
+
+def test_follow_the_device_carries_both_schemes_and_paper():
+    theme = theme_from(Appearance(**ALPINE))
+    light, dark = theme.light, theme.dark
+    css = str(theme.page_css)
+    assert css.count(GLOW_CSS) == 1
+    root, rest = css.split("}", 1)
+    assert f"--glow-a:{light.glow_a};--glow-b:{light.glow_b};" in root
+    dark_block = re.search(r"@media \(prefers-color-scheme: dark\)\{:root\{(.*?)\}\}", rest).group(1)
+    assert f"--glow-a:{dark.glow_a};--glow-b:{dark.glow_b};" in dark_block
+    paper = re.search(r"@media print\{:root\{color-scheme:light;(.*?)\}\}", rest).group(1)
+    assert f"--glow-a:{light.glow_a};--glow-b:{light.glow_b};" in paper
+    # The comfort rule comes after the glow's, so it wins where both apply.
+    assert css.index(GLOW_RULE) < css.index(COMFORT_RULE)
+
+
+@pytest.mark.parametrize("dark_mode, mode", [("off", "light"), ("on", "dark")])
+def test_always_light_and_always_dark_carry_their_scheme(dark_mode, mode):
+    theme = theme_from(Appearance(**ALPINE, dark_mode=dark_mode))
+    palette = getattr(theme, mode)
+    css = str(theme.page_css)
+    assert css == theme.css_for_mode(mode, only=True, text=True) + (
+        f"@media print{{:root{{color-scheme:light;{_colours(theme.light, True, True)}}}}}")
+    assert css.startswith(f":root{{color-scheme:only {mode};")
+    assert f"--glow-a:{palette.glow_a};--glow-b:{palette.glow_b};" in css.split("}", 1)[0]
+    assert css.count(GLOW_CSS) == 1
+
+
+def test_the_previews_css_carries_the_rule_and_print_documents_do_not():
+    """Ruling 1528: css_for_mode(text=True) is the editor's previews'; without text it is the
+    poster's and the programme's, which never draw the glow."""
+    theme = theme_from(Appearance(**ALPINE))
+    for mode in ("light", "dark"):
+        palette = getattr(theme, mode)
+        for only in (False, True):
+            with_text = str(theme.css_for_mode(mode, only=only, text=True))
+            assert with_text.count(GLOW_CSS) == 1
+            assert f"--glow-a:{palette.glow_a};--glow-b:{palette.glow_b};" in with_text
+            assert "radial-gradient" not in theme.css_for_mode(mode, only=only)
+    assert "radial-gradient" not in theme_from(Appearance(**{**ALPINE, "background": "plain"})).css_for_mode(
+        "light", text=True)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("dark_mode", ["auto", "off", "on"])
+def test_the_members_pages_wear_it(client, dark_mode):
+    set_appearance(**ALPINE, dark_mode=dark_mode)
+    for url in ("/", "/privacy/", "/my/"):
+        style = re.search(r"<style>(.*?)</style>", client.get(url, **EN).content.decode(), re.S).group(1)
+        assert style == current_theme().page_css
+        assert style.count(GLOW_CSS) == 1
+
+
+@pytest.mark.django_db
+def test_site_css_is_unchanged_and_comes_after_the_theme(client):
+    """The rule is in the page's own CSS, before site.css; `html body` beats site.css's `body`
+    whatever the order (Ruling 1526)."""
+    set_appearance(**ALPINE)
+    html = client.get("/", **EN).content.decode()
+    assert html.index("<style>") < html.index("signups/site.css")
+    site = (ROOT / "signups/static/signups/site.css").read_text()
+    assert "glow" not in site and "html body" not in site
+    assert re.search(r"(?m)^body \{", site)  # one element: the theme's rule is more specific
+
+
+@pytest.mark.django_db
+def test_the_editor_previews_show_it(admin_client):
+    set_appearance()
+    for mode in ("light", "dark"):
+        for page in ("home", "session"):
+            response = admin_client.get(PREVIEW_URL, {"background": "glow", "mode": mode, "page": page}, **EN)
+            style = re.search(r"<style>(.*?)</style>", response.content.decode(), re.S).group(1)
+            theme = theme_from(Appearance(background="glow"))
+            assert style == theme.css_for_mode(mode, text=True)
+            assert GLOW_CSS in style
+
+
+@pytest.mark.django_db
+def test_a_previewed_look_on_a_phone_shows_it(client):
+    """Round 54's cookie path uses the page CSS (Ruling 1528)."""
+    from tests.test_look_code import DEFAULT
+    from theming.look_preview import COOKIE, make_token
+    set_appearance()
+    client.cookies[COOKIE] = make_token(look_code({**DEFAULT, "background": "glow"}))[0]
+    html = client.get("/", **EN).content.decode()
+    assert GLOW_CSS in html and "look-preview-band" in html
+
+
+@pytest.mark.django_db
+def test_the_poster_and_the_programme_never_draw_it(admin_client):
+    from tests.factories import make_session
+    set_appearance(**ALPINE)
+    session = make_session()
+    for url in (f"/admin/signups/session/{session.pk}/poster/", "/admin/signups/session/programme/"):
+        response = admin_client.get(url, **EN)
+        assert response.status_code == 200
+        assert "radial-gradient" not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_organiser_area_is_unaffected(admin_client):
+    """Ruling 1508, 1540e: no glow, and its colours are the plain look's, though the glow steps
+    the families' link."""
+    glow, plain = theme_from(Appearance(**ALPINE)), theme_from(Appearance(**{**ALPINE, "background": "plain"}))
+    forest = theme_from(Appearance(background="glow"))
+    assert forest.light.link != theme_from(Appearance()).light.link  # the glow steps Forest's link
+    assert forest.admin_css == theme_from(Appearance()).admin_css
+    assert glow.admin_css == plain.admin_css
+    set_appearance(background="glow")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert "radial-gradient(min(70vw" not in html and "--glow-a" not in html
+
+
+# --- emails, the manifest, the link card and the share picture (Rulings 1507, 1529) -----------
+
+def test_no_picture_email_or_manifest_reads_the_glow():
+    for path in ("signups/messages.py", "signups/link_card.py", "signups/share_picture.py",
+                 "theming/icons.py", "theming/views.py", *map(str, (ROOT / "signups/templates/signups/email").glob("*"))):
+        assert "glow" not in (ROOT / path).read_text(), path
+
+
+@pytest.mark.django_db
+def test_emails_keep_the_plain_background(settings):
+    from signups import messages
+    from tests.test_email_html import DEFAULT_NOTE, fixed_signup
+    settings.LANGUAGE_CODE = "en"
+    set_appearance(**ALPINE)
+    html = messages.build_message(messages.CONFIRM, fixed_signup(), note=DEFAULT_NOTE).html
+    bg = current_theme().light.bg
+    assert f"background:{bg};" in html
+    assert "gradient" not in html and current_theme().light.glow_a not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("dark_mode", ["auto", "on"])
+def test_the_manifest_keeps_the_plain_background(client, dark_mode):
+    set_appearance(**ALPINE, dark_mode=dark_mode)
+    data = json.loads(client.get("/manifest.webmanifest").content.decode())
+    theme = current_theme()
+    assert data["background_color"] == (theme.dark if dark_mode == "on" else theme.light).bg
+    assert data["background_color"] in ("#f7f5f0", "#121719")
+
+
+# --- the look code and earlier looks (Rulings 1501, 1530) --------------------------------------
+
+def test_the_look_code_writes_and_reads_glow():
+    look = {"accent": "#1f4e8c", "second_colour": "#d52b1e", "background": "glow", "font": "modern",
+            "heading_font": "classic", "corners": "soft", "card_style": "soft", "motion": "none",
+            "header": "colour", "pattern": "none", "layout": "list", "text_size": "standard",
+            "dark_mode": "auto"}
+    code = look_code(look)
+    assert code == "look1/1f4e8c/d52b1e/glow/modern/classic/soft/soft/none/colour/none/list/standard/auto"
+    assert read_look_code(code) == look
+
+
+@pytest.mark.django_db
+def test_an_earlier_look_with_a_glow_says_so(admin_client):
+    from django.utils import timezone
+    from tests.test_earlier_looks import MODERN, labels
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "background": "glow"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Background with a soft glow"]

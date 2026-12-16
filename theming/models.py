@@ -83,6 +83,8 @@ class Appearance(models.Model):
     class Background(models.TextChoices):
         PLAIN = "plain", _("Plain")
         TINTED = "tinted", _("Tinted")
+        # Translators: a choice of page background: two soft glows of the club's colours from the top corners.
+        GLOW = "glow", _("Soft glow")  # Ruling 1501
 
     class Font(models.TextChoices):
         STANDARD = "standard", _("Standard")
