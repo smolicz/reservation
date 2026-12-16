@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 18:02+0100\n"
+"POT-Creation-Date: 2026-12-16 18:15+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -139,6 +139,41 @@ msgstr "In der Liste auf dem Handy"
 msgid "In the list on larger screens"
 msgstr "In der Liste auf grösseren Bildschirmen"
 
+msgid "Cancelled"
+msgstr "Abgesagt"
+
+msgid "Example"
+msgstr "Beispiel"
+
+msgid "In the spotlight"
+msgstr "Im Rampenlicht"
+
+msgid "When"
+msgstr "Wann"
+
+msgid "Places"
+msgstr "Plätze"
+
+#, python-format
+msgid "%(taken)s of %(max)s places taken"
+msgstr "%(taken)s von %(max)s Plätzen belegt"
+
+#, python-format
+msgid "%(taken)s signed up"
+msgstr "%(taken)s angemeldet"
+
+#, python-format
+msgid "%(n)s sign-up not yet confirmed"
+msgid_plural "%(n)s sign-ups not yet confirmed"
+msgstr[0] "%(n)s Anmeldung noch nicht bestätigt"
+msgstr[1] "%(n)s Anmeldungen noch nicht bestätigt"
+
+#, python-format
+msgid "%(n)s on the waiting list"
+msgid_plural "%(n)s on the waiting list"
+msgstr[0] "%(n)s auf der Warteliste"
+msgstr[1] "%(n)s auf der Warteliste"
+
 msgid "headcount"
 msgstr "Teilnehmerzahl"
 
@@ -151,9 +186,6 @@ msgstr "Kategorien bearbeiten (öffnet in einem neuen Tab)"
 
 msgid "Preview"
 msgstr "Vorschau"
-
-msgid "taking place"
-msgstr "findet statt"
 
 msgid "The first steps are hidden until you next sign in."
 msgstr ""
@@ -180,6 +212,22 @@ msgstr ""
 
 msgid "Cancel selected sessions"
 msgstr "Ausgewählte Anlässe absagen"
+
+msgid "Family"
+msgstr "Familie"
+
+msgid "no email address"
+msgstr "keine E-Mail-Adresse"
+
+msgid "People"
+msgstr "Personen"
+
+msgctxt "attendance button"
+msgid "Here"
+msgstr "Da"
+
+msgid "entered by hand"
+msgstr "von Hand erfasst"
 
 msgid "Mark as no-show"
 msgstr "Als nicht erschienen markieren"
@@ -302,6 +350,18 @@ msgstr[1] "%(n)d Familien wurden per E-Mail benachrichtigt."
 
 msgid "None of the selected sessions can be called off."
 msgstr "Keiner der ausgewählten Anlässe kann abgesagt werden."
+
+msgctxt "day word"
+msgid "Happening now"
+msgstr "Läuft gerade"
+
+msgctxt "day word"
+msgid "Today"
+msgstr "Heute"
+
+msgctxt "day word"
+msgid "Tomorrow"
+msgstr "Morgen"
 
 msgid "Toddlers"
 msgstr "Kleinkinder"
@@ -504,9 +564,6 @@ msgstr "Bitte geben Sie Ihre E-Mail-Adresse ein."
 #, python-brace-format
 msgid "Did you mean {address}?"
 msgstr "Meinten Sie {address}?"
-
-msgid "Example"
-msgstr "Beispiel"
 
 #, python-format
 msgid "New details: %(when_and_where)s"
@@ -799,6 +856,20 @@ msgid_plural "%(n)d families"
 msgstr[0] "%(n)d Familie"
 msgstr[1] "%(n)d Familien"
 
+#, python-format
+msgctxt "organiser list"
+msgid "%(n)s adult"
+msgid_plural "%(n)s adults"
+msgstr[0] "%(n)s erwachsene Person"
+msgstr[1] "%(n)s Erwachsene"
+
+#, python-format
+msgctxt "organiser list"
+msgid "%(n)s child"
+msgid_plural "%(n)s children"
+msgstr[0] "%(n)s Kind"
+msgstr[1] "%(n)s Kinder"
+
 msgid "Late cancellations and no-shows"
 msgstr "Späte Abmeldungen und Nichterscheinen"
 
@@ -873,26 +944,6 @@ msgstr "Zur Startseite"
 
 msgid "Coming up"
 msgstr "Demnächst"
-
-#, python-format
-msgid "%(taken)s of %(max)s places taken"
-msgstr "%(taken)s von %(max)s Plätzen belegt"
-
-#, python-format
-msgid "%(taken)s signed up"
-msgstr "%(taken)s angemeldet"
-
-#, python-format
-msgid "%(n)s sign-up not yet confirmed"
-msgid_plural "%(n)s sign-ups not yet confirmed"
-msgstr[0] "%(n)s Anmeldung noch nicht bestätigt"
-msgstr[1] "%(n)s Anmeldungen noch nicht bestätigt"
-
-#, python-format
-msgid "%(n)s on the waiting list"
-msgid_plural "%(n)s on the waiting list"
-msgstr[0] "%(n)s auf der Warteliste"
-msgstr[1] "%(n)s auf der Warteliste"
 
 msgid "Share"
 msgstr "Teilen"
@@ -988,10 +1039,6 @@ msgctxt "attendance button"
 msgid "Here: %(name)s"
 msgstr "Da: %(name)s"
 
-msgctxt "attendance button"
-msgid "Here"
-msgstr "Da"
-
 msgid "Total"
 msgstr "Total"
 
@@ -1028,9 +1075,6 @@ msgstr "Ohne Bild drucken"
 msgid "Print with picture"
 msgstr "Mit Bild drucken"
 
-msgid "When"
-msgstr "Wann"
-
 msgid "Where"
 msgstr "Wo"
 
@@ -1039,9 +1083,6 @@ msgstr "Eintritt"
 
 msgid "QR code: link to sign up"
 msgstr "QR-Code: Link zur Anmeldung"
-
-msgid "Cancelled"
-msgstr "Abgesagt"
 
 msgid "This session has been cancelled."
 msgstr "Dieser Anlass wurde abgesagt."
@@ -1937,18 +1978,6 @@ msgid ""
 msgstr ""
 "Nach ein paar Minuten noch nichts angekommen? Schauen Sie im Spam-Ordner "
 "nach oder melden Sie sich nochmals an."
-
-msgctxt "day word"
-msgid "Happening now"
-msgstr "Läuft gerade"
-
-msgctxt "day word"
-msgid "Today"
-msgstr "Heute"
-
-msgctxt "day word"
-msgid "Tomorrow"
-msgstr "Morgen"
 
 msgid "Give the club its name"
 msgstr "Dem Verein einen Namen geben"
