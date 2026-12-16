@@ -94,6 +94,8 @@ def test_add_page_has_no_panel(admin_client):
     body = admin_client.get(reverse("admin:signups_session_add"), **EN).content.decode()
     assert 'id="share-link"' not in body
     assert "there is nothing to share" not in body
+    # Where the panel will be, a note says when it comes (spec: "Available after saving.").
+    assert "The link, the WhatsApp message and the poster are ready once the session is saved." in body
 
 
 @pytest.mark.django_db

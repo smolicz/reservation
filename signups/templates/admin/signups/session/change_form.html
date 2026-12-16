@@ -16,4 +16,8 @@
 {{ block.super }}
 {% if original.is_example %}<p class="help">{% translate "This is an example session. Remove all examples with: python manage.py demo --remove" %}</p>{% endif %}
 {% endblock %}
-{% block after_field_sets %}{{ block.super }}{% if change and original %}{% include "admin/signups/session/_share.html" %}{% endif %}{% endblock %}
+{% block after_field_sets %}{{ block.super }}{% if change and original %}{% include "admin/signups/session/_share.html" %}{% elif add %}
+<fieldset class="module aligned share-panel" aria-labelledby="share-heading">
+  <h2 id="share-heading">{% translate "Share" %}</h2>
+  <p class="share-status">{% translate "The link, the WhatsApp message and the poster are ready once the session is saved." %}</p>
+</fieldset>{% endif %}{% endblock %}
