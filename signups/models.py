@@ -24,6 +24,11 @@ def new_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+# How long after a session's end its sign-ups' answers are kept (Rulings 1606, 1627): from
+# then on no page shows them, and the daily purge clears them.
+ANSWERS_KEPT = timedelta(hours=24)
+
+
 def queue_order() -> tuple:
     """The waiting list's order, for `.order_by(*queue_order())`: who joined first.
 
@@ -63,6 +68,15 @@ class Session(models.Model):
         help_text=_(
             "Deregistering later than this many hours before the start is recorded as late. "
             "Families who already had their reminder are not told about a change."
+        ),
+    )
+    # One optional question for the families, such as allergies (Rulings 1601, 1602). Their
+    # answers are the organising team's only and kept until ANSWERS_KEPT after the end.
+    question = models.CharField(
+        _("question for families"), max_length=200, blank=True, default="",
+        help_text=_(
+            "Optional. Families can answer it when they sign up, for example about allergies. "
+            "Answers are deleted the day after the session."
         ),
     )
     cancelled_at = models.DateTimeField(_("cancelled at"), null=True, blank=True, editable=False)
@@ -133,6 +147,11 @@ class Session(models.Model):
     def is_open(self, now=None) -> bool:
         """True while people may still sign up, change or deregister."""
         return not self.is_cancelled and not self.has_started(now)
+
+    def answers_expired(self, now=None) -> bool:
+        """True from ANSWERS_KEPT after the end: no page shows an answer any more, whether
+        or not the purge has cleared it yet (Ruling 1627). A called-off session too."""
+        return (now or timezone.now()) >= self.ends_at + ANSWERS_KEPT
 
     def headcount(self) -> tuple[int, int]:
         """Confirmed (adults, children)."""
@@ -277,6 +296,10 @@ class Signup(models.Model):
     email = models.EmailField(_("email"), blank=True)
     adults = models.PositiveSmallIntegerField(_("adults"), default=1)
     children = models.PositiveSmallIntegerField(_("children"), default=0)
+    # The answer to the session's question (Rulings 1603, 1625): "\n" line breaks, no space at
+    # either end. Possibly health information: never in an email, a feed or a public page,
+    # never in the history, and cleared ANSWERS_KEPT after the session (Rulings 1605, 1606).
+    answer = models.TextField(_("answer"), max_length=500, blank=True, default="")
     status = models.CharField(
         _("status"), max_length=10, choices=Status.choices, default=Status.PENDING
     )

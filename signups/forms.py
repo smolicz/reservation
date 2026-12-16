@@ -3,6 +3,7 @@ from django.utils.functional import lazy
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
+from signups.notes import normalise_note
 from signups.services import MAX_PARTY
 
 # The code of the "at least one person" error, which the session page shows under the
@@ -23,6 +24,24 @@ NUMBER_RANGE = lazy(
     lambda: gettext("Please enter a number from 0 to %(max)s.") % {"max": MAX_PARTY}, str
 )()
 NUMBER_ERRORS = {"min_value": NUMBER_RANGE, "max_value": NUMBER_RANGE, "invalid": NUMBER_RANGE}
+
+
+# The longest answer kept (Ruling 1603); Signup.answer's max_length.
+MAX_ANSWER = 500
+
+
+class AnswerField(forms.CharField):
+    """The answer to a session's question, as it is kept: "\n" line breaks and no space at
+    either end, before its length is checked, so a line break counts once, as in the
+    browser's maxlength (Ruling 1625). Only spaces is no answer."""
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("max_length", MAX_ANSWER)
+        kwargs.setdefault("required", False)
+        super().__init__(**kwargs)
+
+    def to_python(self, value):
+        return normalise_note(super().to_python(value))
 
 
 class NumbersForm(forms.Form):

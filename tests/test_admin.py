@@ -19,6 +19,7 @@ def session_post(s, **changes):
         starts_at_0=start.date(), starts_at_1=start.time(),
         ends_at_0=end.date(), ends_at_1=end.time(),
         fee_text=s.fee_text, max_people="", cutoff_hours=s.cutoff_hours,
+        question=s.question,  # the form sends the box back as loaded (Ruling 1602)
     )
     data.update({
         "signups-TOTAL_FORMS": 0, "signups-INITIAL_FORMS": 0,

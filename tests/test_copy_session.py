@@ -66,6 +66,7 @@ def source_session(**overrides):
         "fee_text": "CHF 5 per child",
         "max_people": 12,
         "cutoff_hours": 48,
+        "question": "Allergies, or anything we should know?",  # Ruling 1602
         "starts_at": zurich(2026, 12, 9, 9, 30),
         "ends_at": zurich(2026, 12, 9, 11, 0),
     }
@@ -210,6 +211,7 @@ COPIED = {
     "fee_text": "CHF 5 per child",
     "max_people": 12,
     "cutoff_hours": 48,
+    "question": "Allergies, or anything we should know?",
     "starts_at": zurich(2026, 12, 23, 9, 30),
     "ends_at": zurich(2026, 12, 23, 11, 0),
     "categories": [],

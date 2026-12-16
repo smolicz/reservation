@@ -7,7 +7,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
-from django.contrib.admin.widgets import AdminRadioSelect, AdminSplitDateTime
+from django.contrib.admin.widgets import AdminRadioSelect, AdminSplitDateTime, AdminTextareaWidget
 from django.core.exceptions import PermissionDenied
 from django.core.validators import MaxLengthValidator
 from django.db import transaction
@@ -26,6 +26,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 from signups import pictures, services
 from signups.copying import CopyDates, copy_dates
 from signups.daywords import at_the_door, day_label
+from signups.forms import AnswerField
 from signups.groups import LabelWithId
 from signups.links import session_url
 from signups.models import COLOUR_HEX, Category, Session, SessionPicture, Signup, category_key, queue_order
@@ -36,17 +37,18 @@ from signups.templatetags.categories import colour_dot
 from signups.templatetags.daywords import time_range
 
 
-def _fields_but_reminded() -> list[str]:
+def _fields_but_reminded(*, answer: bool = True) -> list[str]:
     """Every column an admin save may write: all but the key, `reminded_at` and `arrived_at`.
 
     Neither is on the page, and each is set elsewhere at any moment: a cron claim, or a
     tick at the door on the attendance list (Ruling 686). One that lands between this
     page's load and save must not be undone by writing the old value back (SQLite's
-    IMMEDIATE lock serialises that; PostgreSQL does not)."""
-    return [
-        f.name for f in Signup._meta.concrete_fields
-        if not f.primary_key and f.name not in ("reminded_at", "arrived_at")
-    ]
+    IMMEDIATE lock serialises that; PostgreSQL does not).
+
+    Without the answer's box on the page (``answer=False``), `answer` is not written either:
+    the purge may clear it between the load and the save (Ruling 1650b)."""
+    left_out = ("reminded_at", "arrived_at") if answer else ("reminded_at", "arrived_at", "answer")
+    return [f.name for f in Signup._meta.concrete_fields if not f.primary_key and f.name not in left_out]
 
 
 def _fields_but_called_off() -> list[str]:
@@ -245,6 +247,29 @@ class SignupAdminForm(StaleCheckMixin, forms.ModelForm):
     check_unchanged = True
 
 
+def _answers_shown(session) -> bool:
+    """Whether the session page's sign-up table has the answers' box (Rulings 1604, 1627,
+    1634, 1650a): while the session asks a question or one of its sign-ups holds an answer,
+    and never from ANSWERS_KEPT after its end. Asked several times per page, so kept on
+    the session for the request."""
+    if session is None or session.pk is None:
+        return False
+    if not hasattr(session, "_answers_shown"):
+        session._answers_shown = not session.answers_expired() and (
+            bool(session.question) or session.signups.exclude(answer="").exists()
+        )
+    return session._answers_shown
+
+
+class AnswerBoxMixin:
+    """The answer as a box of two rows, kept as the families' form keeps it (Ruling 1625)."""
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "answer":
+            kwargs.update(form_class=AnswerField, widget=AdminTextareaWidget(attrs={"rows": 2}))
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
+
 class SignupFormSet(BaseInlineFormSet):
     def add_fields(self, form, index):
         super().add_fields(form, index)
@@ -252,13 +277,20 @@ class SignupFormSet(BaseInlineFormSet):
             form.fields["DELETE"].widget.attrs["aria-label"] = _("Delete")
 
 
-class SignupInline(NamedFieldsMixin, ConfirmedByDefaultMixin, admin.TabularInline):
+class SignupInline(NamedFieldsMixin, ConfirmedByDefaultMixin, AnswerBoxMixin, admin.TabularInline):
     name_every_field = True  # a table row: column headings only, no labels
     model = Signup
     form = SignupRowForm
     formset = SignupFormSet
-    fields = ["name", "email", "adults", "children", "status", "late_cancel", "no_show"]
+    # The answer last, so the columns before it keep their places (Ruling 1650a).
+    fields = ["name", "email", "adults", "children", "status", "late_cancel", "no_show", "answer"]
     extra = 0
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if not _answers_shown(obj):
+            fields = [name for name in fields if name != "answer"]
+        return fields
 
 
 def _picture_of(session, *, fresh=False) -> SessionPicture | None:
@@ -278,6 +310,7 @@ def _picture_of(session, *, fresh=False) -> SessionPicture | None:
 # What a copy takes from its source as it is (Ruling 173); the dates: §8.4, Rulings 235, 238.
 COPIED_FIELDS = [
     "title", "description", "place", "map_link", "fee_text", "max_people", "cutoff_hours",
+    "question",  # Ruling 1602
 ]
 _NOT_LOOKED_UP = object()  # SessionAdmin._copy_source keeps a miss too
 
@@ -702,7 +735,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     session_fieldsets = [
         (_("What and where"), ["title", "description", "place", "map_link", "categories", "spotlight"]),
         (_("When"), ["starts_at", "ends_at", "cutoff_hours"]),
-        (_("Places and fee"), ["max_people", "fee_text"]),
+        (_("Places and fee"), ["max_people", "fee_text", "question"]),  # the question last (Ruling 1621)
     ]
     list_filter = ["categories", ("spotlight", SpotlightFilter)]
     readonly_fields = ["headcount_display", "cancelled_at", "cancel_reason", "picture_previews"]
@@ -1147,7 +1180,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             if is_new:
                 signup.save()
             else:
-                signup.save(update_fields=_fields_but_reminded())
+                signup.save(update_fields=_fields_but_reminded(answer="answer" in formset.form.base_fields))
         for removed in formset.deleted_objects:
             removed.delete()
         formset.save_m2m()
@@ -1198,7 +1231,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 
 
 @admin.register(Signup)
-class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
+class SignupAdmin(ConfirmedByDefaultMixin, AnswerBoxMixin, admin.ModelAdmin):
     form = SignupAdminForm
     # Four cells; the status is always on screen (Rulings 746, 766). The flags are
     # badges in the status cell and keep their filters.
@@ -1209,13 +1242,22 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
     search_fields = ["name", "email"]
     fields = [
         "session", "name", "email", "adults", "children", "status", "waiting_since",
-        "reminded_at", "late_cancel", "no_show", "arrived_at",
+        "reminded_at", "late_cancel", "no_show", "arrived_at", "answer",
     ]
     readonly_fields = ["waiting_since", "reminded_at", "arrived_at"]
     actions = ["mark_no_show", "clear_no_show"]
 
     # Sorted by status, what needs the organiser comes first (Ruling 776).
     STATUS_RANK = [Signup.Status.PENDING, Signup.Status.CONFIRMED, Signup.Status.WAITING, Signup.Status.CANCELLED]
+
+    def get_fields(self, request, obj=None):
+        """The answer only on a sign-up's own page, while its session asks or it holds one,
+        and never from ANSWERS_KEPT after the session's end (Rulings 1627, 1650a)."""
+        fields = super().get_fields(request, obj)
+        session = obj.session if obj is not None else None
+        if session is None or session.answers_expired() or not (session.question or obj.answer):
+            fields = [name for name in fields if name != "answer"]
+        return fields
 
     def get_queryset(self, request):
         queryset = super().get_queryset(request)
@@ -1275,7 +1317,8 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
             obj.arrived_at = None  # the tick was for the old session's door (Ruling 700a)
         _prepare_for_save(obj, is_new=not change)
         if change:
-            obj.save(update_fields=_fields_but_reminded())  # never writes either back
+            # Never writes either back, nor an answer the page had no box for (Ruling 1650b).
+            obj.save(update_fields=_fields_but_reminded(answer="answer" in form.fields))
             if moved_session:
                 Signup.objects.filter(pk=obj.pk).update(reminded_at=None, arrived_at=None)
         else:

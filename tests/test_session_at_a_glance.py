@@ -55,7 +55,7 @@ def fieldsets(response):
 
 WHAT = ["title", "description", "place", "map_link", "categories", "new_category", "spotlight"]
 WHEN = ["starts_at", "ends_at", "cutoff_hours"]
-PLACES = ["max_people", "fee_text"]
+PLACES = ["max_people", "fee_text", "question"]  # Ruling 1621
 UPLOAD = ["picture_upload", "picture_description", "picture_focus"]
 
 

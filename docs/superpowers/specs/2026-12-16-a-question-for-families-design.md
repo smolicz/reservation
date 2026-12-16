@@ -142,3 +142,25 @@ these bind.
 - **1635 – Escaping.** Everywhere the answer shows it goes through Django's escaping, then
   `linebreaksbr`; the label (the question) is escaped like any label. A test uses
   `<script>` in both.
+
+## 4. What was built (Rulings 1650a–)
+
+### The builder's rulings
+
+- **1650a – The answer's box in the admin.** In the session's sign-up table it is the last
+  column, after «did not turn up», and on the sign-up's own page the last field, after
+  «arrived at», so the columns and fields already there keep their places (a test pins
+  `arrived_at` right after `no_show`). A box of two rows. The table has it only while the
+  session asks a question or one of its sign-ups holds an answer, and the sign-up's page
+  only while its session asks or it holds one: a club that never asks sees its pages as
+  before. Neither has it from 24 hours after the end (Ruling 1627), and the sign-up's add
+  page never has it (its session is not chosen yet; the change page has it once saved).
+- **1650b – A save never writes an answer it had no box for.** An admin save writes
+  every column but `reminded_at` and `arrived_at` (Ruling 686); without the answer's box
+  on the page it leaves `answer` out too, so the purge clearing it between the page's read
+  and its write is never undone. The admin's box keeps the answer as the families' form
+  does (Ruling 1625: line breaks as "\n", no space at either end, then at most 500).
+- **1650c – The purge's words and moment.** «Cleared N answers.» has no singular, as
+  «Deleted N sign-ups.» has none (management commands speak English only). It clears the
+  sessions whose end is 24 hours ago or more, the same moment `answers_expired` turns
+  true, so no answer is kept a moment after the pages stopped showing it.
