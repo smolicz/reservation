@@ -1,7 +1,9 @@
 import re
 from itertools import product
+from pathlib import Path
 
 import pytest
+from django.core.cache import cache
 from django.urls import reverse
 
 from signups.models import Signup
@@ -16,7 +18,8 @@ from theming.theme import current_theme
 
 pytestmark = pytest.mark.django_db
 
-STEPS = (0, 128, 255)
+ROOT = Path(__file__).parent.parent
+STEPS = (0, 32, 64, 96, 128, 160, 192, 224, 255)  # 729 colours
 GRID = ["#%02x%02x%02x" % rgb for rgb in product(STEPS, repeat=3)]
 COLOURS = (
     [p["accent"] for p in PRESETS]
@@ -87,7 +90,6 @@ def test_member_pages_carry_the_class_only_with_the_colour_header(client):
     for page in pages:
         assert "site-header-colour" not in client.get(page, follow=True).content.decode(), page
     set_appearance(header="colour")
-    from django.core.cache import cache
     cache.clear()
     for page in pages:
         html = client.get(page, follow=True).content.decode()
@@ -120,7 +122,7 @@ def test_preset_buttons_carry_their_header(admin_client):
         assert f'data-accent="{preset["accent"]}"' in html
         assert f'data-header="{preset["header"]}"' in html
     assert re.search(r'names = \["accent", "background", "font", "corners", "header"\]',
-                     open("theming/static/theming/appearance-admin.js").read())
+                     (ROOT / "theming/static/theming/appearance-admin.js").read_text())
 
 
 def test_the_preview_follows_the_header(admin_client):
@@ -134,7 +136,7 @@ def test_the_preview_follows_the_header(admin_client):
 
 
 def test_the_style_sheet_uses_the_header_variables():
-    css = open("signups/static/signups/site.css").read()
+    css = (ROOT / "signups/static/signups/site.css").read_text()
     assert "var(--header)" in css and "var(--on-header)" in css
     assert ".site-header-colour" in css
-    assert "--header: #fff; --on-header: #000" in css
+    assert "--header: #fff; --on-header: #000" in css.split("@media print")[1]
