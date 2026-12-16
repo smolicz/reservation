@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 19:13+0100\n"
+"POT-Creation-Date: 2026-12-16 19:42+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -918,6 +918,12 @@ msgstr "Mitteilung"
 msgid "Notes sent"
 msgstr "Gesendete Mitteilungen"
 
+#. Translators: a day with sessions in the home page's month overview, read by screen readers after
+#. the day's number: the weekday and date, then the titles, e.g. "Thursday, December 17: Crafts; Singing".
+#, python-format
+msgid "%(date)s: %(titles)s"
+msgstr "%(date)s: %(titles)s"
+
 msgid "Also the waiting list"
 msgstr "Auch an die Warteliste"
 
@@ -1473,6 +1479,12 @@ msgstr[1] "%(n)s weitere"
 msgctxt "category filter"
 msgid "All"
 msgstr "Alle"
+
+msgid "Month overview"
+msgstr "Monatsübersicht"
+
+msgid "More months are in the list below."
+msgstr "Weitere Monate finden Sie in der Liste unten."
 
 msgid "Full, waiting list open"
 msgstr "Ausgebucht, Warteliste offen"
@@ -2561,6 +2573,9 @@ msgstr "Der letzte Tag liegt vor dem ersten."
 msgid "The last day is in the past."
 msgstr "Der letzte Tag ist schon vorbei."
 
+msgid "The last day can be at most two years ahead."
+msgstr "Der letzte Tag darf höchstens zwei Jahre in der Zukunft liegen."
+
 msgid "This style is being removed."
 msgstr "Diese Vorlage wird gerade entfernt."
 
@@ -2762,6 +2777,16 @@ msgstr ""
 "einer dunklen Seite passt, oder «Immer dunkel», wenn der Auftritt des "
 "Vereins dunkel ist (mit der hellen Kopfzeile steht Ihr Logo dann auf einem "
 "dunklen Band und muss darauf gut lesbar sein)."
+
+msgid "Show a month overview"
+msgstr "Monatsübersicht zeigen"
+
+msgid ""
+"Above the list, a small calendar for each month with sessions. A day with a "
+"session leads to it."
+msgstr ""
+"Über der Liste ein kleiner Kalender für jeden Monat mit Anlässen. Ein Tag "
+"mit einem Anlass führt zu ihm."
 
 msgid "Club name"
 msgstr "Vereinsname"
