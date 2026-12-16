@@ -482,3 +482,17 @@ Browser check (Chromium, its own server and database, both lists, German):
   - Axe finds nothing at 600 and 1280 px, light and dark, on either list.
   - The tests are `tests/test_list_breaks.py`, red before the change; round 48's pins of
     the address and the breakpoint changed only in their literals.
+- **Ruling 895 — «Zuletzt bearbeitet», one line per thing.**
+  - Django's list on the start page shows the organiser's last ten log lines as they
+    are. On the check server, saving the appearance six times and a category three times
+    left ten lines for three things, the bottom quarter of a phone screen.
+  - The start page now overrides only Django's `sidebar` block, as Django draws it, but
+    filled by `recent_objects` (`signups/templatetags/recent.py`). It reads the newest
+    100 log lines in one query and keeps the newest line of each thing, ten things at
+    most.
+  - A thing deleted last shows as deleted, without a link, as in Django's list.
+  - With no log lines the block's output is Django's byte for byte, so the start page's
+    pin (Ruling 781's `INDEX_BEFORE`) holds.
+  - On the check server: three lines instead of ten, and the page at 390 px 300 px
+    shorter.
+  - The tests are `tests/test_recent_actions.py`, red before the change.
