@@ -191,3 +191,126 @@ under a slim band that says it is a preview. Everyone else keeps seeing the save
 
 The «Erscheinungsbild» and «Startseite» words are the catalogue's; the builder check names
 any msgid the catalogue already has under other words.
+
+## 4. The builder check (Rulings 1021–1030)
+
+A read-only check against the code. Where this section and §2 disagree, this section wins.
+
+- **Ruling 1021 — the preview is worn in the context processor only.**
+  - `theming/context.py` is the one place a page gets `theme`, `theme_css` and
+    `icons_version`, and it already gives `/admin/` the club's own look.
+  - `current_theme()` is not changed. Its other callers are emails, the programme, the
+    poster, notes, the share picture, the favicon, the manifest, the icons and the link card.
+    They all stay with the saved look, which is what Ruling 1004 asks.
+  - The 404 page and the CSRF failure page extend `signups/base.html`, so they wear a
+    preview.
+  - The 500 page is standalone with fixed colours, so it never does. It is taken off
+    Ruling 1004's list.
+  - The name `preview_mode` is not reused: `base.html` uses it to make a page `inert`. The
+    context's name is `look_preview`.
+- **Ruling 1022 — the look worn is a copy of today's look with the code's values on it.**
+  - `worn = copy.copy(planned(Appearance.load()))`, then each name in `LOOK` is set from
+    `read_look_code(code)`, as `planned` itself does. A shallow copy is safe:
+    `theme_from` reads only strings and numbers.
+  - The planned object's `updated_at` and `plan_stamp` are kept, so `theme.version` and
+    `icons_version` stay exactly what the families get. The icon views draw the planned
+    look; a different `?v=` would put a preview's version into the icon caches.
+  - All thirteen values are replaced, so a plan's look is still set aside (Ruling 1004).
+  - The code is read again on every request: a code this version no longer reads is a bad
+    cookie (Ruling 1006). `read_look_code` allows only hex colours and the model's
+    choices, so nothing can be put into the CSS.
+- **Ruling 1023 — a small middleware reads the cookie and finishes the response.**
+  - `signups.middleware.LookPreview` (beside `DropVaryWhenAsked`) sits after
+    `CommonMiddleware` and before `CsrfViewMiddleware`.
+  - **On the way in:** it checks the cookie (the signature and the end time, then
+    `read_look_code`). It sets `request.look_preview` to the preview (its code and its
+    end) or `None`, and notes a bad cookie.
+  - **The context processor** wears the preview only off `/admin/`, and only then notes
+    that it was worn.
+  - **On the way out:**
+    - A response that wore a preview gets `patch_cache_control(private=True,
+      no_store=True)` and `patch_vary_headers(("Cookie",))`.
+    - A bad cookie is deleted, with the path and `SameSite` it was set with.
+    - Pictures, icons and feeds never wear a preview, so they never get these headers.
+  - A normal page stays byte for byte and header for header what it is today.
+- **Ruling 1024 — the token holds its own end; time is patched the house way.** This
+  replaces Ruling 1002's use of the signer's timestamp.
+  - **The token:** `signing.dumps({"c": code, "u": until}, salt="theming.look-preview",
+    compact=True)`. `until` is the end as whole seconds since 1970: `timezone.now()` plus
+    `LOOK_PREVIEW_HOURS`.
+  - **Reading it:**
+    - `signing.loads` with no `max_age`. A bad signature, a payload of the wrong shape,
+      or an unreadable code is "not a link" (404 for the link, a bad cookie for the cookie).
+    - A good signature whose `until` has passed by `timezone.now()` has ended (410).
+  - **The cookie's `max_age`** is `until` minus now.
+  - **The tests** patch `timezone.now` with `monkeypatch`, as the repository does
+    everywhere (no freezegun).
+  - **URLs:** in `theming/urls.py`, `look/end/` (`look_end`) first, then
+    `look/<str:token>/` (`look_preview`).
+  - **The link's address:** `settings.SITE_URL` plus `reverse(...)`, as
+    `signups/links.py` builds the families' links. It never uses the admin request's
+    host.
+- **Ruling 1025 — the phone page.**
+  - **Route:** `path("phone/", self.admin_site.admin_view(self.phone),
+    name="theming_appearance_phone")`, before `super().get_urls()`, checked with
+    `_require_view_or_change`.
+  - **Template:** `theming/templates/admin/theming/appearance/phone.html` extends
+    `admin/base_site.html`. Its context is `admin.site.each_context(request)` with `title`
+    and `opts=Appearance._meta`, as the year page does.
+  - **Breadcrumbs:** like the year page's: «Start» › app › «Erscheinungsbild» ›
+    the title.
+  - **The QR:** `qr_svg(url)` in a `.qr-box` with `role="img"` and an `aria-label` that
+    names it, at least 240 px wide.
+  - **Headers:** `no-store` through `patch_cache_control`.
+  - **A code it can't read:** the same page with status 400 and round 52's sentence.
+- **Ruling 1026 — the link in the editor's look-code row.**
+  - **Where:** after the row's `</div>` and before the help `<p>`, so the patterns
+    `tests/test_look_code.py` pins still match. No link when there is no code (the
+    dash).
+  - **Its markup:** `<a class="look-phone" href="…/phone/?code=…"
+    data-base="…/phone/?code=" target="_blank" rel="noopener"
+    aria-describedby="look-phone-new-tab">`. The hidden «(opens in a new tab)» is in a
+    `<span id="look-phone-new-tab" class="visually-hidden">`.
+  - **The script** may not hold words of its own (round 52's test), so the base address
+    is in `data-base`. In `update()`, after the code is shown:
+    `now && link && (link.href = link.dataset.base + encodeURIComponent(now))`.
+  - **Its cap:** 3700 bytes (Ruling 1012). The test at `tests/test_look_code.py:576`
+    changes in the same commit.
+  - **Node test:** a small fake-DOM test in node checks that the link follows a change,
+    using the round 52 `in_node` helpers.
+- **Ruling 1027 — the band adds nothing to a page without a preview.**
+  - It is written on the same line as `<body>`: `<body>{% if look_preview %}…{% endif %}`.
+    Pages are pinned by hash, so even a new line break would count.
+  - Its CSS goes into the page's existing `<style>`: the context processor appends it to
+    `theme_css` when a preview is worn. There is no `<style>` in `<body>`, and `site.css`
+    is not changed (10 bytes left).
+  - It has a 1 px border (`#5c5c5c`), so the dark grey band still has an edge on a dark
+    page.
+  - The print block in `site.css` doesn't hide it, so it prints (Ruling 1007).
+- **Ruling 1028 — the date: the house pattern.**
+  - There is no «Mi., 18. Dez., 14.30» helper. §2's example was wrong, and so was its
+    weekday: 18 Dec 2026 is a Friday.
+  - `%(when)s` is `date_format(local, "D")`, `date_format(local, "DATE_FORMAT")` and
+    `date_format(local, "H:i")`, joined with ", ". It is computed in theming.
+  - German: «Fr, 18. Dezember 2026, 14:30». English: «Fri, Dec. 18, 2026, 14:30».
+- **Ruling 1029 — the words.**
+  - **Reused from the catalogue:**
+    - «To the home page» → «Zur Startseite».
+    - Round 52's «The site cannot read this code. Please paste the whole code.».
+    - «Home» → «Start».
+  - **"The notice" is «Hinweis»** in the catalogue; «Mitteilung» is a note to the
+    families. The German in §3 changes to «Name, Begrüssungstext, Hinweis, Logo und
+    Titelbild sind die gespeicherten.».
+  - «(opens in a new tab)» → «(öffnet in einem neuen Tab)», as the catalogue already
+    says it inside a longer msgid.
+- **Ruling 1030 — gaps closed.**
+  - **The 410 page** carries `no-store` too, since it deletes a cookie.
+  - **Opening a link** needs no login and no rate limit: nothing is written.
+  - **Tabs:** a preview is per browser, so every tab of that browser wears it, including
+    the organiser's own tabs of the site. That is why the band and «End preview» are on
+    every page.
+  - **Revoking:** a link can't be taken back before its 48 hours, except by changing the
+    `SECRET_KEY`. That is acceptable because the code holds nothing personal.
+  - **Accessibility:** «End preview» is a 44 px target. The band is not a landmark and
+    makes nothing `inert`. `theme-color`, `data-mode` and `data-motion` follow the
+    preview, as they should.
