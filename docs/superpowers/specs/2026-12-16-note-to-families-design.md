@@ -219,3 +219,52 @@ The builder read the code at 6b504c9.
 | No notes sent yet. | Noch keine Mitteilungen gesendet. |
 | Note | Mitteilung |
 | %(n)d family / %(n)d families | %(n)d Familie / %(n)d Familien |
+
+## 9. Final review fixes (binding)
+
+The final review at b855c8e reproduced five ways a family could get a wrong
+or misleading note, or a failure could go unseen. These rulings settle them.
+
+- **Ruling 248 — what is sent is what is in the box.** Send posts the text
+  box and the waiting-list box, plus hidden copies of what was previewed.
+  If they differ, nothing is sent and the preview is shown again for the new
+  text with "The note changed since the preview; check and send again."
+  (Works without JavaScript, like the count check.)
+- **Ruling 249 — waiting families know where they stand.** A family on the
+  waiting list gets the note with one more line: "You are on the waiting
+  list for this session. If a place becomes free, we will let you know."
+  (in both the HTML and the text part; reuse existing wording where the
+  catalogue has it).
+- **Ruling 250 — long words wrap.** A pasted long link or word wraps inside
+  the note box of the email; the email never gets wider than the phone.
+- **Ruling 251 — the guard works per family.** Each stored note keeps which
+  sign-ups it reached and which it did not (a new field on `SessionNote`;
+  migration `0009_sessionnote_outcome`, renumbered at merge if round 24's
+  `0009_category` lands first). Within the ten-minute window, a family
+  that already received the same text from the same session is left out.
+  So: a double click sends once; a note that reached nobody can be sent
+  again at once; ticking the waiting list after a note to the confirmed
+  families sends it to the waiting families only, and the preview says how
+  many already got it ("2 families already got this note at 08:20 and are
+  left out."). When nobody is left, the page says the note was already sent
+  and repeats that send's outcome ("…to 2 of 4 families; 2 could not be
+  reached: Meier, Rossi").
+- **Ruling 252 — failures stay visible.** The "Notes sent" list shows each
+  note's outcome: "4 families", or "2 of 4 families · not reached: Meier,
+  Rossi", and "with the waiting list" when it was ticked. Names of families
+  are shown only here, to organisers, never in messages or logs.
+- **Ruling 253 — the button is pressed once.** The send button is disabled
+  when the form is submitted (a few lines of script; the server guard stays
+  the real protection).
+- **Ruling 254 — an interrupted send is recorded.** An unexpected error from
+  the notifier for one family is logged with its traceback and counts that
+  family as not reached; the note and its outcome are stored whatever
+  happens (try/finally), and the history entry is written.
+- **Ruling 255 — the preview shows the subject** above the email.
+- **Ruling 256 — history in the club's language.** The history entry is
+  written in the installation's language, not the sender's browser
+  language.
+- **Ruling 257 — wording.** The email opens "A note from %(club)s about
+  «%(title)s»:" (German "Eine Mitteilung von %(club)s zu «%(title)s»:").
+  German: "Ohne E-Mail-Adresse, bitte selbst informieren: …" and "Die
+  Mitteilung konnte an keine Familie gesendet werden."
