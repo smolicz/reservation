@@ -31,7 +31,7 @@
   - JavaScript is optional and only enhances; every page and form works without it.
   - No inline `<script>` in templates.
   - Size limits:
-    - `appearance-admin.js`: under 5 KB.
+    - `appearance-admin.js`: under 6 KB (raised from 5 KB, Ruling 12).
     - `signups/static/signups/site.css`: under 20 KB.
 - **Contrast.**
   - Text: at least 4.5:1.
@@ -180,7 +180,7 @@
 - [ ] **Tests (Python):**
   - the script tag carries `data-logo-url` only with a saved logo;
   - the labels are present and translated through Django;
-  - the script is under 5 KB.
+  - the script is under 6 KB.
 - [ ] **Browser check (Playwright).** Write three PNG logos to the scratchpad with Python's `zlib` and `struct` (no Pillow): one-colour red, multi-colour (blue + orange), and grey only. Then:
   - upload each through the form;
   - count the swatches (≥1, ≥2, 0);

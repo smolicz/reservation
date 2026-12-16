@@ -30,7 +30,7 @@ Round 3. Rounds 1 and 2 gave the club its own look (Appearance page) and the too
 - **(call)** If the image cannot be read, or no pixel survives the filters (an all-grey or black logo), the row is not shown. There is no error message. The form, the presets and the picker work as before.
 - The saved logo is read from the club's own `/brand/logo?v=…` URL (same origin). A newly chosen file is read through `URL.createObjectURL` and revoked afterwards. Nothing is uploaded until the form is saved.
 - Without JavaScript nothing changes: the swatch row is created only by the script.
-- Size: `appearance-admin.js` stays under 5 KB.
+- Size: `appearance-admin.js` stays under 6 KB (Ruling 12: raised from 5 KB so the colour maths keeps its comments).
 
 ## 2. Email preview (Appearance page)
 

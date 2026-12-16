@@ -50,19 +50,24 @@
   });
   accent.addEventListener("input", syncPicker);
 
+  // Up to five main colours of a logo, as "#rrggbb", most common first.
   function logoColours(img) {
     const context = document.createElement("canvas").getContext("2d");
     context.canvas.width = context.canvas.height = 64;
     context.drawImage(img, 0, 0, 64, 64);
     const data = context.getImageData(0, 0, 64, 64).data;
     const buckets = {};
+    let counted = 0;
     for (let i = 0; i < data.length; i += 4) {
       const [r, g, b, alpha] = data.slice(i, i + 4);
       const [hi, lo] = [Math.max(r, g, b) / 255, Math.min(r, g, b) / 255];
-      const light2 = hi + lo;
+      const light2 = hi + lo; // twice the HSL lightness
+      // Skip see-through pixels, near-black and near-white, and greys (saturation below 0.25).
       if (alpha < 200 || light2 < 0.24 || light2 > 1.84 || hi - lo < 0.25 * (1 - Math.abs(light2 - 1))) {
         continue;
       }
+      counted++;
+      // Hue in 15-degree steps (0-23), and three lightness bands.
       const hue = (Math.atan2(1.732 * (g - b), 2 * r - g - b) * 12) / Math.PI + 24;
       const key = Math.floor(hue % 24) * 3 + (light2 < 0.8 ? 0 : light2 < 1.3 ? 1 : 2);
       const sum = (buckets[key] = buckets[key] || [key, 0, 0, 0, 0]);
@@ -70,7 +75,8 @@
     }
     const kept = [];
     for (const bucket of Object.values(buckets).sort((a, b) => b[1] - a[1])) {
-      if (!kept.some(([key]) => key % 3 === bucket[0] % 3 && (Math.abs(key - bucket[0]) + 3) % 72 <= 6)) {
+      // Drop small shares (soft edges of a shape) and near-repeats: same lightness band, hue one step away.
+      if (bucket[1] >= counted / 20 && !kept.some(([key]) => key % 3 === bucket[0] % 3 && (Math.abs(key - bucket[0]) + 3) % 72 <= 6)) {
         kept.push(bucket);
       }
     }
