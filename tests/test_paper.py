@@ -88,3 +88,99 @@ def test_the_look_code_writes_and_reads_paper():
     code = look_code(look)
     assert code == "look2/1f6f5c/-/paper/standard/same/soft/soft/none/light/none/list/standard/auto/straight"
     assert read_look_code(code) == look
+
+
+# --- the tiles (Rulings 2302, 2303, 2326) -----------------------------------------------------
+
+from xml.etree import ElementTree  # noqa: E402
+
+from django.templatetags.static import static  # noqa: E402
+from django.test import Client  # noqa: E402
+
+from theming.palette import PAPER_ALPHA  # noqa: E402
+
+TEXTURES = ROOT / "theming/static/theming/textures"
+SVG = "{http://www.w3.org/2000/svg}"
+# The file of each scheme, its specks' colour (black on light pages, white on dark ones) and the
+# most a speck may cover (Ruling 2303).
+TILES = {"paper.svg": (0, PAPER_ALPHA[0]), "paper-dark.svg": (1, PAPER_ALPHA[1])}
+ELEMENTS = {"svg", "filter", "feTurbulence", "feColorMatrix", "rect"}
+
+
+def tile(name):
+    return ElementTree.parse(TEXTURES / name).getroot()
+
+
+def matrix(name) -> list[float]:
+    """The colour matrix's twenty numbers, read with a plain regex (Ruling 2326)."""
+    text = (TEXTURES / name).read_text(encoding="utf-8")
+    [values] = re.findall(r'<feColorMatrix values="([-0-9. ]+)"/>', text)
+    return [float(number) for number in values.split()]
+
+
+def test_there_are_exactly_two_tiles():
+    assert sorted(path.name for path in TEXTURES.iterdir()) == ["paper-dark.svg", "paper.svg"]
+
+
+def test_the_two_numbers_live_once():
+    assert PAPER_ALPHA == (0.165, 0.143)
+
+
+@pytest.mark.parametrize("name", TILES)
+def test_a_tile_is_small_and_holds_nothing_but_the_filter(name):
+    data = (TEXTURES / name).read_bytes()
+    assert len(data) <= 1200
+    text = data.decode("utf-8")
+    assert "<!DOCTYPE" not in text and "<!ENTITY" not in text and "&" not in text
+    root = tile(name)
+    assert root.tag == SVG + "svg" and (root.get("width"), root.get("height")) == ("200", "200")
+    for element in root.iter():
+        assert element.tag.startswith(SVG) and element.tag[len(SVG):] in ELEMENTS, element.tag
+        for attribute in element.attrib:
+            local = attribute.rsplit("}", 1)[-1].lower()
+            assert local not in {"style", "href", "src", "class", "opacity"}, attribute
+            assert not local.startswith("on"), attribute
+
+
+@pytest.mark.parametrize("name", TILES)
+def test_a_tile_is_stitched_fractal_noise_over_the_whole_tile(name):
+    root = tile(name)
+    [filter_] = root.iter(SVG + "filter")
+    assert {key: filter_.get(key) for key in ("x", "y", "width", "height")} == {
+        "x": "0", "y": "0", "width": "100%", "height": "100%"}  # no margin around the tile
+    assert [child.tag[len(SVG):] for child in filter_] == ["feTurbulence", "feColorMatrix"]
+    turbulence = filter_[0]
+    assert dict(turbulence.attrib) == {"type": "fractalNoise", "baseFrequency": "0.85", "numOctaves": "3",
+                                       "stitchTiles": "stitch"}
+    [rect] = root.iter(SVG + "rect")
+    assert (rect.get("width"), rect.get("height")) == ("100%", "100%")
+    assert rect.get("filter") == f"url(#{filter_.get('id')})"
+
+
+@pytest.mark.parametrize("name", TILES)
+def test_the_specks_are_black_or_white_and_cover_at_most_alpha(name):
+    colour, alpha = TILES[name]
+    values = matrix(name)
+    assert len(values) == 20
+    rows = [values[i:i + 5] for i in range(0, 20, 5)]
+    assert rows[:3] == [[0, 0, 0, 0, colour]] * 3  # every speck one colour, whatever the noise
+    s, zero_g, zero_b, zero_a, o = rows[3]
+    assert (zero_g, zero_b, zero_a) == (0, 0, 0)
+    # alpha = s × R + o: nothing below R = 0.45, then stretched up to s + o at R = 1.
+    assert s > 0 and o < 0 and -o / s == pytest.approx(0.45)
+    assert s + o == pytest.approx(alpha, abs=1e-9)
+
+
+def test_the_tried_numbers():
+    """Ruling 2303 as tried: light s 0.3, o -0.135; dark s 0.26, o -0.117."""
+    assert [matrix(name)[15::4] for name in TILES] == [[0.3, -0.135], [0.26, -0.117]]
+
+
+@pytest.mark.parametrize("name", TILES)
+def test_whitenoise_serves_the_tiles_as_svg(settings, name):
+    settings.WHITENOISE_USE_FINDERS = True
+    settings.WHITENOISE_AUTOREFRESH = True
+    response = Client().get(static(f"theming/textures/{name}"))
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("image/svg+xml")
+    assert b"".join(response.streaming_content) == (TEXTURES / name).read_bytes()

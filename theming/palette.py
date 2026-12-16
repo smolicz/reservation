@@ -31,6 +31,10 @@ PATTERN_VISIBILITY = 1.15
 # 4.5:1 against; else no glow.
 GLOW_LIGHT_PERCENTS = range(16, 5, -1)
 GLOW_DARK_PERCENTS = range(14, 5, -1)
+# Paper (Rulings 2303, 2322): the most the grain darkens a light page and lightens a dark one,
+# ``s + o`` of the colour matrix in theming/static/theming/textures/paper.svg and paper-dark.svg
+# (a test reads both from the files, so the contrast check and the picture never drift apart).
+PAPER_ALPHA = (0.165, 0.143)
 
 _HEX_RE = re.compile(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 _MAX_STEPS = 50  # 50 steps of 2 % reach pure black/white
