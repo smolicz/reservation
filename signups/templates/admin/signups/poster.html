@@ -53,10 +53,8 @@ body {
 }
 .logo { display: inline-flex; padding: 2mm 3mm; border-radius: var(--radius); background: var(--card); }
 .logo img { display: block; width: auto; max-width: 100%; height: 12mm; }
-.poster-picture {
-  display: block; width: 100%; flex: 0 100 50mm; min-height: 30mm;
-  object-fit: cover; margin-top: 6mm; border-radius: var(--radius);
-}
+.poster-picture { flex: 0 100 50mm; min-height: 30mm; margin-top: 6mm; container-type: size; }
+.poster-picture img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius); }
 h1 {
   margin: 7mm 0 0; font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 800; line-height: 1.08;
   letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance;
@@ -138,7 +136,9 @@ h1.long ~ .signup h2 { font-size: 1.75rem; }
   }
   .sheet > * { flex-shrink: 0; }
   /* The picture band gives up its height first (down to its minimum). */
-  .sheet > .poster-picture { flex-shrink: 100; }
+  .sheet > .poster-picture { flex-shrink: 100; min-height: 0; }
+  /* A band squeezed below 25 mm shows no sliver: it just leaves white space. */
+  @container (max-height: 25mm) { .poster-picture img { display: none; } }
   /* Last resort for absurd lengths: the details give way, never the QR code's minimum. */
   .info { flex-shrink: 1; min-height: 0; overflow: hidden; }
   h1 { font-size: 44pt; }
@@ -177,7 +177,7 @@ document.addEventListener("DOMContentLoaded", function () {
   <header class="bar">
     {% if theme.logo_url %}<span class="logo"><img src="{{ theme.logo_url }}" alt="{{ theme.club_name }}"></span>{% else %}<span class="club">{{ theme.club_name }}</span>{% endif %}
   </header>
-  {% if picture %}<img class="poster-picture" src="{{ picture_url }}" alt="{{ picture.description }}" width="{{ picture.width }}" height="{{ picture.height }}" style="object-position:{{ picture_position }}">{% endif %}
+  {% if picture %}<div class="poster-picture"><img src="{{ picture_url }}" alt="{{ picture.description }}" width="{{ picture.width }}" height="{{ picture.height }}" style="object-position:{{ picture_position }}"></div>{% endif %}
   <h1{% if session.title|length > 60 %} class="long"{% endif %}>{{ session.title }}</h1>
   {% if session.is_example %}<p class="example">{% translate "Example: this session does not take place." %}</p>{% endif %}
   <div class="info">

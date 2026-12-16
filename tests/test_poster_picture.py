@@ -29,18 +29,18 @@ def test_band_has_large_url_size_position_and_alt(admin_client, settings):
     s, pic = with_picture(focus="top", description="Players at the board")
     html = poster(admin_client, s).content.decode()
     url = picture_url(s.public_id, "large", pic.updated_at)
-    tag = re.search(r'<img class="poster-picture"[^>]*>', html).group(0)
+    tag = re.search(r'<div class="poster-picture"><img [^>]*>', html).group(0)
     assert f'src="{url}"' in tag
     assert f'width="{pic.width}"' in tag and f'height="{pic.height}"' in tag
     assert 'style="object-position:center top"' in tag
     assert 'alt="Players at the board"' in tag
-    assert html.index('<header class="bar"') < html.index('<img class="poster-picture"') < html.index("<h1")
+    assert html.index('<header class="bar"') < html.index('<div class="poster-picture">') < html.index("<h1")
 
 
 def test_alt_is_empty_without_description(admin_client):
     s, _ = with_picture()
     html = poster(admin_client, s).content.decode()
-    assert re.search(r'<img class="poster-picture"[^>]* alt=""', html)
+    assert re.search(r'<div class="poster-picture"><img [^>]* alt=""', html)
 
 
 def test_toolbar_offers_print_without_picture(admin_client, settings):
@@ -57,7 +57,7 @@ def test_picture_zero_removes_band_and_offers_print_with(admin_client, settings)
     settings.LANGUAGE_CODE = "en"
     s, _ = with_picture()
     html = poster(admin_client, s, "?picture=0").content.decode()
-    assert 'class="poster-picture"' not in html
+    assert '<div class="poster-picture">' not in html
     assert '<a href="?">Print with picture</a>' in html
     assert "Print without picture" not in html
 
@@ -65,7 +65,7 @@ def test_picture_zero_removes_band_and_offers_print_with(admin_client, settings)
 def test_no_picture_no_band_no_toggle(admin_client, settings):
     settings.LANGUAGE_CODE = "en"
     html = poster(admin_client, make_session()).content.decode()
-    assert 'class="poster-picture"' not in html
+    assert '<div class="poster-picture">' not in html
     assert "Print without picture" not in html and "Print with picture" not in html
 
 
@@ -74,7 +74,7 @@ def test_cancelled_has_no_band_and_no_toggle(admin_client, settings):
     s = make_session(cancelled_at=timezone.now())
     make_picture(s)
     html = poster(admin_client, s).content.decode()
-    assert 'class="poster-picture"' not in html
+    assert '<div class="poster-picture">' not in html
     assert "Print without picture" not in html and "Print with picture" not in html
 
 
@@ -88,18 +88,17 @@ def test_picture_bytes_are_never_loaded(admin_client):
         assert '"large"' not in sql and '"small"' not in sql
 
 
-def test_band_css_rule(admin_client):
+def test_band_css_rules(admin_client):
     s, _ = with_picture()
     html = poster(admin_client, s).content.decode()
-    rule = re.search(r"\.poster-picture \{([^}]*)\}", html).group(1)
-    assert " ".join(rule.split()) == (
-        "display: block; width: 100%; flex: 0 100 50mm; min-height: 30mm; "
-        "object-fit: cover; margin-top: 6mm; border-radius: var(--radius);"
-    )
+    assert ".poster-picture { flex: 0 100 50mm; min-height: 30mm; margin-top: 6mm; container-type: size; }" in html
+    assert (".poster-picture img { display: block; width: 100%; height: 100%; "
+            "object-fit: cover; border-radius: var(--radius); }") in html
 
 
-def test_print_rule_lets_the_band_shrink(admin_client):
+def test_print_rules_let_the_band_shrink_and_vanish(admin_client):
     """`.sheet > * { flex-shrink: 0 }` in print would otherwise stop the band from shrinking."""
     s, _ = with_picture()
     html = poster(admin_client, s).content.decode()
-    assert ".sheet > .poster-picture { flex-shrink: 100; }" in html
+    assert ".sheet > .poster-picture { flex-shrink: 100; min-height: 0; }" in html
+    assert "@container (max-height: 25mm) { .poster-picture img { display: none; } }" in html
