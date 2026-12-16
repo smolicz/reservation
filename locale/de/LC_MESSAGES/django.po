@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 19:42+0100\n"
+"POT-Creation-Date: 2026-12-16 20:00+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -61,6 +61,40 @@ msgstr "Löschen"
 
 msgid "spotlight"
 msgstr "Rampenlicht"
+
+#, python-brace-format
+msgid "The end is now on {date}."
+msgstr "Das Ende ist jetzt am {date}."
+
+#, python-brace-format
+msgid "End: {date}, {time}"
+msgstr "Ende: {date}, {time}"
+
+msgid "Enter the start first."
+msgstr "Zuerst den Beginn eintragen."
+
+msgid "1 h"
+msgstr "1 Std."
+
+msgid "1½ h"
+msgstr "1½ Std."
+
+msgid "2 h"
+msgstr "2 Std."
+
+msgid "3 h"
+msgstr "3 Std."
+
+msgid "Duration:"
+msgstr "Dauer:"
+
+msgctxt "time zone"
+msgid "Zurich"
+msgstr "Zürich"
+
+#, python-format
+msgid "All times are local time in %(place)s."
+msgstr "Alle Zeiten sind Ortszeit %(place)s."
 
 msgid "Picture"
 msgstr "Bild"
