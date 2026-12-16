@@ -271,8 +271,9 @@ CARD_RENDERER = 1
 def card_version(session: Session, theme: Theme) -> str:
     """Changes with everything the link card shows (§8.6): the session's title, times,
     place and example flag, the look (`theme.version` changes on every appearance save:
-    colour, font, corners, cover and its focus, club name), the language and the
-    renderer. Not with the description, capacity, fee or sign-ups."""
+    colour, font, corners, cover and its focus, club name), the club name as drawn (a
+    blank one is the installation's CLUB_NAME, which no save changes), the language and
+    the renderer. Not with the description, capacity, fee or sign-ups."""
     parts = (
         session.title,
         localtime(session.starts_at).isoformat(),
@@ -280,6 +281,7 @@ def card_version(session: Session, theme: Theme) -> str:
         session.place,
         str(session.is_example),
         str(theme.version),
+        theme.club_name,
         settings.LANGUAGE_CODE,
         str(CARD_RENDERER),
     )

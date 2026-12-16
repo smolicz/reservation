@@ -214,6 +214,22 @@ def test_a_new_cover_gives_a_new_version():
     assert version_now(session) != before
 
 
+@pytest.mark.django_db
+def test_the_version_covers_the_club_name_the_card_draws(settings):
+    """A blank club name draws the installation's CLUB_NAME: changing that setting
+    changes the card, so it changes the version too."""
+    set_look(club_name="")
+    session = make_session()
+    settings.CLUB_NAME = "Verein am See"
+    blank = version_now(session)
+    settings.CLUB_NAME = "Verein am Berg"
+    assert version_now(session) != blank
+    set_look(club_name="Elternverein Sonnenberg")
+    named = version_now(session)
+    settings.CLUB_NAME = "Verein im Tal"  # not drawn: the club has its own name
+    assert version_now(session) == named
+
+
 # ---- The view: headers, cache, 404 (§8.7, §8.8, §8.11) ----
 
 @pytest.fixture
