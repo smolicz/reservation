@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 13:00+0100\n"
+"POT-Creation-Date: 2026-12-16 13:19+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1773,6 +1773,21 @@ msgctxt "earlier look"
 msgid "colour %(hex)s"
 msgstr "Farbe %(hex)s"
 
+msgid "Your club"
+msgstr "Ihr Verein"
+
+msgid "Colours"
+msgstr "Farben"
+
+msgid "Letters"
+msgstr "Schriften"
+
+msgid "Shapes and header"
+msgstr "Formen und Kopfzeile"
+
+msgid "Home page"
+msgstr "Startseite"
+
 msgid "Cover picture"
 msgstr "Titelbild"
 
@@ -2192,8 +2207,8 @@ msgstr "Zuletzt verwendet"
 msgid "until %(date)s"
 msgstr "bis %(date)s"
 
-msgid "Home page"
-msgstr "Startseite"
+msgid "See the previews"
+msgstr "Vorschau ansehen"
 
 msgid "Session page"
 msgstr "Anlass-Seite"

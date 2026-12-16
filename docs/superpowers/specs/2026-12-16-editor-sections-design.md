@@ -117,3 +117,10 @@ Tests that change (Ruling 429): the field-order slices in `test_appearance_admin
 `test_heading_font.py`, `test_picture_cards.py`, `test_logo_alone.py` (editor and
 viewer orders), `test_home_screen.py` (the comment), `test_reach_the_club.py` (fieldset
 indexes) and `test_own_styles.py` (the list of section names).
+
+## 7. German
+
+- **Ruling 527 — «Schriften».** The section «Letters» is «Schriften» in German, the
+  plural, because its first field is already called «Schrift»; the others are «Ihr
+  Verein», «Farben», «Formen und Kopfzeile», and the link «Vorschau ansehen». The
+  existing «Startseite», «Titelbild», «Kontakt» and «Eigene Vorlagen» are reused.
