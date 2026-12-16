@@ -1,0 +1,91 @@
+{% extends "admin/base_site.html" %}
+{% load i18n l10n admin_urls %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+.cancel-page .cancel-form textarea { inline-size: 100%; max-inline-size: 40rem; box-sizing: border-box; }
+.cancel-page .cancel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cancel-page .cancel-actions input[type="submit"], .cancel-page .cancel-actions .cancel-link { box-sizing: border-box; min-block-size: 44px; height: auto; margin: 0; line-height: 1.25; white-space: normal; }
+.cancel-page .cancel-actions .cancel-link { display: inline-flex; align-items: center; }
+</style>
+{% endblock %}
+
+{% block extrahead %}{{ block.super }}
+<script>
+// The button is pressed once, as on the note page (Ruling 253): a second click while the
+// page is on its way would post again. The guarded update stays the real protection.
+document.addEventListener("DOMContentLoaded", function () {
+  var form = document.querySelector("form.cancel-form");
+  if (!form) return;
+  var busy = false;
+  function buttons(disabled) {
+    form.querySelectorAll("[type=submit]").forEach(function (button) { button.disabled = disabled; });
+  }
+  form.addEventListener("submit", function (event) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    busy = true;
+    setTimeout(function () { buttons(true); }, 0);
+  });
+  // Back on this page from the browser's history: the button works again.
+  window.addEventListener("pageshow", function (event) {
+    if (event.persisted) {
+      busy = false;
+      buttons(false);
+    }
+  });
+});
+</script>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} delete-confirmation cancel-page{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+{% if session %}&rsaquo; <a href="{% url opts|admin_urlname:'change' session.pk|admin_urlquote %}">{{ session.title|truncatewords:"18" }}</a>
+{% endif %}&rsaquo; {% translate "Call off" %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+{% for item in items %}
+{% if not session %}<h2>{{ item.session.title }}</h2>
+{% endif %}<p>{{ item.when }}</p>
+<p>{{ item.gets_email }}</p>
+{% if item.without_email %}<p>{% translate "No email address – please tell them yourself:" %}</p>
+<ul class="cancel-without">
+{% for name in item.without_email %}<li>{{ name }}</li>
+{% endfor %}</ul>
+{% endif %}{% endfor %}
+{% if skipped %}<p>{% translate "Not changed:" %}</p>
+<ul class="cancel-skipped">
+{% for other, other_when in skipped %}<li>{{ other.title }}, {{ other_when }}</li>
+{% endfor %}</ul>
+{% endif %}
+{# One session posts here; several post back to the list, as Django's delete-selected does (Ruling 713). #}
+<form method="post" class="cancel-form">{% csrf_token %}
+{% if not session %}{% for item in items %}<input type="hidden" name="_selected_action" value="{{ item.session.pk|unlocalize }}">
+{% endfor %}<input type="hidden" name="action" value="cancel_sessions">
+<input type="hidden" name="post" value="yes">
+{% endif %}<fieldset class="module aligned">
+  <div class="form-row">
+    {{ form.reason.errors }}
+    <div class="flex-container">
+      <label for="{{ form.reason.id_for_label }}">{{ form.reason.label }}</label>
+      {{ form.reason }}
+    </div>
+    <div class="help" id="{{ form.reason.auto_id }}_helptext"><div>{{ form.reason.help_text }}</div></div>
+  </div>
+</fieldset>
+<div class="cancel-actions">
+  <input type="submit" value="{{ button }}">
+  <a href="{{ back_url }}" class="button cancel-link">{% translate "Cancel" %}</a>
+</div>
+</form>
+</div>
+{% endblock %}

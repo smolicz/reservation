@@ -82,7 +82,7 @@ def test_cancel_action(admin_client):
     make_signup(s, email="in@example.ch")
     admin_client.post(
         reverse("admin:signups_session_changelist"),
-        {"action": "cancel_sessions", "_selected_action": [s.pk]},
+        {"action": "cancel_sessions", "_selected_action": [s.pk], "post": "yes"},
     )
     s.refresh_from_db()
     assert s.is_cancelled and len(mail.outbox) == 1

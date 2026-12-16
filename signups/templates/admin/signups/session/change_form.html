@@ -17,12 +17,16 @@
 .share-panel .form-row .button { display: inline-block; margin: 4px 8px 4px 0; padding: 8px 14px; font-size: .8125rem; line-height: 1.2; }
 .share-panel .share-label { display: block; padding: 4px 10px 0 0; color: var(--body-quiet-color); font-size: .8125rem; }
 .share-status { color: var(--body-quiet-color); margin: 0; padding: 0 10px 10px; min-height: 1.4em; }
+.object-tools a.cancel-session:link, .object-tools a.cancel-session:visited { background: var(--delete-button-bg); }
+.object-tools a.cancel-session:focus, .object-tools a.cancel-session:hover { background: var(--delete-button-hover-bg); }
 </style>
 {% endblock %}
 {% block object-tools-items %}
 {% if original and change %}<li><a href="{% url 'admin:signups_session_attendance' original.pk %}">{% translate "Print attendance list" %}</a></li>{% endif %}
 {% if original and change and perms.signups.add_session %}<li><a href="{% url 'admin:signups_session_add' %}?copy_from={{ original.pk }}">{% translate "Copy session" %}</a></li>{% endif %}
 {{ block.super }}
+{# Last, and the only red one: never taken for Copy or Attendance (Ruling 660). #}
+{% if can_call_off %}<li><a class="cancel-session" href="{% url 'admin:signups_session_cancel' original.pk %}">{% translate "Call off session …" %}</a></li>{% endif %}
 {% endblock %}
 {% block object-tools %}{{ block.super }}
 {# A copy's note stands above the form like the admin's own messages (Ruling 236). #}

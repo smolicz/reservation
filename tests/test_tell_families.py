@@ -182,3 +182,450 @@ def test_without_a_reason_the_cancelled_email_is_byte_for_byte_as_before(english
     message = messages.build_message(messages.SESSION_CANCELLED, cancelled_signup())
     assert (message.subject, message.body) == GOLDEN[messages.SESSION_CANCELLED]
     # The HTML: test_heading_font's and test_reach_the_club's hashes pin it.
+
+
+# --- task 2: helpers ----------------------------------------------------------------------
+
+from html import unescape  # noqa: E402
+import re  # noqa: E402
+
+from django.contrib.auth.models import Permission, User  # noqa: E402
+from django.contrib.messages import get_messages  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+CHANGELIST = "admin:signups_session_changelist"
+
+
+def cancel_url(session):
+    return reverse("admin:signups_session_cancel", args=[session.pk])
+
+
+def change_url(session):
+    return reverse("admin:signups_session_change", args=[session.pk])
+
+
+def staff(client, *codenames):
+    user = User.objects.create_user("organiser", password="unused", is_staff=True)
+    user.user_permissions.add(
+        *Permission.objects.filter(content_type__app_label="signups", codename__in=codenames)
+    )
+    client.force_login(user)
+    return client
+
+
+def messages_of(response):
+    return [(m.level_tag, str(m)) for m in get_messages(response.wsgi_request)]
+
+
+def texts_of(response):
+    return [text for _level, text in messages_of(response)]
+
+
+def main(response) -> str:
+    html = response.content.decode()
+    return html[html.index('<div id="content"'):html.index('<footer id="footer"')]
+
+
+def a_session_with_families(**overrides):
+    """Two families with an address (one waiting), two without, one unconfirmed, one gone."""
+    s = make_session(title="Forest afternoon", max_people=2, **overrides)
+    make_signup(s, name="Anna", email="anna@example.ch", adults=1, children=1)
+    make_signup(s, name="Lina Roth", email="", manual=True)
+    make_signup(s, name="Wim", email="wim@example.ch", status=WAITING)
+    make_signup(s, name="Marco Keller", email="", manual=True, status=WAITING)
+    make_signup(s, name="Pete", email="pete@example.ch", status=PENDING)
+    make_signup(s, name="Gina", email="gina@example.ch", status=CANCELLED, cancelled_at=timezone.now())
+    return s
+
+
+# --- task 2: the cancel page, asking (Rulings 659, 702, 714, 716) ------------------------
+
+def test_the_page_says_who_hears_and_who_must_be_told(admin_client):
+    s = a_session_with_families()
+    response = admin_client.get(cancel_url(s), **EN)
+    assert response.status_code == 200
+    page = main(response)
+    assert "<h1>Call off</h1>" in page and "<h2>Forest afternoon</h2>" in page
+    start, end = timezone.localtime(s.starts_at), timezone.localtime(s.ends_at)
+    from django.utils.formats import date_format
+
+    when = f'{date_format(start, "l")}, {date_format(start, "DATE_FORMAT")}, {start:%H:%M}–{end:%H:%M}'
+    assert f"<p>{when}</p>" in page  # as the attendance list writes it
+    assert "<p>2 families get an email.</p>" in page
+    assert "<p>No email address – please tell them yourself:</p>" in page
+    assert re.search(r"<ul class=\"cancel-without\">\s*<li>Lina Roth</li>\s*<li>Marco Keller</li>\s*</ul>", page)
+    assert 'value="Yes, call off and tell 2 families"' in page
+    assert f'<a href="{change_url(s)}" class="button cancel-link">Cancel</a>' in page
+    assert "Pete" not in page and "Gina" not in page and mail.outbox == []
+    assert not Session.objects.get(pk=s.pk).is_cancelled
+
+
+def test_the_page_counts_one_family_and_nobody(admin_client):
+    one = make_session()
+    make_signup(one, name="Anna")
+    page = main(admin_client.get(cancel_url(one), **EN))
+    assert "<p>1 family gets an email.</p>" in page and 'value="Yes, call off and tell 1 family"' in page
+    assert "please tell them yourself" not in page
+    nobody = make_session()
+    make_signup(nobody, status=PENDING)
+    page = main(admin_client.get(cancel_url(nobody), **EN))
+    assert "<p>Nobody is signed up. No email is sent.</p>" in page
+    assert "get an email" not in page and 'value="Yes, call off"' in page
+
+
+def test_families_without_any_address_get_no_email_and_the_plain_button(admin_client):
+    s = make_session()
+    make_signup(s, name="Lina Roth", email="", manual=True)
+    page = main(admin_client.get(cancel_url(s), **EN))
+    assert "<p>0 families get an email.</p>" in page and "<li>Lina Roth</li>" in page
+    assert 'value="Yes, call off"' in page
+
+
+def test_the_page_lists_every_name_without_an_address(admin_client):
+    s = make_session()
+    for n in range(25):
+        make_signup(s, name=f"Family {n:02d}", email="", manual=True)
+    page = main(admin_client.get(cancel_url(s), **EN))
+    assert all(f"<li>Family {n:02d}</li>" in page for n in range(25)) and "more" not in page
+
+
+def test_the_page_has_the_reason_box_labelled_with_its_help(admin_client):
+    page = main(admin_client.get(cancel_url(make_session()), **EN))
+    assert '<label for="id_reason">Reason (optional)</label>' in page
+    box = re.search(r"<textarea [^>]*>", page).group(0)
+    assert 'name="reason"' in box and 'rows="3"' in box and 'maxlength="300"' in box
+    assert 'aria-describedby="id_reason_helptext"' in box
+    assert '<div class="help" id="id_reason_helptext">' in page
+    assert "Appears in the email and on the session’s page" in unescape(page)
+
+
+def test_the_breadcrumb_names_the_session_by_its_title(admin_client):
+    s = make_session(title="Forest <b>afternoon</b>")
+    html = admin_client.get(cancel_url(s), **EN).content.decode()
+    crumbs = html[html.index('<div class="breadcrumbs">'):]
+    crumbs = crumbs[:crumbs.index("</div>")]
+    assert f'<a href="{change_url(s)}">Forest &lt;b&gt;afternoon&lt;/b&gt;</a>' in crumbs
+    assert crumbs.rstrip().endswith("&rsaquo; Call off")
+    assert crumbs.index(reverse(CHANGELIST)) < crumbs.index(change_url(s))
+
+
+def test_the_buttons_are_large_enough_and_pressed_once(admin_client):
+    html = admin_client.get(cancel_url(make_session()), **EN).content.decode()
+    [style] = [css for css in re.findall(r"<style>(.*?)</style>", html, re.S) if ".cancel-actions" in css]
+    rule = re.search(r'\.cancel-page \.cancel-actions input\[type="submit"\], '
+                     r"\.cancel-page \.cancel-actions \.cancel-link \{([^}]*)\}", style).group(1)
+    assert "min-block-size: 44px;" in rule and "height: auto;" in rule
+    [script] = [js for js in re.findall(r"<script>(.*?)</script>", html, re.S) if "cancel-form" in js]
+    assert '"submit"' in script and ".disabled = " in script and "preventDefault" in script
+    assert "setTimeout" in script and "pageshow" in script
+
+
+def test_a_session_under_way_can_still_be_called_off(admin_client):
+    s = make_session(starts_at=timezone.now() - timedelta(minutes=5))
+    assert admin_client.get(cancel_url(s), **EN).status_code == 200
+
+
+@pytest.mark.parametrize("state, words", [
+    ("cancelled", "This session is already called off."),
+    ("over", "This session has already taken place."),
+])
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_a_session_called_off_or_over_goes_back_to_its_page(admin_client, state, words, method):
+    now = timezone.now()
+    if state == "cancelled":
+        s = make_session(cancelled_at=now - timedelta(hours=1))
+    else:
+        s = make_session(starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1))
+    make_signup(s)
+    response = getattr(admin_client, method)(cancel_url(s), {"reason": "x"} if method == "post" else {}, **EN)
+    assert response.status_code == 302 and response["Location"] == change_url(s)
+    assert messages_of(response) == [("info", words)]
+    s.refresh_from_db()
+    assert s.cancel_reason == "" and mail.outbox == []
+    assert (s.is_cancelled) == (state == "cancelled")
+
+
+def test_get_and_head_never_call_off(admin_client):
+    s = a_session_with_families()
+    for method in ("get", "head"):
+        assert getattr(admin_client, method)(cancel_url(s), {"reason": "Snow"}, **EN).status_code == 200
+    assert not Session.objects.get(pk=s.pk).is_cancelled and mail.outbox == []
+
+
+def test_an_unknown_session_is_a_404(admin_client):
+    assert admin_client.get(reverse("admin:signups_session_cancel", args=[999999]), **EN).status_code == 404
+
+
+def test_the_page_needs_the_change_permission(client):
+    s = a_session_with_families()
+    viewer = staff(client, "view_session")
+    assert viewer.get(cancel_url(s), **EN).status_code == 403
+    assert viewer.post(cancel_url(s), {"reason": "Snow"}, **EN).status_code == 403
+    assert not Session.objects.get(pk=s.pk).is_cancelled and mail.outbox == []
+
+
+def test_change_permission_alone_is_enough(client):
+    s = a_session_with_families()
+    organiser = staff(client, "change_session")
+    assert organiser.get(cancel_url(s), **EN).status_code == 200
+    assert organiser.post(cancel_url(s), {"reason": "Snow"}, **EN).status_code == 302
+    assert Session.objects.get(pk=s.pk).is_cancelled
+
+
+# --- task 2: the cancel page, calling off and the report (Rulings 663, 703, 714) ---------
+
+def test_yes_calls_off_with_the_reason_and_reports(admin_client):
+    s = a_session_with_families()
+    response = admin_client.post(cancel_url(s), {"reason": "  Because of\r\n the <snow>  "}, **EN)
+    assert response.status_code == 302 and response["Location"] == change_url(s)
+    s.refresh_from_db()
+    assert s.is_cancelled and s.cancel_reason == "Because of the <snow>"
+    assert recipients() == [["anna@example.ch"], ["wim@example.ch"]]
+    for message in mail.outbox:
+        assert "Because of the <snow>" in message.body
+        html = message.alternatives[0][0]
+        assert "Because of the &lt;snow&gt;" in html and "<snow>" not in html
+    assert messages_of(response) == [
+        ("success", "Called off. 2 families were told by email."),
+        ("warning", "No email address, please tell them yourself: Lina Roth, Marco Keller."),
+    ]
+
+
+def test_the_report_for_one_family(admin_client):
+    one = make_session()
+    make_signup(one)
+    assert texts_of(admin_client.post(cancel_url(one), {"reason": ""}, **EN)) == [
+        "Called off. 1 family was told by email."
+    ]
+
+
+def test_the_report_for_nobody(admin_client):
+    nobody = make_session()
+    make_signup(nobody, status=PENDING)
+    assert texts_of(admin_client.post(cancel_url(nobody), {"reason": ""}, **EN)) == ["Called off."]
+    assert Session.objects.get(pk=nobody.pk).is_cancelled and mail.outbox == []
+
+
+def test_failed_sends_are_counted_apart_and_not_named(admin_client):
+    s = a_session_with_families()
+    with mock.patch("modules.notifications.send_mail", side_effect=[1, OSError("down")]):
+        response = admin_client.post(cancel_url(s), {"reason": ""}, **EN)
+    assert texts_of(response) == [
+        "Called off. 1 family was told by email.",
+        "No email address, please tell them yourself: Lina Roth, Marco Keller.",
+        "1 email could not be sent. Please tell that person yourself.",
+    ]
+
+
+def test_the_report_caps_the_names_as_the_note_does(admin_client):
+    s = make_session()
+    for n in range(22):
+        make_signup(s, name=f"Family {n:02d}", email="", manual=True)
+    [_called_off, names] = texts_of(admin_client.post(cancel_url(s), {"reason": ""}, **EN))
+    assert names.endswith("Family 18, Family 19 and 2 more.")
+
+
+def test_a_reason_that_is_too_long_shows_an_error_and_calls_nothing_off(admin_client):
+    s = a_session_with_families()
+    response = admin_client.post(cancel_url(s), {"reason": "x" * 301}, **EN)
+    assert response.status_code == 200
+    page = main(response)
+    assert "Ensure this value has at most 300 characters (it has 301)." in page
+    assert 'aria-invalid="true"' in page
+    assert not Session.objects.get(pk=s.pk).is_cancelled and mail.outbox == []
+
+
+def test_spaces_are_tidied_before_the_length_is_checked(admin_client):
+    s = make_session()
+    reason = "  " + "snowy \r\n" * 50  # 400 characters typed, 299 once tidied
+    assert len(reason) > 300 and len(services.normalise_reason(reason)) == 299
+    assert admin_client.post(cancel_url(s), {"reason": reason}, **EN).status_code == 302
+    s.refresh_from_db()
+    assert s.cancel_reason == " ".join(["snowy"] * 50)
+
+
+def test_another_request_calling_off_first_is_said_and_sends_nothing(admin_client, monkeypatch):
+    s = a_session_with_families()
+    real = services.cancel_session
+
+    def first_one_wins(session, now=None, *, reason=""):
+        real(Session.objects.get(pk=session.pk), reason="The other request")
+        mail.outbox.clear()
+        return real(session, now, reason=reason)
+
+    monkeypatch.setattr(services, "cancel_session", first_one_wins)
+    response = admin_client.post(cancel_url(s), {"reason": "Mine"}, **EN)
+    assert response["Location"] == change_url(s)
+    assert messages_of(response) == [("info", "This session is already called off.")]
+    assert mail.outbox == [] and Session.objects.get(pk=s.pk).cancel_reason == "The other request"
+
+
+# --- task 2: the button on the session page (Rulings 660, 701, 709) ----------------------
+
+def object_tools(response) -> str:
+    html = response.content.decode()
+    tools = html[html.index('<ul class="object-tools">'):]
+    return tools[:tools.index("</ul>")]
+
+
+def call_off_link(session):
+    return f'<a class="cancel-session" href="{cancel_url(session)}">Call off session …</a>'
+
+
+def test_the_session_page_offers_calling_off_last_in_red(admin_client):
+    s = make_session()
+    response = admin_client.get(change_url(s), **EN)
+    tools = object_tools(response)
+    assert f"<li>{call_off_link(s)}</li>" in tools
+    assert tools.index("History") < tools.index("Call off session")
+    html = response.content.decode()
+    assert (".object-tools a.cancel-session:link, .object-tools a.cancel-session:visited "
+            "{ background: var(--delete-button-bg); }") in html
+    assert (".object-tools a.cancel-session:focus, .object-tools a.cancel-session:hover "
+            "{ background: var(--delete-button-hover-bg); }") in html
+
+
+def test_a_session_under_way_offers_it_too(admin_client):
+    s = make_session(starts_at=timezone.now() - timedelta(minutes=5))
+    assert call_off_link(s) in admin_client.get(change_url(s), **EN).content.decode()
+
+
+def test_no_button_once_called_off_or_over_or_without_the_permission(admin_client, client):
+    now = timezone.now()
+    cancelled = make_session(cancelled_at=now)
+    over = make_session(starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1))
+    for s in (cancelled, over):
+        assert "Call off session" not in admin_client.get(change_url(s), **EN).content.decode()
+    assert "Call off session" not in admin_client.get(reverse("admin:signups_session_add"), **EN).content.decode()
+    upcoming = make_session()
+    viewer = staff(client, "view_session")
+    assert "Call off session" not in viewer.get(change_url(upcoming), **EN).content.decode()
+
+
+# --- task 2: the reason, read-only on the session page (Rulings 661, 705) -----------------
+
+def test_the_reason_shows_read_only_once_called_off(admin_client):
+    s = make_session(cancelled_at=timezone.now(), cancel_reason="Snow & <ice>")
+    page = main(admin_client.get(change_url(s), **EN))
+    assert "Reason for calling off" in page and "Snow &amp; &lt;ice&gt;" in page
+    assert 'name="cancel_reason"' not in page
+    assert page.index("Cancelled at") < page.index("Reason for calling off")
+
+
+def test_an_empty_reason_shows_as_empty_and_none_before_calling_off(admin_client):
+    called_off = make_session(cancelled_at=timezone.now())
+    assert "Reason for calling off" in main(admin_client.get(change_url(called_off), **EN))
+    upcoming = make_session()
+    assert "Reason for calling off" not in main(admin_client.get(change_url(upcoming), **EN))
+
+
+def test_a_save_never_changes_the_reason(admin_client):
+    from tests.test_admin import session_post
+
+    s = make_session(cancelled_at=timezone.now(), cancel_reason="Snow")
+    response = admin_client.post(change_url(s), session_post(s, description="new", cancel_reason="Rain"))
+    assert response.status_code == 302
+    s.refresh_from_db()
+    assert s.description == "new" and s.cancel_reason == "Snow"
+
+
+# --- task 2: the list action asks too (Rulings 664, 701, 713) ------------------------------
+
+def action(client, sessions, **extra):
+    data = {"action": "cancel_sessions", "_selected_action": [s.pk for s in sessions], **extra}
+    return client.post(reverse(CHANGELIST), data, **EN)
+
+
+def test_a_view_only_user_is_not_offered_the_action_and_cannot_post_it(client):
+    s = a_session_with_families()
+    viewer = staff(client, "view_session")
+    html = viewer.get(reverse(CHANGELIST), **EN).content.decode()
+    assert "cancel_sessions" not in html
+    action(viewer, [s], post="yes", reason="Snow")
+    action(viewer, [s], index=0)
+    assert not Session.objects.get(pk=s.pk).is_cancelled and mail.outbox == []
+
+
+def test_the_first_post_asks_and_calls_nothing_off(admin_client):
+    now = timezone.now()
+    first = a_session_with_families()
+    second = make_session(title="Craft morning", starts_at=now + timedelta(days=3))
+    make_signup(second, name="Anna", email="anna@example.ch")
+    done = make_session(title="Old one", cancelled_at=now)
+    over = make_session(title="Last week", starts_at=now - timedelta(days=7), ends_at=now - timedelta(days=7) + timedelta(hours=2))
+    response = action(admin_client, [first, second, done, over])
+    assert response.status_code == 200 and mail.outbox == []
+    assert not Session.objects.filter(pk__in=[first.pk, second.pk], cancelled_at__isnull=False).exists()
+    page = main(response)
+    assert "<h1>Call off</h1>" in page
+    # In date order, each with its count and the names without an address.
+    assert page.index("<h2>Craft morning</h2>") < page.index("<h2>Forest afternoon</h2>")
+    assert page.count("<p>1 family gets an email.</p>") == 1 and page.count("<p>2 families get an email.</p>") == 1
+    assert "<li>Lina Roth</li>" in page and "<li>Marco Keller</li>" in page
+    # A family in two sessions counts twice (Ruling 713).
+    assert 'value="Yes, call off and tell 3 families"' in page
+    not_changed = page[page.index("<p>Not changed:</p>"):]
+    assert "Old one" in not_changed and "Last week" in not_changed
+    assert "<h2>Old one</h2>" not in page and "<h2>Last week</h2>" not in page
+    # It posts back to the changelist exactly as Django's delete-selected does.
+    form = page[page.index('<form method="post" class="cancel-form"'):]
+    form = form[:form.index("</form>")]
+    assert "action=" not in form.split(">", 1)[0]
+    assert "csrfmiddlewaretoken" in form
+    assert sorted(re.findall(r'name="_selected_action" value="(\d+)"', form)) == sorted([str(first.pk), str(second.pk)])
+    assert form.count('name="action"') == 1 and '<input type="hidden" name="action" value="cancel_sessions">' in form
+    assert '<input type="hidden" name="post" value="yes">' in form and 'name="index"' not in form
+    assert 'name="reason"' in form
+    assert f'<a href="{reverse(CHANGELIST)}" class="button cancel-link">Cancel</a>' in page
+
+
+def test_the_breadcrumb_of_the_several_sessions_page(admin_client):
+    html = action(admin_client, [make_session(), make_session()]).content.decode()
+    crumbs = html[html.index('<div class="breadcrumbs">'):]
+    crumbs = crumbs[:crumbs.index("</div>")]
+    assert reverse(CHANGELIST) in crumbs and crumbs.rstrip().endswith("&rsaquo; Call off")
+    assert "/change/" not in crumbs
+
+
+def test_yes_calls_off_what_still_can_be_and_reports_once(admin_client):
+    now = timezone.now()
+    first = a_session_with_families()
+    second = make_session(title="Craft morning")
+    make_signup(second, email="anna@example.ch")
+    third = make_session(title="Called off meanwhile")
+    make_signup(third, email="third@example.ch")
+    Session.objects.filter(pk=third.pk).update(cancelled_at=now, cancel_reason="Earlier")
+    response = action(admin_client, [first, second, third], post="yes", reason=" Snow  everywhere ")
+    assert response.status_code == 302
+    assert Session.objects.get(pk=first.pk).cancel_reason == "Snow everywhere"
+    assert Session.objects.get(pk=second.pk).cancel_reason == "Snow everywhere"
+    assert Session.objects.get(pk=third.pk).cancel_reason == "Earlier"
+    assert sorted(recipients()) == [["anna@example.ch"], ["anna@example.ch"], ["wim@example.ch"]]
+    assert all("Snow everywhere" in m.body for m in mail.outbox)
+    assert messages_of(response) == [
+        ("success", "2 sessions called off. 3 families were told by email."),
+        ("warning", "No email address, please tell them yourself: Lina Roth, Marco Keller."),
+    ]
+
+
+def test_one_session_and_nobody_to_tell(admin_client):
+    s = make_session()
+    assert texts_of(action(admin_client, [s], post="yes", reason="")) == ["1 session called off."]
+
+
+def test_a_reason_too_long_on_the_list_page_asks_again(admin_client):
+    s = make_session()
+    response = action(admin_client, [s], post="yes", reason="x" * 301)
+    assert response.status_code == 200 and "at most 300 characters" in main(response)
+    assert not Session.objects.get(pk=s.pk).is_cancelled
+
+
+@pytest.mark.parametrize("post", [{}, {"post": "yes"}])
+def test_nothing_that_can_be_called_off_gives_the_message_and_no_page(admin_client, post):
+    now = timezone.now()
+    done = make_session(cancelled_at=now)
+    over = make_session(starts_at=now - timedelta(days=2), ends_at=now - timedelta(days=2) + timedelta(hours=1))
+    response = action(admin_client, [done, over], **post)
+    assert response.status_code == 302
+    assert messages_of(response) == [("warning", "None of the selected sessions can be called off.")]
+    assert mail.outbox == []

@@ -10,14 +10,14 @@ from django.core.validators import MaxLengthValidator
 from django.db import transaction
 from django.db.models import Count, Q
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
-from django.views.decorators.http import require_POST, require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from signups import pictures, services
 from signups.copying import CopyDates, copy_dates
@@ -75,6 +75,20 @@ def _warn_failed(request, failed: int) -> None:
                 failed,
             )
             % {"count": failed},
+        )
+
+
+def _warn_without_email(request, signups) -> None:
+    """Name the families told who have no email address: the organiser tells them (Rulings
+    663, 714). At most twenty names, as on the note's page."""
+    from signups.notes import names_of
+
+    without = [signup for signup in signups if not signup.email]
+    if without:
+        # The note page's own words; the sentence's full stop is added here.
+        messages.warning(
+            request,
+            _("No email address, please tell them yourself: %(names)s") % {"names": names_of(without)} + ".",
         )
 
 
@@ -504,7 +518,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         "fee_text", "max_people", "cutoff_hours", "headcount_display", "cancelled_at",
     ]
     list_filter = ["categories", ("spotlight", SpotlightFilter)]
-    readonly_fields = ["headcount_display", "cancelled_at", "picture_previews"]
+    readonly_fields = ["headcount_display", "cancelled_at", "cancel_reason", "picture_previews"]
     inlines = [SignupInline]
     actions = ["cancel_sessions"]
 
@@ -587,6 +601,9 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             if has_picture:
                 picture = ["picture_previews", *picture, "remove_picture"]
         fields = list(self.session_fields)
+        if obj is not None and obj.is_cancelled:
+            # What the families read, next to when; never editable (Rulings 661, 705).
+            fields.insert(fields.index("cancelled_at") + 1, "cancel_reason")
         if editing and request.user.has_perm("signups.add_category"):
             fields.insert(fields.index("categories") + 1, "new_category")  # under the boxes
         fieldsets = [(None, {"fields": fields})]
@@ -642,6 +659,12 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 
             context.update(notes_context(request, saved))
             context["share_cancelled"] = saved.is_cancelled
+            # The red «Call off session …» at the top (Rulings 660, 701, 702).
+            from signups.calling_off import can_call_off
+
+            context["can_call_off"] = (
+                change and self.has_change_permission(request, saved) and can_call_off(saved)
+            )
             if not saved.is_cancelled:
                 from signups.share_picture import share_picture_name
 
@@ -718,7 +741,20 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 name="signups_session_share_picture",
             ),
             path("<int:pk>/note/", self.admin_site.admin_view(note_view), name="signups_session_note"),
+            path(
+                "<int:pk>/cancel/",
+                self.admin_site.admin_view(require_http_methods(["GET", "HEAD", "POST"])(self.cancel_view)),
+                name="signups_session_cancel",
+            ),
         ] + super().get_urls()
+
+    def cancel_view(self, request, pk):
+        """Ask, then call one session off (Rulings 659, 701): only with the change permission."""
+        from signups.calling_off import call_off_one
+
+        if not self.has_change_permission(request):
+            raise PermissionDenied
+        return call_off_one(request, get_object_or_404(Session, pk=pk))
 
     def hide_first_steps_view(self, request):
         request.session["first_steps_hidden"] = True
@@ -830,11 +866,12 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         _warn_failed(request, failed)
         _warn_too_big_to_move_up(request, form.instance)
 
-    @admin.action(description=_("Cancel selected sessions"))
+    @admin.action(description=_("Cancel selected sessions"), permissions=["change"])
     def cancel_sessions(self, request, queryset):
-        failed = sum(services.cancel_session(session) for session in queryset)
-        _warn_failed(request, failed)
-        messages.success(request, _("The selected sessions were cancelled."))
+        """Ask first, on the cancel page for several sessions; call off on its «Yes» (Ruling 664)."""
+        from signups.calling_off import call_off_several
+
+        return call_off_several(request, queryset)
 
 
 @admin.register(Signup)
