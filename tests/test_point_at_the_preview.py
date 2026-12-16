@@ -264,7 +264,7 @@ def editor(client) -> str:
 
 
 def test_the_files_keep_to_their_caps():
-    assert 0 < PICK_JS.stat().st_size <= 3400  # Ruling 2150f (2122 said 2,200)
+    assert 0 < PICK_JS.stat().st_size <= 3500  # Ruling 2162 (2150f said 3,400; 2122 2,200)
     assert 0 < PICK_CSS.stat().st_size <= 900  # Ruling 2122
 
 
@@ -545,6 +545,24 @@ def test_the_box_goes_out_to_a_part_around_it_only_after_a_pause():
         const out = seen(); settle();
         return [inGap, back, seen() && paused, out, seen()];
     """) == [["Cards", 1], "Cards", 256, "Logo", "Header"]
+
+
+@needs_node
+def test_after_a_pause_has_run_out_the_next_move_out_waits_its_own():
+    """The review, Ruling 2162: from the logo out to the header the box waits, then rests on the
+    header. A move from there out to the background waits 250 ms again. Before, the first pause's
+    start stayed set, and the box went round the whole page at once."""
+    assert in_page(PARTS + """
+        preview(parts);
+        move(50, 30); move(250, 30);  // from the logo out to the header
+        settle(); clock += 1000;  // the box goes to the header, and the pointer rests there
+        const rested = seen();
+        move(200, 80);  // one move out to the background, between the header and the card
+        const first = seen();
+        const left = clock;
+        while (seen() == "Header") step();
+        return [rested, first, clock - left, seen()];
+    """) == ["Header", "Header", 256, "Background"]
 
 
 @needs_node

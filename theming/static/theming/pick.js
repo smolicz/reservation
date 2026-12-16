@@ -42,13 +42,14 @@ const show = (p) => {
   box.dataset.label = p.dataset.pickLabel;
 };
 // Out to a part round the shown one (a gap between cards) only after a pause; till then the
-// box stays on the shown one, and follows it when the page scrolls.
+// box stays on the shown one, and follows it when the page scrolls. Each move out waits its
+// own pause (Ruling 2162).
 const draw = (now) => {
   let p = under(x, y);
   frame = 0;
   if (p != shown && p?.contains(shown)) {
     since ||= now;
-    if (now - since < 250) p = shown, soon();
+    if (now - since < 250) p = shown, soon(); else since = 0;
   } else since = 0;
   show(p);
 };
