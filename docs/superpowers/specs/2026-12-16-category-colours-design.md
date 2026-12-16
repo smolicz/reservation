@@ -133,3 +133,11 @@ A read-only check against the code after round 33, with the CSS tried in Chromiu
 - **Ruling 437 — the size budget.** The members' rules come to about 300 bytes; raise the
   `site.css` cap by at most 400 in the four tests that pin it, with the reason. The
   admin's rule has no cap.
+
+## 8. Review
+
+- **Ruling 526 — an unknown colour never blocks a save.** A stored colour this version
+  does not know (a later version's, after a downgrade) showed no dot, as Ruling 409 says,
+  but the form checked no radio, the browser sent none, and the model refused the unknown
+  value: no other change to the category could be saved. The admin now reads such a
+  category with «No colour», so the form shows that choice and a save stores it.

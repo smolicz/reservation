@@ -210,7 +210,9 @@ def test_the_two_fields_are_declared_with_their_labels_and_help():
     name, remove = form.fields["save_style_as"], form.fields["remove_styles"]
     assert (str(name.label), str(name.help_text), name.required) == ("Save this look as a style", HELP, False)
     assert (str(remove.label), remove.required) == ("Remove styles", False)
-    assert remove.widget.__class__.__name__ == "CheckboxSelectMultiple"
+    # Tick boxes in one group named by the label (Ruling 524).
+    assert remove.widget.__class__.__name__ == "NamedBoxes"
+    assert remove.widget.__class__.__mro__[1].__name__ == "CheckboxSelectMultiple"
     assert "save_style_as" not in AppearanceForm.Meta.fields  # not part of the appearance
 
 

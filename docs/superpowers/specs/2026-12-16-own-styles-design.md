@@ -153,3 +153,17 @@ migration depends on round 32's.
 - **Ruling 444 — German.** The ready-made styles are «Vorlagen», so the club's own are
   «Eigene Vorlagen»; «Dieses Erscheinungsbild als Vorlage speichern», «Vorlagen
   entfernen», «Vorlage «Sommer» gespeichert.»
+
+## 8. Review
+
+- **Ruling 524 — the Remove styles boxes are one group.** As for the session's
+  categories (Ruling 300): the label carries an id and the boxes sit in
+  `role="group" aria-labelledby` it, so a screen reader says «Remove styles» before
+  «Summer, checkbox». The group widget and the labelled field moved to
+  `signups/groups.py`, shared by both apps.
+- **Ruling 525 — never a seventh style.** The count runs in the form's `clean()`, the
+  insert later. On PostgreSQL two organisers saving at once could both count five. The
+  check now takes the appearance row's lock inside the admin's transaction (SQLite
+  already serialises write transactions), and `save_styles` counts once more before
+  inserting: a name with no room left is not kept, and the page says «There was no room
+  for the style “…”: six styles are kept. Remove one and save it again.»

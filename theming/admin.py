@@ -624,6 +624,11 @@ class AppearanceAdmin(admin.ModelAdmin):
             messages.success(request, _("Style “%(name)s” removed.") % {"name": name})
         if saved_name:
             messages.success(request, _("Style “%(name)s” saved.") % {"name": saved_name})
+        if form.style_refused:
+            messages.warning(request, _(
+                "There was no room for the style “%(name)s”: six styles are kept. "
+                "Remove one and save it again."
+            ) % {"name": form.style_refused})
         look_changed = {"accent", "background"} & set(form.changed_data)
         if look_changed and theme_from(obj).light.adjusted:
             messages.info(

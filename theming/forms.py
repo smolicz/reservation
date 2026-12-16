@@ -4,10 +4,12 @@ from django import forms
 from django.conf import settings
 from django.contrib.admin.widgets import AdminEmailInputWidget, AdminTextareaWidget
 from django.core.validators import MaxLengthValidator
+from django.db import connection
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
 
+from signups.groups import LabelWithId, NamedBoxes
 from signups.pictures import PictureError, ProcessedPicture, process_upload
 from theming.links import MAX_LENGTH, MAX_LINKS, is_web_address
 from theming.logo import MAX_LOGO_BYTES, sniff_image_type
@@ -69,7 +71,7 @@ class AppearanceForm(forms.ModelForm):
         label=_("Remove styles"),
         queryset=SavedStyle.objects.none(),  # the styles of the moment, set per form
         required=False,
-        widget=forms.CheckboxSelectMultiple,
+        widget=NamedBoxes,  # one group, named by the label (Ruling 524)
     )
 
     class Meta:
@@ -98,6 +100,8 @@ class AppearanceForm(forms.ModelForm):
         self._cover_focus_before = self.instance.cover_focus
         self.fields["cover_focus"].initial = self._cover_focus_before
         self.fields["remove_styles"].queryset = SavedStyle.objects.all()
+        self.fields["remove_styles"].bound_field_class = LabelWithId
+        self.style_refused = ""  # a name save_styles had no room for (Ruling 525)
         # The name in use while the field is blank.
         if "club_name" in self.fields:  # a view-only user's form has no editable fields
             self.fields["club_name"].widget.attrs["placeholder"] = settings.CLUB_NAME
@@ -201,9 +205,9 @@ class AppearanceForm(forms.ModelForm):
         name = cleaned.get("save_style_as")
         if not name:
             return
+        _hold_the_styles()
         removed = [style.pk for style in cleaned.get("remove_styles") or []]
-        kept = SavedStyle.objects.exclude(pk__in=removed)
-        if kept.count() >= MAX_STYLES and not kept.filter(name_key=style_key(name)).exists():
+        if not _room_for(name, removed):
             self.add_error("save_style_as", forms.ValidationError(
                 _("You already have six styles. Remove one to save another."), code="too_many"
             ))
@@ -216,6 +220,9 @@ class AppearanceForm(forms.ModelForm):
         removed = list(self.cleaned_data.get("remove_styles") or [])
         SavedStyle.objects.filter(pk__in=[style.pk for style in removed]).delete()
         name = self.cleaned_data.get("save_style_as", "")
+        if name and not _room_for(name):
+            # Another save took the last place since the check (Ruling 525): keep six.
+            self.style_refused, name = name, ""
         if name:
             SavedStyle.objects.update_or_create(
                 name_key=style_key(name),
@@ -247,3 +254,18 @@ class AppearanceForm(forms.ModelForm):
             appearance.save()
             self._save_m2m()
         return appearance
+
+
+def _room_for(name: str, removed=()) -> bool:
+    """Room for a style of this name: under six kept, or one of that name to replace."""
+    kept = SavedStyle.objects.exclude(pk__in=list(removed))
+    return kept.count() < MAX_STYLES or kept.filter(name_key=style_key(name)).exists()
+
+
+def _hold_the_styles() -> None:
+    """Two organisers saving at once count the styles one after the other (Ruling 525): the
+    appearance row's lock, held until the admin's transaction ends. SQLite ignores it (its
+    write transactions already take the whole database); outside a transaction there is
+    nothing to hold, so nothing is asked for."""
+    if not connection.get_autocommit():
+        list(Appearance.objects.select_for_update().filter(pk=1).values_list("pk", flat=True))

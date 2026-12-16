@@ -9,7 +9,6 @@ from django.core.exceptions import PermissionDenied
 from django.core.validators import MaxLengthValidator
 from django.db import transaction
 from django.db.models import Count, Q
-from django.forms import BoundField
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.shortcuts import redirect
 from django.utils import timezone
@@ -22,6 +21,7 @@ from django.views.decorators.http import require_POST, require_safe
 
 from signups import pictures, services
 from signups.copying import CopyDates, copy_dates
+from signups.groups import LabelWithId
 from signups.links import session_url
 from signups.models import COLOUR_HEX, Category, Session, SessionPicture, Signup, category_key, queue_order
 from signups.reminders import reminder_opens_at
@@ -314,15 +314,6 @@ class ColourRadios(AdminRadioSelect):
         option = super().create_option(name, value, label, selected, index, subindex, attrs)
         option["dot"] = colour_dot(COLOUR_HEX.get(value, ""))
         return option
-
-
-class LabelWithId(BoundField):
-    """A field whose label has an id, `<id>_label`, for its group of boxes to be named by."""
-
-    def label_tag(self, contents=None, attrs=None, label_suffix=None, tag=None):
-        if self.auto_id:
-            attrs = {**(attrs or {}), "id": f"{self.auto_id}_label"}
-        return super().label_tag(contents, attrs, label_suffix, tag)
 
 
 class SessionAdminForm(forms.ModelForm):
@@ -916,6 +907,14 @@ class CategoryAdmin(admin.ModelAdmin):
         field = super().formfield_for_choice_field(db_field, request, **kwargs)
         field.bound_field_class = LabelWithId
         return field
+
+    def get_object(self, request, object_id, from_field=None):
+        category = super().get_object(request, object_id, from_field)
+        if category is not None and category.colour not in COLOUR_HEX:
+            # A colour this version does not know (a later version's, say) shows no dot; the
+            # form shows it as «No colour», so a save never stops on it (Ruling 526).
+            category.colour = ""
+        return category
 
     def get_queryset(self, request):
         # Coming as the home page counts them: not over yet, not cancelled.

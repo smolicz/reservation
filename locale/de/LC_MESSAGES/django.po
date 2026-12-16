@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 13:19+0100\n"
+"POT-Creation-Date: 2026-12-16 13:22+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1847,6 +1847,14 @@ msgstr "Vorlage «%(name)s» entfernt."
 #, python-format
 msgid "Style “%(name)s” saved."
 msgstr "Vorlage «%(name)s» gespeichert."
+
+#, python-format
+msgid ""
+"There was no room for the style “%(name)s”: six styles are kept. Remove one "
+"and save it again."
+msgstr ""
+"Für die Vorlage «%(name)s» war kein Platz mehr: Es werden sechs Vorlagen "
+"aufbewahrt. Entfernen Sie eine und speichern Sie erneut."
 
 msgid ""
 "Your colour was made a little darker for links, so that text stays readable."
