@@ -7,14 +7,17 @@ from theming.models import LOOK, Appearance, normalise_look
 DEFAULT = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
            "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
            "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-           "dark_mode": "auto"}
-DEFAULT_CODE = "look1/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto"
+           "dark_mode": "auto", "edge": "straight"}
+# Re-pinned by Ruling 1726 (round 61): look2/, the edge last.
+DEFAULT_CODE = "look2/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight"
+# The same look as round 52 wrote it: read with the straight edge (Ruling 1708).
+LOOK1_CODE = "look1/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto"
 # Every value other than the default's.
 OTHER = {"accent": "#e4572e", "second_colour": "#2e86ab", "background": "tinted", "font": "classic",
          "heading_font": "modern", "corners": "round", "card_style": "bold", "motion": "rise",
          "header": "colour", "pattern": "confetti", "layout": "cards", "text_size": "larger",
-         "dark_mode": "on"}
-OTHER_CODE = "look1/e4572e/2e86ab/tinted/classic/modern/round/bold/rise/colour/confetti/cards/larger/on"
+         "dark_mode": "on", "edge": "wave"}
+OTHER_CODE = "look2/e4572e/2e86ab/tinted/classic/modern/round/bold/rise/colour/confetti/cards/larger/on/wave"
 
 
 # --- the code (Rulings 860, 862, 872; plan task 1) ---------------------------------------------
@@ -43,12 +46,12 @@ def test_the_round_trip_for_every_choice(name):
 
 def test_the_colours_are_written_lower_case_without_the_hash():
     code = look_code({**DEFAULT, "accent": "#ABCDEF", "second_colour": " #F2B705 "})
-    assert code.startswith("look1/abcdef/f2b705/")
+    assert code.startswith("look2/abcdef/f2b705/")
 
 
 def test_a_three_digit_colour_is_written_with_six():
     """normalise_look first: a stored #abc is the colour #aabbcc."""
-    assert look_code({**DEFAULT, "accent": "#abc"}).startswith("look1/aabbcc/-/")
+    assert look_code({**DEFAULT, "accent": "#abc"}).startswith("look2/aabbcc/-/")
 
 
 def test_the_heading_font_equal_to_the_text_font_is_written_same():
@@ -71,6 +74,7 @@ def test_the_values_are_the_stored_ones_in_every_language():
     {"font": "comic"},
     {"heading_font": "comic"},
     {"dark_mode": ""},
+    {"edge": "zigzag"},
 ])
 def test_a_look_this_version_cannot_write_has_no_code(change):
     """Ruling 872: a code its own reader would refuse is never shown."""
@@ -108,6 +112,8 @@ ACCEPTED = [
     f"«{DEFAULT_CODE}».",
     "\ufeff" + DEFAULT_CODE.replace("/", "/\u200b"),  # a messenger's invisible characters
     DEFAULT_CODE.replace("/", "/\u00a0"),
+    LOOK1_CODE,  # round 52's code, with the straight edge (Ruling 1708)
+    f"«{LOOK1_CODE.upper()}».",
 ]
 
 
@@ -133,18 +139,21 @@ def test_a_hand_written_heading_font_equal_to_the_text_font_reads_as_same():
     assert (look["font"], look["heading_font"]) == ("classic", "same")
 
 
-TWELVE = DEFAULT_CODE.rsplit("/", 1)[0]
+THIRTEEN = DEFAULT_CODE.rsplit("/", 1)[0]
 
 
 REFUSED = [
     "",
     "   ",
-    DEFAULT_CODE.removeprefix("look1/"),  # no prefix
-    DEFAULT_CODE.replace("look1/", "look2/"),  # a later version's
-    DEFAULT_CODE.replace("look1/", "look/"),
-    DEFAULT_CODE.replace("look1/", "look1"),
-    TWELVE,  # twelve values
-    DEFAULT_CODE + "/auto",  # fourteen values
+    DEFAULT_CODE.removeprefix("look2/"),  # no prefix
+    DEFAULT_CODE.replace("look2/", "look3/"),  # a later version's (Ruling 1726)
+    DEFAULT_CODE.replace("look2/", "look/"),
+    DEFAULT_CODE.replace("look2/", "look2"),
+    THIRTEEN,  # thirteen values after look2/
+    DEFAULT_CODE + "/auto",  # fifteen values
+    LOOK1_CODE + "/straight",  # fourteen values after look1/
+    LOOK1_CODE.rsplit("/", 1)[0],  # twelve values after look1/
+    DEFAULT_CODE.replace("/straight", "/zigzag"),  # an edge this version does not offer
     DEFAULT_CODE + "/",
     DEFAULT_CODE.replace("1f6f5c", "abc"),  # three digits: normalize_hex's, not a code's
     DEFAULT_CODE.replace("1f6f5c", "1f6f5"),
@@ -161,7 +170,9 @@ REFUSED = [
     DEFAULT_CODE.replace("/auto", "/sometimes"),
     DEFAULT_CODE.replace("/plain/", "/Plain background/"),  # a label is not a value
     "look1/" + "/".join(["-"] * 13),
+    "look2/" + "/".join(["-"] * 14),
     "https://example.org/look1/1f6f5c",
+    "https://example.org/look2/1f6f5c",
 ]
 
 
@@ -284,7 +295,7 @@ def test_the_label_and_the_help(admin_client):
 def test_the_code_is_read_fresh_from_the_row_not_the_cache(admin_client):
     Appearance.load()  # cached
     Appearance.objects.filter(pk=1).update(accent="#e4572e")
-    assert shown_code(admin_client).startswith("look1/e4572e/")
+    assert shown_code(admin_client).startswith("look2/e4572e/")
 
 
 @pytest.mark.django_db
@@ -376,7 +387,7 @@ def test_a_bad_posted_colour_gives_way_to_the_codes(admin_client):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("text", [
-    "look2/" + OTHER_CODE.removeprefix("look1/"),
+    "look3/" + OTHER_CODE.removeprefix("look2/"),
     OTHER_CODE.rsplit("/", 1)[0],
     OTHER_CODE.replace("e4572e", "abc"),
     OTHER_CODE.replace("/confetti/", "/stripes/"),
@@ -696,7 +707,7 @@ def test_the_script_writes_no_code_for_a_three_digit_colour_while_it_is_typed():
     the code then shows; while the box holds three, the script shows «–» (Ruling 888)."""
     look = {**DEFAULT, "accent": "#abc"}
     assert in_node([("make", NAMES, look, None)]) == [""]
-    assert look_code(look).startswith("look1/aabbcc/")
+    assert look_code(look).startswith("look2/aabbcc/")
 
 
 @pytest.mark.django_db

@@ -49,7 +49,8 @@ HELP = ("Picture cards show each session's picture large, in up to three columns
         "Best when most sessions have a picture.")
 OLD = {"accent": "#1f6f5c", "background": "plain", "font": "standard", "corners": "soft",
        "header": "light", "pattern": "none", "layout": "cards", "dark_mode": "auto",
-       "second_colour": "", "heading_font": "same", "text_size": "standard", "card_style": "soft", "motion": "none"}
+       "second_colour": "", "heading_font": "same", "text_size": "standard", "card_style": "soft", "motion": "none",
+       "edge": "straight"}
 
 
 @pytest.fixture(autouse=True)
@@ -69,7 +70,7 @@ def test_layout_field_defaults_to_list_and_offers_two_choices():
         assert str(field.verbose_name) == "Layout of the home page"
         assert str(field.help_text) == HELP
     names = [field.name for field in Appearance._meta.fields]
-    assert names[names.index("pattern") + 1] == "layout"
+    assert names[names.index("pattern") + 2] == "layout"  # round 61's edge between them (Ruling 1724)
     # History keeps any value: no choices, so a value a later version drops still loads.
     earlier = EarlierLook._meta.get_field("layout")
     assert earlier.default == "list" and not earlier.choices and earlier.max_length == 10
@@ -94,7 +95,7 @@ def test_models_need_no_further_migration():
 
 def test_layout_is_part_of_the_look_after_pattern():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode")  # round 27 added the second colour, round 28 the heading font, round 30 the text size
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")  # round 27 added the second colour, round 28 the heading font, round 30 the text size, round 61 the edge
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 
@@ -152,7 +153,8 @@ def test_editor_shows_layout_select_after_pattern_with_help(admin_client):
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("pattern")
     # Round 36: the layout is "Home page", before "Cover picture" (Rulings 423, 429).
-    assert names[start:start + 3] == ["pattern", "layout", "month_overview"]  # round 53 (Ruling 915)
+    # Round 53 (Ruling 915); round 61's edge closes "Shapes and header" (Ruling 1701).
+    assert names[start:start + 4] == ["pattern", "edge", "layout", "month_overview"]
     select = re.search(r'<select name="layout"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
         ("list", "List"), ("cards", "Picture cards"),

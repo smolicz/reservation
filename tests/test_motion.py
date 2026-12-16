@@ -21,7 +21,7 @@ HELP = "How the sessions appear as families scroll. Phones and computers set to 
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-        "dark_mode": "auto"}
+        "dark_mode": "auto", "edge": "straight"}
 
 
 # --- the field (Rulings 583, 644) --------------------------------------------------------------
@@ -116,7 +116,7 @@ def test_rows_saved_before_the_migration_read_as_no_motion():
 
 def test_the_motion_is_part_of_the_look_right_after_the_card_style():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode")
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")  # round 61 added the edge
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 
@@ -162,7 +162,8 @@ def test_the_select_follows_the_card_style_in_shapes_and_header(admin_client):
     with translation.override("en"):
         sections = {str(name): list(options["fields"])
                     for name, options in response.context["adminform"].fieldsets}
-    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "header", "pattern"]
+    # Round 61 added the edge after the pattern (Ruling 1701).
+    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "header", "pattern", "edge"]
     html = response.content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     assert names[names.index("card_style"):names.index("card_style") + 3] == ["card_style", "motion", "header"]

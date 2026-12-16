@@ -85,7 +85,7 @@ def test_a_payload_of_the_wrong_shape_is_not_a_preview(monkeypatch, payload):
 
 
 @pytest.mark.parametrize("code", [
-    "look2/" + OTHER_CODE[6:], OTHER_CODE.replace("confetti", "stripes"), "", "look1/",
+    "look3/" + OTHER_CODE[6:], OTHER_CODE.replace("confetti", "stripes"), "", "look1/",  # look3: Ruling 1726
     OTHER_CODE.replace("e4572e", "e45"),
 ])
 def test_a_code_this_version_does_not_read_is_not_a_preview(monkeypatch, code):
@@ -778,7 +778,8 @@ def test_no_cache_keeps_the_page(admin_client):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("code", [None, "", "look2/" + SEEN_CODE[6:], SEEN_CODE[:-5], "hello"])
+# look3/ and a look2/ code without its edge: re-pinned by Ruling 1726.
+@pytest.mark.parametrize("code", [None, "", "look3/" + SEEN_CODE[6:], SEEN_CODE.rsplit("/", 1)[0], "hello"])
 def test_a_code_it_cannot_read_is_a_400_with_round_52s_sentence(admin_client, code):
     response = phone(admin_client, code)
     assert response.status_code == 400

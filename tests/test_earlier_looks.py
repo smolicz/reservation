@@ -18,7 +18,7 @@ SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appea
 BASE = {"accent": "#1f6f5c", "background": "plain", "font": "standard",
         "corners": "soft", "header": "light", "dark_mode": "auto", "pattern": "none",
         "layout": "list", "second_colour": "", "heading_font": "same", "text_size": "standard",
-        "card_style": "soft", "motion": "none"}
+        "card_style": "soft", "motion": "none", "edge": "straight"}
 BERRY = {**BASE, "accent": "#a23b72", "font": "rounded", "header": "colour"}
 MODERN = {**BASE, "accent": "#a23b72", "font": "modern", "header": "colour"}  # no preset
 LAKE = {**BASE, "accent": "#1d5fa8", "font": "modern", "header": "colour"}  # the Lake preset

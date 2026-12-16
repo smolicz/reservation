@@ -66,7 +66,7 @@ def when_words(until: int) -> str:
 
 class Preview(NamedTuple):
     code: str  # as the link holds it
-    look: dict  # the thirteen LOOK values, as read_look_code gives them
+    look: dict  # the fourteen LOOK values, as read_look_code gives them (a look1/ code's edge straight)
     until: int  # whole seconds since 1970
 
     @property

@@ -16,9 +16,10 @@ CACHE_KEY = "theming.appearance"
 CACHE_SECONDS = 60
 # Columns that pages never read: only the views that serve them do.
 BLOB_FIELDS = ("logo", "cover_large", "cover_small")
-# The fields that make a look, in the form's order.
+# The fields that make a look, in the form's order: the edge last, after dark mode, where the
+# look code writes it (Rulings 1708, 1723).
 LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "card_style",
-        "motion", "header", "pattern", "layout", "text_size", "dark_mode")
+        "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")
 
 
 def _invalid_colour():
@@ -150,6 +151,18 @@ class Appearance(models.Model):
         WAVES = "waves", _("Waves")
         CONFETTI = "confetti", _("Confetti")
 
+    class Edge(models.TextChoices):
+        """The header band's lower edge (Ruling 1701): straight, or one of three shapes seen with
+        the header in the club colour (Ruling 1702)."""
+        # Translators: a choice for the lower edge of the header band: a straight line, as before.
+        STRAIGHT = "straight", _("Straight")
+        # Translators: a choice for the lower edge of the header band: one shallow arc, lowest in the middle.
+        CURVE = "curve", _("Curve")
+        # Translators: a choice for the lower edge of the header band: a slanted line, lower at the right.
+        SLANT = "slant", _("Slant")
+        # Translators: a choice for the lower edge of the header band: a row of soft waves.
+        WAVE = "wave", _("Wave")
+
     class Layout(models.TextChoices):
         LIST = "list", _("List")
         CARDS = "cards", _("Picture cards")
@@ -212,6 +225,13 @@ class Appearance(models.Model):
             "A quiet pattern at the end of the header band, in a tone of its own colour. "
             "It fades out towards the club name."
         ),
+    )
+    # A look setting like the pattern; the pages show it only with the club-colour header,
+    # and nothing normalises the stored value (Ruling 1702).
+    edge = models.CharField(
+        # Translators: the editor's choice of the shape of the header band's lower edge.
+        _("Edge of the header"), max_length=10, choices=Edge, default=Edge.STRAIGHT,
+        help_text=_("Seen with the header in the club colour."),
     )
     layout = models.CharField(
         _("Layout of the home page"), max_length=10, choices=Layout, default=Layout.LIST,
@@ -369,6 +389,8 @@ class StoredLook(models.Model):
     layout = models.CharField(max_length=10, default=Appearance.Layout.LIST)
     text_size = models.CharField(max_length=10, default=Appearance.TextSize.STANDARD)
     dark_mode = models.CharField(max_length=4, default=Appearance.DarkMode.AUTO)
+    # Ruling 1709: those kept before round 61 have the straight edge.
+    edge = models.CharField(max_length=10, default=Appearance.Edge.STRAIGHT)
 
     class Meta:
         abstract = True

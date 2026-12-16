@@ -27,7 +27,7 @@ pytestmark = pytest.mark.django_db
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-        "dark_mode": "auto"}
+        "dark_mode": "auto", "edge": "straight"}
 NOW = datetime(2026, 12, 16, 6, 12, tzinfo=dt_timezone.utc)
 
 
@@ -160,8 +160,9 @@ def test_the_migration_follows_round_32():
     assert migration.dependencies == [("theming", "0014_contact")]
     (operation,) = migration.operations
     assert operation.name == "SavedStyle"
-    # Round 41 adds the card style to the look in its own migration (0018), round 42 the motion (0019).
-    round_32 = [name for name in LOOK if name not in ("card_style", "motion")]
+    # Round 41 adds the card style to the look in its own migration (0018), round 42 the motion (0019),
+    # round 61 the edge (0025).
+    round_32 = [name for name in LOOK if name not in ("card_style", "motion", "edge")]
     assert [name for name, _field in operation.fields] == ["id", *round_32, "name", "name_key", "saved_at"]
 
 
@@ -507,7 +508,8 @@ def test_one_button_per_style_oldest_first_each_carrying_the_whole_look(admin_cl
     assert first.startswith(f'<button type="button" class="appearance-preset" {attributes}>')
     assert ('<span class="appearance-swatch" style="background:#e4572e" aria-hidden="true"></span>'
             '<span class="appearance-preset-label">Summer</span>') in first
-    assert first.count("data-") == 13 and "visually-hidden" not in first and "<small>" not in first
+    # Fourteen since round 61's edge (Ruling 1725).
+    assert first.count("data-") == 14 and "visually-hidden" not in first and "<small>" not in first
     assert '<span class="appearance-preset-label">Winter</span>' in second
 
 

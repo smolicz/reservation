@@ -13,13 +13,14 @@ function make(names, get) {
     if (!look[n]) return "";
   }
   if (look.heading_font === look.font) look.heading_font = "same";
-  return "look1/" + names.map((n) => look[n]).join("/");
+  return "look2/" + names.map((n) => look[n]).join("/");
 }
 
 function parse(names, text, has) {
   const parts = text.replace(/[\s\u200b]/g, "").replace(/^[\x22\x27“”‘’„‚«»]+|[\x22\x27“”‘’„‚«».,;]+$/g, "").toLowerCase().split("/");
-  const look = {};
-  if (parts.shift() !== "look1" || parts.length !== names.length) return null;
+  const look = {}, head = parts.shift();
+  if (head === "look1") parts.push("straight"); // Ruling 1708
+  if (!/^look[12]$/.test(head) || parts.length !== names.length) return null;
   for (const [i, n] of names.entries()) {
     const v = parts[i], hex = HEX.exec(v);
     if (n === "second_colour" && v === "-") look[n] = "";

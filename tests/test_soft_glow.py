@@ -687,9 +687,10 @@ def test_the_look_code_writes_and_reads_glow():
     look = {"accent": "#1f4e8c", "second_colour": "#d52b1e", "background": "glow", "font": "modern",
             "heading_font": "classic", "corners": "soft", "card_style": "soft", "motion": "none",
             "header": "colour", "pattern": "none", "layout": "list", "text_size": "standard",
-            "dark_mode": "auto"}
+            "dark_mode": "auto", "edge": "straight"}
     code = look_code(look)
-    assert code == "look1/1f4e8c/d52b1e/glow/modern/classic/soft/soft/none/colour/none/list/standard/auto"
+    # Re-pinned by Ruling 1726 (round 61): look2/, the edge last.
+    assert code == "look2/1f4e8c/d52b1e/glow/modern/classic/soft/soft/none/colour/none/list/standard/auto/straight"
     assert read_look_code(code) == look
 
 

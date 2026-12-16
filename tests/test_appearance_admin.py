@@ -39,7 +39,7 @@ def form_data(**changes):
         "accent": "#1f6f5c", "background": "plain", "font": "standard",
         "corners": "soft", "header": "light", "dark_mode": "auto", "club_name": "", "welcome_text": "",
         "pattern": "none", "layout": "list", "second_colour": "", "heading_font": "same",
-        "text_size": "standard", "card_style": "soft", "motion": "none",
+        "text_size": "standard", "card_style": "soft", "motion": "none", "edge": "straight",
     }
     data.update(changes)
     return data
@@ -460,8 +460,9 @@ def test_the_pattern_select_follows_the_header_with_its_help(admin_client):
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("header")
-    # Round 36: the pattern closes "Shapes and header"; the layout is "Home page" (Ruling 429).
-    assert names[start:start + 3] == ["header", "pattern", "layout"]
+    # Round 36: the layout is "Home page" (Ruling 429); round 61's edge closes "Shapes and header"
+    # (Ruling 1701).
+    assert names[start:start + 4] == ["header", "pattern", "edge", "layout"]
     select = re.search(r'<select name="pattern"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
         ("none", "No pattern"), ("dots", "Dots"), ("waves", "Waves"), ("confetti", "Confetti"),

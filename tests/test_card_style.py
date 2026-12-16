@@ -18,7 +18,7 @@ HELP = "How the boxes on the families' pages stand out from the page."
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-        "dark_mode": "auto"}
+        "dark_mode": "auto", "edge": "straight"}
 
 
 # --- the field (Rulings 552, 566) --------------------------------------------------------------
@@ -104,7 +104,7 @@ def test_rows_saved_before_the_migration_read_as_soft():
 
 def test_the_card_style_is_part_of_the_look_right_after_the_corners():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode")
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")  # round 61 added the edge
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 
@@ -132,7 +132,8 @@ def test_the_select_follows_the_corners_in_shapes_and_header(admin_client):
     with translation.override("en"):
         sections = {str(name): list(options["fields"])
                     for name, options in response.context["adminform"].fieldsets}
-    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "header", "pattern"]
+    # Round 61 added the edge after the pattern (Ruling 1701).
+    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "header", "pattern", "edge"]
     html = response.content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     assert names[names.index("corners"):names.index("corners") + 3] == ["corners", "card_style", "motion"]

@@ -205,6 +205,9 @@ class Theme:
     motion: str = "none"  # "none", "fade" or "rise": how the sessions appear when scrolling (Ruling 641)
     month_overview: bool = False  # a small calendar above the home page's list (Ruling 900)
     glow: bool = False  # the soft glow behind the members' pages (Ruling 1505)
+    # The header band's lower edge as the pages draw it (Rulings 1702, 1728): "straight", or
+    # "curve", "slant" or "wave" with the club-colour header. CSS only, never in css (Ruling 1703).
+    edge: str = "straight"
     # The organiser area's (light, dark) palettes when they are not light and dark: without the
     # glow, which steps the families' link (Rulings 1508, 1540e).
     admin_palettes: tuple[Palette, Palette] | None = None
@@ -348,6 +351,15 @@ def cover_style_of(appearance: Appearance) -> str:
     return str(style)
 
 
+def edge_of(appearance: Appearance) -> str:
+    """The edge the pages draw, decided once (Ruling 1702): the stored shape with the header in
+    the club colour, if this version knows it; straight with the light header, whose band is
+    nearly the page's colour. Only a known value: it becomes a class name on every page."""
+    if appearance.header == Appearance.Header.COLOUR and appearance.edge in Appearance.Edge.values:
+        return str(appearance.edge)
+    return "straight"
+
+
 def planned_version(base: int, stamp) -> int:
     """The theme's version: the saved one without a plan, byte for byte; with one, a number
     from it and the plan's ``(id, planned_at)``, so the icons, the favicon and the share
@@ -437,6 +449,7 @@ def theme_from(appearance: Appearance) -> Theme:
         month_overview=bool(appearance.month_overview),
         glow=glow,
         admin_palettes=build_palettes(accent, **colours) if glow else None,
+        edge=edge_of(appearance),
     )
 
 
@@ -456,10 +469,11 @@ def own_theme() -> Theme:
 
 
 def preview_theme(look: dict) -> Theme:
-    """The families' look of today with ``look`` (a look code's thirteen values) on a copy, for
-    a browser with a preview (Ruling 1022). The copy keeps ``updated_at`` and any plan's stamp,
-    so the versions, and the icons they name, stay the families'; all thirteen values are
-    replaced, so a plan's look is set aside. The cached appearance is never changed."""
+    """The families' look of today with ``look`` (a look code's fourteen values, the edge
+    straight for a ``look1/`` code) on a copy, for a browser with a preview (Ruling 1022). The copy
+    keeps ``updated_at`` and any plan's stamp, so the versions, and the icons they name, stay the
+    families'; all fourteen values are replaced, so a plan's look is set aside. The cached
+    appearance is never changed."""
     worn = copy.copy(planned(Appearance.load()))  # shallow is enough: theme_from reads strings
     for name in LOOK:
         setattr(worn, name, look[name])

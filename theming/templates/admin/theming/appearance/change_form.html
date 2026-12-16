@@ -100,7 +100,7 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
   <h3 id="appearance-styles-heading">{% translate "Your styles" %}</h3>
   <div class="appearance-preset-row" aria-labelledby="appearance-styles-heading" role="group">
   {% for style in saved_styles %}
-    <button type="button" class="appearance-preset" data-accent="{{ style.accent }}" data-second_colour="{{ style.second_colour }}" data-background="{{ style.background }}" data-font="{{ style.font }}" data-heading_font="{{ style.heading_font }}" data-corners="{{ style.corners }}" data-card_style="{{ style.card_style }}" data-motion="{{ style.motion }}" data-header="{{ style.header }}" data-pattern="{{ style.pattern }}" data-layout="{{ style.layout }}" data-text_size="{{ style.text_size }}" data-dark_mode="{{ style.dark_mode }}">
+    <button type="button" class="appearance-preset" data-accent="{{ style.accent }}" data-second_colour="{{ style.second_colour }}" data-background="{{ style.background }}" data-font="{{ style.font }}" data-heading_font="{{ style.heading_font }}" data-corners="{{ style.corners }}" data-card_style="{{ style.card_style }}" data-motion="{{ style.motion }}" data-header="{{ style.header }}" data-pattern="{{ style.pattern }}" data-layout="{{ style.layout }}" data-text_size="{{ style.text_size }}" data-dark_mode="{{ style.dark_mode }}" data-edge="{{ style.edge }}">
       <span class="appearance-swatch"{% if style.swatch %} style="background:{% if style.second_colour %}linear-gradient(90deg, {{ style.swatch }} 50%, {{ style.second_colour }} 50%){% else %}{{ style.swatch }}{% endif %}"{% endif %} aria-hidden="true"></span><span class="appearance-preset-label">{{ style.name }}</span>
     </button>
   {% endfor %}
@@ -110,7 +110,7 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
   <h3 id="appearance-earlier-heading">{% translate "Recently used" %}</h3>
   <div class="appearance-preset-row" aria-labelledby="appearance-earlier-heading" role="group">
   {% for look in earlier_looks %}
-    <button type="button" class="appearance-preset" data-accent="{{ look.accent }}" data-second_colour="{{ look.second_colour }}" data-background="{{ look.background }}" data-font="{{ look.font }}" data-heading_font="{{ look.heading_font }}" data-corners="{{ look.corners }}" data-card_style="{{ look.card_style }}" data-motion="{{ look.motion }}" data-header="{{ look.header }}" data-pattern="{{ look.pattern }}" data-layout="{{ look.layout }}" data-text_size="{{ look.text_size }}" data-dark_mode="{{ look.dark_mode }}">
+    <button type="button" class="appearance-preset" data-accent="{{ look.accent }}" data-second_colour="{{ look.second_colour }}" data-background="{{ look.background }}" data-font="{{ look.font }}" data-heading_font="{{ look.heading_font }}" data-corners="{{ look.corners }}" data-card_style="{{ look.card_style }}" data-motion="{{ look.motion }}" data-header="{{ look.header }}" data-pattern="{{ look.pattern }}" data-layout="{{ look.layout }}" data-text_size="{{ look.text_size }}" data-dark_mode="{{ look.dark_mode }}" data-edge="{{ look.edge }}">
       <span class="appearance-swatch"{% if look.swatch %} style="background:{{ look.swatch }}"{% endif %} aria-hidden="true"></span><span class="appearance-preset-label">{{ look.label }}{% if look.colour %}<span class="visually-hidden">, {{ look.colour }}</span>{% endif %} <small>{% blocktranslate with date=look.until %}until {{ date }}{% endblocktranslate %}</small></span>
     </button>
   {% endfor %}

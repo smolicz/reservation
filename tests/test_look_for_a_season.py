@@ -98,7 +98,9 @@ def test_the_migration():
     assert migration.dependencies == [("theming", "0020_dark_mode_help")]
     (operation,) = migration.operations
     assert operation.name == "PlannedLook"
-    assert [name for name, _field in operation.fields] == ["id", *LOOK, "name", "starts_on", "ends_on",
+    # Round 61 adds the edge to the look in its own migration (0025).
+    round_51 = [name for name in LOOK if name != "edge"]
+    assert [name for name, _field in operation.fields] == ["id", *round_51, "name", "starts_on", "ends_on",
                                                          "planned_at"]
     assert operation.options["ordering"] == ["starts_on", "id"]
     assert [c.name for c in operation.options["constraints"]] == ["plannedlook_ends_after_start"]

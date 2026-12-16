@@ -1,15 +1,19 @@
 """A look as one line of text, to pass on to another club or site (round 52).
 
-``look1/`` and the thirteen ``LOOK`` values in their order, joined by ``/``: the colours as six
+``look2/`` and the fourteen ``LOOK`` values in their order, joined by ``/``: the colours as six
 lower-case hex digits without ``#`` (``-`` for no second colour), the choices as stored, the
 same in every language (Ruling 860). Computed, never stored (Ruling 862). Reading is forgiving
-with the wrapping a message or an email adds and strict with the content (Rulings 861, 873):
-a later version writes ``look2/`` and this one refuses it rather than drop a setting."""
+with the wrapping a message or an email adds and strict with the content (Rulings 861, 873).
+A ``look1/`` code, from before the header's edge, holds the first thirteen values and is read
+with the straight edge (Ruling 1708); a later version writes ``look3/`` and this one refuses it
+rather than drop a setting."""
 import re
 
 from theming.models import LOOK, Appearance, normalise_look
 
-PREFIX = "look1/"
+PREFIX = "look2/"
+# Round 52's codes: thirteen values, without the edge (Ruling 1708).
+OLD_PREFIX = "look1/"
 COLOURS = ("accent", "second_colour")
 # The values this version offers, as the model offers them: a new choice is read and written at once.
 CHOICES = {
@@ -52,11 +56,14 @@ def read_look_code(text: str) -> dict:
     text = "".join(str(text).split())
     text = "".join(ch for ch in text if ch not in _INVISIBLE)
     text = text.lstrip(_QUOTES).rstrip(_QUOTES + _AFTER).lower()
-    if not text.startswith(PREFIX):
+    if text.startswith(PREFIX):
+        parts = text[len(PREFIX):].split("/")
+    elif text.startswith(OLD_PREFIX):
+        parts = [*text[len(OLD_PREFIX):].split("/"), "straight"]
+    else:
         raise ValueError("not a look code of this version")
-    parts = text[len(PREFIX):].split("/")
     if len(parts) != len(LOOK):
-        raise ValueError("a look code has thirteen values")
+        raise ValueError("a look code has fourteen values, or thirteen after look1/")
     look = {}
     for name, part in zip(LOOK, parts):
         if name == "second_colour" and part == "-":
