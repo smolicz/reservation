@@ -241,7 +241,8 @@ def test_a_swatch_without_a_valid_colour_has_no_style(admin_client):
 def test_the_label_and_date_are_left_aligned(admin_client):
     EarlierLook.objects.create(**BERRY, used_until=timezone.now())
     html = page(admin_client)
-    assert ".appearance-preset-label{text-align:start}" in html
+    # Round 34 lets a long name wrap anywhere (Ruling 407).
+    assert ".appearance-preset-label{text-align:start;overflow-wrap:anywhere}" in html
     assert 'class="appearance-preset-label"' in html
 
 

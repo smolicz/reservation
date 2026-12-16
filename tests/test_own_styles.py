@@ -441,3 +441,117 @@ def test_the_page_gets_the_styles_in_order(admin_client):
     make_styles("Summer", "Winter")
     response = admin_client.get(CHANGE_URL, **EN)
     assert [style["name"] for style in response.context["saved_styles"]] == ["Summer", "Winter"]
+
+
+# --- the row (Rulings 392, 395, 400, 407; plan task 4) --------------------------------------
+
+import hashlib  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
+# appearance-admin.js as it was before this round (commit e381daf): Ruling 400 leaves it alone.
+SCRIPT_SHA256 = "0269e41dadfac6c724eebab30890e93d99d7cb84ef22a218bf785ab803ef0054"
+
+
+def presets_section(html):
+    return html[html.index('id="appearance-presets"'):html.index("</section>")]
+
+
+def style_row(html):
+    """The buttons of the Your styles row."""
+    section = presets_section(html)
+    start = section.index('<h3 id="appearance-styles-heading">')
+    end = section.index("Recently used") if "Recently used" in section else len(section)
+    return re.findall(r"<button[^>]*>.*?</button>", section[start:end], re.S)
+
+
+def test_no_row_without_styles(admin_client):
+    html = editor(admin_client)
+    assert "appearance-styles-heading" not in html
+    assert "Ready-made styles" in html
+
+
+def test_no_row_for_viewers(client):
+    make_styles("Summer")
+    html = editor(staff_client(client, "view_appearance"))
+    assert "appearance-styles-heading" not in html and "Summer" not in html
+
+
+def test_the_row_comes_after_the_ready_made_styles_and_before_recently_used(admin_client):
+    make_styles("Summer")
+    EarlierLook.objects.create(**{**BASE, "accent": "#a23b72"}, used_until=timezone.now())
+    section = presets_section(editor(admin_client))
+    ready_made = section.index("Ready-made styles")
+    yours = section.index('<h3 id="appearance-styles-heading">Your styles</h3>')
+    recently = section.index("Recently used")
+    assert ready_made < section.rindex('data-header="colour">', 0, yours) < yours < recently
+    assert ('<div class="appearance-preset-row" aria-labelledby="appearance-styles-heading" role="group">'
+            in section[yours:recently])
+
+
+def test_one_button_per_style_oldest_first_each_carrying_the_whole_look(admin_client):
+    make_styles("Summer", accent="#e4572e", pattern="dots", layout="cards", text_size="larger",
+                dark_mode="off", font="classic", heading_font="modern")
+    make_styles("Winter")
+    first, second = style_row(editor(admin_client))
+    summer = {**BASE, "accent": "#e4572e", "pattern": "dots", "layout": "cards", "text_size": "larger",
+              "dark_mode": "off", "font": "classic", "heading_font": "modern"}
+    attributes = " ".join(f'data-{name}="{value}"' for name, value in summer.items())
+    assert first.startswith(f'<button type="button" class="appearance-preset" {attributes}>')
+    assert ('<span class="appearance-swatch" style="background:#e4572e" aria-hidden="true"></span>'
+            '<span class="appearance-preset-label">Summer</span>') in first
+    assert first.count("data-") == 11 and "visually-hidden" not in first and "<small>" not in first
+    assert '<span class="appearance-preset-label">Winter</span>' in second
+
+
+def test_a_style_with_a_second_colour_has_a_split_swatch(admin_client):
+    make_styles("Alpine-ish", accent="#1f4e8c", second_colour="#d52b1e")
+    (button,) = style_row(editor(admin_client))
+    assert 'data-second_colour="#d52b1e"' in button
+    assert ('<span class="appearance-swatch" style="background:linear-gradient(90deg, #1f4e8c 50%,'
+            ' #d52b1e 50%)" aria-hidden="true"></span>') in button
+
+
+def test_the_buttons_give_the_colours_and_heading_font_as_the_pages_show_them(admin_client):
+    make_styles("Shouty")
+    SavedStyle.objects.update(accent="#ABCDEF", second_colour="#E07A2E", heading_font="standard")
+    (button,) = style_row(editor(admin_client))
+    assert 'data-accent="#ABCDEF"' in button  # as stored: the script accepts six digits in any case
+    assert 'data-second_colour="#e07a2e"' in button and 'data-heading_font="same"' in button
+    assert "linear-gradient(90deg, #abcdef 50%, #e07a2e 50%)" in button
+
+
+def test_names_and_stored_values_are_escaped_or_left_out(admin_client):
+    make_styles('<b>"&')
+    SavedStyle.objects.update(accent="red;x", second_colour='"><i>', font="<u>")
+    html = editor(admin_client)
+    (button,) = style_row(html)
+    assert '<span class="appearance-preset-label">&lt;b&gt;&quot;&amp;</span>' in button
+    assert '<span class="appearance-swatch" aria-hidden="true"></span>' in button  # no colour: no fill
+    assert 'data-accent="red;x"' in button and "background:red" not in html
+    assert 'data-second_colour=""' in button  # not a colour: none, as the pages show it
+    assert 'data-font="&lt;u&gt;"' in button
+    assert "<b>" not in presets_section(html) and "<i>" not in html and "<u>" not in presets_section(html)
+
+
+def test_a_value_this_version_does_not_offer_keeps_its_button(admin_client):
+    make_styles("Old", pattern="stripes", font="comic")
+    (button,) = style_row(editor(admin_client))
+    assert 'data-pattern="stripes"' in button and 'data-font="comic"' in button
+
+
+def test_the_script_is_byte_for_byte_as_before_this_round():
+    script = (ROOT / "theming/static/theming/appearance-admin.js").read_bytes()
+    assert len(script) == 15241 and hashlib.sha256(script).hexdigest() == SCRIPT_SHA256
+    # One handler serves every button in the section, the new row's too.
+    assert b'presets.querySelectorAll("button[data-accent]")' in script
+
+
+def test_a_long_name_may_wrap_and_a_button_never_overflows():
+    template = TEMPLATE.read_text()
+    assert ".appearance-preset-label{text-align:start;overflow-wrap:anywhere}" in template
+    rule = re.search(r"\.appearance-preset\{([^}]*)\}", template).group(1)
+    assert rule.endswith(";max-inline-size:100%")
+    # The editor's own styles, not the members' stylesheet.
+    assert "appearance-preset" not in (ROOT / "signups/static/signups/site.css").read_text()

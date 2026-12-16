@@ -11,9 +11,9 @@
 .appearance-presets{margin:0 0 1.5rem}
 .appearance-presets h2{margin:0 0 .5rem;font-size:1rem}
 .appearance-preset-row{display:flex;flex-wrap:wrap;gap:.5rem}
-.appearance-preset{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .8rem;border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font:inherit;cursor:pointer}
+.appearance-preset{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .8rem;border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font:inherit;cursor:pointer;max-inline-size:100%}
 .appearance-presets h3{margin:1rem 0 .5rem;font-size:.875rem}
-.appearance-preset-label{text-align:start}
+.appearance-preset-label{text-align:start;overflow-wrap:anywhere}
 .appearance-preset small{display:block;color:var(--body-quiet-color)}
 .appearance-preset:hover{border-color:var(--body-fg)}
 .appearance-swatch{flex:none;display:inline-block;width:1rem;height:1rem;border-radius:50%;border:1px solid var(--body-quiet-color)}
@@ -60,6 +60,16 @@
     </button>
   {% endfor %}
   </div>
+  {% if saved_styles and has_change_permission %}
+  <h3 id="appearance-styles-heading">{% translate "Your styles" %}</h3>
+  <div class="appearance-preset-row" aria-labelledby="appearance-styles-heading" role="group">
+  {% for style in saved_styles %}
+    <button type="button" class="appearance-preset" data-accent="{{ style.accent }}" data-second_colour="{{ style.second_colour }}" data-background="{{ style.background }}" data-font="{{ style.font }}" data-heading_font="{{ style.heading_font }}" data-corners="{{ style.corners }}" data-header="{{ style.header }}" data-pattern="{{ style.pattern }}" data-layout="{{ style.layout }}" data-text_size="{{ style.text_size }}" data-dark_mode="{{ style.dark_mode }}">
+      <span class="appearance-swatch"{% if style.swatch %} style="background:{% if style.second_colour %}linear-gradient(90deg, {{ style.swatch }} 50%, {{ style.second_colour }} 50%){% else %}{{ style.swatch }}{% endif %}"{% endif %} aria-hidden="true"></span><span class="appearance-preset-label">{{ style.name }}</span>
+    </button>
+  {% endfor %}
+  </div>
+  {% endif %}
   {% if earlier_looks and has_change_permission %}
   <h3 id="appearance-earlier-heading">{% translate "Recently used" %}</h3>
   <div class="appearance-preset-row" aria-labelledby="appearance-earlier-heading" role="group">

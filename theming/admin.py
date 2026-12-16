@@ -239,8 +239,20 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
 
 
 def saved_styles_for_row(styles) -> list[dict]:
-    """The club's own styles as buttons, oldest first (Rulings 392, 400)."""
-    return [{"name": style.name} for style in styles]
+    """The club's own styles as buttons, oldest first (Rulings 392, 395, 400): every look
+    field as an earlier look's button gives it (the second colour as the pages show it, the
+    heading font in its one spelling), and a swatch from the normalised club colour, none
+    for a stored one that is not a colour."""
+    rows = []
+    for style in styles:
+        values = {name: getattr(style, name) for name in LOOK}
+        try:
+            swatch = normalize_hex(style.accent)
+        except ValueError:
+            swatch = ""
+        rows.append({**values, "second_colour": second_colour_of(style.second_colour),
+                     "heading_font": _heading_of(values), "name": style.name, "swatch": swatch})
+    return rows
 
 
 def preview_appearance(params) -> Appearance:
