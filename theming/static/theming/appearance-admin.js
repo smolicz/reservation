@@ -98,7 +98,7 @@
     return;
   }
   const sixDigits = /^#[0-9a-f]{6}$/i;
-  const { club_name: clubName, welcome_text: welcome, cover_focus: focus, remove_cover: remove, cover_upload: coverUpload } = form.elements;
+  const { club_name: clubName, welcome_text: welcome, cover_focus: focus, remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;
   let timer = null;
   let coverUrl = null; // object URL of the chosen cover file; it never leaves the browser
 
@@ -112,6 +112,7 @@
       params.set("page", page);
       params.set("welcome_text", welcome.value);
       params.set("cover_focus", focus.value);
+      params.set("logo_alone", alone.checked ? "1" : "0");
       if (coverUrl || remove?.checked) {
         params.set("cover", coverUrl ? "new" : "none");
       }
@@ -299,7 +300,7 @@
       }
     });
   }
-  for (const field of [focus, remove]) {
+  for (const field of [focus, remove, alone]) {
     field?.addEventListener("change", reloadPreviews);
   }
   remove?.addEventListener("change", coverChosen);

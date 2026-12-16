@@ -245,6 +245,7 @@ def preview_appearance(params) -> Appearance:
         **_look_of(saved),
         club_name=saved.club_name,
         welcome_text=saved.welcome_text,
+        logo_alone=saved.logo_alone,
         logo_type=saved.logo_type,  # enough for the logo's URL; no bytes needed
         # The cover's facts, never its bytes.
         cover_width=saved.cover_width,
@@ -275,6 +276,9 @@ def preview_appearance(params) -> Appearance:
         preview.welcome_text = params["welcome_text"].strip()[:1000]
     if params.get("cover_focus") in Appearance.CoverFocus.values:
         preview.cover_focus = params["cover_focus"]
+    # Ruling 357: the script sends 1 or 0; without it (the email preview, a direct link) the saved tick.
+    if params.get("logo_alone") in ("0", "1"):
+        preview.logo_alone = params["logo_alone"] == "1"
     return preview
 
 
@@ -524,7 +528,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text,
-                "cover_focus": obj.cover_focus}
+                "cover_focus": obj.cover_focus, "logo_alone": "1" if obj.logo_alone else "0"}
         context["previews"] = [
             {
                 "mode": mode,

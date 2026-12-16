@@ -347,3 +347,102 @@ def test_first_steps_count_a_save_of_the_page_with_the_tick(admin_client, settin
     Appearance.load()
     assert admin_client.post(CHANGE_URL, form_data(logo_alone="on")).status_code == 302
     assert progress(card(admin_client)) == ("1", "3")
+
+
+# --- the previews (Ruling 357 as amended) -----------------------------------------------------
+
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+PREVIEW_URL = "/admin/theming/appearance/preview/"
+EMAIL_PREVIEW_URL = PREVIEW_URL + "email/"
+SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appearance-admin.js").read_text(
+    encoding="utf-8")
+ALONE = '<a class="brand brand-alone" href="/"><img src="{}" alt="{}" height="56"></a>'
+NAMED = '<a class="brand" href="/"><img src="{}" alt="" height="40"><span>{}</span></a>'
+
+
+def preview(client, **params):
+    response = client.get(PREVIEW_URL, params)
+    assert response.status_code == 200
+    return header(response.content.decode())
+
+
+@pytest.mark.parametrize("page", ["home", "session"])
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_preview_follows_an_unsaved_tick(admin_client, page, mode):
+    set_appearance(club_name="FC Sonnenberg", logo=PNG, logo_type="image/png")
+    url = logo_url()
+    assert preview(admin_client, page=page, mode=mode) == NAMED.format(url, "FC Sonnenberg")
+    assert preview(admin_client, page=page, mode=mode, logo_alone="1") == ALONE.format(url, "FC Sonnenberg")
+    assert preview(admin_client, page=page, mode=mode, logo_alone="0") == NAMED.format(url, "FC Sonnenberg")
+    assert Appearance.objects.get().logo_alone is False  # nothing saved
+
+
+def test_without_the_parameter_the_preview_shows_the_saved_choice(admin_client):
+    set_appearance(club_name="FC Sonnenberg", logo=PNG, logo_type="image/png", logo_alone=True)
+    url = logo_url()
+    assert preview(admin_client) == ALONE.format(url, "FC Sonnenberg")
+    assert preview(admin_client, logo_alone="0") == NAMED.format(url, "FC Sonnenberg")
+    # A value that is neither keeps the saved choice, like the other parameters.
+    for odd in ("", "on", "true", "2"):
+        assert preview(admin_client, logo_alone=odd) == ALONE.format(url, "FC Sonnenberg"), odd
+
+
+def test_the_preview_names_the_logo_with_the_typed_club_name(admin_client):
+    set_appearance(club_name="FC Sonnenberg", logo=PNG, logo_type="image/png")
+    assert preview(admin_client, logo_alone="1", club_name="  Neu  ") == ALONE.format(logo_url(), "Neu")
+    assert preview(admin_client, logo_alone="1", club_name="") == ALONE.format(logo_url(), settings.CLUB_NAME)
+
+
+def test_without_a_saved_logo_the_preview_shows_the_name(admin_client):
+    set_appearance(club_name="FC Sonnenberg")
+    assert preview(admin_client, logo_alone="1") == '<a class="brand" href="/"><span>FC Sonnenberg</span></a>'
+
+
+def test_the_email_preview_is_the_same_with_or_without_it(admin_client):
+    """The emails already show the logo alone (Ruling 358)."""
+    set_appearance(club_name="FC Sonnenberg", logo=PNG, logo_type="image/png")
+    plain = admin_client.get(EMAIL_PREVIEW_URL).content.decode()
+    for value in ("1", "0"):
+        assert admin_client.get(EMAIL_PREVIEW_URL, {"logo_alone": value}).content.decode() == plain
+
+
+def preview_sources(html):
+    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    pages = [parse_qs(urlsplit(src).query) for src in sources if src.startswith(PREVIEW_URL + "?")]
+    emails = [parse_qs(urlsplit(src).query) for src in sources if src.startswith(EMAIL_PREVIEW_URL + "?")]
+    assert len(pages) == 2 and len(emails) == 1
+    return pages, emails[0]
+
+
+@pytest.mark.parametrize("tick, sent", [(False, "0"), (True, "1")])
+def test_the_previews_open_with_the_saved_tick(admin_client, tick, sent):
+    set_appearance(logo=PNG, logo_type="image/png", logo_alone=tick)
+    pages, email = preview_sources(editor_page(admin_client))
+    assert all(query["logo_alone"] == [sent] for query in pages)
+    assert "logo_alone" not in email
+
+
+def test_after_a_failed_save_the_previews_open_with_the_typed_tick(admin_client):
+    set_appearance(logo=PNG, logo_type="image/png")
+    response = admin_client.post(CHANGE_URL, form_data(logo_alone="on", accent="nonsense"), **EN)
+    assert response.status_code == 200
+    pages, _email = preview_sources(response.content.decode())
+    assert all(query["logo_alone"] == ["1"] for query in pages)
+    assert Appearance.objects.get().logo_alone is False
+
+
+def test_the_script_sends_the_tick_and_follows_it_at_once():
+    assert ("const { club_name: clubName, welcome_text: welcome, cover_focus: focus, remove_cover: remove, "
+            "cover_upload: coverUpload, logo_alone: alone } = form.elements;") in SCRIPT
+    # Always 1 or 0, to the two page previews only: the email preview takes the look and the name.
+    pages_only = SCRIPT[SCRIPT.index('if (!frame.hasAttribute("data-fit-height")) {\n      params.set("page"'):]
+    pages_only = pages_only[:pages_only.index("\n    }\n")]
+    assert '\n      params.set("logo_alone", alone.checked ? "1" : "0");' in pages_only
+    assert SCRIPT.count('"logo_alone"') == 1
+    # A tick fires change, like the cover's focus and remove box: the previews reload at once.
+    assert ('for (const field of [focus, remove, alone]) {\n'
+            '    field?.addEventListener("change", reloadPreviews);') in SCRIPT
+    # Not a look: the styles and earlier looks leave it (Ruling 352).
+    assert 'const looks = [...names, "heading_font", "pattern", "layout", "text_size", "dark_mode"];' in SCRIPT
+    assert len(SCRIPT.encode()) < 15360
