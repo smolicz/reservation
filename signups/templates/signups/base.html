@@ -11,6 +11,9 @@
   <meta name="theme-color" content="{{ theme.theme_color_dark }}" media="(prefers-color-scheme: dark)">{% else %}<meta name="theme-color" content="{{ theme.theme_color_light }}">
   <meta name="color-scheme" content="only light">{% endif %}
   <link rel="icon" href="{{ theme.icon_url }}">
+  <link rel="manifest" href="{% url 'manifest' %}?v={{ theme.version }}">
+  <link rel="apple-touch-icon" href="{% url 'apple_touch_icon' %}?v={{ theme.version }}">
+  <meta name="apple-mobile-web-app-title" content="{{ club_name }}">
   {% if theme.font_preload %}<link rel="preload" href="{{ theme.font_preload }}" as="font" type="font/woff2" crossorigin>
   {% endif %}<style>{{ theme_css }}</style>
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">

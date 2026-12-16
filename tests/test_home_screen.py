@@ -3,6 +3,7 @@
 import io
 import json
 import math
+import re
 import warnings
 from datetime import datetime, timezone as dt_timezone
 
@@ -10,6 +11,8 @@ import pytest
 from django.core.cache import cache
 from PIL import Image, ImageChops, ImageColor
 
+from signups import messages
+from tests.factories import make_session, make_signup
 from theming import fonts, icons
 from theming.icons import ICONS, render_icon
 from theming.models import Appearance
@@ -485,3 +488,67 @@ def test_an_empty_club_name_gives_the_installation_name(client, settings):
 
 def test_the_manifest_carries_no_picture_headers(client):
     assert "Content-Security-Policy" not in client.get(MANIFEST_URL)
+
+
+# ---- The page head (Ruling 131; §8.10) ----
+
+HEAD_TAGS = re.compile(
+    r'<link rel="(?:manifest|apple-touch-icon)"[^>]*>|<meta name="apple-mobile-web-app-title"[^>]*>'
+)
+
+
+def head_of(html: str) -> str:
+    return html.split("</head>", 1)[0]
+
+
+def test_member_pages_carry_the_three_tags(client):
+    set_appearance(club_name='Zäme "Elan" & <Co>')
+    version = current_theme().version
+    session = make_session()
+    for url in ("/", f"/s/{session.public_id}/", "/privacy/", "/no-such-page/"):
+        response = client.get(url)
+        head = head_of(response.content.decode())
+        assert HEAD_TAGS.findall(head) == [
+            f'<link rel="manifest" href="/manifest.webmanifest?v={version}">',
+            f'<link rel="apple-touch-icon" href="/apple-touch-icon.png?v={version}">',
+            '<meta name="apple-mobile-web-app-title" content="Zäme &quot;Elan&quot; &amp; &lt;Co&gt;">',
+        ], url
+        # After the tab icon, which stays as it is.
+        assert head.index(f'<link rel="icon" href="/favicon.svg?v={version}">') < head.index('rel="manifest"')
+        assert len(HEAD_TAGS.findall(response.content.decode())) == 3
+
+
+def test_the_tags_name_the_installation_without_a_club_name(client, settings):
+    settings.CLUB_NAME = "Familienzentrum"
+    set_appearance(club_name="")
+    assert '<meta name="apple-mobile-web-app-title" content="Familienzentrum">' in client.get("/").content.decode()
+
+
+def test_the_organiser_area_has_no_tags(admin_client):
+    for url in ("/admin/", "/admin/theming/appearance/1/change/"):
+        assert HEAD_TAGS.findall(admin_client.get(url).content.decode()) == [], url
+
+
+def test_the_emails_have_no_tags(settings):
+    settings.SITE_URL = "https://club.example"
+    signup = make_signup(make_session(), status="pending")
+    html = messages.build_message(messages.CONFIRM, signup).html
+    assert "<html" in html
+    assert HEAD_TAGS.findall(html) == []
+    assert "manifest" not in html and "apple-touch-icon" not in html
+
+
+def tag_versions(client) -> set[str]:
+    head = head_of(client.get("/").content.decode())
+    return {tag.rpartition("?v=")[2].rstrip('">') for tag in HEAD_TAGS.findall(head) if "?v=" in tag}
+
+
+def test_saving_the_appearance_changes_the_version_in_the_tags(client):
+    Appearance.load()
+    Appearance.objects.filter(pk=1).update(updated_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc))
+    cache.clear()
+    before = tag_versions(client)
+    set_appearance(accent="#a23b72")
+    after = tag_versions(client)
+    assert len(before) == len(after) == 1
+    assert before != after == {str(current_theme().version)}
