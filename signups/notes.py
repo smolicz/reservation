@@ -63,6 +63,14 @@ class NoteFamilies:
     without_email: list[Signup]
     earlier: SessionNote | None  # the latest of those notes that reached any of left_out
 
+    def refusal(self) -> "services.NoteAlreadySent | None":
+        """With nobody left, why: that send's outcome (a double click), or, when the
+        families got it over several sends, how many got it."""
+        if self.earlier is None or self.to_send:
+            return None
+        one_send = {signup.pk for signup in self.left_out} <= set(self.earlier.reached)
+        return services.NoteAlreadySent(self.earlier, None if one_send else len(self.left_out))
+
 
 def note_families(session: Session, text: str, include_waiting: bool, now) -> NoteFamilies:
     """The recipients of ``text`` (normalised) now, without those the same text reached
@@ -169,8 +177,7 @@ def _send(request, session: Session, text: str, include_waiting: bool, expected:
         # Often the second click of a double click, whose answer is the one the browser
         # shows: it repeats what the first did, failures included (Ruling 251).
         messages.warning(request, str(refused))
-        if not refused.note.sending:
-            _warn_failed(request, refused.note.failed)
+        _warn_failed(request, refused.failed)
         return redirect(change_url)
     sent = note.recipients - note.failed
     if sent:
@@ -219,7 +226,7 @@ def note_view(request, pk: int):
         else:
             expected = _expected(request.POST.get("expected"))
             changed = expected is None
-            if not changed and (families.to_send or families.earlier):
+            if not changed and (families.to_send or families.refusal()):
                 try:
                     return _send(request, session, text, include_waiting, expected)
                 except services.NoteCountChanged:  # changed meanwhile: counted under the lock
@@ -235,7 +242,7 @@ def note_view(request, pk: int):
     })
     if previewed:
         first = families.to_send[0] if families.to_send else Signup(session=session, name="Anna")
-        nobody_left = families.earlier is not None and not families.to_send
+        refusal = families.refusal()  # nobody left
         subject, html = preview_email(session, first, text)
         context.update({
             "subject": subject,  # above the email, as a mail app shows it (Ruling 255)
@@ -245,8 +252,8 @@ def note_view(request, pk: int):
             "count": count,
             "send_label": ngettext("Send to %(n)d family", "Send to %(n)d families", count) % {"n": count},
             # With nobody left, what the earlier send did; else who it leaves out.
-            "already_sent": str(services.NoteAlreadySent(families.earlier)) if nobody_left else "",
-            "left_out": "" if nobody_left else left_out(families),
+            "already_sent": str(refusal) if refusal else "",
+            "left_out": "" if refusal else left_out(families),
         })
     return TemplateResponse(request, "admin/signups/session/note.html", context)
 

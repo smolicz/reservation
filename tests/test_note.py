@@ -496,6 +496,22 @@ def test_with_nobody_left_the_refusal_repeats_that_sends_outcome(organiser, reco
     assert SessionNote.objects.count() == 1
 
 
+def test_with_nobody_left_after_several_sends_the_refusal_counts_them_all(organiser, recorder):
+    """The confirmed families at 14:02, the waiting one at 14:05: a third send says both."""
+    sent_at = dt.datetime(2027, 1, 15, 13, 2, tzinfo=UTC)
+    s = make_session(starts_at=sent_at + timedelta(days=3))
+    make_signup(s)
+    make_signup(s)
+    make_signup(s, status=Signup.Status.WAITING)
+    services.send_note(s, "Bring shoes", False, organiser, now=sent_at)
+    services.send_note(s, "Bring shoes", True, organiser, now=sent_at + timedelta(minutes=3))
+    with pytest.raises(services.NoteAlreadySent) as refused:
+        services.send_note(s, "Bring shoes", True, organiser, now=sent_at + timedelta(minutes=5))
+    assert str(refused.value) == "This note was already sent at 14:05 to 3 families."
+    assert refused.value.failed == 0
+    assert SessionNote.objects.count() == 2
+
+
 def test_the_refusal_names_the_note_that_reached_the_families(organiser, recorder):
     """A later note that reached none of them (say, to a family since gone) is not the one."""
     sent_at = dt.datetime(2027, 1, 15, 13, 2, tzinfo=UTC)
@@ -1018,6 +1034,17 @@ def test_preview_with_nobody_left_says_the_note_was_already_sent(admin_client, r
     assert f"This note was already sent at {sent_at:%H:%M} to 2 of 3 families." in html
     assert "Goes to 0 families." in html
     assert 'name="send"' not in html and "left out" not in html
+
+
+def test_preview_with_nobody_left_after_two_sends_counts_both(admin_client):
+    s = make_session()
+    make_signup(s)
+    make_signup(s, status=Signup.Status.WAITING)
+    send(admin_client, s, text="Bring shoes")
+    send(admin_client, s, text="Bring shoes", include_waiting="on")
+    html = page(admin_client, s, text="Bring shoes", include_waiting="on")
+    assert re.search(r"This note was already sent at \d\d:\d\d to 2 families\.", html)
+    assert 'name="send"' not in html
 
 
 def test_a_second_send_repeats_the_first_sends_outcome(admin_client, recorder):

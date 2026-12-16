@@ -36,16 +36,30 @@ class NotEnoughPlaces(Exception):
 class NoteAlreadySent(Exception):
     """Every family the note is for got the same text a moment ago (a double click or a reload).
 
-    ``note`` is that earlier note; the message repeats its outcome (Ruling 251)."""
+    ``note`` is the latest send that reached them; the message repeats its outcome (Ruling
+    251). When they got it over several sends (the confirmed families, then the waiting
+    ones), ``families`` counts them all, and the message says that instead."""
 
-    def __init__(self, note: SessionNote):
+    def __init__(self, note: SessionNote, families: int | None = None):
         super().__init__(note.pk)
         self.note = note
+        self.families = families
         self.sent_at = note.sent_at
+
+    @property
+    def failed(self) -> int:
+        """The families that send did not reach, once its outcome is known."""
+        return 0 if self.families is not None or self.note.sending else self.note.failed
 
     def __str__(self) -> str:
         note = self.note
         time_sent = f"{timezone.localtime(note.sent_at):%H:%M}"
+        if self.families is not None:
+            return ngettext(
+                "This note was already sent at %(time)s to %(n)d family.",
+                "This note was already sent at %(time)s to %(n)d families.",
+                self.families,
+            ) % {"time": time_sent, "n": self.families}
         if note.sending:  # still going out after the wait: no outcome to repeat yet
             return gettext("This note was already sent at %(time)s.") % {"time": time_sent}
         if note.failed:
@@ -379,7 +393,6 @@ def send_note(
 
     now = now or timezone.now()
     text = normalise_note(text)
-    refused_by = None
     with transaction.atomic():
         # The lock keeps a second request out until this one has stored its note. On
         # SQLite select_for_update does nothing: there the guard relies on
@@ -387,9 +400,8 @@ def send_note(
         # as the transaction begins.
         locked = Session.objects.select_for_update().get(pk=session.pk)
         families = note_families(locked, text, include_waiting, now)
-        if families.earlier is not None and not families.to_send:
-            refused_by = families.earlier
-        else:
+        refused = families.refusal()
+        if refused is None:
             if expected is not None and len(families.to_send) != expected:
                 raise NoteCountChanged(len(families.to_send))
             note = SessionNote.objects.create(
@@ -398,9 +410,10 @@ def send_note(
                 sent_by=user, sent_by_name=user.get_username() if user else "",
                 reached=[signup.pk for signup in families.to_send], sending=True,
             )
-    if refused_by is not None:
+    if refused is not None:
         # Outside the transaction, so the first request can store its outcome meanwhile.
-        raise NoteAlreadySent(_with_outcome(refused_by))
+        _with_outcome(refused.note)
+        raise refused
     reached = []
     try:
         notifier = get_notifier()
@@ -424,13 +437,12 @@ def send_note(
     return note
 
 
-def _with_outcome(note: SessionNote) -> SessionNote:
-    """The note once its emails have gone out, or as it stands after NOTE_OUTCOME_WAIT."""
+def _with_outcome(note: SessionNote) -> None:
+    """Reload the note once its emails have gone out, or as it stands after NOTE_OUTCOME_WAIT."""
     deadline = time.monotonic() + NOTE_OUTCOME_WAIT
     while note.sending and time.monotonic() < deadline:
         time.sleep(0.1)
         note.refresh_from_db()
-    return note
 
 
 @dataclass(frozen=True)
