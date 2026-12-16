@@ -187,6 +187,35 @@ paste into a newsletter or a group chat.
 When the sessions on the home page span more than one month, the list has a
 heading for each month.
 
+## Reminders
+
+A day before the deadline for deregistering (the session's **cancellation
+cutoff**), every family with a place gets one reminder email: the session's
+time and place, how many are coming, and the deadline, with a button to change
+or deregister. With the usual cutoff of 24 hours that is two days before the
+session. A family that cannot come can still deregister in time, without it
+being recorded as late, and the place goes to the next family on the waiting
+list.
+
+There is no reminder for families on the waiting list, for example sessions,
+for cancelled sessions, or for families who got their place in the last day
+before the deadline (they have just had an email). If you move a session to a
+later time, the reminder follows the new time. The sign-up's page in the
+organiser area shows when its reminder was sent.
+
+Reminders are sent by a command that you schedule hourly, next to the daily
+clean-up (see **Deleting old data**):
+
+```
+0 * * * * cd /path/to/reservation && docker compose exec -T app python manage.py send_reminders
+```
+
+It prints nothing when there is nothing to send, so cron only writes to you
+when reminders went out or some could not be sent. The first time it runs it
+reminds every family already within a day of its deadline. To see how many
+would go without sending any, run it with `--dry-run`. A club that does not
+want reminders simply does not schedule it.
+
 ## Your club's look
 
 In the organiser area, open **Website → Appearance**.

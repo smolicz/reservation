@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 04:19+0100\n"
+"POT-Creation-Date: 2026-12-16 04:30+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -317,6 +317,9 @@ msgstr "abgemeldet am"
 
 msgid "on the waiting list since"
 msgstr "auf der Warteliste seit"
+
+msgid "reminder sent"
+msgstr "Erinnerung gesendet"
 
 msgid "sign-up"
 msgstr "Anmeldung"
