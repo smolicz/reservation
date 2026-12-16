@@ -21,17 +21,7 @@
   {% for session, places_left in month.list %}
   {% day_word session as word %}
   <li>
-    <a class="card session-card" href="{% url 'session_detail' session.public_id %}">
-      {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}
-      <span class="session-text">
-        <strong>{{ session.title }}</strong>
-        <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>
-        <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
-        {% include "signups/_category_labels.html" with labels=session.categories.all card=True %}
-        {% include "signups/_session_chips.html" %}
-      </span>
-      {% if theme.layout == "cards" %}{% if session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}"{% if session.pic_large_w > session.pic_w %} srcset="{{ session.pic_url }} {{ session.pic_w }}w, {{ session.pic_large_url }} {{ session.pic_large_w }}w" sizes="(min-width: 55rem) min(20.75rem, calc((100vw - 4rem) / 3)), (min-width: 37rem) calc((100vw - 3rem) / 2), calc(100vw - 2rem)"{% endif %} alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}"{% if not forloop.parentloop.first or forloop.counter > 3 %} loading="lazy" decoding="async"{% endif %} style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% else %}<span class="session-panel" aria-hidden="true"></span>{% endif %}{% elif session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}" alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}" loading="lazy" decoding="async" style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}
-    </a>
+    {# The partial is told the layout and, for picture cards, whether its picture loads at once: the first three of the first month (Ruling 516). #}{% if theme.layout != "cards" %}{% include "signups/_session_row.html" with cards=False chips="all" picture=True eager=False %}{% elif forloop.parentloop.first and forloop.counter <= 3 %}{% include "signups/_session_row.html" with cards=True chips="all" picture=True eager=True %}{% else %}{% include "signups/_session_row.html" with cards=True chips="all" picture=True eager=False %}{% endif %}
   </li>
   {% endfor %}
 </ul>
