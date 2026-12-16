@@ -492,7 +492,7 @@ def test_every_choice_the_until_box_each_date_and_the_buttons_are_44_px(admin):
         "{display:flex;align-items:center;gap:8px;min-block-size:44px"
     ) in css
     assert ".repeat-page input[type=date]{" in css and "min-height:44px" in css
-    assert ".repeat-page .submit-row input{min-block-size:44px" in css
+    assert ".repeat-page .repeat-actions input{min-block-size:44px" in css
 
 
 def script_of(body) -> str:

@@ -262,7 +262,7 @@ The round is built after round 49 lands: both touch `signups/admin.py` and the s
   - README's organiser section: a Repeat paragraph after Copy's.
   - `docs/test-tour.md`: a step after "Copy session".
 
-## 4. Built (Rulings 1140a–)
+## 4. Built (Rulings 1140a–1140j)
 
 Where the build settles what §3 leaves open, these record what was done.
 
@@ -306,7 +306,7 @@ Where the build settles what §3 leaves open, these record what was done.
   or « 2»). The same step ticked twice makes one session. The dates are made in the order
   of their steps, so the message's first and last are the earliest and the latest. A page
   left open until one of its dates has begun answers 400 on Make, as a changed form does:
-  that date is no longer one of the rule's, and the page shown again lists the rest.
+  that date is no longer one of the rule's. Showing the dates again lists the rest.
 - **Ruling 1140h — a date taken meanwhile is skipped without a word.** When some ticked
   dates have become taken by the time of Make, the others are made and the message counts
   only those made, from the first made to the last. Only when none is left does the page
@@ -317,3 +317,10 @@ Where the build settles what §3 leaves open, these record what was done.
   session, two for its categories (`set()` asks which are there, then inserts the rest),
   one for its picture; the history is one INSERT for the whole series, and the source's
   picture is read once. The test allows at most five per session.
+- **Ruling 1140j — the page's look, as the call-off page's.** A page of its own does not
+  load the admin's `forms.css`, so its buttons sit in the page's own `.repeat-actions`
+  row (as the call-off page's `.cancel-actions`), not in a `.submit-row` that would be
+  padded but unboxed on a phone. Step 2 stands under a hairline. The legends «How often»
+  and «Dates» are bold like the «Until» label, and 1rem on narrow screens, as Django
+  makes every label there. A taken date's words are in the quiet colour, beside its
+  greyed-out box.

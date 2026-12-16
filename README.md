@@ -194,6 +194,17 @@ the top says what was copied; check the date and details, then save.
 Nothing is saved, and no family sees anything, until you do. Sign-ups are
 never copied.
 
+**Repeat** (beside **Copy session**) makes a series in one go: choose every
+week, every two weeks or every four weeks and a last day, at most a year ahead
+(twelve weeks on is proposed), then **Show the dates**. Each date is listed
+with a tick box, all ticked, at the same time of day; untick the holidays.
+A date that already has the same session is shown as already there and is
+never made twice. **Make** creates the ticked sessions, each an ordinary
+session of its own with the same details, categories and picture, and
+nothing else: no sign-ups, and nothing is sent to anyone. Changing one later
+changes only that one. Each new session keeps its own copy of the picture,
+so a large picture repeated many times makes the database grow.
+
 **Print programme** (below **coming up**, and at the top of the session list)
 opens an A4 page for the notice board: the club's name and logo, the sessions
 of the next one, three or six months grouped by month, each with its day,

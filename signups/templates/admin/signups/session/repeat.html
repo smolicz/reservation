@@ -12,10 +12,11 @@
 .repeat-page .repeat-date input:disabled+span{color:var(--body-quiet-color)}
 .repeat-page .repeat-date input:disabled,.repeat-page .repeat-date:has(input:disabled){cursor:default}
 .repeat-page input[type=date]{border:1px solid var(--border-color);background:var(--body-bg);color:var(--body-fg);border-radius:4px;padding:5px 6px;min-height:44px;box-sizing:border-box;width:11rem;max-width:100%}
-@media (max-width:1024px){.repeat-page input[type=date]{font-size:1rem}}
+@media (max-width:1024px){.repeat-page input[type=date],.repeat-page legend{font-size:1rem}}
 .repeat-page .errorlist{margin:0 0 4px;padding:0}
-.repeat-page .submit-row{margin:0 0 1.5rem}
-.repeat-page .submit-row input{min-block-size:44px;height:auto;margin:0;white-space:normal}
+.repeat-page .repeat-make{margin-block-start:1.5rem;padding-block-start:1rem;border-block-start:1px solid var(--hairline-color)}
+.repeat-page .repeat-actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 1.5rem}
+.repeat-page .repeat-actions input{min-block-size:44px;height:auto;margin:0;line-height:1.25;white-space:normal}
 </style>
 {% endblock %}
 
@@ -43,7 +44,7 @@
 <label for="{{ form.until.id_for_label }}">{{ form.until.label }}</label>
 {{ form.until.errors }}{{ form.until }}
 </div>
-<div class="submit-row"><input type="submit" value="{% translate 'Show the dates' %}"{% if not dates %} class="default"{% endif %}></div>
+<div class="repeat-actions"><input type="submit" value="{% translate 'Show the dates' %}"{% if not dates %} class="default"{% endif %}></div>
 </form>
 {% if dates %}
 {# Step 2, the dates: the rule goes with them, and each tick is its step's number (Ruling 1116). #}
@@ -55,7 +56,7 @@
 <legend>{% translate "Dates" %}</legend>
 {% for date in dates %}<label class="repeat-date"><input type="checkbox" name="step" value="{{ date.k }}"{% if date.taken %} disabled{% else %} checked{% endif %}> <span>{{ date.label }}{% if date.taken %} ({% translate "already there" %}){% endif %}</span></label>
 {% endfor %}</fieldset>
-<div class="submit-row"><input type="submit" value="{% translate 'Make the ticked sessions' %}" class="default"></div>
+<div class="repeat-actions"><input type="submit" value="{% translate 'Make the ticked sessions' %}" class="default"></div>
 </form>
 {{ make_labels|json_script:"repeat-make-labels" }}
 <script>

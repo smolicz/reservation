@@ -161,19 +161,27 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    and **Picture**, and the title box shows a long title whole.
 4. **Copy session** at the top.
    **Expect:** a new form filled in, one week later; nothing is saved until you save.
-5. **Print programme** (on the start page).
+5. **Repeat** beside it. Keep **Every week**, tap **Show the dates**, untick two dates,
+   then **Make**.
+   **Expect:** the proposed **Until** is twelve weeks on, and twelve dates are listed, all
+   ticked; the button follows the ticks («Make 10 sessions»). After **Make**, the sessions
+   list shows the ten new sessions and «10 sessions made, from … to ….»; the start page's
+   recent actions list them. **Repeat** again and **Show the dates**: the ten made dates
+   are greyed out, «(already there)», and cannot be ticked. A day more than a year on
+   under **Until**: «Up to one year after the session.»
+6. **Print programme** (on the start page).
    **Expect:** an A4 page with the coming sessions grouped by month and a QR code.
-6. **Categories**: open one and pick a **Colour** (for example Sky blue), then another
+7. **Categories**: open one and pick a **Colour** (for example Sky blue), then another
    with a different colour.
    **Expect:** the list of categories shows each colour; on the home page, the session
    page and the filter row a small dot in that colour stands before the category's
    name. The name always stays, so the colour is never the only sign.
-7. Open a session a few weeks ahead and tick **Show in the spotlight**.
+8. Open a session a few weeks ahead and tick **Show in the spotlight**.
    **Expect:** the home page shows it large under the heading, «Not to be missed», with
    its picture, date, place and a **Sign up** button, and still in its month below.
    Tick the very next session instead: it moves up into the spotlight and is not shown
    twice. A family who chose a category sees the spotlight only if it is in it.
-8. Choose **Deutsch** at the bottom of a member page, then open a session in the
+9. Choose **Deutsch** at the bottom of a member page, then open a session in the
    organiser area.
    **Expect:** all three buttons at the bottom say «Speichern» («Speichern»,
    «Speichern und neu hinzufügen», «Speichern und weiter bearbeiten»), the tool at the
