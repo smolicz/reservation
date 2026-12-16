@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 21:25+0100\n"
+"POT-Creation-Date: 2026-12-16 21:59+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -317,6 +317,9 @@ msgstr "Da: %(families)s · %(people)s"
 msgid "Attendance"
 msgstr "Anwesenheit"
 
+msgid "Answers"
+msgstr "Antworten"
+
 msgid "Everyone is here – nothing to mark"
 msgstr "Alle sind da – nichts zu markieren"
 
@@ -438,6 +441,17 @@ msgid ""
 msgstr ""
 "Klettern, Balancieren und Laufspiele für Kinder und ihre Eltern. Bitte "
 "Hallenschuhe mitnehmen."
+
+msgid "Allergies, or anything we should know?"
+msgstr "Allergien oder etwas, das wir wissen sollten?"
+
+#. Translators: an example family's answer to «Allergies, or anything we should know?».
+msgid "Lukas is allergic to nuts."
+msgstr "Lukas hat eine Nussallergie."
+
+#. Translators: an example family's answer to «Allergies, or anything we should know?».
+msgid "We bring a pram for the little one."
+msgstr "Wir bringen den Kinderwagen für die Kleine mit."
 
 msgid "Forest afternoon with campfire"
 msgstr "Waldnachmittag mit Feuerstelle"
@@ -689,6 +703,22 @@ msgstr "Mehr Kinder"
 msgid "Please enter a number from 0 to %(max)s."
 msgstr "Bitte eine Zahl von 0 bis %(max)s eingeben."
 
+msgid ""
+"Optional. Only the club's organising team sees your answer, and it is "
+"deleted the day after the session."
+msgstr ""
+"Freiwillig. Nur das Organisationsteam des Vereins sieht Ihre Antwort; sie "
+"wird am Tag nach dem Anlass gelöscht."
+
+#. Translators: under the answer to a session's question, on the sign-up form and on the page to change a sign-up, when it is too long. %(limit_value)d is the most characters allowed, %(show_value)d how many were typed.
+#, python-format
+msgid ""
+"Please shorten your answer to %(limit_value)d characters (it has "
+"%(show_value)d)."
+msgstr ""
+"Bitte kürzen Sie Ihre Antwort auf %(limit_value)d Zeichen (sie hat "
+"%(show_value)d)."
+
 msgid "Adults"
 msgstr "Erwachsene"
 
@@ -796,6 +826,16 @@ msgstr ""
 "Abmeldung vermerkt. Familien, die ihre Erinnerung schon erhalten haben, "
 "erfahren nichts von einer Änderung."
 
+msgid "question for families"
+msgstr "Frage an die Familien"
+
+msgid ""
+"Optional. Families can answer it when they sign up, for example about "
+"allergies. Answers are deleted the day after the session."
+msgstr ""
+"Freiwillig. Familien können sie bei der Anmeldung beantworten, zum Beispiel "
+"zu Allergien. Die Antworten werden am Tag nach dem Anlass gelöscht."
+
 msgid "cancelled at"
 msgstr "abgesagt am"
 
@@ -889,6 +929,9 @@ msgstr "Erwachsene"
 
 msgid "children"
 msgstr "Kinder"
+
+msgid "answer"
+msgstr "Antwort"
 
 msgid "status"
 msgstr "Status"
@@ -1974,6 +2017,10 @@ msgstr ""
 msgid "Sign up again"
 msgstr "Wieder anmelden"
 
+#. Translators: the heading above the numbers and the answer to the session's question, on the page to change a sign-up.
+msgid "Change your sign-up"
+msgstr "Anmeldung ändern"
+
 msgid "Change the numbers"
 msgstr "Personenzahl ändern"
 
@@ -2137,6 +2184,13 @@ msgid_plural ""
 msgstr[0] "Wir löschen Ihre Anmeldung %(days)s Tag nach dem Ende des Anlasses."
 msgstr[1] ""
 "Wir löschen Ihre Anmeldung %(days)s Tage nach dem Ende des Anlasses."
+
+msgid ""
+"If a session asks a question, only the club's organising team sees your "
+"answer, and it is deleted the day after the session."
+msgstr ""
+"Wenn ein Anlass eine Frage stellt, sieht nur das Organisationsteam des "
+"Vereins Ihre Antwort, und sie wird am Tag nach dem Anlass gelöscht."
 
 msgid "Cookies and other servers"
 msgstr "Cookies und andere Server"

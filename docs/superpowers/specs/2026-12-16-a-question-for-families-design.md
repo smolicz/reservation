@@ -304,3 +304,26 @@ which 1612 has no words; so is a look at the German pages at 390, where the sess
 question is the label and the German help line is longer. `tests/test_my_signups_email.py::
 test_the_subject_and_the_text_in_english` fails before this round as after it: its golden
 text lacks the «Name: …» line of `my_signups_body.txt`.
+
+## 5. The German (Ruling 1660)
+
+- **1660 – The words of Ruling 1612, as written, and the rest in the same voice.**
+  - **From Ruling 1612:** «Frage an die Familien», with its help «Freiwillig. Familien
+    können sie bei der Anmeldung beantworten, zum Beispiel zu Allergien. Die Antworten werden
+    am Tag nach dem Anlass gelöscht.». The form's help «Freiwillig. Nur das Organisationsteam
+    des Vereins sieht Ihre Antwort; sie wird am Tag nach dem Anlass gelöscht.». The privacy
+    sentence «Wenn ein Anlass eine Frage stellt, sieht nur das Organisationsteam des Vereins
+    Ihre Antwort, und sie wird am Tag nach dem Anlass gelöscht.». The demo's question
+    «Allergien oder etwas, das wir wissen sollten?».
+  - **The rest:**
+    - «Antwort» and «Antworten»;
+    - the manage page's heading «Anmeldung ändern», beside «Personenzahl ändern» when there
+      is no box;
+    - the error «Bitte kürzen Sie Ihre Antwort auf %(limit_value)d Zeichen (sie hat
+      %(show_value)d).».
+  - **The demo's two answers, which 1612 did not give:** «Lukas hat eine Nussallergie.» and
+    «Wir bringen den Kinderwagen für die Kleine mit.».
+  - **The purge's «Cleared N answers.»** It is a command's output for the operator, and stays
+    English like the command's other lines.
+  - `tests/test_german_round60.py` (7 tests) was red on the catalogue before and is green.
+    The catalogue has 810 translated messages.
