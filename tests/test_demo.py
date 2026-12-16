@@ -163,7 +163,7 @@ def test_command_prints_links_then_refuses_then_removes():
 def test_home_chip_only_on_examples(client):
     demo.create_examples()
     body = client.get("/", **EN).content.decode()
-    assert body.count("Example</span>") == 3  # gym, forest, lantern are listed
+    assert body.count("Example</span>") == 4  # gym, forest, lantern are listed; the lantern also in the spotlight
     Session.objects.all().delete()
     make_session(title="Real")
     assert "Example" not in client.get("/", **EN).content.decode()

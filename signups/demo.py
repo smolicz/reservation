@@ -106,11 +106,14 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         _signup(forest, "David Frei", 2, 1)
         _signup(forest, "Lena Widmer", 1, 2, waiting, waiting_since=now - timedelta(days=2))
 
+        # In the spotlight, so a new installation shows it at once; the third coming, so
+        # it is in the list too (Ruling 466).
         lantern = _session(
             today + timedelta(weeks=3), (14, 0), (16, 30), picture="lanterns",
             title=_("Lantern crafting"), place=_("Family centre, craft room"),
             fee_text=_("CHF 3 per child for material"),
             description=_("We make lanterns from paper and wire for the lantern walk."),
+            spotlight=True,
         )
         lantern.categories.add(school_children)
         _signup(lantern, "Laura Moser", 1, 2)

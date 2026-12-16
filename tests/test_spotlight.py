@@ -20,6 +20,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.formats import date_format
 
+from signups import demo
 from signups.models import Category, Session
 from signups.spotlight import pick_spotlight
 from signups.views import upcoming_sessions
@@ -670,3 +671,29 @@ def test_on_paper_the_text_stays_without_the_picture():
     printed = block("@media print")
     assert "display: none;" in rule(".spotlight-picture, .spotlight-panel", printed)
     assert "spotlight-text" not in printed and "spotlight-title" not in printed
+
+
+# --- the examples (Ruling 466) -----------------------------------------------------------
+
+def test_the_example_lantern_crafting_is_the_one_ticked():
+    demo.create_examples()
+    assert list(Session.objects.filter(spotlight=True).values_list("title", flat=True)) == ["Lantern crafting"]
+
+
+def test_the_example_home_page_shows_the_lantern_in_the_spotlight_and_in_the_list(client):
+    demo.create_examples()
+    lantern = Session.objects.get(title="Lantern crafting")
+    html = home(client)
+    card = spot(html)
+    assert "Lantern crafting" in card and "Lantern crafting" in listed(html)  # the third coming: both places
+    assert card.count("Example</span>") == 1  # an example stays marked wherever it shows
+    assert html.count(f"view-transition-name:pic-{lantern.public_id}") == 1  # the list's
+    assert link_tag("spotlight.css") in html
+
+
+def test_removing_the_examples_removes_the_spotlight(client):
+    demo.create_examples()
+    demo.remove_examples()
+    make_session(title="Real", starts_at=later(2))
+    html = home(client)
+    assert spot(html) is None and "spotlight.css" not in html
