@@ -151,3 +151,89 @@ For a children's club or a youth group, a bold card is a real choice, not a gimm
 - A glass or blurred style: it costs contrast on pictures and power on old phones.
 - Changing the buttons: they follow the corners already. A bold button might come later
   if clubs ask.
+
+## 6. After the builder check (Rulings 566–576)
+
+The read-only builder check compared the spec with the code. Its findings become rulings.
+Where one of them contradicts a ruling above, this section wins.
+
+- **Ruling 566 — a select, not radios (corrects 552).** **Corners** is a plain
+  `<select>`, and the editor script reads `.options` and listens on the element itself; a
+  radio group would give it a `RadioNodeList`. **Cards** is a select like Corners. In
+  `AppearanceForm.Meta.fields` it comes right after `corners`, because a test pins
+  `fields[:len(LOOK)] == LOOK`. In the Shapes fieldset (theming/admin.py) the order is
+  `["corners", "card_style", "header", "pattern"]`.
+- **Ruling 567 — where the properties are written (makes 555 exact).**
+  - A new `Theme._card_props(palette) -> str` returns "" for soft. Otherwise it returns
+    `--card-line:…;--card-shadow:…;`.
+  - It is emitted next to `_colours(...)` wherever that is called: the light `:root`,
+    the device-dark media block, `css_for_mode` when `text=True`, and round 40's print
+    fragment that puts the light colours back for print (its Ruling 540). Without the
+    last one, a dark phone printing an outlined page would print the dark-mode line.
+  - `css_for_mode` without `text=True` (the programme and the poster) writes nothing
+    new.
+  - `theme_from` falls back to "soft" for an unknown value, as it does for `pattern`.
+    `Theme.card_style` defaults to "soft", so existing `Theme(...)` calls keep working.
+- **Ruling 568 — the real colour names (corrects 556 and 557).** There is no `--ink`:
+  the page's text colour is `palette.text` (`--text`). Mixes are computed in Python, as
+  theme.py does everywhere. The line is written as `rgb(R G B / .NN)` from
+  `palette.text`, like site.css's own `rgb(0 0 0 / .07)`.
+- **Ruling 569 — Outlined is 30% in light (corrects 556).** Measured against the nine
+  ready-made colours, #ffe066 and #111111, plain and tinted: 22% gives a minimum of
+  1.39:1 against the page, which fails the 1.5:1 the spec asks for. 26% is the first
+  value that passes. Light uses 30% (minimum 1.67:1 against the page, 1.89:1 against the
+  card). Dark keeps 28% (minimum 2.18:1).
+- **Ruling 570 — Bold's shadow is the outline shade (corrects 557).** `--accent` for
+  #ffe066 gives the shadow 1.20:1 against the page, so it would vanish. The shadow uses
+  `palette.edge`, the shade the theme already keeps at least 3:1 against page and card
+  in both modes (minimum 3.01:1 light, 4.50:1 dark). The 2px outline is
+  `palette.text`. For a normal club colour the edge is the club colour itself, so the
+  intent (a shadow in the club colour) holds.
+- **Ruling 571 — hover (corrects 560).** Nothing changes a card's shadow on hover. The
+  session card and the spotlight change only the border colour, to `--link`, on hover
+  and focus (site.css:262, spotlight.css:9). That stays: a bold card's outline turns
+  link-coloured on hover and its offset shadow stays. No new rule. The 3px focus outline
+  (site.css:64) may overlap the 4px shadow. The browser check looks at a focused bold
+  session card and accepts the overlap if the focus ring stays fully visible.
+- **Ruling 572 — Ruling 559's list, named.** The cards are:
+  - the welcome and the calendar box (home);
+  - `_session_row.html`, which serves the list, the picture cards and the more-sessions
+    rows;
+  - `_spotlight.html`;
+  - the session page's card;
+  - the sent page's steps list;
+  - the two boxes of the confirm result;
+  - the manage page's two cards.
+
+  `500.html` has no card. Nothing else changes: no other rule sets a card's border or
+  shadow, and `overflow: hidden` on the picture and spotlight cards does not clip the
+  element's own shadow.
+- **Ruling 573 — the earlier-look description (corrects 563).** `_DIFFERENCES` names
+  every value of a field whenever it differs among the looks shown. So `card_style` gets
+  all three labels with the `"earlier look"` context: «soft cards», «outlined cards» and
+  «bold cards» (German «weiche Karten», «umrandete Karten», «kräftige Karten»).
+  `_NOT_IN_A_STYLE` gains `card_style`: no ready-made style sets it (Ruling 350).
+- **Ruling 574 — saved styles and earlier looks carry it.**
+  - `StoredLook` gets `card_style = CharField(max_length=10, default="soft")`, with no
+    choices, like its other fields. Old rows read soft.
+  - The migration adds the field to `Appearance`, `EarlierLook` and `SavedStyle`. It is
+    the next free number after round 40's.
+  - `change_form.html` gains `data-card_style="…"` on the saved-style buttons and the
+    earlier-look buttons, so one click brings the card style back.
+  - The ready-made style buttons do not get it (Ruling 554). The script skips a key a
+    button does not carry.
+- **Ruling 575 — the script's caps (makes 562 exact).**
+  - Adding `"card_style"` to `looks` brings the script to 15367 bytes.
+  - The cap rises from 15360 to 15400 in the six tests that pin it: test_theming,
+    test_two_colour_styles, test_dark_mode_editor, test_logo_alone, test_text_size and
+    test_earlier_looks.
+  - The exact size and hash are re-pinned in test_own_styles and test_editor_sections.
+  - The `looks` literal is re-pinned in the eight tests that quote it, and the `LOOK`
+    tuple in the five that quote it.
+  - The section order is updated in test_editor_sections, and `_NOT_IN_A_STYLE` in
+    test_text_size.
+  - Each change touches only the numbers or the literal.
+  - The preview view's `_CHOICES` gains `"card_style": Appearance.CardStyle.values`.
+- **Ruling 576 — German help text (corrects 565).** The label says «Karten», so the help
+  text says it too: «Wie sich die Karten auf den Seiten der Familien von der Seite
+  abheben.»
