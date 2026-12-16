@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 14:04+0100\n"
+"POT-Creation-Date: 2026-12-16 14:21+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1593,6 +1593,14 @@ msgstr "Sie können sich bis zum Beginn jederzeit abmelden."
 
 msgid "Questions? Write to the club:"
 msgstr "Fragen? Schreiben Sie dem Verein:"
+
+#. Translators: the heading above up to three other sessions at the end of a session page.
+msgid "More sessions"
+msgstr "Weitere Anlässe"
+
+#. Translators: the link from the end of a session page to the home page's list of sessions.
+msgid "All sessions"
+msgstr "Alle Anlässe"
 
 msgid "Check your email"
 msgstr "Bitte prüfen Sie Ihre E-Mails"
