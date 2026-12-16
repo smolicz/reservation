@@ -308,10 +308,10 @@ def test_error_colour_is_readable_on_every_page_background(preset, tinted):
 
 def test_preview_sets_the_mode_for_fixed_colours(admin_client):
     preview = "/admin/theming/appearance/preview/"
-    dark = admin_client.get(preview, {"mode": "dark"}).content.decode()
+    dark = admin_client.get(preview, {"mode": "dark", "page": "session"}).content.decode()
     assert re.search(r'<html lang="[a-z-]+" data-mode="dark">', dark)
     assert 'style="--fill:65%"' in dark  # the sample session is 13 of 20 full
-    light = admin_client.get(preview, {"mode": "light"}).content.decode()
+    light = admin_client.get(preview, {"mode": "light", "page": "session"}).content.decode()
     assert 'data-mode="light"' in light
     assert "data-mode" not in page(admin_client, "/")
 

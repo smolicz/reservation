@@ -191,7 +191,7 @@ def test_change_page_offers_presets_and_three_previews(admin_client):
 
 
 def test_preview_shows_dark_mode_without_media_query(admin_client):
-    response = admin_client.get(PREVIEW_URL, {"accent": "#1d5fa8", "mode": "dark"})
+    response = admin_client.get(PREVIEW_URL, {"accent": "#1d5fa8", "mode": "dark", "page": "session"})
     assert response.status_code == 200
     assert response["X-Frame-Options"] == "SAMEORIGIN"
     css = style_of(response)

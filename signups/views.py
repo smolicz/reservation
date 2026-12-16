@@ -45,10 +45,11 @@ def _capacity(session) -> dict:
     }
 
 
-@require_safe
-def home(request):
-    now = timezone.now()
-    # One query: the confirmed headcount is summed in the database.
+def upcoming_sessions(now, limit=None):
+    """The home page's list: ``(session, places_left)`` for upcoming sessions, in one query.
+
+    With ``limit`` the database returns only that many (the editor's preview shows three)."""
+    # The confirmed headcount is summed in the database.
     sessions = (
         Session.objects.filter(ends_at__gte=now, cancelled_at__isnull=True)
         .annotate(
@@ -67,12 +68,14 @@ def home(request):
         )
         .order_by("starts_at")
     )
+    if limit is not None:
+        sessions = sessions[:limit]
     for session in sessions:
         if session.pic_at:
             session.pic_url = picture_url(session.public_id, "small", session.pic_at)
             session.pic_position = SessionPicture.position_of(session.pic_focus)
     # Places left only while sign-up is open: none for a session under way.
-    listed = [
+    return [
         (
             session,
             None
@@ -81,7 +84,11 @@ def home(request):
         )
         for session in sessions
     ]
-    return render(request, "signups/home.html", {"sessions": listed})
+
+
+@require_safe
+def home(request):
+    return render(request, "signups/home.html", {"sessions": upcoming_sessions(timezone.now())})
 
 
 @require_safe

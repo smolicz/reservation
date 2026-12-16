@@ -13,14 +13,36 @@
   }
   const frames = document.querySelectorAll("iframe[data-preview-mode]");
   const sixDigits = /^#[0-9a-f]{6}$/i;
+  const { club_name: clubName, welcome_text: welcome, cover_focus: focus, remove_cover: remove, cover_upload: coverUpload } = form.elements;
   let timer = null;
+  let page = "home";
+  let coverUrl = null; // object URL of the chosen cover file; it never leaves the browser
+
+  function previewUrl(frame) {
+    const params = new URLSearchParams(names.map((name) => [name, fields[name].value]));
+    params.set("mode", frame.dataset.previewMode);
+    params.set("club_name", clubName.value);
+    // The email preview (fit-height) takes only the look and the club name.
+    if (!frame.hasAttribute("data-fit-height")) {
+      params.set("page", page);
+      params.set("welcome_text", welcome.value);
+      params.set("cover_focus", focus.value);
+      if (coverUrl || remove?.checked) {
+        params.set("cover", coverUrl ? "new" : "none");
+      }
+    }
+    let url = frame.dataset.previewUrl + "?" + params;
+    if (url.length > 8000) {
+      params.delete("welcome_text"); // Ruling 49: the preview then shows the saved text
+      url = frame.dataset.previewUrl + "?" + params;
+    }
+    return url;
+  }
 
   function reloadPreviews() {
     clearTimeout(timer);
     for (const frame of frames) {
-      const params = new URLSearchParams(names.map((name) => [name, fields[name].value]));
-      params.set("mode", frame.dataset.previewMode);
-      frame.src = frame.dataset.previewUrl + "?" + params.toString();
+      frame.src = previewUrl(frame);
     }
   }
 
@@ -124,6 +146,41 @@
 
   upload.onchange = logoChosen;
   logoChosen();
+
+  // The page switch: two buttons, not form fields, so nothing extra is posted.
+  const pageSwitch = document.getElementById("appearance-page-switch");
+  if (pageSwitch) {
+    const buttons = pageSwitch.querySelectorAll("button[data-page]");
+    for (const button of buttons) {
+      button.addEventListener("click", function () {
+        page = button.dataset.page;
+        buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+        reloadPreviews();
+      });
+    }
+    pageSwitch.hidden = false;
+  }
+
+  // A chosen cover file shows in the previews from an object URL, revoked when the file changes.
+  coverUpload?.addEventListener("change", function () {
+    coverUrl && URL.revokeObjectURL(coverUrl);
+    coverUrl = coverUpload.files[0] ? URL.createObjectURL(coverUpload.files[0]) : null;
+    reloadPreviews();
+  });
+  for (const frame of frames) {
+    frame.addEventListener("load", function () {
+      const img = frame.hasAttribute("data-fit-height") ? null : frame.contentDocument?.querySelector(".cover img");
+      if (img && coverUrl) {
+        img.src = coverUrl;
+      }
+    });
+  }
+  for (const field of [focus, remove]) {
+    field?.addEventListener("change", reloadPreviews);
+  }
+  for (const field of [clubName, welcome]) {
+    field.addEventListener("input", reloadSoon);
+  }
 
   function fit(frame) {
     try {

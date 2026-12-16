@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -18,13 +19,16 @@ from signups.links import SignupUrls
 from signups.messages import CONFIRM, render_html_email
 from signups.models import Session, Signup
 from signups.pictures import process_upload
+from signups.views import upcoming_sessions
 from theming.forms import AppearanceForm
 from theming.models import BLOB_FIELDS, Appearance
 from theming.palette import normalize_hex
 from theming.presets import PRESETS
-from theming.theme import theme_from
+from theming.theme import COVER_POSITIONS, Cover, theme_from
 
 LOOK = ("accent", "background", "font", "corners", "header")
+# A valid 1x1 transparent GIF: the editor's script fills in the chosen cover file.
+BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
 _CHOICES = {
     "background": Appearance.Background.values,
     "font": Appearance.Font.values,
@@ -45,6 +49,12 @@ def preview_appearance(params) -> Appearance:
         club_name=saved.club_name,
         welcome_text=saved.welcome_text,
         logo_type=saved.logo_type,  # enough for the logo's URL; no bytes needed
+        # The cover's facts, never its bytes.
+        cover_width=saved.cover_width,
+        cover_height=saved.cover_height,
+        cover_small_width=saved.cover_small_width,
+        cover_small_height=saved.cover_small_height,
+        cover_focus=saved.cover_focus,
         updated_at=saved.updated_at,
     )
     try:
@@ -54,6 +64,12 @@ def preview_appearance(params) -> Appearance:
     for name, allowed in _CHOICES.items():
         if params.get(name) in allowed:
             setattr(preview, name, params[name])
+    if "club_name" in params:
+        preview.club_name = params["club_name"][:100]
+    if "welcome_text" in params:
+        preview.welcome_text = params["welcome_text"][:1000]
+    if params.get("cover_focus") in Appearance.CoverFocus.values:
+        preview.cover_focus = params["cover_focus"]
     return preview
 
 
@@ -85,15 +101,37 @@ def preview_context(theme, mode: str) -> dict:
         "theme": theme,
         "theme_css": theme.css_for_mode(mode),
         "preview_mode": mode,
+        "club_name": theme.club_name,
+    }
+
+
+def home_preview_context(theme, mode: str) -> dict:
+    """What ``signups/home.html`` needs: the real first three upcoming sessions."""
+    return {
+        "sessions": upcoming_sessions(timezone.now(), limit=3),
+        "theme": theme,
+        "theme_css": theme.css_for_mode(mode),
+        "preview_mode": mode,
+        "club_name": theme.club_name,
     }
 
 
 @require_safe
 @xframe_options_sameorigin
 def preview_view(request):
-    theme = theme_from(preview_appearance(request.GET))
+    appearance = preview_appearance(request.GET)
+    theme = theme_from(appearance)
+    cover = request.GET.get("cover")
+    if cover == "none":
+        theme = replace(theme, cover=None)
+    elif cover == "new":
+        # The chosen file never reaches the server: the editor's script puts it in.
+        position = COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"])
+        theme = replace(theme, cover=Cover(BLANK, BLANK, 640, 240, 640, 240, position))
     mode = "dark" if request.GET.get("mode") == "dark" else "light"
-    return render(request, "signups/session_detail.html", preview_context(theme, mode))
+    if request.GET.get("page") == "session":
+        return render(request, "signups/session_detail.html", preview_context(theme, mode))
+    return render(request, "signups/home.html", home_preview_context(theme, mode))
 
 
 @require_safe
@@ -222,6 +260,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         look = _look_of(obj)  # never None: there is no add page
         context["presets"] = PRESETS
         email_url = reverse("admin:theming_appearance_email_preview")
+        text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text}
         context["previews"] = [
             {
                 "mode": mode,
@@ -234,11 +273,11 @@ class AppearanceAdmin(admin.ModelAdmin):
             }
             for mode, label, title, base_url, extra, css_class, sandbox in (
                 ("light", _("Light mode"), _("Preview, light mode"), preview_url,
-                 {"mode": "light"}, "", None),
+                 {"mode": "light", "page": "home", **text}, "", None),
                 ("dark", _("Dark mode"), _("Preview, dark mode"), preview_url,
-                 {"mode": "dark"}, "", None),
+                 {"mode": "dark", "page": "home", **text}, "", None),
                 ("light", _("Email"), _("Preview, confirmation email"), email_url,
-                 {}, "appearance-preview-email", "allow-same-origin"),
+                 {"club_name": obj.club_name}, "appearance-preview-email", "allow-same-origin"),
             )
         ]
         context["logo_url"] = theme_from(obj).logo_url
