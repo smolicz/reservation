@@ -23,12 +23,15 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from signups import pictures, services
 from signups.copying import CopyDates, copy_dates
+from signups.daywords import day_label
 from signups.groups import LabelWithId
 from signups.links import session_url
 from signups.models import COLOUR_HEX, Category, Session, SessionPicture, Signup, category_key, queue_order
+from signups.organiser import fill_percent, people_words, with_numbers
 from signups.reminders import reminder_opens_at
 from signups.sharing import share_text, whatsapp_url
 from signups.templatetags.categories import colour_dot
+from signups.templatetags.daywords import time_range
 
 
 def _fields_but_reminded() -> list[str]:
@@ -476,10 +479,22 @@ class SessionAdminForm(forms.ModelForm):
         return result
 
 
-def _day_and_date(moment) -> str:
-    """Read like the start page's list: "Wed, Dec. 9, 2026" / "Mi, 9. Dezember 2026"."""
+def _day_and_date(moment, day="") -> str:
+    """Read like the start page's list: "Wed, Dec. 9, 2026" / "Mi, 9. Dezember 2026".
+
+    A day label («Heute», Ruling 773) takes the weekday's place, as «Demnächst» does."""
     local = timezone.localtime(moment)
-    return f'{date_format(local, "D")}, {date_format(local, "DATE_FORMAT")}'
+    return f'{day or date_format(local, "D")}, {date_format(local, "DATE_FORMAT")}'
+
+
+def _badges(words) -> str:
+    """Small text badges, each after a space: a word, never only a colour (Rulings 747, 750)."""
+    return format_html_join("", ' <span class="gl-badge">{}</span>', ((word,) for word in words))
+
+
+def _sub_lines(lines) -> str:
+    """The muted lines under a cell's first line, each a block of its own (Ruling 750)."""
+    return format_html_join("", ' <span class="gl-sub">{}</span>', ((line,) for line in lines))
 
 
 def _copy_picture(source, session, *, description, focus) -> None:
@@ -591,7 +606,10 @@ for _ending in ("@example.org", "@example.com", "@example.net", ".example", ".te
 
 @admin.register(Session)
 class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
-    list_display = ["title", "starts_at", "place", "headcount_display", "max_people", "is_live"]
+    # Three cells that say what an organiser needs; the link is the whole first cell
+    # (Rulings 745, 766). Their numbers come from the list's one query (Ruling 774).
+    list_display = ["session_column", "when_column", "places_column"]
+    list_display_links = ["session_column"]
     search_fields = ["title", "place"]
     date_hierarchy = "starts_at"
     form = SessionAdminForm
@@ -605,6 +623,64 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     readonly_fields = ["headcount_display", "cancelled_at", "cancel_reason", "picture_previews"]
     inlines = [SignupInline]
     actions = ["cancel_sessions"]
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        # Only the list, and the actions that post to its address, count (Ruling 774):
+        # the change, delete and history pages keep the plain sessions.
+        changelist = f"{self.opts.app_label}_{self.opts.model_name}_changelist"
+        if getattr(request.resolver_match, "url_name", None) == changelist:
+            queryset = with_numbers(queryset)
+        return queryset
+
+    @admin.display(description=capfirst(Session._meta.verbose_name), ordering="title")
+    def session_column(self, obj):
+        """The title, the place and the badges, all of it the row's one link (Ruling 766).
+
+        A called-off session says only that: it is never in the spotlight (Ruling 745)."""
+        if obj.is_cancelled:
+            badges = [_("Cancelled")]
+        else:
+            badges = [word for ticked, word in ((obj.is_example, _("Example")), (obj.spotlight, _("In the spotlight")))
+                      if ticked]
+        return format_html('{} <span class="gl-sub">{}</span>{}', obj.title, obj.place, _badges(badges))
+
+    @admin.display(description=_("When"), ordering="starts_at")
+    def when_column(self, obj):
+        """«Mi, 16. Dezember 2026» or «Heute, 16. Dezember 2026», then «10:00–12:00» (Rulings 772, 773)."""
+        return format_html(
+            "{}{}",
+            _day_and_date(obj.starts_at, day_label(obj, timezone.now())),
+            _sub_lines([time_range(timezone.localtime(obj.starts_at), obj.ends_at)]),
+        )
+
+    @admin.display(description=_("Places"), ordering="taken")
+    def places_column(self, obj):
+        """«Demnächst»'s words and fill bar, the confirmed adults and children, and the sign-ups
+        still open; «–» for a called-off session, whose numbers mean nothing (Ruling 745)."""
+        if obj.is_cancelled:
+            return "–"
+        if obj.max_people:
+            first = format_html(
+                '{} <span class="cu-bar" aria-hidden="true"><span style="width:{}%"></span></span>',
+                _("%(taken)s of %(max)s places taken") % {"taken": obj.taken, "max": obj.max_people},
+                fill_percent(obj),
+            )
+        else:
+            first = _("%(taken)s signed up") % {"taken": obj.taken}
+        lines = [people_words(obj.adults, obj.children)] if obj.taken else []
+        still_open = []
+        if obj.pending:
+            still_open.append(ngettext(
+                "%(n)s sign-up not yet confirmed", "%(n)s sign-ups not yet confirmed", obj.pending,
+            ) % {"n": obj.pending})
+        if obj.waiting:
+            still_open.append(ngettext(
+                "%(n)s on the waiting list", "%(n)s on the waiting list", obj.waiting,
+            ) % {"n": obj.waiting})
+        if still_open:
+            lines.append(" · ".join(still_open))
+        return format_html("{}{}", first, _sub_lines(lines))
 
     @admin.display(description=_("headcount"))
     def headcount_display(self, obj):
@@ -776,10 +852,6 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 context["copy_taken"] = _day_and_date(dates.taken)
                 context["copy_proposed"] = _day_and_date(dates.starts_at)
         return super().render_change_form(request, context, add, change, form_url, obj)
-
-    @admin.display(description=_("taking place"), boolean=True)
-    def is_live(self, obj):
-        return not obj.is_cancelled
 
     def get_urls(self):
         from django.urls import path
