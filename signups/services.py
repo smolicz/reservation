@@ -347,13 +347,27 @@ def send_moved_up(signups) -> int:
     return failed
 
 
+def attending(session):
+    """The sign-ups told when a session changes or is called off: confirmed and waiting,
+    in sign-up order (Ruling 658). Those without an email address are among them; the
+    organiser tells them. Unconfirmed sign-ups never hear of it (Ruling 715).
+
+    The emails, the cancel page and the change note all count from this, so the number
+    shown never disagrees with the emails sent."""
+    return session.signups.filter(status__in=[Signup.Status.CONFIRMED, Signup.Status.WAITING])
+
+
+def normalise_reason(text: str) -> str:
+    """The reason for calling off on one line: no space at either end, runs of spaces,
+    tabs and line breaks as one space (Ruling 661)."""
+    return " ".join(text.split())
+
+
 def _notify_attending(session, kind: str) -> int:
     """Send a message to every confirmed or waiting sign-up. Returns how many sends failed."""
     notifier = get_notifier()
     failed = 0
-    for signup in session.signups.filter(
-        status__in=[Signup.Status.CONFIRMED, Signup.Status.WAITING]
-    ):
+    for signup in attending(session):
         signup.session = session
         try:
             notifier.send(signup, messages.build_message(kind, signup))
@@ -368,13 +382,26 @@ def session_changed(session) -> int:
     return _notify_attending(session, messages.SESSION_CHANGED)
 
 
-def cancel_session(session, now=None) -> int:
-    """Call the session off. Returns the number of failed emails."""
+def cancel_session(session, now=None, *, reason: str = "") -> int:
+    """Call the session off, with the organiser's reason, if any. Returns the number of
+    failed emails.
+
+    One guarded update stores the time and the reason before any email is built, so each
+    email carries the reason (Ruling 703). When another request called the session off
+    first, nothing changes and nothing is sent, and ``session`` is left as it was: the
+    caller can tell that it was not this call."""
     if session.is_cancelled:
         return 0
-    session.cancelled_at = now or timezone.now()
-    session.save(update_fields=["cancelled_at"])
-    session.signups.update(late_cancel=False, no_show=False)
+    now = now or timezone.now()
+    reason = normalise_reason(reason)
+    with transaction.atomic():
+        claimed = Session.objects.filter(pk=session.pk, cancelled_at__isnull=True).update(
+            cancelled_at=now, cancel_reason=reason
+        )
+        if not claimed:
+            return 0
+        session.signups.update(late_cancel=False, no_show=False)
+    session.cancelled_at, session.cancel_reason = now, reason
     return _notify_attending(session, messages.SESSION_CANCELLED)
 
 

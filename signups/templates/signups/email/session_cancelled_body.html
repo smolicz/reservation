@@ -3,5 +3,6 @@
 <p style="margin:0 0 16px;">{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}</p>
 <p style="margin:0 0 16px;">{% translate "Unfortunately this session will not take place:" %}</p>
 {% include "signups/email/_facts.html" %}
-<p style="margin:0;">{% translate "You do not need to do anything." %}</p>
+{# The organiser's reason (Ruling 662): escaped, the same words as on the session's page. #}{% if session.cancel_reason %}<p style="margin:0 0 16px;">{{ session.cancel_reason }}</p>
+{% endif %}<p style="margin:0;">{% translate "You do not need to do anything." %}</p>
 {% endblock %}

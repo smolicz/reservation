@@ -3,6 +3,8 @@
 {% translate "Unfortunately this session will not take place:" %}
 
 {% include "signups/email/_session.txt" %}
-{% translate "You do not need to do anything." %}
+{% if session.cancel_reason %}{{ session.cancel_reason }}
+
+{% endif %}{% translate "You do not need to do anything." %}
 
 {% include "signups/email/_questions.txt" %}{{ club_name }}{% endautoescape %}

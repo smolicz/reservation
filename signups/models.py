@@ -66,6 +66,9 @@ class Session(models.Model):
         ),
     )
     cancelled_at = models.DateTimeField(_("cancelled at"), null=True, blank=True, editable=False)
+    # The organiser's words when calling it off, in the email and on the families' pages
+    # (Rulings 661, 705). Set once with cancelled_at and never edited: the families have read it.
+    cancel_reason = models.TextField(_("reason for calling off"), blank=True, max_length=300, editable=False)
     is_example = models.BooleanField(_("example"), default=False, editable=False)
     categories = models.ManyToManyField(
         "Category", blank=True, related_name="sessions", verbose_name=_("categories")
@@ -114,6 +117,11 @@ class Session(models.Model):
 
     def has_started(self, now=None) -> bool:
         return (now or timezone.now()) >= self.starts_at
+
+    def has_taken_place(self, now=None) -> bool:
+        """Over: from then on it can no longer be called off. One under way still can,
+        a snow day noticed five minutes in (Ruling 702)."""
+        return (now or timezone.now()) >= self.ends_at
 
     def is_open(self, now=None) -> bool:
         """True while people may still sign up, change or deregister."""
