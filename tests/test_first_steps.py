@@ -75,6 +75,27 @@ def test_name_step(admin_client):
     assert progress(card(admin_client)) == ("1", "3")
 
 
+def test_name_step_done_by_the_name_from_setup(admin_client, settings):
+    # Ruling 191: CLUB_NAME set in the environment counts, the field stays blank.
+    settings.CLUB_NAME = "Familienzentrum"
+    assert Appearance.load().club_name == ""
+    assert progress(card(admin_client)) == ("1", "3")
+
+
+def test_name_step_open_with_the_built_in_name_and_a_blank_field(admin_client, settings):
+    from config.settings import DEFAULT_CLUB_NAME
+
+    assert DEFAULT_CLUB_NAME == "Verein"
+    settings.CLUB_NAME = DEFAULT_CLUB_NAME
+    assert progress(card(admin_client)) == ("0", "3")
+
+
+def test_name_field_placeholder_shows_the_name_in_use(admin_client, settings):
+    settings.CLUB_NAME = "Familienzentrum"
+    response = admin_client.get(reverse("admin:theming_appearance_changelist"), follow=True, **EN)
+    assert re.search(r'<input[^>]*name="club_name"[^>]*placeholder="Familienzentrum"', response.content.decode())
+
+
 @pytest.mark.parametrize(
     "values",
     [{"accent": "#112233"}, {"background": "tinted"}, {"font": "rounded"}, {"corners": "round"},
@@ -96,6 +117,58 @@ def test_look_step_done_by_an_earlier_look(admin_client):
         header="light", dark_mode="auto", used_until=timezone.now(),
     )
     assert progress(card(admin_client)) == ("1", "3")
+
+
+def appearance_log_entry(user, flag):
+    from django.contrib.admin.models import LogEntry
+    from django.contrib.contenttypes.models import ContentType
+
+    return LogEntry.objects.create(
+        user=user, content_type=ContentType.objects.get_for_model(Appearance),
+        object_id="1", object_repr="Appearance", action_flag=flag,
+    )
+
+
+def test_look_step_done_by_an_own_cover_picture(admin_client):
+    save_appearance(cover_width=1200, cover_is_sample=False)
+    assert progress(card(admin_client)) == ("1", "3")
+
+
+def test_look_step_not_done_by_a_sample_cover_picture(admin_client):
+    save_appearance(cover_width=1200, cover_is_sample=True)
+    assert progress(card(admin_client)) == ("0", "3")
+
+
+@pytest.mark.parametrize("flag", [1, 2])  # ADDITION, CHANGE
+def test_look_step_done_once_the_appearance_was_saved_in_the_admin(admin_client, flag):
+    user = User.objects.get(is_superuser=True)
+    appearance_log_entry(user, flag)
+    assert progress(card(admin_client)) == ("1", "3")
+
+
+def test_look_step_not_done_by_other_log_entries(admin_client):
+    from django.contrib.admin.models import ADDITION, DELETION, LogEntry
+    from django.contrib.contenttypes.models import ContentType
+
+    user = User.objects.get(is_superuser=True)
+    appearance_log_entry(user, DELETION)
+    LogEntry.objects.create(user=user, content_type=ContentType.objects.get_for_model(Session),
+                            object_id="1", object_repr="x", action_flag=ADDITION)
+    assert progress(card(admin_client)) == ("0", "3")
+
+
+def test_the_log_is_only_asked_when_nothing_cheaper_decided(admin_client):
+    def log_queries():
+        with CaptureQueriesContext(connection) as ctx:
+            page(admin_client)
+        return [q for q in ctx.captured_queries if "django_admin_log" in q["sql"] and "SELECT 1" in q["sql"]]
+
+    page(admin_client)  # warm caches
+    assert len(log_queries()) == 1  # nothing decided: the log is read
+    save_appearance(accent="#112233")
+    assert log_queries() == []  # the look decided
+    save_appearance(accent="#1f6f5c", cover_width=1200, cover_is_sample=False)
+    assert log_queries() == []  # the cover decided
 
 
 def test_sample_cover_is_not_a_look(admin_client):
@@ -155,6 +228,11 @@ def test_hide_is_post_only_and_hides(admin_client):
     assert card(admin_client) is None
 
 
+def test_hiding_says_what_happened(admin_client):
+    response = admin_client.post(reverse(HIDE), follow=True, **EN)
+    assert "The first steps are hidden until you next sign in." in response.content.decode()
+
+
 def test_hide_form_in_card_posts_with_csrf(admin_client):
     html = card(admin_client)
     assert f'action="{reverse(HIDE)}"' in html and 'method="post"' in html
@@ -172,14 +250,14 @@ def count_queries(client):
     return len(ctx)
 
 
-def test_card_costs_at_most_two_queries(admin_client):
+def test_card_costs_at_most_three_queries(admin_client):
     make_session(is_example=True)
     count_queries(admin_client)  # warm the permission and content type caches
     shown = count_queries(admin_client)
     admin_client.post(reverse(HIDE))
     count_queries(admin_client)
     hidden = count_queries(admin_client)
-    assert 0 < shown - hidden <= 2
+    assert 0 < shown - hidden <= 3
 
 
 def test_tag_returns_none_for_anonymous_like_user_without_perms(rf):

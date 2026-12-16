@@ -1,5 +1,8 @@
 """Template tags for the organiser start page."""
 from django import template
+from django.conf import settings
+from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.urls import reverse
@@ -67,21 +70,30 @@ def _same_look(name, value) -> bool:
 @register.simple_tag
 def first_steps(user, request):
     """The organiser's setup checklist, or None when it is not for this user, was hidden,
-    or every step is done. Costs at most two queries: the appearance comes from the cache."""
+    or every step is done. Costs at most three queries: the appearance comes from the cache,
+    and the admin log is read only when nothing cheaper decided the look step."""
     if not user.has_perms(["theming.change_appearance", "signups.add_session"]):
         return None
     if request.session.get("first_steps_hidden"):
         return None
     appearance = Appearance.load()
     kinds = set(Session.objects.values_list("is_example", flat=True).distinct())
-    looks_changed = bool(appearance.logo_type) or any(
-        not _same_look(name, getattr(appearance, name)) for name in LOOK
+    named = bool(appearance.club_name.strip()) or settings.CLUB_NAME != settings.DEFAULT_CLUB_NAME
+    look_done = (
+        bool(appearance.logo_type)
+        or any(not _same_look(name, getattr(appearance, name)) for name in LOOK)
+        or EarlierLook.objects.exists()
+        or bool(appearance.cover_width and not appearance.cover_is_sample)
+        or LogEntry.objects.filter(
+            content_type=ContentType.objects.get_for_model(Appearance),
+            action_flag__in=[ADDITION, CHANGE],
+        ).exists()
     )
     steps = [
-        {"key": "name", "title": _("Give the club its name"), "done": bool(appearance.club_name.strip()),
+        {"key": "name", "title": _("Give the club its name"), "done": named,
          "url": reverse("admin:theming_appearance_changelist"), "link": _("Appearance")},
         {"key": "look", "title": _("Make it look like your club"),
-         "done": looks_changed or EarlierLook.objects.exists(),
+         "done": look_done,
          "url": reverse("admin:theming_appearance_changelist"), "link": _("Appearance")},
         {"key": "session", "title": _("Add your first session"), "done": False in kinds,
          "url": reverse("admin:signups_session_add"), "link": _("Add session")},

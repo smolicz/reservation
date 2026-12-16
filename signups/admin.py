@@ -477,6 +477,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 
     def hide_first_steps_view(self, request):
         request.session["first_steps_hidden"] = True
+        messages.info(request, _("The first steps are hidden until you next sign in."))
         return redirect("admin:index")
 
     def remove_examples_view(self, request):

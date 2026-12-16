@@ -1,4 +1,5 @@
 from django import forms
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 
 from signups.pictures import PictureError, ProcessedPicture, process_upload
@@ -50,6 +51,8 @@ class AppearanceForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self._cover_focus_before = self.instance.cover_focus
         self.fields["cover_focus"].initial = self._cover_focus_before
+        # The name in use while the field is blank.
+        self.fields["club_name"].widget.attrs["placeholder"] = settings.CLUB_NAME
 
     def clean_logo_upload(self) -> tuple[bytes, str] | None:
         """Return the new logo as (bytes, MIME type), checked by its first bytes."""

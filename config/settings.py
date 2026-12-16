@@ -26,7 +26,9 @@ if not SECRET_KEY:
     SECRET_KEY = "insecure-development-key"
 
 SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
-CLUB_NAME = os.environ.get("CLUB_NAME", "Verein")
+# The name used when neither the environment nor the Appearance page gives one.
+DEFAULT_CLUB_NAME = "Verein"
+CLUB_NAME = os.environ.get("CLUB_NAME", DEFAULT_CLUB_NAME)
 TRUST_PROXY = env_bool("TRUST_PROXY")
 SIGNUP_RETENTION_DAYS = int(os.environ.get("SIGNUP_RETENTION_DAYS", "365"))
 
