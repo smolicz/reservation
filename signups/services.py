@@ -296,12 +296,16 @@ def change_numbers(signup, adults: int, children: int, now=None, *, answer: str 
     """Change the party. Returns the number of failed emails: a smaller party
     lets waiting families move up (a waiting party that got smaller may be one).
 
-    ``answer``, when given, is written with the numbers (Ruling 1626)."""
+    ``answer``, when given, is written with the numbers (Ruling 1626). A cancelled sign-up
+    is left as it is, numbers and answer: an old tab sent after deregistering writes
+    nothing (Ruling 1665)."""
     now = now or timezone.now()
     with transaction.atomic():
         session = _lock(signup)
         if not session.is_open(now):
             raise SignupClosed
+        if signup.status == Signup.Status.CANCELLED:
+            return 0
         new_size = adults + children
         if new_size > signup.party_size:
             if signup.status == Signup.Status.WAITING and _too_big(session, new_size):
@@ -320,12 +324,15 @@ def change_numbers(signup, adults: int, children: int, now=None, *, answer: str 
 
 def change_answer(signup, answer: str, now=None) -> None:
     """Change only the answer to the session's question (Ruling 1626): the numbers stay, so
-    nobody moves up and nobody is emailed. Only while the session is open, as the numbers."""
+    nobody moves up and nobody is emailed. Only while the session is open, as the numbers,
+    and never for a cancelled sign-up, which keeps its answer as it is (Ruling 1665)."""
     now = now or timezone.now()
     with transaction.atomic():
         session = _lock(signup)
         if not session.is_open(now):
             raise SignupClosed
+        if signup.status == Signup.Status.CANCELLED:
+            return
         signup.answer = answer
         signup.save(update_fields=["answer"])
 

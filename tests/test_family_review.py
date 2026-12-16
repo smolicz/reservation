@@ -9,10 +9,14 @@ from zoneinfo import ZoneInfo
 import pytest
 from django.contrib import messages
 from django.contrib.messages import get_messages
+from django.core import mail
 from django.core.management import call_command
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from signups import services
 from signups.models import Signup
 from tests.factories import make_session, make_signup
 from tests.test_family_question import answer_post, ended_yesterday, signup_page
@@ -210,3 +214,44 @@ def test_an_expired_answer_never_goes_along_though_the_page_had_no_box(admin_cli
     response = move(admin_client, signup, make_session(title="Elsewhere", question=new))
     assert answer_of(signup) == ""
     assert MOVED_AWAY not in [text for _level, text in notices(response)]
+
+
+# ---- nothing is written to a cancelled sign-up (Ruling 1665) ----
+
+def updates_in(captured) -> list[str]:
+    return [q["sql"] for q in captured.captured_queries if q["sql"].startswith("UPDATE")]
+
+
+@pytest.mark.parametrize("changes", [{}, {"children": 3}], ids=["the answer only", "with the numbers"])
+def test_an_old_tab_sent_after_deregistering_writes_nothing(client, changes):
+    s = make_session(question=QUESTION, max_people=10)
+    signup = make_signup(s, adults=1, children=1, answer=SECRET)
+    make_signup(s, status=Signup.Status.WAITING, adults=1, children=0)
+    services.cancel_signup(signup)  # in the other tab
+    mail.outbox.clear()
+    data = {"action": "update", "adults": 1, "children": 1, "answer": "Rewritten", **changes}
+    with CaptureQueriesContext(connection) as captured:
+        response = client.post(reverse("manage", args=[signup.token]), data, **EN)
+    # As for any other stale post: back to the page, which shows the sign-up as it is.
+    assert response.status_code == 302 and response.url == reverse("manage", args=[signup.token])
+    saved = Signup.objects.get(pk=signup.pk)
+    assert (saved.status, saved.adults, saved.children, saved.answer) == (Signup.Status.CANCELLED, 1, 1, SECRET)
+    assert updates_in(captured) == [] and mail.outbox == []
+
+
+def test_change_answer_leaves_a_cancelled_signup_alone():
+    signup = make_signup(make_session(question=QUESTION), answer=SECRET)
+    read_before = Signup.objects.get(pk=signup.pk)  # the page read it still signed up
+    services.cancel_signup(signup)
+    services.change_answer(read_before, "Rewritten")
+    assert answer_of(signup) == SECRET
+
+
+def test_change_numbers_leaves_a_cancelled_signup_alone():
+    s = make_session(question=QUESTION, max_people=4)
+    signup = make_signup(s, adults=2, children=0, answer=SECRET)
+    read_before = Signup.objects.get(pk=signup.pk)
+    services.cancel_signup(signup)
+    assert services.change_numbers(read_before, 1, 0, answer="Rewritten") == 0
+    saved = Signup.objects.get(pk=signup.pk)
+    assert (saved.adults, saved.children, saved.answer) == (2, 0, SECRET)

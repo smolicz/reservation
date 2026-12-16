@@ -421,7 +421,9 @@ def manage(request, token):
                     return redirect(reverse("confirm", args=[signup.token]))
                 if rejoined == Signup.Status.WAITING:
                     return redirect(reverse("manage", args=[signup.token]) + "?waiting=1")
-            elif action == "update":
+            elif action == "update" and signup.status != Signup.Status.CANCELLED:
+                # A cancelled sign-up has no form to change: an old tab's post is stale, and
+                # writes nothing (Ruling 1665).
                 numbers = ManageForm(request.POST, session=session)
                 if numbers.is_valid():
                     adults, children = numbers.cleaned_data["adults"], numbers.cleaned_data["children"]
