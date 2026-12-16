@@ -170,6 +170,15 @@ history records each one. Pressing send twice sends the note once; if a
 family signs up or cancels while you check the preview, the page shows the
 new number and asks you to send again.
 
+**Year in numbers** (below **coming up**, and at the top of the session list)
+is for the annual report at the general meeting: how many sessions were held,
+how many families, children and adults came, people per month as a small
+chart, the five best attended sessions, and the cancelled sessions, late
+cancellations, no-shows and the share of places taken. Families are counted by
+email address, sign-ups without one by name. In January it shows the year just
+ended; any earlier year can be chosen at the top. **Print** gives a clean page,
+and **Download as CSV** gives one row per session for a spreadsheet.
+
 More organisers can be added under **Users**; tick **Staff status** and give
 them the permissions for sessions and sign-ups.
 
