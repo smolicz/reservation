@@ -76,7 +76,7 @@
     var shown = "";
     var show = function () {
       var address = suggest(field.value);
-      if (address === shown) return; // the button stays put under a pressing finger
+      if (address === shown) return;
       shown = address;
       status.textContent = "";
       if (!address) return;
@@ -91,7 +91,20 @@
       });
       status.append(words[0], button, words.slice(1).join(""));
     };
-    field.addEventListener("blur", show);
+    // The line moves what is below it. Shown while a press is under way (the press on
+    // "Sign up" that takes the focus away), it would push the button from under the
+    // finger before the click, and the click would be lost. So it waits for the click.
+    var pressing = false, waiting = false;
+    document.addEventListener("pointerdown", function () { pressing = true; }, true);
+    ["click", "pointercancel", "keydown"].forEach(function (type) {
+      document.addEventListener(type, function () {
+        pressing = false;
+        if (waiting) { waiting = false; setTimeout(show, 0); } // after the click is done
+      }, true);
+    });
+    field.addEventListener("blur", function () {
+      if (pressing) waiting = true; else show();
+    });
     field.addEventListener("input", function () { if (shown) show(); });
   }
 

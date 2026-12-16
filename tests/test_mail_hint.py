@@ -202,3 +202,13 @@ def test_the_suggestion_is_a_link_style_button_with_a_24px_target():
                  "color: var(--link)", "text-decoration: underline"):
         assert part in body, part
     assert "--bad" not in body and "--bad" not in rule(".mail-hint")  # a hint, not an error
+
+
+def test_the_line_waits_for_a_press_to_end():
+    # Shown on the blur that a press on the send button causes, the line would push the
+    # button from under the pointer between mousedown and mouseup, and the click (so the
+    # sign-up) would be lost. Found in the browser check; the line waits for the click.
+    js = ADDRESS_JS.read_text(encoding="utf-8")
+    assert 'document.addEventListener("pointerdown", function () { pressing = true; }, true);' in js
+    assert '["click", "pointercancel", "keydown"].forEach(' in js
+    assert "if (pressing) waiting = true; else show();" in js
