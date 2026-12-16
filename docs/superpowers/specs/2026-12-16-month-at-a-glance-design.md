@@ -144,3 +144,105 @@ session in the list.
 
 The weekday and month names come from Django's catalogue. The main session adds the
 German after landing and proves it red first.
+
+## 4. The builder check (Rulings 912–923)
+
+A read-only check against the code. Where these rulings differ from §2 and §3, they win.
+
+- **Ruling 912 — built once, from the rows before the spotlight.**
+  - `month_overview(rows, today)` in `signups/month.py` builds the overview in Python
+    from the rows after `home_filter` and **before** `pick_spotlight`. When the
+    spotlight is the first row, the list drops it, and its day must still lead
+    somewhere.
+  - Each day links to the first of its sessions in time order:
+    - at `#s-<public_id>`, the `<li id>` in `home.html` (never in `_session_row.html`,
+      which the session page shares);
+    - or the spotlight's card, which then carries the same `id`, when the list leaves
+      that session out.
+  - `home` and the editor's `home_preview_context` both call it, only when
+    `theme.month_overview` is on.
+  - The preview shows the same first three sessions as its list. With none, there is
+    no overview (Ruling 907's "sample sessions" are not there).
+  - The home page's query pin (`test_member_pages.py`, at most 6) holds. A new test
+    compares the counts with the box on and off.
+- **Ruling 913 — ids only with the overview.**
+  - The row and spotlight `id`s are written only when the overview is on. With the box
+    off, every page is byte for byte as before, so the four golden pages
+    (`test_card_style.py`, `test_motion.py`) keep their hashes.
+  - A new test checks that the on page differs from the off page only by:
+    - the overview;
+    - the `id`s;
+    - the stylesheet link.
+- **Ruling 914 — the dots.**
+  - They reuse `colour_dot` (`.dot`, an inline background from `COLOUR_HEX`). Public
+    pages have no CSP that forbids it, and the category labels already do it.
+  - A session's dot is its first coloured category in `in_shown_order`. Without one, it
+    is `.dot.dot-club`, filled with `var(--accent)` in `month.css`.
+  - Dots are `aria-hidden`.
+- **Ruling 915 — the setting in the editor, live.**
+  - `month_overview` reaches the preview as `logo_alone` does (Ruling 357):
+    - the editor script sends `month_overview=1|0`, and a change reloads the preview;
+    - `preview_appearance` copies the saved value and applies the parameter when it is
+      `0` or `1`.
+  - This changes `appearance-admin.js`. Rounds 51 and 52 have landed by then and
+    promised not to touch it. Its cap rises from **15400 to 15600**, and its size and
+    SHA-256 are re-pinned in `test_card_style.py`, `test_editor_sections.py` and
+    `test_theming.py`, each with this ruling's number.
+  - **Pins (literals):**
+    - `test_editor_sections.py`: `HOME` becomes `["layout", "month_overview"]`, and the
+      posted-name order gets `month_overview` after `layout`;
+    - `Meta.fields`: `month_overview` after the look fields, so `Meta.fields[:len(LOOK)]
+      == LOOK` holds.
+  - `Theme.month_overview: bool = False`, after `motion`.
+- **Ruling 916 — names that exist.**
+  - The table is `month-grid` and the box `month-box`. `.month` already styles the
+    list's month headings.
+  - The hidden heading uses the public pages' `.vh`, not `visually-hidden`.
+- **Ruling 917 — the size of a day, measured.** The box has `padding-inline: .5rem`
+  instead of the card's 1.25rem. That gives at least 48 px per cell at 390 px, with
+  standard and with larger text; check both.
+  - The page column is 34rem in the list layout, so the calendars **stack** there.
+  - In the cards layout (64rem) they sit side by side, each at least 15rem.
+- **Ruling 918 — the names a screen reader hears.**
+  - **Weekday headers:**
+    `<th scope="col"><span aria-hidden="true">Mo</span><span class="vh">Montag</span></th>`,
+    from `date:"D"` and `date:"l"` of a fixed Monday week. Django's German gives
+    «Mo … So».
+  - **A day's link:**
+    - its text is the visible number followed by a `.vh` text («Donnerstag,
+      17. Dezember: Waldnachmittag mit Feuerstelle; Laternen basteln»);
+    - the date is `l` plus `MONTH_DAY_FORMAT` («December 17» in English);
+    - titles are joined by «; », because a title can hold a comma.
+
+    So the visible number is part of the name (WCAG 2.5.3).
+  - `aria-current="date"` goes on today's link, or on its number when there is no link.
+  - Past days use `--muted`, never opacity, to keep contrast.
+- **Ruling 919 — a running session keeps its day.** The list keeps a session that is
+  under way, even one that started yesterday. A day links whenever the list holds a
+  session that starts on it. "Quieter" applies only to days before today with none.
+  - Dates are local: `timezone.localtime(starts_at).date()` and
+    `timezone.localdate()`.
+- **Ruling 920 — motion needs nothing.**
+  - Ruling 650 concerns tools that do not scroll. For a jump, Ruling 648 applies: a row
+    scrolled to the top is past its entry range and fully shown.
+  - No motion rule is added. `scroll-margin-top: 1rem` gives breathing room; there is
+    no sticky header.
+  - The browser check confirms opacity 1 after a jump with fade and with rise.
+  - The `:target` outline has an `outline-offset` and the card's radius.
+- **Ruling 921 — print and caps.**
+  - `site.css` has 86 bytes left, so nothing is added to it.
+  - `month.css` has its own `@media print { .month-box { display: none } }`. It is
+    linked in `home.html`'s `scripts` block before the motion sheet, which stays
+    last (Ruling 642).
+- **Ruling 922 — cut months are said.** When the three-month limit leaves months out,
+  the last calendar is followed by a quiet line: «Weitere Monate finden Sie in der Liste
+  unten.» ("More months are in the list below.").
+  - Tests cover:
+    - a category filter gives its own months;
+    - a chosen category with no sessions gives no overview;
+    - an unknown `?category=` gives all.
+  - A page whose only session is the spotlight still shows the overview.
+- **Ruling 923 — the words, corrected.**
+  - «%(date)s: %(titles)s» stays.
+  - The new sentence of Ruling 922 is added.
+  - The weekday and month names are Django's.
