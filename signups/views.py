@@ -186,6 +186,7 @@ def club_calendar(request):
     response = HttpResponse(body, content_type="text/calendar; charset=utf-8")
     response["Content-Disposition"] = 'inline; filename="calendar.ics"'
     response["Cache-Control"] = "public, max-age=900"
+    response["Content-Language"] = settings.LANGUAGE_CODE
     # The feed is the same in every language; drop the Vary that LocaleMiddleware adds.
     response.drop_vary = True
     return response

@@ -168,8 +168,9 @@ where there is none.
 
 Families can subscribe once to the whole club calendar instead of adding each
 session by hand. The home page has a card, **Always up to date**, with two
-links: **Subscribe in your calendar app** (Apple Calendar, Outlook and most
-phone calendars) and **Add to Google Calendar**. From then on, new sessions
+links: **Subscribe in your calendar app** (this works in Apple Calendar and
+Outlook; on Android, families use **Add to Google Calendar**) and **Add to
+Google Calendar**. From then on, new sessions
 appear in their calendar by themselves, and moved or cancelled ones change
 there too. Cancelled sessions stay in the calendar marked as cancelled, and
 sessions stay for 60 days after they end. The calendar shows only what the
@@ -180,9 +181,14 @@ Calendar apps fetch the calendar every few hours, so a change can take that
 long to show up. Google fetches only every 12 to 24 hours, whatever the site
 asks, and only from a site on the internet (not from `localhost`).
 
-The calendar's address is `SITE_URL` followed by `/calendar.ics`. Organisers
-find it at the end of **coming up** on the organiser area's start page, to
-paste into a newsletter or a group chat.
+The calendar's address is `SITE_URL` followed by `/calendar.ics`. In
+newsletters and group chats, link the home page instead: its card has the
+subscribe links. A plain link to the `.ics` address only imports a copy that
+never updates. The address shown at the end of **coming up** on the organiser
+area's start page is for "subscribe by URL" in a calendar app.
+
+Please try **Add to Google Calendar** once on the public site and check that
+the calendar is added.
 
 When the sessions on the home page span more than one month, the list has a
 heading for each month.

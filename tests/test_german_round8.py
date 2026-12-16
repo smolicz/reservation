@@ -1,4 +1,6 @@
 """German for round 8 (the club calendar) and the reminder email of round 9."""
+import re
+
 import pytest
 
 from signups import messages
@@ -29,7 +31,8 @@ def test_the_subscribe_card_in_german(client):
 def test_the_organiser_line_in_german(admin_client):
     make_session()
     html = admin_client.get("/admin/", **DE).content.decode()
-    assert "Familien können den Vereinskalender abonnieren: <code>" in html
+    # Structure only; the controller translates the new line afterwards.
+    assert re.search(r'<p class="cu-feed">.*?<code>https?://', html, re.S)
 
 
 def test_the_reminder_in_german():

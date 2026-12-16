@@ -80,6 +80,27 @@ def test_cancelled_session_is_marked(client):
     assert "STATUS:CANCELLED\r\n" in body
 
 
+def test_cancelled_session_says_so_in_the_summary(client):
+    s = make_session(title="Play, afternoon", cancelled_at=timezone.now())
+    for lang in ("en", "de"):
+        body = unfold(get_feed(client, HTTP_ACCEPT_LANGUAGE=lang).content.decode())
+        assert "SUMMARY:Abgesagt: Play\\, afternoon\r\n" in body
+    from django.utils import translation
+    with translation.override("en"):
+        single = unfold(session_ics(s, now=NOW))
+    assert "SUMMARY:Abgesagt: Play\\, afternoon\r\n" in single
+    assert "STATUS:CANCELLED\r\n" in single
+
+
+def test_normal_session_summary_is_the_title(client):
+    make_session(title="Play afternoon")
+    assert "SUMMARY:Play afternoon\r\n" in get_feed(client).content.decode()
+
+
+def test_feed_content_language_is_the_clubs(client):
+    assert get_feed(client, HTTP_ACCEPT_LANGUAGE="en")["Content-Language"] == "de"
+
+
 def test_example_session_starts_with_the_german_line_whatever_the_request_language(client):
     s = make_session(is_example=True, description="Bring a hat")
     for lang in ("en", "de"):
@@ -176,7 +197,7 @@ def test_links_https(settings):
     assert links.feed == "https://club.example/calendar.ics"
     assert links.webcal == "webcal://club.example/calendar.ics"
     assert links.google == ("https://calendar.google.com/calendar/r?cid="
-                            "https%3A%2F%2Fclub.example%2Fcalendar.ics")
+                            "webcal%3A%2F%2Fclub.example%2Fcalendar.ics")
     with pytest.raises(Exception):
         links.feed = "x"
 
@@ -186,4 +207,23 @@ def test_links_http(settings):
     links = club_calendar_links()
     assert links.feed == "http://localhost:8000/calendar.ics"
     assert links.webcal == "webcal://localhost:8000/calendar.ics"
-    assert links.google.endswith("http%3A%2F%2Flocalhost%3A8000%2Fcalendar.ics")
+    assert links.google.endswith("=webcal%3A%2F%2Flocalhost%3A8000%2Fcalendar.ics")
+
+
+def test_middleware_removes_only_the_accept_language_token():
+    from django.http import HttpResponse
+    from signups.middleware import DropVaryWhenAsked
+
+    def run(vary):
+        response = HttpResponse()
+        response["Vary"] = vary
+        response.drop_vary = True
+        return DropVaryWhenAsked(lambda request: response)(None)
+
+    assert run("Accept-Language, Cookie")["Vary"] == "Cookie"
+    assert run("cookie, accept-language")["Vary"] == "cookie"
+    assert not run("Accept-Language").has_header("Vary")
+
+
+def test_home_page_still_varies_on_language(client):
+    assert "Accept-Language" in client.get("/")["Vary"]

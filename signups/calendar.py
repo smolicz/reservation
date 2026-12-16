@@ -44,6 +44,14 @@ def _example_line() -> str:
         return gettext("This is an example. It shows how the page looks; nothing takes place.")
 
 
+def _summary(session) -> str:
+    if not session.is_cancelled:
+        return _escape(session.title)
+    # Calendar apps show a cancelled event unevenly, so the title says it too.
+    with translation.override(settings.LANGUAGE_CODE):
+        return _escape(gettext("Cancelled: %(title)s") % {"title": session.title})
+
+
 def _vevent_lines(session, now, host) -> list[str]:
     link = session_url(session)
     parts = []
@@ -61,7 +69,7 @@ def _vevent_lines(session, now, host) -> list[str]:
         f"DTSTAMP:{_utc(now)}",
         f"DTSTART:{_utc(session.starts_at)}",
         f"DTEND:{_utc(session.ends_at)}",
-        f"SUMMARY:{_escape(session.title)}",
+        f"SUMMARY:{_summary(session)}",
         f"LOCATION:{_escape(session.place)}",
         f"DESCRIPTION:{description}",
         f"URL:{link}",

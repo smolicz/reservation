@@ -38,5 +38,5 @@ def club_calendar_links() -> ClubCalendarLinks:
     return ClubCalendarLinks(
         feed=feed,
         webcal="webcal://" + rest,
-        google="https://calendar.google.com/calendar/r?cid=" + quote(feed, safe=""),
+        google="https://calendar.google.com/calendar/r?cid=" + quote("webcal://" + rest, safe=""),
     )

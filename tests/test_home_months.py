@@ -74,9 +74,11 @@ def test_grouping_uses_local_time(client):
     make_session(title="Midnight session", starts_at=start)
     html = home(client)
     year = timezone.now().year + 2
-    feb = html.index(f"Februar {year}")
-    assert html.index("Late January") < feb < html.index("Midnight session")
-    assert html.index(f"Januar {year}") < html.index("Late January")
+    jan_heading = f'<h2 class="month">Januar {year}</h2>'
+    feb_heading = f'<h2 class="month">Februar {year}</h2>'
+    assert html.count('<h2 class="month">') == 2
+    assert html.index(jan_heading) < html.index("Late January") < html.index(feb_heading)
+    assert html.index(feb_heading) < html.index("Midnight session")
 
 
 def test_the_card_has_both_links(client):
@@ -125,7 +127,8 @@ def test_css_budget_for_this_round():
 def test_the_organiser_panel_shows_the_feed_address(admin_client):
     make_session()
     html = admin_client.get("/admin/", **EN).content.decode()
-    assert "Families can subscribe to the club calendar:" in html
+    assert ("Families subscribe to the club calendar on the home page. "
+            "For \u201csubscribe by URL\u201d in a calendar app, use this address:") in html
     assert f"<code>{club_calendar_links().feed}</code>" in html
 
 
