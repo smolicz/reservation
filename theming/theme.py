@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from django.templatetags.static import static
 from django.utils.safestring import SafeString
 
+from theming.links import links_of
 from theming.models import Appearance, club_name_of, normalise_heading, version_of
 from theming.palette import (
     BLACK, WHITE, Palette, build_palettes, mix, normalize_hex, step_until,
@@ -166,6 +167,8 @@ class Theme:
     heading_font_preload: str | None = None  # the heading family's latin file, if not the text font's
     text_size: str = "standard"  # "standard" or "larger": the members' pages' root size
     logo_alone: bool = False  # the tick; the header shows the logo alone only with a logo_url
+    contact_email: str = ""  # where families write with questions (Ruling 360); "" for none
+    links: tuple[tuple[str, str], ...] = ()  # the club's links as (name, address), at most three
 
     @property
     def icon_url(self) -> str:
@@ -310,6 +313,8 @@ def theme_from(appearance: Appearance) -> Theme:
         heading_font_preload=font_url(heading_face[1], "latin") if heading_face else None,
         text_size="larger" if appearance.text_size == Appearance.TextSize.LARGER else "standard",
         logo_alone=bool(appearance.logo_alone),
+        contact_email=(appearance.contact_email or "").strip(),
+        links=links_of(appearance.links),
     )
 
 

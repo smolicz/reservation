@@ -174,6 +174,22 @@ class Appearance(models.Model):
         ),
     )
     welcome_text = models.TextField(_("Welcome text"), max_length=1000, blank=True)
+    # How families reach the club (Ruling 360): not part of the look either.
+    contact_email = models.EmailField(
+        _("Email for questions"), blank=True,
+        help_text=_(
+            "Families see it at the foot of every page and below the sign-up form, and their "
+            "replies to the club's emails go there. Use a club address rather than a private "
+            "one: it is shown publicly."
+        ),
+    )
+    links = models.TextField(
+        _("Links"), blank=True,
+        help_text=_(
+            "Up to three addresses, one per line: the club's website, Instagram or Facebook "
+            "page. They appear at the foot of every page."
+        ),
+    )
     logo = models.BinaryField(null=True, editable=False)
     logo_type = models.CharField(max_length=20, blank=True, editable=False)
     cover_large = models.BinaryField(null=True, editable=False)
