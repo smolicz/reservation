@@ -215,6 +215,9 @@ These amend §2 and §3; where they differ, they win.
   - `test_cover_style`'s source check, `test_home_months`'s heading and
     `test_more_sessions`'s `LI` allow the marks.
   - `test_appearance_admin`'s header is the regex of 2129.
+  - `test_header_edge` (round 61) renders the straight edge's pages from round 60's header
+    line. That line now carries this round's marks, so the editor's previews still compare
+    byte for byte.
   - The two preview pins in `test_motion` were re-taken. A diff against each page before the
     round shows only this round's link tags and marks.
   - The script order (appearance-admin, look-code, look-mix, pick; look-code before pick for

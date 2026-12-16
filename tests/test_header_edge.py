@@ -297,11 +297,12 @@ TILES = ROOT / "theming/static/theming/edges"
 SHEET = f'<link rel="stylesheet" href="{static("signups/edge.css")}">'
 GUARD = "@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x)))"
 # base.html's two lines as round 60 left them: the straight edge's pages are rendered from them too.
+# The header keeps the preview's marks that round 65 added (Ruling 2150h), which are not the edge's.
 OLD_HEAD = "  {% block scripts %}{% endblock %}{% block motion %}{% endblock %}\n"
 OLD_HEADER = (
     "  <header class=\"site-header{% if theme.header == 'colour' %} site-header-colour{% endif %}"
     "{% if theme.pattern and theme.pattern != 'none' %} site-header-pattern-{{ theme.pattern }}{% endif %}\""
-    "{% if preview_mode %} inert{% endif %}>\n"
+    "{% if preview_mode %} data-pick=\"header\" data-pick-label=\"{% translate 'Header' %}\" inert{% endif %}>\n"
 )
 CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
 STRAIGHT_LOOKS = [
