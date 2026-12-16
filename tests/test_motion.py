@@ -236,10 +236,11 @@ LINK = f'<link rel="stylesheet" href="{static("signups/motion.css")}">'
 # round 41's three and, taken at round 41's last commit, three more.
 PAGES_NONE = {
     **PAGES_BEFORE,
-    # Re-taken on the commit before round 42 landed, after round 43 changed the session page.
-    ("session", "cards", "auto"): "f9334e93a013f971f78434a8651e6a8cfe4a9d30ae2dec5b0e8fafcc587a88fe",
-    ("preview", "list", "auto"): "9f0fd97cd30033b9d507b548a51adf7fdc19c7c8935ca844f7fb1b5154cfefb0",
-    ("preview", "cards", "on"): "14fb355217f6c9ca6746b2851c505d99038dc8c6210cdce13596a3fb13ddbbc5",
+    # Re-taken after rounds 43 and 44 changed these pages (and Ruling 656 the always-dark preview),
+    # each checked by a diff against the page without round 42.
+    ("session", "cards", "auto"): "903272328d30549f7d2b3c1f9cad6ef6f3790c71d98c2d6e6d4c15326ab1a7b4",
+    ("preview", "list", "auto"): "87af7b2f08d53ba03d12acae9d09e05b356dffc0f3efc3f977ab30c4d13a0663",
+    ("preview", "cards", "on"): "0bea9e9a02def5b2d862582f508f520ff7f5bc8d3aa57fdee2344f1147007c35",
 }
 
 
