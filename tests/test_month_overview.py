@@ -926,3 +926,63 @@ def test_the_scrollbar_is_never_hidden():
     css = month_css()
     assert "scrollbar-width: none" not in css and "::-webkit-scrollbar" not in css
     assert "overflow-x: hidden" not in css
+
+
+# --- month.js (Rulings 2204, 2205, 2207, 2226) -------------------------------------------------
+
+MONTH_JS = ROOT / "signups/static/signups/month.js"
+# Every string the script may hold: selectors, attribute and event names, the media query and
+# the scroll behaviours. Nothing a person reads: the words are in the page (Ruling 2207).
+NOT_WORDS = {"use strict", ".month-box", ".months", ".month-nav", "button", "aria-disabled", "true",
+             "(prefers-reduced-motion: reduce)", "auto", "smooth", "click", "onscrollend", "scrollend", "scroll"}
+
+
+def month_js(comments=False):
+    js = MONTH_JS.read_text(encoding="utf-8")
+    return js if comments else re.sub(r"/\*.*?\*/|//[^\n]*", "", js, flags=re.S)
+
+
+def test_the_script_is_found_and_small():
+    from django.contrib.staticfiles import finders
+
+    assert finders.find("signups/month.js") == str(MONTH_JS)
+    assert 0 < MONTH_JS.stat().st_size <= 1600  # Ruling 2226 (1200 in 2207)
+
+
+def test_the_script_holds_no_words():
+    js = month_js()
+    assert "'" not in js and "`" not in js  # every string in double quotes, so all are seen below
+    assert set(re.findall(r'"([^"]*)"', js)) <= NOT_WORDS
+    assert "textContent" not in js and "innerHTML" not in js and "aria-label" not in js
+
+
+def test_the_script_finds_the_box_and_touches_nothing_else():
+    js = month_js()
+    assert re.findall(r"document\.\w+", js) == ["document.querySelectorAll"]
+    assert 'document.querySelectorAll(".month-box")' in js
+    assert '.querySelector(".months")' in js and '.querySelector(".month-nav")' in js
+    assert "return;" in js or "continue;" in js  # a box without its row or buttons is left alone
+
+
+def test_the_buttons_are_aria_disabled_at_the_ends_never_disabled():
+    """Ruling 2205: a focused button that became disabled would drop the focus."""
+    js = month_js()
+    assert '"aria-disabled"' in js
+    assert not re.search(r'\.disabled\b|"disabled"', js)
+
+
+def test_the_script_scrolls_the_row_smoothly_unless_asked_not_to():
+    """Rulings 2205, 2226: row.scrollTo, never scrollIntoView; instant for reduced motion."""
+    js = month_js()
+    assert "row.scrollTo({" in js and "scrollIntoView" not in js
+    assert 'matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"' in js
+
+
+def test_the_script_follows_the_rows_size_and_scroll():
+    """Ruling 2204: shown only while the row overflows; Ruling 2205: the states follow a swipe,
+    on scrollend where the browser has it, else on scroll once a frame."""
+    js = month_js()
+    assert "new ResizeObserver(" in js and ".observe(row)" in js
+    assert "nav.hidden = " in js and "scrollWidth" in js and "clientWidth" in js
+    assert '"onscrollend" in window' in js and '"scrollend"' in js and '"scroll"' in js
+    assert "requestAnimationFrame(" in js
