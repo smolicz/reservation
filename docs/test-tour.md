@@ -115,6 +115,11 @@ and **See the previews** at the top jumps there.
    **Expect:** the list of categories shows each colour; on the home page, the session
    page and the filter row a small dot in that colour stands before the category's
    name. The name always stays, so the colour is never the only sign.
+7. Open a session a few weeks ahead and tick **Show in the spotlight**.
+   **Expect:** the home page shows it large under the heading, «Not to be missed», with
+   its picture, date, place and a **Sign up** button, and still in its month below.
+   Tick the very next session instead: it moves up into the spotlight and is not shown
+   twice. A family who chose a category sees the spotlight only if it is in it.
 
 ## 4. As a family (best on a phone)
 
