@@ -237,6 +237,10 @@ button, .button {
 @media (prefers-reduced-motion: no-preference) {
   a, button, input { transition: background-color .12s, border-color .12s, transform .12s; }
   button:active, .button:active { transform: translateY(1px); }
+  @view-transition { navigation: auto; }
+  ::view-transition-group(*), ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: .25s;
+  }
 }
 
 /* ---- Print ---- */

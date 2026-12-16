@@ -210,7 +210,7 @@ def test_date_tile_carries_the_full_date_for_screen_readers(client):
         page(client, reverse("manage", args=[signup.token])),
         page(client, reverse("confirm", args=[signup.token])),
     ):
-        tile = re.search(r'<time datetime="[^"]+" class="date-tile">(.*?)</time>', html, re.S).group(1)
+        tile = re.search(r'<time datetime="[^"]+" class="date-tile"[^>]*>(.*?)</time>', html, re.S).group(1)
         assert f'<span class="vh">{full}</span>' in tile
         for part in ("wd", "day", "mon"):
             assert f'<span class="{part}" aria-hidden="true">' in tile
@@ -322,3 +322,52 @@ def test_every_icon_is_hidden_from_screen_readers():
         svg = path.read_text(encoding="utf-8")
         assert 'aria-hidden="true"' in svg, path.name
         assert 'focusable="false"' in svg, path.name
+
+
+def test_view_transition_is_opt_in_for_motion_only():
+    css = SITE_CSS.read_text()
+    assert css.count("@view-transition") == 1
+    match = re.search(r"@media \(prefers-reduced-motion: no-preference\) \{(.*?)\n\}", css, re.S)
+    inner = match.group(1)
+    assert "@view-transition { navigation: auto; }" in inner
+    for selector in ("::view-transition-group(*)", "::view-transition-old(root)",
+                     "::view-transition-new(root)"):
+        assert selector in inner
+    assert "animation-duration: .25s" in inner
+
+
+def test_date_tile_name_matches_between_list_and_detail(client):
+    from signups.models import Session
+
+    a = make_session(title="A")
+    b = make_session(title="B")
+    home = page(client, "/")
+    names = re.findall(r'class="date-tile" style="view-transition-name:(date-[^"]+)"', home)
+    assert sorted(names) == sorted(f"date-{s.public_id}" for s in (a, b))
+    assert len(set(names)) == len(names)
+    for s in (a, b):
+        detail = session_page(client, s)
+        assert re.findall(r'view-transition-name:([^"]+)"', detail) == [f"date-{s.public_id}"]
+    signup = make_signup(a)
+    for path in (reverse("manage", args=[signup.token]), reverse("confirm", args=[signup.token])):
+        assert f'style="view-transition-name:date-{a.public_id}"' in page(client, path)
+
+
+@pytest.mark.parametrize("public_id", ["-abc", "9xyz", "_q-1"])
+def test_date_tile_name_is_a_valid_identifier_for_odd_public_ids(client, public_id):
+    s = make_session()
+    s.public_id = public_id
+    s.save()
+    assert f'style="view-transition-name:date-{public_id}"' in session_page(client, s)
+    assert re.fullmatch(r"date-[A-Za-z0-9_-]+", f"date-{public_id}")
+
+
+def test_poster_tile_has_no_transition_name(client, django_user_model):
+    s = make_session()
+    admin = django_user_model.objects.create_superuser("root", "r@example.com", "pw")
+    client.force_login(admin)
+    response = client.get(reverse("admin:signups_session_poster", args=[s.pk]), **EN)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert 'class="date-tile"' in html
+    assert "view-transition-name" not in html

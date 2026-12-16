@@ -13,7 +13,7 @@
   {% for session, places_left in sessions %}
   <li>
     <a class="card session-card" href="{% url 'session_detail' session.public_id %}">
-      {% include "signups/_date_tile.html" with when=session.starts_at %}
+      {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}
       <span class="session-text">
         <strong>{{ session.title }}</strong>
         <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>
