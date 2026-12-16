@@ -48,8 +48,8 @@
 <div class="repeat-actions"><input type="submit" value="{% translate 'Show the dates' %}"{% if not dates %} class="default"{% endif %}></div>
 </form>
 {% if dates %}
-{# Step 2, the dates: the rule goes with them, and each tick is its step's number (Ruling 1116); the
-   source's start too, so that a change meanwhile is seen (Ruling 1145). No restored ticks (Ruling 1146). #}
+{# Step 2, the dates: the rule goes with them, and each tick is its step's number (Ruling 1116). #}
+{# The source's start too, so that a change meanwhile is seen (Ruling 1145); no restored ticks (Ruling 1146). #}
 <form method="post" class="repeat-make" autocomplete="off">{% csrf_token %}
 <input type="hidden" name="every" value="{{ every }}">
 <input type="hidden" name="until" value="{{ until|date:'Y-m-d' }}">
