@@ -227,8 +227,8 @@ def test_the_add_form_is_filled_in_from_the_source(admin):
     body = r.content.decode()
     assert 'value="Spielgruppe Sonnenberg"' in body
     assert 'name="starts_at_0" value="2026-12-23"' in body
-    assert 'name="starts_at_1" value="09:30:00"' in body
-    assert 'name="ends_at_1" value="11:00:00"' in body
+    assert 'name="starts_at_1" value="09:30"' in body
+    assert 'name="ends_at_1" value="11:00"' in body
     assert 'value="Children painting"' in body and '<option value="top" selected>' in body
 
 
@@ -256,7 +256,7 @@ def test_a_stay_over_the_clock_change_keeps_its_end_on_the_form(admin, monkeypat
     monkeypatch.setattr(timezone, "now", lambda: zurich(2026, 10, 26, 9, 0))
     body = admin.get(copy_url(source), **EN).content.decode()
     assert 'name="ends_at_0" value="2026-11-01"' in body
-    assert 'name="ends_at_1" value="15:00:00"' in body
+    assert 'name="ends_at_1" value="15:00"' in body
 
 
 def playgroup_on(*day):

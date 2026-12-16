@@ -1,3 +1,4 @@
+import datetime as dt
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -357,6 +358,45 @@ class ColourRadios(AdminRadioSelect):
         return option
 
 
+class NativeTimeInput(forms.TimeInput):
+    """The phone's own time picker, in whole minutes: «09:30» (Ruling 784).
+
+    A time stored with seconds (from code or an import) shows them, «09:30:15», with
+    `step="1"`: shown without them and posted back, it would be a new start and email every
+    family; with `step="60"` the browser would refuse to save it. Microseconds are never
+    shown: Django drops them from a form's initial values."""
+
+    input_type = "time"
+
+    def format_value(self, value):
+        if isinstance(value, dt.time):
+            return value.strftime("%H:%M:%S" if value.second else "%H:%M")
+        return super().format_value(value)  # typed text, as it was typed
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        seconds = (context["widget"]["value"] or "").count(":") > 1
+        context["widget"]["attrs"]["step"] = "1" if seconds else "60"
+        return context
+
+
+class NativeSplitDateTime(AdminSplitDateTime):
+    """A session's start: the phone's own date and time pickers (Rulings 755, 782).
+
+    Still Django's admin widget, for its template, its «Date:» and «Time:» and the boxes'
+    names (`NamedFieldsMixin`). The boxes lose `vDateField` and `vTimeField`, so Django's
+    calendar, clock and server-time warning no longer attach, and their scripts leave the
+    page. The date is ISO in every language, which is what a date box takes."""
+
+    def __init__(self, attrs=None):
+        boxes = [forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), NativeTimeInput()]
+        forms.MultiWidget.__init__(self, boxes, attrs)
+
+
+class NativeSplitDateTimeEnd(NativeSplitDateTime):
+    """A session's end: the start's boxes (Ruling 786)."""
+
+
 class SessionAdminForm(forms.ModelForm):
     picture_upload = forms.FileField(
         label=_("Picture"),
@@ -405,6 +445,8 @@ class SessionAdminForm(forms.ModelForm):
         model = Session
         fields = "__all__"
         field_classes = {"map_link": HttpsURLField}
+        # Here, not in formfield_overrides: no other page's dates change (Rulings 783, 953).
+        widgets = {"starts_at": NativeSplitDateTime, "ends_at": NativeSplitDateTimeEnd}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
