@@ -1,6 +1,7 @@
 """Turns the stored appearance into CSS custom properties."""
 from dataclasses import dataclass
 
+from django.templatetags.static import static
 from django.utils.safestring import SafeString
 
 from theming.models import Appearance, club_name_of, version_of
@@ -12,9 +13,43 @@ DEFAULT_ACCENT = "#1f6f5c"
 
 FONT_STACKS = {
     "standard": 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    "rounded": 'ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
-    "classic": 'ui-serif, Georgia, Cambria, "Times New Roman", serif',
+    "rounded": '"Nunito", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    "classic": '"Literata", ui-serif, Georgia, Cambria, "Times New Roman", serif',
+    "modern": '"Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    "legible": '"Atkinson Hyperlegible Next", Verdana, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
 }
+
+# Fonts that come with the site: (family, file stem, weight range). The files are in
+# theming/static/theming/fonts/ (@fontsource-variable 5.3.1, SIL Open Font Licence 1.1).
+FONT_FACES = {
+    "rounded": ("Nunito", "nunito", "200 1000"),
+    "classic": ("Literata", "literata", "200 900"),
+    "modern": ("Figtree", "figtree", "300 900"),
+    "legible": ("Atkinson Hyperlegible Next", "atkinson-hyperlegible-next", "200 800"),
+}
+
+# The two files of every family: the latin one is preloaded, latin-ext loads only
+# when a name needs it. The ranges are the same in all four packages.
+FONT_SUBSETS = (
+    ("latin", "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,"
+              "U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"),
+    ("latin-ext", "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,"
+                  "U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,"
+                  "U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"),
+)
+
+
+def font_url(stem: str, subset: str) -> str:
+    return static(f"theming/fonts/{stem}-{subset}-wght-normal.woff2")
+
+
+def font_faces_css(family: str, stem: str, weights: str) -> str:
+    return "".join(
+        f'@font-face{{font-family:"{family}";font-style:normal;font-display:swap;'
+        f'font-weight:{weights};src:url({font_url(stem, subset)}) format("woff2");'
+        f"unicode-range:{ranges}}}"
+        for subset, ranges in FONT_SUBSETS
+    )
 
 # Agrees with SessionPicture.position_of (a test checks it); theming cannot import signups.
 COVER_POSITIONS = {"top": "center top", "middle": "center", "bottom": "center bottom"}
@@ -106,6 +141,8 @@ class Theme:
     cover: Cover | None = None
     header: str = "light"  # the style: "light" or "colour"
     dark_mode: bool = True  # False: always light, whatever the device says
+    font_faces: str = ""  # the @font-face rules of the chosen family; empty for standard
+    font_preload: str | None = None  # URL of the latin file, for <link rel="preload">
 
     @property
     def icon_url(self) -> str:
@@ -130,6 +167,7 @@ class Theme:
         return SafeString(
             f":root{{color-scheme:light dark;{_colours(self.light)}{self._shape()}}}"
             f"@media (prefers-color-scheme: dark){{:root{{{_colours(self.dark)}}}}}"
+            f"{self.font_faces}"
         )
 
     @property
@@ -156,6 +194,7 @@ class Theme:
         scheme = f"only {mode}" if only else mode
         return SafeString(
             f":root{{color-scheme:{scheme};{_colours(palette)}{self._shape()}}}"
+            f"{self.font_faces}"
         )
 
 
@@ -185,6 +224,7 @@ def theme_from(appearance: Appearance) -> Theme:
             small_height=appearance.cover_small_height,
             position=COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"]),
         )
+    face = FONT_FACES.get(appearance.font)
     return Theme(
         club_name=club_name_of(appearance),
         welcome_text=appearance.welcome_text,
@@ -198,6 +238,8 @@ def theme_from(appearance: Appearance) -> Theme:
         cover=cover,
         header=appearance.header,
         dark_mode=appearance.dark_mode != Appearance.DarkMode.OFF,
+        font_faces=font_faces_css(*face) if face else "",
+        font_preload=font_url(face[1], "latin") if face else None,
     )
 
 

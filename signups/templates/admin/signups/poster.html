@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>{{ session.title }} – {{ theme.club_name }}</title>
-<style>{{ theme_css }}</style>
+{% if theme.font_preload %}<link rel="preload" href="{{ theme.font_preload }}" as="font" type="font/woff2" crossorigin>
+{% endif %}<style>{{ theme_css }}</style>
 {# Stand-alone on purpose: site.css's page layout, hyphenation and dark colours would fight print. #}
 <style>
 :root { --stamp: #a3322b; }

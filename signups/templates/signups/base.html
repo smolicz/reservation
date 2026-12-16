@@ -11,7 +11,8 @@
   <meta name="theme-color" content="{{ theme.theme_color_dark }}" media="(prefers-color-scheme: dark)">{% else %}<meta name="theme-color" content="{{ theme.theme_color_light }}">
   <meta name="color-scheme" content="only light">{% endif %}
   <link rel="icon" href="{{ theme.icon_url }}">
-  <style>{{ theme_css }}</style>
+  {% if theme.font_preload %}<link rel="preload" href="{{ theme.font_preload }}" as="font" type="font/woff2" crossorigin>
+  {% endif %}<style>{{ theme_css }}</style>
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">
   {% block scripts %}{% endblock %}
 </head>

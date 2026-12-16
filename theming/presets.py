@@ -5,7 +5,7 @@ PRESETS = [
     {"key": "forest", "label": _("Forest"), "accent": "#1f6f5c",
      "background": "plain", "font": "standard", "corners": "soft", "header": "light"},
     {"key": "lake", "label": _("Lake"), "accent": "#1d5fa8",
-     "background": "plain", "font": "standard", "corners": "soft", "header": "colour"},
+     "background": "plain", "font": "modern", "corners": "soft", "header": "colour"},
     {"key": "berry", "label": _("Berry"), "accent": "#a23b72",
      "background": "tinted", "font": "rounded", "corners": "round", "header": "colour"},
     {"key": "sunshine", "label": _("Sunshine"), "accent": "#f2b705",

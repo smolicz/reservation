@@ -53,6 +53,8 @@ class Appearance(models.Model):
         STANDARD = "standard", _("Standard")
         ROUNDED = "rounded", _("Rounded")
         CLASSIC = "classic", _("Classic")
+        MODERN = "modern", _("Modern")
+        LEGIBLE = "legible", _("Easy to read")
 
     class CoverFocus(models.TextChoices):
         TOP = "top", _("Top")

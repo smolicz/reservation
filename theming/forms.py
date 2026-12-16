@@ -36,6 +36,10 @@ class AppearanceForm(forms.ModelForm):
         model = Appearance
         fields = ["accent", "background", "font", "corners", "header", "dark_mode", "club_name", "welcome_text"]
         help_texts = {
+            "font": _(
+                "Standard uses each device's own letters. The others come with the site, "
+                "so every family sees the same letters."
+            ),
             "accent": _(
                 "Pages in dark mode use a lighter shade of this colour where needed, "
                 "so that text stays readable."

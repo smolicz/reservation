@@ -258,8 +258,8 @@ def test_no_external_urls_in_static_or_templates():
     binary = {".png", ".ico", ".woff2", ".jpg", ".webp"}
     offenders = []
     for path in files:
-        if path.suffix.lower() in binary:
-            continue
+        if path.suffix.lower() in binary or path.name.endswith("-OFL.txt"):
+            continue  # a font licence names web pages; nothing loads them
         text = re.sub(r"\{\{.*?\}\}", "", path.read_text(encoding="utf-8"))
         if "http://" in text or "https://" in text:
             offenders.append(path.relative_to(ROOT))

@@ -321,7 +321,7 @@ def test_message_links_and_paginator_hover_stay_readable(admin_client):
 def test_presets_match_the_spec():
     assert [(p["key"], p["accent"], p["background"], p["font"], p["corners"]) for p in PRESETS] == [
         ("forest", "#1f6f5c", "plain", "standard", "soft"),
-        ("lake", "#1d5fa8", "plain", "standard", "soft"),
+        ("lake", "#1d5fa8", "plain", "modern", "soft"),
         ("berry", "#a23b72", "tinted", "rounded", "round"),
         ("sunshine", "#f2b705", "tinted", "rounded", "round"),
         ("coral", "#e4572e", "tinted", "rounded", "round"),

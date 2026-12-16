@@ -126,6 +126,14 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+
+def _immutable_file(path, url):
+    # Font files never change; a new version gets a new file name.
+    return "/theming/fonts/" in url
+
+
+WHITENOISE_IMMUTABLE_FILE_TEST = _immutable_file
+
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")

@@ -29,6 +29,9 @@ EMAIL_FONTS = {
         '"Segoe UI", ui-rounded, "SF Pro Rounded", system-ui, -apple-system, Roboto, sans-serif'
     ),
     FONT_STACKS["classic"]: 'Georgia, ui-serif, Cambria, "Times New Roman", serif',
+    FONT_STACKS["modern"]: '"Segoe UI", system-ui, -apple-system, Roboto, sans-serif',
+    # Verdana is on every Windows and Apple system and, like Atkinson, is open and wide.
+    FONT_STACKS["legible"]: 'Verdana, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif',
 }
 
 
@@ -54,7 +57,7 @@ def render_html_email(kind: str, context: dict, theme, logo_url: str | None) -> 
         "subject": subject,
         "preheader": preheader(kind, context),
         "palette": theme.light,
-        "font_stack": EMAIL_FONTS.get(theme.font_stack, theme.font_stack),
+        "font_stack": EMAIL_FONTS[theme.font_stack],
         "button_radius": theme.button_radius,
         "logo_url": logo_url,
         "lang": settings.LANGUAGE_CODE,

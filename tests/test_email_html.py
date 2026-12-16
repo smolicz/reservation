@@ -496,6 +496,7 @@ def test_button_keeps_its_padding_in_classic_outlook(english):
 
 @pytest.mark.parametrize("font,first", [
     ("standard", '"Segoe UI"'), ("rounded", '"Segoe UI"'), ("classic", "Georgia"),
+    ("modern", '"Segoe UI"'), ("legible", "Verdana"),
 ])
 def test_email_fonts_name_a_font_classic_outlook_knows_first(english, font, first):
     set_appearance(font=font)
