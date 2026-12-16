@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 17:18+0100\n"
+"POT-Creation-Date: 2026-12-16 17:29+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -218,14 +218,14 @@ msgstr "Da: %(families)s · %(people)s"
 msgid "Attendance"
 msgstr "Anwesenheit"
 
+msgid "Everyone is here – nothing to mark"
+msgstr "Alle sind da – nichts zu markieren"
+
 #, python-format
 msgid "Mark everyone without “Here” as did not turn up (%(n)d family)"
 msgid_plural "Mark everyone without “Here” as did not turn up (%(n)d families)"
 msgstr[0] "Alle ohne «Da» als nicht erschienen markieren (%(n)d Familie)"
 msgstr[1] "Alle ohne «Da» als nicht erschienen markieren (%(n)d Familien)"
-
-msgid "Everyone is here – nothing to mark"
-msgstr "Alle sind da – nichts zu markieren"
 
 #, python-format
 msgid "%(n)d family marked as did not turn up."
@@ -373,6 +373,46 @@ msgstr "Pausenplatz Schulhaus Sonnenberg"
 
 msgid "Children sell toys and books they no longer use."
 msgstr "Kinder verkaufen Spielsachen und Bücher, die sie nicht mehr brauchen."
+
+msgid "Save and add another"
+msgstr "Speichern und neu hinzufügen"
+
+msgid "Save and continue editing"
+msgstr "Speichern und weiter bearbeiten"
+
+msgid "Save as new"
+msgstr "Als neu speichern"
+
+msgid "Save and view"
+msgstr "Speichern und ansehen"
+
+msgid "History"
+msgstr "Verlauf"
+
+#, python-format
+msgid "Change history: %s"
+msgstr "Verlauf: %s"
+
+#, python-format
+msgid "Select %s to change"
+msgstr "%s auswählen"
+
+#, python-format
+msgid "Select %s to view"
+msgstr "%s auswählen"
+
+msgid "Recent actions"
+msgstr "Zuletzt bearbeitet"
+
+msgid "My actions"
+msgstr "Von Ihnen"
+
+msgid ""
+"This object doesn’t have a change history. It probably wasn’t added via this "
+"admin site."
+msgstr ""
+"Zu diesem Eintrag gibt es keinen Verlauf. Er wurde wohl nicht hier im "
+"Verwaltungsbereich erfasst."
 
 msgid "Fewer adults"
 msgstr "Weniger Erwachsene"
