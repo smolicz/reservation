@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 20:00+0100\n"
+"POT-Creation-Date: 2026-12-16 20:15+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1565,6 +1565,14 @@ msgstr ""
 msgid "Upcoming sessions"
 msgstr "Kommende Anlässe"
 
+#, python-format
+msgid ""
+"Preview of a look that is not saved. Only in this browser, until %(when)s."
+msgstr "Vorschau, nicht gespeichert. Nur in diesem Browser, bis %(when)s."
+
+msgid "End preview"
+msgstr "Vorschau beenden"
+
 msgid "Notice from the club"
 msgstr "Hinweis des Vereins"
 
@@ -2024,6 +2032,14 @@ msgstr ""
 "erfährt erst davon, wenn Sie einen davon öffnen."
 
 msgid ""
+"Only when you open a preview link from the club does a third cookie show you "
+"a look that is not saved yet: in that browser only, for two days at most."
+msgstr ""
+"Nur wenn Sie einen Vorschau-Link des Vereins öffnen, zeigt Ihnen ein drittes "
+"Cookie ein noch nicht gespeichertes Erscheinungsbild: nur in diesem Browser "
+"und höchstens zwei Tage lang."
+
+msgid ""
 "After you sign up, your browser keeps what you typed in the form, in this "
 "tab only, so the next page can show your address and you can correct it. "
 "None of it is sent anywhere."
@@ -2406,6 +2422,12 @@ msgstr "Erscheinungsbild übernommen. Mit «Speichern» behalten."
 msgid "The site cannot read this code. Please paste the whole code."
 msgstr ""
 "Diesen Code kann die Website nicht lesen. Bitte den ganzen Code einfügen."
+
+msgid "See it on a phone"
+msgstr "Auf dem Handy ansehen"
+
+msgid "(opens in a new tab)"
+msgstr "(öffnet in einem neuen Tab)"
 
 msgid ""
 "With this code another club – or you on another site – can take over this "
@@ -2998,3 +3020,34 @@ msgid "Dark mode is off: devices in dark mode get the light page too."
 msgstr ""
 "Der dunkle Modus ist aus: Auch Geräte im dunklen Modus erhalten die helle "
 "Seite."
+
+msgid "QR code: link to the preview"
+msgstr "QR-Code: Link zur Vorschau"
+
+#, python-format
+msgid ""
+"Scan the code with your phone's camera. The site opens in this look, in that "
+"browser only, until %(when)s. Everyone else keeps seeing the saved look."
+msgstr ""
+"Scannen Sie den Code mit der Kamera Ihres Handys. Die Website öffnet sich in "
+"diesem Erscheinungsbild, nur in jenem Browser, bis %(when)s. Alle anderen "
+"sehen weiterhin das gespeicherte Erscheinungsbild."
+
+msgid ""
+"The name, the welcome text, the notice, the logo and the cover picture are "
+"the saved ones."
+msgstr ""
+"Name, Begrüssungstext, Hinweis, Logo und Titelbild sind die gespeicherten."
+
+msgid "Back to the appearance"
+msgstr "Zurück zum Erscheinungsbild"
+
+msgid "This preview has ended."
+msgstr "Diese Vorschau ist abgelaufen."
+
+msgid ""
+"A preview link lasts two days. Ask the club for a new one, or see the site "
+"as it is."
+msgstr ""
+"Ein Vorschau-Link gilt zwei Tage. Bitten Sie den Verein um einen neuen, oder "
+"sehen Sie sich die Website an, wie sie ist."

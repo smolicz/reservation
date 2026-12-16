@@ -385,3 +385,16 @@ Where the build differs from or adds to §2 and §4, these record what was done.
   opened an organiser's link gets it. The page is not changed this round, since it is
   pinned and its German is not this round's to write; a sentence naming the preview's
   cookie can come with the German if the club wants one.
+
+## 6. After the build (Rulings 1041–1043)
+
+- **1041 – The German band.** §3's German took three lines on a 390 px phone (Ruling
+  1040g). The band says «Vorschau, nicht gespeichert. Nur in diesem Browser, bis
+  %(when)s.», which fits in two.
+- **1042 – axe's `region` note on the band.** Accepted. It is a best-practice rule, not a
+  WCAG one; making the band a landmark would go against Rulings 1007 and 1030, which keep
+  it out of the landmarks so it is not one more region to skip.
+- **1043 – The privacy page.** A paragraph after the one on the tab's storage names the
+  third, technical cookie: «Nur wenn Sie einen Vorschau-Link des Vereins öffnen, zeigt
+  Ihnen ein drittes Cookie ein noch nicht gespeichertes Erscheinungsbild: nur in diesem
+  Browser und höchstens zwei Tage lang.» (Ruling 1040i left it to this step.)
