@@ -291,3 +291,62 @@ is unchanged.
   section).
 - Templates: `home.html` (row, title block, labels include) and one include
   line in `session_detail.html`.
+
+## 9. Final review rulings (291–300)
+
+The final review said "ship after fixes". Decided:
+
+- **Ruling 291 — one name, whatever its letters.**
+  - SQLite's `LOWER()` folds only A–Z, so "Ältere Kinder" and "ältere kinder" could
+    both exist.
+  - A new field `name_key`: the name NFC-normalised, its runs of whitespace collapsed
+    and trimmed, then `casefold()`. It is unique, not editable, and set in `save()`.
+  - `clean()` compares `name_key`, and the database constraint moves to it.
+  - The `Lower("name")` constraint goes. Migration `0009_category` is already on the
+    branch and in check databases, so it is not edited. A new migration
+    `0011_category_name_key` adds the field nullable, fills it, gives a later duplicate
+    the key `<key>#<pk>` (so no data is lost; an organiser can merge by hand), then makes
+    it unique and drops the old constraint.
+  - `demo._category` looks up by `name_key`.
+- **Ruling 292 — a new category without leaving the form.**
+  - The session form gets an optional text field **New category** under the
+    checkboxes, for users who may add categories. On save it creates the category, or
+    reuses the one with the same `name_key`, and ticks it.
+  - The **Edit categories** link stays for renaming and ordering. It opens in a new tab
+    (`target="_blank" rel="noopener"`), its text says so ("Edit categories (opens in a
+    new tab)"), and it shows only to users who may view or change categories.
+  - An invalid new name (too long, or blank after trimming) is a field error on that
+    field. The rest of the form keeps its values.
+- **Ruling 293 — deleting a category in use.**
+  - The confirmation page does not list the link rows ("Session-category-Beziehung").
+    It says "It is removed from %(n)s session; the session stays." /
+    "It is removed from %(n)s sessions; the sessions stay."
+  - Done with `get_deleted_objects`, dropping the through-model entries and adding the
+    line.
+- **Ruling 294 — README.** Organisers need the permissions for sessions, sign-ups *and
+  categories*.
+- **Ruling 295 — ß.** Slugs map ß to "ss" before `slugify` ("Spaß am Basteln" becomes
+  `spass-am-basteln`). Other letters stay as §8.14 fixes them.
+- **Ruling 296 — order on screen.**
+  - The home row and the session labels sort in Python by (`order`, folded name). The
+    folded name is the name with accents stripped, then casefolded, using the helper
+    `signups/attendance.py` already has. Labels use the prefetched list and cost no
+    query.
+  - The admin list keeps the database order.
+- **Ruling 297 — labels look (later).** Changing how the labels look (one quiet fact row
+  with a tag icon, instead of outlined pills) waits until round 25's cards are on the
+  branch, because both draw the labels. It is recorded for the design wave after round
+  25.
+- **Ruling 298 — forced colours.** In `@media (forced-colors: active)` the chosen chip's
+  border is 2px. Cheap, and the check mark already tells it apart.
+- **Ruling 299 — Remove examples.**
+  - The confirmation text adds "Example categories no session uses go too."
+  - Deleting categories requires `delete_category`; without it they stay.
+  - Example categories that stay (a real session uses them) lose the example mark.
+- **Ruling 300 — the checkbox group in the admin.**
+  - The checkboxes sit in a `role="group"` labelled by the field label.
+  - Their `aria-describedby` points at an element that exists (the help gets the id
+    the widget refers to, or the attribute is dropped).
+- **Not changed.** The session list's filter sidebar (review M7) stays: it is Django's
+  standard and folds away on narrow screens. The CSS budget is handled by the rounds
+  that add CSS.
