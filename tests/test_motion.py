@@ -239,7 +239,7 @@ PAGES_NONE = {
     # Re-taken on the commit before round 42 landed, after round 43 changed the session page.
     ("session", "cards", "auto"): "f9334e93a013f971f78434a8651e6a8cfe4a9d30ae2dec5b0e8fafcc587a88fe",
     ("preview", "list", "auto"): "9f0fd97cd30033b9d507b548a51adf7fdc19c7c8935ca844f7fb1b5154cfefb0",
-    ("preview", "cards", "on"): "029462eeb62b337d41025fd8aa64dc24c4f2f1d0886ee4843969f30ab48af12c",
+    ("preview", "cards", "on"): "14fb355217f6c9ca6746b2851c505d99038dc8c6210cdce13596a3fb13ddbbc5",
 }
 
 
