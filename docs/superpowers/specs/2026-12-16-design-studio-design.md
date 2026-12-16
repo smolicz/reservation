@@ -228,3 +228,84 @@ Seite.", "Show" → "Anzeigen", "Home page" → "Startseite", "Session page" →
 - More fonts or web fonts; custom CSS; per-page header choices; a header
   picture; dark-mode policy (always light / follow the device); saving the
   preview page choice; server-side colour extraction; the email header.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+The builder check (sonnet, read-only) found 4 blockers and 8 points to fold
+in. Each is settled here.
+
+1. **Dark band (Ruling 37, amended).** The band is
+   `step_until(mix(accent, dark.bg, 0.3), WHITE, [dark.bg], 1.2)`, where
+   `dark.bg` is the dark page background the member sees (tinted for tinted
+   clubs). The text is then `step_until(dark.text, WHITE, [band])`. The
+   builder's run over a 17-step RGB grid × plain/tinted (8192 cases) gave no
+   failures of either check with this rule (without the lift, 1335 cases were
+   under 1.2:1, Slate among them). In dark mode the text is the nudged light
+   text, never ink; §2's "white or dark ink" applies to light mode only.
+2. **Pages with the header.** Only templates that extend
+   `signups/base.html` have the header: home, session_detail, signup_sent,
+   confirm_result, manage and privacy. There are no themed error pages;
+   "errors" and "404" are dropped from §2 and §6.
+3. **Ruling 48 — budgets.** `signups/static/signups/site.css` may be at most
+   14690 bytes (today 13543; the cap in `tests/test_member_pictures.py`
+   `test_css_rules` moves from 13190 + 900 to 14090 + 600).
+   `theming/static/theming/appearance-admin.js` may be under 8192 bytes
+   (today 5614; `tests/test_theming.py`
+   `test_appearance_script_stays_under_six_kilobytes` is renamed to
+   `..._under_eight_kilobytes` with the new number and a comment naming this
+   ruling). Both caps are edited on purpose.
+4. **Club name in the preview.** `base.html` reads `{{ club_name }}` from the
+   context processor (`signups/context.py`). `preview_context` and the home
+   preview context pass `"club_name": theme.club_name` explicitly, so the
+   live club name reaches the header, `<title>` and footer. The email preview
+   already reads `theme.club_name`; `render_change_form` adds `club_name` to
+   its URL too.
+5. **Shared query.** `upcoming_sessions(now, limit=None)` in
+   `signups/views.py` builds the annotated queryset, slices it to `limit`
+   before iterating (one query, `LIMIT 3` for the preview), sets
+   `pic_url`/`pic_position`, and returns the `(session, places_left)` list.
+   The home view calls it with no limit.
+6. **`cover=new`, simplified.** `preview_view` builds the theme with
+   `theme_from` and then, for `cover=new`, uses
+   `dataclasses.replace(theme, cover=Cover(BLANK, BLANK, 640, 240, 640, 240, position))`
+   with `BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="` (a valid 1×1
+   transparent GIF). Width equal to the small width means no `srcset` is
+   emitted, so `home.html` needs no change for it. The script finds
+   `.cover img` in each preview frame on `load` and sets its `src` to the
+   chosen file's object URL (re-applied after every reload; a brief grey band
+   between reloads is accepted). `cover=none` uses
+   `dataclasses.replace(theme, cover=None)`. There is no `data-preview-cover`
+   attribute.
+7. **Page switch outside the form's data.** The switch is two
+   `<button type="button">` elements with `aria-pressed` in a
+   `role="group"` labelled "Show" (not radios), so nothing extra is posted
+   with the form. "Home page" starts pressed.
+8. **Preview URL length (Ruling 49).** gunicorn's default request-line limit
+   is 4094 bytes; a long German welcome text can exceed it. `entrypoint.sh`
+   gets `--limit-request-line 8190`, and the script leaves `welcome_text` out
+   of a preview URL (the preview then shows the saved text) when the URL
+   would be longer than 8000 characters.
+9. **Tests that change on purpose** (the preview's default page is now home):
+   `tests/test_appearance_admin.py` `test_preview_shows_dark_mode…` and
+   `tests/test_design.py` `test_preview_sets_the_mode_for_fixed_colours` add
+   `page=session`; the two size caps of item 3.
+10. **Wiring.** `AppearanceForm.Meta.fields` gains `"header"`; every preset in
+    `theming/presets.py` gains a `"header"` key (Ruling 39) and the preset
+    buttons a `data-header` attribute; `theme_from` passes
+    `coloured_header=appearance.header == Appearance.Header.COLOUR`; the
+    `Palette` fields `header` and `on_header` go before `adjusted`;
+    `preview_appearance` copies `header` through `LOOK`.
+11. **Pale club colours, light header band.** With a very pale club colour
+    the light band nearly matches the page, so the colour header keeps
+    `border-bottom: 1px solid var(--line)`; only the 4 px top border is
+    dropped.
+12. **Locale.** "Light", "Header", "The band at the top of every page.",
+    "Show", "Home page", "Session page" and "From your cover picture:" are new
+    msgids; "Club colour" exists ("Vereinsfarbe"). `tests/test_translations.py`
+    fails on empty msgstrs and the `.mo` is committed: the German task runs
+    `makemessages` and `compilemessages`.
+13. **`site.css` header comment** lists `--header` and `--on-header` with the
+    other variables.
+14. **Empty club.** With no upcoming sessions the home preview shows the real
+    empty notice; the session-page preview shows the cards' colours. Accepted
+    as it is (Ruling 42).
