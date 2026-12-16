@@ -38,7 +38,7 @@ Round 6. Rounds 1 to 3 gave the club its own colour, font, corners, logo and wel
   - `cover_upload`: a file field, `accept="image/jpeg,image/png,image/webp"`, with this help text: "JPEG, PNG or WebP, up to 20 MB. It is shown across the top of the home page. It is made smaller and its location data is removed. Everyone with the link sees it: choose a picture without recognisable children, or ask their parents first.";
   - `cover_focus`: the same three choices as a session picture, with the same help text;
   - `remove_cover`: a checkbox "Remove cover picture", shown only when there is a cover;
-  - previews, when there is a cover: "On wide screens" (a 4:1 frame) and "On phones" (a 5:2 frame). The focus select moves both previews, on change and when the page loads, as on the session form. `admin-picture.js` takes its select and frames from data attributes, so both forms use one script.
+  - previews, when there is a cover: "On wide screens" (a 4.5:1 frame) and "On phones" (a 2.9:1 frame). The focus select moves both previews, on change and when the page loads, as on the session form. `admin-picture.js` takes its select and frames from data attributes, so both forms use one script.
 - As on the session form (round 4, I1), the upload is processed before Django opens the save transaction. An error appears on the field and nothing is saved. Uploading a new cover with `remove_cover` ticked is an error: "Choose a new cover picture or remove it, not both."
 - Uploading a cover, or changing its focus, sets `cover_is_sample` to false.
 - Organisers who may only view the appearance see the previews, but not the fields.
@@ -57,7 +57,7 @@ Round 6. Rounds 1 to 3 gave the club its own colour, font, corners, logo and wel
 
 ## 5. Sample data
 
-- **Ruling 32:** `manage.py demo` adds a drawn cover (a meadow under a sky with bunting, 1600 × 533, in the soft style of the session pictures) only when the club has no cover. It marks it with `cover_is_sample`. `manage.py demo --remove` removes the cover only while it is still the sample. A club that tries the app sees the cover right away. A club that has uploaded its own cover never loses it. Cost: one more flag on the appearance.
+- **Ruling 32:** `manage.py demo` adds a drawn cover (a meadow under a sky with bunting, 1600 × 600, in the soft style of the session pictures) only when the club has no cover. It marks it with `cover_is_sample`. `manage.py demo --remove` removes the cover only while it is still the sample. A club that tries the app sees the cover right away. A club that has uploaded its own cover never loses it. Cost: one more flag on the appearance.
 
 ## 6. Link previews
 
@@ -68,6 +68,36 @@ Round 6. Rounds 1 to 3 gave the club its own colour, font, corners, logo and wel
 - German: "Titelbild", "Titelbild entfernen", "Auf breiten Bildschirmen", "Auf dem Handy", the help text, and the error. As before: Swiss spelling ("ss"), formal "Sie", no fuzzy entries.
 - README: one paragraph under the look and theming section.
 
+## 8. Builder check amendments (binding)
+
+The builder check (report in the round's ledger) found these. Where they differ from the sections above, this section wins.
+
+1. **Cold cache.** `Appearance.load()` creates and reads the row with `defer("logo", "cover_large", "cover_small")` in one `get_or_create`; the full `SELECT` before it goes. This also fixes the logo, whose bytes were read once a minute per worker. The SQL test checks a cold and a warm cache.
+2. **Focus field.** `cover_focus` is a form field `ChoiceField(required=False)` with the current value as initial, not a model-derived field. Empty means unchanged. Existing admin posts that do not send it keep working.
+3. **Fieldsets.** `AppearanceAdmin.get_fields` becomes `get_fieldsets`. With change permission: the existing fields, then "Cover picture" with `cover_previews` (only with a cover), `cover_upload`, `cover_focus`, `remove_cover` (only with a cover). Without change permission: no upload, focus or remove fields at all, for the logo too: the current logo and the cover previews only. A view-only test checks it.
+4. **Demo drawing.** A separate `draw_cover()` in `signups/demo_pictures.py` draws a 1600 × 600 scene (8:3, inside the 3:1 limit, so `process` keeps it whole). It is not one of the session `SCENES`, so the tests counting session pictures are unaffected.
+5. **Processing before the transaction.** `signups.admin._process_upload` moves to `signups/pictures.py` as `process_upload(upload)` (returns a `ProcessedPicture` or a `PictureError`); both admins use it. `AppearanceAdmin.changeform_view` processes `cover_upload` before calling `super()` when the user may change the appearance, and sets `upload.processed`, as the session admin does. `clean_cover_upload` in `theming/forms.py` uses `getattr(upload, "processed", None) or process_upload(upload)`. The "new cover and remove" check sits in `clean()` and is skipped when the upload already has an error.
+6. **No bytes in the admin.** `AppearanceAdmin.get_queryset` defers `logo`, `cover_large` and `cover_small`. A test checks that the change page selects none of them.
+7. **One method changes the cover.** `Appearance.set_cover(processed: ProcessedPicture | None, *, sample=False)` sets both files, the four sizes and `cover_is_sample` together, or clears all of them (`None`). The form and the demo both use it, then `save()`. `theme_from` decides on `cover_width != 0`.
+8. **Versions.** `theming.models.version_of(updated_at)` becomes `int(ts) * 1_000_000 + microsecond`, and `signups.pictures.picture_version` returns `str(version_of(...))`, so there is one definition. `tests/test_theming.py` lines 89–90 and 184 change on purpose. Any appearance save gives the cover a new address, so browsers fetch it again: accepted, saves are rare.
+9. **Demo.** `create_examples` adds the sample cover inside its transaction, only when `cover_width == 0`, through `set_cover(..., sample=True)` and `save()` on a row read with the blobs deferred (never the cached copy, never `update()`). `remove_examples()` keeps returning the number of sessions; it clears the cover only while `cover_is_sample`. The command prints one more line when it removed the sample cover: "Removed the sample cover picture."
+10. **Link previews.** The cover branch goes in `_meta.html` before the logo branch, so every page without a picture of its own uses the cover: home, the session pages without a picture, privacy, confirmation and the member's page. It sets `og:image` (absolute, the small file), its width and height, and `twitter:card` = `summary_large_image`; no `og:image:alt`.
+11. **Layout.**
+    - `base.html` gets `{% block cover %}{% endblock %}` between the site header and `<main>`; only `home.html` fills it.
+    - `.cover { height: clamp(8rem, 30vw, 20rem); overflow: hidden; background: var(--border) }`, `.cover img { display: block; width: 100%; height: 100%; object-fit: cover }`. The image gets the focus as an inline `object-position`. It has no `view-transition-name`.
+    - With a cover, the welcome card gets the extra class `welcome-over-cover`: `position: relative; margin-top: -3rem` (2.5rem into the band, after main's .5rem top padding). Without a welcome card nothing moves.
+    - Print hides `.cover` and resets the card's margin.
+    - Dark mode: `@media (prefers-color-scheme: dark) { .cover img { filter: brightness(.85) } }`.
+12. **Editor previews.** The two frames show what visitors see at typical widths: "On wide screens" at 4.5:1 (a 1440 px window) and "On phones" at 2.9:1 (a 375 px phone). Next to them, a link "Open the home page" (new tab).
+13. **Script.** `admin-picture.js` reads the select id and the frames selector from `document.currentScript.dataset` (`data-focus`, `data-frames`), defaulting to `id_picture_focus` and `.picture-frame img`, so the session form needs no change. It keeps its `addEventListener("change", show)` and `show();` shape and stays under 1024 bytes. The theme editor includes it only when there is a cover.
+14. **Focus positions.** `Appearance.CoverFocus` is its own `TextChoices` (top, middle, bottom); `theming/theme.py` keeps a three-entry position map. A test checks it agrees with `SessionPicture.position_of` for every choice. `theming` does not import `signups`.
+15. **Cover URLs.** Two literal paths, `brand/cover/large.jpg` and `brand/cover/small.jpg`. Each selects only its own blob, `cover_width` and `updated_at`; 404 when there is no cover. Tests cover the immutable response, the `no-cache` response for a stale `v`, HEAD, and 404 after removal.
+16. **German.** Every new string: the fieldset title, the field labels, the help text, both frame captions, "Open the home page", the error, and the demo command line. Recompile and commit the `.mo`. A `tests/test_german_round6.py` checks the German page strings.
+17. **Known gaps, accepted.**
+    - The theme editor's live previews show a session page, not the home page, so they do not show the band (Ruling 34).
+    - On windows wider than 1600 px the large file is enlarged (up to 1.6 times at 2560 px). A sharper file would double the stored size for few visitors.
+    - After a cover is removed, another worker may show the band for up to 60 seconds (the appearance cache), as with the logo today.
+
 ## Rulings
 
 - **Ruling 29:** appearance versions count microseconds (section 1).
@@ -75,6 +105,7 @@ Round 6. Rounds 1 to 3 gave the club its own colour, font, corners, logo and wel
 - **Ruling 31:** the cover is decorative (section 4).
 - **Ruling 32:** the demo adds a sample cover only when the club has none, and removes only its own (section 5).
 - **Ruling 33:** link previews fall back to the cover before the logo (section 6).
+- **Ruling 34:** no home-page preview in the theme editor this round. The cover fieldset shows the band in two frames, plus a link to the home page. A live home preview would need sample sessions and a new preview view. Cost: the band is seen in context only on the real home page.
 
 ## Done when
 
