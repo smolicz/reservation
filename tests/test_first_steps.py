@@ -441,3 +441,34 @@ def test_breadcrumb_sessions_is_plain_text_without_view_permission(client):
     html = client.get(reverse(REMOVE), **EN).content.decode()
     crumbs = html.split('class="breadcrumbs"', 1)[1].split("</div>", 1)[0]
     assert "Sessions" in crumbs and "<a href=\"/admin/signups/session/\"" not in crumbs
+
+
+# Ruling 194: the tick and both progress fills use the link colour, which stays visible in the dark admin.
+
+def _index_css():
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parent.parent / "theming/templates/admin/index.html").read_text()
+    return html
+
+
+@pytest.mark.parametrize("selector", [
+    ".first-steps .fs-check", ".first-steps .fs-bar span", ".coming-up .cu-bar span",
+])
+def test_tick_and_progress_fills_use_the_link_colour(selector):
+    rule = re.search(re.escape(selector) + r"\{([^}]*)\}", _index_css()).group(1)
+    assert "var(--link-fg)" in rule and "var(--primary)" not in rule
+
+
+def test_the_link_colour_is_visible_against_the_track_for_every_preset():
+    from theming.palette import build_palettes, contrast
+    from theming.presets import PRESETS
+    from theming.theme import admin_links
+
+    for preset in PRESETS:
+        for tinted in (False, True):
+            for coloured in (False, True):
+                light, dark = build_palettes(preset["accent"], tinted, coloured)
+                light_link, dark_link = admin_links(light, dark)
+                assert contrast(light_link, "#f8f8f8") >= 3, preset["key"]  # --darkened-bg, light admin
+                assert contrast(dark_link, "#212121") >= 3, preset["key"]  # --darkened-bg, dark admin
