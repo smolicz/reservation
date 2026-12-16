@@ -105,6 +105,16 @@ class Appearance(models.Model):
         MIDDLE = "middle", _("Middle")
         BOTTOM = "bottom", _("Bottom")
 
+    class CoverStyle(models.TextChoices):
+        """How the cover picture sits on the home page (Rulings 1401, 1421): today's band, a
+        large picture, or beside the welcome text. Not part of the look (Ruling 1402)."""
+        # Translators: a choice of how the cover picture sits: a band across the top of the home page.
+        BAND = "band", _("Band across the page")
+        # Translators: a choice of how the cover picture sits: a taller picture, the welcome text on its lower edge.
+        TALL = "tall", _("Large picture")
+        # Translators: a choice of how the cover picture sits: in the welcome text's box, beside the text.
+        BESIDE = "beside", _("Beside the welcome text")
+
     class Corners(models.TextChoices):
         SQUARE = "square", _("Square")
         SOFT = "soft", _("Soft")
@@ -282,6 +292,11 @@ class Appearance(models.Model):
     cover_small_height = models.PositiveIntegerField(default=0, editable=False)
     cover_focus = models.CharField(
         _("Focus"), max_length=10, choices=CoverFocus, default=CoverFocus.MIDDLE
+    )
+    # The club's content, like the focus: not in LOOK (Rulings 1402, 1434).
+    cover_style = models.CharField(
+        _("How the picture sits"), max_length=8, choices=CoverStyle, default=CoverStyle.BAND,
+        help_text=_("On a phone, “Beside the welcome text” puts the picture above the text."),
     )
     cover_is_sample = models.BooleanField(default=False, editable=False)
     updated_at = models.DateTimeField(auto_now=True)

@@ -154,6 +154,7 @@ class Cover:
     small_height: int
     position: str  # CSS object-position
     focus: str = "middle"  # the saved focus: top, middle or bottom
+    style: str = "band"  # how it sits, as the home page shows it: band, tall or beside (Ruling 1430)
 
 
 @dataclass(frozen=True)
@@ -307,6 +308,18 @@ def notice_of(appearance: Appearance) -> str:
     return ""
 
 
+def cover_style_of(appearance: Appearance) -> str:
+    """How the cover sits on the home page, decided once (Ruling 1430): the saved style if this
+    version knows it, else the band; beside only with a welcome card to sit in, which with a
+    cover is welcome text or a logo (the condition ``home.html`` uses)."""
+    style = appearance.cover_style
+    if style not in Appearance.CoverStyle.values:
+        return "band"
+    if style == "beside" and not (appearance.welcome_text or appearance.logo_type):
+        return "band"
+    return str(style)
+
+
 def planned_version(base: int, stamp) -> int:
     """The theme's version: the saved one without a plan, byte for byte; with one, a number
     from it and the plan's ``(id, planned_at)``, so the icons, the favicon and the share
@@ -348,6 +361,7 @@ def theme_from(appearance: Appearance) -> Theme:
             small_height=appearance.cover_small_height,
             position=COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"]),
             focus=appearance.cover_focus,
+            style=cover_style_of(appearance),
         )
     face = FONT_FACES.get(appearance.font)
     # Resolved here too: the preview builds unsaved looks (§8.8). A value this version does

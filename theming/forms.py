@@ -118,6 +118,13 @@ class AppearanceForm(forms.ModelForm):
         required=False,  # empty means unchanged
         help_text=_("Which part stays visible when the picture is cropped."),
     )
+    # Saved exactly like the focus (Ruling 1421): a select, and empty means unchanged.
+    cover_style = forms.ChoiceField(
+        label=_("How the picture sits"),
+        choices=Appearance.CoverStyle.choices,
+        required=False,
+        help_text=_("On a phone, “Beside the welcome text” puts the picture above the text."),
+    )
     remove_cover = forms.BooleanField(label=_("Remove cover picture"), required=False)
     # A look passed on as one line (Rulings 866, 876): a readable code is taken over in
     # __init__, so every check, changed_data and a re-shown form see it. Never stored.
@@ -192,6 +199,8 @@ class AppearanceForm(forms.ModelForm):
             self._take_over_a_pasted_look()
         self._cover_focus_before = self.instance.cover_focus
         self.fields["cover_focus"].initial = self._cover_focus_before
+        self._cover_style_before = self.instance.cover_style
+        self.fields["cover_style"].initial = self._cover_style_before
         if "remove_styles" in self.fields:  # the admin leaves out what it does not show (Ruling 972)
             self.fields["remove_styles"].queryset = SavedStyle.objects.all()
             self.fields["remove_styles"].bound_field_class = LabelWithId
@@ -442,6 +451,8 @@ class AppearanceForm(forms.ModelForm):
         # The admin's model form has already copied the typed focus onto the instance.
         focus = data.get("cover_focus") or self._cover_focus_before
         appearance.cover_focus = focus
+        # How any cover sits, not a choice about this picture: the sample stays one (Ruling 1440a).
+        appearance.cover_style = data.get("cover_style") or self._cover_style_before
         if data.get("cover_upload"):
             appearance.set_cover(data["cover_upload"])  # also clears the sample flag
         elif data.get("remove_cover"):

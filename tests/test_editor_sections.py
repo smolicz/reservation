@@ -52,7 +52,7 @@ def test_an_editor_without_logo_cover_or_styles(admin_client):
     assert sections(editor(admin_client)) == [
         ("Your club", ["club_name", "logo_upload", "logo_alone", "home_screen_icons", "welcome_text"]),
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
-        ("Cover picture", ["cover_upload", "cover_focus"]),
+        ("Cover picture", ["cover_upload", "cover_focus", "cover_style"]),  # re-pinned by Ruling 1422
         CONTACT,
         ("Your styles", ["look_code", "apply_code", "save_style_as"]),
     ]
@@ -66,7 +66,8 @@ def test_an_editor_with_logo_cover_and_styles(admin_client):
         ("Your club", ["club_name", "current_logo", "logo_upload", "remove_logo", "logo_alone",
                        "home_screen_icons", "welcome_text"]),
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
-        ("Cover picture", ["cover_previews", "cover_upload", "cover_focus", "remove_cover"]),
+        ("Cover picture", ["cover_previews", "cover_upload", "cover_focus", "cover_style",
+                           "remove_cover"]),  # re-pinned by Ruling 1422
         CONTACT,
         ("Your styles", ["look_code", "apply_code", "save_style_as", "remove_styles", "plan_style", "plan_from",
                          "plan_until"]),
@@ -155,7 +156,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
         "font", "heading_font", "text_size",
         "corners", "card_style", "motion", "header", "pattern",
         "layout", "month_overview",
-        "cover_upload", "cover_focus",
+        "cover_upload", "cover_focus", "cover_style",  # re-pinned by Ruling 1422
         "contact_email", "links",
         "apply_code", "save_style_as",
     ]

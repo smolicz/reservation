@@ -494,7 +494,7 @@ class AppearanceAdmin(admin.ModelAdmin):
             logo = ["logo_upload"]
             if has_logo:
                 logo = ["current_logo", "logo_upload", "remove_logo"]
-            cover = ["cover_upload", "cover_focus"]
+            cover = ["cover_upload", "cover_focus", "cover_style"]  # Ruling 1422
             if has_cover:
                 cover = ["cover_previews", *cover, "remove_cover"]
             # Ruling 401: the tick boxes only when there is a style to remove. The planning
