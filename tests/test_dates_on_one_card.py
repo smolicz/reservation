@@ -1110,9 +1110,27 @@ def page_1964(client, monkeypatch, page):
     return html, sha256(html.encode()).hexdigest()
 
 
+def without_round_66(html):
+    """The overview as before round 66, which put its tables in a row with Previous and Next
+    (Rulings 2202, 2204): its three additions taken out, each found exactly once, so the
+    hashes above still say that round 63 changed nothing else (Ruling 2261)."""
+    for pattern, blank in (
+        (r'<script src="/static/signups/month\.js" defer></script>', ""),
+        (r'<div class="month-nav" hidden>.*?</button></div>\n  <div class="months">', ""),
+        (r'</table>\n  </div>\n  ', "</table>\n  "),
+    ):
+        html, found = re.subn(pattern, blank, html, flags=re.S)
+        assert found == 1, pattern
+    return html
+
+
 @pytest.mark.parametrize("page", list(PAGES_BEFORE_ROUND_63))
 def test_the_pages_without_kinds_are_served_as_before_round_63(client, monkeypatch, page):
     html, digest = page_1964(client, monkeypatch, page)
     assert "more-dates" not in html and "dates.css" not in html
     assert html.count('class="card session-card"') == (3 if page == "session page" else 6)
+    if page == "home, list, overview":
+        digest = sha256(without_round_66(html).encode()).hexdigest()
+    else:
+        assert "month-nav" not in html and "month.js" not in html
     assert digest == PAGES_BEFORE_ROUND_63[page]

@@ -170,3 +170,13 @@ Checked in a browser at 390 and 320 px, light and dark, with axe clean; month.cs
 bytes (cap 2,400) and month.js 1,553 (cap 1,600). Known: at the last month the scroll is
 clamped, so the Sunday column of the month before shows at the left edge (from the 86 %
 width; left as specified).
+
+## 7. Merged beside round 63's pins (Ruling 2261)
+
+Round 63's review pinned three whole pages by their sha256 as the code before round 63
+served them (Ruling 1964); this round was built beside it and changes one of them, the home
+page with the month overview. The test now takes this round's three additions out of that
+page (month.js's tag, the nav with the wrapper's start, the wrapper's end), each found exactly
+once, and the bytes left are the pinned ones: round 63 still changed nothing else there, and
+this round changed only what it meant to. The other two pages must not have the nav or the
+script at all.
