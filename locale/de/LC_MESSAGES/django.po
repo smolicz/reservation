@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 02:08+0100\n"
+"POT-Creation-Date: 2026-12-16 02:18+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -35,12 +35,57 @@ msgstr "{field}, Zeit"
 msgid "Delete"
 msgstr "Löschen"
 
+msgid "Picture"
+msgstr "Bild"
+
+msgid ""
+"JPEG, PNG or WebP, up to 10 MB. It is made smaller and its location data is "
+"removed. Everyone with the link sees it: choose a picture without "
+"recognisable children, or ask their parents first."
+msgstr ""
+"JPEG, PNG oder WebP, bis 10 MB. Das Bild wird verkleinert und seine "
+"Standortdaten werden entfernt. Alle mit dem Link sehen es: Wählen Sie ein "
+"Bild ohne erkennbare Kinder oder fragen Sie zuerst die Eltern."
+
+msgid "Description of the picture"
+msgstr "Beschreibung des Bildes"
+
+msgid ""
+"For people who cannot see the picture. Leave empty if it only decorates."
+msgstr ""
+"Für Menschen, die das Bild nicht sehen können. Leer lassen, wenn es nur "
+"schmückt."
+
+msgid "Focus"
+msgstr "Bildausschnitt"
+
+msgid "Which part stays visible when the picture is cropped."
+msgstr "Welcher Teil sichtbar bleibt, wenn das Bild zugeschnitten wird."
+
+msgid "Remove picture"
+msgstr "Bild entfernen"
+
+msgid "The picture can be at most 10 MB."
+msgstr "Das Bild darf höchstens 10 MB gross sein."
+
+msgid "On the session page"
+msgstr "Auf der Seite des Anlasses"
+
+msgid "In the list on phones"
+msgstr "In der Liste auf dem Handy"
+
+msgid "In the list on larger screens"
+msgstr "In der Liste auf grösseren Bildschirmen"
+
 msgid "headcount"
 msgstr "Teilnehmerzahl"
 
 #, python-format
 msgid "%(adults)d adults + %(children)d children = %(total)d"
 msgstr "%(adults)d Erwachsene + %(children)d Kinder = %(total)d"
+
+msgid "Preview"
+msgstr "Vorschau"
 
 msgid "taking place"
 msgstr "findet statt"
@@ -281,17 +326,8 @@ msgstr "kleine Höhe"
 msgid "focus"
 msgstr "Bildausschnitt"
 
-msgid "Which part stays visible when the picture is cropped."
-msgstr "Welcher Teil sichtbar bleibt, wenn das Bild zugeschnitten wird."
-
 msgid "description of the picture"
 msgstr "Beschreibung des Bildes"
-
-msgid ""
-"For people who cannot see the picture. Leave empty if it only decorates."
-msgstr ""
-"Für Menschen, die das Bild nicht sehen können. Leer lassen, wenn es nur "
-"schmückt."
 
 msgid "picture"
 msgstr "Bild"
@@ -307,9 +343,6 @@ msgstr "Das Bild hat zu viele Pixel (höchstens 40 Megapixel)."
 
 msgid "Choose a JPEG, PNG or WebP picture."
 msgstr "Wählen Sie ein Bild im Format JPEG, PNG oder WebP."
-
-msgid "The picture can be at most 10 MB."
-msgstr "Das Bild darf höchstens 10 MB gross sein."
 
 msgid "The picture is too small. It needs to be at least 480 × 270 pixels."
 msgstr "Das Bild ist zu klein. Es muss mindestens 480 × 270 Pixel gross sein."
@@ -949,6 +982,3 @@ msgstr "Aus Ihrem Logo:"
 
 msgid "Ready-made styles"
 msgstr "Vorlagen"
-
-msgid "Preview"
-msgstr "Vorschau"

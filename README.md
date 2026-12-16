@@ -92,6 +92,16 @@ The site is now reachable at your domain, with HTTPS set up automatically.
    ready **Message for WhatsApp** into your group (see **Sharing a session**
    below).
 
+A session can also have a **Picture**: a JPEG, PNG or WebP file of up to
+10 MB. It appears in the session list, at the top of the session's page and
+in the preview WhatsApp shows for the link. The site makes it smaller and
+removes its location and camera data; the original file is not kept. Under
+**Focus**, choose which part stays visible when it is cropped (top, middle or
+bottom), and give a short description for people who cannot see it. Everyone
+with the link sees the picture, so choose one without recognisable children,
+or ask their parents first. **Remove picture** takes it away again. Changing
+the picture sends no email.
+
 The organiser area's start page shows what is **coming up**: the next five
 sessions, how full each one is, sign-ups not yet confirmed, and links to
 **Share**, the **Poster** and the **Attendance list**.
