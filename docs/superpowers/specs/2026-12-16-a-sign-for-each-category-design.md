@@ -264,3 +264,12 @@ word "pram" from an example answer and now finds `#sign-pram`; it looks for "a p
 - A chip's leading icon is `aria-hidden`, to avoid double reading (ux4g.gov.in, chip).
 - A decorative icon repeats nearby text (lucide.dev, accessibility).
 - Family programme materials: put icons next to text, never icons alone (eequ.org guide).
+
+## 6. The German (Ruling 2060)
+
+- **Ruling 2060 — the words in German, as 2010 planned.** The field reads «Bildzeichen», its
+  first choice «Kein Bildzeichen». The twelve names are «Ball», «Pinsel», «Musik», «Blatt»,
+  «Buch», «Kinderwagen», «Wasser», «Kochen», «Forschen», «Spiele», «Zelt» and «Stern»: what
+  an organiser would use the sign for, where that is clearer than the object, as in English.
+  `tests/test_german_round64.py` pins the form, the list's column and the model, and was red
+  before the catalogue had them.

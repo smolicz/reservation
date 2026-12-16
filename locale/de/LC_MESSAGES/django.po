@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 23:06+0100\n"
+"POT-Creation-Date: 2026-12-16 23:16+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -898,6 +898,58 @@ msgstr "Rot"
 msgid "Purple"
 msgstr "Violett"
 
+msgid "No sign"
+msgstr "Kein Bildzeichen"
+
+#. Translators: the pictures an organiser can put before a category's name.
+msgctxt "category sign"
+msgid "Ball"
+msgstr "Ball"
+
+msgctxt "category sign"
+msgid "Brush"
+msgstr "Pinsel"
+
+msgctxt "category sign"
+msgid "Music"
+msgstr "Musik"
+
+msgctxt "category sign"
+msgid "Leaf"
+msgstr "Blatt"
+
+msgctxt "category sign"
+msgid "Book"
+msgstr "Buch"
+
+msgctxt "category sign"
+msgid "Pram"
+msgstr "Kinderwagen"
+
+msgctxt "category sign"
+msgid "Water"
+msgstr "Wasser"
+
+msgctxt "category sign"
+msgid "Cooking"
+msgstr "Kochen"
+
+msgctxt "category sign"
+msgid "Science"
+msgstr "Forschen"
+
+msgctxt "category sign"
+msgid "Games"
+msgstr "Spiele"
+
+msgctxt "category sign"
+msgid "Tent"
+msgstr "Zelt"
+
+msgctxt "category sign"
+msgid "Star"
+msgstr "Stern"
+
 msgid "name"
 msgstr "Name"
 
@@ -909,6 +961,9 @@ msgstr "Kleinere Zahlen kommen zuerst."
 
 msgid "colour"
 msgstr "Farbe"
+
+msgid "sign"
+msgstr "Bildzeichen"
 
 msgid "category"
 msgstr "Kategorie"
