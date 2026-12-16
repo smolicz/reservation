@@ -28,6 +28,7 @@
 .appearance-preview-row{display:flex;flex-wrap:wrap;gap:1rem}
 .appearance-preview{flex:1 1 320px;margin:0}
 .appearance-preview p{margin:0 0 .25rem;font-weight:600}
+.appearance-preview .appearance-dark-note p{margin:0 0 .25rem;font-weight:400;font-size:.8125rem;color:var(--body-quiet-color)}
 .appearance-preview iframe{display:block;inline-size:100%;block-size:720px;border:1px solid var(--border-color);border-radius:4px}
 .appearance-preview-email{flex-basis:640px}
 .appearance-preview-email iframe{block-size:1000px}
@@ -69,6 +70,7 @@
   {% for preview in previews %}
     <div class="appearance-preview{% if preview.css_class %} {{ preview.css_class }}{% endif %}">
       <p>{{ preview.label }}</p>
+      {% if preview.mode == "dark" %}<div class="appearance-dark-note" aria-live="polite"><p{% if not dark_off %} hidden{% endif %}>{% translate "Dark mode is off: devices in dark mode get the light page too." %}</p></div>{% endif %}
       <iframe src="{{ preview.url }}" title="{{ preview.title }}" data-preview-url="{{ preview.base_url }}" data-preview-mode="{{ preview.mode }}"{% if preview.sandbox %} sandbox="{{ preview.sandbox }}" data-fit-height{% endif %}></iframe>
     </div>
   {% endfor %}

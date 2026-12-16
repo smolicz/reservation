@@ -140,6 +140,8 @@ def preview_view(request):
         position = COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"])
         theme = replace(theme, cover=Cover(BLANK, BLANK, 640, 240, 640, 240, position))
     mode = "dark" if request.GET.get("mode") == "dark" else "light"
+    if not theme.dark_mode:
+        mode = "light"  # an always-light club's dark preview shows what a dark-mode device gets
     if request.GET.get("page") == "session":
         return render(request, "signups/session_detail.html", preview_context(theme, mode))
     return render(request, "signups/home.html", home_preview_context(theme, mode))
@@ -293,6 +295,7 @@ class AppearanceAdmin(admin.ModelAdmin):
                  {"club_name": obj.club_name}, "appearance-preview-email", "allow-same-origin"),
             )
         ]
+        context["dark_off"] = obj.dark_mode == "off"
         context["logo_url"] = theme_from(obj).logo_url
         context["has_cover"] = bool(obj.cover_width)
         cover = theme_from(obj).cover

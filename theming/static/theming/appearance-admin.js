@@ -34,8 +34,9 @@
     return;
   }
   const names = ["accent", "background", "font", "corners", "header"];
-  const fields = Object.fromEntries(names.map((name) => [name, form.elements.namedItem(name)]));
-  if (names.some((name) => !fields[name]) || !form.elements.logo_upload) {
+  const looks = [...names, "dark_mode"];
+  const fields = Object.fromEntries(looks.map((name) => [name, form.elements.namedItem(name)]));
+  if (looks.some((name) => !fields[name]) || !form.elements.logo_upload) {
     return;
   }
   const sixDigits = /^#[0-9a-f]{6}$/i;
@@ -44,7 +45,7 @@
   let coverUrl = null; // object URL of the chosen cover file; it never leaves the browser
 
   function previewUrl(frame) {
-    const params = new URLSearchParams(names.map((name) => [name, fields[name].value]));
+    const params = new URLSearchParams(looks.map((name) => [name, fields[name].value]));
     params.set("mode", frame.dataset.previewMode);
     params.set("club_name", clubName.value);
     // The email preview (fit-height) takes only the look and the club name.
@@ -226,10 +227,17 @@
     addEventListener("resize", () => fit(frame));
   }
 
-  for (const name of names) {
+  for (const name of looks) {
     fields[name].addEventListener("input", reloadSoon);
     fields[name].addEventListener("change", reloadSoon);
   }
+  // The note under the dark preview follows the choice at once.
+  const note = document.querySelector(".appearance-dark-note p");
+  fields.dark_mode.addEventListener("change", function () {
+    if (note) {
+      note.hidden = fields.dark_mode.value !== "off";
+    }
+  });
 
   const presets = document.getElementById("appearance-presets");
   if (presets) {
