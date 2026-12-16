@@ -36,7 +36,8 @@ docker exec -it reservation python manage.py createsuperuser
 
 To see every screen at once, fill it with a sample club week: five example
 sessions with sign-ups, one of them full with a family on the waiting list,
-one cancelled and one in the past with a late cancellation and a no-show. The command prints each session's link.
+one cancelled and one in the past with a late cancellation and a no-show.
+The command prints each session's link.
 
 ```sh
 docker exec -it reservation python manage.py demo
@@ -45,8 +46,9 @@ docker exec -it reservation python manage.py demo
 It only fills an installation that has no sessions yet. If the club has no
 cover picture yet, it also adds a drawn sample cover. Adding `--remove` to
 the same command deletes the examples, their sign-ups and the sample cover
-again and never touches any other session or a cover you uploaded yourself, so you can also try the examples on your server
-before the real sessions go in.
+again and never touches any other session or a cover you uploaded
+yourself, so you can also try the examples on your server before the real
+sessions go in.
 
 Then open <http://localhost:8000/admin/>, log in, and follow
 **Your first session** below. Open the session's link to sign up as a member;
@@ -105,16 +107,16 @@ with the link sees the picture, so choose one without recognisable children,
 or ask their parents first. **Remove picture** takes it away again. Changing
 the picture sends no email.
 
-When a session with a maximum is full, its page offers a **waiting list**
-instead of the sign-up form. Families who join it see their number on the
-list, can change their numbers or leave it, and take no places. When a place
-becomes free (someone deregisters, a party gets smaller, you raise the maximum
-or delete a sign-up), the first family on the list that fits gets it
-automatically and an email saying so. The session list shows "Full, waiting
-list open", and **coming up** and the attendance list show how many are
-waiting. You can also put a family on the waiting list by hand in the
-sign-up table. If your installation takes payments online, families are not
-moved up automatically; see `docs/modules.md`.
+When a session with a maximum is full, its page keeps the same sign-up form
+under the heading **Waiting list**, and families who sign up there join the
+waiting list. They see their number on the list, can change their numbers or
+leave it, and take no places. When a place becomes free (someone deregisters,
+a party gets smaller, you raise the maximum or delete a sign-up), the first
+family on the list that fits gets it automatically and an email saying so. The
+session list shows "Full, waiting list open", and **coming up** and the
+attendance list show how many are waiting. You can also put a family on the
+waiting list by hand in the sign-up table. If your installation takes payments
+online, families are not moved up automatically; see `docs/modules.md`.
 
 The organiser area's start page shows what is **coming up**: the next five
 sessions, how full each one is, sign-ups not yet confirmed, and links to

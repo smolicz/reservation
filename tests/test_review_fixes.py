@@ -4,6 +4,7 @@ import io
 import threading
 
 import pytest
+from django.core import mail
 from django.core.cache import cache
 from django.db import connection
 from django.urls import reverse
@@ -15,41 +16,93 @@ from tests.factories import make_session, make_signup
 from tests.test_change_rules import H, confirmed
 
 
-@pytest.mark.django_db(transaction=True)
-def test_simultaneous_confirmations_never_error(monkeypatch):
-    s = make_session(max_people=3)
-    a = make_signup(s, adults=1, children=2, status=Signup.Status.PENDING)
-    b = make_signup(s, adults=1, children=2, status=Signup.Status.PENDING)
-    both_inside = threading.Barrier(2)
+def at_once(monkeypatch, *calls) -> list:
+    """Run the calls in threads, each request inside its transaction while the
+    others are too. Returns what each call returned or raised, in order."""
+    all_inside = threading.Barrier(len(calls))
     original = Session.places_left
 
     def slow_places_left(self, exclude=None):
-        try:  # hold the transaction open until the other request is in it too
-            both_inside.wait(timeout=0.5)
+        try:  # hold the transaction open until the other requests are in theirs too
+            all_inside.wait(timeout=0.5)
         except threading.BrokenBarrierError:
             pass
         return original(self, exclude=exclude)
 
     monkeypatch.setattr(Session, "places_left", slow_places_left)
-    results = {}
+    results = [None] * len(calls)
 
-    def run(signup):
+    def run(index, call):
         try:
-            results[signup.pk] = services.confirm_signup(Signup.objects.get(pk=signup.pk))
-        except Exception as exc:  # the failure this test exists to catch
-            results[signup.pk] = exc
+            results[index] = call()
+        except Exception as exc:  # the failure these tests exist to catch
+            results[index] = exc
         finally:
             connection.close()
 
-    threads = [threading.Thread(target=run, args=(x,)) for x in (a, b)]
+    threads = [threading.Thread(target=run, args=pair) for pair in enumerate(calls)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
-    assert sorted(r.value for r in results.values() if isinstance(r, ConfirmOutcome)) == [
+    return results
+
+
+def again(signup) -> Signup:
+    """The sign-up as another request reads it."""
+    return Signup.objects.get(pk=signup.pk)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_simultaneous_confirmations_never_error(monkeypatch):
+    s = make_session(max_people=3)
+    a = make_signup(s, adults=1, children=2, status=Signup.Status.PENDING)
+    b = make_signup(s, adults=1, children=2, status=Signup.Status.PENDING)
+    results = at_once(
+        monkeypatch,
+        lambda: services.confirm_signup(again(a)),
+        lambda: services.confirm_signup(again(b)),
+    )
+    assert sorted(r.value for r in results if isinstance(r, ConfirmOutcome)) == [
         "confirmed", "full",
     ], results
     assert sum(s.headcount()) == 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_cancellations_at_once_move_each_family_once(monkeypatch):
+    s = make_session(max_people=4)
+    a = make_signup(s, adults=1, children=1)
+    b = make_signup(s, adults=1, children=1)
+    waiting = [make_signup(s, status=Signup.Status.WAITING, adults=1, children=1) for _ in range(3)]
+    results = at_once(
+        monkeypatch,
+        lambda: services.cancel_signup(again(a)),
+        lambda: services.cancel_signup(again(b)),
+    )
+    assert results == [0, 0]
+    assert [again(w).status for w in waiting] == [
+        Signup.Status.CONFIRMED, Signup.Status.CONFIRMED, Signup.Status.WAITING,
+    ]
+    assert sum(s.headcount()) == 4
+    assert sorted(m.to[0] for m in mail.outbox) == sorted([waiting[0].email, waiting[1].email])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_cancellation_racing_a_confirmation_never_overbooks(monkeypatch):
+    s = make_session(max_people=2)
+    leaving = make_signup(s, adults=1, children=1)
+    waiting = make_signup(s, status=Signup.Status.WAITING, adults=1, children=1)
+    pending = make_signup(s, status=Signup.Status.PENDING, adults=1, children=1)
+    results = at_once(
+        monkeypatch,
+        lambda: services.cancel_signup(again(leaving)),
+        lambda: services.confirm_signup(again(pending), waiting_list=True),
+    )
+    assert results == [0, ConfirmOutcome.WAITING]
+    assert again(waiting).status == Signup.Status.CONFIRMED  # first in the queue
+    assert again(pending).status == Signup.Status.WAITING
+    assert sum(s.headcount()) == 2
 
 
 @pytest.mark.django_db

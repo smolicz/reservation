@@ -10,7 +10,7 @@ from django.utils import timezone
 from modules.payments import PayOnArrival, PaymentProvider
 from signups import messages, services
 from signups.models import Signup
-from signups.services import ConfirmOutcome, NotEnoughPlaces
+from signups.services import ConfirmOutcome, NotEnoughPlaces, SignupClosed
 from tests.factories import make_session, make_signup
 from tests.test_change_rules import H, confirmed
 
@@ -137,6 +137,22 @@ def test_waiting_signup_that_now_fits_is_confirmed():
     assert services.confirm_signup(su, now) is ConfirmOutcome.CONFIRMED  # a payment module's call
     assert status_of(su) == CONFIRMED
     assert su.waiting_since is None and su.confirmed_at == now
+
+
+def test_without_give_place_a_party_that_fits_waits_instead():
+    """The confirmation link gives a place unpaid only when it saw the party fit (Ruling 52)."""
+    s = make_session(max_people=4)
+    pending = make_signup(s, status=PENDING)
+    waiting = make_signup(s, status=WAITING)
+    since = waiting.waiting_since
+    now = timezone.now()
+    outcome = services.confirm_signup(pending, now, waiting_list=True, give_place=False)
+    assert outcome is ConfirmOutcome.WAITING
+    assert status_of(pending) == WAITING and pending.waiting_since == now
+    outcome = services.confirm_signup(waiting, waiting_list=True, give_place=False)
+    assert outcome is ConfirmOutcome.WAITING
+    assert status_of(waiting) == WAITING and waiting.waiting_since == since
+    assert s.headcount() == (0, 0)
 
 
 def test_confirm_on_a_closed_session_is_closed():
@@ -446,7 +462,7 @@ def test_leaving_the_waiting_list_is_never_late():
 
 def test_rejoin_when_the_party_fits_gives_a_place():
     s = make_session(max_people=4)
-    su = make_signup(s, status=CANCELLED, adults=1, children=1)
+    su = make_signup(s, status=CANCELLED, adults=1, children=1, confirmed_at=timezone.now())
     assert services.rejoin_signup(su) == CONFIRMED
     assert status_of(su) == CONFIRMED and su.waiting_since is None
 
@@ -455,11 +471,31 @@ def test_rejoin_when_full_joins_the_end_of_the_queue():
     s = make_session(max_people=2)
     make_signup(s, adults=1, children=1)
     ahead = make_signup(s, status=WAITING)
-    su = make_signup(s, status=CANCELLED, cancelled_at=timezone.now())
+    su = make_signup(s, status=CANCELLED, cancelled_at=timezone.now(), confirmed_at=timezone.now())
     now = timezone.now()
     assert services.rejoin_signup(su, now) == WAITING
     assert status_of(su) == WAITING and su.waiting_since == now and su.cancelled_at is None
     assert (ahead.position(), su.position()) == (1, 2)
+
+
+def test_rejoin_without_ever_having_had_a_place_goes_back_to_unconfirmed():
+    """Only the confirmation link may give such a family a place: it asks for payment (Ruling 51)."""
+    s = make_session(max_people=4)
+    # An organiser flagged it by hand; signing up again leaves the flag as it is.
+    su = make_signup(s, status=CANCELLED, cancelled_at=timezone.now(), late_cancel=True)
+    assert su.confirmed_at is None
+    assert services.rejoin_signup(su) == PENDING
+    assert status_of(su) == PENDING and su.cancelled_at is None and su.late_cancel
+    assert su.confirmed_at is None and su.waiting_since is None
+    assert s.headcount() == (0, 0)
+
+
+def test_rejoin_without_a_place_before_is_still_refused_once_the_session_started():
+    s = make_session(max_people=4)
+    su = make_signup(s, status=CANCELLED)
+    with pytest.raises(SignupClosed):
+        services.rejoin_signup(su, now=s.starts_at)
+    assert status_of(su) == CANCELLED
 
 
 def test_rejoin_of_a_party_bigger_than_the_session_is_refused():

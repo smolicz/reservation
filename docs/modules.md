@@ -40,9 +40,12 @@ It also confirms a sign-up on the waiting list. It returns
 `ConfirmOutcome.FULL` or `ConfirmOutcome.CLOSED` if the session filled up or
 started in the meantime, in which case you should refund, and
 `ConfirmOutcome.WAITING` if the sign-up was on the waiting list and still does
-not fit. The confirmation page itself calls `confirm_signup(signup,
-waiting_list=True)`, which puts a party that does not fit on the waiting list
-instead of returning `FULL`.
+not fit. A `WAITING` outcome after a payment means the place went to someone
+else while the family was paying: refund it like `FULL`. The family stays on
+the waiting list, and an organiser can give them a place by hand. The
+confirmation page itself calls `confirm_signup(signup, waiting_list=True)`,
+which puts a party that does not fit on the waiting list instead of returning
+`FULL`.
 
 When a place becomes free, the families on the waiting list move up on their
 own, in the order they joined, the first one who fits first, and get an email.

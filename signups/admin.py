@@ -2,7 +2,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
 from django.db import transaction
-from django.forms.models import BaseInlineFormSet
+from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
@@ -11,7 +11,7 @@ from django.utils.translation import ngettext
 
 from signups import pictures, services
 from signups.links import session_url
-from signups.models import Session, SessionPicture, Signup
+from signups.models import Session, SessionPicture, Signup, queue_order
 from signups.sharing import share_text, whatsapp_url
 
 
@@ -53,6 +53,35 @@ def _warn_failed(request, failed: int) -> None:
         )
 
 
+def _report_moved_up(request, moved) -> None:
+    """Name the families moved up, in queue order.
+
+    Those without an email address learn it only from the organiser."""
+    if moved:
+        messages.info(
+            request,
+            _("Moved up from the waiting list: %(names)s.")
+            % {"names": ", ".join(signup.name for signup in moved)},
+        )
+
+
+def _warn_too_big_to_move_up(request, session) -> None:
+    """A maximum below a waiting party's size leaves that family waiting for good."""
+    if session.max_people is None:
+        return
+    waiting = session.signups.filter(status=Signup.Status.WAITING).order_by(*queue_order())
+    too_big = [signup.name for signup in waiting if signup.party_size > session.max_people]
+    if too_big:
+        messages.warning(
+            request,
+            _(
+                "These families on the waiting list are larger than the new maximum "
+                "and cannot move up: %(names)s. Please tell them."
+            )
+            % {"names": ", ".join(too_big)},
+        )
+
+
 class ConfirmedByDefaultMixin:
     """Sign-ups an organiser types in are confirmed unless they say otherwise."""
 
@@ -85,6 +114,77 @@ class NamedFieldsMixin:
         return field
 
 
+class StaleCheckMixin:
+    """Refuses to save a sign-up that changed after the organiser's page was loaded.
+
+    For a sign-up that exists, each box also carries, hidden, the value the page
+    was loaded with, so `has_changed()` measures the organiser's own edits: a row
+    of the sign-up table they did not touch is not written. A sign-up they do save
+    is compared with the stored row first; if a family deregistered or moved up
+    meanwhile, the save is refused instead of putting the old values back.
+    """
+
+    # The sign-up's own page is saved even when nothing was edited, so it is always
+    # checked; Django skips an untouched table row, so a row is checked when edited.
+    check_unchanged = False
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk is not None:
+            for field in self._watched_fields().values():
+                field.show_hidden_initial = True
+
+    def _watched_fields(self) -> dict:
+        """The form's fields that hold a column of the sign-up (not its id or its session row)."""
+        columns = {f.name for f in self._meta.model._meta.concrete_fields if not f.primary_key}
+        return {
+            name: field for name, field in self.fields.items()
+            if name in columns and not isinstance(field, InlineForeignKeyField)
+        }
+
+    def _changed_meanwhile(self) -> bool:
+        fields = self._watched_fields()
+        rows = self._meta.model._default_manager.filter(pk=self.instance.pk)
+        stored = rows.values(*fields).first()
+        if stored is None:  # deleted meanwhile
+            return True
+        for name, field in fields.items():
+            seen = field.hidden_widget().value_from_datadict(
+                self.data, self.files, self.add_initial_prefix(name)
+            )
+            if field.has_changed(stored[name], seen):
+                return True
+        return False
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if (
+            self.instance.pk is not None
+            and (self.check_unchanged or self.has_changed())
+            and self._changed_meanwhile()
+        ):
+            # Django ignores the errors of a row marked for deletion: not deleted either.
+            self.cleaned_data.pop("DELETE", None)
+            raise forms.ValidationError(
+                _(
+                    "This sign-up was changed meanwhile, by the family or by the waiting list. "
+                    "Reload the page to see the change."
+                ),
+                code="changed_meanwhile",
+            )
+        return cleaned_data
+
+
+class SignupRowForm(StaleCheckMixin, forms.ModelForm):
+    """A row of the sign-up table on the session page."""
+
+
+class SignupAdminForm(StaleCheckMixin, forms.ModelForm):
+    """The sign-up's own page."""
+
+    check_unchanged = True
+
+
 class SignupFormSet(BaseInlineFormSet):
     def add_fields(self, form, index):
         super().add_fields(form, index)
@@ -95,6 +195,7 @@ class SignupFormSet(BaseInlineFormSet):
 class SignupInline(NamedFieldsMixin, ConfirmedByDefaultMixin, admin.TabularInline):
     name_every_field = True  # a table row: column headings only, no labels
     model = Signup
+    form = SignupRowForm
     formset = SignupFormSet
     fields = ["name", "email", "adults", "children", "status", "late_cancel", "no_show"]
     extra = 0
@@ -335,8 +436,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         if change and changed and not form.instance.is_cancelled:
             failed += services.session_changed(form.instance)
         # Every save can free places: a higher maximum, a deregistered or deleted sign-up.
-        failed += services.send_moved_up(services.move_up(form.instance))
+        moved = services.move_up(form.instance)
+        failed += services.send_moved_up(moved)
+        _report_moved_up(request, moved)
         _warn_failed(request, failed)
+        _warn_too_big_to_move_up(request, form.instance)
 
     @admin.action(description=_("Cancel selected sessions"))
     def cancel_sessions(self, request, queryset):
@@ -347,6 +451,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 
 @admin.register(Signup)
 class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
+    form = SignupAdminForm
     list_display = [
         "name", "email", "session", "adults", "children", "status",
         "late_cancel", "no_show", "manual",
@@ -365,11 +470,14 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
             Signup.objects.filter(pk=obj.pk).values_list("session_id", flat=True).first()
             if change else None
         )
+        if old_session_id not in (None, obj.session_id) and obj.status == Signup.Status.WAITING:
+            obj.waiting_since = timezone.now()  # another session's list: joins it at the end
         _prepare_for_save(obj, is_new=not change)
         super().save_model(request, obj, form, change)
         # A family put on the waiting list by hand while places are free moves
         # straight up again: nobody waits for a place that is free.
         moved = _move_up_sessions([obj.session_id, old_session_id] if old_session_id else [obj.session_id])
+        _report_moved_up(request, moved)
         _warn_failed(request, services.send_moved_up(moved))
 
     def delete_model(self, request, obj):
@@ -377,6 +485,7 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
         with transaction.atomic():
             super().delete_model(request, obj)
             moved = _move_up_sessions([session_id])
+        _report_moved_up(request, moved)
         _warn_failed(request, services.send_moved_up(moved))
 
     def delete_queryset(self, request, queryset):
@@ -384,6 +493,7 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
             session_ids = list(queryset.values_list("session_id", flat=True))
             super().delete_queryset(request, queryset)
             moved = _move_up_sessions(session_ids)
+        _report_moved_up(request, moved)
         _warn_failed(request, services.send_moved_up(moved))
 
     @admin.action(description=_("Mark as no-show"))

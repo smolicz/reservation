@@ -186,11 +186,16 @@ def confirm(request, token):
     session = signup.session
     # Payment comes first, and only for a party that gets a place right now.
     waiting_or_pending = signup.status in (Signup.Status.PENDING, Signup.Status.WAITING)
-    if waiting_or_pending and session.is_open() and services.fits_now(signup):
+    fits = waiting_or_pending and session.is_open() and services.fits_now(signup)
+    if fits:
         checkout = get_payments().checkout_url(signup, return_url=signup_urls(signup).manage)
         if checkout:
             return redirect(checkout)
-    outcome = services.confirm_signup(signup, waiting_list=True)
+    # A place is given here only after the module said nothing is due, or when
+    # payment is on arrival: a place freed since the check above is not skipped past it.
+    outcome = services.confirm_signup(
+        signup, waiting_list=True, give_place=fits or services.moves_up_automatically()
+    )
     context = {
         "signup": signup,
         "session": session,
@@ -226,6 +231,8 @@ def manage(request, token):
                 services.cancel_signup(signup)
             elif action == "rejoin":
                 rejoined = services.rejoin_signup(signup)
+                if rejoined == Signup.Status.PENDING:  # never had a place: the link asks for payment
+                    return redirect(reverse("confirm", args=[signup.token]))
                 if rejoined == Signup.Status.WAITING:
                     return redirect(reverse("manage", args=[signup.token]) + "?waiting=1")
             elif action == "update":

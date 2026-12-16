@@ -125,12 +125,16 @@ def request_signup(session, *, name, email, adults, children, now=None):
     return signup, created
 
 
-def confirm_signup(signup, now=None, *, waiting_list=False) -> ConfirmOutcome:
+def confirm_signup(signup, now=None, *, waiting_list=False, give_place=True) -> ConfirmOutcome:
     """Confirm a pending or waiting sign-up when its party fits.
 
     A party that does not fit joins the waiting list with ``waiting_list=True``
     (the confirmation link), else the outcome is FULL (a payment module after a
     payment). One already waiting stays waiting either way.
+
+    ``give_place=False`` treats a party that fits like one that does not: the
+    confirmation link passes it when it did not ask the payment module, so a
+    place that frees meanwhile is never given without the checkout (Ruling 52).
     """
     now = now or timezone.now()
     with transaction.atomic():
@@ -141,7 +145,7 @@ def confirm_signup(signup, now=None, *, waiting_list=False) -> ConfirmOutcome:
             return ConfirmOutcome.ALREADY_CONFIRMED
         if _too_big(session, signup.party_size):
             return ConfirmOutcome.FULL
-        if _fits(session, signup):
+        if give_place and _fits(session, signup):
             _give_place(signup, now)
             return ConfirmOutcome.CONFIRMED
         if signup.status == Signup.Status.WAITING:
@@ -186,7 +190,10 @@ def rejoin_signup(signup, now=None) -> Signup.Status:
     """Undo a deregistration: a place when the party fits, else the end of the
     waiting list. Returns the new status.
 
-    Coming back clears the late flag; on the waiting list it stays until moved up.
+    Only a sign-up that had a place before comes straight back. One that never
+    had a place returns to PENDING: the confirmation link gives it a place, and
+    takes the payment first (Ruling 51). Getting a place clears the late flag;
+    on the waiting list or unconfirmed it stays until then.
     """
     now = now or timezone.now()
     with transaction.atomic():
@@ -197,7 +204,11 @@ def rejoin_signup(signup, now=None) -> Signup.Status:
             return Signup.Status(signup.status)
         if _too_big(session, signup.party_size):
             raise NotEnoughPlaces
-        if _fits(session, signup):
+        if signup.confirmed_at is None:
+            signup.status = Signup.Status.PENDING
+            signup.cancelled_at = None
+            signup.save(update_fields=["status", "cancelled_at"])
+        elif _fits(session, signup):
             _give_place(signup, now)
         else:
             _join_waiting_list(signup, now)

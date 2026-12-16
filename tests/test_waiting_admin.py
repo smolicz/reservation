@@ -3,6 +3,7 @@ from datetime import timedelta
 from unittest import mock
 
 import pytest
+from django.contrib.messages import get_messages
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
@@ -23,14 +24,28 @@ def recipients():
     return [m.to for m in mail.outbox]
 
 
-def row(index, signup, **changes):
-    """One row of the sign-up table on the session page, as the browser posts it."""
-    data = {
-        "id": signup.pk, "session": signup.session_id, "name": signup.name, "email": signup.email,
-        "adults": signup.adults, "children": signup.children, "status": signup.status,
+def notes(response) -> list[tuple[str, str]]:
+    """The messages the organiser sees after the save, with their level."""
+    return [(m.level_tag, str(m)) for m in get_messages(response.wsgi_request)]
+
+
+def loaded_values(signup) -> dict:
+    """What an organiser page shows of a sign-up, and carries hidden as it was loaded."""
+    return {
+        "name": signup.name, "email": signup.email, "adults": signup.adults,
+        "children": signup.children, "status": signup.status,
+        "late_cancel": signup.late_cancel, "no_show": signup.no_show,
     }
-    data.update(changes)
-    return {f"signups-{index}-{k}": v for k, v in data.items() if v is not False}
+
+
+def row(index, signup, **changes):
+    """One row of the sign-up table on the session page, as the browser posts it:
+    the boxes with the organiser's changes, and hidden, the values the page was loaded with."""
+    loaded = loaded_values(signup)
+    shown = {"id": signup.pk, "session": signup.session_id, **loaded, **changes}
+    data = {f"signups-{index}-{k}": v for k, v in shown.items() if v is not False}
+    data.update({f"initial-signups-{index}-{k}": v for k, v in loaded.items()})
+    return data
 
 
 def table(*rows):
@@ -134,14 +149,58 @@ def test_an_organiser_setting_waiting_by_hand_sets_and_clears_waiting_since(admi
     assert su.status == CANCELLED and su.waiting_since is None
 
 
+def test_the_organiser_sees_who_moved_up_in_queue_order(admin_client):
+    s = make_session(max_people=2)
+    make_signup(s, adults=1, children=1)
+    now = timezone.now()
+    second = make_signup(s, status=WAITING, name="Brun", adults=1, children=0, waiting_since=now)
+    first = make_signup(
+        s, status=WAITING, name="Amrein", adults=1, children=0, email="",
+        waiting_since=now - timedelta(hours=1),
+    )
+    r = admin_client.post(change_url(s), session_post(s, max_people=4), **EN)
+    assert status_of(first) == CONFIRMED and status_of(second) == CONFIRMED
+    assert ("info", "Moved up from the waiting list: Amrein, Brun.") in notes(r)
+
+
+def test_a_save_that_moves_nobody_up_says_nothing_about_it(admin_client):
+    s, *_ = full_session()
+    r = admin_client.post(change_url(s), session_post(s, max_people=4, description="x"), **EN)
+    assert not any("Moved up" in text for _level, text in notes(r))
+
+
+def test_lowering_the_maximum_below_a_waiting_party_warns_the_organiser(admin_client):
+    s = make_session(max_people=6)
+    make_signup(s, adults=2, children=2)
+    make_signup(s, status=WAITING, name="Keller", adults=2, children=2)
+    make_signup(s, status=WAITING, name="Small", adults=1, children=0)
+    make_signup(s, status=WAITING, name="Meier", adults=2, children=3)
+    r = admin_client.post(change_url(s), session_post(s, max_people=3), **EN)
+    assert r.status_code == 302
+    assert (
+        "warning",
+        "These families on the waiting list are larger than the new maximum and cannot "
+        "move up: Keller, Meier. Please tell them.",
+    ) in notes(r)
+
+
+@pytest.mark.parametrize("maximum", [4, ""])
+def test_no_warning_when_every_waiting_party_fits_the_maximum(admin_client, maximum):
+    s = make_session(max_people=6)
+    make_signup(s, adults=2, children=2)
+    make_signup(s, status=WAITING, adults=2, children=2)
+    r = admin_client.post(change_url(s), session_post(s, max_people=maximum), **EN)
+    assert r.status_code == 302
+    assert not any("larger than the new maximum" in text for _level, text in notes(r))
+
+
 # ---- the sign-up's own page ----
 
 def signup_post(signup, **changes):
-    data = {
-        "session": signup.session_id, "name": signup.name, "email": signup.email,
-        "adults": signup.adults, "children": signup.children, "status": signup.status,
-    }
-    data.update(changes)
+    """The sign-up's own page as the browser posts it, like `row`."""
+    loaded = {"session": signup.session_id, **loaded_values(signup)}
+    data = {k: v for k, v in {**loaded, **changes}.items() if v is not False}
+    data.update({f"initial-{k}": v for k, v in loaded.items()})
     return data
 
 
@@ -154,6 +213,7 @@ def test_changing_the_status_on_the_signup_page_moves_up(admin_client):
     r = admin_client.post(signup_url(confirmed), signup_post(confirmed, status=CANCELLED), **EN)
     assert r.status_code == 302
     assert status_of(waiting) == CONFIRMED and recipients() == [[waiting.email]]
+    assert ("info", f"Moved up from the waiting list: {waiting.name}.") in notes(r)
 
 
 def test_moving_a_signup_to_another_session_moves_up_in_the_old_one(admin_client):
@@ -162,6 +222,22 @@ def test_moving_a_signup_to_another_session_moves_up_in_the_old_one(admin_client
     r = admin_client.post(signup_url(confirmed), signup_post(confirmed, session=elsewhere.pk), **EN)
     assert r.status_code == 302
     assert status_of(waiting) == CONFIRMED and recipients() == [[waiting.email]]
+
+
+def test_a_waiting_signup_moved_to_another_session_joins_the_end_of_its_list(admin_client):
+    s, *_, moving = full_session()
+    Signup.objects.filter(pk=moving.pk).update(waiting_since=timezone.now() - timedelta(days=2))
+    moving.refresh_from_db()
+    elsewhere, *_, already_waiting = full_session(title="Elsewhere")
+    before = timezone.now()
+    r = admin_client.post(
+        signup_url(moving), signup_post(moving, session=elsewhere.pk, status=WAITING), **EN
+    )
+    assert r.status_code == 302
+    moved = Signup.objects.get(pk=moving.pk)
+    assert moved.session_id == elsewhere.pk and moved.status == WAITING
+    assert moved.waiting_since >= before
+    assert (already_waiting.position(), moved.position()) == (1, 2)
 
 
 def test_saving_a_waiting_signup_in_a_full_session_moves_nobody(admin_client):
@@ -186,6 +262,7 @@ def test_deleting_a_signup_on_its_page_moves_up(admin_client):
     assert r.status_code == 302
     assert not Signup.objects.filter(pk=confirmed.pk).exists()
     assert status_of(waiting) == CONFIRMED and recipients() == [[waiting.email]]
+    assert ("info", f"Moved up from the waiting list: {waiting.name}.") in notes(r)
 
 
 def test_bulk_deleting_from_the_list_moves_up(admin_client):
@@ -200,6 +277,8 @@ def test_bulk_deleting_from_the_list_moves_up(admin_client):
     assert Signup.objects.filter(pk__in=[confirmed.pk, confirmed2.pk]).count() == 0
     assert status_of(waiting) == CONFIRMED and status_of(waiting2) == CONFIRMED
     assert sorted(recipients()) == sorted([[waiting.email], [waiting2.email]])
+    [moved_up] = [text for level, text in notes(r) if level == "info"]
+    assert waiting.name in moved_up and waiting2.name in moved_up
 
 
 def test_a_failing_notifier_warns_on_the_signup_page_too(admin_client):

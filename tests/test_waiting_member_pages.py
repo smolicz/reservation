@@ -1,5 +1,6 @@
 """The waiting list on the member pages: session page, confirmation link, member's page, home."""
 from datetime import timedelta
+from unittest import mock
 
 import pytest
 from django.core.cache import cache
@@ -7,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from modules.payments import PaymentProvider
+from signups import services
 from signups.models import Signup
 from tests.factories import make_session, make_signup
 
@@ -48,6 +50,10 @@ def confirm_url(signup):
 
 def manage_url(signup):
     return reverse("manage", args=[signup.token])
+
+
+def status_of(signup) -> str:
+    return Signup.objects.get(pk=signup.pk).status
 
 
 def test_full_session_page_offers_the_waiting_list(client):
@@ -176,7 +182,7 @@ def test_changing_the_numbers_while_waiting(client):
 
 def test_sign_up_again_when_full_shows_the_waiting_state_and_notice(client):
     s = full_session()
-    su = make_signup(s, status=Signup.Status.CANCELLED)
+    su = make_signup(s, status=Signup.Status.CANCELLED, confirmed_at=timezone.now())  # had a place
     r = client.post(manage_url(su), {"action": "rejoin"}, **EN)
     assert r.status_code == 302 and r.url == manage_url(su) + "?waiting=1"
     html = get(client, r.url)
@@ -186,11 +192,61 @@ def test_sign_up_again_when_full_shows_the_waiting_state_and_notice(client):
 
 def test_sign_up_again_with_room_is_confirmed_without_notice(client):
     s = make_session(max_people=5)
-    su = make_signup(s, status=Signup.Status.CANCELLED)
+    su = make_signup(s, status=Signup.Status.CANCELLED, confirmed_at=timezone.now())  # had a place
     r = client.post(manage_url(su), {"action": "rejoin"}, **EN)
     assert r.url == manage_url(su)
     assert Signup.objects.get(pk=su.pk).status == Signup.Status.CONFIRMED
     assert "waiting list" not in get(client, r.url)
+
+
+def test_leaving_the_waiting_list_and_signing_up_again_goes_through_the_checkout(client, settings):
+    settings.PAYMENT_BACKEND = "tests.test_waiting_member_pages.OnlinePayments"
+    s = make_session(max_people=2)
+    holder = make_signup(s, adults=1, children=1)
+    su = make_signup(s, status=Signup.Status.WAITING, adults=1, children=1)
+    client.post(manage_url(su), {"action": "cancel"}, **EN)  # "Leave the waiting list"
+    services.cancel_signup(Signup.objects.get(pk=holder.pk))  # a place frees; nobody moves up
+    r = client.post(manage_url(su), {"action": "rejoin"}, **EN)  # "Sign up again"
+    assert r.status_code == 302 and r.url == confirm_url(su)
+    assert status_of(su) == Signup.Status.PENDING
+    r = client.get(r.url, **EN)
+    assert r.status_code == 302 and r.url == "https://pay.example/checkout"
+    assert status_of(su) == Signup.Status.PENDING
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_signing_up_again_without_a_place_before_goes_through_the_link(client, full):
+    s = full_session() if full else make_session(max_people=5)
+    su = make_signup(s, status=Signup.Status.CANCELLED)  # left before ever having a place
+    r = client.post(manage_url(su), {"action": "rejoin"}, **EN)
+    assert r.status_code == 302 and r.url == confirm_url(su)
+    expected = Signup.Status.WAITING if full else Signup.Status.CONFIRMED
+    assert f'data-outcome="{expected}"' in get(client, r.url)
+    assert status_of(su) == expected
+
+
+@pytest.mark.parametrize("backend, expected", [
+    ("tests.test_waiting_member_pages.OnlinePayments", Signup.Status.WAITING),
+    ("modules.payments.PayOnArrival", Signup.Status.CONFIRMED),
+])
+def test_a_place_freed_while_the_link_opens_is_not_given_unpaid(
+    client, settings, backend, expected
+):
+    settings.PAYMENT_BACKEND = backend
+    s = make_session(max_people=2)
+    holder = make_signup(s, adults=1, children=1)
+    su = make_signup(s, status=Signup.Status.PENDING, adults=1, children=1)
+    real_fits_now = services.fits_now
+
+    def place_frees_right_after(signup):
+        fits = real_fits_now(signup)  # full: so no checkout
+        services.cancel_signup(Signup.objects.get(pk=holder.pk))  # commits meanwhile
+        return fits
+
+    with mock.patch.object(services, "fits_now", place_frees_right_after):
+        html = get(client, confirm_url(su))
+    assert status_of(su) == expected
+    assert f'data-outcome="{expected}"' in html
 
 
 def test_waiting_notice_needs_a_waiting_signup(client):
