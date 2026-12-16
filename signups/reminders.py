@@ -53,16 +53,23 @@ def send_reminders(now=None, dry_run=False) -> tuple[int, int]:
     for signup in due:
         # Claim first, so that overlapping runs send once.
         claimed = Signup.objects.filter(
-            pk=signup.pk, reminded_at__isnull=True, status=Signup.Status.CONFIRMED
+            pk=signup.pk, reminded_at__isnull=True, status=Signup.Status.CONFIRMED,
+            session__cancelled_at__isnull=True,
         ).update(reminded_at=now)
         if not claimed:
             continue
+        # The session may have changed since the selection: re-read it, and build the email from it.
+        session = Session.objects.get(pk=signup.session_id)
+        signup.session = session
+        if session.is_cancelled or not reminder_opens_at(session) <= now < session.cutoff_at:
+            _release(signup, now)
+            continue
         try:
             notifier.send(signup, messages.build_message(messages.REMINDER, signup))
-        except NotificationError:
+        except NotificationError as exc:
             _release(signup, now)
             failed += 1
-            logger.warning("Could not send the reminder for sign-up %s.", signup.pk)
+            logger.warning("Could not send the reminder for sign-up %s: %s", signup.pk, exc)
         except Exception:
             _release(signup, now)
             raise

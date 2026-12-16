@@ -90,8 +90,8 @@ version of the body in the club's colours (an empty string when there is
 none). `html` is the last field and has a default, so `Message(kind, subject,
 body)` still works, and a notifier that only sends text can ignore it; the
 built-in email notifier sends both parts. The kinds are
-`confirm`, `manage_link`, `session_changed`, `session_cancelled` and
-`moved_up` (a place became free and the family on the waiting list has it). Raise
+`confirm`, `manage_link`, `session_changed`, `session_cancelled`, `moved_up` (a place became free and
+the family on the waiting list has it) and `reminder` (the day before the deadline for deregistering). Raise
 `NotificationError` when the message cannot be handed over; the member or the
 organiser is then told that sending failed. A sign-up entered by an organiser
 may have no email address, so skip sign-ups you cannot reach.

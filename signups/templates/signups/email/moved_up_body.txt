@@ -8,6 +8,6 @@
 {% translate "If you cannot come after all, please deregister so the next family can have the place:" %}
 {{ urls.manage }}
 
-{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}
+{% if session.cutoff_hours %}{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}
 
-{{ club_name }}{% endautoescape %}
+{% endif %}{{ club_name }}{% endautoescape %}

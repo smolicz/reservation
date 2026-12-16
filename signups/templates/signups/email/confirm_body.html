@@ -7,6 +7,6 @@
 {% include "signups/email/_facts.html" with party=True %}
 <p style="margin:0 0 16px;">{% translate "If your plans change, deregister or change the numbers here:" %}<br>
 <a href="{{ urls.manage }}" style="color:{{ palette.link }};text-decoration:underline;">{% translate "Change or deregister" %}</a></p>
-<p style="margin:0 0 16px;">{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}</p>
+{% if session.cutoff_hours %}<p style="margin:0 0 16px;">{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}</p>{% endif %}
 <p style="margin:0;">{% translate "If you did not sign up, you can ignore this email." %}</p>
 {% endblock %}

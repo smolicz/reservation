@@ -1,4 +1,5 @@
 """The reminder the day before the deregistration deadline (spec §8)."""
+import datetime
 from datetime import timedelta
 from io import StringIO
 
@@ -472,3 +473,157 @@ def test_a_start_change_with_an_edited_inline_row_clears_reminders_and_saves_the
     assert r.status_code == 302
     assert fresh(a).name == "Renamed" and fresh(a).reminded_at is None
     assert fresh(b).reminded_at is None
+
+
+# ---- final review follow-ups (spec §9) ----
+
+def test_a_family_that_deregisters_between_selection_and_claim_gets_no_reminder(notifier, monkeypatch):
+    s = session_with_cutoff_at(NOW + 10 * HOUR)
+    a = make_signup(s)
+    real = reminders.due_reminders
+
+    def selected_then_deregistered(now):
+        result = real(now)
+        Signup.objects.filter(pk=a.pk).update(status=CANCELLED)
+        return result
+
+    monkeypatch.setattr(reminders, "due_reminders", selected_then_deregistered)
+    assert reminders.send_reminders(NOW) == (0, 0)
+    assert notifier.sent == []
+    assert fresh(a).reminded_at is None
+
+
+def test_a_session_cancelled_between_selection_and_claim_sends_nothing(notifier, monkeypatch):
+    s = session_with_cutoff_at(NOW + 10 * HOUR)
+    a = make_signup(s)
+    real = reminders.due_reminders
+
+    def selected_then_cancelled(now):
+        result = real(now)
+        Session.objects.filter(pk=s.pk).update(cancelled_at=now)
+        return result
+
+    monkeypatch.setattr(reminders, "due_reminders", selected_then_cancelled)
+    assert reminders.send_reminders(NOW) == (0, 0)
+    assert notifier.sent == []
+    assert fresh(a).reminded_at is None
+
+
+def test_a_session_moved_out_of_the_window_between_selection_and_claim_sends_nothing(
+    notifier, monkeypatch
+):
+    s = session_with_cutoff_at(NOW + 10 * HOUR)
+    a = make_signup(s)
+    real = reminders.due_reminders
+
+    def selected_then_moved(now):
+        result = real(now)
+        later = s.starts_at + timedelta(days=2)
+        Session.objects.filter(pk=s.pk).update(starts_at=later, ends_at=later + 2 * HOUR)
+        return result
+
+    monkeypatch.setattr(reminders, "due_reminders", selected_then_moved)
+    assert reminders.send_reminders(NOW) == (0, 0)
+    assert notifier.sent == []
+    assert fresh(a).reminded_at is None
+
+
+def test_the_email_is_built_from_the_session_as_it_is_at_the_claim(notifier, monkeypatch):
+    s = session_with_cutoff_at(NOW + 10 * HOUR, place="Old hall")
+    make_signup(s)
+    real = reminders.due_reminders
+
+    def selected_then_changed(now):
+        result = real(now)
+        Session.objects.filter(pk=s.pk).update(place="New hall")
+        return result
+
+    monkeypatch.setattr(reminders, "due_reminders", selected_then_changed)
+    assert reminders.send_reminders(NOW) == (1, 0)
+    body = notifier.sent[0][1].body
+    assert "New hall" in body and "Old hall" not in body
+
+
+def test_the_failure_log_names_the_reason(notifier, caplog):
+    s = session_with_cutoff_at(NOW + 10 * HOUR)
+    a = make_signup(s)
+    notifier.fail = {a.pk}
+    with caplog.at_level("WARNING", logger="signups"):
+        reminders.send_reminders(NOW)
+    messages_ = [r.getMessage() for r in caplog.records]
+    assert f"Could not send the reminder for sign-up {a.pk}: down" in messages_
+
+
+def test_cutoff_at_is_the_same_instant_on_a_daylight_saving_weekend():
+    import zoneinfo
+
+    zurich = zoneinfo.ZoneInfo("Europe/Zurich")
+    starts = datetime.datetime(2027, 3, 28, 10, 0, tzinfo=zurich)  # clocks go forward that night
+    s = Session(title="x", place="y", starts_at=starts, ends_at=starts + 2 * HOUR, cutoff_hours=24)
+    expected = datetime.datetime(2027, 3, 27, 9, 0, tzinfo=zurich)
+    assert expected == datetime.datetime(2027, 3, 27, 8, 0, tzinfo=datetime.UTC)
+    assert s.cutoff_at == expected
+    assert s.cutoff_at.utcoffset() == timedelta(0)
+    s.save()
+    assert Session.objects.get(pk=s.pk).cutoff_at == s.cutoff_at == expected
+
+
+def test_the_reminded_at_help_text_shows_on_the_signup_page(admin_client):
+    a = make_signup(session_with_cutoff_at(now_s() + 10 * HOUR))
+    page = admin_client.get(signup_url(a), **EN).content.decode()
+    assert (
+        "Also set when the family got its place within a day of the deadline: "
+        "no reminder is needed then."
+    ) in page
+
+
+def test_the_cutoff_help_text_shows_on_the_session_add_page(admin_client):
+    page = admin_client.get(reverse("admin:signups_session_add"), **EN).content.decode()
+    assert (
+        "Deregistering later than this many hours before the start is recorded as late. "
+        "Families who already had their reminder are not told about a change."
+    ) in page
+
+
+# ---- a cutoff of 0 hours has no "late" sentence ----
+
+NOTE = "Please note: deregistering less than"
+
+
+def six_parts(session):
+    from signups.messages import CONFIRM, MOVED_UP, REMINDER, build_message
+
+    signup = make_signup(session)
+    parts = []
+    for kind in (CONFIRM, MOVED_UP, REMINDER):
+        message = build_message(kind, signup)
+        parts += [message.body, message.html]
+    return parts
+
+
+@pytest.mark.parametrize("language", ["en"])
+def test_a_normal_session_keeps_the_late_sentence_in_all_six_parts(settings, language):
+    settings.LANGUAGE_CODE = language
+    parts = six_parts(make_session(cutoff_hours=24))
+    assert len(parts) == 6
+    assert all(f"{NOTE} 24 hours before the start" in p for p in parts)
+
+
+def test_a_session_without_cutoff_has_no_late_sentence_in_any_email_part(settings):
+    settings.LANGUAGE_CODE = "en"
+    parts = six_parts(make_session(cutoff_hours=0))
+    assert len(parts) == 6 and all(p for p in parts)
+    assert not any("less than 0 hours" in p or NOTE in p for p in parts)
+    for p in parts[::2]:  # the text versions: no stray run of blank lines
+        assert "\n\n\n" not in p
+
+
+def test_the_session_page_for_a_cutoff_of_0_says_any_time(client, settings):
+    settings.LANGUAGE_CODE = "en"
+    s = make_session(cutoff_hours=0)
+    page = client.get(reverse("session_detail", args=[s.public_id])).content.decode()
+    assert "You can deregister at any time before the start." in page
+    assert "less than 0 hours" not in page
+    s24 = make_session(cutoff_hours=24)
+    page = client.get(reverse("session_detail", args=[s24.public_id])).content.decode()
+    assert "Deregistering less than 24 hours before the start" in page

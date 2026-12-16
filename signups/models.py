@@ -1,5 +1,5 @@
 import secrets
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -45,7 +45,10 @@ class Session(models.Model):
     )
     cutoff_hours = models.PositiveIntegerField(
         _("cancellation cutoff (hours)"), default=24,
-        help_text=_("Deregistering later than this many hours before the start is recorded as late."),
+        help_text=_(
+            "Deregistering later than this many hours before the start is recorded as late. "
+            "Families who already had their reminder are not told about a change."
+        ),
     )
     cancelled_at = models.DateTimeField(_("cancelled at"), null=True, blank=True, editable=False)
     is_example = models.BooleanField(_("example"), default=False, editable=False)
@@ -60,7 +63,7 @@ class Session(models.Model):
 
     @property
     def cutoff_at(self):
-        return self.starts_at - timedelta(hours=self.cutoff_hours)
+        return self.starts_at.astimezone(UTC) - timedelta(hours=self.cutoff_hours)
 
     @property
     def is_cancelled(self) -> bool:
@@ -121,7 +124,13 @@ class Signup(models.Model):
     waiting_since = models.DateTimeField(
         _("on the waiting list since"), null=True, blank=True, editable=False
     )
-    reminded_at = models.DateTimeField(_("reminder sent"), null=True, blank=True, editable=False)
+    reminded_at = models.DateTimeField(
+        _("reminder sent"), null=True, blank=True, editable=False,
+        help_text=_(
+            "Also set when the family got its place within a day of the deadline: "
+            "no reminder is needed then."
+        ),
+    )
 
     class Meta:
         verbose_name = _("sign-up")

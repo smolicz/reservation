@@ -202,11 +202,11 @@ session. A family that cannot come can still deregister in time, without it
 being recorded as late, and the place goes to the next family on the waiting
 list.
 
-There is no reminder for families on the waiting list, for example sessions,
+There is no reminder for families on the waiting list, for the example sessions,
 for cancelled sessions, or for families who got their place in the last day
-before the deadline (they have just had an email). If you move a session to a
+before the deadline (they have just been told, or have just acted). If you move a session to a
 later time, the reminder follows the new time. The sign-up's page in the
-organiser area shows when its reminder was sent.
+organiser area shows when its reminder was sent, or that none was needed.
 
 Reminders are sent by a command that you schedule hourly, next to the daily
 clean-up (see **Deleting old data**):

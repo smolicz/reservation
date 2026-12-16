@@ -5,5 +5,5 @@
 {% include "signups/email/_facts.html" with party=True %}
 <p style="margin:0;">{% blocktranslate with day=session.cutoff_at|date:"l" date=session.cutoff_at|date:"DATE_FORMAT" time=session.cutoff_at|date:"H:i" %}If you cannot come, please deregister by {{ day }}, {{ date }}, {{ time }}, so the next family can have the place:{% endblocktranslate %}</p>
 {% translate "Change or deregister" as label %}{% include "signups/email/_button.html" with href=urls.manage label=label %}
-<p style="margin:0;">{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}</p>
+{% if session.cutoff_hours %}<p style="margin:0;">{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}</p>{% endif %}
 {% endblock %}

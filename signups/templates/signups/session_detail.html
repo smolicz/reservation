@@ -43,6 +43,6 @@
       <button type="submit">{% if state == "full" %}{% translate "Join the waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</button>
     </form>
   </section>
-  <p class="rule">{% blocktranslate with hours=session.cutoff_hours %}You can deregister at any time before the start. Deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}</p>
+  <p class="rule">{% if session.cutoff_hours %}{% blocktranslate with hours=session.cutoff_hours %}You can deregister at any time before the start. Deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}{% else %}{% translate "You can deregister at any time before the start." %}{% endif %}</p>
 {% endif %}
 {% endblock %}
