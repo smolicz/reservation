@@ -348,8 +348,8 @@ previews** at the top.
 - **Your styles:** to keep a look of your own, such as "Summer" or
   "Christmas market", type its name under **Save this look as a style** at
   the end of the page and save. The style keeps the whole look: colours,
-  fonts, background, corners, header, pattern, layout, text size and dark
-  mode. Its button then appears under **Your styles**, between the
+  fonts, background, corners, cards, header, pattern, layout, text size and
+  dark mode. Its button then appears under **Your styles**, between the
   ready-made styles and **Recently used**, and puts the look back into the
   form and the previews with one click. Saving a name you already used (in
   any capitals) replaces that style in its place. Up to six styles are
@@ -391,6 +391,11 @@ previews** at the top.
   programme, the share picture, link previews and the home-screen icon use
   it too. The ready-made styles set it: Alpine, Meadow and Harbour their own,
   the others **Same as the text**.
+- **Cards:** how the boxes on the families' pages (the welcome, each session,
+  the spotlight, the sign-up form) stand out: **Soft shadow** (the default),
+  **Outlined** (a thin line, no shadow) or **Bold** (a thick dark outline and
+  a solid shadow in the club colour, for a playful look); the ready-made
+  styles leave this choice as it is.
 - **Header:** the band at the top of every page is either light, or in the
   club colour with the club name in white or dark letters, whichever reads
   better. In dark mode the band is a deep shade of the club colour. A logo

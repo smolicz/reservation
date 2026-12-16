@@ -77,6 +77,10 @@ narrower one they are below it, and **See the previews** at the top jumps there.
 7. **Header pattern** (dots, waves, confetti) and **Layout of the home page** (list or
    picture cards).
    **Expect:** the home preview changes; the pattern sits at the right end of the band.
+   Then **Cards** (after **Corners**): try **Outlined**, then **Bold**.
+   **Expect:** every box in both previews (the welcome, each session, the spotlight, the
+   sign-up form) gets a thin line, then a thick dark outline with a solid shadow in the
+   club colour. A ready-made style keeps your choice.
 8. **Text size:** choose Larger.
    **Expect:** all text in both previews grows by about an eighth; nothing runs off the
    side. The organiser area, emails and the printable programme keep their size.

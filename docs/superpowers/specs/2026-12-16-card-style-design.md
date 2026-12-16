@@ -273,3 +273,14 @@ Where one of them contradicts a ruling above, this section wins.
   ready-made styles «carry none of the other four»; with the card style they are five, so
   it says «five». The word has the same length, so the script is the 15367 bytes of Ruling
   575 and this is still its only change in behaviour.
+- **Ruling 576f — the focus ring on a bold card, seen.** (Builder.) In the browser check the
+  3px ring (2px away) is painted above the 4px offset shadow. Top and left show the ring
+  with its gap; bottom and right, where ring and shadow overlap, they are usually the same
+  colour (the link colour and the outline shade are both the club colour for most clubs)
+  and read as one wider band, and the card's own outline turns link-coloured as on hover.
+  A focused bold card is clearly unlike an unfocused one in light and dark, so the overlap
+  is accepted as Ruling 571 allows, and no rule is added.
+- **Ruling 576g — README and tour.** (Builder.) The README gets a **Cards** item between
+  **Font for headings** and **Header**, the order of the editor's sections, and names
+  the cards among what a saved style keeps. The tour folds the step into step 7, as the
+  plan allows: «7b.» is not a list number Markdown keeps, so it would join step 7's text.
