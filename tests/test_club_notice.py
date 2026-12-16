@@ -564,8 +564,9 @@ def test_the_editor_shows_both_fields_with_their_labels_and_help(admin_client):
     assert unescape(help_of(html, "notice_text")) == TEXT_HELP
     assert unescape(help_of(html, "notice_until")) == UNTIL_HELP
     order = re.findall(r'<div class="form-row[^"]*\bfield-(\w+)', html)
-    assert order[order.index("welcome_text") + 1:order.index("welcome_text") + 4] == [
-        "notice_text", "notice_until", "accent"]
+    # «Your club» ends with the welcome text's style since round 71 (re-pinned by Ruling 2727).
+    assert order[order.index("welcome_text") + 1:order.index("welcome_text") + 5] == [
+        "welcome_style", "notice_text", "notice_until", "accent"]
 
 
 def test_the_date_has_the_admin_calendar(admin_client):

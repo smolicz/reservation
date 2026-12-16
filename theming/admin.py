@@ -56,6 +56,7 @@ _CHOICES = {
     "text_size": Appearance.TextSize.values,
     "dark_mode": Appearance.DarkMode.values,
     "cover_tint": Appearance.CoverTint.values,  # not a look: the picture's (Ruling 1807)
+    "welcome_style": Appearance.WelcomeStyle.values,  # not a look: the text's (Ruling 2725)
 }
 # Ruling 152: what an earlier look's button adds for a field whose value differs in the row.
 _DIFFERENCES = {
@@ -355,6 +356,7 @@ def preview_appearance(params) -> Appearance:
         cover_focus=saved.cover_focus,
         cover_style=saved.cover_style,
         cover_tint=saved.cover_tint,
+        welcome_style=saved.welcome_style,
         updated_at=saved.updated_at,
     )
     try:
@@ -542,7 +544,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         # (Rulings 351, 448). The look's fields keep their order within a section (Ruling 422).
         fieldsets = [
             (_("Your club"), {"fields": ["club_name", *logo, "logo_alone", "home_screen_icons",
-                                         "welcome_text"]}),
+                                         "welcome_text", "welcome_style"]}),  # Ruling 2727
             (_("Notice"), {"fields": ["notice_text", "notice_until"]}),  # Ruling 490
             (_("Colours"), {"fields": ["accent", "second_colour", "background", "dark_mode"]}),
             (_("Letters"), {"fields": ["font", "heading_font", "text_size"]}),
@@ -762,6 +764,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,
                 "cover_focus": obj.cover_focus, "cover_style": obj.cover_style, "cover_tint": obj.cover_tint,
+                "welcome_style": obj.welcome_style,
                 "logo_alone": "1" if obj.logo_alone else "0",
                 "month_overview": "1" if obj.month_overview else "0"}
         # Each preview shows what a device in its mode gets; the one that shows the other mode's

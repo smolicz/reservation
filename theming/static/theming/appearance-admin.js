@@ -100,7 +100,7 @@
   const sixDigits = /^#[0-9a-f]{6}$/i;
   const { club_name: clubName, welcome_text: welcome, notice_text: notice, cover_focus: focus, remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;
   const month = form.elements.month_overview; // not a look (Ruling 900)
-  const covers = ["cover_style", "cover_tint"].map((name) => form.elements[name]).filter(Boolean); // not looks (Rulings 1402, 1802)
+  const covers = ["cover_style", "cover_tint", "welcome_style"].map((name) => form.elements[name]).filter(Boolean); // not looks
   let timer = null;
   let coverUrl = null; // object URL of the chosen cover file; it never leaves the browser
 

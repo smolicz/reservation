@@ -133,6 +133,13 @@ class AppearanceForm(forms.ModelForm):
         help_text=_("Drawn by the browser: the file stays as it is, and link previews show it as taken."),
     )
     remove_cover = forms.BooleanField(label=_("Remove cover picture"), required=False)
+    # The welcome text's, saved like the cover's choices (Ruling 2724): empty means unchanged.
+    welcome_style = forms.ChoiceField(
+        label=Appearance._meta.get_field("welcome_style").verbose_name,
+        choices=Appearance.WelcomeStyle.choices,
+        required=False,
+        help_text=Appearance._meta.get_field("welcome_style").help_text,
+    )
     # A look passed on as one line (Rulings 866, 876): a readable code is taken over in
     # __init__, so every check, changed_data and a re-shown form see it. Never stored.
     apply_code = forms.CharField(
@@ -210,6 +217,8 @@ class AppearanceForm(forms.ModelForm):
         self.fields["cover_style"].initial = self._cover_style_before
         self._cover_tint_before = self.instance.cover_tint
         self.fields["cover_tint"].initial = self._cover_tint_before
+        self._welcome_style_before = self.instance.welcome_style
+        self.fields["welcome_style"].initial = self._welcome_style_before
         if "remove_styles" in self.fields:  # the admin leaves out what it does not show (Ruling 972)
             self.fields["remove_styles"].queryset = SavedStyle.objects.all()
             self.fields["remove_styles"].bound_field_class = LabelWithId
@@ -463,6 +472,7 @@ class AppearanceForm(forms.ModelForm):
         # How any cover sits, not a choice about this picture: the sample stays one (Ruling 1440a).
         appearance.cover_style = data.get("cover_style") or self._cover_style_before
         appearance.cover_tint = data.get("cover_tint") or self._cover_tint_before  # the same (Ruling 1809)
+        appearance.welcome_style = data.get("welcome_style") or self._welcome_style_before  # Ruling 2724
         if data.get("cover_upload"):
             appearance.set_cover(data["cover_upload"])  # also clears the sample flag
         elif data.get("remove_cover"):

@@ -632,8 +632,8 @@ def test_the_script_sends_the_style_and_follows_it_at_once():
     """Ruling 1424: sent to the page previews, followed at once, guarded for a page without the
     field. Re-pinned by Ruling 1807: one list of the cover's fields, with its colours."""
     script = SCRIPT.read_text(encoding="utf-8")
-    assert ('\n  const covers = ["cover_style", "cover_tint"].map((name) => form.elements[name]).filter(Boolean);'
-            " // not looks (Rulings 1402, 1802)\n") in script
+    assert ('\n  const covers = ["cover_style", "cover_tint", "welcome_style"].map((name) => form.elements[name])'
+            ".filter(Boolean); // not looks\n") in script  # re-pinned by Rulings 2725, 2750b
     pages_only = script[script.index('if (!frame.hasAttribute("data-fit-height")) {\n      params.set("page"'):]
     pages_only = pages_only[:pages_only.index("\n    }\n")]
     assert ('\n      params.set("cover_focus", focus.value);\n'

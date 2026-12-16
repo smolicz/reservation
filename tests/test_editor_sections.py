@@ -16,7 +16,9 @@ from theming.history import LOOK
 pytestmark = pytest.mark.django_db
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 READ_ONLY = set(AppearanceAdmin.readonly_fields)
-FORM_ONLY = set(AppearanceForm.declared_fields)  # the uploads, the ticks, the focus, the styles
+# The uploads, the ticks, the focus, the styles. The welcome's style is declared only so a post
+# without it keeps it (Ruling 2724); a viewer sees its model field read only (Ruling 2750c).
+FORM_ONLY = set(AppearanceForm.declared_fields) - {"welcome_style"}
 
 COLOURS = ("Colours", ["accent", "second_colour", "background", "dark_mode"])
 LETTERS = ("Letters", ["font", "heading_font", "text_size"])
@@ -50,7 +52,8 @@ def with_a_logo():
 
 def test_an_editor_without_logo_cover_or_styles(admin_client):
     assert sections(editor(admin_client)) == [
-        ("Your club", ["club_name", "logo_upload", "logo_alone", "home_screen_icons", "welcome_text"]),
+        ("Your club", ["club_name", "logo_upload", "logo_alone", "home_screen_icons", "welcome_text",
+                       "welcome_style"]),  # Ruling 2727
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_upload", "cover_focus", "cover_style", "cover_tint"]),  # re-pinned by Ruling 1801
         CONTACT,
@@ -64,7 +67,7 @@ def test_an_editor_with_logo_cover_and_styles(admin_client):
     make_styles("Summer")
     assert sections(editor(admin_client)) == [
         ("Your club", ["club_name", "current_logo", "logo_upload", "remove_logo", "logo_alone",
-                       "home_screen_icons", "welcome_text"]),
+                       "home_screen_icons", "welcome_text", "welcome_style"]),  # Ruling 2727
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_previews", "cover_upload", "cover_focus", "cover_style", "cover_tint",
                            "remove_cover"]),  # re-pinned by Ruling 1801 (Ruling 1422 before)
@@ -78,7 +81,7 @@ def test_a_viewer_without_logo_or_cover(client):
     make_styles("Summer")
     response = editor(staff_client(client, "view_appearance"))
     assert sections(response) == [
-        ("Your club", ["club_name", "logo_alone", "home_screen_icons", "welcome_text"]),
+        ("Your club", ["club_name", "logo_alone", "home_screen_icons", "welcome_text", "welcome_style"]),
         NOTICE, COLOURS, LETTERS, SHAPES, HOME, CONTACT,
         ("Your styles", ["look_code"]),  # round 52: the code alone (Ruling 875)
     ]
@@ -90,7 +93,8 @@ def test_a_viewer_with_logo_and_cover(client):
     make_styles("Summer")
     response = editor(staff_client(client, "view_appearance"))
     assert sections(response) == [
-        ("Your club", ["club_name", "current_logo", "logo_alone", "home_screen_icons", "welcome_text"]),
+        ("Your club", ["club_name", "current_logo", "logo_alone", "home_screen_icons", "welcome_text",
+                       "welcome_style"]),
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_previews"]),
         CONTACT,
@@ -150,7 +154,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     fields = [name for name in names if name not in ("csrfmiddlewaretoken", "_save", "_continue")]
     assert fields == [
-        "club_name", "logo_upload", "logo_alone", "welcome_text",
+        "club_name", "logo_upload", "logo_alone", "welcome_text", "welcome_style",  # Ruling 2727
         "notice_text", "notice_until",
         "accent", "second_colour", "background", "dark_mode",
         "font", "heading_font", "text_size",
@@ -206,7 +210,7 @@ TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
 # appearance-admin.js as round 34 left it: this round does not change it (Rulings 427, 452).
 # Round 38 sends the notice's text to the previews (Ruling 507), so the pin is that file now.
-SCRIPT_SHA256 = "3776d91a3f58a8bd9b4c3b7a94f512945ff784f3f003823a6c8f91e4cdbf7cbd"  # re-pinned by Ruling 2365 (Ruling 1850h before)
+SCRIPT_SHA256 = "23610bad43b2f881f8936b9e842d7829b050c0831867302fc62b4b773b09f6c0"  # re-pinned by Rulings 2365, 2725, 2750b (Ruling 1850h before)
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 

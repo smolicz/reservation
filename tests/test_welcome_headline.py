@@ -416,3 +416,207 @@ def test_the_lead_stays_below_the_h1(width):
     assert lead_px(width) < h1 and lead_px(width, long=True) < lead_px(width)
     site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
     assert "h1 { font-size: clamp(1.6rem, 5vw, 2.1rem);" in site
+
+
+# --- the editor (Rulings 2708, 2724, 2725, 2727; plan task 4) ------------------------------------
+
+from html import unescape  # noqa: E402
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from django import forms  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, form_data, staff_client  # noqa: E402
+from theming.admin import _CHOICES, preview_appearance  # noqa: E402
+from theming.forms import OPTIONAL_FIELDS, AppearanceForm  # noqa: E402
+from theming.look_code import look_code  # noqa: E402
+
+PREVIEW_URL = "/admin/theming/appearance/preview/"
+EMAIL_PREVIEW_URL = PREVIEW_URL + "email/"
+SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+DEFAULT_CODE = "look2/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight"
+
+
+def stored() -> Appearance:
+    return Appearance.objects.get(pk=1)
+
+
+def test_the_form_declares_it_like_the_covers_choices():
+    """Ruling 2724: a select, and empty means unchanged, so a post without it keeps the style."""
+    field = AppearanceForm.declared_fields["welcome_style"]
+    assert type(field) is forms.ChoiceField and type(field.widget) is forms.Select
+    assert field.required is False
+    assert list(field.choices) == list(Appearance.WelcomeStyle.choices)
+    with translation.override("en"):
+        assert (str(field.label), str(field.help_text)) == (LABEL, HELP)
+    assert "welcome_style" not in AppearanceForm.Meta.fields and "welcome_style" not in OPTIONAL_FIELDS
+    assert AppearanceForm(instance=set_appearance(welcome_style="headline"))["welcome_style"].initial == "headline"
+
+
+@pytest.mark.parametrize("style", STYLES)
+def test_the_editor_saves_the_style(admin_client, style):
+    set_appearance(welcome_style="headline" if style == "plain" else "plain", welcome_text=TEXT)
+    assert admin_client.post(CHANGE_URL, form_data(welcome_text=TEXT, welcome_style=style)).status_code == 302
+    assert stored().welcome_style == style
+
+
+def test_a_post_without_the_style_keeps_the_stored_one(admin_client):
+    set_appearance(welcome_style="headline")
+    assert admin_client.post(CHANGE_URL, form_data(club_name="Renamed")).status_code == 302
+    assert (stored().club_name, stored().welcome_style) == ("Renamed", "headline")
+    assert admin_client.post(CHANGE_URL, form_data(welcome_style="")).status_code == 302
+    assert stored().welcome_style == "headline"
+
+
+def test_an_unknown_style_is_refused_and_changes_nothing(admin_client):
+    set_appearance(welcome_style="headline")
+    response = admin_client.post(CHANGE_URL, form_data(welcome_style="huge", club_name="After"), **EN)
+    assert response.status_code == 200
+    assert "Select a valid choice. huge is not one of the available choices." in response.content.decode()
+    assert (stored().welcome_style, stored().club_name) == ("headline", "")
+
+
+def test_a_new_style_records_no_earlier_look_and_no_look_carries_it(admin_client):
+    """Ruling 2702: not a change of look; a style saved with it, a pasted code and the look code
+    leave it alone."""
+    set_appearance(welcome_text=TEXT)
+    assert admin_client.post(CHANGE_URL, form_data(welcome_style="headline", welcome_text=TEXT)).status_code == 302
+    assert not EarlierLook.objects.exists()
+    assert look_code({name: getattr(stored(), name) for name in LOOK}) == DEFAULT_CODE
+    assert admin_client.post(CHANGE_URL, form_data(save_style_as="Sommer", welcome_text=TEXT)).status_code == 302
+    assert not hasattr(SavedStyle.objects.get(), "welcome_style")
+    other = "look2/e4572e/2e86ab/tinted/classic/modern/round/bold/rise/colour/confetti/cards/larger/on/wave"
+    assert admin_client.post(CHANGE_URL, form_data(apply_code=other, welcome_text=TEXT)).status_code == 302
+    assert (stored().layout, stored().welcome_style) == ("cards", "headline")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert "data-welcome_style" not in html
+
+
+# --- in «Your club», right after the welcome text (Ruling 2727) ----------------------------------
+
+def rows(html):
+    return re.findall(r'<div class="form-row[^"]*\bfield-(\w+)', html)
+
+
+def test_the_editor_shows_it_right_after_the_welcome_text(admin_client):
+    set_appearance(welcome_style="headline")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    found = rows(html)
+    assert found[found.index("welcome_text") + 1] == "welcome_style"
+    assert found[found.index("welcome_style") + 1] == "notice_text"  # the next section's first
+    select = re.search(r'<select name="welcome_style"[^>]*>(.*?)</select>', html, re.S)
+    assert 'id="id_welcome_style"' in select.group(0)
+    options = re.findall(r'<option value="(\w+)"( selected)?>([^<]*)</option>', select.group(1))
+    assert options == [("plain", "", "Plain text"), ("headline", " selected", "First line as a headline")]
+    assert re.search(r'<label[^>]*for="id_welcome_style"[^>]*>Style of the welcome text:</label>', html)
+    assert '<div class="help" id="id_welcome_style_helptext">' in html
+    assert HELP.replace("“", "&ldquo;") in html or HELP in html
+
+
+def test_a_viewer_sees_the_style_read_only(client):
+    set_appearance(welcome_style="headline", welcome_text=TEXT)
+    html = staff_client(client, "view_appearance").get(CHANGE_URL, **EN).content.decode()
+    assert 'name="welcome_style"' not in html
+    row = html[html.index("field-welcome_style"):]
+    row = row[:row.index('<div class="form-row')] if '<div class="form-row' in row else row
+    assert "Style of the welcome text" in row and "First line as a headline" in row
+
+
+# --- the editor's previews (Rulings 2708, 2725, 2726) --------------------------------------------
+
+def test_the_preview_checks_it_against_the_two_values():
+    assert _CHOICES["welcome_style"] == ["plain", "headline"]
+
+
+def test_the_preview_follows_a_valid_parameter_and_keeps_the_saved_style_otherwise():
+    assert preview_appearance({}).welcome_style == "plain"
+    set_appearance(welcome_style="headline")
+    assert preview_appearance({}).welcome_style == "headline"  # the saved style
+    for style in STYLES:
+        assert preview_appearance({"welcome_style": style}).welcome_style == style
+    for odd in ("", "huge", "HEADLINE", "headline "):
+        assert preview_appearance({"welcome_style": odd}).welcome_style == "headline", odd
+    assert stored().welcome_style == "headline"  # nothing saved
+
+
+def preview(client, url=PREVIEW_URL, **params):
+    response = client.get(url, params, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_home_preview_shows_the_chosen_style(admin_client, mode):
+    set_appearance(welcome_text=TEXT)  # saved plain
+    words = f'<div class="welcome-words"><p class="welcome-lead">{SHORT}</p>{REST}</div>'
+    html = preview(admin_client, mode=mode)
+    assert words not in html and "welcome.css" not in html
+    html = preview(admin_client, mode=mode, welcome_style="headline")
+    assert words in welcome(html) and SHEET in head(html)
+    assert 'data-pick="welcome" data-pick-label="Welcome text"' in welcome(html)  # round 65's mark stays
+    # With the text as typed, before it is saved.
+    html = preview(admin_client, mode=mode, welcome_style="headline", welcome_text="Hallo!\nmehr")
+    assert '<p class="welcome-lead">Hallo!</p><p>mehr</p>' in html
+    set_appearance(welcome_style="headline")
+    assert words in preview(admin_client, mode=mode)  # the saved style without the parameter
+    assert words in preview(admin_client, mode=mode, welcome_style="huge")  # a bad value: the saved one
+    assert words not in preview(admin_client, mode=mode, welcome_style="plain")
+
+
+@pytest.mark.parametrize("cover", ["band", "tall", "beside"])
+def test_the_preview_shows_it_in_every_cover_style(admin_client, cover):
+    with_cover(welcome_text=TEXT)
+    html = preview(admin_client, cover_style=cover, welcome_style="headline")
+    assert f'<p class="welcome-lead">{SHORT}</p>' in welcome(html) and SHEET in head(html)
+
+
+def preview_sources(html):
+    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    pages = [parse_qs(urlsplit(src).query) for src in sources if src.startswith(PREVIEW_URL + "?")]
+    emails = [parse_qs(urlsplit(src).query) for src in sources if src.startswith(EMAIL_PREVIEW_URL + "?")]
+    assert len(pages) == 2 and len(emails) == 1
+    return pages, emails[0]
+
+
+@pytest.mark.parametrize("style", STYLES)
+def test_the_previews_open_with_the_saved_style(admin_client, style):
+    set_appearance(welcome_style=style, welcome_text=TEXT)
+    pages, email = preview_sources(admin_client.get(CHANGE_URL, **EN).content.decode())
+    assert all(query["welcome_style"] == [style] for query in pages)
+    assert "welcome_style" not in email  # the email has no welcome text
+
+
+def test_after_a_failed_save_the_previews_open_with_the_typed_style(admin_client):
+    set_appearance(welcome_text=TEXT)
+    response = admin_client.post(CHANGE_URL, form_data(welcome_style="headline", accent="nonsense"), **EN)
+    assert response.status_code == 200
+    pages, _email = preview_sources(response.content.decode())
+    assert all(query["welcome_style"] == ["headline"] for query in pages)
+    assert stored().welcome_style == "plain"
+
+
+def test_the_phone_preview_link_shows_the_saved_style():
+    """Ruling 2726: the link carries the look alone; preview_theme keeps the saved text and style."""
+    set_appearance(welcome_style="headline", welcome_text=TEXT)
+    look = {name: getattr(stored(), name) for name in LOOK}
+    assert preview_theme(look).welcome_words == (SHORT, REST[3:-4].replace("<br>", "\n"), False)
+
+
+# --- the editor's script (Ruling 2725) -----------------------------------------------------------
+
+LIST = ('\n  const covers = ["cover_style", "cover_tint", "welcome_style"].map((name) => form.elements[name])'
+        ".filter(Boolean); // not looks\n")
+
+
+def test_the_script_sends_the_style_with_the_covers_choices():
+    """One more name in the list of fields that are not looks (Rulings 1402, 1802, 2702): sent to
+    the two page previews, which reload at once on a change; the email preview takes none of
+    them. The comment no longer names the rulings, so the script stays within its cap once
+    merged with Ruling 2365's three lines (Ruling 2750b)."""
+    script = SCRIPT.read_text(encoding="utf-8")
+    assert LIST in script
+    assert script.count("welcome_style") == 1
+    pages_only = script[script.index('if (!frame.hasAttribute("data-fit-height")) {\n      params.set("page"'):]
+    pages_only = pages_only[:pages_only.index("\n    }\n")]
+    assert "      for (const field of covers) {\n        params.set(field.name, field.value);\n      }\n" in pages_only
+    assert '\n  for (const field of covers) {\n    field.addEventListener("change", reloadPreviews);\n  }\n' in script
+    assert len(SCRIPT.read_bytes()) <= 16800  # the cap stays (Ruling 2725)

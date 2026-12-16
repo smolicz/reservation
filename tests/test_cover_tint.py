@@ -653,8 +653,10 @@ def test_the_email_preview_ignores_the_tint(admin_client):
 from hashlib import sha256  # noqa: E402
 
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
-COVERS = ('\n  const covers = ["cover_style", "cover_tint"].map((name) => form.elements[name]).filter(Boolean);'
-          " // not looks (Rulings 1402, 1802)\n")
+# Re-pinned by Rulings 2725, 2750b: the welcome's style is sent the same way, one more name in
+# the list; the comment no longer names the rulings (1402, 1802, 2702), the tests do.
+COVERS = ('\n  const covers = ["cover_style", "cover_tint", "welcome_style"].map((name) => form.elements[name])'
+          '.filter(Boolean); // not looks\n')
 
 
 def test_the_script_handles_the_cover_fields_as_one_list():
