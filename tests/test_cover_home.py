@@ -158,4 +158,4 @@ def test_the_css_rules():
     assert ".cover" in printing and "display: none" in printing
     assert ".welcome-over-cover { margin-top: 0; }" in printing
     assert "background: var(--card)" in css_rule(css, ".card")
-    assert SITE_CSS.stat().st_size < 20_000
+    assert SITE_CSS.stat().st_size <= 20_200

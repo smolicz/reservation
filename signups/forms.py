@@ -3,6 +3,10 @@ from django.utils.translation import gettext_lazy as _
 
 from signups.services import MAX_PARTY
 
+# The code of the "at least one person" error, which the session page shows under the
+# numbers rather than at the top of the form (Rulings 600, 615).
+NO_PEOPLE = "no_people"
+
 # Labels for the − and + buttons that steppers.js puts around each number field.
 STEPPER_LABELS = {
     "adults": (_("Fewer adults"), _("More adults")),
@@ -26,7 +30,7 @@ class NumbersForm(forms.Form):
         cleaned = super().clean()
         adults, children = cleaned.get("adults"), cleaned.get("children")
         if adults is not None and children is not None and adults + children < 1:
-            raise forms.ValidationError(_("Please enter at least one person."))
+            raise forms.ValidationError(_("Please enter at least one person."), code=NO_PEOPLE)
         return cleaned
 
 
@@ -35,8 +39,14 @@ DESCRIBED_BY = "email-help mail-hint"
 
 
 class SignupForm(NumbersForm):
-    name = forms.CharField(label=_("Name"), max_length=200)
-    email = forms.EmailField(label=_("Email"), max_length=254)
+    # Clear messages for a field left empty (Ruling 601); an invalid address keeps Django's.
+    name = forms.CharField(
+        label=_("Name"), max_length=200, error_messages={"required": _("Please enter your name.")}
+    )
+    email = forms.EmailField(
+        label=_("Email"), max_length=254,
+        error_messages={"required": _("Please enter your email address.")},
+    )
     # Hidden from people; automated form fillers tend to complete it.
     website = forms.CharField(required=False)
 
@@ -64,3 +74,29 @@ class SignupForm(NumbersForm):
             self.fields["email"].widget.attrs["aria-describedby"] = (
                 f"{self['email'].auto_id}_error {DESCRIBED_BY}"
             )
+        # The people error sits under the numbers, in #people-error (Ruling 615).
+        if self.people_errors():
+            self.fields["adults"].widget.attrs["aria-describedby"] = "people-error"
+
+    def _non_field(self, people: bool):
+        errors = [e for e in self.non_field_errors().as_data() if (e.code == NO_PEOPLE) == people]
+        return self.error_class(errors, error_class="nonfield", renderer=self.renderer)
+
+    def people_errors(self):
+        """The "at least one person" error, shown under the two steppers (Ruling 600)."""
+        return self._non_field(people=True)
+
+    def top_errors(self):
+        """The other errors that belong to no field (too many attempts): a notice at the top."""
+        return self._non_field(people=False)
+
+    def summary(self):
+        """The error summary's entries (Rulings 598, 615): (field id, message) for each error,
+        in the form's order, the people error pointing at the adults. The honeypot and
+        the errors that belong to no field (too many attempts) are not listed."""
+        entries = [
+            (self[name].auto_id, message)
+            for name in ("name", "email", "adults", "children")
+            for message in self.errors.get(name, [])
+        ]
+        return entries + [(self["adults"].auto_id, message) for message in self.people_errors()]

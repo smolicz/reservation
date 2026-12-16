@@ -1,6 +1,6 @@
 {% extends "signups/base.html" %}
-{% load i18n static %}
-{% block title %}{{ session.title }} – {{ club_name }}{% endblock %}
+{% load i18n static %}{# Translators: put before a page's title (followed by a space) when the page shows an error, so a screen reader hears it first. #}
+{% block title %}{% if form.errors or send_error %}{% translate "Error:" %} {% endif %}{{ session.title }} – {{ club_name }}{% endblock %}
 {% block meta %}{% blocktranslate asvar description with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" start=session.starts_at|date:"H:i" end=session.ends_at|date:"H:i" place=session.place %}{{ weekday }}, {{ day }} · {{ start }}–{{ end }} · {{ place }}{% endblocktranslate %}{% if picture %}{% with image=site_url|add:picture_small_url %}{% include "signups/_meta.html" with title=session.title description=description path=request.path image=image image_width=picture.small_width image_height=picture.small_height image_alt=picture.description %}{% endwith %}{% elif card_url %}{% with image=site_url|add:card_url %}{% include "signups/_meta.html" with title=session.title description=description path=request.path image=image image_width=1200 image_height=630 image_type="image/jpeg" image_alt=card_alt %}{% endwith %}{% else %}{% include "signups/_meta.html" with title=session.title description=description path=request.path %}{% endif %}{% endblock %}
 {% block scripts %}{% if state == "open" or state == "full" %}<script src="{% static 'signups/steppers.js' %}" defer></script>
 <script src="{% static 'signups/address.js' %}" defer></script>{% endif %}{% if state == "open" %}
@@ -28,15 +28,17 @@
   {% if state == "full" %}
   <p class="notice">{% include "signups/icons/users.svg" %}<span>{% if moves_up %}{% translate "This session is full. Put your name on the waiting list: if a place becomes free, you get it automatically and we email you." %}{% else %}{% translate "This session is full. Put your name on the waiting list: if a place becomes free, the club will contact you." %}{% endif %}</span></p>
   {% endif %}
-  <section class="card" aria-labelledby="signup-heading">
+  <section class="card" id="signup" aria-labelledby="signup-heading">
     <h2 id="signup-heading">{% if state == "full" %}{% translate "Waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</h2>
     {% if state == "open" and places_left is not None %}
     <p class="hint">{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</p>
     {% endif %}
     {% if send_error %}<p class="notice notice-bad" role="alert">{% include "signups/icons/alert.svg" %}<span>{{ send_error }}</span></p>{% endif %}
-    <form method="post" novalidate data-session="{{ session.public_id }}">
+    {# A failed POST comes back at the form (Ruling 597); steppers.js focuses the summary (Rulings 598, 613, 614). #}
+    <form method="post" action="#signup" novalidate data-session="{{ session.public_id }}">{% with errors=form.summary %}{% if errors %}{# Translators: the heading of the list of errors at the top of the sign-up form, each a link to its field. #}
+      <div class="notice notice-bad error-summary" tabindex="-1" data-focus aria-labelledby="error-summary-heading">{% include "signups/icons/alert.svg" %}<div><h3 id="error-summary-heading">{% translate "Please check your details" %}</h3><ul class="errorlist">{% for id, message in errors %}<li><a href="#{{ id }}">{{ message }}</a></li>{% endfor %}</ul></div></div>{% endif %}{% endwith %}
       {% csrf_token %}
-      {% if form.non_field_errors %}<div class="notice notice-bad" role="alert">{% include "signups/icons/alert.svg" %}{{ form.non_field_errors }}</div>{% endif %}
+      {% with top=form.top_errors %}{% if top %}<div class="notice notice-bad" role="alert">{% include "signups/icons/alert.svg" %}{{ top }}</div>{% endif %}{% endwith %}
       <div class="field">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
       <div class="field">{{ form.email.label_tag }}{{ form.email }}
         <p class="mail-hint" id="mail-hint"><span role="status"></span></p>{{ form.email.errors }}
@@ -44,6 +46,7 @@
       <div class="numbers">
         <div class="field number">{{ form.adults.label_tag }}{{ form.adults }}{{ form.adults.errors }}</div>
         <div class="field number">{{ form.children.label_tag }}{{ form.children }}{{ form.children.errors }}</div>
+        {% with people=form.people_errors %}{% if people %}<div id="people-error">{{ people }}</div>{% endif %}{% endwith %}
       </div>
       <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
       <button type="submit">{% if state == "full" %}{% translate "Join the waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</button>

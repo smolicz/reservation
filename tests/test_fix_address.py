@@ -60,7 +60,7 @@ def test_the_form_names_its_session(client, kind):
     if kind == "full":
         make_signup(s, adults=1, children=1)
     html = get(client, reverse("session_detail", args=[s.public_id]))
-    assert f'<form method="post" novalidate data-session="{s.public_id}">' in html
+    assert f'<form method="post" action="#signup" novalidate data-session="{s.public_id}">' in html
 
 
 def test_the_fix_link_has_nothing_to_fill_once_the_session_has_started(client):

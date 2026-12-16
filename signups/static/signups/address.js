@@ -121,6 +121,8 @@
     });
     // Back from the next page (the back-forward cache): hints again.
     window.addEventListener("pageshow", function () { sending = false; });
+    // Back with errors and an address in the field: its hint at once (Ruling 616).
+    if (field.value) show();
   }
 
   // What was typed, per session, until the tab closes. Storage errors (private mode,

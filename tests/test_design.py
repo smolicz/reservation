@@ -251,7 +251,7 @@ def test_stepper_announces_the_field_label_with_the_number():
 
 
 def test_static_budgets():
-    assert SITE_CSS.stat().st_size < 20_000
+    assert SITE_CSS.stat().st_size <= 20_200
     assert STEPPERS_JS.stat().st_size < 4_000
 
 

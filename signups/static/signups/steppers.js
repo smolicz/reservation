@@ -56,4 +56,7 @@
   }
 
   document.querySelectorAll("input[data-stepper]").forEach(stepper);
+  // A form back with errors, or the question before deregistering: focus goes there. Not
+  // autofocus: a page with a fragment skips it (Ruling 613).
+  var first = document.querySelector("[data-focus]"); if (first) first.focus();
 })();

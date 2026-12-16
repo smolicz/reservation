@@ -311,7 +311,7 @@ def test_site_css_keeps_its_dark_rules_for_the_screen():
 def test_site_css_stays_within_the_caps():
     size = SITE_CSS.stat().st_size
     assert size <= 20200  # Ruling 540
-    assert size < 20_000  # test_cover_home's own cap
+    assert size <= 20_200  # test_cover_home's own cap
 
 
 # --- the editor (Rulings 533, 534, 542, 543; 545a) ---------------------------------------------

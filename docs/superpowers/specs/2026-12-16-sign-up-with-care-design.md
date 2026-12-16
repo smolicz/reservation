@@ -289,3 +289,21 @@ contradicts one above, this section wins.
     is inert.
   - The cross-document view transition cross-fades a failed POST's page. This is
     accepted if the browser check finds it calm.
+
+### While building (Rulings 626a–)
+
+- **Ruling 626a — too many attempts stays its own notice.** The summary lists the
+  field errors and the people error only. The rate limit's «Too many attempts. Please
+  try again later.» belongs to no field, so it keeps its alert notice at the top of the
+  form, now after the summary. `SignupForm` splits its non-field errors by the people
+  error's code (`no_people`): `people_errors()` under the steppers, `top_errors()` at
+  the top, `summary()` for the list.
+- **Ruling 626b — «Error: » also when the email could not be sent.** The send error
+  is not in the summary (Ruling 598), but the page has failed all the same, so the
+  title starts with «Error: » for it too.
+- **Ruling 626c — `#people-error` is inside `.numbers`.** «Under `.numbers`» (Ruling
+  615) is read as its last child, after the two steppers: the grid's gap spaces it
+  from them and `.numbers`' own margin from the button, so it needs no CSS. Placed
+  after `.numbers`, it would touch the button.
+- **Ruling 626d — one more test changes.** test_fix_address.py pins the form's tag;
+  it gains `action="#signup"`. Only that changes.

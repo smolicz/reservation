@@ -238,6 +238,7 @@ button, .button {
 .notice-warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
 .notice .errorlist { margin: 0; color: inherit; font-size: inherit; }
 .notice .errorlist li::before { content: none; }
+.notice h3 { margin: 0 0 .4rem; font-size: 1rem; }
 
 .hero {
   display: grid; place-items: center; width: 4rem; height: 4rem; margin: 1.5rem auto .25rem;
