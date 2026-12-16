@@ -5,6 +5,7 @@
 {% block scripts %}{% if show_signup_bar %}<link rel="stylesheet" href="{% static 'signups/signup-bar.css' %}">
 {% endif %}{% if show_signup_bar and "answer" in form.fields %}<link rel="stylesheet" href="{% static 'signups/answer.css' %}">
 {% endif %}{% if other_dates and not preview_mode %}<link rel="stylesheet" href="{% static 'signups/dates.css' %}">
+{% endif %}{% if has_signs %}<link rel="stylesheet" href="{% static 'signups/signs.css' %}">
 {% endif %}{% if state == "open" or state == "full" %}<script src="{% static 'signups/steppers.js' %}" defer></script>
 <script src="{% static 'signups/address.js' %}" defer></script>{% endif %}{% if state == "open" %}
 <script src="{% static 'signups/share.js' %}" defer></script>{% endif %}{% endblock %}

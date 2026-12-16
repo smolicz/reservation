@@ -18,6 +18,7 @@ from django.utils.translation import pgettext, pgettext_lazy
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_safe
 
+from signups.categories import any_sign
 from signups.forms import SignupForm
 from signups.links import SignupUrls
 from signups.messages import CONFIRM, render_html_email
@@ -442,6 +443,7 @@ def home_preview_context(theme, mode: str) -> dict:
     return {
         "spotlight": spotlight,
         "sessions": sessions,
+        "has_signs": any_sign(*(row[0].categories.all() for row in sessions)),  # Ruling 2024
         "overview": overview,
         "theme": theme,
         "theme_css": theme.css_for_mode(mode, text=True),

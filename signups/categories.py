@@ -24,6 +24,12 @@ def in_shown_order(categories) -> list[Category]:
     return sorted(categories, key=_row_order)
 
 
+def any_sign(*groups) -> bool:
+    """Whether a category in these groups has a sign: a page that shows one links signs.css
+    (Ruling 2024). From categories loaded already, so it costs no query."""
+    return any(category.sign_key for group in groups for category in group)
+
+
 def category_for_feed(slug: str) -> Category | None:
     """The category a calendar address names, or None for none (Ruling 382)."""
     if not _SLUG.fullmatch(slug):

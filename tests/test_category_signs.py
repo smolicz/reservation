@@ -250,3 +250,253 @@ def test_the_markup_is_built_from_the_twelve_never_the_stored_value():
     assert key == "leaf"
     assert categories.sign_svg("leaf") == sign("leaf")
     assert categories.sign_svg('leaf"><b>') == "" and categories.sign_svg("") == ""
+
+
+# ---- The members' pages (Rulings 2023, 2024, 2027) ----
+
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+LINK = '<link rel="stylesheet" href="/static/signups/signs.css">'
+BADGE = re.compile(r'<i class="sign-disc" aria-hidden="true" style="[^"]*"><svg class="sign" .*?</svg></i>'
+                   r'|<svg class="sign" .*?</svg>')
+
+
+def label(name, mark=""):
+    return f'<span class="category-label" role="listitem">{mark}{name}</span>'
+
+
+def home(client, query=""):
+    response = client.get("/" + query, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def session_page(client, session):
+    from django.urls import reverse
+
+    response = client.get(reverse("session_detail", args=[session.public_id]), **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def signed_club(signs=("pram", "book", ""), colours=("orange", "", "sky")):
+    """Toddlers, School children and Whole family with these signs and colours; a session for
+    each, and «Gym» with Toddlers and Whole family."""
+    from tests.factories import make_session
+
+    names = ["Toddlers", "School children", "Whole family"]
+    cats = [Category.objects.create(name=name, order=n, sign=key, colour=colour)
+            for n, (name, key, colour) in enumerate(zip(names, signs, colours))]
+    for category in cats:
+        make_session(title=f"{category.name} session").categories.add(category)
+    gym = make_session(title="Gym")
+    gym.categories.add(cats[0], cats[2])
+    return cats, gym
+
+
+def card(html, title):
+    return html.split(f"<strong>{title}</strong>", 1)[1].split("</a>", 1)[0]
+
+
+def nav(html):
+    return re.search(r'<nav class="category-row".*?</nav>', html, re.S).group(0)
+
+
+def test_the_badges_in_the_row_of_categories(client):
+    from django.template.loader import render_to_string
+
+    signed_club()
+    row = nav(home(client))
+    assert f'<a class="category-chip" href="/?category=toddlers"><span>{disc("pram", "orange")}Toddlers</span></a>' in row
+    assert f'<a class="category-chip" href="/?category=school-children"><span>{sign("book")}School children</span></a>' in row
+    assert f'<a class="category-chip" href="/?category=whole-family"><span>{dot("sky")}Whole family</span></a>' in row
+    check = render_to_string("signups/icons/check.svg")
+    chosen = nav(home(client, "?category=toddlers"))
+    assert f'aria-current="page"><span>{check}{disc("pram", "orange")}Toddlers</span></a>' in chosen
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_the_badges_before_the_labels_on_the_home_page(client, layout):
+    from tests.test_appearance_admin import set_appearance
+
+    set_appearance(layout=layout)
+    signed_club()
+    html = home(client)
+    run = re.search(r'<span class="categories" role="list">(.*?)</span></span>$', card(html, "Gym"), re.S | re.M).group(1)
+    assert run == label("Toddlers", disc("pram", "orange")) + " " + label("Whole family", dot("sky"))
+    assert label("School children", sign("book")) in card(html, "School children session")
+    assert html.count(LINK) == 1 and html.index(LINK) < html.index("</head>")
+
+
+def test_the_badges_in_the_session_facts_and_more_sessions(client):
+    cats, gym = signed_club(signs=("pram", "", "star"), colours=("", "", "blue"))
+    html = session_page(client, gym)
+    facts, more = html.split('<section class="more-sessions"')
+    run = re.search(r'<span class="categories" role="list">(.*?)</span></dd>', facts, re.S).group(1)
+    assert run == label("Toddlers", sign("pram")) + " " + label("Whole family", disc("star", "blue"))
+    assert label("Toddlers", sign("pram")) in more and label("Whole family", disc("star", "blue")) in more
+    assert html.count(LINK) == 1 and html.index(LINK) < html.index("</head>")
+
+
+def test_more_sessions_alone_bring_the_link(client):
+    from tests.factories import make_session
+
+    plain = Category.objects.create(name="Parents")
+    signed = Category.objects.create(name="Outdoors", sign="tent")
+    own = make_session(title="Talk")
+    own.categories.add(plain)
+    make_session(title="Forest").categories.add(signed)
+    html = session_page(client, own)
+    assert LINK in html and label("Outdoors", sign("tent")) in html.split('<section class="more-sessions"')[1]
+
+
+def test_the_link_only_where_a_sign_shows(client):
+    from tests.factories import make_session
+
+    signed_club(signs=("", "", ""))
+    lonely = Category.objects.create(name="Unused", sign="star")  # on no session: shown nowhere
+    pages = [home(client), home(client, "?category=toddlers"), session_page(client, make_session(title="Bare"))]
+    assert all(LINK not in html and not BADGE.search(html) for html in pages)
+    # One sign in the row is enough, even while another category is chosen.
+    Category.objects.filter(name="Whole family").update(sign="leaf")
+    filtered = home(client, "?category=school-children")
+    assert LINK in filtered and "Whole family session" not in filtered
+    assert f"{dot('sky')}Whole family" not in nav(filtered) and f"{disc('leaf', 'sky')}Whole family" in nav(filtered)
+    # A chosen category with a sign and no sessions keeps its chip, and the link.
+    Category.objects.exclude(pk=lonely.pk).update(sign="")
+    chosen = home(client, "?category=unused")
+    assert LINK in chosen and f"{sign('star')}Unused" in nav(chosen)
+
+
+def test_the_link_without_a_row_of_categories(client):
+    """Under two categories in use there is no row; the labels still show the sign."""
+    from tests.factories import make_session
+
+    make_session(title="Forest").categories.add(Category.objects.create(name="Outdoors", sign="leaf"))
+    html = home(client)
+    assert '<nav class="category-row"' not in html
+    assert LINK in html and label("Outdoors", sign("leaf")) in html
+
+
+def without_token(html):
+    return re.sub(r'name="csrfmiddlewaretoken" value="[^"]+"', "", html)
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_without_a_sign_the_pages_are_as_before_byte_for_byte(client, layout):
+    """A page with signs, its badges put back to dots and its link taken out, is the page of
+    the same club without signs, or with signs this version does not know."""
+    from tests.test_appearance_admin import set_appearance
+
+    set_appearance(layout=layout)
+    _cats, gym = signed_club(signs=("pram", "book", "leaf"), colours=("orange", "", "sky"))
+    queries = ["", "?category=toddlers"]
+    signed = [home(client, query) for query in queries] + [session_page(client, gym)]
+    assert all(LINK in html for html in signed)
+
+    def as_before(html):
+        # The session page writes the link on a line of its own.
+        html = html.replace(LINK + "\n", "") if "<h1>Gym</h1>" in html else html.replace(LINK, "")
+        for key in ("pram", "book", "leaf"):
+            for colour in COLOUR_HEX:
+                html = html.replace(disc(key, colour), dot(colour))
+            html = html.replace(sign(key), "")
+        return without_token(html)
+
+    for stored in ("", "moon"):
+        Category.objects.update(sign=stored)
+        plain = [home(client, query) for query in queries] + [session_page(client, gym)]
+        assert [without_token(html) for html in plain] == [as_before(html) for html in signed]
+        assert "sign" not in "".join(plain).replace("signup", "").replace("sign-up", "").replace("Sign up", "")
+
+
+def queries_of(client, path):
+    from django.test.utils import CaptureQueriesContext
+
+    with CaptureQueriesContext(connection) as queries:
+        assert client.get(path, **EN).status_code == 200
+    return len(queries.captured_queries)
+
+
+def test_signs_cost_no_query(client):
+    from django.urls import reverse
+
+    _cats, gym = signed_club(signs=("", "", ""))
+    paths = ["/", "/?category=toddlers", reverse("session_detail", args=[gym.public_id])]
+    for path in paths:
+        queries_of(client, path)  # warm the caches
+    plain = [queries_of(client, path) for path in paths]
+    Category.objects.update(sign="puzzle")
+    for path in paths:
+        queries_of(client, path)
+    assert [queries_of(client, path) for path in paths] == plain
+    assert LINK in home(client)
+
+
+def test_the_month_overview_keeps_its_plain_dots(client):
+    from tests.test_appearance_admin import set_appearance
+
+    set_appearance(month_overview=True)
+    signed_club(signs=("pram", "book", "leaf"), colours=("orange", "", "sky"))
+    html = home(client)
+    overview = re.search(r'<table class="month-grid">.*?</table>', html, re.S).group(0)
+    assert "sign" not in overview
+    assert dot("orange") in overview and dot("sky") in overview
+
+
+def test_no_sign_in_the_feeds(client):
+    from django.urls import reverse
+
+    _cats, gym = signed_club(signs=("pram", "book", "leaf"))
+    assert b"signs.svg" not in client.get(reverse("session_calendar", args=[gym.public_id])).content
+    assert b"signs.svg" not in client.get(reverse("club_calendar")).content
+
+
+def test_the_editors_home_preview_links_the_signs_it_shows(admin_client):
+    signed_club(signs=("pram", "", ""))
+    html = admin_client.get("/admin/theming/appearance/preview/", {"page": "home"}, **EN).content.decode()
+    assert BADGE.search(html) and html.count(LINK) == 1
+    Category.objects.update(sign="")
+    html = admin_client.get("/admin/theming/appearance/preview/", {"page": "home"}, **EN).content.decode()
+    assert LINK not in html and not BADGE.search(html)
+
+
+# ---- signs.css (Rulings 2007, 2025) ----
+
+SIGNS_CSS = ROOT / "signups/static/signups/signs.css"
+
+
+def signs_css():
+    return SIGNS_CSS.read_text(encoding="utf-8")
+
+
+def test_signs_css_stays_in_its_budget():
+    assert len(signs_css().encode()) <= 1400
+
+
+def test_the_sizes_and_the_spacing():
+    css = re.sub(r"/\*.*?\*/", "", signs_css(), flags=re.S)
+    css = css[:css.index("@media")]  # the forced colours' block has its own test
+    rules = dict(re.findall(r"([^{}]+)\{([^{}]*)\}", css))
+    rules = {selector.strip(): body for selector, body in rules.items()}
+    assert "inline-size:1.125em" in rules[".sign"] and "block-size:1.125em" in rules[".sign"]
+    assert "flex:none" in rules[".sign"] and "flex:none" in rules[".sign-disc"]
+    disc_rule = rules[".sign-disc"]
+    assert "inline-size:1.25em" in disc_rule and "block-size:1.25em" in disc_rule and "border-radius:50%" in disc_rule
+    assert "background" not in disc_rule and "color" not in disc_rule  # the inline style's
+    assert "inline-size:.875em" in rules[".sign-disc .sign"] and "block-size:.875em" in rules[".sign-disc .sign"]
+    spacing = next(body for selector, body in rules.items() if "margin-inline-end:.3em" in body)
+    assert spacing
+    assert "display:inline-block" in rules[".category-label:has(.sign)"]
+
+
+def test_forced_colours_keep_the_shape():
+    css = signs_css()
+    block = re.search(r"@media \(forced-colors: ?active\) ?\{(.*)\}\s*$", css, re.S).group(1)
+    assert re.search(r"\.sign-disc\{[^}]*border:1px solid CanvasText", block)
+    assert re.search(r"\.sign-disc \.sign\{[^}]*color:CanvasText", block)
+    assert not re.search(r"#[0-9a-fA-F]{3,6}\b|rgb\(", css)  # the colours come from the page
+
+
+def test_site_css_is_not_touched():
+    site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    assert ".sign" not in site and "signs.css" not in site

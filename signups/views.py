@@ -20,7 +20,7 @@ from modules.notifications import NotificationError
 from signups import dates, link_card, mine, ratelimit, services
 from signups.forms import ManageForm, MySignupsForm, SignupForm
 from signups.calendar import club_ics, session_ics
-from signups.categories import category_for_feed, home_filter
+from signups.categories import any_sign, category_for_feed, home_filter
 from signups.links import club_calendar_links, signup_urls
 from signups.pictures import card_url, card_version, picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
@@ -153,6 +153,8 @@ def home(request):
             "any_more_dates": any(hasattr(session, "more_dates") for session, _left in shown["sessions"]),
             "calendar_links": club_calendar_links(),
             "category_calendar_links": club_calendar_links(chosen) if chosen else None,
+            # The row's chips and the listed sessions' labels (Ruling 2024).
+            "has_signs": any_sign(shown["categories"], *(row[0].categories.all() for row in shown["sessions"])),
         },
     )
 
@@ -245,6 +247,8 @@ def session_detail(request, public_id):
         "form": form,
         "send_error": send_error,
     }
+    # The facts' labels and those of more sessions (Ruling 2024).
+    context["has_signs"] = any_sign(categories, *(other.categories.all() for other in context["more_sessions"]))
     response = render(request, "signups/session_detail.html", context, status=status)
     if form.is_bound and "answer" in form.fields and (form.data.get("answer") or "").strip():
         keep_answer_from_caches(response)  # sent back with the answer in its box

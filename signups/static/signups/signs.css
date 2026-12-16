@@ -1,0 +1,11 @@
+/* Category signs (round 64, Rulings 2004, 2025, 2026): the sign alone in the text's colour, or in a disc whose colour and ink come inline. */
+.sign{display:inline-block;flex:none;inline-size:1.125em;block-size:1.125em;vertical-align:-.1875em}
+.sign-disc{display:inline-block;flex:none;box-sizing:content-box;inline-size:1.25em;block-size:1.25em;border-radius:50%;vertical-align:-.25em}
+.sign-disc .sign{display:block;inline-size:.875em;block-size:.875em;margin:.1875em}
+:is(.category-label,.nowrap,label)>:is(.sign,.sign-disc){margin-inline-end:.3em}
+.category-label:has(.sign){display:inline-block;vertical-align:top}
+/* The organiser's choice: a wrapping grid of 24px signs */
+#id_sign{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.25rem .75rem}
+#id_sign .sign{inline-size:24px;block-size:24px}
+/* The shape stays: a ring for the disc */
+@media (forced-colors:active){.sign-disc{border:1px solid CanvasText}.sign-disc .sign{color:CanvasText}}
