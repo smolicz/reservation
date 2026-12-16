@@ -505,7 +505,7 @@ def test_forced_colours_need_no_rule_of_its_own():
 
 
 def test_site_css_stays_under_the_raised_cap():
-    assert SITE_CSS.stat().st_size <= 20200  # Ruling 514; Ruling 551 (the more sessions)
+    assert SITE_CSS.stat().st_size <= 20200  # Ruling 514; Ruling 551 (the more sessions), shared with printing always light (Ruling 545b)
 
 
 # --- the editor (Rulings 490, 507, 513) -------------------------------------------------------

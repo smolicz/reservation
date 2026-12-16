@@ -96,7 +96,7 @@ def test_the_dimming_rules():
     assert ':root:not([data-mode="light"]) .cover img { filter: brightness(.85); }' in dark
     assert not re.search(r"^\s*\.cover img \{ filter", dark, re.M)
     assert ':root[data-mode="dark"] .cover img { filter: brightness(.85); }' in css
-    assert SITE_CSS.stat().st_size <= 20200  # round 24 added the categories, round 26 the mail hint, round 24's review 500, round 26's review; 400 for the wrapping labels (Ruling 440), the contact (round 32) and the category dots (round 35); 400 for the notice (Ruling 514); 400 for the more sessions (Ruling 551)
+    assert SITE_CSS.stat().st_size <= 20200  # round 24 added the categories, round 26 the mail hint, round 24's review 500, round 26's review; 400 for the wrapping labels (Ruling 440), the contact (round 32) and the category dots (round 35); 400 for the notice (Ruling 514); 400 for the more sessions (Ruling 551), shared with printing always light (Ruling 545b)
 
 
 def test_every_rule_of_the_dark_block_spares_always_light_pages():

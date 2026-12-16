@@ -121,7 +121,7 @@ def test_the_card_is_hidden_in_print():
 
 
 def test_css_budget_for_this_round():
-    assert len(CSS.read_bytes()) <= 20200  # round 24 added the categories, round 26 the mail hint, round 24's review 500, round 26's review; 400 for the wrapping labels (Ruling 440), the contact (round 32) and the category dots (round 35); 400 for the notice (Ruling 514); 400 for the more sessions (Ruling 551)
+    assert len(CSS.read_bytes()) <= 20200  # round 24 added the categories, round 26 the mail hint, round 24's review 500, round 26's review; 400 for the wrapping labels (Ruling 440), the contact (round 32) and the category dots (round 35); 400 for the notice (Ruling 514); 400 for the more sessions (Ruling 551), shared with printing always light (Ruling 545b)
 
 
 def test_the_organiser_panel_shows_the_feed_address(admin_client):
