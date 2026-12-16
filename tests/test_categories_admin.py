@@ -295,3 +295,49 @@ def test_new_category_needs_add_permission(client):
     response = organiser.post(change_url(session), session_post(session, new_category="Babys"), **EN)
     assert response.status_code == 302
     assert not Category.objects.exists() and not session.categories.exists()
+
+
+# ---- Deleting a category in use (Ruling 293) ----
+
+def delete_page(admin_client, category):
+    response = admin_client.get(reverse("admin:signups_category_delete", args=[category.pk]), **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def test_deleting_a_category_says_its_sessions_stay(admin_client):
+    toddlers, parents, babies = (Category.objects.create(name=name) for name in ("Toddlers", "Parents", "Babies"))
+    for title in ("Gym", "Swim"):
+        make_session(title=title).categories.add(toddlers)
+    make_session(title="Talk").categories.add(parents)
+    body = delete_page(admin_client, toddlers)
+    assert "relationship" not in body and "Session_categories" not in body
+    objects = body.split('id="deleted-objects"', 1)[1].split("</ul>\n", 1)[0]
+    assert "It is removed from 2 sessions; the sessions stay." in objects
+    assert "Toddlers</a>" in objects
+    summary = re.findall(r"<li>(.*?)</li>", body.split("<h2>Summary</h2>", 1)[1].split("</ul>", 1)[0])
+    assert summary == ["Categories: 1"]
+    assert "It is removed from 1 session; the session stays." in delete_page(admin_client, parents)
+    assert "It is removed from" not in delete_page(admin_client, babies)
+
+    response = admin_client.post(reverse("admin:signups_category_delete", args=[toddlers.pk]), {"post": "yes"}, **EN)
+    assert response.status_code == 302
+    assert Session.objects.count() == 3 and not Category.objects.filter(pk=toddlers.pk).exists()
+
+
+def test_deleting_several_categories_says_it_for_each(admin_client):
+    toddlers, parents = Category.objects.create(name="Toddlers"), Category.objects.create(name="Parents")
+    make_session(title="Gym").categories.add(toddlers, parents)
+    make_session(title="Talk").categories.add(parents)
+    response = admin_client.post(
+        list_url(), {"action": "delete_selected", "_selected_action": [toddlers.pk, parents.pk]}, **EN
+    )
+    body = response.content.decode()
+    assert response.status_code == 200 and "relationship" not in body
+    toddlers_at = body.index("Toddlers</a>")
+    parents_at = body.index("Parents</a>")
+    one = body.index("It is removed from 1 session; the session stays.")
+    two = body.index("It is removed from 2 sessions; the sessions stay.")
+    # Each line sits under its own category: Toddlers has one session, Parents two.
+    ordered = [tag for _at, tag in sorted([(toddlers_at, "T"), (parents_at, "P"), (one, "1"), (two, "2")])]
+    assert ordered in (["T", "1", "P", "2"], ["P", "2", "T", "1"])

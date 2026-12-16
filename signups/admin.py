@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from django import forms
@@ -891,3 +892,30 @@ class CategoryAdmin(admin.ModelAdmin):
     @admin.display(description=_("Coming sessions"), ordering="coming")
     def coming_sessions(self, obj):
         return obj.coming
+
+    def get_deleted_objects(self, objs, request):
+        """Django's list without the rows that tie a category to its sessions ("Session-category
+        relationship: Session_categories object (7)"); a line says the sessions stay (Ruling 293)."""
+        deleted, counts, perms_needed, protected = super().get_deleted_objects(objs, request)
+        links = Session.categories.through
+        rows = list(links.objects.filter(category__in=objs).values_list("pk", "category_id"))
+        hidden = {f"{capfirst(links._meta.verbose_name)}: {links(pk=pk)}" for pk, _category in rows}
+        sessions = Counter(category for _pk, category in rows)
+        # Django lists each category, then a list of what goes with it if anything does.
+        entries = []
+        for item in deleted:
+            if isinstance(item, list):
+                entries[-1][1].extend(x for x in item if isinstance(x, list) or x not in hidden)
+            else:
+                entries.append((item, []))
+        for (_text, below), category in zip(entries, objs):
+            if n := sessions[category.pk]:
+                below.insert(0, ngettext(
+                    "It is removed from %(n)s session; the session stays.",
+                    "It is removed from %(n)s sessions; the sessions stay.",
+                    n,
+                ) % {"n": n})
+        deleted = [part for text, below in entries for part in ([text, below] if below else [text])]
+        plural = str(links._meta.verbose_name_plural)
+        counts = {name: count for name, count in counts.items() if str(name) != plural}
+        return deleted, counts, perms_needed, protected
