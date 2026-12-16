@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 04:30+0100\n"
+"POT-Creation-Date: 2026-12-16 04:37+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -126,6 +126,10 @@ msgid "This is an example. It shows how the page looks; nothing takes place."
 msgstr ""
 "Dies ist ein Beispiel. Es zeigt, wie die Seite aussieht; der Anlass findet "
 "nicht statt."
+
+#, python-format
+msgid "Cancelled: %(title)s"
+msgstr "Abgesagt: %(title)s"
 
 msgid "Parent-and-child gym"
 msgstr "Eltern-Kind-Turnen"
@@ -429,8 +433,12 @@ msgstr "Zurzeit sind keine Anlässe geplant."
 msgid "Add session"
 msgstr "Anlass hinzufügen"
 
-msgid "Families can subscribe to the club calendar:"
-msgstr "Familien können den Vereinskalender abonnieren:"
+msgid ""
+"Families subscribe to the club calendar on the home page. For “subscribe by "
+"URL” in a calendar app, use this address:"
+msgstr ""
+"Familien abonnieren den Vereinskalender auf der Startseite. Für «Per URL "
+"abonnieren» in einer Kalender-App verwenden Sie diese Adresse:"
 
 #, python-format
 msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
@@ -738,10 +746,6 @@ msgstr "Leider findet dieser Anlass nicht statt:"
 
 msgid "You do not need to do anything."
 msgstr "Sie müssen nichts weiter tun."
-
-#, python-format
-msgid "Cancelled: %(title)s"
-msgstr "Abgesagt: %(title)s"
 
 msgid ""
 "The time or place of a session you are on the waiting list for has changed. "
@@ -1145,6 +1149,12 @@ msgstr "Hell"
 msgid "Club colour"
 msgstr "Vereinsfarbe"
 
+msgid "Follow the device"
+msgstr "Wie das Gerät"
+
+msgid "Always light"
+msgstr "Immer hell"
+
 msgid "Background"
 msgstr "Hintergrund"
 
@@ -1159,6 +1169,15 @@ msgstr "Kopfzeile"
 
 msgid "The band at the top of every page."
 msgstr "Das Band zuoberst auf jeder Seite."
+
+msgid ""
+"Phones and computers set to dark mode get a dark version of the pages. "
+"Choose “Always light” if your logo or cover picture does not suit a dark "
+"page."
+msgstr ""
+"Handys und Computer im dunklen Modus erhalten eine dunkle Fassung der "
+"Seiten. Wählen Sie «Immer hell», wenn Ihr Logo oder Ihr Titelbild nicht zu "
+"einer dunklen Seite passt."
 
 msgid "Club name"
 msgstr "Vereinsname"
@@ -1211,3 +1230,8 @@ msgstr "Startseite"
 
 msgid "Session page"
 msgstr "Anlass-Seite"
+
+msgid "Dark mode is off: devices in dark mode get the light page too."
+msgstr ""
+"Der dunkle Modus ist aus: Auch Geräte im dunklen Modus erhalten die helle "
+"Seite."

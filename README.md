@@ -168,11 +168,10 @@ where there is none.
 
 Families can subscribe once to the whole club calendar instead of adding each
 session by hand. The home page has a card, **Always up to date**, with two
-links: **Subscribe in your calendar app** (this works in Apple Calendar and
-Outlook; on Android, families use **Add to Google Calendar**) and **Add to
-Google Calendar**. From then on, new sessions
-appear in their calendar by themselves, and moved or cancelled ones change
-there too. Cancelled sessions stay in the calendar marked as cancelled, and
+links: **Subscribe in your calendar app** (Apple Calendar and Outlook) and
+**Add to Google Calendar** (Google Calendar, which most Android phones use).
+From then on, new sessions appear in their calendar by themselves, and moved
+or cancelled ones change there too. Cancelled sessions stay in the calendar marked as cancelled, and
 sessions stay for 60 days after they end. The calendar shows only what the
 session pages show (title, time, place, fee, description and link), never who
 signed up.
@@ -249,6 +248,11 @@ In the organiser area, open **Website → Appearance**.
   better. In dark mode the band is a deep shade of the club colour. A logo
   sits on a small white plate there, so dark logos stay legible. On Android
   phones the browser bar takes the same colour.
+- **Dark mode:** **Follow the device** (the default) gives phones and
+  computers set to dark mode a dark version of the pages. **Always light**
+  keeps every page light, for a logo or cover picture that does not suit a
+  dark page; the dark preview then says so. The ready-made styles leave this
+  choice as it is.
 - **Logo:** a PNG, JPEG or WebP picture of at most 300 KB. It appears at the top
   of every page, in the organiser area, in emails, on posters and in link
   previews, for example in WhatsApp. Some mail programs, such as the classic

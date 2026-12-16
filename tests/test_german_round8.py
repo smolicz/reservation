@@ -31,8 +31,12 @@ def test_the_subscribe_card_in_german(client):
 def test_the_organiser_line_in_german(admin_client):
     make_session()
     html = admin_client.get("/admin/", **DE).content.decode()
-    # Structure only; the controller translates the new line afterwards.
-    assert re.search(r'<p class="cu-feed">.*?<code>https?://', html, re.S)
+    line = re.search(r'<p class="cu-feed">(.*?)<code>https?://', html, re.S)
+    assert line
+    assert line.group(1).strip() == (
+        "Familien abonnieren den Vereinskalender auf der Startseite. "
+        "Für «Per URL abonnieren» in einer Kalender-App verwenden Sie diese Adresse:"
+    )
 
 
 def test_the_reminder_in_german():
