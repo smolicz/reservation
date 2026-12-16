@@ -180,3 +180,18 @@ in the presets; the other five styles keep their fonts.
 13. README "Your club's look" line about letters names the five fonts and
     credits the faces under the SIL Open Font Licence 1.1; the privacy text
     stays true.
+
+## 9. After the final review
+
+- **Ruling 124 — plain `format("woff2")` stays.** Browsers that read woff2
+  but not variable fonts (iOS 10 Safari, Firefox 52 ESR) draw the file's
+  default weight, which is thin for Nunito (200) and Figtree (300).
+  `format("woff2-variations")` would send them to the system fonts instead,
+  but its support in current browsers could not be checked here beyond
+  Chromium, and a wrong guess there would cost every visitor the font.
+  Those devices are very rare; the trade-off is accepted.
+- The font files are pinned by SHA-256 in the tests: they are cached for
+  ten years under fixed names, so a changed file must get a new name.
+- WhiteNoise's immutable header is tested through the test client, and the
+  editor preview, the poster's preload URL and an unknown stored font in
+  emails are covered.

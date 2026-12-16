@@ -20,6 +20,6 @@ def test_the_new_font_choices_and_help_in_german(admin_client):
     assert '<option value="modern">Modern</option>' in html
     assert '<option value="legible" selected>Gut lesbar</option>' in html
     assert (
-        "«Standard» verwendet die Schrift des jeweiligen Geräts. Die anderen Schriften kommen "
-        "mit der Website, so sehen alle Familien dieselben Buchstaben."
+        "«Standard» verwendet die Schrift des jeweiligen Geräts. Die anderen Schriften liefert "
+        "die Website mit, so sehen alle Familien dieselbe Schrift."
     ) in html

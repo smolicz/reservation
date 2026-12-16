@@ -165,6 +165,19 @@ def test_the_poster_carries_the_faces_and_preload(admin_client, font):
     link = PRELOAD.format(theme.font_preload)
     assert html.count(link) == 1 and html.index(link) < html.index("<style>")
     assert len(rules(inline_css(html))) == 2
+    assert theme.font_preload in inline_css(html)  # the same URL byte for byte
+
+
+@pytest.mark.parametrize("font", ["classic", "standard"])
+def test_the_editor_preview_follows_the_font_parameter(admin_client, font):
+    set_font("rounded")
+    url = reverse("admin:theming_appearance_preview") + f"?font={font}"
+    html = admin_client.get(url).content.decode()
+    if font == "standard":
+        assert "@font-face" not in html and 'rel="preload"' not in html
+        return
+    assert html.count('rel="preload"') == 1 and "literata-latin-wght-normal.woff2" in html
+    assert "nunito" not in html
 
 
 # 5. presets
@@ -207,3 +220,53 @@ def test_font_files_are_immutable_and_site_css_is_not():
     font_url = static("theming/fonts/nunito-latin-wght-normal.woff2")
     assert test(f"{root}/theming/fonts/nunito-latin-wght-normal.woff2", font_url)
     assert not test(f"{root}/signups/site.css", static("signups/site.css"))
+
+
+def test_whitenoise_sends_the_immutable_header_for_fonts(settings):
+    # A fresh client builds the middleware again with finders, so no collectstatic is needed.
+    from django.test import Client
+
+    settings.WHITENOISE_USE_FINDERS = True
+    settings.WHITENOISE_AUTOREFRESH = True
+    response = Client().get(static("theming/fonts/nunito-latin-wght-normal.woff2"))
+    assert response.status_code == 200
+    assert response["Content-Type"] == "font/woff2"
+    assert "immutable" in response["Cache-Control"]
+    css = Client().get(static("signups/site.css"))
+    assert "immutable" not in css.get("Cache-Control", "")
+
+
+# Browsers keep these files for years under their names. A changed file needs a
+# new name, so a change here must fail. The hashes also prove the files are the
+# unmodified fontsource 5.3.1 files the OFL texts beside them cover.
+FONT_SHA256 = {
+    "atkinson-hyperlegible-next-latin-ext-wght-normal.woff2": "7dae0c6c66af1aec82e096186aeb1f0e6fa36ab8061ed65422f2b7daf4dd93f3",
+    "atkinson-hyperlegible-next-latin-wght-normal.woff2": "18b2a1a39a2fa298b0ba5390aca68462669826c90925656f1c1f6796e0e1bbaf",
+    "figtree-latin-ext-wght-normal.woff2": "bf7828e2c258cffcfa50a048ee388a36b95bc16b452e8d36fa797635dbe15965",
+    "figtree-latin-wght-normal.woff2": "4ba7d3d096695818fe0686be4f1e82c6b05134e18a22260336130335027462dd",
+    "literata-latin-ext-wght-normal.woff2": "46792f7cd10b28fb512161caeaaa11b049feb2221ccaa72bb4d4ccc286199155",
+    "literata-latin-wght-normal.woff2": "9adbeac5b167fe5ad6c49d9e29aa0c76e2f1bb3b46bf4ebf12a9eca7d3525384",
+    "nunito-latin-ext-wght-normal.woff2": "2c8d792869818ecb253a46bc3c63c7013df7aac2f69291c3c85e5cdc94160960",
+    "nunito-latin-wght-normal.woff2": "ba344451eab25b217a165363b1982048a5e5830a0daf36577973955a04cac793",
+}
+
+
+def test_font_files_never_change_under_the_same_name():
+    import hashlib
+
+    folder = Path(__file__).resolve().parent.parent / "theming/static/theming/fonts"
+    found = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.glob("*.woff2")}
+    assert found == FONT_SHA256, "a changed font file needs a new file name (they are cached for good)"
+
+
+@pytest.mark.django_db
+def test_an_unknown_stored_font_still_sends_emails():
+    from tests.test_email_html import fixed_signup
+
+    Appearance.load()
+    Appearance.objects.update(font="comic")
+    cache.clear()
+    from html import unescape
+
+    message = messages.build_message(messages.CONFIRM, fixed_signup())
+    assert EMAIL_FONTS[FONT_STACKS["standard"]] in unescape(message.html)

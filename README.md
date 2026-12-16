@@ -283,7 +283,7 @@ cover's focus and a new cover picture you have chosen but not yet saved
 (nothing is uploaded before **Save**). Once you save, members see the new look
 straight away.
 
-Emails to members carry the club's colours, font and logo too; each one also
+Emails to members carry the club's colours, a matching font and the logo too; each one also
 has a plain-text version for mail programs that prefer it.
 
 Members' pages change smoothly in current browsers: opening a session from
