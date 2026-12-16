@@ -1160,11 +1160,12 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
         _report_moved_up(request, moved)
         _warn_failed(request, services.send_moved_up(moved))
 
-    @admin.action(description=_("Mark as no-show"))
+    # Changing a sign-up: the change permission, not only the view one (Ruling 892).
+    @admin.action(description=_("Mark as no-show"), permissions=["change"])
     def mark_no_show(self, request, queryset):
         queryset.update(no_show=True)
 
-    @admin.action(description=_("Clear no-show"))
+    @admin.action(description=_("Clear no-show"), permissions=["change"])
     def clear_no_show(self, request, queryset):
         queryset.update(no_show=False)
 

@@ -150,6 +150,27 @@ def test_no_show_actions(admin_client):
     assert not su.no_show
 
 
+def test_a_viewer_cannot_mark_no_shows(client):
+    """Marking and clearing a no-show changes a sign-up: it needs the change permission,
+    not only the view permission (Ruling 892)."""
+    from django.contrib.auth.models import Permission, User
+
+    viewer = User.objects.create_user("viewer", password="x", is_staff=True)
+    viewer.user_permissions.add(Permission.objects.get(codename="view_signup", content_type__app_label="signups"))
+    client.force_login(viewer)
+    cl = reverse("admin:signups_signup_changelist")
+    su = make_signup(make_session())
+    page = client.get(cl, **EN).content.decode()
+    assert "mark_no_show" not in page and "clear_no_show" not in page
+    client.post(cl, {"action": "mark_no_show", "_selected_action": [su.pk]})
+    su.refresh_from_db()
+    assert not su.no_show
+    Signup.objects.filter(pk=su.pk).update(no_show=True)
+    client.post(cl, {"action": "clear_no_show", "_selected_action": [su.pk]})
+    su.refresh_from_db()
+    assert su.no_show
+
+
 def test_admin_requires_login(client):
     assert client.get(reverse("admin:signups_session_changelist")).status_code == 302
 
