@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 11:15+0100\n"
+"POT-Creation-Date: 2026-12-16 11:25+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1281,18 +1281,35 @@ msgstr "Zurzeit sind keine Anlässe geplant."
 msgid "Always up to date"
 msgstr "Immer auf dem neusten Stand"
 
+#, python-format
 msgid ""
-"Subscribe to the club calendar: new sessions and changes appear in your "
+"Subscribe to the «%(name)s» sessions: new ones and changes appear in your "
 "calendar by themselves."
 msgstr ""
-"Abonnieren Sie den Vereinskalender: Neue Anlässe und Änderungen erscheinen "
-"von selbst in Ihrem Kalender."
+"Abonnieren Sie die Anlässe «%(name)s»: Neue Anlässe und Änderungen "
+"erscheinen von selbst in Ihrem Kalender."
 
 msgid "Subscribe in your calendar app"
 msgstr "In Ihrer Kalender-App abonnieren"
 
 msgid "Add to Google Calendar"
 msgstr "Zu Google Kalender hinzufügen"
+
+msgid "Or all sessions:"
+msgstr "Oder alle Anlässe:"
+
+msgid "In your calendar app"
+msgstr "In Ihrer Kalender-App"
+
+msgid "Google Calendar"
+msgstr "Google Kalender"
+
+msgid ""
+"Subscribe to the club calendar: new sessions and changes appear in your "
+"calendar by themselves."
+msgstr ""
+"Abonnieren Sie den Vereinskalender: Neue Anlässe und Änderungen erscheinen "
+"von selbst in Ihrem Kalender."
 
 msgid "Signed up"
 msgstr "Angemeldet"

@@ -264,6 +264,14 @@ sessions stay for 60 days after they end. The calendar shows only what the
 session pages show (title, time, place, fee, description and link), never who
 signed up.
 
+With a category chosen in the row on the home page (see **Categories** above),
+the card offers that category's calendar instead, for example only the toddler
+sessions, and keeps a smaller link to the whole club calendar. The category's
+calendar is named "<club> – <category>" and keeps working if you rename the
+category; if you delete the category, calendar apps report that it can no longer
+be refreshed. To point a group at its own calendar, share the home page's link
+with the category chosen.
+
 Calendar apps fetch the calendar every few hours, so a change can take that
 long to show up. Google fetches only every 12 to 24 hours, whatever the site
 asks, and only from a site on the internet (not from `localhost`).

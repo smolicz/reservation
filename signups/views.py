@@ -18,7 +18,7 @@ from modules.notifications import NotificationError
 from signups import link_card, ratelimit, services
 from signups.forms import NumbersForm, SignupForm
 from signups.calendar import club_ics, session_ics
-from signups.categories import home_filter
+from signups.categories import category_for_feed, home_filter
 from signups.links import club_calendar_links, signup_urls
 from signups.pictures import card_url, card_version, picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
@@ -101,10 +101,15 @@ def upcoming_sessions(now, limit=None):
 @require_safe
 def home(request):
     shown = home_filter(upcoming_sessions(timezone.now()), request.GET.get("category", ""))
+    chosen = shown["chosen_category"]
     return render(
         request,
         "signups/home.html",
-        {**shown, "calendar_links": club_calendar_links()},
+        {
+            **shown,
+            "calendar_links": club_calendar_links(),
+            "category_calendar_links": club_calendar_links(chosen) if chosen else None,
+        },
     )
 
 
@@ -219,10 +224,20 @@ def session_calendar(request, public_id):
 @require_safe
 def club_calendar(request):
     now = timezone.now()
-    newest = Session.objects.filter(ends_at__gte=now - timedelta(days=60)).order_by("-starts_at", "-pk")[:500]
-    sessions = list(newest)[::-1]
+    newest = Session.objects.filter(ends_at__gte=now - timedelta(days=60))
+    name = club_name()
+    slug = request.GET.get("category", "")
+    if slug:
+        # One category's calendar (Rulings 380-383); an unknown one is not found, so
+        # calendar apps keep what they have instead of showing nothing or everything.
+        category = category_for_feed(slug)
+        if category is None:
+            raise Http404
+        newest = newest.filter(categories=category)
+        name = f"{name} – {category.name}"
+    sessions = list(newest.order_by("-starts_at", "-pk")[:500])[::-1]
     with translation.override(settings.LANGUAGE_CODE):
-        body = club_ics(sessions, club_name(), now=now)
+        body = club_ics(sessions, name, now=now)
     response = HttpResponse(body, content_type="text/calendar; charset=utf-8")
     response["Content-Disposition"] = 'inline; filename="calendar.ics"'
     response["Cache-Control"] = "public, max-age=900"

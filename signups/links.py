@@ -32,8 +32,11 @@ class ClubCalendarLinks:
     google: str
 
 
-def club_calendar_links() -> ClubCalendarLinks:
+def club_calendar_links(category=None) -> ClubCalendarLinks:
+    """The club calendar's addresses, or one category's (Ruling 380): its slug never changes."""
     feed = settings.SITE_URL + reverse("club_calendar")
+    if category is not None:
+        feed += f"?category={quote(category.slug, safe='')}"
     rest = feed.partition("://")[2]
     return ClubCalendarLinks(
         feed=feed,

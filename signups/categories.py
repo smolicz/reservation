@@ -24,6 +24,13 @@ def in_shown_order(categories) -> list[Category]:
     return sorted(categories, key=_row_order)
 
 
+def category_for_feed(slug: str) -> Category | None:
+    """The category a calendar address names, or None for none (Ruling 382)."""
+    if not _SLUG.fullmatch(slug):
+        return None
+    return Category.objects.filter(slug=slug).first()
+
+
 def in_use(sessions) -> list[Category]:
     """The categories the listed ``(session, places_left)`` rows use, once each, in order."""
     found = {}
