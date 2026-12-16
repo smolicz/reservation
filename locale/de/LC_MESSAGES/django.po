@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 09:13+0100\n"
+"POT-Creation-Date: 2026-12-16 09:25+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1611,6 +1611,14 @@ msgid "Confetti"
 msgstr "Konfettimuster"
 
 msgctxt "earlier look"
+msgid "List"
+msgstr "Als Liste"
+
+msgctxt "earlier look"
+msgid "Picture cards"
+msgstr "Als Bildkarten"
+
+msgctxt "earlier look"
 msgid "Dark mode follows the device"
 msgstr "Dunkler Modus wie Gerät"
 
@@ -1803,6 +1811,12 @@ msgstr "Wellen"
 msgid "Confetti"
 msgstr "Konfetti"
 
+msgid "List"
+msgstr "Liste"
+
+msgid "Picture cards"
+msgstr "Bildkarten"
+
 msgid "Follow the device"
 msgstr "Wie das Gerät"
 
@@ -1833,6 +1847,16 @@ msgid ""
 msgstr ""
 "Ein dezentes Muster am Ende des Bands zuoberst, in einem Ton seiner eigenen "
 "Farbe. Zum Vereinsnamen hin wird es schwächer."
+
+msgid "Layout of the home page"
+msgstr "Darstellung der Startseite"
+
+msgid ""
+"Picture cards show each session's picture large, in up to three columns on "
+"wide screens. Best when most sessions have a picture."
+msgstr ""
+"Bildkarten zeigen das Bild jedes Anlasses gross, auf breiten Bildschirmen in "
+"bis zu drei Spalten. Am besten, wenn die meisten Anlässe ein Bild haben."
 
 msgid ""
 "Phones and computers set to dark mode get a dark version of the pages. "

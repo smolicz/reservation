@@ -336,6 +336,14 @@ In the organiser area, open **Website → Appearance**.
   end of the header band, in a tone of the band's own colour. It fades out
   before the club name, which always stays readable, and it is left out when
   printing and for visitors who use high-contrast colours.
+- **Layout of the home page:** **List** (the default) shows the sessions one
+  below the other. **Picture cards** shows each session's picture large,
+  with the date on its edge and the details below it, in up to three columns
+  on wide screens and one on phones. A session without a picture gets a
+  quiet panel in a tone of the club colour, with the header's pattern if one
+  is chosen. Cards suit a club whose sessions mostly have pictures. The
+  ready-made styles leave this choice as it is, and **Recently used** keeps
+  it with each earlier look. Printed, the home page is a plain list.
 - **Dark mode:** **Follow the device** (the default) gives phones and
   computers set to dark mode a dark version of the pages. **Always light**
   keeps the members' pages light, for a logo or cover picture that does not
