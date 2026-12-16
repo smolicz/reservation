@@ -122,9 +122,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
   <h2>{% translate "People per month" %}</h2>
   <ul class="yin-legend" aria-hidden="true"><li><span class="yin-swatch yin-seg yin-c"></span>{% translate "Children" %}</li><li><span class="yin-swatch yin-seg yin-a"></span>{% translate "Adults" %}</li></ul>
-  <ol class="yin-chart">
+  {# role="list": Safari drops the list role of a list styled without bullets. #}
+  <ol class="yin-chart" role="list">
     {% for m in data.months %}
-    <li><span class="yin-m" aria-hidden="true">{{ m.first|date:"M" }}</span><span class="yin-track" aria-hidden="true">{% if m.width_children %}<span class="yin-seg yin-c" style="width:{{ m.width_children }}%"></span>{% endif %}{% if m.width_adults %}<span class="yin-seg yin-a" style="width:{{ m.width_adults }}%"></span>{% endif %}</span><span class="yin-v" aria-hidden="true">{% if m.held %}{{ m.people }}{% else %}–{% endif %}</span><span class="visually-hidden">{% if m.held %}{% blocktranslate with month=m.first|date:"F" people=m.people children=m.children adults=m.adults %}{{ month }}: {{ people }} people, {{ children }} children and {{ adults }} adults{% endblocktranslate %}{% else %}{% blocktranslate with month=m.first|date:"F" %}{{ month }}: no sessions{% endblocktranslate %}{% endif %}</span></li>
+    {% if m.held %}{% blocktranslate count n=m.people asvar yin_people %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}{% blocktranslate count n=m.children asvar yin_children %}{{ n }} child{% plural %}{{ n }} children{% endblocktranslate %}{% blocktranslate count n=m.adults asvar yin_adults %}{{ n }} adult{% plural %}{{ n }} adults{% endblocktranslate %}{% endif %}
+    <li><span class="yin-m" aria-hidden="true">{{ m.first|date:"M" }}</span><span class="yin-track" aria-hidden="true">{% if m.width_children %}<span class="yin-seg yin-c" style="width:{{ m.width_children }}%"></span>{% endif %}{% if m.width_adults %}<span class="yin-seg yin-a" style="width:{{ m.width_adults }}%"></span>{% endif %}</span><span class="yin-v" aria-hidden="true">{% if m.held %}{{ m.people }}{% else %}–{% endif %}</span><span class="visually-hidden">{% if m.held %}{% blocktranslate with month=m.first|date:"F" people=yin_people children=yin_children adults=yin_adults %}{{ month }}: {{ people }}, {{ children }} and {{ adults }}{% endblocktranslate %}{% else %}{% blocktranslate with month=m.first|date:"F" %}{{ month }}: no sessions{% endblocktranslate %}{% endif %}</span></li>
     {% endfor %}
   </ol>
 
@@ -132,7 +134,7 @@ document.addEventListener("DOMContentLoaded", function () {
   <h2>{% translate "Best attended" %}</h2>
   <ol class="yin-best">
     {% for s in data.best %}
-    <li><a href="{% url 'admin:signups_session_change' s.pk %}">{{ s.title }}</a> · <span class="yin-when">{{ s.starts_at|date:"DATE_FORMAT" }}</span> · <span class="yin-count">{% if s.max_people %}{% blocktranslate with taken=s.people max=s.max_people %}{{ taken }} of {{ max }} places{% endblocktranslate %}{% else %}{% blocktranslate count n=s.people %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}{% endif %}</span></li>
+    <li><a href="{% url 'admin:signups_session_change' s.pk %}">{{ s.title }}</a> · <span class="yin-when">{{ s.starts_at|date:"DATE_FORMAT" }}</span> · <span class="yin-count">{% if s.max_people and s.people <= s.max_people %}{% blocktranslate with taken=s.people max=s.max_people %}{{ taken }} of {{ max }} places{% endblocktranslate %}{% elif s.max_people %}{% blocktranslate count taken=s.people with max=s.max_people %}{{ taken }} person (maximum {{ max }}){% plural %}{{ taken }} people (maximum {{ max }}){% endblocktranslate %}{% else %}{% blocktranslate count n=s.people %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}{% endif %}</span></li>
     {% endfor %}
   </ol>
   {% endif %}
@@ -141,7 +143,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <li>{% translate "Cancelled sessions" %}: {{ data.cancelled }}</li>
     <li>{% translate "Late cancellations" %}: {{ data.late }}</li>
     <li>{% translate "No-shows" %}: {{ data.no_shows }}</li>
-    {% if data.share is not None %}<li>{% translate "Places taken" %}: {{ data.share }}%</li>{% endif %}
+    {% if data.share is not None %}<li>{% translate "Places taken" %}: {% blocktranslate with share=data.share %}{{ share }}%{% endblocktranslate %}</li>{% endif %}
   </ul>
   <p class="yin-note">{% translate "Families are counted by email address, entries without one by name." %}</p>
   <p class="yin-tools"><button type="button" class="button" data-print hidden>{% translate "Print" %}</button> <a class="button" href="?year={{ year }}&amp;format=csv">{% translate "Download as CSV" %}</a></p>

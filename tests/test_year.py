@@ -326,6 +326,15 @@ def test_places_taken_over_sessions_with_a_maximum(admin_client, december):
     assert data_of(get(admin_client)).share == 83  # 25 of 30
 
 
+def test_places_taken_never_passes_100_percent(admin_client, december):
+    """An organiser lowered the maximum or confirmed a sign-up by hand: a full session
+    counts as full, not as more than full."""
+    came(session_on(3, 14, max_people=30), adults=11, children=30)  # 41 people: 30 of 30
+    assert data_of(get(admin_client)).share == 100
+    came(session_on(4, 11, max_people=20), adults=4, children=6)  # 10 of 20
+    assert data_of(get(admin_client)).share == 80  # 40 of 50, not 51 of 50
+
+
 def test_places_taken_is_absent_without_a_maximum(admin_client, december):
     came(session_on(3, 14), adults=6, children=12)
     r = get(admin_client)
@@ -392,7 +401,7 @@ def test_order_of_the_parts(admin_client, december):
     html = full_year(admin_client).content.decode()
     order = [
         '<form class="yin-nav"', '<p class="yin-club">', '<dl class="yin-figures">',
-        '<ol class="yin-chart">', '<ol class="yin-best">', '<ul class="yin-small">',
+        '<ol class="yin-chart" role="list">', '<ol class="yin-best">', '<ul class="yin-small">',
         '<p class="yin-note">', '<p class="yin-tools">',
     ]
     positions = [html.index(marker) for marker in order]
@@ -440,7 +449,7 @@ def test_up_to_today_line(admin_client, december):
 
 
 def months_of(html):
-    chart = part(html, r'<ol class="yin-chart">.*?</ol>')
+    chart = part(html, r'<ol class="yin-chart" role="list">.*?</ol>')
     return re.findall(r"<li>.*?</li>", chart, re.S)
 
 
@@ -476,6 +485,28 @@ def test_chart_month_with_sessions_but_nobody(admin_client, december):
     assert '<span class="yin-v" aria-hidden="true">0</span>' in rows[1]
     assert "February: 0 people, 0 children and 0 adults" in rows[1]
     assert "yin-seg" not in rows[1]
+
+
+def test_chart_sentences_count_in_words(admin_client, december):
+    session_on(2, 7)  # nobody came
+    came(session_on(3, 14), adults=1, children=0)
+    came(session_on(4, 11), adults=0, children=1)
+    came(session_on(5, 9), adults=1, children=1)
+    came(session_on(6, 6), adults=2, children=2)
+    rows = months_of(get(admin_client).content.decode())
+    sentences = [re.search(r'<span class="visually-hidden">([^<]+)</span>', row).group(1) for row in rows[1:6]]
+    assert sentences == [
+        "February: 0 people, 0 children and 0 adults",
+        "March: 1 person, 0 children and 1 adult",
+        "April: 1 person, 1 child and 0 adults",
+        "May: 2 people, 1 child and 1 adult",
+        "June: 4 people, 2 children and 2 adults",
+    ]
+
+
+def test_chart_is_announced_as_a_list():
+    # Safari drops the list role of a list styled without bullets.
+    assert '<ol class="yin-chart" role="list">' in TEMPLATE.read_text(encoding="utf-8")
 
 
 def test_chart_widths_are_integers_in_german(admin_client, settings, december):
@@ -531,6 +562,18 @@ def test_best_attended_one_person(admin_client, december):
     assert text(best).endswith("1 person")
 
 
+def test_best_attended_full_and_overfull(admin_client, december):
+    """More people than places (a lowered maximum, a sign-up confirmed by hand) is not
+    "41 of 30 places"."""
+    came(session_on(3, 14, title="Overfull", max_people=30), adults=11, children=30)
+    came(session_on(4, 11, title="Full", max_people=20), adults=5, children=15)
+    best = part(get(admin_client).content.decode(), r'<ol class="yin-best">.*?</ol>')
+    items = [text(item) for item in re.findall(r"<li>.*?</li>", best, re.S)]
+    assert items[0].startswith("Overfull") and items[0].endswith("41 people (maximum 30)")
+    assert items[1].startswith("Full") and items[1].endswith("20 of 20 places")
+    assert "of 30 places" not in best
+
+
 def test_best_attended_absent_when_nobody_came(admin_client, december):
     session_on(3, 14)
     html = get(admin_client).content.decode()
@@ -548,6 +591,12 @@ def test_small_print(admin_client, december):
     assert re.findall(r"<li>([^<]+)</li>", small) == [
         "Cancelled sessions: 2", "Late cancellations: 1", "No-shows: 1", "Places taken: 75%",
     ]
+
+
+def test_the_percent_sign_is_the_translators_choice():
+    # German writes "75 %"; the msgid is "%(share)s%%".
+    content = TEMPLATE.read_text(encoding="utf-8")
+    assert "{% blocktranslate with share=data.share %}{{ share }}%{% endblocktranslate %}" in content
 
 
 def test_footnote(admin_client, december):

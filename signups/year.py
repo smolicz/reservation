@@ -100,7 +100,7 @@ class YearData:
     best: list
     cancelled: int
     planned: int
-    share: int | None  # whole percent of places taken, over sessions with a maximum
+    share: int | None  # whole percent of places taken, over sessions with a maximum (at most 100)
 
     @property
     def held(self) -> int:
@@ -184,7 +184,10 @@ def year_data(year: int) -> YearData:
     limited = [s for s in sessions if s.max_people]
     share = None
     if limited:
-        share = round(sum(s.people for s in limited) / sum(s.max_people for s in limited) * 100)
+        # A session with more people than places (a lowered maximum, a sign-up confirmed
+        # by hand) counts as full, so the share never passes 100 %.
+        taken = sum(min(s.people, s.max_people) for s in limited)
+        share = round(taken / sum(s.max_people for s in limited) * 100)
     return YearData(
         year=year, sessions=sessions, families=families, months=months, best=best,
         cancelled=totals["cancelled"], planned=totals["planned"], share=share,
