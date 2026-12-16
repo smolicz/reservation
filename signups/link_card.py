@@ -1,6 +1,7 @@
 """The link card: a 1200 × 630 JPEG that chat apps show as a session's link preview.
 
-The club colour, the date tile, the title in the club's font and the time and place,
+The club colour, the date tile, the club name and the title in the club's heading font
+and the time and place in its text font,
 with the club's cover as a picture panel when there is one; light whatever the club's
 dark mode (Rulings 178–183). It reuses the share picture's drawing code."""
 import io
@@ -84,11 +85,11 @@ class CardTexts:
         return " · ".join(part for part in (self.hours, self.place) if part)
 
 
-def card_texts(session, stem: str, theme: Theme) -> CardTexts:
+def card_texts(session, stem: str, theme: Theme, heading_stem: str | None = None) -> CardTexts:
     """The card's texts in the installation's language (Ruling 183), cleaned for the
-    font ``stem`` (Ruling 162), with the club name of ``theme``: nothing is read from
-    the database (Ruling 260)."""
-    texts = texts_for(session, stem, club=theme.club_name)
+    font ``stem`` (Ruling 162), the club name and the title for ``heading_stem`` (default:
+    ``stem``), with the club name of ``theme``: nothing is read from the database (Ruling 260)."""
+    texts = texts_for(session, stem, club=theme.club_name, heading_stem=heading_stem)
     with translation.override(settings.LANGUAGE_CODE):
         hours = "{start}–{end}".format(
             start=date_format(localtime(session.starts_at), "H:i"),
@@ -117,7 +118,7 @@ def card_can_show(session, theme: Theme) -> bool:
     only of emoji would leave the title column empty: the page then keeps the cover or
     logo preview. Letters and digits count; emoji and punctuation do not."""
     letters = _letters(unicodedata.normalize("NFC", session.title))
-    drawn = _letters(clean_text(session.title, stem_for(theme.font)))
+    drawn = _letters(clean_text(session.title, stem_for(theme.heading_font)))
     return letters > 0 and 2 * drawn >= letters
 
 
@@ -151,13 +152,15 @@ def _columns(cover: bool) -> tuple[int, int, int]:
 
 
 def _arrange(texts: CardTexts, stem: str, cover: bool, title_size: int, title_lines,
-             example_line: str | None = None) -> CardLayout:
+             example_line: str | None = None, heading_stem: str | None = None) -> CardLayout:
     """The text stack, centred vertically: the club name, the title (beside the tile
     when there is a cover), the time line, the place's own line when "time · place" is
-    too long for one (Ruling 259), and the example badge."""
+    too long for one (Ruling 259), and the example badge. The club name and the title
+    are in ``heading_stem`` (default: ``stem``)."""
+    heading = heading_stem or stem
     text_x, title_x, right = _columns(cover)
     width = right - text_x
-    club_line = shorten(texts.club, _fits(stem, CLUB_SIZE, CLUB_WEIGHT, width))
+    club_line = shorten(texts.club, _fits(heading, CLUB_SIZE, CLUB_WEIGHT, width))
     time_fits = _fits(stem, TIME_SIZE, TIME_WEIGHT, width)
     if time_fits(texts.time):
         time_line, place_line = texts.time, ""
@@ -171,12 +174,12 @@ def _arrange(texts: CardTexts, stem: str, cover: bool, title_size: int, title_li
     # lowest point so far: None before the first piece, so no gap goes above it.
     bottom, club_baseline = None, 0
     if club_line:
-        club_cap, club_descent, _umlaut = _vertical(stem, CLUB_SIZE, CLUB_WEIGHT)
+        club_cap, club_descent, _umlaut = _vertical(heading, CLUB_SIZE, CLUB_WEIGHT)
         club_baseline = club_cap
         bottom = club_baseline + club_descent
     row_top = 0 if bottom is None else bottom + CLUB_GAP
-    cap, descent, _umlaut = _vertical(stem, title_size, TITLE_WEIGHT)
-    advance = _title_advance(stem, title_size)
+    cap, descent, _umlaut = _vertical(heading, title_size, TITLE_WEIGHT)
+    advance = _title_advance(heading, title_size)
     block = cap + (len(title_lines) - 1) * advance if title_lines else 0
     # Beside the tile, as on the poster: a title shorter than the tile sits in its middle
     # (capitals to the last baseline); a taller one starts level with it.
@@ -235,16 +238,18 @@ def _arrange(texts: CardTexts, stem: str, cover: bool, title_size: int, title_li
     )
 
 
-def card_layout(texts: CardTexts, stem: str, cover: bool) -> CardLayout:
+def card_layout(texts: CardTexts, stem: str, cover: bool, heading_stem: str | None = None) -> CardLayout:
     """Where everything goes (§8.3). Every title option fits the card's height, so the
     title takes the best one: whole words at the largest size that needs at most three
-    lines, else hyphenated, else "…". A badge that does not fit is dropped (§8.9)."""
+    lines, else hyphenated, else "…". A badge that does not fit is dropped (§8.9). The
+    club name and the title are in ``heading_stem`` (default: ``stem``)."""
+    heading = heading_stem or stem
     _text_x, title_x, right = _columns(cover)
-    size, lines = _title_options(texts.title, stem, right - title_x, sizes=TITLE_SIZES)[0][0]
-    arranged = _arrange(texts, stem, cover, size, lines)
+    size, lines = _title_options(texts.title, heading, right - title_x, sizes=TITLE_SIZES)[0][0]
+    arranged = _arrange(texts, stem, cover, size, lines, heading_stem=heading)
     box = arranged.example_box
     if box and (box[2] > right or arranged.top < PAD):
-        arranged = _arrange(texts, stem, cover, size, lines, example_line="")
+        arranged = _arrange(texts, stem, cover, size, lines, example_line="", heading_stem=heading)
     return arranged
 
 
@@ -282,9 +287,11 @@ def _light_tile(image: Image.Image, draw, texts: CardTexts, box: Box, stem: str,
 
 
 def card_image(texts: CardTexts, lay: CardLayout, stem: str, palette: Palette, radius: int,
-               cover: Image.Image | None) -> Image.Image:
+               cover: Image.Image | None, heading_stem: str | None = None) -> Image.Image:
     """``cover`` is the cover already cut to the panel, or None (then ``lay`` is the
-    layout without a cover)."""
+    layout without a cover). The club name and the title are in ``heading_stem``
+    (default: ``stem``)."""
+    heading = heading_stem or stem
     image = Image.new("RGB", (WIDTH, HEIGHT), _rgb(palette.bg))
     draw = ImageDraw.Draw(image)
     if cover is not None:
@@ -294,10 +301,10 @@ def card_image(texts: CardTexts, lay: CardLayout, stem: str, palette: Palette, r
         _block(image, palette)
         _light_tile(image, draw, texts, lay.tile, stem, palette, radius)
     if lay.club_line:
-        _draw_line(draw, lay.text_x, lay.club_baseline, lay.club_line, stem, CLUB_SIZE, CLUB_WEIGHT,
+        _draw_line(draw, lay.text_x, lay.club_baseline, lay.club_line, heading, CLUB_SIZE, CLUB_WEIGHT,
                    palette.muted)
     for line, baseline in zip(lay.title_lines, lay.title_baselines):
-        _draw_line(draw, lay.title_x, baseline, line, stem, lay.title_size, TITLE_WEIGHT, palette.text)
+        _draw_line(draw, lay.title_x, baseline, line, heading, lay.title_size, TITLE_WEIGHT, palette.text)
     _draw_line(draw, lay.text_x, lay.time_baseline, lay.time_line, stem, TIME_SIZE, TIME_WEIGHT, palette.text)
     if lay.place_line:
         _draw_line(draw, lay.text_x, lay.place_baseline, lay.place_line, stem, TIME_SIZE, TIME_WEIGHT,
@@ -332,12 +339,12 @@ def picture(session, theme: Theme, cover: bytes | None) -> Image.Image:
     computed from, with ``cover`` its cover's bytes (None: the layout without it).
     Reads nothing from the database."""
     # "Standard" is each device's own letters, which the server does not have (Ruling 117).
-    stem = stem_for(theme.font)
-    texts = card_texts(session, stem, theme)
+    stem, heading_stem = stem_for(theme.font), stem_for(theme.heading_font)
+    texts = card_texts(session, stem, theme, heading_stem)
     panel = _cover_panel(theme, cover)
-    lay = card_layout(texts, stem, panel is not None)
+    lay = card_layout(texts, stem, panel is not None, heading_stem)
     # The light palette whatever the club's dark mode (§8.5).
-    return card_image(texts, lay, stem, theme.light, _radius(theme), panel)
+    return card_image(texts, lay, stem, theme.light, _radius(theme), panel, heading_stem)
 
 
 def _jpeg(image: Image.Image, quality: int) -> bytes:

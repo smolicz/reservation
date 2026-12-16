@@ -289,10 +289,12 @@ def _clean_link(url: str) -> str:
     return url.split("://", 1)[-1]
 
 
-def texts_for(session, stem: str = STANDARD_STEM, club: str | None = None) -> Texts:
+def texts_for(session, stem: str = STANDARD_STEM, club: str | None = None,
+              heading_stem: str | None = None) -> Texts:
     """The session's texts in the installation's language (Ruling 122), dates as
-    the pages write them (§8.8), cleaned for the font ``stem`` (Ruling 162). The club
-    name is ``club`` when given (the link card's theme), else the saved one."""
+    the pages write them (§8.8), cleaned for the font ``stem`` (Ruling 162); the club
+    name and the title for ``heading_stem``, the headings' font (default: ``stem``). The
+    club name is ``club`` when given (the link card's theme), else the saved one."""
     with translation.override(settings.LANGUAGE_CODE):
         start, end = localtime(session.starts_at), localtime(session.ends_at)
         when = "{weekday}, {date} · {start}–{end}".format(
@@ -305,9 +307,10 @@ def texts_for(session, stem: str = STANDARD_STEM, club: str | None = None) -> Te
         sign_up = _("Sign up now")
         example = _("Example: this session does not take place.") if session.is_example else ""
     clean = partial(clean_text, stem=stem)
+    heading = partial(clean_text, stem=heading_stem or stem)
     return Texts(
-        club=clean(club_name() if club is None else club),
-        title=clean(session.title),
+        club=heading(club_name() if club is None else club),
+        title=heading(session.title),
         when=clean(when),
         place=clean(session.place),
         weekday=clean(weekday).upper(),
@@ -392,11 +395,12 @@ def _sign_up_block(texts: Texts, stem: str) -> dict:
 
 
 def _arrange(texts: Texts, stem: str, picture_height: int, title_size: int, title_lines,
-             facts: dict, sign_up: dict) -> Layout:
+             facts: dict, sign_up: dict, heading_stem: str | None = None) -> Layout:
+    """``heading_stem`` is the title's font (default: ``stem``)."""
     tile_top = picture_height + PAD
     tile = (PAD, tile_top, PAD + TILE_WIDTH, tile_top + TILE_HEIGHT)
-    cap, descent, _umlaut = _vertical(stem, title_size, TITLE_WEIGHT)
-    advance = _title_advance(stem, title_size)
+    cap, descent, _umlaut = _vertical(heading_stem or stem, title_size, TITLE_WEIGHT)
+    advance = _title_advance(heading_stem or stem, title_size)
     # A title shorter than the tile sits in its middle (capitals to the last baseline);
     # a taller one starts level with it.
     block = cap + (len(title_lines) - 1) * advance
@@ -437,8 +441,10 @@ def _arrange(texts: Texts, stem: str, picture_height: int, title_size: int, titl
     )
 
 
-def layout(texts: Texts, stem: str) -> Layout:
-    """Where everything goes (§8.5). Pure: the same texts and font give the same layout."""
+def layout(texts: Texts, stem: str, heading_stem: str | None = None) -> Layout:
+    """Where everything goes (§8.5), the title in ``heading_stem`` (default: ``stem``).
+    Pure: the same texts and fonts give the same layout."""
+    heading = heading_stem or stem
     facts_fit = _fits(stem, FACTS_SIZE, FACTS_WEIGHT, CONTENT_WIDTH)
     facts = {
         "when_line": shorten(texts.when, facts_fit),
@@ -448,17 +454,17 @@ def layout(texts: Texts, stem: str) -> Layout:
         ) if texts.example else "",
     }
     sign_up = _sign_up_block(texts, stem)
-    for group in _title_options(texts.title, stem, TITLE_WIDTH):
+    for group in _title_options(texts.title, heading, TITLE_WIDTH):
         # The picture gives way last: every title size is tried under each height (§8.5).
         for height in PICTURE_HEIGHTS:
             for size, lines in group:
-                arranged = _arrange(texts, stem, height, size, lines, facts, sign_up)
+                arranged = _arrange(texts, stem, height, size, lines, facts, sign_up, heading)
                 if arranged.bottom <= BOTTOM_LIMIT:
                     return arranged
     # Nothing fits: the smallest picture and two lines of the smallest title.
     smallest = TITLE_SIZES[-1]
-    lines = _clipped(texts.title, _fits(stem, smallest, TITLE_WEIGHT, TITLE_WIDTH), 2)
-    return _arrange(texts, stem, PICTURE_HEIGHTS[-1], smallest, lines, facts, sign_up)
+    lines = _clipped(texts.title, _fits(heading, smallest, TITLE_WEIGHT, TITLE_WIDTH), 2)
+    return _arrange(texts, stem, PICTURE_HEIGHTS[-1], smallest, lines, facts, sign_up, heading)
 
 
 # ---- Drawing ----
@@ -618,19 +624,21 @@ def _tile(image: Image.Image, draw, texts: Texts, box: Box, stem: str, palette: 
 
 
 def draw_picture(texts: Texts, lay: Layout, stem: str, palette: Palette, radius: int,
-                 picture: Image.Image | None, link: str) -> Image.Image:
-    """``picture`` is the top picture already cut to ``lay.picture_height``, or None."""
+                 picture: Image.Image | None, link: str, heading_stem: str | None = None) -> Image.Image:
+    """``picture`` is the top picture already cut to ``lay.picture_height``, or None. The
+    club name and the title are in ``heading_stem`` (default: ``stem``), the rest in ``stem``."""
+    heading = heading_stem or stem
     image = Image.new("RGB", (WIDTH, HEIGHT), _rgb(palette.bg))
     draw = ImageDraw.Draw(image)
     if picture is not None:
         image.paste(picture, (0, 0))
-        _plate(image, draw, texts.club, stem, palette, radius)
+        _plate(image, draw, texts.club, heading, palette, radius)
     else:
-        _club_block(image, draw, texts.club, stem, palette, lay.picture_height)
+        _club_block(image, draw, texts.club, heading, palette, lay.picture_height)
 
     _tile(image, draw, texts, lay.tile, stem, palette, radius)
     for line, baseline in zip(lay.title_lines, lay.title_baselines):
-        _draw_line(draw, TITLE_X, baseline, line, stem, lay.title_size, TITLE_WEIGHT, palette.text)
+        _draw_line(draw, TITLE_X, baseline, line, heading, lay.title_size, TITLE_WEIGHT, palette.text)
     _draw_line(draw, PAD, lay.when_baseline, lay.when_line, stem, FACTS_SIZE, FACTS_WEIGHT, palette.text)
     _draw_line(draw, PAD, lay.place_baseline, lay.place_line, stem, FACTS_SIZE, FACTS_WEIGHT, palette.muted)
     if lay.example_box:
@@ -656,11 +664,13 @@ def share_picture_png(session) -> bytes:
     """The share picture of a session, light whatever the club's dark mode (Ruling 123)."""
     theme = current_theme()
     # "Standard" is each device's own letters, which the server does not have (Ruling 117).
-    stem = stem_for(Appearance.load().font)
-    texts = texts_for(session, stem)
-    lay = layout(texts, stem)
+    # Both fonts from the one theme: the club name and the title in the headings' (§8.5).
+    stem, heading_stem = stem_for(theme.font), stem_for(theme.heading_font)
+    texts = texts_for(session, stem, heading_stem=heading_stem)
+    lay = layout(texts, stem, heading_stem)
     picture = _top_picture(session, theme, lay.picture_height)
-    image = draw_picture(texts, lay, stem, theme.light, _radius(theme), picture, session_url(session))
+    image = draw_picture(texts, lay, stem, theme.light, _radius(theme), picture, session_url(session),
+                         heading_stem)
     out = io.BytesIO()
     image.save(out, format="PNG", compress_level=6)
     return out.getvalue()

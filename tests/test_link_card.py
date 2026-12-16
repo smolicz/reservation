@@ -413,7 +413,7 @@ def test_the_draw_gets_the_theme_the_version_was_computed_from(client, monkeypat
 
 @pytest.mark.django_db
 def test_the_drawing_reads_the_look_from_the_given_theme(settings, monkeypatch):
-    """Palette, font, club name and cover focus come from the theme passed in, not from
+    """Palette, fonts, club name and cover focus come from the theme passed in, not from
     the appearance as it is by the time the card is drawn."""
     settings.LANGUAGE_CODE = "en"
     tall = process(two_colour_jpeg(size=(600, 1800)))  # red over blue, taller than the panel
@@ -421,16 +421,17 @@ def test_the_drawing_reads_the_look_from_the_given_theme(settings, monkeypatch):
     session = make_session(title="Play afternoon")
     saved = current_theme()
     theme = replace(
-        saved, light=build_palettes("#7b2cbf")[0], font="classic", club_name="Given name",
-        cover=replace(saved.cover, focus="top"),
+        saved, light=build_palettes("#7b2cbf")[0], font="classic", heading_font="legible",
+        club_name="Given name", cover=replace(saved.cover, focus="top"),
     )
     seen = []
     real = link_card.card_layout
     monkeypatch.setattr(link_card, "card_layout",
-                        lambda texts, stem, cover: seen.append((texts, stem)) or real(texts, stem, cover))
+                        lambda texts, stem, cover, heading_stem: seen.append((texts, stem, heading_stem))
+                        or real(texts, stem, cover, heading_stem))
     image = picture_of(session, theme)
-    [(texts, stem)] = seen
-    assert (texts.club, stem) == ("Given name", "literata")
+    [(texts, stem, heading_stem)] = seen
+    assert (texts.club, stem, heading_stem) == ("Given name", "literata", "atkinson-hyperlegible-next")
     assert close(image.getpixel((975, 315)), "#d62828", tolerance=24)  # the top of the cover
     lay = real(texts, stem, True)
     left, top, right, bottom = lay.tile
@@ -518,9 +519,9 @@ def drawn_texts(monkeypatch):
     seen = []
     real = link_card.card_layout
 
-    def spy(texts, stem, cover):
+    def spy(texts, stem, cover, heading_stem=None):
         seen.append(texts)
-        return real(texts, stem, cover)
+        return real(texts, stem, cover, heading_stem)
 
     monkeypatch.setattr(link_card, "card_layout", spy)
     return seen

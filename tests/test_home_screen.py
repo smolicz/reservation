@@ -834,8 +834,9 @@ def test_the_icon_draws_with_the_font_of_the_theme_it_is_given():
 
     set_appearance(club_name="Sonnenberg", font="standard")
     saved = current_theme()
-    other = dataclasses.replace(saved, font="classic")
-    assert fonts.stem_for(other.font) != fonts.stem_for(saved.font)
+    # Round 28: the letter is in the heading font, which is the text font unless one is chosen.
+    other = dataclasses.replace(saved, heading_font="classic")
+    assert fonts.stem_for(other.heading_font) != fonts.stem_for(saved.heading_font)
     assert not same_picture(render_icon(saved, None, "maskable-512"), render_icon(other, None, "maskable-512"))
 
 

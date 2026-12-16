@@ -745,7 +745,8 @@ def test_the_drawn_texts_are_in_the_installation_language_not_the_browsers(admin
     settings.LANGUAGE_CODE = "de"
     drawn = []
     real = share_picture.layout
-    monkeypatch.setattr(share_picture, "layout", lambda texts, stem: drawn.append(texts) or real(texts, stem))
+    monkeypatch.setattr(share_picture, "layout",
+                        lambda texts, stem, heading_stem: drawn.append(texts) or real(texts, stem, heading_stem))
     session = make_session(starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30))
     assert admin_client.get(picture_url(session), HTTP_ACCEPT_LANGUAGE="en").status_code == 200
     [texts] = drawn

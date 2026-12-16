@@ -2,7 +2,7 @@
 (Rulings 126–128, 133; §8.4–8.7, 8.11).
 
 With a logo: the logo on a white (light card) tile. Without one, or with one Pillow
-cannot read: the club name's first letter, bold, in the club's font, on the club colour."""
+cannot read: the club name's first letter, bold, in the club's heading font, on the club colour."""
 import hashlib
 import io
 import math
@@ -66,7 +66,7 @@ def render_icon(theme: Theme, logo_bytes: bytes | None, kind: str) -> bytes:
         from theming.views import first_letter
 
         image = letter_tile(
-            first_letter(theme.club_name), fonts.stem_for(theme.font),
+            first_letter(theme.club_name), fonts.stem_for(theme.heading_font),
             theme.light.accent, theme.light.on_accent, size, shape,
         )
     if shape == "rounded":

@@ -457,3 +457,161 @@ def test_the_email_preview_follows_the_heading_font(admin_client):
     set_appearance(font="modern", heading_font="classic", club_name="Family Club")
     html = admin_client.get(reverse("admin:theming_appearance_email_preview")).content.decode()
     assert f"font-family:{EMAIL_FONTS[FONT_STACKS['classic']]};" in unescape(html)
+
+
+# --- the pictures the server draws (Ruling 316 as §8.5 replaces it) ------------------
+
+from django.core.cache import cache  # noqa: E402
+
+from signups import link_card, share_picture  # noqa: E402
+from signups.pictures import process  # noqa: E402
+from signups.share_picture import share_picture_png  # noqa: E402
+from tests.factories import jpeg_bytes  # noqa: E402
+from tests.test_cover import with_cover  # noqa: E402
+from theming import icons  # noqa: E402
+from theming.icons import render_icon  # noqa: E402
+
+# Letters Literata has and Figtree lacks: drawn only in the heading font.
+LITERATA_ONLY = "Ŧəĸ Ŋə"
+
+
+def save_look(**fields):
+    set_appearance(**fields)
+    cache.clear()
+    return current_theme()
+
+
+@pytest.fixture
+def drawn(monkeypatch):
+    """(text, stem) of every line drawn, by the share picture's and the link card's helper."""
+    lines = []
+    real = share_picture._draw_line
+
+    def spy(draw, x, baseline, text, stem, *args, **kwargs):
+        lines.append((text, stem))
+        return real(draw, x, baseline, text, stem, *args, **kwargs)
+
+    monkeypatch.setattr(share_picture, "_draw_line", spy)
+    monkeypatch.setattr(link_card, "_draw_line", spy)
+    return lines
+
+
+def stems_of(lines):
+    """{text: stem}; each text is drawn in one font."""
+    stems = {}
+    for text, stem in lines:
+        stems.setdefault(text, set()).add(stem)
+    assert all(len(found) == 1 for found in stems.values()), stems
+    return {text: found.pop() for text, found in stems.items()}
+
+
+@pytest.mark.parametrize("cover", [False, True])
+def test_the_share_picture_draws_the_club_and_the_title_in_the_heading_font(settings, drawn, cover):
+    settings.LANGUAGE_CODE = "en"
+    look = dict(font="modern", heading_font="classic", club_name="Sonnenberg")
+    if cover:
+        with_cover(process(jpeg_bytes((1600, 600))), **look)
+    else:
+        save_look(**look)
+    share_picture_png(make_session(title="Play afternoon", place="Community hall", is_example=True))
+    stems = stems_of(drawn)
+    assert stems.pop("Sonnenberg") == "literata"  # the plate or the club block
+    assert stems.pop("Play afternoon") == "literata"
+    # The tile, when, place, example badge, sign-up and link stay in the text font.
+    assert "Community hall" in stems and "Sign up now" in stems and len(stems) >= 7
+    assert set(stems.values()) == {"figtree"}
+
+
+def test_the_share_picture_takes_both_fonts_from_the_files(monkeypatch):
+    save_look(font="modern", heading_font="classic")
+    calls = []
+    real = share_picture._font
+    monkeypatch.setattr(share_picture, "_font", lambda *args: calls.append(args) or real(*args))
+    share_picture_png(make_session(title="Play afternoon"))
+    assert {call[0] for call in calls} == {"figtree", "literata"}
+
+
+def test_the_share_picture_changes_with_the_heading_font_alone():
+    session = make_session(title="Play afternoon")
+    save_look(font="modern")
+    same = share_picture_png(session)
+    save_look(font="modern", heading_font="classic")
+    classic = share_picture_png(session)
+    assert classic != same
+    # Standard headings draw with Figtree, as Standard does: as Modern alone.
+    save_look(font="modern", heading_font="standard")
+    assert share_picture_png(session) == same
+
+
+def test_the_share_picture_cleans_the_title_and_club_for_the_heading_font(settings, drawn):
+    settings.LANGUAGE_CODE = "en"
+    save_look(font="modern", heading_font="classic", club_name="Ŧəĸ Club")
+    share_picture_png(make_session(title=LITERATA_ONLY, place="Hall Ŧ"))
+    stems = stems_of(drawn)
+    assert stems["Ŧəĸ Club"] == "literata" and stems[LITERATA_ONLY] == "literata"
+    assert stems["Hall"] == "figtree"  # the place is cleaned for the text font
+
+
+def test_the_share_picture_helpers_default_the_heading_font_to_the_text_font():
+    texts = share_picture.texts_for(make_session(title=LITERATA_ONLY), "figtree")
+    assert texts.title == "Ŋ"
+    texts = share_picture.texts_for(make_session(title=LITERATA_ONLY), "figtree", heading_stem="literata")
+    assert texts.title == LITERATA_ONLY
+    assert share_picture.layout(texts, "figtree") == share_picture.layout(texts, "figtree", "figtree")
+
+
+def test_the_link_card_draws_the_club_and_the_title_in_the_heading_font(settings, drawn):
+    settings.LANGUAGE_CODE = "en"
+    theme = save_look(font="modern", heading_font="classic", club_name="Sonnenberg Families")
+    link_card.picture(make_session(title="Play afternoon", place="Community hall", is_example=True), theme, None)
+    stems = stems_of(drawn)
+    assert stems.pop("Sonnenberg Families") == "literata"
+    assert stems.pop("Play afternoon") == "literata"
+    assert "Example" in stems and len(stems) >= 5  # the tile, the time line and the badge
+    assert set(stems.values()) == {"figtree"}
+
+
+def test_the_link_card_changes_with_the_heading_font_alone():
+    session = make_session(title="Play afternoon")
+    same = link_card.draw(session, save_look(font="modern"), None)
+    assert link_card.draw(session, save_look(font="modern", heading_font="classic"), None) != same
+    assert link_card.draw(session, save_look(font="modern", heading_font="standard"), None) == same
+
+
+def test_the_link_card_judges_the_title_with_the_heading_font():
+    session = make_session(title=LITERATA_ONLY)
+    assert not link_card.card_can_show(session, save_look(font="modern"))
+    assert link_card.card_can_show(session, save_look(font="modern", heading_font="classic"))
+    assert not link_card.card_can_show(session, save_look(font="classic", heading_font="modern"))
+
+
+def test_the_icon_letter_is_drawn_in_the_heading_font(monkeypatch):
+    stems = []
+    real = icons.letter_tile
+    monkeypatch.setattr(icons, "letter_tile", lambda letter, stem, *rest: stems.append(stem) or real(letter, stem, *rest))
+    render_icon(save_look(font="modern", heading_font="classic"), None, "apple")
+    render_icon(save_look(font="classic", heading_font="same"), None, "apple")
+    assert stems == ["literata", "literata"]
+
+
+def test_the_icons_change_with_the_heading_font_alone_but_not_with_a_logo():
+    same = render_icon(save_look(font="modern", club_name="Sonnenberg"), None, "icon-512")
+    assert render_icon(save_look(font="modern", heading_font="classic"), None, "icon-512") != same
+    assert render_icon(save_look(font="modern", heading_font="standard"), None, "icon-512") == same
+    from tests.test_home_screen import logo_bytes
+
+    logo = logo_bytes()
+    assert render_icon(save_look(font="modern"), logo, "icon-512") == render_icon(
+        save_look(font="modern", heading_font="classic"), logo, "icon-512")
+
+
+def test_a_saved_heading_font_gives_new_icon_and_card_addresses():
+    """No new cache key is needed: the addresses carry the saved look's version (§8.5)."""
+    from signups.pictures import card_version
+    from theming.icons import icons_version
+
+    session = make_session()
+    before = save_look(font="modern")
+    after = save_look(font="modern", heading_font="classic")
+    assert icons_version(after) != icons_version(before)
+    assert card_version(session, after) != card_version(session, before)

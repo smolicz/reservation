@@ -21,7 +21,7 @@ ROOMY_MAX = 8
 COMPACT_MAX = 14
 # A title wider than this many average lower-case letters takes two lines in compact rows
 # (Rulings 232, 247): measured in Chrome, a compact line holds 68 to 77 "x" in bold,
-# depending on the club's font.
+# depending on the club's heading font (the titles are h3).
 LONG_TITLE = 70
 # Tight rows, counted by `tight_rows`, that fit one page with the foot at the bottom.
 # Measured in Chrome (A4, a logo in the header): 24 rows under three month headings leave
