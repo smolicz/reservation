@@ -610,3 +610,21 @@ def test_the_same_fonts_written_two_ways_are_not_a_new_look():
         looks = draws(["letters"], current=current, seeds=SEEDS[:300])
         assert all(look is not None for look in looks)
         assert not [look for look in looks if (look["font"], look["heading_font"]) == ("classic", "same")]
+
+
+EDITOR_SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+
+
+def test_fields_the_browser_restores_tell_the_rest():
+    """Ruling 1343: after the browser's Back, Chromium puts the last values back without an
+    event, and the previews and the look code showed the saved look while Save would store
+    another. On pageshow, every field unlike the page as sent fires the event a hand would:
+    change on a select, a tick box or a choice, input on the rest; a file box never."""
+    text = EDITOR_SCRIPT.read_text(encoding="utf-8")
+    handler = text[text.index('addEventListener("pageshow"'):]
+    assert "for (const own of form.elements)" in handler
+    for compared in ("o.selected !== o.defaultSelected", "own.selectedIndex !== first",
+                     "own.checked !== own.defaultChecked", "own.value !== own.defaultValue",
+                     'own.type !== "file"', "o.defaultSelected"):
+        assert compared in handler, compared
+    assert 'new Event(own.options || box ? "change" : "input", { bubbles: true })' in handler

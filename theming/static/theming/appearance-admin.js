@@ -372,4 +372,21 @@
     }
     presets.hidden = false;
   }
+
+  // After the browser's Back, Chromium puts the last values back without an event; each
+  // field that differs from the page as sent tells the rest, as a change by hand would
+  // (Ruling 1343).
+  addEventListener("pageshow", function () {
+    for (const own of form.elements) {
+      const box = own.type === "checkbox" || own.type === "radio";
+      const options = [...(own.options || [])];
+      const first = Math.max(0, options.findIndex((o) => o.defaultSelected));
+      const moved = own.multiple ? options.some((o) => o.selected !== o.defaultSelected)
+        : own.options ? own.selectedIndex !== first
+        : box ? own.checked !== own.defaultChecked : own.type !== "file" && own.value !== own.defaultValue;
+      if (moved) {
+        own.dispatchEvent(new Event(own.options || box ? "change" : "input", { bubbles: true }));
+      }
+    }
+  });
 })();

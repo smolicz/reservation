@@ -261,7 +261,7 @@ def test_appearance_script_stays_under_ten_kilobytes():
     # Ruling 56 (spec 8.15) raised the Ruling 48 cap of 8192 for the cover swatches;
     # round 16 (earlier looks) raised the cap from 10240 to 12288, round 27 (the second
     # colour) to 15360.
-    assert (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").stat().st_size <= 15800  # Ruling 1425
+    assert (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").stat().st_size <= 16700  # Ruling 1347 (Ruling 1425 before)
 
 
 def test_script_tag_carries_cover_url_only_with_a_saved_cover(admin_client):

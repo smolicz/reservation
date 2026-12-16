@@ -272,7 +272,12 @@ settled.
   puts the fields' last values back without an event, so the previews and the look code
   show the saved look while Save would store another. This is not the shuffle's alone: a
   hand edit does the same. It is fixed once for every field in the editor script, after
-  round 58 has landed there, not in this script.
+  round 58 has landed there, not in this script: on `pageshow`, each field unlike the page
+  as sent (a select's chosen option, a tick, a text's value; never a file box) fires the
+  event a hand would, so the previews, the colour pickers, the dark-mode note and the look
+  code follow. Checked in Chromium: after Back the three previews show the restored font
+  and «Noch nicht gespeichert.» shows, where before they showed the saved look; a fresh
+  load and a reload fire nothing.
 - **1344 – The same look written two ways.** Classic text under classic headings and
   classic text with «same» headings look alike; a press that drew one from the other said
   «A new look…» and kept a Back step for nothing. The check for a new look now compares
@@ -282,3 +287,6 @@ settled.
   again, and that Back undoes each press whole.
 - **1346 – Size.** The two guards bring the script to about 5,300 bytes; the cap of Ruling
   1328 becomes 5,400.
+- **1347 – The editor script's size.** The handler of 1343 brings `appearance-admin.js` to
+  16,604 bytes; its cap (Rulings 915, 1425) becomes 16,700, and its pinned length and hash
+  move with it.

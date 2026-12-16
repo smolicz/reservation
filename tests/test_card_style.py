@@ -575,7 +575,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
 from tests.test_earlier_looks import MODERN, labels  # noqa: E402
 
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
-SCRIPT_SHA256 = "158fb05dda789e69329c7b05c192fb5a1848a3a628a6e5b2436bb5e45425c367"  # re-pinned by Ruling 1425
+SCRIPT_SHA256 = "1245aabd86a5f25fc5ed3c1db9fb48a360be2ed7263eec5acd85d9f3bd030efc"  # re-pinned by Ruling 1347
 
 
 def test_the_preview_takes_the_three_values():
@@ -667,5 +667,5 @@ def test_the_script_follows_the_card_style_and_a_ready_made_style_keeps_it():
 
 def test_the_script_is_pinned_and_within_its_cap():
     data = SCRIPT.read_bytes()
-    assert len(data) == 15743 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 1425
-    assert len(data) <= 15800  # Ruling 575; Rulings 915 and 1425 raised the cap
+    assert len(data) == 16604 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 1425
+    assert len(data) <= 16700  # Ruling 575; Rulings 915, 1425 and 1347 raised the cap
