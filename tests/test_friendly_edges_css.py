@@ -72,7 +72,7 @@ def test_first_session_hero_rule_is_still_the_plain_one():
 
 def test_both_calendar_links_carry_the_icon():
     links = re.findall(r'<a class="cal-link".*?</a>', HOME, re.S)
-    assert len(links) == 2
+    assert len(links) == 4  # the club calendar's two, and a chosen category's two (round 33)
     assert all("<svg" in l or 'icons/calendar.svg' in l for l in links)
 
 

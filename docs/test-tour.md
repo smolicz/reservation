@@ -99,6 +99,9 @@ Open **Website → Appearance**. The previews on the right follow every change a
 1. Open the home page.
    **Expect:** the club's look, the coming sessions, the category filter, and a card
    **Always up to date** for subscribing to the calendar.
+   Choose a category in the filter row.
+   **Expect:** only its sessions, and the card now offers that category's calendar,
+   with a smaller line for the whole club calendar.
 2. Open your new session and sign up with a mistyped address such as
    `anna@gmial.com`.
    **Expect:** "Did you mean anna@gmail.com?"; one tap corrects it.
