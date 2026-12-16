@@ -8,7 +8,6 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache, partial
-from pathlib import Path
 
 from django.conf import settings
 from django.http import Http404, HttpResponse
@@ -17,15 +16,18 @@ from django.utils.formats import date_format
 from django.utils.text import slugify
 from django.utils.timezone import localtime
 from django.utils.translation import gettext as _
-from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
+from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageOps
 
 from signups.links import session_url
 from signups.pictures import large_picture_bytes, picture_facts
 from signups.poster import _session_for
 from signups.qr import qr_image
+# The font code is shared with the home-screen icons; FONT_DIR stays importable from here.
+from theming.fonts import FONT_DIR, SUBSET_RANGES, font_runs, stem_for, subset_of
+from theming.fonts import load as _font
 from theming.models import Appearance
 from theming.palette import Palette, mix
-from theming.theme import FONT_FACES, FONT_SUBSETS, Theme, club_name, current_theme
+from theming.theme import Theme, club_name, current_theme
 
 WIDTH, HEIGHT = 1080, 1350
 PAD = 64
@@ -76,31 +78,13 @@ CLUB_WEIGHT = 800
 FOCUS_ANCHORS = {"top": 0.0, "middle": 0.5, "bottom": 1.0}
 SUPERSAMPLE = 4  # shapes are drawn at four times the size, for smooth edges
 
-FONT_DIR = Path(__file__).resolve().parent.parent / "theming" / "static" / "theming" / "fonts"
 ELLIPSIS = "…"
 TRIM = " ,;:.-‐–—·/"  # not left in front of "…"
 
 
 # ---- Text the fonts can draw (Ruling 118) ----
 
-def _parse_ranges(ranges: str) -> tuple[tuple[int, int], ...]:
-    parts = []
-    for part in ranges.split(","):
-        low, _dash, high = part.strip().removeprefix("U+").partition("-")
-        parts.append((int(low, 16), int(high or low, 16)))
-    return tuple(parts)
-
-
-SUBSET_RANGES = tuple((subset, _parse_ranges(ranges)) for subset, ranges in FONT_SUBSETS)
 DROPPED_CATEGORIES = {"Cc", "Cf", "Cs", "Co"}
-
-
-def _subset_of(char: str) -> str | None:
-    code = ord(char)
-    for subset, ranges in SUBSET_RANGES:  # latin first
-        if any(low <= code <= high for low, high in ranges):
-            return subset
-    return None
 
 
 def clean_text(text: str) -> str:
@@ -113,37 +97,12 @@ def clean_text(text: str) -> str:
     for char in text:
         if char.isspace():
             kept.append(" ")
-        elif unicodedata.category(char) not in DROPPED_CATEGORIES and _subset_of(char):
+        elif unicodedata.category(char) not in DROPPED_CATEGORIES and subset_of(char):
             kept.append(char)
     return " ".join("".join(kept).split())
 
 
-def font_runs(text: str) -> list[tuple[str, str]]:
-    """``[(subset, run), ...]``: each character goes to the file whose range holds it;
-    a combining mark stays with the character before it. Expects clean text."""
-    runs: list[tuple[str, str]] = []
-    for char in text:
-        if runs and unicodedata.category(char) == "Mn":
-            subset = runs[-1][0]
-        else:
-            subset = _subset_of(char) or SUBSET_RANGES[0][0]
-        if runs and runs[-1][0] == subset:
-            runs[-1] = (subset, runs[-1][1] + char)
-        else:
-            runs.append((subset, char))
-    return runs
-
-
 # ---- Fonts ----
-
-@lru_cache(maxsize=256)
-def _font(stem: str, subset: str, size: int, weight: int) -> ImageFont.FreeTypeFont:
-    """One subset file at one size and weight. The files are variable fonts whose
-    default is their lightest weight, so the weight is always set (§8.1)."""
-    font = ImageFont.truetype(str(FONT_DIR / f"{stem}-{subset}-wght-normal.woff2"), size)
-    font.set_variation_by_axes([weight])
-    return font
-
 
 def text_width(text: str, stem: str, size: int, weight: int) -> float:
     return sum(_font(stem, subset, size, weight).getlength(run) for subset, run in font_runs(text))
@@ -675,7 +634,7 @@ def share_picture_png(session) -> bytes:
     """The share picture of a session, light whatever the club's dark mode (Ruling 123)."""
     theme = current_theme()
     # "Standard" is each device's own letters, which the server does not have (Ruling 117).
-    stem = FONT_FACES.get(Appearance.load().font, FONT_FACES["modern"])[1]
+    stem = stem_for(Appearance.load().font)
     texts = texts_for(session)
     lay = layout(texts, stem)
     picture = _top_picture(session, theme, lay.picture_height)
