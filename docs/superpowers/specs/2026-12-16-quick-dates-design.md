@@ -297,3 +297,75 @@ they win.
   | Enter the start first. | «Zuerst den Beginn eintragen.» |
 
   «JJJJ-MM-TT» is not used.
+
+## 5. The second builder check (Rulings 950–959)
+
+Rounds 45, 47 and 50 landed after §4. A second read-only check read §2 and §4 against
+the code at 7e96f87. Where these rulings differ from §2 or §4, they win.
+
+- **Ruling 950 — «Dauer» and the live region sit in the end box's own widget.**
+  - Django 5.2 wraps a one-field row in a `flex-container`, so §4's «Django's template,
+    then a div» would sit beside the boxes on a wide screen.
+  - `NativeSplitDateTimeEnd.template_name` is
+    `signups/templates/signups/widgets/split_datetime_end.html` (beside
+    `category_boxes.html`). It wraps everything in one `<div class="when-box">`:
+    Django's `admin/widgets/split_datetime.html`, then the group, then the live region.
+    Django's template already breaks between date and time, so the boxes stack.
+  - Round 47's card shows the saved session. The script never touches it.
+- **Ruling 951 — a new script, `signups/static/signups/admin-dates.js`, cap 2800 bytes
+  (Ruling 791 stands).**
+  - `admin-change-note.js` stays as it is, 1495 of 1500 bytes, and is still linked only
+    with a note. Its tests do not change.
+  - The new script is linked in the session change template's `extrahead`, after the
+    others, with `defer`, only when the form has an editable `ends_at`: on the add
+    page, a copy's add page and the change page; not for a viewer, not on the list.
+  - A test pins the cap, `defer`, the tag's count on each page and `bubbles` in the
+    text.
+- **Ruling 952 — with round 45's note.** The note script listens on `document` and
+  re-checks after a `setTimeout`, so the new script's bubbling events reach it. The new
+  script sets `.value`, then dispatches, and only on the end boxes. The note's
+  baselines are now ISO dates and `HH:MM` in every language; its parser takes both.
+- **Ruling 953 — widgets in `SessionAdminForm.Meta.widgets` (Ruling 783 confirmed).**
+  `NamedFieldsMixin` still names the boxes («Beginn, Datum»). The sign-up inline has no
+  dates, so `calendar.js` and `DateTimeShortcuts.js` leave the session pages; `core.js`
+  and `jsi18n` stay.
+- **Ruling 954 — the Appearance editor's notice and plan dates keep Django's widget.**
+  `tests/test_club_notice.py` and `tests/test_look_for_a_season.py` pass unchanged as
+  the proof.
+- **Ruling 955 — the time-zone line (amends Ruling 795).**
+  - A `description` on the «Wann» fieldset, for editors and viewers, built with
+    `format_html` (Django prints it with `|safe`).
+  - The place: for the club's own zone, a translatable name,
+    `pgettext_lazy("time zone", "Zurich")` for `Europe/Zurich` («Zürich»), from a small
+    dict of zone → name. Any other zone falls back to its last part with underscores as
+    spaces («New York»).
+- **Ruling 956 — a copy's add page.** The copied start and end come back as the ISO
+  date and `HH:MM` (with seconds and `step="1"` only when stored with seconds). The copy
+  still has no changed fields. The script's `last` starts at the start's value, so a
+  same-day copy's end follows and a stay over several days does not.
+- **Ruling 957 — a duration tap writes `HH:MM`** from the start's hours and minutes,
+  dropping any seconds, and leaves the end box's `step` alone. It changes only
+  `ends_at`, which tells no one (Ruling 789).
+- **Ruling 958 — words (replaces §4's table).** English msgids only in the build; the
+  main session adds the German and proves it red first.
+
+  | English | German |
+  |---|---|
+  | All times are local time in %(place)s. | «Alle Zeiten sind Ortszeit %(place)s.» |
+  | Zurich (msgctxt "time zone") | «Zürich» |
+  | Duration: | «Dauer:» |
+  | 1 h / 1½ h / 2 h / 3 h | «1 Std.» / «1½ Std.» / «2 Std.» / «3 Std.» |
+  | The end is now on {date}. | «Das Ende ist jetzt am {date}.» |
+  | End: {date}, {time} | «Ende: {date}, {time}» |
+  | Enter the start first. | «Zuerst den Beginn eintragen.» |
+
+  «When» and the boxes' names («{field}, date», «{field}, time») exist already.
+- **Ruling 959 — style in the change form's own `<style>`**, not the capped
+  `admin-glance.css`: Ruling 793's look for both boxes at 44 px, date `11rem`, time
+  `8.5rem`, and `.durations[hidden]{display:none!important}`.
+
+Tests to expect to re-pin, in literals only: `tests/test_copy_session.py` (the three
+times of Ruling 785). Must pass unchanged: `tests/test_admin_labels.py`,
+`tests/test_club_notice.py`, `tests/test_look_for_a_season.py`, round 45's note tests in
+`tests/test_tell_families.py`, `tests/test_session_at_a_glance.py`, and the field-order
+tests of categories, spotlight and the map link.
