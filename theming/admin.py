@@ -282,6 +282,8 @@ class AppearanceAdmin(admin.ModelAdmin):
         ]
         context["logo_url"] = theme_from(obj).logo_url
         context["has_cover"] = bool(obj.cover_width)
+        cover = theme_from(obj).cover
+        context["cover_small_url"] = cover.small_url if cover else ""
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     def save_model(self, request, obj, form, change):

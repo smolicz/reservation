@@ -2,7 +2,7 @@
 {% load i18n static %}
 
 {% block extrahead %}{{ block.super }}
-<script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}"{% if logo_url %} data-logo-url="{{ logo_url }}"{% endif %} data-swatch-label="{% translate 'Use colour %s' %}" data-swatches-label="{% translate 'From your logo:' %}" defer></script>
+<script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}"{% if logo_url %} data-logo-url="{{ logo_url }}"{% endif %} data-swatch-label="{% translate 'Use colour %s' %}" data-swatches-label="{% translate 'From your logo:' %}"{% if cover_small_url %} data-cover-url="{{ cover_small_url }}"{% endif %} data-cover-swatches-label="{% translate 'From your cover picture:' %}" defer></script>
 {% if has_cover %}<script src="{% static 'signups/admin-picture.js' %}" data-focus="id_cover_focus" data-frames=".cover-frame img" defer></script>{% endif %}
 {% endblock %}
 

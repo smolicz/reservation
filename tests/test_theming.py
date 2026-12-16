@@ -257,8 +257,27 @@ def test_script_tag_carries_translated_swatch_labels(admin_client):
 
 
 
-def test_appearance_script_stays_under_eight_kilobytes():
-    assert (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").stat().st_size < 8192  # Ruling 48: 8 KB, so the colour maths keeps its comments
+def test_appearance_script_stays_under_ten_kilobytes():
+    # Ruling 56 (spec 8.15) raised the Ruling 48 cap of 8192 for the cover swatches.
+    assert (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").stat().st_size < 10240
+
+
+def test_script_tag_carries_cover_url_only_with_a_saved_cover(admin_client):
+    Appearance.load()
+    assert "data-cover-url" not in _script_tag(admin_client)
+    set_appearance(cover_width=640, cover_height=360)
+    assert re.search(r'data-cover-url="/brand/cover/small\.jpg\?v=[^"]+"', _script_tag(admin_client))
+
+
+def test_script_tag_carries_the_cover_swatches_label(admin_client):
+    Appearance.load()
+    assert 'data-cover-swatches-label="From your cover picture:"' in _script_tag(admin_client)
+
+
+def test_one_function_finds_the_main_colours_of_both_pictures():
+    script = (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").read_text()
+    assert "function mainColours(" in script and "logoColours" not in script
+    assert script.count("createElement(\"button\")") == 1  # one swatch builder for both rows
 
 
 def test_logo_colours_are_sampled_without_smoothing():

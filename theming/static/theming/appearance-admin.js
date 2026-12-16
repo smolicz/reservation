@@ -72,8 +72,8 @@
   });
   accent.addEventListener("input", syncPicker);
 
-  // Up to five main colours of a logo, as "#rrggbb", most common first.
-  function logoColours(img) {
+  // Up to five main colours of a logo or cover picture, as "#rrggbb", most common first.
+  function mainColours(img) {
     const context = document.createElement("canvas").getContext("2d");
     context.canvas.width = context.canvas.height = 64;
     // No smoothing: blending thin strokes with the white around them gives paler colours.
@@ -108,15 +108,17 @@
   }
 
   const upload = form.elements.logo_upload;
-  let row;
-  let token = 0;
+  const rows = [null, null]; // swatch rows: logo first, cover second
+  const tokens = [0, 0]; // per row, so a slow decode never overwrites a newer choice
 
-  function showSwatches(colours) {
-    row?.remove();
+  // One builder for both rows. The cover row follows the logo row, or the picker while there is none.
+  function showSwatches(slot, colours, label) {
+    rows[slot]?.remove();
+    rows[slot] = null;
     if (colours.length) {
-      row = document.createElement("div");
+      const row = (rows[slot] = document.createElement("div"));
       row.className = "appearance-logo-colours";
-      row.append(script.dataset.swatchesLabel);
+      row.append(label);
       for (const colour of colours) {
         const swatch = row.appendChild(document.createElement("button"));
         swatch.type = "button";
@@ -128,24 +130,34 @@
           reloadPreviews();
         };
       }
-      picker.after(row);
+      (slot ? rows[0] || picker : picker).after(row);
     }
+  }
+
+  // Swatches from a picture's URL; revoke is true for an object URL made only for this.
+  function picked(slot, url, label, revoke) {
+    const mine = ++tokens[slot];
+    const img = new Image();
+    img.src = url || "";
+    img.decode()
+      .then(() => mine === tokens[slot] && showSwatches(slot, mainColours(img), label))
+      .catch(() => mine === tokens[slot] && showSwatches(slot, [], label))
+      .finally(() => revoke && URL.revokeObjectURL(url));
   }
 
   function logoChosen() {
     const file = upload.files[0];
-    const url = file ? URL.createObjectURL(file) : script.dataset.logoUrl;
-    const mine = ++token;
-    const img = new Image();
-    img.src = url || "";
-    img.decode()
-      .then(() => mine === token && showSwatches(logoColours(img)))
-      .catch(() => mine === token && showSwatches([]))
-      .finally(() => file && URL.revokeObjectURL(url));
+    picked(0, file ? URL.createObjectURL(file) : script.dataset.logoUrl, script.dataset.swatchesLabel, file);
+  }
+
+  // The cover row reuses the preview's object URL, which lives until the file changes.
+  function coverChosen() {
+    picked(1, coverUrl || script.dataset.coverUrl, script.dataset.coverSwatchesLabel, false);
   }
 
   upload.onchange = logoChosen;
   logoChosen();
+  coverChosen();
 
   // The page switch: two buttons, not form fields, so nothing extra is posted.
   const pageSwitch = document.getElementById("appearance-page-switch");
@@ -166,6 +178,7 @@
     coverUrl && URL.revokeObjectURL(coverUrl);
     coverUrl = coverUpload.files[0] ? URL.createObjectURL(coverUpload.files[0]) : null;
     reloadPreviews();
+    coverChosen();
   });
   for (const frame of frames) {
     frame.addEventListener("load", function () {
