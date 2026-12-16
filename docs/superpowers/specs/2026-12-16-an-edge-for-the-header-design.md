@@ -75,10 +75,14 @@ preview link, and «Try a new look» can draw it.
     the same condition.
   - **The straight edge.** With the straight edge, every page's HTML is byte for byte as
     before.
-  - **Guards.** Every rule sits inside `@media screen and (forced-colors: none)`. It also
-    sits inside the `@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x)))` guard
-    that the pattern uses, so a browser without masks gets neither the padding nor the
-    shape.
+  - **Guards.** Every rule sits inside `@media screen` and inside the
+    `@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x)))` guard that the
+    pattern uses, so a browser without masks gets neither the padding nor the shape.
+  - **Forced colours.** A `@media (forced-colors: active)` block takes the mask off
+    (`-webkit-mask: none; mask: none`), which leaves the band straight. The padding and the
+    pull-up stay, which is harmless when every surface is the system's own colour. The
+    sheet does not gate on `forced-colors: none`: a browser without the feature would then
+    never show the edge (Ruling 1746, from round 62's builder check 1824).
   - **Size.** At most 1,600 bytes.
 - **1707 – How each is drawn.** All three shapes are a two-layer mask on the header, prefixed
   and unprefixed as in site.css. The first layer is solid over the top `100% - var(--edge)`,
@@ -192,7 +196,8 @@ preview link, and «Try a new look» can draw it.
   - the effective edge: light header gives straight, colour gives the stored value, an
     unknown value gives straight;
   - look2 written, look1 read, a wrong count refused, look3 refused;
-  - the edge.css cap, and every rule inside `@media screen and (forced-colors: none)`;
+  - the edge.css cap, every rule inside `@media screen`, and the `forced-colors: active`
+    block that takes the mask off (1746);
   - the link and the class present only when the edge is not straight, otherwise the page
     byte for byte as before;
   - the previews include the edge;
@@ -201,3 +206,7 @@ preview link, and «Try a new look» can draw it.
 - **1744 – Order of merging.** After round 59, whose pattern or background values and
   `_DIFFERENCES` entries come first. → 1715.
 - **1745 – Pinned help.** Pin the new help text exactly, full stop included.
+- **1746 – No `forced-colors: none` gate (amends 1706).** Round 62's builder check (1824)
+  found that a browser without the `forced-colors` feature makes `(forced-colors: none)`
+  false. The rules therefore sit in `@media screen`, and a `forced-colors: active` block
+  removes the mask. The test in 1743 checks that block instead of the gate.

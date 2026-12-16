@@ -57,8 +57,8 @@ Claude-Session: https://claude.ai/code/session_01Uj7TX3ok3GY9irQE7xhG2J
    add a link to `signups/edge.css`. Add it only when `theme.edge` is set and not straight.
 2. On the header, add ` edge-{{ theme.edge }}` under the same condition.
 3. Write `signups/static/signups/edge.css` (Rulings 1704–1707, 1729). Keep it at most 1,600
-   bytes, with every rule inside `@media screen and (forced-colors: none)` and the mask
-   `@supports` guard. Shape tiles go in `theming/static/theming/edges/` as `curve.svg`,
+   bytes, with every rule inside `@media screen` and the mask `@supports` guard, and a
+   `forced-colors: active` block that takes the mask off (Ruling 1746). Shape tiles go in `theming/static/theming/edges/` as `curve.svg`,
    `slant.svg` and `wave.svg`. Use small hand-written SVGs, opaque (black) where the band
    shows.
 4. Tests:
