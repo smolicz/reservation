@@ -684,6 +684,37 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             lines.append(" · ".join(still_open))
         return format_html("{}{}", first, _sub_lines(lines))
 
+    def _glance(self, session: Session) -> dict:
+        """The card above the form of a saved session (Rulings 931, 932): when and where, the
+        sessions list's own places cell, the badges, and when and why it was called off.
+
+        One query: the numbers are the list's (`with_numbers`), read from the database, so
+        after a failed save the card shows the saved session, not what was typed."""
+        numbered = with_numbers(Session.objects.filter(pk=session.pk)).get()
+        now = timezone.now()
+        over = numbered.has_taken_place(now) and not numbered.is_cancelled
+        badges = [word for shown, word in ((numbered.is_example, _("Example")), (over, _("Has taken place")))
+                  if shown]
+        when = _day_and_date(numbered.starts_at, day_label(numbered, now))
+        times = time_range(timezone.localtime(numbered.starts_at), numbered.ends_at)
+        glance = {
+            "heading": f"{when}, {times}",
+            "badges": _badges(badges),
+            "place": numbered.place,
+        }
+        if numbered.is_cancelled:
+            # Django's own error note says it; a called-off session's numbers mean nothing.
+            called_off = _("Called off on %(date)s")
+            glance["called_off"] = called_off % {
+                "date": date_format(timezone.localtime(numbered.cancelled_at), "DATE_FORMAT"),
+            }
+            if numbered.cancel_reason:
+                reason = _("Reason: %(reason)s")
+                glance["reason"] = reason % {"reason": numbered.cancel_reason}
+        else:
+            glance["places"] = self.places_column(numbered)
+        return glance
+
     @admin.display(description=_("headcount"))
     def headcount_display(self, obj):
         if obj is None or obj.pk is None:
@@ -818,6 +849,8 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             from signups.notes import notes_context
 
             context.update(notes_context(request, saved))
+            if change:
+                context["glance"] = self._glance(saved)  # the card above the form (Ruling 931)
             context["share_cancelled"] = saved.is_cancelled
             # The red «Call off session …» at the top (Rulings 660, 701, 702).
             from signups.calling_off import can_call_off

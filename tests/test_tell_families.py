@@ -510,17 +510,16 @@ def test_no_button_once_called_off_or_over_or_without_the_permission(admin_clien
 def test_the_reason_shows_read_only_once_called_off(admin_client):
     s = make_session(cancelled_at=timezone.now(), cancel_reason="Snow & <ice>")
     page = main(admin_client.get(change_url(s), **EN))
-    # The two rows have left the form (Ruling 934); the card brings them back (task 2).
-    assert "Reason for calling off" not in page and "Snow &amp; &lt;ice&gt;" not in page
+    assert "Reason: " in page and "Snow &amp; &lt;ice&gt;" in page  # in the card (Ruling 932)
     assert 'name="cancel_reason"' not in page
-    assert "Cancelled at" not in page
+    assert page.index("Called off on") < page.index("Reason: ")
 
 
 def test_an_empty_reason_shows_as_empty_and_none_before_calling_off(admin_client):
     called_off = make_session(cancelled_at=timezone.now())
-    assert "Reason for calling off" not in main(admin_client.get(change_url(called_off), **EN))
+    assert "Called off on" in main(admin_client.get(change_url(called_off), **EN))
     upcoming = make_session()
-    assert "Reason for calling off" not in main(admin_client.get(change_url(upcoming), **EN))
+    assert "Called off on" not in main(admin_client.get(change_url(upcoming), **EN))
 
 
 def test_a_save_never_changes_the_reason(admin_client):

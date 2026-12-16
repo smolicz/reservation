@@ -132,3 +132,217 @@ def test_the_title_box_is_as_wide_as_a_title(admin_client):
         html = page(admin_client, url).content.decode()
         styles = re.findall(r"<style>(.*?)</style>", html[:html.index("</head>")], re.S)
         assert any(rule in style for style in styles), url
+
+
+# ---- task 2: the card (Rulings 931, 932, 938) ----
+
+from django.db import connection  # noqa: E402
+from django.test.utils import CaptureQueriesContext  # noqa: E402
+
+from signups import admin as session_admin  # noqa: E402
+from signups.admin import SessionAdmin  # noqa: E402
+from signups.models import Signup  # noqa: E402
+from tests.test_lists_that_fit import listing, people, row_of  # noqa: E402
+
+CONFIRMED, PENDING, WAITING = Signup.Status.CONFIRMED, Signup.Status.PENDING, Signup.Status.WAITING
+JOINED = "⁠–⁠"  # the sessions list's time range dash (round 44)
+CARD_OPEN = '<section class="module session-glance" aria-labelledby="glance-heading">'
+
+
+def local(y, m, d, hh, mm):
+    return datetime(y, m, d, hh, mm, tzinfo=ZH)
+
+
+def sess(starts, hours=2, **kw):
+    return make_session(starts_at=starts, ends_at=starts + timedelta(hours=hours), **kw)
+
+
+def frozen_admin(client, monkeypatch, now):
+    """An organiser with every permission, signed in at `now`, which stays the time."""
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    user = User.objects.create_superuser("boss", password="unused")
+    client.force_login(user)
+    return client
+
+
+def card(html) -> str:
+    start = html.index(CARD_OPEN)
+    return html[start:html.index("</section>", start) + len("</section>")]
+
+
+def heading(html) -> str:
+    found = re.search(r'<h2 id="glance-heading">(.*?)</h2>', card(html), re.S)
+    return found.group(1)
+
+
+def test_the_card_is_only_on_a_saved_sessions_change_page(admin_client):
+    s = make_session()
+    html = page(admin_client, change_url(s)).content.decode()
+    assert html.count(CARD_OPEN) == 1
+    assert '<h2 id="glance-heading">' in card(html)
+    for url in (ADD, copy_url(s)):
+        assert "session-glance" not in page(admin_client, url).content.decode(), url
+
+
+def test_the_card_is_first_in_the_form_above_the_example_line_and_the_fields(admin_client):
+    s = make_session(is_example=True)
+    html = page(admin_client, change_url(s)).content.decode()
+    form = html.index('<form enctype="multipart/form-data"')
+    assert form < html.index(CARD_OPEN) < html.index("This is an example session.")
+    assert html.index("This is an example session.") < html.index('class="fieldset-heading"')
+
+
+def test_a_viewer_sees_the_card_too(client):
+    s = make_session()
+    viewer = staff(client, "view_session")
+    assert CARD_OPEN in page(viewer, change_url(s)).content.decode()
+
+
+@pytest.mark.parametrize("day, english, german", [
+    (14, "Today", "Heute"),
+    (15, "Tomorrow", "Morgen"),
+])
+def test_the_heading_has_the_day_word_the_date_and_the_times(client, monkeypatch, settings, day, english, german):
+    settings.TIME_ZONE = "Europe/Zurich"
+    organiser = frozen_admin(client, monkeypatch, local(2030, 3, 14, 9, 0))
+    s = sess(local(2030, 3, day, 15, 0))
+    assert heading(page(organiser, change_url(s), DE).content.decode()) == (
+        f"{german}, {day}. März 2030, 15:00{JOINED}17:00"
+    )
+    assert heading(page(organiser, change_url(s), EN).content.decode()) == (
+        f"{english}, March {day}, 2030, 15:00{JOINED}17:00"
+    )
+
+
+def test_a_session_under_way_says_so(client, monkeypatch, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    organiser = frozen_admin(client, monkeypatch, local(2030, 3, 14, 15, 30))
+    s = sess(local(2030, 3, 14, 15, 0))
+    assert heading(page(organiser, change_url(s), DE).content.decode()) == f"Läuft gerade, 14. März 2030, 15:00{JOINED}17:00"
+
+
+def test_without_a_day_word_the_heading_begins_with_the_weekday(client, monkeypatch, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    organiser = frozen_admin(client, monkeypatch, local(2030, 3, 14, 9, 0))
+    s = sess(local(2030, 3, 16, 10, 0), hours=3)
+    assert heading(page(organiser, change_url(s), DE).content.decode()) == f"Sa, 16. März 2030, 10:00{JOINED}13:00"
+    assert heading(page(organiser, change_url(s), EN).content.decode()) == f"Sat, March 16, 2030, 10:00{JOINED}13:00"
+
+
+def test_the_card_names_the_place(admin_client):
+    s = make_session(place="Raum 1")
+    assert '<p class="gl-place">Raum 1</p>' in card(page(admin_client, change_url(s)).content.decode())
+
+
+@pytest.mark.parametrize("max_people", [20, None])
+def test_the_places_are_the_sessions_lists_cell(admin_client, max_people):
+    s = make_session(title="Basteln", max_people=max_people)
+    make_signup(s, adults=2, children=3)
+    make_signup(s, adults=1, children=0, status=PENDING)
+    make_signup(s, adults=1, children=1, status=WAITING)
+    cell = row_of(listing(admin_client), s)["places_column"]
+    assert f'<p class="gl-places">{cell}</p>' in card(page(admin_client, change_url(s)).content.decode())
+
+
+def test_the_card_costs_one_query(admin_client, monkeypatch):
+    s = make_session(max_people=10)
+    make_signup(s)
+    url = change_url(s)
+    page(admin_client, url)  # what the first request caches
+
+    def queries():
+        with CaptureQueriesContext(connection) as captured:
+            html = page(admin_client, url).content.decode()
+        return len(captured), html
+
+    calls = []
+    real = session_admin.with_numbers
+    monkeypatch.setattr(session_admin, "with_numbers", lambda queryset: calls.append(queryset) or real(queryset))
+    with_card, html = queries()
+    assert CARD_OPEN in html and len(calls) == 1
+    monkeypatch.setattr(SessionAdmin, "_glance", lambda self, session: None)
+    without_card, html = queries()
+    assert CARD_OPEN not in html and len(calls) == 1
+    assert with_card == without_card + 1
+
+
+def test_an_open_session(admin_client):
+    s = make_session(max_people=20)
+    make_signup(s, adults=2, children=3)
+    html = card(page(admin_client, change_url(s)).content.decode())
+    assert "gl-badge" not in heading(page(admin_client, change_url(s)).content.decode())
+    assert '5 of 20 places taken <span class="cu-bar" aria-hidden="true"><span style="width:25%"></span></span>' in html
+    assert f'<span class="gl-sub">{people("2 adults", "3 children")}</span>' in html
+    assert "errornote" not in html
+
+
+def test_a_full_session_with_a_waiting_list(admin_client):
+    s = make_session(max_people=4)
+    make_signup(s, adults=2, children=2)
+    make_signup(s, adults=1, children=1, status=WAITING)
+    make_signup(s, adults=1, children=0, status=WAITING)
+    html = card(page(admin_client, change_url(s)).content.decode())
+    assert '4 of 4 places taken <span class="cu-bar" aria-hidden="true"><span style="width:100%"></span></span>' in html
+    assert '<span class="gl-sub">2 on the waiting list</span>' in html
+
+
+@pytest.mark.parametrize("reason", ["Snow on the paths.", ""])
+def test_a_called_off_session_says_when_and_why_with_no_numbers(admin_client, settings, reason):
+    settings.TIME_ZONE = "Europe/Zurich"
+    s = make_session(max_people=20, cancelled_at=local(2030, 3, 10, 23, 30), cancel_reason=reason)
+    make_signup(s)
+    html = card(page(admin_client, change_url(s)).content.decode())
+    if reason:
+        assert '<p class="errornote">Called off on March 10, 2030<br>Reason: Snow on the paths.</p>' in html
+    else:
+        assert '<p class="errornote">Called off on March 10, 2030</p>' in html
+        assert "Reason:" not in html
+    assert "cu-bar" not in html and "gl-places" not in html and "places taken" not in html
+    german = card(page(admin_client, change_url(s), DE).content.decode())
+    assert "10. März 2030" in german
+
+
+def test_the_date_called_off_is_the_clubs_local_date(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    s = make_session(cancelled_at=datetime(2030, 3, 10, 23, 30, tzinfo=ZoneInfo("UTC")))  # 00:30 in Zurich
+    assert "Called off on March 11, 2030" in card(page(admin_client, change_url(s)).content.decode())
+
+
+def test_an_example_has_its_badge(admin_client):
+    s = make_session(is_example=True)
+    assert heading(page(admin_client, change_url(s)).content.decode()).endswith(
+        f'{JOINED}{timezone.localtime(s.ends_at):%H:%M} <span class="gl-badge">Example</span>'
+    )
+
+
+def test_a_session_that_has_taken_place_has_its_badge_and_keeps_its_numbers(admin_client):
+    s = sess(timezone.now() - timedelta(hours=3), is_example=True, max_people=10)
+    make_signup(s)
+    html = page(admin_client, change_url(s)).content.decode()
+    assert heading(html).endswith(
+        ' <span class="gl-badge">Example</span> <span class="gl-badge">Has taken place</span>'
+    )
+    assert "2 of 10 places taken" in card(html)
+
+
+def test_a_called_off_session_never_has_taken_place(admin_client):
+    s = sess(timezone.now() - timedelta(hours=3), cancelled_at=timezone.now() - timedelta(days=1))
+    assert "Has taken place" not in card(page(admin_client, change_url(s)).content.decode())
+
+
+def test_the_card_escapes_what_was_typed(admin_client):
+    s = make_session(title="<b>Bold</b> & co", place="<b>Hall</b>", cancelled_at=timezone.now(),
+                     cancel_reason="<i>Snow</i> & ice")
+    html = card(page(admin_client, change_url(s)).content.decode())
+    assert '<p class="gl-place">&lt;b&gt;Hall&lt;/b&gt;</p>' in html
+    assert "Reason: &lt;i&gt;Snow&lt;/i&gt; &amp; ice</p>" in html
+    assert "<b>" not in html and "<i>" not in html
+
+
+def test_after_a_failed_save_the_card_shows_the_saved_session(admin_client):
+    from tests.test_admin import session_post
+
+    s = make_session(place="Hall A")
+    response = admin_client.post(change_url(s), session_post(s, place="Hall B", title=""), **EN)
+    assert response.status_code == 200  # the empty title is refused
+    assert '<p class="gl-place">Hall A</p>' in card(response.content.decode())

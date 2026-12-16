@@ -45,6 +45,14 @@
 {% endblock %}
 {% block form_top %}
 {{ block.super }}
+{# The session at a glance, above the form (Rulings 931-933, 938): only on a saved session's page. #}
+{% if glance %}<section class="module session-glance" aria-labelledby="glance-heading">
+<h2 id="glance-heading">{{ glance.heading }}{{ glance.badges }}</h2>
+<p class="gl-place">{{ glance.place }}</p>
+{% if glance.called_off %}<p class="errornote">{{ glance.called_off }}{% if glance.reason %}<br>{{ glance.reason }}{% endif %}</p>
+{% else %}<p class="gl-places">{{ glance.places }}</p>
+{% endif %}</section>
+{% endif %}
 {% if original.is_example %}<p class="help">{% translate "This is an example session." %}{% if perms.signups.delete_session %} <a href="{% url 'admin:signups_session_remove_examples' %}">{% translate "Remove all examples" %}</a>{% endif %}</p>{% endif %}
 {% endblock %}
 {% block after_field_sets %}{{ block.super }}{% if change and original %}{% include "admin/signups/session/_share.html" %}
