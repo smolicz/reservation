@@ -52,7 +52,7 @@ def test_an_editor_without_logo_cover_or_styles(admin_client):
     assert sections(editor(admin_client)) == [
         ("Your club", ["club_name", "logo_upload", "logo_alone", "home_screen_icons", "welcome_text"]),
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
-        ("Cover picture", ["cover_upload", "cover_focus", "cover_style"]),  # re-pinned by Ruling 1422
+        ("Cover picture", ["cover_upload", "cover_focus", "cover_style", "cover_tint"]),  # re-pinned by Ruling 1801
         CONTACT,
         ("Your styles", ["look_code", "apply_code", "save_style_as"]),
     ]
@@ -66,8 +66,8 @@ def test_an_editor_with_logo_cover_and_styles(admin_client):
         ("Your club", ["club_name", "current_logo", "logo_upload", "remove_logo", "logo_alone",
                        "home_screen_icons", "welcome_text"]),
         NOTICE, COLOURS, LETTERS, SHAPES, HOME,
-        ("Cover picture", ["cover_previews", "cover_upload", "cover_focus", "cover_style",
-                           "remove_cover"]),  # re-pinned by Ruling 1422
+        ("Cover picture", ["cover_previews", "cover_upload", "cover_focus", "cover_style", "cover_tint",
+                           "remove_cover"]),  # re-pinned by Ruling 1801 (Ruling 1422 before)
         CONTACT,
         ("Your styles", ["look_code", "apply_code", "save_style_as", "remove_styles", "plan_style", "plan_from",
                          "plan_until"]),
@@ -156,7 +156,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
         "font", "heading_font", "text_size",
         "corners", "card_style", "motion", "header", "pattern", "edge",  # round 61 (Ruling 1701)
         "layout", "month_overview",
-        "cover_upload", "cover_focus", "cover_style",  # re-pinned by Ruling 1422
+        "cover_upload", "cover_focus", "cover_style", "cover_tint",  # re-pinned by Ruling 1801
         "contact_email", "links",
         "apply_code", "save_style_as",
     ]

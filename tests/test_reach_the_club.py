@@ -309,9 +309,10 @@ def test_the_editor_shows_the_labels_and_help(admin_client):
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     order = re.findall(r'<div class="form-row[^"]*\bfield-(\w+)', html)
     # Round 34's "Your styles" comes after them (Ruling 401).
-    # Round 58 puts the cover's style after its focus (re-pinned by Ruling 1422).
-    assert order[order.index("cover_focus") + 1:] == ["cover_style", "contact_email", "links", "look_code",
-                                                       "apply_code", "save_style_as"]
+    # Round 58 puts the cover's style after its focus (re-pinned by Ruling 1422), round 62 its
+    # colours after the style (re-pinned by Ruling 1801).
+    assert order[order.index("cover_focus") + 1:] == ["cover_style", "cover_tint", "contact_email", "links",
+                                                       "look_code", "apply_code", "save_style_as"]
     assert re.search(r'<h2[^>]*>Contact</h2>', html)
     assert re.search(r'<label[^>]*for="id_contact_email"[^>]*>Email for questions:</label>', html)
     assert re.search(r'<input type="email" name="contact_email"[^>]*>', html)

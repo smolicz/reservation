@@ -118,6 +118,16 @@ class Appearance(models.Model):
         # Translators: a choice of how the cover picture sits: in the welcome text's box, beside the text.
         BESIDE = "beside", _("Beside the welcome text")
 
+    class CoverTint(models.TextChoices):
+        """The cover picture's colours (Ruling 1801): as taken, leaning towards the club colour,
+        or a duotone in the club's colours. Drawn by the browser; not part of the look (Ruling 1802)."""
+        # Translators: a choice of colours for the cover picture: the photo unchanged.
+        NONE = "none", _("As taken")
+        # Translators: a choice of colours for the cover picture: the photo's colours lean towards the club colour.
+        SOFT = "soft", _("Soft tint")
+        # Translators: a choice of colours for the cover picture: a duotone in the club's two colours.
+        DUO = "duo", _("Club colours")
+
     class Corners(models.TextChoices):
         SQUARE = "square", _("Square")
         SOFT = "soft", _("Soft")
@@ -319,6 +329,12 @@ class Appearance(models.Model):
     cover_style = models.CharField(
         _("How the picture sits"), max_length=8, choices=CoverStyle, default=CoverStyle.BAND,
         help_text=_("On a phone, “Beside the welcome text” puts the picture above the text."),
+    )
+    # The picture's, like how it sits: not in LOOK (Rulings 1802, 1809).
+    cover_tint = models.CharField(
+        # Translators: the editor's choice of how the cover picture is coloured on the home page.
+        _("Colours of the picture"), max_length=10, choices=CoverTint, default=CoverTint.NONE,
+        help_text=_("Drawn by the browser: the file stays as it is, and link previews show it as taken."),
     )
     cover_is_sample = models.BooleanField(default=False, editable=False)
     updated_at = models.DateTimeField(auto_now=True)

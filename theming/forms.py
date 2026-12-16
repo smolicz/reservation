@@ -125,6 +125,13 @@ class AppearanceForm(forms.ModelForm):
         required=False,
         help_text=_("On a phone, “Beside the welcome text” puts the picture above the text."),
     )
+    # Saved exactly like how the picture sits (Ruling 1809): empty means unchanged.
+    cover_tint = forms.ChoiceField(
+        label=_("Colours of the picture"),
+        choices=Appearance.CoverTint.choices,
+        required=False,
+        help_text=_("Drawn by the browser: the file stays as it is, and link previews show it as taken."),
+    )
     remove_cover = forms.BooleanField(label=_("Remove cover picture"), required=False)
     # A look passed on as one line (Rulings 866, 876): a readable code is taken over in
     # __init__, so every check, changed_data and a re-shown form see it. Never stored.
@@ -201,6 +208,8 @@ class AppearanceForm(forms.ModelForm):
         self.fields["cover_focus"].initial = self._cover_focus_before
         self._cover_style_before = self.instance.cover_style
         self.fields["cover_style"].initial = self._cover_style_before
+        self._cover_tint_before = self.instance.cover_tint
+        self.fields["cover_tint"].initial = self._cover_tint_before
         if "remove_styles" in self.fields:  # the admin leaves out what it does not show (Ruling 972)
             self.fields["remove_styles"].queryset = SavedStyle.objects.all()
             self.fields["remove_styles"].bound_field_class = LabelWithId
@@ -453,6 +462,7 @@ class AppearanceForm(forms.ModelForm):
         appearance.cover_focus = focus
         # How any cover sits, not a choice about this picture: the sample stays one (Ruling 1440a).
         appearance.cover_style = data.get("cover_style") or self._cover_style_before
+        appearance.cover_tint = data.get("cover_tint") or self._cover_tint_before  # the same (Ruling 1809)
         if data.get("cover_upload"):
             appearance.set_cover(data["cover_upload"])  # also clears the sample flag
         elif data.get("remove_cover"):

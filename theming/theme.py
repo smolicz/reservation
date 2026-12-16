@@ -171,6 +171,7 @@ class Cover:
     position: str  # CSS object-position
     focus: str = "middle"  # the saved focus: top, middle or bottom
     style: str = "band"  # how it sits, as the home page shows it: band, tall or beside (Ruling 1430)
+    tint: str = "none"  # its colours as the home page draws them: none, soft or duo (Ruling 1809)
 
 
 @dataclass(frozen=True)
@@ -351,6 +352,13 @@ def cover_style_of(appearance: Appearance) -> str:
     return str(style)
 
 
+def cover_tint_of(appearance: Appearance) -> str:
+    """The cover's colours as the home page draws them (Ruling 1809): the stored tint if this
+    version knows it, else as taken. Only a known value: it becomes a class name."""
+    tint = appearance.cover_tint
+    return str(tint) if tint in Appearance.CoverTint.values else "none"
+
+
 def edge_of(appearance: Appearance) -> str:
     """The edge the pages draw, decided once (Ruling 1702): the stored shape with the header in
     the club colour, if this version knows it; straight with the light header, whose band is
@@ -403,6 +411,7 @@ def theme_from(appearance: Appearance) -> Theme:
             position=COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"]),
             focus=appearance.cover_focus,
             style=cover_style_of(appearance),
+            tint=cover_tint_of(appearance),
         )
     face = FONT_FACES.get(appearance.font)
     # Resolved here too: the preview builds unsaved looks (§8.8). A value this version does

@@ -37,7 +37,7 @@ from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, Sa
 from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
 from theming.presets import PRESETS
-from theming.theme import COVER_POSITIONS, Cover, cover_style_of, second_colour_of, theme_from
+from theming.theme import COVER_POSITIONS, Cover, cover_style_of, cover_tint_of, second_colour_of, theme_from
 
 # A valid 1x1 transparent GIF: the editor's script fills in the chosen cover file.
 BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
@@ -54,6 +54,7 @@ _CHOICES = {
     "layout": Appearance.Layout.values,
     "text_size": Appearance.TextSize.values,
     "dark_mode": Appearance.DarkMode.values,
+    "cover_tint": Appearance.CoverTint.values,  # not a look: the picture's (Ruling 1807)
 }
 # Ruling 152: what an earlier look's button adds for a field whose value differs in the row.
 _DIFFERENCES = {
@@ -355,6 +356,7 @@ def preview_appearance(params) -> Appearance:
         cover_small_height=saved.cover_small_height,
         cover_focus=saved.cover_focus,
         cover_style=saved.cover_style,
+        cover_tint=saved.cover_tint,
         updated_at=saved.updated_at,
     )
     try:
@@ -465,7 +467,7 @@ def preview_view(request):
         # the form says, as a saved cover would (Ruling 1440e).
         position = COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"])
         theme = replace(theme, cover=Cover(BLANK, BLANK, 640, 240, 640, 240, position,
-                                           style=cover_style_of(appearance)))
+                                           style=cover_style_of(appearance), tint=cover_tint_of(appearance)))
     mode = "dark" if request.GET.get("mode") == "dark" else "light"
     if theme.mode in ("light", "dark"):
         mode = theme.mode  # each preview shows what a device in its mode gets (Ruling 656)
@@ -515,7 +517,7 @@ class AppearanceAdmin(admin.ModelAdmin):
             logo = ["logo_upload"]
             if has_logo:
                 logo = ["current_logo", "logo_upload", "remove_logo"]
-            cover = ["cover_upload", "cover_focus", "cover_style"]  # Ruling 1422
+            cover = ["cover_upload", "cover_focus", "cover_style", "cover_tint"]  # Rulings 1422, 1801
             if has_cover:
                 cover = ["cover_previews", *cover, "remove_cover"]
             # Ruling 401: the tick boxes only when there is a style to remove. The planning
@@ -759,7 +761,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,
-                "cover_focus": obj.cover_focus, "cover_style": obj.cover_style,
+                "cover_focus": obj.cover_focus, "cover_style": obj.cover_style, "cover_tint": obj.cover_tint,
                 "logo_alone": "1" if obj.logo_alone else "0",
                 "month_overview": "1" if obj.month_overview else "0"}
         # Each preview shows what a device in its mode gets; the one that shows the other mode's
