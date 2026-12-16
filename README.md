@@ -324,6 +324,13 @@ In the organiser area, open **Website → Appearance**.
   click makes a colour the club colour. The cover picture's main colours
   appear the same way under **From your cover picture** (only mid-tones: pale
   skies and dark shadows make poor club colours).
+- **Second colour (optional):** many logos have two colours. A second colour
+  is used sparingly, for the date of each session and the chosen category;
+  buttons, links and the header stay in the club colour. Below the field are
+  suggestions: colours from the logo and the cover picture that differ
+  clearly from the club colour, and colours computed to go with it. **No
+  second colour** removes it. It is adjusted for readability like the club
+  colour, in light and in dark mode. The ready-made styles clear it.
 - **Background**, **Font** and **Corners:** a plain or lightly tinted
   background; square, soft or round corners; and one of five fonts:
   **Standard** (each device's own letters), **Rounded** (Nunito),

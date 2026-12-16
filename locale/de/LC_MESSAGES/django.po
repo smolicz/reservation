@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 09:51+0100\n"
+"POT-Creation-Date: 2026-12-16 10:08+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1660,6 +1660,15 @@ msgctxt "earlier look"
 msgid "Club-colour header"
 msgstr "Kopfzeile in Vereinsfarbe"
 
+#, python-format
+msgctxt "earlier look"
+msgid "second colour %(colour)s"
+msgstr "zweite Farbe %(colour)s"
+
+msgctxt "earlier look"
+msgid "no second colour"
+msgstr "keine zweite Farbe"
+
 msgctxt "date format"
 msgid "j M, H:i"
 msgstr "j. N, H:i"
@@ -1732,6 +1741,9 @@ msgstr ""
 
 msgid "Website"
 msgstr "Website"
+
+msgid "No second colour"
+msgstr "Keine zweite Farbe"
 
 msgid "Logo"
 msgstr "Logo"
@@ -1849,6 +1861,16 @@ msgstr "Wie das Gerät"
 msgid "Always light"
 msgstr "Immer hell"
 
+msgid "Second colour (optional)"
+msgstr "Zweite Farbe (freiwillig)"
+
+msgid ""
+"Optional. Used sparingly: for the date of each session and the chosen "
+"category. Buttons and links stay in the club colour."
+msgstr ""
+"Freiwillig. Sparsam eingesetzt: für das Datum jedes Anlasses und die "
+"gewählte Kategorie. Schaltflächen und Links bleiben in der Vereinsfarbe."
+
 msgid "Background"
 msgstr "Hintergrund"
 
@@ -1938,6 +1960,16 @@ msgstr "Aus Ihrem Logo:"
 
 msgid "From your cover picture:"
 msgstr "Aus Ihrem Titelbild:"
+
+msgid "Pick the second colour"
+msgstr "Zweite Farbe auswählen"
+
+#, python-format
+msgid "Use %%s as the second colour"
+msgstr "%%s als zweite Farbe verwenden"
+
+msgid "Suggestions:"
+msgstr "Vorschläge:"
 
 msgid "Ready-made styles"
 msgstr "Vorlagen"
