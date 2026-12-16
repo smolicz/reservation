@@ -483,7 +483,7 @@ class AppearanceAdmin(admin.ModelAdmin):
             (_("Notice"), {"fields": ["notice_text", "notice_until"]}),  # Ruling 490
             (_("Colours"), {"fields": ["accent", "second_colour", "background", "dark_mode"]}),
             (_("Letters"), {"fields": ["font", "heading_font", "text_size"]}),
-            (_("Shapes and header"), {"fields": ["corners", "card_style", "header", "pattern"]}),
+            (_("Shapes and header"), {"fields": ["corners", "card_style", "motion", "header", "pattern"]}),
             (_("Home page"), {"fields": ["layout"]}),  # Ruling 423
         ]
         if cover:

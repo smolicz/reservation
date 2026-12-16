@@ -16,8 +16,9 @@ pytestmark = pytest.mark.django_db
 HELP = "How the boxes on the families' pages stand out from the page."
 # The look as test_earlier_looks keeps it, with this round's field.
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
-        "heading_font": "same", "corners": "soft", "card_style": "soft", "header": "light",
-        "pattern": "none", "layout": "list", "text_size": "standard", "dark_mode": "auto"}
+        "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
+        "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
+        "dark_mode": "auto"}
 
 
 # --- the field (Rulings 552, 566) --------------------------------------------------------------
@@ -103,7 +104,7 @@ def test_rows_saved_before_the_migration_read_as_soft():
 
 def test_the_card_style_is_part_of_the_look_right_after_the_corners():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "header", "pattern", "layout", "text_size", "dark_mode")
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode")
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 
@@ -131,10 +132,10 @@ def test_the_select_follows_the_corners_in_shapes_and_header(admin_client):
     with translation.override("en"):
         sections = {str(name): list(options["fields"])
                     for name, options in response.context["adminform"].fieldsets}
-    assert sections["Shapes and header"] == ["corners", "card_style", "header", "pattern"]
+    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "header", "pattern"]
     html = response.content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
-    assert names[names.index("corners"):names.index("corners") + 3] == ["corners", "card_style", "header"]
+    assert names[names.index("corners"):names.index("corners") + 3] == ["corners", "card_style", "motion"]
     # A plain select like Corners, not radios (Ruling 566).
     select = re.search(r'<select name="card_style"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
@@ -180,8 +181,8 @@ def test_saved_styles_and_earlier_looks_carry_it_and_ready_made_styles_do_not(ad
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     (style,) = style_row(html)
     (earlier,) = row_buttons(html)
-    assert 'data-corners="soft" data-card_style="bold" data-header="light"' in style
-    assert 'data-corners="soft" data-card_style="soft" data-header="light"' in earlier
+    assert 'data-corners="soft" data-card_style="bold" data-motion="none" data-header="light"' in style
+    assert 'data-corners="soft" data-card_style="soft" data-motion="none" data-header="light"' in earlier
     ready_made = html[html.index('id="appearance-presets"'):html.index('<h3 id="appearance-styles-heading">')]
     assert ready_made.count('class="appearance-preset"') == 9
     assert "data-card_style" not in ready_made

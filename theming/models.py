@@ -17,7 +17,7 @@ CACHE_SECONDS = 60
 BLOB_FIELDS = ("logo", "cover_large", "cover_small")
 # The fields that make a look, in the form's order.
 LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "card_style",
-        "header", "pattern", "layout", "text_size", "dark_mode")
+        "motion", "header", "pattern", "layout", "text_size", "dark_mode")
 
 
 def _invalid_colour():
@@ -118,6 +118,15 @@ class Appearance(models.Model):
         # Translators: a style for the cards: a thick dark outline and a solid offset shadow.
         BOLD = "bold", _("Bold")
 
+    class Motion(models.TextChoices):
+        """How the sessions appear as they scroll into view (Rulings 583, 644): still, or with
+        plain CSS that the visitor's reduce-motion setting turns off."""
+        NONE = "none", _("No motion")
+        # Translators: a choice of motion: each session fades in as it scrolls into view.
+        FADE = "fade", _("Fade in")
+        # Translators: a choice of motion: each session fades in and rises a little into its place.
+        RISE = "rise", _("Rise")
+
     class Header(models.TextChoices):
         LIGHT = "light", _("Light")
         COLOUR = "colour", _("Club colour")
@@ -172,6 +181,13 @@ class Appearance(models.Model):
         # Translators: the editor's choice of how the boxes on the families' pages look.
         _("Cards"), max_length=10, choices=CardStyle, default=CardStyle.SOFT,
         help_text=_("How the boxes on the families' pages stand out from the page."),
+    )
+    motion = models.CharField(
+        _("Motion when scrolling"), max_length=10, choices=Motion, default=Motion.NONE,
+        help_text=_(
+            "How the sessions appear as families scroll. "
+            "Phones and computers set to reduce motion never move."
+        ),
     )
     header = models.CharField(
         _("Header"), max_length=10, choices=Header, default=Header.LIGHT,
@@ -321,6 +337,7 @@ class StoredLook(models.Model):
     heading_font = models.CharField(max_length=10, default=Appearance.HeadingFont.SAME)
     corners = models.CharField(max_length=10, default=Appearance.Corners.SOFT)
     card_style = models.CharField(max_length=10, default=Appearance.CardStyle.SOFT)
+    motion = models.CharField(max_length=10, default=Appearance.Motion.NONE)
     header = models.CharField(max_length=10, default=Appearance.Header.LIGHT)
     pattern = models.CharField(max_length=10, default=Appearance.Pattern.NONE)
     layout = models.CharField(max_length=10, default=Appearance.Layout.LIST)

@@ -86,7 +86,7 @@ class AppearanceForm(forms.ModelForm):
         model = Appearance
         fields = [
             "accent", "second_colour", "background", "font", "heading_font", "corners", "card_style",
-            "header", "pattern", "layout", "text_size", "dark_mode", "logo_alone", "club_name",
+            "motion", "header", "pattern", "layout", "text_size", "dark_mode", "logo_alone", "club_name",
             "welcome_text", "notice_text", "notice_until", "contact_email", "links",
         ]
         field_classes = {"notice_text": OneLineField}

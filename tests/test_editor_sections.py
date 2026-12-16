@@ -19,7 +19,7 @@ FORM_ONLY = set(AppearanceForm.declared_fields)  # the uploads, the ticks, the f
 
 COLOURS = ("Colours", ["accent", "second_colour", "background", "dark_mode"])
 LETTERS = ("Letters", ["font", "heading_font", "text_size"])
-SHAPES = ("Shapes and header", ["corners", "card_style", "header", "pattern"])
+SHAPES = ("Shapes and header", ["corners", "card_style", "motion", "header", "pattern"])
 HOME = ("Home page", ["layout"])
 CONTACT = ("Contact", ["contact_email", "links"])
 NOTICE = ("Notice", ["notice_text", "notice_until"])  # round 38, after "Your club" (Ruling 490)
@@ -146,7 +146,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
         "notice_text", "notice_until",
         "accent", "second_colour", "background", "dark_mode",
         "font", "heading_font", "text_size",
-        "corners", "card_style", "header", "pattern",
+        "corners", "card_style", "motion", "header", "pattern",
         "layout",
         "cover_upload", "cover_focus",
         "contact_email", "links",
