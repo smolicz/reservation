@@ -28,6 +28,8 @@
       button.value = next;
       form.querySelector("input[name=arrived]").value = next;
       live.textContent = data.line;
+      var step = document.querySelector(".attendance-no-shows button");
+      if (step) { step.textContent = data.step; step.disabled = !data.absent; }
     }).catch(function () {
       // A tick that did not save never looks saved: the button stays as it was.
       live.textContent = live.dataset.error;

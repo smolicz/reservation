@@ -103,12 +103,20 @@ def attendance_view(request, pk: int):
         context["arrivals"] = counts
         # Not before the start: nobody is marked absent while families still arrive.
         context["no_show_step"] = session.has_started()
-        context["no_show_label"] = ngettext(
-            "Mark everyone without “Here” as did not turn up (%(n)d family)",
-            "Mark everyone without “Here” as did not turn up (%(n)d families)",
-            counts.absent,
-        ) % {"n": counts.absent} if counts.absent else _("Everyone is here – nothing to mark")
+        context["no_show_label"] = no_show_label(counts.absent)
     return render(request, "admin/signups/attendance.html", context)
+
+
+def no_show_label(absent: int) -> str:
+    """The no-show step's button. A tick answers with it too, so the count on the button
+    never lags behind the live line (Ruling 890)."""
+    if not absent:
+        return _("Everyone is here – nothing to mark")
+    return ngettext(
+        "Mark everyone without “Here” as did not turn up (%(n)d family)",
+        "Mark everyone without “Here” as did not turn up (%(n)d families)",
+        absent,
+    ) % {"n": absent}
 
 
 def _list_url(session: Session) -> str:
@@ -150,6 +158,8 @@ def _post(request, session: Session):
             "families": counts.families,
             "people": counts.people,
             "line": counts.line(),
+            "step": no_show_label(counts.absent),
+            "absent": counts.absent,
         })
     return redirect(f"{_list_url(session)}#signup-{signup_pk}")
 

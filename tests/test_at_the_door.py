@@ -247,11 +247,14 @@ def test_with_the_script_the_answer_is_json_with_fresh_counts(admin_client):
     assert r.json() == {
         "arrived": True, "families": 1, "people": 3,
         "line": "Here: 1 of 3 families · 3 of 7 people",
+        # Ruling 890: the step's button keeps its count.
+        "step": "Mark everyone without “Here” as did not turn up (2 families)", "absent": 2,
     }
     Signup.objects.filter(pk=b.pk).update(arrived_at=TICK)  # a second phone at the door
     assert tick(admin_client, a, "0", **FETCH).json() == {
         "arrived": False, "families": 1, "people": 1,
         "line": "Here: 1 of 3 families · 1 of 7 people",
+        "step": "Mark everyone without “Here” as did not turn up (2 families)", "absent": 2,
     }
 
 

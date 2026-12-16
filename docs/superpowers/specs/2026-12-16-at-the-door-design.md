@@ -320,3 +320,16 @@ Where the build differs from or adds to §3 and §5, these record what was done.
     gespeichert …» and leaves the toggle as it was; without JavaScript the page comes
     back at the row; print shows the squares with ✓ and no buttons; axe finds no
     violation with and without permission to tick.
+
+## 7. The browser check after landing (Ruling 890)
+
+- **Ruling 890 — the step's count keeps up.**
+  - At 390 px in German, ticking a family updated the live line to «Da: 1 von 4
+    Familien», while the step's button still offered to mark «(4 Familien)».
+  - A tick's JSON answer now also carries `step`, the button's finished text from
+    `no_show_label()` (the same function the page uses), and `absent`. The script puts
+    the text on the button and disables it at 0, so «Alle sind da – nichts zu
+    markieren» appears without a reload.
+  - `attendance.js` is 1777 bytes, under its 1800 cap.
+  - The tests are in `tests/test_door_count.py`, and the JSON test's expected answer
+    gained the two keys.
