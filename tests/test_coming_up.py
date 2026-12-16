@@ -180,8 +180,8 @@ def test_row_links_say_which_session_they_belong_to(admin_client):
     s = make_session(title="Named row")
     html = page(admin_client)
     assert f'id="cu-title-{s.pk}"' in html
-    links = re.findall(r'<a href="[^"]+"([^>]*)>(Share|Poster|Attendance list)</a>', html)
-    assert len(links) == 3
+    links = re.findall(r'<a href="[^"]+"([^>]*)>(Share|Poster|Attendance list|Copy)</a>', html)
+    assert [name for _, name in links] == ["Share", "Poster", "Attendance list", "Copy"]
     assert all(f'aria-describedby="cu-title-{s.pk}"' in attrs for attrs, _ in links)
 
 

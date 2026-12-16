@@ -21,10 +21,12 @@
 {% endblock %}
 {% block object-tools-items %}
 {% if original and change %}<li><a href="{% url 'admin:signups_session_attendance' original.pk %}">{% translate "Print attendance list" %}</a></li>{% endif %}
+{% if original and change and perms.signups.add_session %}<li><a href="{% url 'admin:signups_session_add' %}?copy_from={{ original.pk }}">{% translate "Copy" %}</a></li>{% endif %}
 {{ block.super }}
 {% endblock %}
 {% block form_top %}
 {{ block.super }}
+{% if copy_source %}<p class="help copy-note" role="note">{% blocktranslate with title=copy_source.title date=copy_date %}Copy of «{{ title }}» ({{ date }}). Check the date and the details, then save.{% endblocktranslate %}{% if copy_has_picture %} {% translate "The picture is copied too." %}{% endif %}</p>{% endif %}
 {% if original.is_example %}<p class="help">{% translate "This is an example session." %}{% if perms.signups.delete_session %} <a href="{% url 'admin:signups_session_remove_examples' %}">{% translate "Remove all examples" %}</a>{% endif %}</p>{% endif %}
 {% endblock %}
 {% block after_field_sets %}{{ block.super }}{% if change and original %}{% include "admin/signups/session/_share.html" %}{% elif add %}

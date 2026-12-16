@@ -1,3 +1,6 @@
+import re
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
@@ -7,6 +10,7 @@ from django.db.models import Q
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.shortcuts import redirect
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
@@ -14,6 +18,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST, require_safe
 
 from signups import pictures, services
+from signups.copying import next_start
 from signups.links import session_url
 from signups.models import Session, SessionPicture, Signup, queue_order
 from signups.reminders import reminder_opens_at
@@ -231,6 +236,28 @@ def _picture_of(session, *, fresh=False) -> SessionPicture | None:
     return session._picture_facts
 
 
+# What a copy takes from its source as it is (Ruling 173); the dates follow §8.4.
+COPIED_FIELDS = [
+    "title", "description", "place", "map_link", "fee_text", "max_people", "cutoff_hours",
+]
+_NOT_LOOKED_UP = object()  # SessionAdmin._copy_source keeps a miss too
+
+
+def _copied_values(source: Session) -> dict:
+    """The add form's values for a copy of `source`: its fields, the next date, its picture's words.
+
+    Never the cancelled state, the example flag or the public link: the copy is
+    neither cancelled nor an example, and the model makes it a link of its own."""
+    start = next_start(source.starts_at, timezone.now())
+    values = {name: getattr(source, name) for name in COPIED_FIELDS}
+    # The length in hours, not the end's wall time: a 2-hour session stays 2 hours.
+    values |= {"starts_at": start, "ends_at": start + (source.ends_at - source.starts_at)}
+    picture = _picture_of(source)
+    if picture is not None:
+        values |= {"picture_description": picture.description, "picture_focus": picture.focus}
+    return values
+
+
 class HttpsURLField(forms.URLField):
     """A URL box that takes a pasted "maps.app.goo.gl/x" as https.
 
@@ -268,6 +295,9 @@ class SessionAdminForm(forms.ModelForm):
     )
     remove_picture = forms.BooleanField(label=_("Remove picture"), required=False)
 
+    # The session a new one is copied from; set by SessionAdmin.get_form (Ruling 172).
+    copy_source = None
+
     class Meta:
         model = Session
         fields = "__all__"
@@ -279,14 +309,24 @@ class SessionAdminForm(forms.ModelForm):
         if picture is not None:
             self.fields["picture_description"].initial = picture.description
             self.fields["picture_focus"].initial = picture.focus
+        source = self.copy_source
+        if source is not None and self.instance.pk is None:
+            # The preview shows the source's picture; the new session has none yet.
+            self.instance._copy_picture = (source.public_id, _picture_of(source))
+            if self.is_bound:
+                # Django's add view sends no initial values with a POST. The copy's
+                # are what the organiser saw, so `changed_data` compares with them.
+                self.initial = {**_copied_values(source), **self.initial}
 
     def clean(self):
         cleaned = super().clean()
         # Ruling 135: a pin for the old meeting point would send families to the wrong
         # place (and the "session changed" email would carry it). A new place without a
-        # new link drops the old one; "Open map" then searches for the new place.
+        # new link drops the old one; "Open map" then searches for the new place. On a
+        # copy's add form the old link is the source's, the form's initial value (§8.6).
+        old_link = self.instance.map_link if self.instance.pk else self.initial.get("map_link")
         self.map_link_dropped = bool(
-            "map_link" in self.fields and self.instance.pk and self.instance.map_link
+            "map_link" in self.fields and old_link
             and "place" in self.changed_data and "map_link" not in self.changed_data
         )
         if self.map_link_dropped:
@@ -303,10 +343,26 @@ class SessionAdminForm(forms.ModelForm):
         return result
 
 
-def _save_picture_changes(session, form) -> None:
+def _copy_picture(source, session, *, description, focus) -> None:
+    """Give a new session the source's picture: both sizes, the form's words (Ruling 175).
+
+    Its bytes are read here only. A picture deleted since the form opened means none."""
+    picture = SessionPicture.objects.filter(session_id=source.pk).first()
+    if picture is None:
+        return
+    picture.session = session  # also the key: the save below inserts a new row
+    picture._state.adding = True
+    if description is not None:
+        picture.description = description
+    picture.focus = focus or picture.focus
+    picture.save(force_insert=True)  # a new updated_at, so a fresh version in its address
+
+
+def _save_picture_changes(session, form, source=None) -> None:
     """Apply the Picture fieldset: upload, remove, or a new description or focus.
 
-    A description or focus left out of the form means unchanged, like an empty focus."""
+    A description or focus left out of the form means unchanged, like an empty focus.
+    A copy of `source` takes its picture, unless the form uploads or removes one."""
     data = form.cleaned_data
     existing = _picture_of(session, fresh=True)
     upload, focus = data.get("picture_upload"), data.get("picture_focus") or None
@@ -318,6 +374,8 @@ def _save_picture_changes(session, form) -> None:
         pictures.save_picture(session, upload, description=description, focus=focus)
     elif data.get("remove_picture"):
         SessionPicture.objects.filter(session=session).delete()
+    elif source is not None and existing is None:
+        _copy_picture(source, session, description=description, focus=focus)
     elif existing is not None:
         changes = {}
         if description is not None and description != existing.description:
@@ -367,8 +425,43 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             "adults": adults, "children": children, "total": adults + children,
         }
 
+    def _copy_source(self, request) -> Session | None:
+        """The session to copy into the add form (`?copy_from=<pk>`), or None (Ruling 172).
+
+        Only on the add page, and only for those who may see sessions (the add view
+        itself refuses those who may not add). A bad, unknown or forbidden value opens
+        the empty form, without an error. The form, the fieldsets, the page and the save
+        all ask, so the answer, a miss too, is kept for the request."""
+        source = getattr(request, "_copy_source", _NOT_LOOKED_UP)
+        if source is _NOT_LOOKED_UP:
+            source = None
+            value = request.GET.get("copy_from", "")
+            add_page = f"{self.opts.app_label}_{self.opts.model_name}_add"
+            if (
+                getattr(request.resolver_match, "url_name", None) == add_page
+                and re.fullmatch(r"[0-9]{1,18}", value)
+                and self.has_view_permission(request)
+            ):
+                source = Session.objects.filter(pk=int(value)).first()
+            request._copy_source = source
+        return source
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        initial.pop("copy_from", None)
+        source = self._copy_source(request)
+        if source is None:
+            return initial
+        return {**_copied_values(source), **initial}  # a value given in the address still wins
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        form.copy_source = self._copy_source(request) if obj is None else None
+        return form
+
     def get_fieldsets(self, request, obj=None):
-        has_picture = _picture_of(obj) is not None
+        # A copy's add form shows the source's picture, so it can be removed there.
+        has_picture = _picture_of(obj or self._copy_source(request)) is not None
         if obj is not None and not self.has_change_permission(request, obj):
             # Viewing only: the picture as members see it, not a form's empty fields.
             picture = ["picture_previews"] if has_picture else []
@@ -397,11 +490,16 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 
     @admin.display(description=_("Preview"))
     def picture_previews(self, obj):
-        """The picture as members see it, from the small file; never reads the bytes."""
-        picture = _picture_of(obj)
+        """The picture as members see it, from the small file; never reads the bytes.
+
+        On a copy's add form, the source's picture: the new session has none yet."""
+        if obj is not None and obj.pk is None:
+            public_id, picture = getattr(obj, "_copy_picture", (None, None))
+        else:
+            public_id, picture = getattr(obj, "public_id", None), _picture_of(obj)
         if picture is None:
             return ""
-        url = pictures.picture_url(obj.public_id, "small", picture.updated_at)
+        url = pictures.picture_url(public_id, "small", picture.updated_at)
         return format_html(
             '<div class="picture-previews">{}</div>',
             format_html_join(
@@ -430,7 +528,14 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 context["share_whatsapp"] = whatsapp_url(text)
                 context["share_title"] = saved.title
                 context["share_picture_name"] = share_picture_name(saved)
-        context["has_picture"] = _picture_of(obj) is not None
+        copy_source = self._copy_source(request) if add else None
+        context["has_picture"] = _picture_of(obj or copy_source) is not None
+        if copy_source is not None:
+            # Read like the start page's list: "Wed, Dec. 9, 2026" / "Mi, 9. Dezember 2026".
+            start = timezone.localtime(copy_source.starts_at)
+            context["copy_source"] = copy_source
+            context["copy_date"] = f'{date_format(start, "D")}, {date_format(start, "DATE_FORMAT")}'
+            context["copy_has_picture"] = context["has_picture"]
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     @admin.display(description=_("taking place"), boolean=True)
@@ -539,12 +644,23 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        _save_picture_changes(obj, form)
+        _save_picture_changes(obj, form, source=None if change else self._copy_source(request))
         if getattr(form, "map_link_dropped", False):
             messages.warning(request, _(
                 "The place changed, so the map link to the old meeting point was removed. "
                 "Add a link to the new one if you like."
             ))
+
+    def response_add(self, request, obj, post_url_continue=None):
+        response = super().response_add(request, obj, post_url_continue)
+        # Django carries the add page's query on to "Save and add another" and "Save and
+        # continue editing": the next form is not another copy (§8.1).
+        if "copy_from" in request.GET and response.has_header("Location"):
+            parts = urlsplit(response["Location"])
+            query = parse_qsl(parts.query, keep_blank_values=True)
+            query = urlencode([(key, value) for key, value in query if key != "copy_from"])
+            response["Location"] = parts._replace(query=query).geturl()
+        return response
 
     def save_formset(self, request, form, formset, change):
         for signup in formset.save(commit=False):
