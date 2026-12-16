@@ -2,7 +2,7 @@
 {% load i18n static %}
 {% block title %}{{ session.title }} – {{ club_name }}{% endblock %}
 {% block meta %}{% blocktranslate asvar description with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" start=session.starts_at|date:"H:i" end=session.ends_at|date:"H:i" place=session.place %}{{ weekday }}, {{ day }} · {{ start }}–{{ end }} · {{ place }}{% endblocktranslate %}{% if picture %}{% with image=site_url|add:picture_small_url %}{% include "signups/_meta.html" with title=session.title description=description path=request.path image=image image_width=picture.small_width image_height=picture.small_height image_alt=picture.description %}{% endwith %}{% else %}{% include "signups/_meta.html" with title=session.title description=description path=request.path %}{% endif %}{% endblock %}
-{% block scripts %}{% if state == "open" %}<script src="{% static 'signups/steppers.js' %}" defer></script>
+{% block scripts %}{% if state == "open" or state == "full" %}<script src="{% static 'signups/steppers.js' %}" defer></script>{% endif %}{% if state == "open" %}
 <script src="{% static 'signups/share.js' %}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 {% if picture %}<img class="session-hero{% if state == "cancelled" %} is-cancelled{% endif %}" src="{{ picture_large_url }}"{% if picture.width > picture.small_width %} srcset="{{ picture_small_url }} {{ picture.small_width }}w, {{ picture_large_url }} {{ picture.width }}w" sizes="(min-width: 36rem) 34rem, calc(100vw - 2rem)"{% endif %} width="{{ picture.width }}" height="{{ picture.height }}" alt="{{ picture.description }}" fetchpriority="high" decoding="async" style="object-position:{{ picture.object_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}
@@ -19,12 +19,13 @@
   <p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>
 {% elif state == "closed" %}
   <p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "Sign-up for this session is closed." %}</span></p>
-{% elif state == "full" %}
-  <p class="notice">{% include "signups/icons/users.svg" %}<span>{% translate "This session is full." %}</span></p>
 {% else %}
+  {% if state == "full" %}
+  <p class="notice">{% include "signups/icons/users.svg" %}<span>{% if moves_up %}{% translate "This session is full. Put your name on the waiting list: if a place becomes free, you get it automatically and we email you." %}{% else %}{% translate "This session is full. Put your name on the waiting list: if a place becomes free, the club will contact you." %}{% endif %}</span></p>
+  {% endif %}
   <section class="card" aria-labelledby="signup-heading">
-    <h2 id="signup-heading">{% translate "Sign up" %}</h2>
-    {% if places_left is not None %}
+    <h2 id="signup-heading">{% if state == "full" %}{% translate "Waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</h2>
+    {% if state == "open" and places_left is not None %}
     <p class="hint">{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</p>
     {% endif %}
     {% if send_error %}<p class="notice notice-bad" role="alert">{% include "signups/icons/alert.svg" %}<span>{{ send_error }}</span></p>{% endif %}
@@ -39,7 +40,7 @@
         <div class="field number">{{ form.children.label_tag }}{{ form.children }}{{ form.children.errors }}</div>
       </div>
       <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
-      <button type="submit">{% translate "Sign up" %}</button>
+      <button type="submit">{% if state == "full" %}{% translate "Join the waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</button>
     </form>
   </section>
   <p class="rule">{% blocktranslate with hours=session.cutoff_hours %}You can deregister at any time before the start. Deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}</p>

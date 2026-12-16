@@ -63,12 +63,15 @@ def test_confirm_link_opened_twice_shows_same_page(client):
 
 
 def test_confirm_when_full_explains_and_does_not_count(client):
-    s = make_session(max_people=2)
+    s = make_session(max_people=3)
+    make_signup(s, adults=1, children=1)  # FORM's party of three no longer fits
     client.post(url(s), FORM)
-    su = Signup.objects.get()
+    su = Signup.objects.get(email=FORM["email"])
     r = client.get(reverse("confirm", args=[su.token]))
-    assert r.status_code == 200 and "data-outcome=\"full\"" in r.content.decode()
-    assert s.headcount() == (0, 0)
+    assert r.status_code == 200 and "data-outcome=\"waiting\"" in r.content.decode()
+    su.refresh_from_db()
+    assert su.status == Signup.Status.WAITING
+    assert s.headcount() == (1, 1)  # the waiting party takes no places
 
 
 def test_confirm_link_of_a_deregistered_signup_goes_to_manage(client):
@@ -106,12 +109,13 @@ def test_rate_limit(client):
     assert client.post(url(s), {**FORM, "email": "p11@example.ch"}).status_code == 429
 
 
-def test_full_started_and_cancelled_sessions_hide_the_form(client):
+def test_full_session_shows_the_form_started_and_cancelled_hide_it(client):
     full = make_session(max_people=2)
     make_signup(full)
+    assert 'name="email"' in client.get(url(full)).content.decode()
     started = make_session(starts_at=timezone.now() - timedelta(minutes=5))
     off = make_session(cancelled_at=timezone.now())
-    for s in (full, started, off):
+    for s in (started, off):
         assert 'name="email"' not in client.get(url(s)).content.decode()
 
 

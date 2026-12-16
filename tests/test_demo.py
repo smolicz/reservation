@@ -52,8 +52,8 @@ def test_full_session_page_and_home_chip(client):
     demo.create_examples()
     forest = by_title("Forest afternoon with campfire")
     page = client.get(reverse("session_detail", args=[forest.public_id]), **EN).content.decode()
-    assert "This session is full." in page and 'name="email"' not in page
-    assert "Full" in client.get("/", **EN).content.decode()
+    assert "This session is full." in page and 'name="email"' in page
+    assert "Full, waiting list open" in client.get("/", **EN).content.decode()
 
 
 def test_gym_is_next_saturday_at_ten():

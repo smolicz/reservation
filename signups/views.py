@@ -108,7 +108,7 @@ def session_detail(request, public_id):
     send_error = None
     status = 200
 
-    if request.method == "POST" and session.is_open(now):
+    if request.method == "POST" and session.is_open(now):  # open or full: both take sign-ups
         form = SignupForm(request.POST)
         if not ratelimit.allow(request):
             form.add_error(None, _("Too many attempts. Please try again later."))
@@ -146,6 +146,7 @@ def session_detail(request, public_id):
         "session": session,
         "state": _session_state(session, timezone.now()),
         "places_left": session.places_left(),
+        "moves_up": services.moves_up_automatically(),
         **_capacity(session),
         "form": form,
         "send_error": send_error,
@@ -175,18 +176,25 @@ def confirm(request, token):
     manage_path = reverse("manage", args=[signup.token])
     if signup.status == Signup.Status.CANCELLED:
         return redirect(manage_path)
-    if signup.status == Signup.Status.PENDING and signup.session.is_open():
+    session = signup.session
+    # Payment comes first, and only for a party that gets a place right now.
+    waiting_or_pending = signup.status in (Signup.Status.PENDING, Signup.Status.WAITING)
+    left = session.places_left(exclude=signup)
+    fits = left is None or signup.party_size <= left
+    if waiting_or_pending and session.is_open() and fits:
         checkout = get_payments().checkout_url(signup, return_url=signup_urls(signup).manage)
         if checkout:
             return redirect(checkout)
-    outcome = services.confirm_signup(signup)
+    outcome = services.confirm_signup(signup, waiting_list=True)
     context = {
         "signup": signup,
-        "session": signup.session,
+        "session": session,
         "ok": outcome
         in (services.ConfirmOutcome.CONFIRMED, services.ConfirmOutcome.ALREADY_CONFIRMED),
         "outcome": "confirmed" if signup.status == Signup.Status.CONFIRMED else outcome.value,
         "manage_path": manage_path,
+        "position": signup.position(),
+        "moves_up": services.moves_up_automatically(),
     }
     return render(request, "signups/confirm_result.html", context)
 
@@ -212,7 +220,9 @@ def manage(request, token):
             if action == "cancel":
                 services.cancel_signup(signup)
             elif action == "rejoin":
-                services.rejoin_signup(signup)
+                rejoined = services.rejoin_signup(signup)
+                if rejoined == Signup.Status.WAITING:
+                    return redirect(reverse("manage", args=[signup.token]) + "?waiting=1")
             elif action == "update":
                 numbers = NumbersForm(request.POST)
                 if numbers.is_valid():
@@ -234,6 +244,10 @@ def manage(request, token):
         "editable": session.is_open(now),
         "late_warning": _would_be_late(signup, now),
         "error": error,
+        "position": signup.position(),
+        "moves_up": services.moves_up_automatically(),
+        "joined_waiting_list": bool(request.GET.get("waiting"))
+        and signup.status == Signup.Status.WAITING,
         "numbers": numbers
         or NumbersForm(initial={"adults": signup.adults, "children": signup.children}),
     }

@@ -186,7 +186,7 @@ button, .button {
   font-variant-numeric: tabular-nums;
 }
 .chip-ok, .status-confirmed { color: var(--ok); background: var(--ok-bg); }
-.status-pending { color: var(--warn); background: var(--warn-bg); }
+.status-pending, .status-waiting, .hero-wait { color: var(--warn); background: var(--warn-bg); }
 .chip-neutral { color: var(--muted); background: var(--bg); box-shadow: inset 0 0 0 1px var(--border); }
 .chip-bad, .status-cancelled { color: var(--bad); background: var(--bad-bg); }
 .notice {
