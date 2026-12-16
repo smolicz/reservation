@@ -321,3 +321,14 @@ comment. The German is the main session's (Ruling 1911): «Weitere Daten», «An
 - **1950p – Words.** «More dates», «Other dates», «All dates on the home page», «%(count)s
   left» and «+%(count)s more» as listed above; the two chip words and the date format
   have the context «date chip», since «left» and «more» are short and stand alone.
+
+## 5. The German (Ruling 1960)
+
+- **Ruling 1960 — the words in German, as 1911 planned.** The card's label reads «Weitere
+  Daten», the session page's heading «Andere Daten», and its link «Alle Daten auf der
+  Startseite». A chip's places read «1 frei» and «20 frei» (one form for both numbers, as a
+  chip has no room for «Plätze»; the hidden part still says «Noch 1 Platz frei»). The last chip
+  reads «+5 weitere», and «+1 weitere» too: «weitere» stands for «weitere Daten», so the
+  plural is right after one. The chip's date is `D j.n.`, «Do 14.3.», as Swiss calendars
+  write it. `tests/test_german_round63.py` pins all six, and was red before the catalogue
+  had them.

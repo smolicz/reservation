@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 22:10+0100\n"
+"POT-Creation-Date: 2026-12-16 22:35+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1651,6 +1651,25 @@ msgstr "Monatsübersicht"
 msgid "More months are in the list below."
 msgstr "Weitere Monate finden Sie in der Liste unten."
 
+#. Translators: the heading above the chips with the other dates of the same session, on its page.
+msgid "Other dates"
+msgstr "Andere Daten"
+
+#. Translators: the label above the chips with the further dates of the same session, under its card on the home page.
+msgid "More dates"
+msgstr "Weitere Daten"
+
+msgid "Waiting list"
+msgstr "Warteliste"
+
+#. Translators: on a date chip, the places left on that date, e.g. "15 left".
+#, python-format
+msgctxt "date chip"
+msgid "%(count)s left"
+msgid_plural "%(count)s left"
+msgstr[0] "%(count)s frei"
+msgstr[1] "%(count)s frei"
+
 msgid "Full, waiting list open"
 msgstr "Ausgebucht, Warteliste offen"
 
@@ -1659,6 +1678,18 @@ msgid "%(n)s place left"
 msgid_plural "%(n)s places left"
 msgstr[0] "Noch %(n)s Platz frei"
 msgstr[1] "Noch %(n)s Plätze frei"
+
+#. Translators: the last chip under a session's card on the home page when it has more dates than chips, e.g. "+3 more".
+#, python-format
+msgctxt "date chip"
+msgid "+%(count)s more"
+msgid_plural "+%(count)s more"
+msgstr[0] "+%(count)s weitere"
+msgstr[1] "+%(count)s weitere"
+
+#. Translators: the link after a session page's «Other dates» when it shows only some of them.
+msgid "All dates on the home page"
+msgstr "Alle Daten auf der Startseite"
 
 msgid "Open map"
 msgstr "Karte öffnen"
@@ -2278,9 +2309,6 @@ msgstr ""
 "Dieser Anlass ist ausgebucht. Tragen Sie sich auf der Warteliste ein: Wird "
 "ein Platz frei, meldet sich der Verein bei Ihnen."
 
-msgid "Waiting list"
-msgstr "Warteliste"
-
 #. Translators: the heading of the list of errors at the top of the sign-up form, each a link to its field.
 msgid "Please check your details"
 msgstr "Bitte prüfen Sie Ihre Angaben"
@@ -2336,6 +2364,12 @@ msgid ""
 msgstr ""
 "Nach ein paar Minuten noch nichts angekommen? Schauen Sie im Spam-Ordner "
 "nach oder melden Sie sich nochmals an."
+
+#. Translators: the short date on a date chip under a session's card, e.g. "Thu 24 Dec". The letters
+#. are those of Django's date filter: D the short weekday, j the day, M the short month, n the month's number.
+msgctxt "date chip"
+msgid "D j M"
+msgstr "D j.n."
 
 msgid "Give the club its name"
 msgstr "Dem Verein einen Namen geben"
