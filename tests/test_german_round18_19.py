@@ -58,3 +58,29 @@ def test_copy_note_mentions_the_picture_in_german(admin_client):
     make_picture(source)
     add = admin_client.get(f"{reverse('admin:signups_session_add')}?copy_from={source.pk}", **DE)
     assert "Das Bild wird mitkopiert." in add.content.decode()
+
+
+def _zurich(*args):
+    from zoneinfo import ZoneInfo
+    from datetime import datetime
+    return datetime(*args, tzinfo=ZoneInfo("Europe/Zurich"))
+
+
+def test_copy_session_tool_and_taken_note_in_german(admin_client, monkeypatch):
+    monkeypatch.setattr(timezone, "now", lambda: _zurich(2026, 12, 16, 8, 0))
+    source = make_session(title="Spielgruppe", starts_at=_zurich(2026, 12, 9, 9, 30), ends_at=_zurich(2026, 12, 9, 11, 0))
+    make_session(title="Spielgruppe", starts_at=_zurich(2026, 12, 16, 9, 30), ends_at=_zurich(2026, 12, 16, 11, 0))
+    change = admin_client.get(reverse("admin:signups_session_change", args=[source.pk]), **DE).content.decode()
+    assert ">Anlass kopieren</a>" in change
+    add = admin_client.get(f"{reverse('admin:signups_session_add')}?copy_from={source.pk}", **DE).content.decode()
+    assert ("«Spielgruppe» findet am Mi, 16. Dezember 2026 schon statt; "
+            "vorgeschlagen ist deshalb Mi, 23. Dezember 2026.") in add
+
+
+def test_programme_dates_in_german(admin_client, monkeypatch):
+    monkeypatch.setattr(timezone, "now", lambda: _zurich(2026, 12, 16, 9, 0))
+    make_session(title="Lager", place="Hütte", starts_at=_zurich(2026, 11, 28, 10, 0), ends_at=_zurich(2026, 12, 20, 16, 0))
+    make_session(title="Skilager", place="Hütte", starts_at=_zurich(2027, 1, 9, 14, 0), ends_at=_zurich(2027, 1, 10, 11, 0))
+    html = admin_client.get(reverse("admin:signups_session_programme"), **DE).content.decode()
+    assert '<span class="day" aria-hidden="true">28.11.</span>' in html
+    assert "14:00 – So 10., 11:00" in html

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 08:03+0100\n"
+"POT-Creation-Date: 2026-12-16 08:16+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -672,6 +672,16 @@ msgid_plural "%(n)s months"
 msgstr[0] "%(n)s Monat"
 msgstr[1] "%(n)s Monate"
 
+#, python-format
+msgctxt "programme: day and month in the date badge"
+msgid "%(day)s/%(month)s"
+msgstr "%(day)s.%(month)s."
+
+#, python-format
+msgctxt "programme: the end of a session on another day"
+msgid "%(weekday)s %(day)s, %(time)s"
+msgstr "%(weekday)s %(day)s., %(time)s"
+
 msgid "No sessions in this period."
 msgstr "In diesem Zeitraum sind keine Anlässe geplant."
 
@@ -729,12 +739,21 @@ msgstr "QR-Code (PNG)"
 msgid "Print attendance list"
 msgstr "Anwesenheitsliste drucken"
 
+msgid "Copy session"
+msgstr "Anlass kopieren"
+
 #, python-format
 msgid ""
 "Copy of «%(title)s» (%(date)s). Check the date and the details, then save."
 msgstr ""
 "Kopie von «%(title)s» (%(date)s). Prüfen Sie Datum und Angaben, dann "
 "speichern Sie."
+
+#, python-format
+msgid "«%(title)s» already exists on %(taken)s, so %(date)s is proposed."
+msgstr ""
+"«%(title)s» findet am %(taken)s schon statt; vorgeschlagen ist deshalb "
+"%(date)s."
 
 msgid "The picture is copied too."
 msgstr "Das Bild wird mitkopiert."

@@ -345,8 +345,8 @@ def test_end_after_midnight_is_another_day(admin_client, freeze, settings):
     settings.LANGUAGE_CODE = "de"
     freeze(2026, 12, 16, 9, 0)
     make_session(place="Hut", starts_at=local(2027, 1, 9, 22, 0), ends_at=local(2027, 1, 10, 0, 30))
-    # The German weekday and day number; the punctuation comes from the catalogue.
-    assert re.fullmatch(r"22:00 – So 10[.,] 00:30 · Hut", meta(get(admin_client).content.decode()))
+    # The German weekday and day number, with the catalogue's "10., 00:30".
+    assert meta(get(admin_client).content.decode()) == "22:00 – So 10., 00:30 · Hut"
 
 
 def test_example_is_marked(admin_client, freeze, english):
