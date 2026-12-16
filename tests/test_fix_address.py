@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from tests.factories import make_session, make_signup
+from tests.test_mail_hint import in_page, needs_node
 
 pytestmark = pytest.mark.django_db
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,7 +33,7 @@ def test_sent_page_carries_the_hidden_sent_to_lines(client):
     block = re.search(r'<div class="sent-to centred" data-session="([^"]+)" hidden>(.*?)</div>', html, re.S)
     assert block and block.group(1) == s.public_id
     lines = block.group(2)
-    assert '<p data-sent-to="We sent it to {address}."></p>' in lines
+    assert '<p data-sent-to="We sent the email to {address}."></p>' in lines  # Ruling 307
     fix = f'{reverse("session_detail", args=[s.public_id])}#fix-address'
     assert f'<p>Not your address? <a href="{fix}">Sign up again with the right address</a></p>' in lines
 
@@ -98,6 +99,43 @@ def test_the_form_is_filled_through_the_field_values():
     assert "history.replaceState(" in text
 
 
+@needs_node
+def test_the_refilled_form_shows_its_hint_then_forgets_the_entry():
+    # Ruling 306: the hint for the refilled address at once; the entry has done its work.
+    result = in_page("""
+        sessionStorage.setItem("signup:abc", JSON.stringify(
+            { name: "Anna", email: "anna@gmial.com", adults: "2", children: "3" }));
+        sessionStorage.setItem("signup:other", "{}");
+        location.hash = "#fix-address";
+        load();
+        return {
+            values: [inputs.name.value, field.value, inputs.adults.value, inputs.children.value],
+            focused: field.focused && field.selected, line: line(), spoken,
+            entry: sessionStorage.getItem("signup:abc"), other: sessionStorage.getItem("signup:other"),
+            hash: location.hash,
+        };
+    """)
+    assert result == {
+        "values": ["Anna", "anna@gmial.com", "2", "3"],
+        "focused": True,
+        "line": "Did you mean anna@gmail.com?",
+        "spoken": ["Did you mean anna@gmail.com?"],
+        "entry": None,
+        "other": "{}",
+        "hash": "",
+    }
+
+
+@needs_node
+def test_without_the_fix_link_the_form_is_left_as_it_is():
+    result = in_page("""
+        sessionStorage.setItem("signup:abc", JSON.stringify({ name: "Anna", email: "anna@gmial.com" }));
+        load();
+        return [field.value, line(), sessionStorage.getItem("signup:abc") !== null];
+    """)
+    assert result == ["", "", True]
+
+
 def test_the_address_is_text_not_html():
     text = js()
     assert '.split("{address}")' in text and "strong.textContent = " in text
@@ -105,7 +143,7 @@ def test_the_address_is_text_not_html():
     assert ".hidden = false" in text
 
 
-# --- privacy (Ruling 273) ----------------------------------------------------------
+# --- privacy (Rulings 273, 308) -----------------------------------------------------
 
 def test_privacy_page_says_what_the_tab_keeps(client):
     html = get(client, reverse("privacy"))
@@ -115,9 +153,9 @@ def test_privacy_page_says_what_the_tab_keeps(client):
         "The links to Google Maps and Google Calendar lead to Google; Google only learns of your "
         "visit when you open one.</p>"
     )
-    tab = (
-        "<p>After you sign up, your browser keeps what you typed in the form until you close the "
-        "tab, so the next page can show your address and you can correct it. It is not sent "
+    tab = (  # Ruling 308: browsers that restore a closed tab restore its storage too
+        "<p>After you sign up, your browser keeps what you typed in the form, in this tab only, "
+        "so the next page can show your address and you can correct it. None of it is sent "
         "anywhere.</p>"
     )
     assert f"{cookies}\n{tab}\n" in html

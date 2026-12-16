@@ -16,8 +16,11 @@
     "hotmail.it", "outlook.de", "outlook.fr", "outlook.it", "live.com", "live.fr", "msn.com",
     "me.com", "mac.com", "yahoo.de", "yahoo.fr", "yahoo.it", "swissonline.ch", "bluemail.ch",
     "protonmail.ch", "proton.me", "pm.me", "web.de", "t-online.de", "aol.com", "posteo.de", "posteo.net",
-    "libero.it", "orange.fr", "free.fr"
+    "libero.it", "orange.fr", "free.fr", "mail.com", "email.com", "ymail.com"
   ]);
+  // A domain per country: the name with a two-letter top level that is not a mistype
+  // below (hotmail.es, yahoo.co) is left as typed.
+  var PROVIDERS = ["hotmail", "outlook", "live", "yahoo", "gmx", "msn"];
   // Mistyped top levels, under the right one.
   var TOPS = {
     com: ["con", "cmo", "comm", "cm", "om", "vom", "xom"],
@@ -50,18 +53,21 @@
     var name = address.slice(0, at); // kept exactly as typed
     var domain = address.slice(at + 1).toLowerCase();
     if (domain.indexOf(".") < 0 || KNOWN.indexOf(domain) >= 0) return "";
+    var dot = domain.lastIndexOf("."), top = domain.slice(dot + 1);
+    if (PROVIDERS.indexOf(domain.slice(0, dot)) >= 0 && /^[a-z]{2}$/.test(top) && !mistyped(top)) return "";
     var best = "", least = Infinity, tie = false;
     SUGGESTED.forEach(function (candidate) {
       var n = distance(domain, candidate);
       if (n < least) { best = candidate; least = n; tie = false; } else if (n === least) tie = true;
     });
     if (least === 1 || (least === 2 && domain.length >= 7)) return tie ? "" : name + "@" + best;
-    var dot = domain.lastIndexOf(".");
-    for (var right in TOPS) {
-      if (TOPS[right].indexOf(domain.slice(dot + 1)) >= 0) {
-        return name + "@" + domain.slice(0, dot + 1) + right;
-      }
-    }
+    var right = mistyped(top);
+    return right ? name + "@" + domain.slice(0, dot + 1) + right : "";
+  }
+
+  // The top level meant by a mistyped one ("con" → "com"), or "".
+  function mistyped(top) {
+    for (var right in TOPS) if (TOPS[right].indexOf(top) >= 0) return right;
     return "";
   }
 
@@ -71,26 +77,29 @@
   // The hint: a line under the field, its address a button that puts it in the field.
   var field = document.querySelector("input[data-hint]");
   var status = document.querySelector("#mail-hint [role=status]");
+  var words = field && field.getAttribute("data-hint").split("{address}");
+  var shown = "", sending = false; // sending: the form is on its way, no more hints
+  function clear() { shown = ""; status.textContent = ""; }
+  // The hint for what the field holds; one already shown is left as it is.
+  function show() {
+    if (!field || !status || sending) return;
+    var address = suggest(field.value);
+    if (address === shown) return;
+    clear();
+    if (!address) return;
+    shown = address;
+    var button = document.createElement("button");
+    button.type = "button";
+    // The rest of the sentence ("?") is in the button too: it wraps with a long address.
+    button.textContent = address + words.slice(1).join("");
+    button.addEventListener("click", function () {
+      field.value = address;
+      field.focus();
+      clear();
+    });
+    status.append(words[0], button);
+  }
   if (field && status) {
-    var words = field.getAttribute("data-hint").split("{address}");
-    var shown = "";
-    var show = function () {
-      var address = suggest(field.value);
-      if (address === shown) return;
-      shown = address;
-      status.textContent = "";
-      if (!address) return;
-      var button = document.createElement("button");
-      button.type = "button";
-      button.textContent = address;
-      button.addEventListener("click", function () {
-        field.value = address;
-        field.focus();
-        shown = "";
-        status.textContent = "";
-      });
-      status.append(words[0], button, words.slice(1).join(""));
-    };
     // The line moves what is below it. Shown while a press is under way (the press on
     // "Sign up" that takes the focus away), it would push the button from under the
     // finger before the click, and the click would be lost. So it waits for the click.
@@ -105,7 +114,13 @@
     field.addEventListener("blur", function () {
       if (pressing) waiting = true; else show();
     });
-    field.addEventListener("input", function () { if (shown) show(); });
+    // Typing only clears a hint that no longer fits, so the live region speaks at most
+    // once per visit to the field.
+    field.addEventListener("input", function () {
+      if (shown && suggest(field.value) !== shown) clear();
+    });
+    // Back from the next page (the back-forward cache): hints again.
+    window.addEventListener("pageshow", function () { sending = false; });
   }
 
   // What was typed, per session, until the tab closes. Storage errors (private mode,
@@ -139,9 +154,12 @@
       var email = form.elements.namedItem("email");
       email.focus();
       email.select();
+      show(); // the hint for the address they came back to correct, at once
+      forget(id); // done its work: a reload brings nothing back
       history.replaceState(null, "", location.pathname + location.search);
     }
     form.addEventListener("submit", function () {
+      sending = true;
       var sent = {};
       FIELDS.forEach(function (name) {
         var input = form.elements.namedItem(name);

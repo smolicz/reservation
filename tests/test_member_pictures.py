@@ -211,7 +211,7 @@ def test_transition_names_unique_per_page(client):
 
 def test_css_rules():
     css = CSS.read_text()
-    assert len(css.encode()) <= 19000  # the shared budget (Ruling 112; round 24's review added 500, round 26 500, round 24 1000, round 23 1900, round 8 300, round 7 600)
+    assert len(css.encode()) <= 19000  # the shared budget (Ruling 112; round 24's and round 26's reviews added 500, round 26 500, round 24 1000, round 23 1900, round 8 300, round 7 600)
     block = re.search(r"@media \(prefers-reduced-motion: no-preference\) \{(.*?)\n\}", css, re.S).group(1)
     assert "::view-transition-old(*.session-picture)" in block
     assert "object-fit: cover" in block

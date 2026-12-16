@@ -37,9 +37,9 @@ def test_sent_page_in_german(client):
 
 def test_privacy_in_german(client):
     html = get(client, "privacy")
-    assert ("Nach der Anmeldung behält Ihr Browser, was Sie ins Formular eingegeben haben, bis Sie "
-            "den Tab schliessen. So kann die nächste Seite Ihre Adresse zeigen, und Sie können sie "
-            "korrigieren. Es wird nirgendwohin gesendet.") in html
+    assert ("Nach der Anmeldung behält Ihr Browser, was Sie ins Formular eingegeben haben, nur in "
+            "diesem Tab. So kann die nächste Seite Ihre Adresse zeigen, und Sie können sie "
+            "korrigieren. Diese Angaben werden nirgendwohin gesendet.") in html  # Ruling 308
 
 
 def test_over_in_german(client):

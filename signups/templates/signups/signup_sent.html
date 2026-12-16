@@ -7,7 +7,7 @@
 {# Shown by address.js, only in the tab where the address was just typed (Rulings 270-272). #}
 <div class="sent-to centred" data-session="{{ session.public_id }}" hidden>
   {# Translators: on the "Check your email" page. Keep {address}: the address the email went to goes there, in bold. #}
-  <p data-sent-to="{% translate "We sent it to {address}." %}"></p>
+  <p data-sent-to="{% translate "We sent the email to {address}." %}"></p>
   <p>{% translate "Not your address?" %} <a href="{% url 'session_detail' session.public_id %}#fix-address">{% translate "Sign up again with the right address" %}</a></p>
 </div>
 <ol class="steps card" role="list">

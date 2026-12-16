@@ -121,7 +121,7 @@ main { flex: 1; padding-block: .5rem 3rem; }
 .facts dd, .meta, .party, .capacity p { display: flex; gap: .5rem; align-items: flex-start; }
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; text-wrap: pretty; }
 .facts .icon, .meta .icon, .party .icon, .capacity .icon { margin-top: .2em; color: var(--muted); }
-.facts .map-link { display: block; min-block-size: 1.5rem; }
+.facts .map-link { display: block; min-block-size: 1.5rem; width: fit-content; }
 
 .capacity { margin: 0 0 1.5rem; }
 .capacity p { margin: 0 0 .5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -176,6 +176,7 @@ input[aria-invalid="true"] { border-color: var(--bad); }
   color: var(--link); background: none; border: 0; border-radius: 0;
   line-height: inherit; text-align: start; text-decoration: underline; text-underline-offset: .15em;
 }
+.mail-hint button, .sent-to strong { overflow-wrap: anywhere; }
 
 /* Buttons: primary by default, .secondary outlined, .danger outlined in --bad */
 button, .button {

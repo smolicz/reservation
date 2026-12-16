@@ -192,6 +192,7 @@ def test_map_link_line_is_a_block_with_a_24px_target():
     rule = re.search(r"^\.facts \.map-link \{([^}]*)\}", css, re.M).group(1)
     assert "display: block" in rule
     assert "min-block-size: 1.5rem" in rule
+    assert "width: fit-content" in rule  # the space beside it is no link (Ruling 305)
 
 
 def test_session_page_uses_the_organisers_link(client):
