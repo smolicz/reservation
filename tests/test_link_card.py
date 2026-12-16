@@ -570,9 +570,14 @@ def test_no_dot_without_a_place(settings, place):
 
 @pytest.mark.django_db
 def test_nothing_private_is_passed_to_the_draw(client, drawn_texts):
+    # A fixed 09:30 start on a day that is not the 17th: the draw's own hours and day must not
+    # hold "17" by chance, as 15:00–17:00 or the 17th did (Ruling 640).
+    day = timezone.localdate() + timedelta(days=7)
+    day += timedelta(days=day.day == 17)
+    starts_at = timezone.make_aware(datetime(day.year, day.month, day.day, 9, 30))
     session = make_session(
         title="Play afternoon", place="Community hall", description="Secret description words",
-        fee_text="CHF 17 per child", max_people=93,
+        fee_text="CHF 17 per child", max_people=93, starts_at=starts_at,
     )
     make_signup(session, name="Anna Muster", email="anna@example.ch")
     assert client.get(card_path(session), **EN).status_code == 200

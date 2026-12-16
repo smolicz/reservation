@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 14:41+0100\n"
+"POT-Creation-Date: 2026-12-16 15:23+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1707,6 +1707,18 @@ msgid "Round corners"
 msgstr "Ecken rund"
 
 msgctxt "earlier look"
+msgid "Soft cards"
+msgstr "Karten sanft"
+
+msgctxt "earlier look"
+msgid "Outlined cards"
+msgstr "Karten umrandet"
+
+msgctxt "earlier look"
+msgid "Bold cards"
+msgstr "Karten kräftig"
+
+msgctxt "earlier look"
 msgid "No pattern"
 msgstr "Kein Muster"
 
@@ -2039,6 +2051,17 @@ msgstr "Sanft"
 msgid "Round"
 msgstr "Rund"
 
+msgid "Soft shadow"
+msgstr "Sanfter Schatten"
+
+#. Translators: a style for the cards: a thin line and no shadow.
+msgid "Outlined"
+msgstr "Umrandet"
+
+#. Translators: a style for the cards: a thick dark outline and a solid offset shadow.
+msgid "Bold"
+msgstr "Kräftig"
+
 msgid "Light"
 msgstr "Hell"
 
@@ -2104,6 +2127,13 @@ msgstr ""
 
 msgid "Corners"
 msgstr "Ecken"
+
+#. Translators: the editor's choice of how the boxes on the families' pages look.
+msgid "Cards"
+msgstr "Karten"
+
+msgid "How the boxes on the families' pages stand out from the page."
+msgstr "Wie sich die Karten auf den Seiten der Familien von der Seite abheben."
 
 msgid "Header"
 msgstr "Kopfzeile"
