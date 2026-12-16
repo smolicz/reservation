@@ -511,3 +511,113 @@ def test_site_css_makes_neither_html_nor_body_a_scroller():
                             if name in ("overflow", "overflow-x", "overflow-y", "overflow-block",
                                         "overflow-inline")], selector
     assert {"html", "body", ":root"} <= seen
+
+
+# --- the editor: previews, earlier looks, the script (Rulings 584, 644-646, 653) ---------------
+
+from datetime import timedelta  # noqa: E402
+
+from tests.test_earlier_looks import MODERN, labels  # noqa: E402
+from theming.presets import PRESETS  # noqa: E402
+
+SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+SCRIPT_SHA256 = "72a3b2b54492be8f36eb2f61764dd68e249d54d22871c23706f4862a4e726f13"
+
+
+def test_the_preview_takes_the_three_values():
+    from theming.admin import _CHOICES
+
+    assert _CHOICES["motion"] == ["none", "fade", "rise"]
+
+
+@pytest.mark.parametrize("page", ["home", "session"])
+@pytest.mark.parametrize("motion", ["fade", "rise"])
+def test_the_previews_follow_an_unsaved_motion_without_the_sheet(admin_client, page, motion):
+    """Ruling 646: the parameter round-trips into the attribute; the sheet never loads."""
+    from tests.test_preview_home import get as get_preview
+
+    set_appearance()
+    html = get_preview(admin_client, mode="light", page=page, motion=motion)
+    assert f'<html lang="en" data-mode="light" data-motion="{motion}">' in html
+    assert "motion.css" not in html
+    html = get_preview(admin_client, mode="dark", page=page, motion="none")
+    assert '<html lang="en" data-mode="dark">' in html
+
+
+@pytest.mark.parametrize("asked", [None, "slide", "Rise"])
+def test_a_preview_without_a_known_value_shows_the_saved_one(admin_client, asked):
+    from tests.test_preview_home import get as get_preview
+
+    set_appearance(motion="fade")
+    params = {} if asked is None else {"motion": asked}
+    html = get_preview(admin_client, mode="light", **params)
+    assert '<html lang="en" data-mode="light" data-motion="fade">' in html
+
+
+def test_the_editor_sends_the_saved_motion_to_its_previews(admin_client):
+    set_appearance(motion="rise")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    frames = re.findall(r'<iframe src="([^"]+)"', html)
+    assert len(frames) == 3
+    assert all("motion=rise" in src for src in frames[:2])
+
+
+def test_the_labels_are_msgids_with_the_earlier_look_context():
+    from theming.admin import _DIFFERENCES
+
+    source = (ROOT / "theming/admin.py").read_text(encoding="utf-8")
+    for value, label in (("none", "No motion"), ("fade", "Fade in"), ("rise", "Rise")):
+        assert f'"{value}": pgettext_lazy("earlier look", "{label}"),' in source
+    with translation.override("en"):
+        assert {value: str(label) for value, label in _DIFFERENCES["motion"].items()} == {
+            "none": "No motion", "fade": "Fade in", "rise": "Rise"}
+    # Ruling 644: right after the card style, in the look's order.
+    names = list(_DIFFERENCES)
+    assert names.index("motion") == names.index("card_style") + 1 < names.index("pattern")
+
+
+def test_no_ready_made_style_sets_the_motion():
+    from theming.admin import _NOT_IN_A_STYLE
+
+    assert _NOT_IN_A_STYLE.index("motion") == _NOT_IN_A_STYLE.index("card_style") + 1
+    assert all("motion" not in preset for preset in PRESETS)
+
+
+def test_an_earlier_look_names_its_motion_when_it_differs(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "motion": "rise"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "motion": "fade", "corners": "round", "pattern": "waves"},
+                               used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**BASE, "motion": "rise"}, used_until=now - timedelta(hours=2))
+    assert labels(admin_client) == [
+        "Modern · Club-colour header · Soft corners · Rise · No pattern",
+        "Modern · Club-colour header · Round corners · Fade in · Waves",
+        "Forest · Rise · No pattern",  # never part of a ready-made style: it follows the name
+    ]
+
+
+def test_the_motion_is_named_only_when_it_differs(admin_client):
+    set_appearance(**{**MODERN, "motion": "rise"})
+    EarlierLook.objects.create(**{**MODERN, "motion": "rise", "corners": "round"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+    set_appearance(**{**MODERN, "motion": "fade"})
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners · Rise"]
+    EarlierLook.objects.create(**{**MODERN, "card_style": "bold"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Soft corners · Bold cards · No motion",
+                                    "Modern · Club-colour header · Round corners · Soft cards · Rise"]
+
+
+def test_the_script_follows_the_motion_and_a_ready_made_style_keeps_it():
+    script = SCRIPT.read_text(encoding="utf-8")
+    assert ('const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", '
+            '"text_size", "dark_mode"];') in script
+    assert "// Ready-made styles set the heading font too and carry none of the other six." in script
+    # Ruling 645: no note about the device's own setting, so no media query in the script.
+    assert "matchMedia" not in script and "reduced-motion" not in script
+
+
+def test_the_script_is_pinned_and_within_its_cap():
+    data = SCRIPT.read_bytes()
+    assert len(data) == 15376 and sha256(data).hexdigest() == SCRIPT_SHA256
+    assert len(data) <= 15400  # Ruling 653: no cap moves

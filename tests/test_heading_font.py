@@ -717,7 +717,7 @@ def test_the_previews_open_with_the_saved_heading_font(admin_client):
 
 def test_the_script_sends_it_and_styles_set_it():
     assert 'const names = ["accent", "background", "font", "corners", "header"];' in SCRIPT
-    assert 'const looks = [...names, "heading_font", "card_style", "pattern", "layout", "text_size", "dark_mode"];' in SCRIPT
+    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", "text_size", "dark_mode"];' in SCRIPT
     # The looks drive the preview's parameters, the listeners and the buttons' loop.
     assert "new URLSearchParams(looks.map((name) => [name, fields[name].value]))" in SCRIPT
     assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
