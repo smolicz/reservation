@@ -4,9 +4,11 @@ The club colour, the date tile, the title in the club's font and the time and pl
 with the club's cover as a picture panel when there is one; light whatever the club's
 dark mode (Rulings 178–183). It reuses the share picture's drawing code."""
 import io
+import threading
 from dataclasses import dataclass
 
 from django.conf import settings
+from django.core.cache import cache
 from django.utils import translation
 from django.utils.formats import date_format
 from django.utils.timezone import localtime
@@ -53,6 +55,10 @@ SUPERSAMPLE = 4  # the rings are drawn at four times the size, for smooth edges
 # Baseline JPEG: some link preview fetchers handle progressive ones badly (§8.10).
 QUALITIES = (88, 82, 76, 70)
 MAX_BYTES = 300_000
+CACHE_SECONDS = 24 * 60 * 60
+# One draw at a time (gunicorn runs four threads): a burst of preview fetches draws a
+# new card once, and no two threads use a font object at the same moment (§8.11).
+_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -297,4 +303,18 @@ def draw(session, theme: Theme) -> bytes:
     data = _encoded(picture(session, theme))
     if len(data) > MAX_BYTES and theme.cover is not None:
         data = _encoded(picture(session, theme, cover=False))
+    return data
+
+
+def card_bytes(session, theme: Theme, version: str) -> bytes:
+    """The card under ``version`` (the one ``theme`` gives), drawn once and kept a day.
+    The caller reads the session and the theme before this takes the lock."""
+    key = f"link-card:{session.public_id}:{version}"
+    data = cache.get(key)
+    if data is None:
+        with _lock:
+            data = cache.get(key)  # drawn by another thread while this one waited
+            if data is None:
+                data = draw(session, theme)
+                cache.set(key, data, CACHE_SECONDS)
     return data

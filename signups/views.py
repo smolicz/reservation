@@ -1,9 +1,7 @@
-import threading
 from datetime import timedelta
 from email.utils import parseaddr
 
 from django.conf import settings
-from django.core.cache import cache
 from django.db.models import F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse, HttpResponseNotModified
@@ -330,24 +328,6 @@ def session_picture(request, public_id, size):
     return response
 
 
-CARD_CACHE_SECONDS = 24 * 60 * 60
-# One draw at a time (gunicorn runs four threads): a burst of preview fetches draws a
-# new card once, and no two threads use a font object at the same moment (§8.11).
-_card_lock = threading.Lock()
-
-
-def _card_bytes(session, theme, version: str) -> bytes:
-    key = f"link-card:{session.public_id}:{version}"
-    data = cache.get(key)
-    if data is None:
-        with _card_lock:
-            data = cache.get(key)  # drawn by another thread while this one waited
-            if data is None:
-                data = link_card.draw(session, theme)
-                cache.set(key, data, CARD_CACHE_SECONDS)
-    return data
-
-
 def _etag_matches(request, etag: str) -> bool:
     tags = parse_etags(request.headers.get("If-None-Match", ""))
     return "*" in tags or any(tag.removeprefix("W/") == etag for tag in tags)
@@ -364,7 +344,7 @@ def session_card(request, public_id, version):
     if version == current and _etag_matches(request, etag):
         response = HttpResponseNotModified()
     else:
-        response = HttpResponse(_card_bytes(session, theme, current), content_type="image/jpeg")
+        response = HttpResponse(link_card.card_bytes(session, theme, current), content_type="image/jpeg")
     if version == current:
         response["Cache-Control"] = "public, max-age=31536000, immutable"
         response["ETag"] = etag

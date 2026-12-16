@@ -337,6 +337,22 @@ def test_a_changed_session_draws_again(client, counted):
     assert len(counted) == 2
 
 
+@pytest.mark.django_db
+def test_card_bytes_are_kept_a_day_per_session_and_version(counted, monkeypatch):
+    session = make_session()
+    theme = current_theme()
+    kept = []
+    real_set = cache.set
+    monkeypatch.setattr(cache, "set", lambda key, value, timeout: kept.append((key, timeout)) or
+                        real_set(key, value, timeout))
+    first = link_card.card_bytes(session, theme, "0123456789ab")
+    assert link_card.card_bytes(session, theme, "0123456789ab") == first
+    assert counted == [session.pk]
+    assert kept == [(f"link-card:{session.public_id}:0123456789ab", 24 * 60 * 60)]
+    link_card.card_bytes(session, theme, "ba9876543210")
+    assert counted == [session.pk, session.pk]
+
+
 @pytest.mark.django_db(transaction=True)
 def test_eight_threads_on_a_fresh_version_draw_once(counted):
     session = make_session()
