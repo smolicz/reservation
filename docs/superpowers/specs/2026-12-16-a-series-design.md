@@ -261,3 +261,16 @@ The round is built after round 49 lands: both touch `signups/admin.py` and the s
 - **Ruling 1125 — docs.**
   - README's organiser section: a Repeat paragraph after Copy's.
   - `docs/test-tour.md`: a step after "Copy session".
+
+## 4. Built (Rulings 1140a–)
+
+Where the build settles what §3 leaves open, these record what was done.
+
+- **Ruling 1140a — an old session's latest until day stays below a 53rd week.** For a
+  session still to come, the latest until day is 365 days after its day, as Ruling 1121
+  says, and a year of weeks is 52 dates. For an old session, 365 days after today would
+  hold 53 weekly dates when the first date still to come falls today or tomorrow. So
+  `until_bounds` takes the earlier of 365 days after today and the day before the 53rd
+  weekly day from today on (the session's weekday, counted from today). The latest is
+  then 363 to 365 days after today, and the list never passes 52 dates
+  (`copying.MAX_DATES`). The proposed day stays twelve weeks after today.

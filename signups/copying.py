@@ -1,6 +1,7 @@
-"""Copying a session: when the copy starts and ends (Ruling 174 as amended by §8.4; 235, 238)."""
+"""Copying a session: when the copy starts and ends (Ruling 174 as amended by §8.4; 235, 238),
+and when a series of copies does (round 55, Rulings 1102, 1103, 1111, 1121)."""
 from collections.abc import Collection
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import NamedTuple
 
 from django.utils import timezone
@@ -37,6 +38,46 @@ def copy_dates(
         end = start + (source_end - source_start)
     first = _weeks_on(source_start, now)
     return CopyDates(start, end, _moved(source_start, first) if first != weeks else None)
+
+
+# A series reaches at most a year ahead: 52 weeks (Ruling 1103).
+MAX_DATES = 52
+
+
+def series_dates(
+    source_start: datetime, source_end: datetime, step_weeks: int, until_day: date, now: datetime,
+) -> list[tuple[int, datetime, datetime]]:
+    """The dates of a series: step k is the source moved on by k × `step_weeks` weeks of the
+    wall clock, for k = 1, 2, …, while its start's local day is on or before `until_day`.
+
+    Each step is moved from the source itself, never from the step before: a start the
+    clocks skip in spring moves that week only. A step whose start is not after `now` is
+    left out, so an old session gives only dates still to come, numbered from itself
+    (Ruling 1111). The end moves by the same weeks, as for a copy (Ruling 238)."""
+    length = source_end - source_start
+    gone = (_wall(now) - _wall(source_start)).days // (7 * step_weeks)
+    dates = []
+    k = max(1, gone)  # every step before this one is over a week ago
+    while timezone.localdate(start := _moved(source_start, k * step_weeks)) <= until_day:
+        if start > now:
+            end = _moved(source_end, k * step_weeks)
+            dates.append((k, start, end if end > start else start + length))
+        k += 1
+    return dates
+
+
+def until_bounds(source_start: datetime, today: date) -> tuple[date, date]:
+    """The latest until day a series may have, and the one the page proposes.
+
+    Both count from the session's day, or from today for an old session: twelve weeks
+    for the proposal (a school term), 365 days at most (no `replace(year=…)`, which
+    fails on 29 February). For an old session the latest also stays before the 53rd
+    weekly day from today on, so that a year never holds more than 52 dates (Ruling 1140a)."""
+    day = timezone.localdate(source_start)
+    base = max(day, today)
+    first = day + timedelta(weeks=max(1, -(-(today - day).days // 7)))  # its weekday, from today on
+    latest = min(base + timedelta(days=365), first + timedelta(weeks=MAX_DATES, days=-1))
+    return latest, base + timedelta(weeks=12)
 
 
 def _weeks_on(source_start: datetime, now: datetime, taken: Collection[datetime] = ()) -> int:
