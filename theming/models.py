@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -6,8 +8,13 @@ from django.utils.translation import gettext_lazy as _
 
 from theming.palette import normalize_hex
 
+if TYPE_CHECKING:  # signups imports theming, never the other way round at run time
+    from signups.pictures import ProcessedPicture
+
 CACHE_KEY = "theming.appearance"
 CACHE_SECONDS = 60
+# Columns that pages never read: only the views that serve them do.
+BLOB_FIELDS = ("logo", "cover_large", "cover_small")
 
 
 def _invalid_colour():
@@ -19,7 +26,9 @@ def _invalid_colour():
 
 def version_of(updated_at) -> int:
     """A number that changes whenever the appearance is saved (for URLs)."""
-    return int(updated_at.timestamp()) if updated_at else 0
+    if not updated_at:
+        return 0
+    return int(updated_at.timestamp()) * 1_000_000 + updated_at.microsecond
 
 
 def club_name_of(appearance: "Appearance") -> str:
@@ -45,6 +54,11 @@ class Appearance(models.Model):
         ROUNDED = "rounded", _("Rounded")
         CLASSIC = "classic", _("Classic")
 
+    class CoverFocus(models.TextChoices):
+        TOP = "top", _("Top")
+        MIDDLE = "middle", _("Middle")
+        BOTTOM = "bottom", _("Bottom")
+
     class Corners(models.TextChoices):
         SQUARE = "square", _("Square")
         SOFT = "soft", _("Soft")
@@ -66,6 +80,16 @@ class Appearance(models.Model):
     welcome_text = models.TextField(_("Welcome text"), max_length=1000, blank=True)
     logo = models.BinaryField(null=True, editable=False)
     logo_type = models.CharField(max_length=20, blank=True, editable=False)
+    cover_large = models.BinaryField(null=True, editable=False)
+    cover_small = models.BinaryField(null=True, editable=False)
+    cover_width = models.PositiveIntegerField(default=0, editable=False)
+    cover_height = models.PositiveIntegerField(default=0, editable=False)
+    cover_small_width = models.PositiveIntegerField(default=0, editable=False)
+    cover_small_height = models.PositiveIntegerField(default=0, editable=False)
+    cover_focus = models.CharField(
+        _("Focus"), max_length=10, choices=CoverFocus, default=CoverFocus.MIDDLE
+    )
+    cover_is_sample = models.BooleanField(default=False, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -85,14 +109,24 @@ class Appearance(models.Model):
         super().save(*args, **kwargs)
         cache.delete(CACHE_KEY)
 
+    def set_cover(self, processed: "ProcessedPicture | None", *, sample: bool = False) -> None:
+        """Set (or, with None, clear) every cover field together. Does not save
+        and leaves the focus alone."""
+        self.cover_large = processed.large if processed else None
+        self.cover_small = processed.small if processed else None
+        self.cover_width = processed.width if processed else 0
+        self.cover_height = processed.height if processed else 0
+        self.cover_small_width = processed.small_width if processed else 0
+        self.cover_small_height = processed.small_height if processed else 0
+        self.cover_is_sample = bool(processed) and sample
+
     @classmethod
     def load(cls) -> "Appearance":
-        """The appearance, cached. The logo's bytes are left out (deferred):
-        pages only need ``logo_type``, and the logo view reads the bytes from
-        the database. Saving the loaded copy keeps the stored logo."""
+        """The appearance, cached. The picture bytes (logo, cover) are left out
+        (deferred): pages only need the types and sizes, and the picture views
+        read the bytes from the database. Saving the loaded copy keeps them."""
         appearance = cache.get(CACHE_KEY)
         if appearance is None:
-            cls.objects.get_or_create(pk=1)  # the row may not exist yet
-            appearance = cls.objects.defer("logo").get(pk=1)
+            appearance = cls.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]
             cache.set(CACHE_KEY, appearance, CACHE_SECONDS)
         return appearance

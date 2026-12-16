@@ -16,6 +16,9 @@ FONT_STACKS = {
     "classic": 'ui-serif, Georgia, Cambria, "Times New Roman", serif',
 }
 
+# Agrees with SessionPicture.position_of (a test checks it); theming cannot import signups.
+COVER_POSITIONS = {"top": "center top", "middle": "center", "bottom": "center bottom"}
+
 # (card radius, button radius)
 RADII = {
     "square": ("4px", "4px"),
@@ -78,6 +81,17 @@ def _colours(palette: Palette) -> str:
 
 
 @dataclass(frozen=True)
+class Cover:
+    large_url: str
+    small_url: str
+    width: int
+    height: int
+    small_width: int
+    small_height: int
+    position: str  # CSS object-position
+
+
+@dataclass(frozen=True)
 class Theme:
     club_name: str
     welcome_text: str
@@ -88,6 +102,7 @@ class Theme:
     button_radius: str
     logo_url: str | None
     version: int = 0  # changes on every save; keeps browsers from old icons
+    cover: Cover | None = None
 
     @property
     def icon_url(self) -> str:
@@ -151,6 +166,17 @@ def theme_from(appearance: Appearance) -> Theme:
     version = version_of(appearance.updated_at)
     # Decided by the type: the cached appearance carries no logo bytes.
     logo_url = f"/brand/logo?v={version}" if appearance.logo_type else None
+    cover = None
+    if appearance.cover_width:
+        cover = Cover(
+            large_url=f"/brand/cover/large.jpg?v={version}",
+            small_url=f"/brand/cover/small.jpg?v={version}",
+            width=appearance.cover_width,
+            height=appearance.cover_height,
+            small_width=appearance.cover_small_width,
+            small_height=appearance.cover_small_height,
+            position=COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"]),
+        )
     return Theme(
         club_name=club_name_of(appearance),
         welcome_text=appearance.welcome_text,
@@ -161,6 +187,7 @@ def theme_from(appearance: Appearance) -> Theme:
         button_radius=button_radius,
         logo_url=logo_url,
         version=version,
+        cover=cover,
     )
 
 

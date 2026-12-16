@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 from signups import services
 from tests.factories import make_session
 from theming.logo import sniff_image_type
-from theming.models import CACHE_KEY, Appearance
+from theming.models import CACHE_KEY, Appearance, version_of
 from theming.theme import club_name, current_theme, theme_from
 
 pytestmark = pytest.mark.django_db
@@ -86,7 +86,7 @@ def test_pages_carry_theme_variables(client):
     assert "--accent:#1f6f5c" in html
     assert "prefers-color-scheme: dark" in html
     assert 'name="theme-color"' in html
-    version = int(Appearance.load().updated_at.timestamp())
+    version = version_of(Appearance.load().updated_at)
     assert f'<link rel="icon" href="/favicon.svg?v={version}">' in html
 
 
@@ -181,7 +181,7 @@ def test_favicon_url_changes_when_the_appearance_changes():
     set_appearance(accent="#a23b72")
     after = current_theme().icon_url
     assert before != after
-    assert after == f"/favicon.svg?v={int(Appearance.load().updated_at.timestamp())}"
+    assert after == f"/favicon.svg?v={version_of(Appearance.load().updated_at)}"
 
 
 def test_cached_appearance_carries_no_logo_bytes(client):

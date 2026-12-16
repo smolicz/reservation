@@ -155,20 +155,10 @@ class SessionAdminForm(forms.ModelForm):
         upload = self.cleaned_data.get("picture_upload")
         if not upload:
             return None
-        result = getattr(upload, "processed", None) or _process_upload(upload)
+        result = getattr(upload, "processed", None) or pictures.process_upload(upload)
         if isinstance(result, pictures.PictureError):
             raise forms.ValidationError(str(result), code=result.code)
         return result
-
-
-def _process_upload(upload) -> pictures.ProcessedPicture | pictures.PictureError:
-    """The processed picture, or why it cannot be used. Reads no file over the limit."""
-    if upload.size > pictures.MAX_UPLOAD_BYTES:
-        return pictures.too_big_file()
-    try:
-        return pictures.process(upload.read())
-    except pictures.PictureError as error:
-        return error
 
 
 def _save_picture_changes(session, form) -> None:
@@ -253,7 +243,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             else self.has_change_permission(request)
         )
         if upload is not None and allowed:
-            upload.processed = _process_upload(upload)
+            upload.processed = pictures.process_upload(upload)
         return super().changeform_view(request, object_id, form_url, extra_context)
 
     @admin.display(description=_("Preview"))

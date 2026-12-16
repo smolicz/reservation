@@ -50,7 +50,23 @@ def brand_logo(request):
     if row is None or not row[0] or not row[1]:
         raise Http404
     logo, logo_type, updated_at = row
-    response = HttpResponse(bytes(logo), content_type=logo_type)
+    return _image_response(request, bytes(logo), logo_type, updated_at)
+
+
+@require_safe
+def brand_cover(request, size):
+    # Only this size's bytes are read; a zero width means "no cover".
+    row = Appearance.objects.filter(pk=1).values_list(
+        f"cover_{size}", "cover_width", "updated_at"
+    ).first()
+    if row is None or not row[0] or not row[1]:
+        raise Http404
+    data, _width, updated_at = row
+    return _image_response(request, bytes(data), "image/jpeg", updated_at)
+
+
+def _image_response(request, data, content_type, updated_at):
+    response = HttpResponse(data, content_type=content_type)
     if request.GET.get("v") == str(version_of(updated_at)):
         response["Cache-Control"] = "public, max-age=31536000, immutable"
     else:  # an old or missing version: never keep it for good

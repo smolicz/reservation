@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 
 from signups.models import Session, SessionPicture
+from theming.models import version_of
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_PIXELS = 40_000_000  # PNG and WebP are decoded in full
@@ -200,6 +201,16 @@ def process(data: bytes) -> ProcessedPicture:
     )
 
 
+def process_upload(upload) -> ProcessedPicture | PictureError:
+    """The processed picture, or why it cannot be used. Reads no file over the limit."""
+    if upload.size > MAX_UPLOAD_BYTES:
+        return too_big_file()
+    try:
+        return process(upload.read())
+    except PictureError as error:
+        return error
+
+
 def save_picture(
     session: Session, processed: ProcessedPicture, *, description: str = "",
     focus: str = SessionPicture.Focus.MIDDLE,
@@ -227,7 +238,7 @@ def picture_version(updated_at) -> str:
 
     Browsers keep a picture for a year, so a replacement must never reuse an address,
     even one made within the same second."""
-    return str(int(updated_at.timestamp()) * 1_000_000 + updated_at.microsecond)
+    return str(version_of(updated_at))
 
 
 def picture_url(public_id: str, size: str, updated_at) -> str:
