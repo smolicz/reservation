@@ -201,3 +201,44 @@ def test_home_card_chips_share_one_row(client):
     gym_card = body.split("Parent-and-child gym", 1)[1].split("</a>", 1)[0]
     row = gym_card.split('<span class="chips">', 1)[1]
     assert "chip-neutral" in row and "chip-ok" in row
+
+
+# ---- Drawn pictures (round 4) ----
+
+def test_every_example_has_a_drawn_picture():
+    from signups.models import SessionPicture
+
+    demo.create_examples()
+    pictures = SessionPicture.objects.select_related("session")
+    assert pictures.count() == 5
+    for picture in pictures:
+        assert picture.session.is_example
+        assert bytes(picture.large).startswith(b"\xff\xd8\xff")
+        assert bytes(picture.small).startswith(b"\xff\xd8\xff")
+        assert (picture.width, picture.height) == (1600, 900)
+        assert (picture.small_width, picture.small_height) == (640, 360)
+        assert picture.description == ""  # the drawings only decorate
+
+
+def test_each_example_gets_its_own_drawing():
+    from signups.models import SessionPicture
+
+    demo.create_examples()
+    assert len({bytes(p.small) for p in SessionPicture.objects.all()}) == 5
+
+
+def test_drawings_are_the_same_every_time():
+    from signups import demo_pictures
+
+    for kind in demo_pictures.SCENES:
+        assert demo_pictures.draw(kind) == demo_pictures.draw(kind)
+
+
+def test_remove_takes_the_pictures_too():
+    from signups.models import SessionPicture
+
+    demo.create_examples()
+    real = make_session(title="Real one")
+    demo.remove_examples()
+    assert not SessionPicture.objects.exists()
+    assert Session.objects.get() == real

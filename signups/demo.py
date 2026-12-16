@@ -6,7 +6,9 @@ from django.db import transaction
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
+from signups import demo_pictures
 from signups.models import Session, Signup
+from signups.pictures import process, save_picture
 
 
 class ExamplesExist(Exception):
@@ -21,10 +23,13 @@ def _next_saturday(today: date) -> date:
     return today + timedelta(days=(5 - today.weekday()) % 7 or 7)
 
 
-def _session(day, start, end, **values) -> Session:
-    return Session.objects.create(
+def _session(day, start, end, *, picture, **values) -> Session:
+    session = Session.objects.create(
         starts_at=_at(day, *start), ends_at=_at(day, *end), is_example=True, **values
     )
+    # The drawings only decorate, so they have no description.
+    save_picture(session, process(demo_pictures.draw(picture)))
+    return session
 
 
 def _signup(session, name, adults, children, status=Signup.Status.CONFIRMED, *,
@@ -49,7 +54,7 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         cancelled, pending = Signup.Status.CANCELLED, Signup.Status.PENDING
 
         gym = _session(
-            _next_saturday(today), (10, 0), (11, 30), max_people=20,
+            _next_saturday(today), (10, 0), (11, 30), max_people=20, picture="gym",
             title=_("Parent-and-child gym"), place=_("School gym Sonnenberg"),
             fee_text=_("CHF 5 per family, paid on arrival"),
             description=_("Climbing, balancing and running games for children and their parents. "
@@ -64,7 +69,7 @@ def create_examples(now: datetime | None = None) -> list[Session]:
                 confirmed_at=now - timedelta(days=4))
 
         forest = _session(
-            today + timedelta(days=10), (14, 0), (17, 0), max_people=15,
+            today + timedelta(days=10), (14, 0), (17, 0), max_people=15, picture="forest",
             title=_("Forest afternoon with campfire"), place=_("Forest hut at the Weiher"),
             fee_text=_("Free"),
             description=_("We walk to the forest hut, light a campfire and grill sausages. "
@@ -76,7 +81,7 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         _signup(forest, "David Frei", 2, 1)
 
         lantern = _session(
-            today + timedelta(weeks=3), (14, 0), (16, 30),
+            today + timedelta(weeks=3), (14, 0), (16, 30), picture="lanterns",
             title=_("Lantern crafting"), place=_("Family centre, craft room"),
             fee_text=_("CHF 3 per child for material"),
             description=_("We make lanterns from paper and wire for the lantern walk."),
@@ -86,7 +91,7 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         _signup(lantern, "Lina Roth", 2, 1, manual=True)
 
         past = _session(
-            today - timedelta(weeks=2), (15, 0), (17, 0),
+            today - timedelta(weeks=2), (15, 0), (17, 0), picture="playground",
             title=_("Playground meet-up"), place=_("Playground Lindenhof"),
             description=_("Free play and a chat for parents."),
         )
@@ -98,7 +103,7 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         _signup(past, "Anna Meier", 1, 1)
 
         market = _session(
-            today + timedelta(weeks=2), (10, 0), (14, 0),
+            today + timedelta(weeks=2), (10, 0), (14, 0), picture="market",
             title=_("Children's flea market"), place=_("Schoolyard Sonnenberg"),
             description=_("Children sell toys and books they no longer use."),
             cancelled_at=now - timedelta(days=1),
