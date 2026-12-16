@@ -178,16 +178,18 @@ class AppearanceAdmin(admin.ModelAdmin):
                 "base_url": base_url,
                 "url": f"{base_url}?{urlencode({**look, **extra})}",
                 "css_class": css_class,
+                "sandbox": sandbox,
             }
-            for mode, label, title, base_url, extra, css_class in (
+            for mode, label, title, base_url, extra, css_class, sandbox in (
                 ("light", _("Light mode"), _("Preview, light mode"), preview_url,
-                 {"mode": "light"}, ""),
+                 {"mode": "light"}, "", None),
                 ("dark", _("Dark mode"), _("Preview, dark mode"), preview_url,
-                 {"mode": "dark"}, ""),
+                 {"mode": "dark"}, "", None),
                 ("light", _("Email"), _("Preview, confirmation email"), email_url,
-                 {}, " appearance-preview-email"),
+                 {}, "appearance-preview-email", "allow-same-origin"),
             )
         ]
+        context["logo_url"] = theme_from(obj).logo_url
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     def save_model(self, request, obj, form, change):

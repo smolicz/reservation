@@ -1,3 +1,5 @@
+import re
+from pathlib import Path
 import pickle
 from datetime import datetime, timezone as dt_timezone
 
@@ -232,3 +234,28 @@ def test_club_name_html_is_escaped_on_pages(client):
     html = client.get("/").content.decode()
     assert "&lt;script&gt;" in html
     assert "<script>x" not in html
+
+
+def _script_tag(admin_client, **extra):
+    html = admin_client.get("/admin/theming/appearance/1/change/", HTTP_ACCEPT_LANGUAGE="en", **extra).content.decode()
+    return next(t for t in re.findall(r"<script[^>]*>", html) if "appearance-admin.js" in t)
+
+
+def test_script_tag_carries_logo_url_only_with_a_saved_logo(admin_client):
+    Appearance.load()
+    assert "data-logo-url" not in _script_tag(admin_client)
+    set_appearance(logo=PNG, logo_type="image/png")
+    tag = _script_tag(admin_client)
+    assert re.search(r'data-logo-url="/brand/logo\?v=[^"]+"', tag)
+
+
+def test_script_tag_carries_translated_swatch_labels(admin_client):
+    Appearance.load()
+    tag = _script_tag(admin_client)
+    assert 'data-swatch-label="Use colour %s"' in tag
+    assert 'data-swatches-label="From your logo:"' in tag
+
+
+
+def test_appearance_script_stays_under_five_kilobytes():
+    assert (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").stat().st_size < 5000

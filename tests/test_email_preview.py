@@ -91,7 +91,12 @@ def test_change_page_frames_the_email_sandboxed(admin_client):
     frames = [m for m in re.findall(r"<iframe[^>]*>", html) if "preview/email/" in m]
     assert len(frames) == 1
     frame = frames[0]
-    assert 'sandbox=""' in frame
+    assert 'sandbox="allow-same-origin"' in frame
+    assert "allow-scripts" not in html
+    assert "data-fit-height" in frame
+    others = [m for m in re.findall(r"<iframe[^>]*>", html) if "preview/email/" not in m]
+    assert len(others) == 2
+    assert all("sandbox" not in m and "data-fit-height" not in m for m in others)
     assert 'data-preview-mode="light"' in frame
     assert f'data-preview-url="{EMAIL_URL}"' in frame
     assert 'title="Preview, confirmation email"' in frame

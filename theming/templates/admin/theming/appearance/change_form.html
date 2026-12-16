@@ -2,7 +2,7 @@
 {% load i18n static %}
 
 {% block extrahead %}{{ block.super }}
-<script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}" defer></script>
+<script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}"{% if logo_url %} data-logo-url="{{ logo_url }}"{% endif %} data-swatch-label="{% translate 'Use colour %s' %}" data-swatches-label="{% translate 'From your logo:' %}" defer></script>
 {% endblock %}
 
 {% block extrastyle %}{{ block.super }}
@@ -13,6 +13,9 @@
 .appearance-preset{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .8rem;border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font:inherit;cursor:pointer}
 .appearance-preset:hover{border-color:var(--body-fg)}
 .appearance-swatch{display:inline-block;width:1rem;height:1rem;border-radius:50%;border:1px solid var(--body-quiet-color)}
+.appearance-logo-colours{display:inline-flex;vertical-align:middle;flex-wrap:wrap;align-items:center;gap:.5rem;margin-inline-start:.75rem}
+.appearance-logo-colours button:focus-visible{outline:2px solid var(--body-fg);outline-offset:2px}
+.appearance-logo-colours button{inline-size:2rem;block-size:2rem;padding:0;border:1px solid var(--body-quiet-color);border-radius:50%;cursor:pointer}
 .appearance-picker{margin-inline-start:.5rem;inline-size:3rem;block-size:2rem;padding:0;vertical-align:middle;cursor:pointer}
 .appearance-previews{margin:1.5rem 0}
 .appearance-previews h2{margin:0 0 .5rem;font-size:1rem}
@@ -44,9 +47,9 @@
   <h2 id="appearance-previews-heading">{% translate "Preview" %}</h2>
   <div class="appearance-preview-row">
   {% for preview in previews %}
-    <div class="appearance-preview{{ preview.css_class }}">
+    <div class="appearance-preview{% if preview.css_class %} {{ preview.css_class }}{% endif %}">
       <p>{{ preview.label }}</p>
-      <iframe src="{{ preview.url }}" title="{{ preview.title }}" data-preview-url="{{ preview.base_url }}" data-preview-mode="{{ preview.mode }}"{% if preview.css_class %} sandbox=""{% endif %}></iframe>
+      <iframe src="{{ preview.url }}" title="{{ preview.title }}" data-preview-url="{{ preview.base_url }}" data-preview-mode="{{ preview.mode }}"{% if preview.sandbox %} sandbox="{{ preview.sandbox }}" data-fit-height{% endif %}></iframe>
     </div>
   {% endfor %}
   </div>
