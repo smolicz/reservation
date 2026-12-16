@@ -8,7 +8,7 @@ import pytest
 from django.contrib.auth.models import Permission, User
 from django.urls import reverse
 from django.utils import translation
-from django.utils.translation import gettext
+from django.utils.translation import gettext, pgettext
 
 from tests.factories import make_session, make_signup
 
@@ -17,6 +17,14 @@ DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 DJANGO = Path(django.__file__).parent
 ADMIN_MO = DJANGO / "contrib/admin/locale/de/LC_MESSAGES/django.mo"
+ADMIN_JS_MO = DJANGO / "contrib/admin/locale/de/LC_MESSAGES/djangojs.mo"
+# Ruling 799, 825: the catalogues whose German may reach a page here.
+SWEPT = [
+    DJANGO / "conf/locale/de/LC_MESSAGES/django.mo",
+    ADMIN_MO,
+    DJANGO / "contrib/auth/locale/de/LC_MESSAGES/django.mo",
+]
+PO = Path(__file__).resolve().parent.parent / "locale/de/LC_MESSAGES/django.po"
 
 # Ruling 798 and 824: Django's msgid, Django's German, ours.
 SAME_WORD = {
@@ -166,3 +174,77 @@ def test_the_english_pages_keep_djangos_words(admin_client):
     assert "<h1>Select session to change</h1>" in page(
         admin_client, reverse("admin:signups_session_changelist"), EN
     )
+
+
+# Ruling 799, 802, 825: no «ß».
+
+
+def with_sharp_s(path):
+    """Django's msgids whose German in this catalogue has «ß»."""
+    return sorted(
+        (msgid for msgid, german in catalogue(path).items() if "ß" in german),
+        key=str,
+    )
+
+
+def test_every_djangos_german_with_sharp_s_is_ours_with_ss():
+    found = [msgid for path in SWEPT for msgid in with_sharp_s(path)]
+    assert len(found) >= 9  # Ruling 825 names nine; a Django without them would make this empty
+    with translation.override("de"):
+        for msgid in found:
+            assert isinstance(msgid, str), msgid  # a plural would need ngettext here
+            if "\x04" in msgid:
+                german = pgettext(*msgid.split("\x04"))
+            else:
+                german = gettext(msgid)
+            assert "ß" not in german, msgid
+            assert german != msgid, msgid  # still German
+
+
+def test_the_swiss_german_is_djangos_with_ss():
+    with translation.override("de"):
+        assert gettext("Close") == "Schliessen"
+        assert gettext("Ensure this value is greater than or equal to %(limit_value)s.") == (
+            "Dieser Wert muss grösser oder gleich %(limit_value)s sein."
+        )
+        assert gettext("Date out of range") == "Datum ausserhalb des zulässigen Bereichs"
+        assert gettext("Belarusian") == "Weissrussisch"
+
+
+def test_djangos_javascript_german_has_no_sharp_s():
+    # Nothing of ours overrides it (Ruling 802); a Django that adds a «ß» fails here.
+    assert with_sharp_s(ADMIN_JS_MO) == []
+
+
+def test_our_catalogue_has_no_sharp_s():
+    assert "ß" not in PO.read_text(encoding="utf-8")
+
+
+def test_a_view_only_change_page_says_schliessen(client):
+    session = make_session()
+    staff(client, "view_session")
+    html = page(client, reverse("admin:signups_session_change", args=[session.pk]))
+    assert re.search(r'<a href="[^"]*" class="closelink">Schliessen</a>', html)
+    assert "ß" not in html
+    assert_none_replaced(html, "view only")
+
+
+def test_the_login_error_in_swiss_german(client):
+    html = client.post(
+        reverse("admin:login"), {"username": "nobody", "password": "wrong"}, **DE
+    ).content.decode()
+    assert "Gross-/Kleinschreibung" in html and "ß" not in html
+
+
+def test_the_german_organiser_pages_have_no_sharp_s(admin_client):
+    session = make_session()
+    make_signup(session)
+    for url in [
+        reverse("admin:index"),
+        reverse("admin:signups_session_changelist"),
+        reverse("admin:signups_session_change", args=[session.pk]),
+        reverse("admin:signups_session_history", args=[session.pk]),
+        reverse("admin:signups_signup_changelist"),
+        reverse("admin:signups_signup_add"),
+    ]:
+        assert "ß" not in page(admin_client, url), url

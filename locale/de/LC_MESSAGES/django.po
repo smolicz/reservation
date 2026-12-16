@@ -414,6 +414,55 @@ msgstr ""
 "Zu diesem Eintrag gibt es keinen Verlauf. Er wurde wohl nicht hier im "
 "Verwaltungsbereich erfasst."
 
+msgid "Belarusian"
+msgstr "Weissrussisch"
+
+msgid "Big (8 byte) integer"
+msgstr "Grosse Ganzzahl (8 Byte)"
+
+msgid "Date out of range"
+msgstr "Datum ausserhalb des zulässigen Bereichs"
+
+#, python-format
+msgid "Ensure this value is greater than or equal to %(limit_value)s."
+msgstr "Dieser Wert muss grösser oder gleich %(limit_value)s sein."
+
+msgid "Positive big integer"
+msgstr "Positive grosse Ganzzahl"
+
+#, python-format
+msgid "“%(value)s” value must be a float."
+msgstr "Wert „%(value)s“ muss eine Fliesskommazahl sein."
+
+msgid "Close"
+msgstr "Schliessen"
+
+#, python-format
+msgid ""
+"Please enter the correct %(username)s and password for a staff account. Note "
+"that both fields may be case-sensitive."
+msgstr ""
+"Bitte %(username)s und Passwort für einen Staff-Account eingeben. Beide "
+"Felder berücksichtigen die Gross-/Kleinschreibung."
+
+msgid ""
+"Enter a valid username. This value may contain only unaccented lowercase a-z "
+"and uppercase A-Z letters, numbers, and @/./+/-/_ characters."
+msgstr ""
+"Bitte einen gültigen Benutzernamen eingeben, bestehend aus kleinen und "
+"grossen Buchstaben (A-Z, a-z, ohne Sonderzeichen), Ziffern und @/./+/-/_."
+
+#, python-format
+msgid ""
+"Please enter a correct %(username)s and password. Note that both fields may "
+"be case-sensitive."
+msgstr ""
+"Bitte %(username)s und Passwort eingeben. Beide Felder berücksichtigen die "
+"Gross-/Kleinschreibung."
+
+msgid "block size"
+msgstr "Blockgrösse"
+
 msgid "Fewer adults"
 msgstr "Weniger Erwachsene"
 
