@@ -43,6 +43,8 @@ def test_states_of_the_five():
     assert by_title("Playground meet-up").starts_at < now
     forest = by_title("Forest afternoon with campfire")
     assert forest.places_left() == 0 and forest.max_people == 15
+    waiting = forest.signups.filter(status=Signup.Status.WAITING, waiting_since__isnull=False)
+    assert waiting.count() == 1
     assert by_title("Lantern crafting").max_people is None
 
 

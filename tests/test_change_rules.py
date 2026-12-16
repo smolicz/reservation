@@ -86,13 +86,14 @@ def test_rejoin_clears_late_flag():
     assert su.status == Signup.Status.CONFIRMED and not su.late_cancel
 
 
-def test_rejoin_refused_when_full():
+def test_rejoin_when_full_joins_the_waiting_list():
     s = make_session(max_people=2)
     su = confirmed(s, 100)
     services.cancel_signup(su, now=s.starts_at - H(50))
     make_signup(s, adults=1, children=1)
-    with pytest.raises(NotEnoughPlaces):
-        services.rejoin_signup(su, now=s.starts_at - H(40))
+    assert services.rejoin_signup(su, now=s.starts_at - H(40)) == Signup.Status.WAITING
+    assert su.status == Signup.Status.WAITING and su.waiting_since == s.starts_at - H(40)
+    assert s.headcount() == (1, 1)
 
 
 def test_rejoin_does_not_confirm_a_pending_signup():

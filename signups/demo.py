@@ -33,14 +33,16 @@ def _session(day, start, end, *, picture, **values) -> Session:
 
 
 def _signup(session, name, adults, children, status=Signup.Status.CONFIRMED, *,
-            confirmed_at=None, cancelled_at=None, late=False, no_show=False, manual=False):
+            confirmed_at=None, cancelled_at=None, waiting_since=None, late=False, no_show=False,
+            manual=False):
     first, last = name.lower().split()
     if status == Signup.Status.CONFIRMED:
         confirmed_at = confirmed_at or session.starts_at - timedelta(days=5)
     return Signup.objects.create(
         session=session, name=name, email="" if manual else f"{first}.{last}@example.org",
         adults=adults, children=children, status=status, manual=manual,
-        confirmed_at=confirmed_at, cancelled_at=cancelled_at, late_cancel=late, no_show=no_show,
+        confirmed_at=confirmed_at, cancelled_at=cancelled_at, waiting_since=waiting_since,
+        late_cancel=late, no_show=no_show,
     )
 
 
@@ -51,7 +53,9 @@ def create_examples(now: datetime | None = None) -> list[Session]:
     with translation.override(settings.LANGUAGE_CODE), transaction.atomic():
         if Session.objects.exists():
             raise ExamplesExist
-        cancelled, pending = Signup.Status.CANCELLED, Signup.Status.PENDING
+        cancelled, pending, waiting = (
+            Signup.Status.CANCELLED, Signup.Status.PENDING, Signup.Status.WAITING
+        )
 
         gym = _session(
             _next_saturday(today), (10, 0), (11, 30), max_people=20, picture="gym",
@@ -79,6 +83,7 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         _signup(forest, "Jonas Graf", 2, 3)
         _signup(forest, "Nina Baumann", 1, 2)
         _signup(forest, "David Frei", 2, 1)
+        _signup(forest, "Lena Widmer", 1, 2, waiting, waiting_since=now - timedelta(days=2))
 
         lantern = _session(
             today + timedelta(weeks=3), (14, 0), (16, 30), picture="lanterns",

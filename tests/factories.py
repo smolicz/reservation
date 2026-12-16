@@ -37,6 +37,8 @@ def make_signup(session: Session, **overrides) -> Signup:
     values.update(overrides)
     if values["status"] == Signup.Status.CONFIRMED and "confirmed_at" not in values:
         values["confirmed_at"] = timezone.now()
+    if values["status"] == Signup.Status.WAITING and "waiting_since" not in values:
+        values["waiting_since"] = timezone.now()
     return Signup.objects.create(session=session, **values)
 
 

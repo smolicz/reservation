@@ -4,6 +4,7 @@ from datetime import timedelta
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -14,6 +15,14 @@ def new_public_id() -> str:
 
 def new_token() -> str:
     return secrets.token_urlsafe(32)
+
+
+def queue_order() -> tuple:
+    """The waiting list's order, for `.order_by(*queue_order())`: who joined first.
+
+    A waiting sign-up without a joining time counts from when it was made, so the
+    order never depends on where a database sorts empty values."""
+    return (Coalesce("waiting_since", "created_at"), "pk")
 
 
 class Session(models.Model):
@@ -90,6 +99,7 @@ class Signup(models.Model):
         PENDING = "pending", _("waiting for confirmation")
         CONFIRMED = "confirmed", _("confirmed")
         CANCELLED = "cancelled", _("deregistered")
+        WAITING = "waiting", _("on the waiting list")
 
     session = models.ForeignKey(
         Session, on_delete=models.CASCADE, related_name="signups", verbose_name=_("session")
@@ -108,6 +118,9 @@ class Signup(models.Model):
     created_at = models.DateTimeField(_("signed up at"), auto_now_add=True)
     confirmed_at = models.DateTimeField(_("confirmed at"), null=True, blank=True, editable=False)
     cancelled_at = models.DateTimeField(_("deregistered at"), null=True, blank=True, editable=False)
+    waiting_since = models.DateTimeField(
+        _("on the waiting list since"), null=True, blank=True, editable=False
+    )
 
     class Meta:
         verbose_name = _("sign-up")
@@ -132,6 +145,20 @@ class Signup(models.Model):
     @property
     def party_size(self) -> int:
         return self.adults + self.children
+
+    def position(self) -> int | None:
+        """The 1-based place on the session's waiting list, or None when not waiting."""
+        if self.status != self.Status.WAITING:
+            return None
+        joined, _pk = queue_order()
+        mine = self.waiting_since or self.created_at
+        ahead = (
+            Signup.objects.filter(session_id=self.session_id, status=self.Status.WAITING)
+            .alias(joined=joined)
+            .filter(Q(joined__lt=mine) | Q(joined=mine, pk__lt=self.pk))
+            .count()
+        )
+        return ahead + 1
 
 
 class SessionPicture(models.Model):

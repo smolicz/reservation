@@ -2,7 +2,8 @@
 {% block content %}
 <p style="margin:0 0 16px;">{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}</p>
 <p style="margin:0;">{% translate "Please confirm your sign-up by opening this link:" %}</p>
-{% translate "Confirm sign-up" as label %}{% include "signups/email/_button.html" with href=urls.confirm label=label %}
+{% translate "Confirm sign-up" as label %}{% include "signups/email/_button.html" with href=urls.confirm label=label %}{% if full_now %}
+<p style="margin:0 0 16px;">{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}</p>{% endif %}
 {% include "signups/email/_facts.html" with party=True %}
 <p style="margin:0 0 16px;">{% translate "If your plans change, deregister or change the numbers here:" %}<br>
 <a href="{{ urls.manage }}" style="color:{{ palette.link }};text-decoration:underline;">{% translate "Change or deregister" %}</a></p>

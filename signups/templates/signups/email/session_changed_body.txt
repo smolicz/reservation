@@ -1,9 +1,9 @@
 {% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
 
-{% translate "The time or place of a session you signed up for has changed. The new details:" %}
+{% if signup.status == "waiting" %}{% translate "The time or place of a session you are on the waiting list for has changed. The new details:" %}{% else %}{% translate "The time or place of a session you signed up for has changed. The new details:" %}{% endif %}
 
 {% include "signups/email/_session.txt" %}
-{% translate "If this no longer suits you, deregister or change the numbers here:" %}
+{% if signup.status == "waiting" %}{% translate "If this no longer suits you, leave the waiting list or change the numbers here:" %}{% else %}{% translate "If this no longer suits you, deregister or change the numbers here:" %}{% endif %}
 {{ urls.manage }}
 
 {{ club_name }}{% endautoescape %}

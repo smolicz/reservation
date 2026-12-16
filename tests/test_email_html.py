@@ -12,6 +12,7 @@ pytestmark = pytest.mark.django_db
 ZURICH = zoneinfo.ZoneInfo("Europe/Zurich")
 KINDS = (
     messages.CONFIRM, messages.MANAGE_LINK, messages.SESSION_CHANGED, messages.SESSION_CANCELLED,
+    messages.MOVED_UP,
 )
 
 
@@ -99,6 +100,24 @@ GOLDEN = {
         + FACTS +
         "\n"
         "You do not need to do anything.\n"
+        "\n"
+        "Family Club\n",
+    ),
+    messages.MOVED_UP: (
+        "You have a place: Play afternoon",
+        "Hello Anna,\n"
+        "\n"
+        "A place has become free and it is yours: you are now signed up for this session.\n"
+        "\n"
+        + FACTS +
+        "\n"
+        "Adults: 1 · Children: 2\n"
+        "\n"
+        "If you cannot come after all, please deregister so the next family can have the place:\n"
+        "https://club.example/m/golden-token/\n"
+        "\n"
+        "Please note: deregistering less than 24 hours before the start, "
+        "or not turning up, is recorded.\n"
         "\n"
         "Family Club\n",
     ),
@@ -216,6 +235,13 @@ def test_manage_button_goes_to_the_manage_link(english, kind):
     assert button["text"].strip() == "Manage my sign-up"
 
 
+def test_moved_up_button_goes_to_the_manage_link(english):
+    signup = fixed_signup()
+    [button] = Tags(html_of(messages.MOVED_UP, signup)).buttons()
+    assert button["href"] == signup_urls(signup).manage
+    assert button["text"].strip() == "Change or deregister"
+
+
 def test_cancelled_email_has_no_button(english):
     html = html_of(messages.SESSION_CANCELLED)
     assert Tags(html).buttons() == []
@@ -244,6 +270,27 @@ def test_confirm_html_has_the_same_sentences(english):
     order = [body.index(s) for s in (
         "Hello Anna,", "Confirm sign-up", "Community hall", "Change or deregister",
         "Please note:", "You are receiving",
+    )]
+    assert order == sorted(order)
+
+
+def test_moved_up_html_has_the_same_sentences(english):
+    html = html_of(messages.MOVED_UP)
+    for sentence in (
+        "Hello Anna,",
+        "A place has become free and it is yours: you are now signed up for this session.",
+        "Play afternoon",
+        "Community hall",
+        "Adults: 1 · Children: 2",
+        "If you cannot come after all, please deregister so the next family can have the place:",
+        "Please note: deregistering less than 24 hours before the start, or not turning up, is recorded.",
+        "You are receiving this email because this address was used to sign up for Play afternoon.",
+    ):
+        assert sentence in html, sentence
+    body = html[html.index("</div>"):]  # after the hidden preview line
+    order = [body.index(s) for s in (
+        "Hello Anna,", "A place has become free", "Community hall", "If you cannot come",
+        "Change or deregister", "Please note:", "You are receiving",
     )]
     assert order == sorted(order)
 
@@ -363,6 +410,7 @@ def preheader_of(html):
     (messages.MANAGE_LINK, WHEN_AND_WHERE),
     (messages.SESSION_CHANGED, "New details: " + WHEN_AND_WHERE),
     (messages.SESSION_CANCELLED, WHEN_AND_WHERE),
+    (messages.MOVED_UP, WHEN_AND_WHERE),
 ])
 def test_preview_line_adds_when_and_where_instead_of_repeating_the_subject(english, kind, expected):
     html = html_of(kind)
