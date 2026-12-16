@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from signups.daywords import day_word
+from signups.daywords import at_the_door
 from signups.links import club_calendar_links
 from signups.models import Session
 from signups.organiser import fill_percent, with_numbers
@@ -34,8 +34,7 @@ def coming_up(user, limit=5):
     ).order_by("starts_at", "pk")[:limit]  # sliced after the annotation (Ruling 775)
     for session in sessions:
         session.percent = fill_percent(session)
-        # Today's or a running session's list is for ticking at the door (Ruling 693).
-        session.at_the_door = day_word(session, now) in ("today", "now")
+        session.at_the_door = at_the_door(session, now)  # Ruling 693
     return list(sessions)
 
 

@@ -27,3 +27,12 @@ html[data-theme="dark"]{--gl-ok:#3fb950;--gl-wait:#d29922;--gl-list:#58a6ff;--gl
 #changelist #result_list tbody .action-checkbox{grid-column:1}
 #changelist #result_list tr:not(:has(.action-checkbox))>*{grid-column:1/-1}
 }
+/* The session page's card and its jobs bar (Rulings 931-938). */
+.session-glance{border:1px solid var(--hairline-color);border-radius:4px}
+.session-glance h2 .gl-badge{margin:0 0 0 .25em;font-size:.75rem}
+.session-glance>p{margin:0;padding:.6rem 10px 0}
+.session-glance>.errornote{margin:.6rem 10px 0;padding:10px 12px}
+.gl-jobs{display:flex;flex-wrap:wrap;gap:.5rem;padding:.75rem 10px}
+.gl-jobs a{display:inline-flex;align-items:center;min-height:44px;padding:0 1rem;border:2px solid var(--button-bg);border-radius:4px;color:var(--link-fg);font-weight:600}
+.gl-jobs a:first-child{background:var(--button-bg);color:var(--button-fg)}
+.gl-jobs a:first-child:is(:hover,:focus){background:var(--button-hover-bg);border-color:var(--button-hover-bg)}

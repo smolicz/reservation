@@ -23,7 +23,7 @@ from django.views.decorators.http import require_http_methods, require_POST, req
 
 from signups import pictures, services
 from signups.copying import CopyDates, copy_dates
-from signups.daywords import day_label
+from signups.daywords import at_the_door, day_label
 from signups.groups import LabelWithId
 from signups.links import session_url
 from signups.models import COLOUR_HEX, Category, Session, SessionPicture, Signup, category_key, queue_order
@@ -685,14 +685,16 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         return format_html("{}{}", first, _sub_lines(lines))
 
     def _glance(self, session: Session) -> dict:
-        """The card above the form of a saved session (Rulings 931, 932): when and where, the
-        sessions list's own places cell, the badges, and when and why it was called off.
+        """The card above the form of a saved session (Rulings 931-933): when and where, the
+        sessions list's own places cell, the badges, when and why it was called off, and
+        which jobs its bar offers.
 
         One query: the numbers are the list's (`with_numbers`), read from the database, so
         after a failed save the card shows the saved session, not what was typed."""
         numbered = with_numbers(Session.objects.filter(pk=session.pk)).get()
         now = timezone.now()
-        over = numbered.has_taken_place(now) and not numbered.is_cancelled
+        taken_place = numbered.has_taken_place(now)
+        over = taken_place and not numbered.is_cancelled
         badges = [word for shown, word in ((numbered.is_example, _("Example")), (over, _("Has taken place")))
                   if shown]
         when = _day_and_date(numbered.starts_at, day_label(numbered, now))
@@ -701,6 +703,10 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             "heading": f"{when}, {times}",
             "badges": _badges(badges),
             "place": numbered.place,
+            # The jobs bar (Ruling 933). «Write to the families» follows the notes panel's link.
+            "share": not numbered.is_cancelled and not taken_place,  # the share kit shows
+            "poster": not taken_place,  # a called-off session's notice for the door
+            "at_the_door": at_the_door(numbered, now),
         }
         if numbered.is_cancelled:
             # Django's own error note says it; a called-off session's numbers mean nothing.

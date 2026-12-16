@@ -756,15 +756,18 @@ def declarations(css: str, selector: str) -> str:
 
 
 def test_the_sheet_stays_within_its_cap():
-    assert 0 < GLANCE.stat().st_size <= 2800  # Ruling 770
+    assert 0 < GLANCE.stat().st_size <= 3400  # Ruling 770; the session page's card (Ruling 936)
 
 
 @pytest.mark.parametrize("url, after", [
     (SESSIONS, "admin/css/changelists.css"),
     (SIGNUPS, "admin/css/changelists.css"),
     ("/admin/", "admin/css/dashboard.css"),
+    ("session's change page", "admin/css/forms.css"),  # its card (Ruling 936)
 ])
 def test_the_sheet_is_linked_after_djangos_own(admin_client, url, after):
+    if url == "session's change page":
+        url = reverse("admin:signups_session_change", args=[make_session().pk])
     html = listing(admin_client, url)
     assert html.count(GLANCE_LINK) == 1
     head = html[:html.index("</head>")]

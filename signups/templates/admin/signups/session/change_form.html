@@ -1,5 +1,8 @@
 {% extends "admin/change_form.html" %}
 {% load i18n static %}
+{# The card's rules, with the lists' fill bar and badges (Ruling 936). #}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'signups/admin-glance.css' %}">
+{% endblock %}
 {% block extrahead %}{{ block.super }}<script src="{% static 'signups/admin-share.js' %}" defer></script>
 {% if change_note %}<script src="{% static 'signups/admin-change-note.js' %}" defer></script>
 {% endif %}{% if has_picture %}<script src="{% static 'signups/admin-picture.js' %}" defer></script>
@@ -51,7 +54,8 @@
 <p class="gl-place">{{ glance.place }}</p>
 {% if glance.called_off %}<p class="errornote">{{ glance.called_off }}{% if glance.reason %}<br>{{ glance.reason }}{% endif %}</p>
 {% else %}<p class="gl-places">{{ glance.places }}</p>
-{% endif %}</section>
+{% endif %}<div class="gl-jobs">{% if note_url %}<a href="{{ note_url }}">{% translate "Write to the families" %}</a>{% endif %}{% if glance.share %}<a href="#share-heading">{% translate "Share" %}</a>{% endif %}{% if glance.poster %}<a href="{% url 'admin:signups_session_poster' original.pk %}">{% translate "Poster" %}</a>{% endif %}<a href="{% url 'admin:signups_session_attendance' original.pk %}">{% if glance.at_the_door %}{% translate "Record attendance" %}{% else %}{% translate "Attendance list" %}{% endif %}</a></div>
+</section>
 {% endif %}
 {% if original.is_example %}<p class="help">{% translate "This is an example session." %}{% if perms.signups.delete_session %} <a href="{% url 'admin:signups_session_remove_examples' %}">{% translate "Remove all examples" %}</a>{% endif %}</p>{% endif %}
 {% endblock %}

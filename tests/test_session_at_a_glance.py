@@ -346,3 +346,152 @@ def test_after_a_failed_save_the_card_shows_the_saved_session(admin_client):
     response = admin_client.post(change_url(s), session_post(s, place="Hall B", title=""), **EN)
     assert response.status_code == 200  # the empty title is refused
     assert '<p class="gl-place">Hall A</p>' in card(response.content.decode())
+
+
+# ---- task 3: the jobs bar and the sheet (Rulings 930, 933, 936) ----
+
+from pathlib import Path  # noqa: E402
+
+from django.templatetags.static import static  # noqa: E402
+
+from tests.test_lists_that_fit import block, declarations  # noqa: E402
+
+GLANCE = Path(__file__).resolve().parent.parent / "signups/static/signups/admin-glance.css"
+
+
+def urls(s):
+    return {
+        "note": reverse("admin:signups_session_note", args=[s.pk]),
+        "share": "#share-heading",
+        "poster": reverse("admin:signups_session_poster", args=[s.pk]),
+        "attendance": reverse("admin:signups_session_attendance", args=[s.pk]),
+    }
+
+
+def jobs(html):
+    """The bar's links, in order: [(href, text)]."""
+    found = re.search(r'<div class="gl-jobs">(.*?)</div>', card(html), re.S)
+    assert found, "no jobs bar"
+    links = re.findall(r'<a href="([^"]*)">([^<]*)</a>', found.group(1))
+    assert len(links) == found.group(1).count("<a "), "every job is a plain link"
+    return links
+
+
+@pytest.mark.parametrize("starts, today", [
+    (local(2030, 3, 14, 18, 0), True),  # tonight
+    (local(2030, 3, 14, 8, 30), True),  # under way
+    (local(2030, 3, 15, 8, 0), False),  # tomorrow
+    (local(2030, 3, 20, 8, 0), False),  # another day
+    (local(2030, 3, 14, 6, 0), False),  # over
+])
+def test_at_the_door_is_today_or_under_way(settings, starts, today):
+    from signups.daywords import at_the_door
+
+    settings.TIME_ZONE = "Europe/Zurich"
+    assert at_the_door(sess(starts), local(2030, 3, 14, 9, 0)) is today
+    called_off = sess(starts, cancelled_at=local(2030, 3, 1, 9, 0))
+    assert at_the_door(called_off, local(2030, 3, 14, 9, 0)) is False
+
+
+def test_coming_up_and_the_card_ask_the_same_function():
+    from signups import daywords
+    from signups.templatetags import organiser
+
+    assert organiser.at_the_door is daywords.at_the_door
+
+
+def test_an_open_session_has_four_jobs(admin_client):
+    s = make_session()
+    to = urls(s)
+    assert jobs(page(admin_client, change_url(s)).content.decode()) == [
+        (to["note"], "Write to the families"), (to["share"], "Share"), (to["poster"], "Poster"),
+        (to["attendance"], "Attendance list"),
+    ]
+
+
+def test_the_jobs_in_german(admin_client):
+    s = make_session()
+    assert [text for _href, text in jobs(page(admin_client, change_url(s), DE).content.decode())] == [
+        "Den Familien schreiben", "Teilen", "Plakat", "Anwesenheitsliste",
+    ]
+
+
+@pytest.mark.parametrize("now, english, german", [
+    (local(2030, 3, 14, 9, 0), "Record attendance", "Anwesenheit erfassen"),  # today, later
+    (local(2030, 3, 14, 15, 30), "Record attendance", "Anwesenheit erfassen"),  # under way
+    (local(2030, 3, 13, 9, 0), "Attendance list", "Anwesenheitsliste"),  # tomorrow
+])
+def test_the_attendance_job_on_the_day(client, monkeypatch, settings, now, english, german):
+    settings.TIME_ZONE = "Europe/Zurich"
+    organiser = frozen_admin(client, monkeypatch, now)
+    s = sess(local(2030, 3, 14, 15, 0))
+    to = urls(s)
+    assert jobs(page(organiser, change_url(s)).content.decode()) == [
+        (to["note"], "Write to the families"), (to["share"], "Share"), (to["poster"], "Poster"),
+        (to["attendance"], english),
+    ]
+    assert jobs(page(organiser, change_url(s), DE).content.decode())[-1] == (to["attendance"], german)
+
+
+def test_a_called_off_session_keeps_its_door_notice_and_the_list(admin_client):
+    s = make_session(cancelled_at=timezone.now())
+    to = urls(s)
+    assert jobs(page(admin_client, change_url(s)).content.decode()) == [
+        (to["poster"], "Poster"), (to["attendance"], "Attendance list"),
+    ]
+
+
+def test_a_session_that_has_taken_place_keeps_only_the_list(admin_client):
+    s = sess(timezone.now() - timedelta(hours=3))
+    to = urls(s)
+    assert jobs(page(admin_client, change_url(s)).content.decode()) == [(to["attendance"], "Attendance list")]
+
+
+def test_a_viewer_may_not_write_to_the_families(client):
+    s = make_session()
+    to = urls(s)
+    viewer = staff(client, "view_session")
+    assert jobs(page(viewer, change_url(s)).content.decode()) == [
+        (to["share"], "Share"), (to["poster"], "Poster"), (to["attendance"], "Attendance list"),
+    ]
+
+
+def test_the_bar_is_no_list_of_object_tools(admin_client):
+    html = card(page(admin_client, change_url(make_session())).content.decode())
+    assert "object-tools" not in html and "<ul" not in html
+
+
+def sheet() -> str:
+    return GLANCE.read_text(encoding="utf-8")
+
+
+def test_the_jobs_wrap_and_are_big_enough_to_tap():
+    css = sheet()
+    bar = declarations(css, ".gl-jobs")
+    assert "display:flex" in bar and "flex-wrap:wrap" in bar and "gap:" in bar
+    job = declarations(css, ".gl-jobs a")
+    assert "min-height:44px" in job and "var(--button-bg)" in job and "color:var(--link-fg)" in job
+
+
+def test_the_first_job_is_the_filled_main_action():
+    css = sheet()
+    first = declarations(css, ".gl-jobs a:first-child")
+    assert "background:var(--button-bg)" in first and "color:var(--button-fg)" in first
+    assert re.search(r"\.gl-jobs a:first-child:(?:is\()?[^{]*hover[^{]*\{[^}]*var\(--button-hover-bg\)", css)
+
+
+def test_the_card_uses_the_admins_own_colours():
+    css = sheet()
+    card_rule = declarations(css, ".session-glance")
+    assert "var(--hairline-color)" in card_rule or "var(--darkened-bg)" in card_rule
+    assert "#" not in "".join(declarations(css, rule) for rule in (".session-glance", ".gl-jobs a",
+                                                                   ".gl-jobs a:first-child"))
+    assert ".session-glance" not in block(css, "@media (prefers-color-scheme:dark)")  # one set for both themes
+
+
+def test_the_change_page_links_the_sheet_once_before_its_own_style(admin_client):
+    link = f'<link rel="stylesheet" href="{static("signups/admin-glance.css")}">'
+    html = page(admin_client, change_url(make_session())).content.decode()
+    head = html[:html.index("</head>")]
+    assert head.count(link) == 1
+    assert head.index(static("admin/css/forms.css")) < head.index(link) < head.index("#id_title{")
