@@ -22,7 +22,7 @@ from signups.share_picture import _cropped, _tile, _title_options, cover_bytes, 
 from tests.factories import jpeg_bytes, make_picture, make_session, make_signup
 from tests.test_cover import with_cover
 from theming.models import Appearance
-from theming.palette import build_palettes
+from theming.palette import build_palettes, contrast
 from theming.theme import current_theme
 
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
@@ -742,6 +742,48 @@ def test_without_a_cover_the_block_holds_a_light_tile(settings, accent):
     # Soft rings, as on the poster: a lighter tint of the club colour in the block.
     block = {colour for _count, colour in image.crop((0, 0, 330, 630)).getcolors(maxcolors=100_000)}
     assert len(block) > 2
+
+
+def as_hex(pixel):
+    return "#%02x%02x%02x" % pixel
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("accent", ["#f4e9a8", "#f4d35e", "#a7f3d0"])
+def test_a_light_tile_on_a_pale_block_gets_a_wide_outline_that_stands_out(settings, accent):
+    """The light tile and a pale block are almost the same colour: the tile's outline
+    then has 3:1 against the block and is twice as wide, so a small preview shows it."""
+    settings.LANGUAGE_CODE = "en"
+    set_look(accent=accent)
+    light = current_theme().light
+    assert contrast(light.bg, light.accent) < 3
+    session = make_session(title="Play afternoon")
+    image = link_card.picture(session, current_theme())
+    left, top, right, bottom = link_card.card_layout(texts_of(session), "figtree", False).tile
+    middle = (top + bottom) // 2
+    frame = image.getpixel((left, middle))
+    assert contrast(as_hex(frame), light.accent) >= 3
+    for x in (left - 3, left + 2, right + 2, right - 3):  # 6 px: 3 outside the tile, 3 inside
+        assert image.getpixel((x, middle)) == frame
+    assert image.getpixel((left - 4, middle)) == ImageColor.getrgb(light.accent)
+    assert image.getpixel((left + 3, middle)) == ImageColor.getrgb(light.bg)
+    assert image.getpixel(((left + right) // 2, top - 3)) == frame
+    assert image.getpixel(((left + right) // 2, bottom + 2)) == frame
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("accent", ["#c2410c", "#1f6f5c", "#1d4ed8"])
+def test_a_light_tile_on_a_strong_block_needs_no_wider_outline(settings, accent):
+    settings.LANGUAGE_CODE = "en"
+    set_look(accent=accent)
+    light = current_theme().light
+    assert contrast(light.bg, light.accent) >= 3
+    session = make_session(title="Play afternoon")
+    image = link_card.picture(session, current_theme())
+    left, top, right, bottom = link_card.card_layout(texts_of(session), "figtree", False).tile
+    middle = (top + bottom) // 2
+    assert image.getpixel((left - 1, middle)) == ImageColor.getrgb(light.accent)
+    assert image.getpixel((left + 3, middle)) == ImageColor.getrgb(light.bg)
 
 
 @pytest.mark.django_db

@@ -5,7 +5,7 @@ with the club's cover as a picture panel when there is one; light whatever the c
 dark mode (Rulings 178–183). It reuses the share picture's drawing code."""
 import io
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.conf import settings
 from django.core.cache import cache
@@ -16,11 +16,11 @@ from django.utils.translation import gettext as _
 from PIL import Image, ImageDraw
 
 from signups.share_picture import (
-    Box, _cropped, _draw_line, _fits, _radius, _rgb, _rounded, _tile, _title_advance, _title_options,
-    _vertical, clean_text, cover_bytes, shorten, text_width, texts_for,
+    TILE_EDGE, Box, _cropped, _draw_line, _fits, _radius, _rgb, _rounded, _tile, _title_advance,
+    _title_options, _vertical, clean_text, cover_bytes, shorten, text_width, texts_for,
 )
 from theming.fonts import stem_for
-from theming.palette import Palette, mix
+from theming.palette import BLACK, UI_MIN, Palette, contrast, mix, step_until
 from theming.theme import Theme
 
 WIDTH, HEIGHT = 1200, 630
@@ -33,6 +33,7 @@ BLOCK_WIDTH = 330
 BLOCK_TEXT_X = 378
 TILE_WIDTH, TILE_HEIGHT = 176, 196  # the date tile's own text sizes are made for this size
 TILE_GAP = 28  # between the tile and the title
+TILE_FRAME = 6  # the light tile's outline on a pale block: wide enough for a small preview
 CLUB_SIZE, CLUB_WEIGHT = 30, 700
 CLUB_GAP = 26  # under the club name
 TITLE_SIZES = (64, 58, 52, 48)
@@ -227,6 +228,22 @@ def _block(image: Image.Image, palette: Palette) -> None:
     image.paste(ring, (0, 0, BLOCK_WIDTH, HEIGHT), layer.reduce(SUPERSAMPLE))
 
 
+def _light_tile(image: Image.Image, draw, texts: CardTexts, box: Box, stem: str, palette: Palette,
+                radius: int) -> None:
+    """The date tile on the block: light, so it shows on the club colour, with its date
+    in the club colour as text (the club colour itself unless that is too light to read
+    on the tile). On a pale block, where the light tile alone hardly shows, its outline
+    is twice as wide and has 3:1 against the block (as a control's edge has on a page)."""
+    if contrast(palette.bg, palette.accent) >= UI_MIN:
+        _tile(image, draw, texts, box, stem, palette, radius, fill=palette.bg, ink=palette.link)
+        return
+    frame = step_until(palette.edge, BLACK, [palette.accent], UI_MIN)
+    grow = TILE_FRAME - TILE_EDGE  # outside the tile: the tile itself keeps its size
+    left, top, right, bottom = box
+    _rounded(image, (left - grow, top - grow, right + grow, bottom + grow), radius + grow, frame)
+    _tile(image, draw, texts, box, stem, replace(palette, edge=frame), radius, fill=palette.bg, ink=palette.link)
+
+
 def card_image(texts: CardTexts, lay: CardLayout, stem: str, palette: Palette, radius: int,
                cover: Image.Image | None) -> Image.Image:
     """``cover`` is the cover already cut to the panel, or None (then ``lay`` is the
@@ -238,9 +255,7 @@ def card_image(texts: CardTexts, lay: CardLayout, stem: str, palette: Palette, r
         _tile(image, draw, texts, lay.tile, stem, palette, radius)
     else:
         _block(image, palette)
-        # A light tile, so it shows on the block; its date in the club colour as text
-        # (the club colour itself unless that is too light to read on the tile).
-        _tile(image, draw, texts, lay.tile, stem, palette, radius, fill=palette.bg, ink=palette.link)
+        _light_tile(image, draw, texts, lay.tile, stem, palette, radius)
     if lay.club_line:
         _draw_line(draw, lay.text_x, lay.club_baseline, lay.club_line, stem, CLUB_SIZE, CLUB_WEIGHT,
                    palette.muted)
