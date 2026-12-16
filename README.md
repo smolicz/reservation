@@ -157,6 +157,18 @@ To call a session off, select it in the list and choose **Cancel selected
 sessions**. Everyone signed up gets an email. Changing the time or place of a
 session also emails everyone signed up.
 
+**Write to the families**, in **Notes sent** on a session's page, sends a
+short note by email to every family signed up, for example "Bring indoor
+shoes" or "We meet at the south entrance". Tick **Also the waiting list** to
+include families still waiting. **Preview** shows the email exactly as the
+first family will get it, how many families it goes to, and the names of
+those without an email address, whom you tell yourself. Each email has the
+family's own link to change or cancel their sign-up. Sent notes are listed
+with the time, the number of families and who sent them, and the session's
+history records each one. Pressing send twice sends the note once; if a
+family signs up or cancels while you check the preview, the page shows the
+new number and asks you to send again.
+
 More organisers can be added under **Users**; tick **Staff status** and give
 them the permissions for sessions and sign-ups.
 
@@ -183,6 +195,12 @@ A saved session's page in the organiser area has a **Share** panel:
   session's picture or the club's cover, a date tile, the title, the day,
   time and place, and a QR code. **Share picture** opens the phone's share
   menu with the picture and the WhatsApp text; **Download picture** saves it.
+
+When a session's link is pasted into WhatsApp, Signal, Threema, Teams or a
+similar app, the preview shows the session's own picture. A session without
+one gets a **link card** drawn in the club's look instead: the date tile,
+the title, the time and place, the club name and the cover picture at the
+side. The card follows every change to the session or the look by itself.
 
 The link, the WhatsApp text, the poster and the QR code all use the address
 in `SITE_URL`. Check that it is the club's real address before you print or
@@ -284,6 +302,10 @@ In the organiser area, open **Website → Appearance**.
   better. In dark mode the band is a deep shade of the club colour. A logo
   sits on a small white plate there, so dark logos stay legible. On Android
   phones the browser bar takes the same colour.
+- **Pattern:** a quiet pattern (**Dots**, **Waves** or **Confetti**) at the
+  end of the header band, in a tone of the band's own colour. It fades out
+  before the club name, which always stays readable, and it is left out when
+  printing and for visitors who use high-contrast colours.
 - **Dark mode:** **Follow the device** (the default) gives phones and
   computers set to dark mode a dark version of the pages. **Always light**
   keeps the members' pages light, for a logo or cover picture that does not
