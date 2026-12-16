@@ -495,3 +495,8 @@ The review found three faults and one blind test. Its probes and its fuzz are no
     - `locale/` is untouched: the main session writes the German. The README's paragraph
       on dates of a kind now names «All 20 dates», and says an example never shares a card
       with real sessions.
+
+- **1966 — German for the review's words.** «All %(count)s dates» (context «date chip») is
+  «Alle %(count)s Daten» in both forms: it only ever shows with thirteen dates or more. The
+  removed «All dates on the home page» leaves the catalogue. Proven first by
+  `test_all_dates_is_german`, red with the English summary.

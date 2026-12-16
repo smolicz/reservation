@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 23:16+0100\n"
+"POT-Creation-Date: 2026-12-16 23:27+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1707,20 +1707,6 @@ msgctxt "category filter"
 msgid "All"
 msgstr "Alle"
 
-msgid "Month overview"
-msgstr "Monatsübersicht"
-
-msgid "More months are in the list below."
-msgstr "Weitere Monate finden Sie in der Liste unten."
-
-#. Translators: the heading above the chips with the other dates of the same session, on its page.
-msgid "Other dates"
-msgstr "Andere Daten"
-
-#. Translators: the label above the chips with the further dates of the same session, under its card on the home page.
-msgid "More dates"
-msgstr "Weitere Daten"
-
 msgid "Waiting list"
 msgstr "Warteliste"
 
@@ -1741,6 +1727,20 @@ msgid_plural "%(n)s places left"
 msgstr[0] "Noch %(n)s Platz frei"
 msgstr[1] "Noch %(n)s Plätze frei"
 
+msgid "Month overview"
+msgstr "Monatsübersicht"
+
+msgid "More months are in the list below."
+msgstr "Weitere Monate finden Sie in der Liste unten."
+
+#. Translators: the heading above the chips with the other dates of the same session, on its page.
+msgid "Other dates"
+msgstr "Andere Daten"
+
+#. Translators: the label above the chips with the further dates of the same session, under its card on the home page.
+msgid "More dates"
+msgstr "Weitere Daten"
+
 #. Translators: the last chip under a session's card on the home page when it has more dates than chips, e.g. "+3 more".
 #, python-format
 msgctxt "date chip"
@@ -1749,9 +1749,13 @@ msgid_plural "+%(count)s more"
 msgstr[0] "+%(count)s weitere"
 msgstr[1] "+%(count)s weitere"
 
-#. Translators: the link after a session page's «Other dates» when it shows only some of them.
-msgid "All dates on the home page"
-msgstr "Alle Daten auf der Startseite"
+#. Translators: on a session's page, under «Other dates» when it shows only twelve: opens every other date, e.g. "All 51 dates".
+#, python-format
+msgctxt "date chip"
+msgid "All %(count)s dates"
+msgid_plural "All %(count)s dates"
+msgstr[0] "Alle %(count)s Daten"
+msgstr[1] "Alle %(count)s Daten"
 
 msgid "Open map"
 msgstr "Karte öffnen"

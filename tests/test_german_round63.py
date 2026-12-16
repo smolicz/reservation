@@ -48,3 +48,10 @@ def test_the_session_page_s_other_dates_are_german(client):
     html = client.get(reverse("session_detail", args=[sessions[0].public_id]), **DE).content.decode()
     assert re.search(r'<h2 class="dates-label"[^>]*>Andere Daten</h2>', html)
     assert chips(html)[0].startswith("Do 14.3. 20 frei")
+
+
+def test_all_dates_is_german(client):
+    # Ruling 1966: the session page's disclosure under the twelve chips (Ruling 1963).
+    sessions = weekly(16, max_people=20)
+    html = client.get(reverse("session_detail", args=[sessions[0].public_id]), **DE).content.decode()
+    assert re.search(r'<summary class="date-chip" id="all-dates-[^"]+">Alle 15 Daten</summary>', html)
