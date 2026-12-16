@@ -288,6 +288,24 @@ def test_two_sends_of_the_same_note_at_once_send_it_once(monkeypatch, organiser)
     assert sorted(m.to[0] for m in mail.outbox) == ["anna@example.ch", "bruno@example.ch"]
 
 
+def test_a_count_that_changed_before_the_lock_stores_and_sends_nothing(organiser, recorder):
+    s = make_session()
+    make_signup(s)
+    make_signup(s)
+    with pytest.raises(services.NoteCountChanged) as changed:
+        services.send_note(s, "Bring shoes", False, organiser, expected=1)
+    assert changed.value.count == 2
+    assert SessionNote.objects.count() == 0 and recorder.sent == []
+
+
+def test_the_expected_count_is_sent(organiser, recorder):
+    s = make_session()
+    make_signup(s)
+    make_signup(s)
+    note = services.send_note(s, "Bring shoes", False, organiser, expected=2)
+    assert note.recipients == 2 and len(recorder.sent) == 2
+
+
 def test_the_same_note_after_ten_minutes_or_another_text_is_sent(organiser):
     sent_at = timezone.now()
     s = make_session()
@@ -546,6 +564,34 @@ def test_a_changed_count_shows_the_preview_again_and_sends_nothing(admin_client)
     assert "Goes to 2 families." in html and 'value="Send to 2 families"' in html
     assert "<iframe" in html
     assert mail.outbox == [] and SessionNote.objects.count() == 0
+
+
+def test_a_family_joining_between_the_check_and_the_lock_shows_the_preview_again(
+    admin_client, monkeypatch
+):
+    s = make_session()
+    make_signup(s)
+    original = services.send_note
+    calls = []
+
+    def joining_meanwhile(*args, **kwargs):
+        # The page has counted one family; another signs up before the lock is taken.
+        calls.append(kwargs.get("expected"))
+        make_signup(s, name="Late Lina", email="lina@example.ch")
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(services, "send_note", joining_meanwhile)
+    response = admin_client.post(
+        note_url(s), {"text": "Bring shoes", "send": "1", "expected": "1"}, **EN
+    )
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert calls == [1]  # the page passed the count it checked
+    assert "The number of families changed; check and send again." in html
+    assert "Goes to 2 families." in html and 'value="Send to 2 families"' in html
+    assert 'name="expected" value="2"' in html and "<iframe" in html
+    assert mail.outbox == [] and SessionNote.objects.count() == 0
+    assert LogEntry.objects.count() == 0
 
 
 @pytest.mark.parametrize("expected", ["", "two", "-1"])

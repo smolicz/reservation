@@ -42,6 +42,14 @@ class NoteAlreadySent(Exception):
         }
 
 
+class NoteCountChanged(Exception):
+    """The families a note goes to changed after the organiser saw how many they are."""
+
+    def __init__(self, count: int):
+        super().__init__(count)
+        self.count = count
+
+
 class ConfirmOutcome(enum.Enum):
     CONFIRMED = "confirmed"
     ALREADY_CONFIRMED = "already_confirmed"
@@ -332,11 +340,15 @@ def cancel_session(session, now=None) -> int:
     return _notify_attending(session, messages.SESSION_CANCELLED)
 
 
-def send_note(session, text: str, include_waiting: bool, user, now=None) -> SessionNote:
+def send_note(
+    session, text: str, include_waiting: bool, user, now=None, *, expected: int | None = None
+) -> SessionNote:
     """Email the organiser's note to every family it is for, one email each (Ruling 205).
 
     The note is stored before the first email goes out, so a second request with the
     same text (a double click, a reload) is refused for ten minutes with NoteAlreadySent.
+    With ``expected``, the families are counted again under the lock, and a different
+    number raises NoteCountChanged before anything is stored or sent (Ruling 201).
     Returns the stored note, with ``failed`` counting the sends that failed.
     """
     # notes imports this module for its view, so this comes in here.
@@ -354,6 +366,8 @@ def send_note(session, text: str, include_waiting: bool, user, now=None) -> Sess
         if earlier is not None:
             raise NoteAlreadySent(earlier.sent_at)
         recipients, _without_email = note_recipients(locked, include_waiting)
+        if expected is not None and len(recipients) != expected:
+            raise NoteCountChanged(len(recipients))
         note = SessionNote.objects.create(
             session=locked, text=text, include_waiting=include_waiting,
             recipients=len(recipients), sent_at=now,

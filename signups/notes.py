@@ -104,13 +104,14 @@ def _expected(value) -> int | None:
     return count if count >= 0 else None
 
 
-def _send(request, session: Session, text: str, include_waiting: bool):
+def _send(request, session: Session, text: str, include_waiting: bool, expected: int):
+    """Send the note and go back to the session page. NoteCountChanged passes through."""
     # admin.py imports this module for its views, so this comes in here.
     from signups.admin import _warn_failed
 
     change_url = reverse("admin:signups_session_change", args=[session.pk])
     try:
-        note = services.send_note(session, text, include_waiting, request.user)
+        note = services.send_note(session, text, include_waiting, request.user, expected=expected)
     except services.NoteAlreadySent as refused:
         messages.warning(request, str(refused))
         return redirect(change_url)
@@ -126,8 +127,9 @@ def _send(request, session: Session, text: str, include_waiting: bool):
 def note_view(request, pk: int):
     """Write a note, preview it as the first family gets it, then send it (Ruling 201).
 
-    Preview and Send are POSTs; Send counts the families again and, when the number
-    differs from the one on the preview, shows the preview again instead of sending."""
+    Preview and Send are POSTs; Send counts the families again (here, and once more
+    under the session lock in send_note) and, when the number differs from the one on
+    the preview, shows the preview again instead of sending."""
     if not request.user.has_perm("signups.change_session"):
         raise PermissionDenied
     session = get_object_or_404(Session, pk=pk)
@@ -152,9 +154,17 @@ def note_view(request, pk: int):
         text = form.cleaned_data["text"]
         if "send" in request.POST:
             expected = _expected(request.POST.get("expected"))
-            if expected == count and count:
-                return _send(request, session, text, include_waiting)
-            context["count_changed"] = expected != count
+            changed = expected != count
+            if not changed and count:
+                try:
+                    return _send(request, session, text, include_waiting, expected)
+                except services.NoteCountChanged:  # changed meanwhile: counted under the lock
+                    changed = True
+                    with_email, without_email = note_recipients(session, include_waiting)
+                    count = len(with_email)
+                    context["goes_to"] = goes_to(count)
+                    context["without_email"] = names_of(without_email)
+            context["count_changed"] = changed
         first = with_email[0] if with_email else Signup(session=session, name="Anna")
         context.update({
             "preview_html": preview_html(session, first, text),
