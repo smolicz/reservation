@@ -83,7 +83,8 @@ def test_detail_selects_no_picture_bytes(client):
     with CaptureQueriesContext(connection) as ctx:
         html = detail(client, s)
     assert "session-hero" in html
-    assert len(picture_queries(ctx)) == 1
+    # Its own picture, and the facts joined into the list of more sessions (Ruling 496).
+    assert len(picture_queries(ctx)) == 2
 
 
 def test_a_new_picture_gets_a_new_address(client):

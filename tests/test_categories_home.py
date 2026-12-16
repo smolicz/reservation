@@ -297,7 +297,10 @@ def test_labels_on_session_page_cost_one_query(client):
     client.get(url, **EN)
     with CaptureQueriesContext(connection) as queries:
         client.get(url, **EN)
-    assert len([q for q in queries.captured_queries if "signups_session_categories" in q["sql"]]) == 1
+    asked = [q["sql"] for q in queries.captured_queries if "signups_session_categories" in q["sql"]]
+    # The page's own labels once; the list of more sessions asks for its rows' (Ruling 520).
+    assert len([sql for sql in asked if " IN (" not in sql]) == 1
+    assert len(asked) == 2
 
 
 # ---- Cost (Ruling 227 as §8.3 reads it, §8.5) ----

@@ -5,7 +5,10 @@ from pathlib import Path
 from unittest import mock
 
 import pytest
+from django.db import connection
 from django.template import engines
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from signups import views
@@ -125,3 +128,128 @@ def test_a_chosen_category_and_an_empty_programme_are_byte_identical(client, lay
     assert now == before and "<strong>Full</strong>" in now and "<strong>Soon</strong>" not in now
     now, before = home_now_and_before(client, "?category=nothing")
     assert now == before
+
+
+# --- choosing the sessions (Rulings 495, 496, 519, 520) -----------------------------------
+
+def titles(sessions):
+    return [session.title for session in sessions]
+
+
+def soon(days=0, hours=0, **overrides):
+    starts_at = timezone.now().replace(microsecond=0) + timedelta(days=days, hours=hours)
+    return make_session(starts_at=starts_at, **overrides)
+
+
+def test_three_at_most_by_date_and_never_the_own_session():
+    own = soon(days=2, title="Own")
+    for days in (5, 1, 4, 3):
+        soon(days=days, title=f"Day {days}")
+    now = timezone.now()
+    assert titles(views.more_sessions(own, now)) == ["Day 1", "Day 3", "Day 4"]
+    assert titles(views.more_sessions(own, now, limit=10)) == ["Day 1", "Day 3", "Day 4", "Day 5"]
+
+
+def test_never_cancelled_started_or_ended():
+    now = timezone.now().replace(microsecond=0)
+    own = soon(days=1, title="Own")
+    soon(days=2, title="Cancelled", cancelled_at=now)
+    make_session(title="Under way", starts_at=now - timedelta(minutes=30), ends_at=now + timedelta(hours=1))
+    make_session(title="Over", starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1))
+    make_session(title="Starts now", starts_at=now, ends_at=now + timedelta(hours=1))
+    soon(days=3, title="Next")
+    assert titles(views.more_sessions(own, now)) == ["Next"]
+
+
+def test_upcoming_is_relative_to_the_given_now():
+    own = soon(days=1, title="Own")
+    soon(days=2, title="Day 2")
+    soon(days=4, title="Day 4")
+    assert titles(views.more_sessions(own, timezone.now() + timedelta(days=3))) == ["Day 4"]
+
+
+def test_sessions_sharing_a_category_come_first_then_the_rest_each_by_date():
+    toddlers, crafts, music = (Category.objects.create(name=name) for name in ("Toddlers", "Crafts", "Music"))
+    own = soon(days=1, title="Own")
+    own.categories.set([toddlers, crafts])
+    soon(days=2, title="Plain")
+    soon(days=3, title="Music").categories.set([music])
+    soon(days=9, title="Crafts").categories.set([crafts])
+    soon(days=5, title="Toddlers and music").categories.set([toddlers, music])
+    now = timezone.now()
+    assert titles(views.more_sessions(own, now)) == ["Toddlers and music", "Crafts", "Plain"]
+    assert titles(views.more_sessions(own, now, limit=4)) == ["Toddlers and music", "Crafts", "Plain", "Music"]
+
+
+def test_a_session_without_categories_orders_by_date_only():
+    music = Category.objects.create(name="Music")
+    own = soon(days=1, title="Own")
+    soon(days=4, title="Music").categories.set([music])
+    soon(days=2, title="Plain")
+    soon(days=3, title="Plain too")
+    assert titles(views.more_sessions(own, timezone.now())) == ["Plain", "Plain too", "Music"]
+
+
+def test_the_given_categories_are_used_without_asking_again(django_assert_num_queries):
+    music = Category.objects.create(name="Music")
+    own = soon(days=1, title="Own")
+    own.categories.set([music])
+    soon(days=2, title="Plain")
+    soon(days=3, title="Music").categories.set([music])
+    with django_assert_num_queries(2):  # the list and its categories
+        chosen = views.more_sessions(own, timezone.now(), categories=[music])
+    assert titles(chosen) == ["Music", "Plain"]
+
+
+def test_none_found_is_empty():
+    own = soon(days=1, title="Own")
+    assert views.more_sessions(own, timezone.now()) == []
+    soon(days=-3, title="Past")  # its page shows the upcoming ones: there are none
+    assert views.more_sessions(own, timezone.now()) == []
+
+
+def test_an_over_or_cancelled_page_still_finds_the_upcoming_ones():
+    now = timezone.now().replace(microsecond=0)
+    over = make_session(title="Over", starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1))
+    cancelled = soon(days=1, title="Cancelled", cancelled_at=now)
+    soon(days=2, title="Next")
+    assert titles(views.more_sessions(over, now)) == ["Next"]
+    assert titles(views.more_sessions(cancelled, now)) == ["Next"]
+
+
+def session_url(session):
+    return reverse("session_detail", args=[session.public_id])
+
+
+def test_the_page_gets_them_in_its_context(client):
+    own = soon(days=1, title="Own")
+    soon(days=2, title="Next")
+    response = client.get(session_url(own), **EN)
+    assert titles(response.context["more_sessions"]) == ["Next"]
+
+
+def test_the_session_page_asks_the_database_at_most_eight_times(client):
+    music = Category.objects.create(name="Music", colour="teal")
+    own = soon(days=1, title="Own", max_people=10)
+    own.categories.set([music])
+    make_signup(own)
+    make_picture(own)
+    for days in range(2, 7):
+        other = soon(days=days, title=f"Day {days}", max_people=5)
+        other.categories.set([music])
+        make_picture(other)
+    client.get(session_url(own), **EN)  # the appearance is read once per process
+    with CaptureQueriesContext(connection) as queries:
+        assert client.get(session_url(own), **EN).status_code == 200
+    assert len(queries.captured_queries) <= 8
+    category_queries = [q["sql"] for q in queries.captured_queries if 'FROM "signups_category"' in q["sql"]]
+    assert len(category_queries) == 2  # the page's own, once, and the list's
+
+
+def test_a_sign_up_that_redirects_never_chooses_them(client):
+    own = soon(days=1, title="Own")
+    soon(days=2, title="Next")
+    data = {"name": "Anna", "email": "anna@example.ch", "adults": "1", "children": "0", "website": "x"}
+    with mock.patch.object(views, "more_sessions") as chosen:
+        response = client.post(session_url(own), data, **EN)
+    assert response.status_code == 302 and not chosen.called

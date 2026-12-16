@@ -9,6 +9,6 @@
     {% if session.fee_text %}
     <div><dt class="vh">{% translate "Admission fee" %}</dt><dd>{% include "signups/icons/ticket.svg" %}<span>{{ session.fee_text }}</span></dd></div>
     {% endif %}
-    {% if with_categories and session.pk %}{% include "signups/_category_labels.html" with labels=session.categories.all %}{% endif %}
+    {% if categories %}{% include "signups/_category_labels.html" with labels=categories %}{% endif %}
   </dl>
 </div>

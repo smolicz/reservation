@@ -100,6 +100,27 @@ def upcoming_sessions(now, limit=None):
     ]
 
 
+def more_sessions(session, now, limit=3, categories=None):
+    """Up to ``limit`` other sessions for the end of ``session``'s page (Rulings 495, 496, 519).
+
+    Upcoming and not started yet, never the page's own; those sharing a category with it
+    first, then the rest, each by start. Chosen in Python from the home page's list (one
+    query plus one for the categories): a club has tens of upcoming sessions, not
+    thousands. ``categories`` are the page's own when it has them loaded already."""
+    if categories is None:
+        categories = session.categories.all()
+    own = {category.pk for category in categories}
+    others = [
+        other for other, _places_left in upcoming_sessions(now)
+        if other.pk != session.pk and not other.has_started(now)
+    ]
+    # A stable sort: the same start keeps the list's order.
+    others.sort(key=lambda other: (
+        not any(category.pk in own for category in other.categories.all()), other.starts_at
+    ))
+    return others[:limit]
+
+
 @require_safe
 def home(request):
     now = timezone.now()
@@ -178,9 +199,12 @@ def session_detail(request, public_id):
         context_picture = _card_meta(session)
     else:
         context_picture = {}
+    categories = list(session.categories.all())  # for the facts and the choice (Ruling 520)
     context = {
         **context_picture,
         "session": session,
+        "session_categories": categories,
+        "more_sessions": more_sessions(session, now, categories=categories),
         "state": _session_state(session, timezone.now()),
         "places_left": session.places_left(),
         "moves_up": services.moves_up_automatically(),
