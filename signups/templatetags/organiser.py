@@ -3,15 +3,14 @@ from django import template
 from django.conf import settings
 from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count, F, Q, Sum
-from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from signups.daywords import day_word
 from signups.links import club_calendar_links
-from signups.models import Session, Signup
+from signups.models import Session
+from signups.organiser import fill_percent, with_numbers
 from theming.history import LOOK
 from theming.models import Appearance, EarlierLook
 from theming.palette import normalize_hex
@@ -23,32 +22,18 @@ register = template.Library()
 def coming_up(user, limit=5):
     """The next sessions with their headcount, or None without view or change permission.
 
-    One query: the confirmed headcount is summed in the database, as on the
-    member home page, so it matches Session.places_left().
+    One query: the numbers are the sessions list's own (`with_numbers`, Ruling 744),
+    summed in the database, so they match Session.places_left().
     """
     # Change includes view, as everywhere in the organiser area.
     if not (user.has_perm("signups.view_session") or user.has_perm("signups.change_session")):
         return None
     now = timezone.now()
-    sessions = (
+    sessions = with_numbers(
         Session.objects.filter(cancelled_at__isnull=True, ends_at__gte=now)
-        .annotate(
-            taken=Coalesce(
-                Sum(
-                    F("signups__adults") + F("signups__children"),
-                    filter=Q(signups__status=Signup.Status.CONFIRMED),
-                ),
-                0,
-            ),
-            pending=Count("signups", filter=Q(signups__status=Signup.Status.PENDING)),
-            waiting=Count("signups", filter=Q(signups__status=Signup.Status.WAITING)),
-        )
-        .order_by("starts_at", "pk")[:limit]
-    )
+    ).order_by("starts_at", "pk")[:limit]  # sliced after the annotation (Ruling 775)
     for session in sessions:
-        session.percent = (
-            min(100, session.taken * 100 // session.max_people) if session.max_people else 0
-        )
+        session.percent = fill_percent(session)
         # Today's or a running session's list is for ticking at the door (Ruling 693).
         session.at_the_door = day_word(session, now) in ("today", "now")
     return list(sessions)

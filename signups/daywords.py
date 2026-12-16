@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 from django.utils import timezone
+from django.utils.translation import pgettext
 
 
 def day_word(session, now) -> str:
@@ -16,4 +17,18 @@ def day_word(session, now) -> str:
         return "today"
     if start == today + timedelta(days=1):
         return "tomorrow"
+    return ""
+
+
+def day_label(session, now) -> str:
+    """The day word in the current language: «Läuft gerade», «Heute», «Morgen» or "".
+
+    The template tag and the organiser's lists both say it (Ruling 773)."""
+    word = day_word(session, now)
+    if word == "now":
+        return pgettext("day word", "Happening now")
+    if word == "today":
+        return pgettext("day word", "Today")
+    if word == "tomorrow":
+        return pgettext("day word", "Tomorrow")
     return ""
