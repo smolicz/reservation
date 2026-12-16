@@ -497,8 +497,9 @@ def test_a_preset_look_with_a_second_colour_is_not_the_preset(admin_client):
     now = timezone.now()
     EarlierLook.objects.create(**BASE, used_until=now)  # Forest exactly
     EarlierLook.objects.create(**{**BASE, "second_colour": "#e07a2e"}, used_until=now - timedelta(hours=1))
+    # Ruling 350: a style's name includes its (absent) second colour.
     assert labels(admin_client) == [
-        "Forest · No second colour",
+        "Forest",
         "Standard · Light header · Second colour #E07A2E",
     ]
 

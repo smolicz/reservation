@@ -1,15 +1,18 @@
 """Round 29: ready-made styles with two colours and two fonts (Rulings 329-336, 350, §7)."""
 import re
+from datetime import timedelta
 from itertools import product
 from pathlib import Path
 
 import pytest
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.functional import Promise
 
-from tests.test_appearance_admin import CHANGE_URL
+from tests.test_appearance_admin import CHANGE_URL, set_appearance
+from tests.test_earlier_looks import MODERN, labels, row_buttons
+from tests.test_earlier_looks import page as editor_page
 from tests.test_second_colour import apart, oklch
-from theming.models import Appearance
+from theming.models import Appearance, EarlierLook
 from theming.palette import TEXT_MIN, UI_MIN, build_palettes, contrast
 from theming.presets import PRESETS
 
@@ -162,3 +165,60 @@ def test_the_swatch_rule_is_unchanged():
             "border-radius:50%;border:1px solid var(--body-quiet-color)}") in template
     assert template.count(".appearance-swatch") == 1
     assert ".appearance-preset-row{display:flex;flex-wrap:wrap;gap:.5rem}" in template
+
+
+# --- names in the earlier looks (Rulings 332, 350, §7.5) -------------------------------
+
+ALPINE = {"accent": "#1f4e8c", "second_colour": "#d52b1e", "background": "plain", "font": "modern",
+          "heading_font": "classic", "corners": "soft", "header": "colour", "pattern": "none",
+          "layout": "list", "dark_mode": "auto"}
+
+
+def test_a_look_equal_to_a_new_style_is_named_after_it(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**ALPINE, used_until=now)
+    EarlierLook.objects.create(**{**ALPINE, "second_colour": ""}, used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**ALPINE, "heading_font": "modern"}, used_until=now - timedelta(hours=2))
+    # Written outside save() in capitals: still Alpine, the colour is compared normalised.
+    EarlierLook.objects.filter(used_until=now).update(second_colour="#D52B1E")
+    assert labels(admin_client) == [
+        "Alpine",
+        "Modern · Headings: Classic · Club-colour header · No second colour",  # the red removed
+        "Modern · Same font for headings · Club-colour header · Second colour #D52B1E",
+    ]
+
+
+def test_the_other_new_styles_are_named_too(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    for hours, preset in enumerate(PRESETS[6:]):
+        look = {name: preset[name] for name in ALPINE if name in preset}
+        EarlierLook.objects.create(**look, used_until=now - timedelta(hours=hours))
+    assert labels(admin_client) == ["Alpine", "Meadow", "Harbour"]
+
+
+def test_after_a_styles_name_only_what_styles_do_not_set(admin_client):
+    # Ruling 350: the colours, fonts, background and corners are in the name; the pattern,
+    # the layout and dark mode follow where the row differs in them.
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**ALPINE, used_until=now)
+    EarlierLook.objects.create(**{**ALPINE, "pattern": "dots", "layout": "cards", "dark_mode": "off"},
+                               used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**MODERN, "corners": "round", "background": "tinted"},
+                               used_until=now - timedelta(hours=2))
+    assert labels(admin_client) == [
+        "Alpine · No pattern · List · Dark mode follows the device",
+        "Alpine · Dots · Picture cards · Always light",
+        "Modern · Same font for headings · Club-colour header · No second colour"
+        " · Tinted background · Round corners · No pattern · List · Dark mode follows the device",
+    ]
+
+
+def test_a_button_named_after_a_style_restores_all_of_it(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**ALPINE, used_until=timezone.now())
+    (button,) = row_buttons(editor_page(admin_client))
+    for name, value in ALPINE.items():
+        assert f'data-{name}="{value}"' in button

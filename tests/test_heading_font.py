@@ -819,9 +819,9 @@ def test_a_ready_made_look_with_a_heading_font_is_not_the_style(admin_client):
     now = timezone.now()
     EarlierLook.objects.create(**LOOK_BASE, used_until=now)  # Forest exactly
     EarlierLook.objects.create(**{**LOOK_BASE, "heading_font": "classic"}, used_until=now - timedelta(hours=1))
-    # In a row named after a style, the heading part comes right after the style's name.
+    # Ruling 350: a style's name includes its heading font, so no heading part follows it.
     assert labels(admin_client) == [
-        "Forest · Same font for headings",
+        "Forest",
         "Standard · Headings: Classic · Light header",
     ]
 

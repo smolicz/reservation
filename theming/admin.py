@@ -82,6 +82,8 @@ _HEADER_LABELS = {
     "light": pgettext_lazy("earlier look", "Light header"),
     "colour": pgettext_lazy("earlier look", "Club-colour header"),
 }
+# Ruling 350: what no ready-made style sets, so the only parts after a style's name.
+_NOT_IN_A_STYLE = ("pattern", "layout", "dark_mode")
 
 
 def _look_of(appearance: Appearance) -> dict:
@@ -161,12 +163,15 @@ def _note_a_left_out_pattern(form, look: dict) -> None:
 
 def _preset_named(values: dict, swatch: str):
     """The label of the preset this look equals in all but pattern, layout and dark mode, if any.
-    A preset has no second colour (Ruling 286) and the same font for headings (§8.10)."""
-    if values["second_colour"] or values["heading_font"] != "same":
-        return None
+    Its second colour (normalised; none equals only none) and its heading font (in its one
+    spelling) count like the rest (Ruling 332)."""
+    second, heading = second_colour_of(values["second_colour"]), _heading_of(values)
     for preset in PRESETS:
-        if swatch == normalize_hex(preset["accent"]) and all(
-            values[name] == preset[name] for name in ("background", "font", "corners", "header")
+        if (
+            swatch == normalize_hex(preset["accent"])
+            and second == second_colour_of(preset["second_colour"])
+            and heading == _heading_of(preset)
+            and all(values[name] == preset[name] for name in ("background", "font", "corners", "header"))
         ):
             return preset["label"]
     return None
@@ -178,7 +183,8 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
     Each label names the preset the look equals, else its font and header, then each of
     second colour, background, corners, pattern, layout and dark mode whose value differs
     among the current look and the looks shown (Rulings 152, 285); the heading font, where
-    it differs, comes right after the font or the preset (Ruling 320, §8.10)."""
+    it differs, comes right after the font (Ruling 320, §8.10). After a preset's name only
+    the pattern, the layout and dark mode can follow: the name says the rest (Ruling 350)."""
     fonts = dict(Appearance.Font.choices)
     shown = []
     for entry in EarlierLook.objects.all():
@@ -202,14 +208,18 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
         except ValueError:
             swatch = ""  # an entry written from code can hold anything: no fill, no colour named
         preset = _preset_named(values, swatch) if swatch else None
-        parts = [preset] if preset else [fonts.get(entry.font, entry.font),
-                                         _HEADER_LABELS.get(entry.header, entry.header)]
-        if len(headings) > 1:
-            heading = values["heading_font"]
-            parts.insert(1, _HEADING_FONT_LABELS.get(heading, heading))
-        if len(seconds) > 1:
-            parts.append(_second_label(values["second_colour"]))
-        parts += [_DIFFERENCES[name].get(values[name], values[name]) for name in differing]
+        if preset:
+            parts = [preset]
+            named = [name for name in differing if name in _NOT_IN_A_STYLE]
+        else:
+            parts = [fonts.get(entry.font, entry.font), _HEADER_LABELS.get(entry.header, entry.header)]
+            if len(headings) > 1:
+                heading = values["heading_font"]
+                parts.insert(1, _HEADING_FONT_LABELS.get(heading, heading))
+            if len(seconds) > 1:
+                parts.append(_second_label(values["second_colour"]))
+            named = differing
+        parts += [_DIFFERENCES[name].get(values[name], values[name]) for name in named]
         colour = pgettext("earlier look", "colour %(hex)s") % {"hex": swatch.upper()} if swatch else ""
         rows.append({
             **values,
