@@ -336,14 +336,14 @@ CARD_CACHE_SECONDS = 24 * 60 * 60
 _card_lock = threading.Lock()
 
 
-def _card_bytes(session, version: str) -> bytes:
+def _card_bytes(session, theme, version: str) -> bytes:
     key = f"link-card:{session.public_id}:{version}"
     data = cache.get(key)
     if data is None:
         with _card_lock:
             data = cache.get(key)  # drawn by another thread while this one waited
             if data is None:
-                data = link_card.draw(session)
+                data = link_card.draw(session, theme)
                 cache.set(key, data, CARD_CACHE_SECONDS)
     return data
 
@@ -358,12 +358,13 @@ def session_card(request, public_id, version):
     """The link card (Rulings 178–183): always the current card. Its own version is kept
     for good; any other only briefly, so a chat app that kept an old address catches up."""
     session = get_object_or_404(Session, public_id=public_id, cancelled_at__isnull=True)
-    current = card_version(session, current_theme())
+    theme = current_theme()  # one look for the version and the drawing
+    current = card_version(session, theme)
     etag = f'"{current}"'
     if version == current and _etag_matches(request, etag):
         response = HttpResponseNotModified()
     else:
-        response = HttpResponse(_card_bytes(session, current), content_type="image/jpeg")
+        response = HttpResponse(_card_bytes(session, theme, current), content_type="image/jpeg")
     if version == current:
         response["Cache-Control"] = "public, max-age=31536000, immutable"
         response["ETag"] = etag

@@ -125,6 +125,7 @@ class Cover:
     small_width: int
     small_height: int
     position: str  # CSS object-position
+    focus: str = "middle"  # the saved focus: top, middle or bottom
 
 
 @dataclass(frozen=True)
@@ -143,7 +144,7 @@ class Theme:
     dark_mode: bool = True  # False: always light, whatever the device says
     font_faces: str = ""  # the @font-face rules of the chosen family; empty for standard
     font_preload: str | None = None  # URL of the latin file, for <link rel="preload">
-    font: str = "standard"  # the font choice's key; the icons draw their letter with it
+    font: str = "standard"  # the saved font choice; the icons and the link card draw with it
 
     @property
     def icon_url(self) -> str:
@@ -224,6 +225,7 @@ def theme_from(appearance: Appearance) -> Theme:
             small_width=appearance.cover_small_width,
             small_height=appearance.cover_small_height,
             position=COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"]),
+            focus=appearance.cover_focus,
         )
     face = FONT_FACES.get(appearance.font)
     return Theme(

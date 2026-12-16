@@ -18,9 +18,8 @@ from signups.share_picture import (
     _vertical, clean_text, cover_bytes, shorten, text_width, texts_for,
 )
 from theming.fonts import stem_for
-from theming.models import Appearance
 from theming.palette import Palette, mix
-from theming.theme import Theme, current_theme
+from theming.theme import Theme
 
 WIDTH, HEIGHT = 1200, 630
 PAD = 56
@@ -70,9 +69,9 @@ class CardTexts:
     example: str
 
 
-def card_texts(session, stem: str) -> CardTexts:
+def card_texts(session, stem: str, theme: Theme) -> CardTexts:
     """The card's texts in the installation's language (Ruling 183), cleaned for the
-    font ``stem`` (Ruling 162)."""
+    font ``stem`` (Ruling 162), with the club name of ``theme``."""
     texts = texts_for(session, stem)
     with translation.override(settings.LANGUAGE_CODE):
         hours = "{start}–{end}".format(
@@ -81,7 +80,7 @@ def card_texts(session, stem: str) -> CardTexts:
         )
         example = _("Example") if session.is_example else ""
     return CardTexts(
-        club=texts.club,
+        club=clean_text(theme.club_name, stem),
         title=texts.title,
         time=clean_text(" · ".join(part for part in (hours, texts.place) if part), stem),
         weekday=texts.weekday,
@@ -261,15 +260,15 @@ def _cover_panel(theme: Theme) -> Image.Image | None:
     data = cover_bytes()
     if not data:
         return None
-    return _cropped(data, (WIDTH - PANEL_X, HEIGHT), Appearance.load().cover_focus, 0.5)
+    return _cropped(data, (WIDTH - PANEL_X, HEIGHT), theme.cover.focus, 0.5)
 
 
-def picture(session, cover: bool = True) -> Image.Image:
-    """The card before encoding; with ``cover`` False, the layout without the cover."""
-    theme = current_theme()
+def picture(session, theme: Theme, cover: bool = True) -> Image.Image:
+    """The card before encoding, in the look of ``theme``: the one its version was
+    computed from. With ``cover`` False, the layout without the cover."""
     # "Standard" is each device's own letters, which the server does not have (Ruling 117).
-    stem = stem_for(Appearance.load().font)
-    texts = card_texts(session, stem)
+    stem = stem_for(theme.font)
+    texts = card_texts(session, stem, theme)
     panel = _cover_panel(theme) if cover else None
     lay = card_layout(texts, stem, panel is not None)
     # The light palette whatever the club's dark mode (§8.5).
@@ -292,10 +291,10 @@ def _encoded(image: Image.Image) -> bytes:
     return data
 
 
-def draw(session) -> bytes:
-    """The link card as JPEG bytes (§8.10). A cover so busy that the card stays too big
-    at every quality gives way to the layout without it."""
-    data = _encoded(picture(session))
-    if len(data) > MAX_BYTES and current_theme().cover is not None:
-        data = _encoded(picture(session, cover=False))
+def draw(session, theme: Theme) -> bytes:
+    """The link card as JPEG bytes (§8.10), in the look of ``theme``. A cover so busy that
+    the card stays too big at every quality gives way to the layout without it."""
+    data = _encoded(picture(session, theme))
+    if len(data) > MAX_BYTES and theme.cover is not None:
+        data = _encoded(picture(session, theme, cover=False))
     return data

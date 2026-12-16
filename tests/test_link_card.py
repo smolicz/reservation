@@ -4,6 +4,7 @@ import random
 import re
 import threading
 import time
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -21,6 +22,7 @@ from signups.share_picture import _cropped, _tile, _title_options, cover_bytes, 
 from tests.factories import jpeg_bytes, make_picture, make_session, make_signup
 from tests.test_cover import with_cover
 from theming.models import Appearance
+from theming.palette import build_palettes
 from theming.theme import current_theme
 
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
@@ -237,7 +239,7 @@ def counted(monkeypatch):
     """A counting stub of the draw."""
     calls = []
 
-    def draw(session):
+    def draw(session, theme):
         calls.append(session.pk)
         time.sleep(0.05)  # long enough for a burst to arrive while it draws
         return JPEG_MAGIC + b"card of %d" % len(calls)
@@ -361,6 +363,53 @@ def test_eight_threads_on_a_fresh_version_draw_once(counted):
 
 
 @pytest.mark.django_db
+def test_the_draw_gets_the_theme_the_version_was_computed_from(client, monkeypatch):
+    """One look per request: the card drawn under a version is the look that version names."""
+    from signups import views
+
+    session = make_session()
+    path = card_path(session)
+    given, drawn = [], []
+
+    def theme_once():
+        given.append(current_theme())
+        return given[-1]
+
+    monkeypatch.setattr(views, "current_theme", theme_once)
+    monkeypatch.setattr(link_card, "draw", lambda session, theme: drawn.append(theme) or JPEG_MAGIC)
+    assert client.get(path, **EN).status_code == 200
+    assert len(given) == 1 and len(drawn) == 1
+    assert drawn[0] is given[0]
+
+
+@pytest.mark.django_db
+def test_the_drawing_reads_the_look_from_the_given_theme(settings, monkeypatch):
+    """Palette, font, club name and cover focus come from the theme passed in, not from
+    the appearance as it is by the time the card is drawn."""
+    settings.LANGUAGE_CODE = "en"
+    tall = process(two_colour_jpeg(size=(600, 1800)))  # red over blue, taller than the panel
+    with_cover(tall, cover_focus="bottom", font="modern", club_name="Saved name", accent="#1d4ed8")
+    session = make_session(title="Play afternoon")
+    saved = current_theme()
+    theme = replace(
+        saved, light=build_palettes("#7b2cbf")[0], font="classic", club_name="Given name",
+        cover=replace(saved.cover, focus="top"),
+    )
+    seen = []
+    real = link_card.card_layout
+    monkeypatch.setattr(link_card, "card_layout",
+                        lambda texts, stem, cover: seen.append((texts, stem)) or real(texts, stem, cover))
+    image = link_card.picture(session, theme)
+    [(texts, stem)] = seen
+    assert (texts.club, stem) == ("Given name", "literata")
+    assert close(image.getpixel((975, 315)), "#d62828", tolerance=24)  # the top of the cover
+    lay = real(texts, stem, True)
+    left, top, right, bottom = lay.tile
+    assert image.getpixel((left + 10, (top + bottom) // 2)) == ImageColor.getrgb(theme.light.accent)
+    assert image.getpixel((5, 5)) == ImageColor.getrgb(theme.light.bg)
+
+
+@pytest.mark.django_db
 def test_unknown_and_cancelled_sessions_give_404(client, counted):
     assert client.get("/s/nosuchid/card-0123456789ab.jpg", **EN).status_code == 404
     cancelled = make_session(cancelled_at=timezone.now())
@@ -414,7 +463,7 @@ def test_card_texts(settings, language, tile, example):
     set_look(club_name="Elternverein Sonnenberg 🎈")
     session = make_session(title="Basteln 🎨 im Park", place="Park ‼", is_example=True,
                            starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30))
-    texts = link_card.card_texts(session, "figtree")
+    texts = link_card.card_texts(session, "figtree", current_theme())
     assert texts.club == "Elternverein Sonnenberg"
     assert texts.title == "Basteln im Park"
     assert texts.time == "14:00–16:30 · Park !!"
@@ -427,7 +476,7 @@ def test_card_texts(settings, language, tile, example):
 def test_no_dot_without_a_place(settings, place):
     settings.LANGUAGE_CODE = "de"
     session = make_session(place=place, starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30))
-    texts = link_card.card_texts(session, "figtree")
+    texts = link_card.card_texts(session, "figtree", current_theme())
     assert texts.time == "14:00–16:30"
     assert texts.example == ""
 
@@ -458,7 +507,7 @@ LONG = (
 
 
 def texts_of(session, stem="figtree"):
-    return link_card.card_texts(session, stem)
+    return link_card.card_texts(session, stem, current_theme())
 
 
 @pytest.mark.django_db
@@ -539,7 +588,7 @@ def test_an_empty_title_and_club_still_draw(settings):
     for cover in (True, False):
         lay = link_card.card_layout(texts, "figtree", cover)
         assert lay.title_lines == () and lay.club_line == ""
-    assert Image.open(io.BytesIO(link_card.draw(session))).size == (1200, 630)
+    assert Image.open(io.BytesIO(link_card.draw(session, current_theme()))).size == (1200, 630)
 
 
 # ---- The image (§8.4, §8.5, §8.10) ----
@@ -566,7 +615,7 @@ def test_worst_case_is_a_small_baseline_jpeg(settings, font, stem):
     set_look(font=font, club_name="Elternverein Sonnenberg-Gemeinschaftszentrum am See")
     session = make_session(title=LONG, place="Gemeinschaftszentrum Sonnenberg, Saal im ersten Stock",
                            is_example=True, starts_at=at(2027, 9, 30, 10), ends_at=at(2027, 9, 30, 11, 30))
-    data = link_card.draw(session)
+    data = link_card.draw(session, current_theme())
     assert data.startswith(JPEG_MAGIC)
     assert len(data) <= 300_000
     image = opened(data)
@@ -586,7 +635,7 @@ def test_jpeg_settings(monkeypatch):
         return real(image, fp, format=format, **params)
 
     monkeypatch.setattr(Image.Image, "save", spy)
-    link_card.draw(make_session())
+    link_card.draw(make_session(), current_theme())
     [(mode, info, fmt, params)] = saved
     assert (mode, fmt) == ("RGB", "JPEG")
     assert params == {"quality": 88, "subsampling": 0, "optimize": True}
@@ -607,15 +656,15 @@ def test_too_many_bytes_lower_the_quality_then_drop_the_cover(monkeypatch):
 
     monkeypatch.setattr(link_card, "_jpeg", spy)
     # Fits at 76: 88 and 82 were too big.
-    sizes = {quality: len(real(link_card.picture(session), quality)) for quality in (88, 82, 76)}
+    sizes = {quality: len(real(link_card.picture(session, current_theme()), quality)) for quality in (88, 82, 76)}
     monkeypatch.setattr(link_card, "MAX_BYTES", sizes[76])
     tried.clear()
-    assert len(link_card.draw(session)) == sizes[76]
+    assert len(link_card.draw(session, current_theme())) == sizes[76]
     assert tried == [(88, True), (82, True), (76, True)]
     # Too big at 70: the layout without the cover.
     monkeypatch.setattr(link_card, "MAX_BYTES", 1000)
     tried.clear()
-    image = opened(link_card.draw(session)).convert("RGB")
+    image = opened(link_card.draw(session, current_theme())).convert("RGB")
     assert [quality for quality, _cover in tried] == [88, 82, 76, 70, 88, 82, 76, 70]
     assert [cover for _quality, cover in tried] == [True] * 4 + [False] * 4
     accent = current_theme().light.accent
@@ -630,7 +679,7 @@ def test_with_a_cover_the_panel_fills_the_right_and_the_tile_is_in_the_club_colo
     with_cover(process(two_colour_jpeg()))  # red over blue
     session = make_session(title="Play afternoon")
     light = current_theme().light
-    image = link_card.picture(session)
+    image = link_card.picture(session, current_theme())
     assert image.size == (1200, 630)
     for y in (5, 100, 250):
         assert image.getpixel((749, y)) == ImageColor.getrgb(light.bg)
@@ -645,7 +694,7 @@ def test_with_a_cover_the_panel_fills_the_right_and_the_tile_is_in_the_club_colo
         assert image.getpixel((x, (top + bottom) // 2)) == ImageColor.getrgb(light.accent)
     assert image.getpixel((left - 10, (top + bottom) // 2)) == ImageColor.getrgb(light.bg)
     # And through the JPEG, clear of the 8-pixel blocks the edge runs through.
-    drawn = opened(link_card.draw(session)).convert("RGB")
+    drawn = opened(link_card.draw(session, current_theme())).convert("RGB")
     assert close(drawn.getpixel((743, 100)), light.bg, tolerance=6)
     assert close(drawn.getpixel((752, 100)), "#d62828", tolerance=24)
     assert close(drawn.getpixel((left + 10, (top + bottom) // 2)), light.accent, tolerance=6)
@@ -658,7 +707,7 @@ def test_without_a_cover_the_block_holds_a_light_tile(settings, accent):
     set_look(accent=accent)
     session = make_session(title="Play afternoon")
     light = current_theme().light
-    image = link_card.picture(session)
+    image = link_card.picture(session, current_theme())
     for y in (5, 315, 625):  # clear of the rings
         assert image.getpixel((20, y)) == ImageColor.getrgb(light.accent)
     for y in (200, 315, 625):
@@ -686,9 +735,9 @@ def test_the_card_is_light_whatever_the_dark_mode(cover):
         with_cover(process(two_colour_jpeg()))
     session = make_session()
     set_look(accent="#1d4ed8", dark_mode="auto")
-    auto = link_card.draw(session)
+    auto = link_card.draw(session, current_theme())
     set_look(dark_mode="off")
-    assert link_card.draw(session) == auto
+    assert link_card.draw(session, current_theme()) == auto
     assert close(opened(auto).convert("RGB").getpixel((700, 620)), current_theme().light.bg, tolerance=3)
 
 
@@ -699,7 +748,7 @@ def test_an_example_card_shows_the_framed_badge(settings):
     lay = link_card.card_layout(texts_of(session), "figtree", False)
     left, top, right, bottom = lay.example_box
     assert lay.time_baseline < top and left == lay.text_x
-    image = link_card.picture(session)
+    image = link_card.picture(session, current_theme())
     light = current_theme().light
     middle = (top + bottom) // 2
     assert image.getpixel((left + 1, middle)) == ImageColor.getrgb(light.text)  # the frame
@@ -719,7 +768,7 @@ def test_every_font_draws_in_its_own_file(monkeypatch, font, stem):
         return real(*args)
 
     monkeypatch.setattr(share_picture, "_font", spy)
-    link_card.draw(make_session(title="Łódź und Zürich"))
+    link_card.draw(make_session(title="Łódź und Zürich"), current_theme())
     assert {call[0] for call in calls} == {stem}
 
 
