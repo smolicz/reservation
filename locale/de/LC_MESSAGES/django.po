@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 16:49+0100\n"
+"POT-Creation-Date: 2026-12-16 17:18+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -198,6 +198,46 @@ msgstr[1] "Sie wird von %(n)s Anlässen entfernt; die Anlässe bleiben."
 
 msgid "Sign-ups"
 msgstr "Anmeldungen"
+
+#, python-format
+msgid "%(n)d of %(total)d family"
+msgid_plural "%(n)d of %(total)d families"
+msgstr[0] "%(n)d von %(total)d Familie"
+msgstr[1] "%(n)d von %(total)d Familien"
+
+#, python-format
+msgid "%(n)d of %(total)d person"
+msgid_plural "%(n)d of %(total)d people"
+msgstr[0] "%(n)d von %(total)d Person"
+msgstr[1] "%(n)d von %(total)d Personen"
+
+#, python-format
+msgid "Here: %(families)s · %(people)s"
+msgstr "Da: %(families)s · %(people)s"
+
+msgid "Attendance"
+msgstr "Anwesenheit"
+
+#, python-format
+msgid "Mark everyone without “Here” as did not turn up (%(n)d family)"
+msgid_plural "Mark everyone without “Here” as did not turn up (%(n)d families)"
+msgstr[0] "Alle ohne «Da» als nicht erschienen markieren (%(n)d Familie)"
+msgstr[1] "Alle ohne «Da» als nicht erschienen markieren (%(n)d Familien)"
+
+msgid "Everyone is here – nothing to mark"
+msgstr "Alle sind da – nichts zu markieren"
+
+#, python-format
+msgid "%(n)d family marked as did not turn up."
+msgid_plural "%(n)d families marked as did not turn up."
+msgstr[0] "%(n)d Familie als nicht erschienen markiert."
+msgstr[1] "%(n)d Familien als nicht erschienen markiert."
+
+msgid ""
+"Nothing changed: everyone without “Here” is already marked as did not turn "
+"up."
+msgstr ""
+"Nichts geändert: Alle ohne «Da» sind bereits als nicht erschienen markiert."
 
 msgid "This is an example. It shows how the page looks; nothing takes place."
 msgstr ""
@@ -536,6 +576,9 @@ msgstr "späte Abmeldung"
 msgid "did not turn up"
 msgstr "nicht erschienen"
 
+msgid "arrived at"
+msgstr "angekommen um"
+
 msgid "signed up at"
 msgstr "angemeldet am"
 
@@ -764,6 +807,9 @@ msgstr "Teilen"
 msgid "Poster"
 msgstr "Plakat"
 
+msgid "Record attendance"
+msgstr "Anwesenheit erfassen"
+
 msgid "Attendance list"
 msgstr "Anwesenheitsliste"
 
@@ -812,6 +858,12 @@ msgstr "Alle Anlässe und Anmeldung"
 msgid "Questions: %(address)s"
 msgstr "Fragen: %(address)s"
 
+msgid "Home"
+msgstr "Start"
+
+msgid "This session is called off."
+msgstr "Dieser Anlass ist abgesagt."
+
 #, python-format
 msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
 msgstr "Erwachsene: %(adults)s · Kinder: %(children)s · Total: %(total)s"
@@ -832,8 +884,20 @@ msgid_plural "%(n)s sign-ups are still waiting for confirmation."
 msgstr[0] "%(n)s Anmeldung wartet noch auf Bestätigung."
 msgstr[1] "%(n)s Anmeldungen warten noch auf Bestätigung."
 
+msgid "Not saved – please tap again."
+msgstr "Nicht gespeichert – bitte nochmals tippen."
+
 msgid "Arrived"
 msgstr "Anwesend"
+
+#, python-format
+msgctxt "attendance button"
+msgid "Here: %(name)s"
+msgstr "Da: %(name)s"
+
+msgctxt "attendance button"
+msgid "Here"
+msgstr "Da"
 
 msgid "Total"
 msgstr "Total"
@@ -972,9 +1036,6 @@ msgstr "Plakat (A4) mit QR-Code"
 
 msgid "QR code (PNG)"
 msgstr "QR-Code (PNG)"
-
-msgid "Home"
-msgstr "Start"
 
 msgid "No email address – please tell them yourself:"
 msgstr "Ohne E-Mail-Adresse – bitte selbst informieren:"
