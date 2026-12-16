@@ -30,13 +30,14 @@ organiser area. So this round reuses its wording and its fill bar.
   - On the change page of a saved session, a `<section class="module session-glance"
     aria-labelledby="glance-heading">` sits above the form (`{% block form_top %}`).
   - Its heading (`h2`, visually the module caption) is the session's day word or
-    weekday, date and time range, e.g. «Heute, 14.03.2030, 15:00–17:00». The day word
-    and date use the same template tag as «Demnächst».
+    weekday, date and time range, e.g. «Heute, 14. März 2030, 15:00–17:00» (Ruling 781).
+    The day word and date use the same template tag as «Demnächst».
   - Then one line with the place.
   - Then the numbers line, exactly as «Demnächst» words it («4 von 7 Plätzen belegt ·
     1 auf der Warteliste», plus the unconfirmed count), with its fill bar.
-  - The numbers come from one annotated query that `coming_up` and this page share: a
-    new `organiser.with_numbers(queryset)` helper, so the two never disagree.
+  - The numbers come from one annotated query that `coming_up`, the lists and this page
+    share: `signups/organiser.py`'s `with_numbers(queryset)`, which round 48 makes
+    (Ruling 781), so they never disagree.
   - The add page has no card. A copy's add page keeps its existing copy message.
 - **Ruling 734 — its state.**
   - A cancelled session: the card shows «Abgesagt am …» and, from round 45, the reason,
@@ -84,10 +85,11 @@ organiser area. So this round reuses its wording and its fill bar.
   - The card uses the admin's own variables (`--darkened-bg`, `--hairline-color`,
     `--body-quiet-color`, `--button-bg`, `--button-fg`), so it follows the admin's light
     and dark themes.
-  - No public-site CSS is loaded. The fill bar reuses the index's `.cu-bar` rules,
-    moved to a small shared admin stylesheet `signups/static/signups/admin-glance.css`
-    (cap 1500 bytes) that both the index and the change page link.
-  - The index's inline copy of those rules goes.
+  - No public-site CSS is loaded. The card's rules go into the shared admin sheet
+    `signups/static/signups/admin-glance.css` that round 48 makes. That sheet holds the
+    fill bar and the lists' rules, and the index and both lists already link it. The
+    change page links it too. This round's builder check sets the cap the sheet then
+    needs; round 48 set it at 2800 (Ruling 781).
 - **Ruling 740 — accessibility.**
   - The card is a labelled section.
   - The fill bar stays `aria-hidden` (the numbers are in the text).
@@ -135,5 +137,5 @@ organiser area. So this round reuses its wording and its fill bar.
 
 The main session adds the German after landing and proves it red first.
 
-This round is built after rounds 45 and 46. It reads round 45's reason and round 46's
-attendance label.
+This round is built after rounds 45, 46 and 48 (Ruling 743). It reads round 45's reason
+and round 46's attendance label.
