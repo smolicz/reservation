@@ -1,7 +1,8 @@
 {% extends "signups/base.html" %}
-{% load i18n daywords %}
+{% load i18n static daywords %}
 {% block title %}{% if chosen_category %}{{ chosen_category.name }} – {% endif %}{{ club_name }}{% endblock %}
 {% block cover %}{% if theme.cover %}<div class="cover"><img src="{{ theme.cover.small_url }}"{% if theme.cover.width > theme.cover.small_width %} srcset="{{ theme.cover.small_url }} {{ theme.cover.small_width }}w, {{ theme.cover.large_url }} {{ theme.cover.width }}w"{% endif %} sizes="100vw" width="{{ theme.cover.width }}" height="{{ theme.cover.height }}" alt="" fetchpriority="high" decoding="async" style="object-position: {{ theme.cover.position }}"></div>{% endif %}{% endblock %}
+{% block scripts %}{% if theme.layout == "cards" %}<link rel="stylesheet" href="{% static 'signups/cards.css' %}">{% endif %}{% endblock %}
 {% block content %}
 {% if theme.logo_url or theme.welcome_text %}
 <section class="card welcome{% if theme.cover %} welcome-over-cover{% endif %}">
@@ -15,7 +16,7 @@
 {% regroup sessions by 0.month as months %}
 {% for month in months %}
 {% if months|length > 1 %}<h2 class="month">{{ month.grouper|date:"F Y" }}</h2>{% endif %}
-<ul class="session-list" role="list">
+<ul class="session-list{% if theme.layout == "cards" %} session-cards{% if theme.pattern != "none" %} session-cards-pattern-{{ theme.pattern }}{% endif %}{% endif %}" role="list">
   {% for session, places_left in month.list %}
   {% day_word session as word %}
   <li>
@@ -42,7 +43,7 @@
         </span>
         {% endif %}
       </span>
-      {% if session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}" alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}" loading="lazy" decoding="async" style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}
+      {% if theme.layout == "cards" %}{% if session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}"{% if session.pic_large_w > session.pic_w %} srcset="{{ session.pic_url }} {{ session.pic_w }}w, {{ session.pic_large_url }} {{ session.pic_large_w }}w" sizes="(min-width: 55rem) min(20.75rem, calc((100vw - 4rem) / 3)), (min-width: 37rem) calc((100vw - 3rem) / 2), calc(100vw - 2rem)"{% endif %} alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}"{% if not forloop.parentloop.first or forloop.counter > 3 %} loading="lazy" decoding="async"{% endif %} style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% else %}<span class="session-panel" aria-hidden="true"></span>{% endif %}{% elif session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}" alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}" loading="lazy" decoding="async" style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}
     </a>
   </li>
   {% endfor %}

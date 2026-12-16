@@ -73,6 +73,7 @@ def upcoming_sessions(now, limit=None):
             pic_w=F("picture__small_width"),
             pic_h=F("picture__small_height"),
             pic_focus=F("picture__focus"),
+            pic_large_w=F("picture__width"),  # for picture cards' srcset
         )
         .order_by("starts_at")
         .prefetch_related("categories")  # runs after the slice below
@@ -83,6 +84,7 @@ def upcoming_sessions(now, limit=None):
         session.month = timezone.localtime(session.starts_at).date().replace(day=1)
         if session.pic_at:
             session.pic_url = picture_url(session.public_id, "small", session.pic_at)
+            session.pic_large_url = picture_url(session.public_id, "large", session.pic_at)
             session.pic_position = SessionPicture.position_of(session.pic_focus)
     # Places left only while sign-up is open: none for a session under way.
     return [
