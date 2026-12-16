@@ -388,3 +388,42 @@ def test_the_admin_has_one_dot_rule(admin_client):
                  "border:1px solid currentColor", "border-radius:50%", "margin-inline-end:.3em",
                  "forced-color-adjust:none"):
         assert part in rule[0]
+
+
+# ---- The examples (Rulings 414, 435) ----
+
+def test_the_example_categories_have_colours(settings):
+    from signups import demo
+
+    settings.LANGUAGE_CODE = "en"
+    demo.create_examples()
+    assert list(Category.objects.values_list("name", "colour", "is_example")) == [
+        ("Toddlers", "orange", True), ("School children", "sky", True), ("Whole family", "green", True),
+    ]
+    assert demo.remove_all_examples() == (5, True)
+    assert Category.objects.count() == 0
+
+
+@pytest.mark.parametrize("own_colour", ["purple", ""])
+def test_a_clubs_own_category_of_an_examples_name_keeps_its_colour(settings, own_colour):
+    from signups import demo
+
+    settings.LANGUAGE_CODE = "en"
+    own = Category.objects.create(name="WHOLE family", order=7, colour=own_colour)
+    demo.create_examples()
+    own.refresh_from_db()
+    assert (own.colour, own.is_example) == (own_colour, False)
+    assert dict(Category.objects.filter(is_example=True).values_list("name", "colour")) == {
+        "Toddlers": "orange", "School children": "sky",
+    }
+    demo.remove_examples()
+    assert list(Category.objects.all()) == [own] and own.colour == own_colour
+
+
+def test_the_examples_show_their_dots_on_the_home_page(client, settings):
+    from signups import demo
+
+    settings.LANGUAGE_CODE = "en"
+    demo.create_examples()
+    nav = re.search(r'<nav class="category-row".*?</nav>', home(client), re.S).group(0)
+    assert [m for m in DOTS.findall(nav)] == [dot("orange"), dot("sky"), dot("green")]
