@@ -154,3 +154,15 @@ test asserts on the edge colour against both the page and the card.
   Ruling 332 ("labelled 'Alpine'") and the rule that adds the parts in which the looks
   on offer differ. The two tests that expect "Forest · No second colour" and "Forest ·
   Same font for headings" now expect "Forest".
+
+## 8. After the build
+
+- **Ruling 378 — what follows a style's name.** Ruling 350 is applied as written: after
+  a style's name an earlier look's label adds only pattern, layout and dark mode, the
+  fields no style sets. Background and corners never follow a name either; a look
+  named after a style has that style's background and corners, so naming them again
+  added nothing.
+- **Ruling 379 — earlier-look swatches** stay a plain club colour; the split swatch is for
+  the ready-made styles only (Ruling 333 speaks of styles).
+- German: «Alpen», «Wiese», «Hafen» (`tests/test_german_round29.py`, proven to fail
+  against the previous translations).

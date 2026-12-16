@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 10:51+0100\n"
+"POT-Creation-Date: 2026-12-16 11:15+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1985,6 +1985,15 @@ msgstr "Koralle"
 
 msgid "Slate"
 msgstr "Schiefer"
+
+msgid "Alpine"
+msgstr "Alpen"
+
+msgid "Meadow"
+msgstr "Wiese"
+
+msgid "Harbour"
+msgstr "Hafen"
 
 msgid "Pick the club colour"
 msgstr "Vereinsfarbe auswählen"
