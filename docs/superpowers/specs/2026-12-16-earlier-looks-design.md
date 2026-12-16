@@ -162,3 +162,58 @@ look. The row is absent when there is no earlier look.
    (id breaks them) and the cap. Include "#ABC" posted against a stored
    "#aabbcc" (records nothing) and a code save (records nothing). Run
    `makemigrations --check`.
+
+## 9. Final review fixes
+
+Binding; they win over earlier sections (§2, Ruling 142 and §8.5 on the
+button text and the context).
+
+- **Ruling 152 — buttons that say what differs.** "{font} · {header}"
+  alone renders looks that differ only in dark mode, background or
+  corners identically, and for screen-reader users looks that differ
+  only in colour too (the swatch is `aria-hidden`). Now:
+  - For each of background, corners and dark_mode whose value is not the
+    same across the current look and all the looks shown in the row,
+    every button adds its value for that field, in that order. Labels
+    (pgettext context "earlier look"): "Plain background", "Tinted
+    background", "Square corners", "Soft corners", "Round corners"; dark
+    mode uses the `DarkMode` choice labels ("Follow the device", "Always
+    light"). A value no longer among the choices shows its raw key (as
+    the font does, Ruling 143). Example: "Modern · Club colour · Always
+    light".
+  - A look whose accent (normalised), background, font, corners and
+    header equal one of `PRESETS` starts with that preset's label instead
+    of "{font} · {header}" ("Forest" instead of "Standard · Light"); the
+    field labels above still follow when they apply (dark mode is never
+    part of a preset).
+  - Every button carries `<span class="visually-hidden">` (the Django
+    admin's own class in admin/css/base.css) with "colour %(hex)s"
+    (context "earlier look", hex in capitals: "colour #A23B72") between
+    the label and the date, so accessible names differ when only the
+    colour does. No such text when the swatch is empty (an invalid
+    colour).
+  - The `<small>` "until …" stays as it is. The context's `font_label`
+    and `header_label` give way to `label` (the whole visible text) and
+    `colour` (the hidden text, empty without a swatch).
+- **Ruling 153 — the row reads the stored look fresh.**
+  `Appearance.save()` clears the 60-second cache before the admin's
+  transaction commits, so a concurrent read can re-cache the old look,
+  and `Appearance.load()` would then hide the look just replaced.
+  `render_change_form` passes the look from the same fresh query
+  `save_model` uses (`_stored_look()`:
+  `Appearance.objects.filter(pk=1).values(*LOOK).first()`), falling back
+  to `Appearance.load()` only when there is no row.
+- **Ruling 154 — tests that pin the guards.** Mutations that survived the
+  suite now fail a test each: in appearance-admin.js the option check
+  (`option.value === value`) and the six-digit colour guard
+  (`sixDigits.test(value)` before setting the accent), pinned by script
+  text like the other script tests; `_clean` in theming/history.py no
+  longer normalising the colour (a recorded look posted back with the
+  colour in capitals must leave no duplicate); `_until` comparing UTC
+  years instead of Zurich years (with "now" frozen at 12:00 on 1 Jan 2027
+  in Zurich, an entry at 23:30 UTC on 31 Dec 2026, 00:30 in Zurich, shows
+  no year; with "now" at 00:30 on 1 Jan 2027 in Zurich, still 2026 in UTC,
+  an entry at 23:00 on 31 Dec 2026 in Zurich shows its year).
+
+German for the new strings is added later by the controller (§4 style);
+until then the German page shows them in English.
