@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import F, Q
 from django.utils.translation import gettext_lazy as _
 
 from theming.palette import normalize_hex
@@ -385,3 +386,27 @@ class SavedStyle(StoredLook):
     def save(self, *args, **kwargs):
         self.name_key = style_key(self.name)
         super().save(*args, **kwargs)
+
+
+class PlannedLook(StoredLook):
+    """A saved style planned for a stretch of days (Rulings 808, 835, 839): a copy of its name
+    and look at planning time, so changing or removing the style later changes nothing here.
+    The families' pages wear it from the first to the last day, both included, in the club's
+    time zone (Ruling 809); theming.plans looks it up."""
+
+    name = models.CharField(max_length=40)
+    starts_on = models.DateField()
+    ends_on = models.DateField(db_index=True)
+    planned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("planned look")
+        verbose_name_plural = _("planned looks")
+        # Decided even if code writes overlapping plans: the earliest first day wins.
+        ordering = ["starts_on", "id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(ends_on__gte=F("starts_on")), name="plannedlook_ends_after_start"),
+        ]
+
+    def __str__(self):
+        return self.name

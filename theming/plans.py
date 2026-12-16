@@ -1,0 +1,64 @@
+"""A saved style planned for a stretch of days (round 51, Rulings 808-841).
+
+The plans of today and later are cached as one list, for as long as the appearance is, and
+an empty list is cached too: most clubs have no plan, and the home page asks once per
+session row. Today's plan is picked from the list by date, so the switch is exact at the
+club's midnight and costs no query once the list is cached (Ruling 831)."""
+import copy
+
+from django.core.cache import cache
+from django.db import transaction
+from django.utils import timezone
+
+from theming.models import CACHE_SECONDS, LOOK, Appearance, PlannedLook, SavedStyle
+
+PLANS_KEY = "theming.plans"
+
+
+def _plans() -> list[PlannedLook]:
+    """The plans whose last day is today or later, first day first. The cached list can hold
+    a plan that has ended since: ``plan_for`` decides by date, so that is harmless."""
+    plans = cache.get(PLANS_KEY)
+    if plans is None:
+        plans = list(PlannedLook.objects.filter(ends_on__gte=timezone.localdate()))
+        cache.set(PLANS_KEY, plans, CACHE_SECONDS)
+    return plans
+
+
+def plan_for(day) -> PlannedLook | None:
+    """The plan worn on ``day``, if any: the first in order whose days include it."""
+    return next((plan for plan in _plans() if plan.starts_on <= day <= plan.ends_on), None)
+
+
+def planned(appearance: Appearance) -> Appearance:
+    """``appearance`` as the families see it today: itself without a plan, else a copy with
+    the plan's look and its stamp for the versions (Rulings 810, 832). Only the look changes:
+    the name, the logo, the notice and the rest stay the club's own. ``appearance`` itself is
+    never changed, so the cached row stays the club's own look."""
+    plan = plan_for(timezone.localdate())
+    if plan is None:
+        return appearance
+    worn = copy.copy(appearance)  # shallow is enough: the look's fields are strings
+    for name in LOOK:
+        setattr(worn, name, getattr(plan, name))
+    worn.plan_stamp = (plan.id, plan.planned_at)
+    return worn
+
+
+def make_plan(style: SavedStyle, starts_on, ends_on) -> PlannedLook:
+    """Plan ``style`` from ``starts_on`` to ``ends_on``: a copy of its name and look, the
+    heading font as stored (Ruling 839)."""
+    return PlannedLook.objects.create(
+        name=style.name, starts_on=starts_on, ends_on=ends_on,
+        **{name: getattr(style, name) for name in LOOK},
+    )
+
+
+def forget_plans() -> None:
+    cache.delete(PLANS_KEY)
+
+
+def forget_plans_once_committed(**kwargs) -> None:
+    """After a plan is saved or removed: a read inside the same transaction cannot put the
+    old list back, since the key goes only once the change is visible to every request."""
+    transaction.on_commit(forget_plans)
