@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 07:55+0100\n"
+"POT-Creation-Date: 2026-12-16 08:03+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -242,6 +242,9 @@ msgstr "Name"
 
 msgid "Email"
 msgstr "E-Mail"
+
+msgid "Example"
+msgstr "Beispiel"
 
 #, python-format
 msgid "New details: %(when_and_where)s"
@@ -511,9 +514,6 @@ msgstr "Zur Startseite"
 
 msgid "Coming up"
 msgstr "Demnächst"
-
-msgid "Example"
-msgstr "Beispiel"
 
 #, python-format
 msgid "%(taken)s of %(max)s places taken"
@@ -1322,6 +1322,12 @@ msgstr ""
 "Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch "
 "einmal."
 
+#. Translators: the description of a session's link preview picture.
+#, python-format
+msgctxt "link card"
+msgid "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s"
+msgstr "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s"
+
 msgid "There are not enough places left for that many people."
 msgstr "Für so viele Personen sind nicht mehr genügend Plätze frei."
 
@@ -1347,6 +1353,22 @@ msgstr "Ecken sanft"
 msgctxt "earlier look"
 msgid "Round corners"
 msgstr "Ecken rund"
+
+msgctxt "earlier look"
+msgid "No pattern"
+msgstr "Kein Muster"
+
+msgctxt "earlier look"
+msgid "Dots"
+msgstr "Punktmuster"
+
+msgctxt "earlier look"
+msgid "Waves"
+msgstr "Wellenmuster"
+
+msgctxt "earlier look"
+msgid "Confetti"
+msgstr "Konfettimuster"
 
 msgctxt "earlier look"
 msgid "Dark mode follows the device"
@@ -1524,6 +1546,18 @@ msgstr "Hell"
 msgid "Club colour"
 msgstr "Vereinsfarbe"
 
+msgid "No pattern"
+msgstr "Kein Muster"
+
+msgid "Dots"
+msgstr "Punkte"
+
+msgid "Waves"
+msgstr "Wellen"
+
+msgid "Confetti"
+msgstr "Konfetti"
+
 msgid "Follow the device"
 msgstr "Wie das Gerät"
 
@@ -1544,6 +1578,16 @@ msgstr "Kopfzeile"
 
 msgid "The band at the top of every page."
 msgstr "Das Band zuoberst auf jeder Seite."
+
+msgid "Pattern"
+msgstr "Muster"
+
+msgid ""
+"A quiet pattern in the header band, in a tone of its own colour. It stays "
+"clear of the club name."
+msgstr ""
+"Ein dezentes Muster im Band zuoberst, in einem Ton seiner eigenen Farbe. Der "
+"Vereinsname bleibt frei."
 
 msgid ""
 "Phones and computers set to dark mode get a dark version of the pages. "
