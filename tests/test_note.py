@@ -1262,7 +1262,7 @@ def test_no_link_for_view_only_organisers_but_the_record(client, organiser):
     html = session_page(client, s)
     assert note_url(s) not in html
     panel = notes_panel(html)
-    assert "Notes sent" in html and "Bring shoes" in panel
+    assert "Notes to the families" in html and "Bring shoes" in panel
 
 
 def test_record_lists_each_note_newest_first(admin_client, organiser, settings):
@@ -1274,7 +1274,7 @@ def test_record_lists_each_note_newest_first(admin_client, organiser, settings):
     make_signup(s, email="")
     services.send_note(s, "One line only", False, organiser, now=sent_at + timedelta(hours=2))
     panel = notes_panel(session_page(admin_client, s))
-    assert "Notes sent" in session_page(admin_client, s)
+    assert "Notes to the families" in session_page(admin_client, s)
     assert panel.index("One line only") < panel.index("First line")
     assert "July 15, 2027, 14:02 · 2 families · organiser" in panel
     assert "July 15, 2027, 16:02 · 2 families · organiser" in panel

@@ -495,3 +495,27 @@ def test_the_change_page_links_the_sheet_once_before_its_own_style(admin_client)
     head = html[:html.index("</head>")]
     assert head.count(link) == 1
     assert head.index(static("admin/css/forms.css")) < head.index(link) < head.index("#id_title{")
+
+
+# ---- task 4: the notes heading (Ruling 935) ----
+
+def notes_panel(html) -> str:
+    start = html.index('<section class="module aligned notes-panel"')
+    return html[start:html.index("</section>", start)]
+
+
+def test_the_notes_panel_is_named_for_the_families(admin_client):
+    s = make_session()
+    panel = notes_panel(page(admin_client, change_url(s)).content.decode())
+    assert '<h2 id="notes-heading">Notes to the families</h2>' in panel
+    assert "Notes sent" not in panel
+
+
+def test_the_write_link_is_still_the_panels_first_line(admin_client):
+    s = make_session()
+    panel = notes_panel(page(admin_client, change_url(s)).content.decode())
+    after_heading = panel.split("</h2>", 1)[1].lstrip()
+    note = reverse("admin:signups_session_note", args=[s.pk])
+    assert after_heading.startswith(
+        f'<div class="form-row notes-actions"><a class="button" href="{note}">Write to the families</a></div>'
+    )
