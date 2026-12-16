@@ -84,7 +84,8 @@ def plan_label(plan: PlannedLook, today) -> str:
     (Ruling 836)."""
     label = _("%(name)s, %(days)s") % {"name": plan.name, "days": days_of(plan)}
     if plan.starts_on <= today <= plan.ends_on:
-        label = f"{label} ({_('running now')})"
+        running = _("running now")  # outside the f-string, where makemessages finds it
+        label = f"{label} ({running})"
     return label
 
 

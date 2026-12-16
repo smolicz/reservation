@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 17:29+0100\n"
+"POT-Creation-Date: 2026-12-16 17:53+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2237,6 +2237,22 @@ msgstr ""
 "Für die Vorlage «%(name)s» war kein Platz mehr: Es werden sechs Vorlagen "
 "aufbewahrt. Entfernen Sie eine und speichern Sie erneut."
 
+#, python-format
+msgid "Plans removed: %(names)s."
+msgstr "Pläne entfernt: %(names)s."
+
+#, python-format
+msgid "Plan “%(name)s” saved."
+msgstr "Plan «%(name)s» gespeichert."
+
+#, python-format
+msgid ""
+"The style “%(name)s” was not planned: the plans or styles changed meanwhile. "
+"Check them and plan it again."
+msgstr ""
+"Die Vorlage «%(name)s» wurde nicht geplant: Pläne oder Vorlagen haben sich "
+"inzwischen geändert. Bitte prüfen und nochmals planen."
+
 msgid ""
 "Your colour was made a little darker for links, so that text stays readable."
 msgstr ""
@@ -2288,6 +2304,29 @@ msgstr ""
 msgid "Remove styles"
 msgstr "Vorlagen entfernen"
 
+msgid "Plan for a while"
+msgstr "Für eine Zeit planen"
+
+msgid ""
+"The site shows this style on these days and then goes back to the look above "
+"by itself."
+msgstr ""
+"Die Website zeigt diese Vorlage an diesen Tagen und kehrt danach von selbst "
+"zum Erscheinungsbild oben zurück."
+
+#. Translators: the first day a saved style is planned for, as in "from 1 December".
+msgctxt "plan"
+msgid "from"
+msgstr "vom"
+
+#. Translators: the last day a saved style is planned for, as in "until 26 December".
+msgctxt "plan"
+msgid "until"
+msgstr "bis"
+
+msgid "Remove plans"
+msgstr "Pläne entfernen"
+
 msgid ""
 "Standard uses each device's own letters. The others come with the site, so "
 "every family sees the same letters."
@@ -2332,6 +2371,25 @@ msgid "You already have six styles. Remove one to save another."
 msgstr ""
 "Sie haben schon sechs Vorlagen. Entfernen Sie eine, um eine weitere zu "
 "speichern."
+
+msgid "Choose a style, a first and a last day."
+msgstr "Bitte Vorlage, ersten und letzten Tag wählen."
+
+msgid "The last day is before the first."
+msgstr "Der letzte Tag liegt vor dem ersten."
+
+msgid "The last day is in the past."
+msgstr "Der letzte Tag ist schon vorbei."
+
+msgid "This style is being removed."
+msgstr "Diese Vorlage wird gerade entfernt."
+
+#, python-format
+msgid "This overlaps “%(name)s”."
+msgstr "Das überschneidet sich mit «%(name)s»."
+
+msgid "Up to six plans. Remove one first."
+msgstr "Höchstens sechs Pläne. Bitte zuerst einen entfernen."
 
 msgid "Enter a colour as six hex digits, for example #1f6f5c."
 msgstr ""
@@ -2593,6 +2651,28 @@ msgstr "eigene Vorlage"
 
 msgid "saved styles"
 msgstr "eigene Vorlagen"
+
+msgid "planned look"
+msgstr "geplantes Erscheinungsbild"
+
+msgid "planned looks"
+msgstr "geplante Erscheinungsbilder"
+
+#, python-format
+msgid "%(name)s, %(days)s"
+msgstr "%(name)s, %(days)s"
+
+msgid "running now"
+msgstr "läuft jetzt"
+
+#, python-format
+msgid ""
+"Until %(date)s the site, with its icons and pictures, shows the style "
+"“%(name)s”. Changes to the look apply from %(next)s, everything else at once."
+msgstr ""
+"Bis zum %(date)s zeigt die Website – auch mit ihren Symbolen und Bildern – "
+"die Vorlage «%(name)s». Änderungen am Erscheinungsbild gelten ab dem "
+"%(next)s, alles andere sofort."
 
 msgid "Forest"
 msgstr "Wald"
