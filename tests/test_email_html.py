@@ -157,7 +157,7 @@ GOLDEN = {
         "Note about «Play afternoon»",
         "Hello Anna,\n"
         "\n"
-        "A note from Family Club about Play afternoon:\n"
+        "A note from Family Club about «Play afternoon»:\n"
         "\n"
         "Please bring indoor shoes.\n"
         "We meet at the back entrance.\n"
@@ -391,7 +391,7 @@ def test_reminder_html_has_the_same_sentences(english):
         "You do not need to do anything.",
     ]),
     (messages.NOTE, [
-        "A note from Family Club about Play afternoon:",
+        "A note from Family Club about «Play afternoon»:",
         "Please bring indoor shoes.<br>We meet at the back entrance.",
     ]),
 ])

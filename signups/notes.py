@@ -88,6 +88,7 @@ def preview_html(session: Session, signup: Signup, text: str) -> str:
         "session": session,
         "urls": SignupUrls("#", "#", "#"),
         "club_name": theme.club_name,
+        "moves_up": services.moves_up_automatically(),  # a waiting family's line (Ruling 249)
         "note": text,
     }
     with translation.override(settings.LANGUAGE_CODE):

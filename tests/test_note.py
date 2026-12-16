@@ -37,6 +37,7 @@ def _english(settings):
     settings.LANGUAGE_CODE = "en"
     settings.TIME_ZONE = "Europe/Zurich"
     settings.SITE_URL = "https://club.example"
+    settings.CLUB_NAME = "Family Club"
 
 
 @pytest.fixture
@@ -159,6 +160,60 @@ def test_the_email_greets_the_family_and_has_its_own_manage_button():
     manage = signup_urls(signup).manage
     assert f'href="{manage}"' in message.html and manage in message.body
     assert "Manage my sign-up" in message.html
+
+
+def test_the_email_opens_with_the_club_and_the_title_in_quotes():  # Ruling 257
+    _signup, message = note_message("Bring shoes", title="Fun <b>day</b>")
+    assert "A note from Family Club about «Fun &lt;b&gt;day&lt;/b&gt;»:" in message.html
+    assert "A note from Family Club about «Fun <b>day</b>»:" in message.body
+
+
+def note_cell(html):
+    """The style of the table cell that holds the organiser's words."""
+    return re.search(r'<td style="([^"]*)">Bring', html).group(1).replace(" ", "")
+
+
+def test_a_long_link_wraps_inside_the_note_box():  # Ruling 250
+    link = "https://maps.example/" + "x" * 200
+    _signup, message = note_message(f"Bring shoes. Map: {link}")
+    style = note_cell(message.html)
+    for declaration in ("word-wrap:break-word", "overflow-wrap:anywhere", "word-break:break-word"):
+        assert declaration in style, declaration
+    assert link in message.html and link in message.body  # whole: nothing cut or hyphenated
+
+
+# A waiting family is told where it stands (Ruling 249), with the waiting list's own words.
+AUTOMATIC = "If a place becomes free, you get it automatically and we email you."
+BY_HAND = "If a place becomes free, the club will contact you."
+
+
+def test_a_waiting_family_learns_it_has_no_place_yet():
+    s = make_session()
+    make_signup(s, name="Anna")
+    make_signup(s, status=Signup.Status.WAITING, waiting_since=timezone.now() - timedelta(hours=1))
+    will = make_signup(s, name="Will", status=Signup.Status.WAITING)
+    message = messages.build_message(messages.NOTE, will, note="Bring shoes")
+    line = f"You are number 2 on the waiting list. {AUTOMATIC}"
+    for text in (message.html, message.body):
+        assert line in text
+        # After the note, before the session's facts.
+        assert text.index("Bring shoes") < text.index(line) < text.index("Community hall")
+
+
+def test_the_waiting_line_promises_nothing_the_payment_module_cannot_keep(settings):
+    settings.PAYMENT_BACKEND = "tests.test_waiting_member_pages.OnlinePayments"
+    s = make_session()
+    will = make_signup(s, name="Will", status=Signup.Status.WAITING)
+    message = messages.build_message(messages.NOTE, will, note="Bring shoes")
+    for text in (message.html, message.body):
+        assert f"You are number 1 on the waiting list. {BY_HAND}" in text
+        assert AUTOMATIC not in text
+
+
+def test_a_family_with_a_place_gets_no_waiting_line():
+    _signup, message = note_message("Bring shoes")
+    for text in (message.html, message.body):
+        assert "waiting list" not in text
 
 
 # --- sending (§8.8, §8.9) -----------------------------------------------------
@@ -509,7 +564,7 @@ def test_preview_shows_the_email_the_count_and_the_send_button(admin_client):
     email = srcdoc(html)
     assert "Hello Anna," in email  # the first family, as it will get it
     assert "Bring &lt;shoes&gt;<br>and a snack" in email
-    assert "A note from" in email and "Play afternoon" in email
+    assert "A note from Family Club about «Play afternoon»:" in email
     for signup in (first, second):  # no family's link in the organiser's page
         assert signup.token not in html
     assert 'href="#"' in email
