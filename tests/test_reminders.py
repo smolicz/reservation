@@ -7,6 +7,7 @@ from django.core import mail
 from django.core.management import CommandError, call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from django.utils import timezone
 
 from modules.notifications import NotificationError
@@ -15,7 +16,7 @@ from signups.models import Session, Signup
 from tests.factories import make_session, make_signup
 from tests.test_admin import EN, change_url, session_post
 from tests.test_stale_admin_pages import fresh
-from tests.test_waiting_admin import signup_post, signup_url
+from tests.test_waiting_admin import row, signup_post, signup_url, table
 
 pytestmark = pytest.mark.django_db
 CONFIRMED, WAITING, PENDING, CANCELLED = (
@@ -106,49 +107,87 @@ def test_an_organiser_added_confirmed_signup_inside_the_window_is_due():
     assert due(NOW) == [a.pk]
 
 
-def test_due_reminders_makes_two_queries_for_3_and_for_30_signups():
+@pytest.mark.parametrize("count", [3, 30])
+def test_due_reminders_makes_two_queries_whatever_the_number_of_signups(count):
     s = session_with_cutoff_at(NOW + 10 * HOUR)
-    for _ in range(3):
+    for _ in range(count):
         make_signup(s)
-    with CaptureQueriesContext(connection) as three:
+    with CaptureQueriesContext(connection) as queries:
         got = reminders.due_reminders(NOW)
+        assert len(got) == count
         assert [x.session.title for x in got]  # attached without a query
-    for _ in range(27):
-        make_signup(s)
-    with CaptureQueriesContext(connection) as thirty:
-        assert len(reminders.due_reminders(NOW)) == 30
-        [x.session.title for x in reminders.due_reminders(NOW)]
-    assert len(three) == 2 and len(thirty) == 4  # two calls of two
+    assert len(queries) == 2
 
 
 # ---- _give_place ----
 
-def test_give_place_inside_the_window_sets_reminded_at_before_it_clears():
+def test_confirm_signup_inside_the_window_sets_reminded_at():
     now = NOW
     s = session_with_cutoff_at(now + 10 * HOUR)
     p = make_signup(s, status=PENDING, confirmed_at=None)
-    services._give_place(p, now)
+    assert services.confirm_signup(p, now) == services.ConfirmOutcome.CONFIRMED
     assert fresh(p).reminded_at == now
+
+
+def test_confirm_signup_before_the_window_clears_reminded_at():
+    now = NOW
     early = session_with_cutoff_at(now + 30 * HOUR)
     q = make_signup(early, status=PENDING, confirmed_at=None, reminded_at=now)
+    assert services.confirm_signup(q, now) == services.ConfirmOutcome.CONFIRMED
+    assert fresh(q).reminded_at is None
+
+
+def test_give_place_at_the_exact_opening_instant_sets_reminded_at():
+    now = NOW
+    s = session_with_cutoff_at(now + 24 * HOUR)
+    assert reminders.reminder_opens_at(s) == now
+    p = make_signup(s, status=PENDING, confirmed_at=None)
+    services._give_place(p, now)
+    assert fresh(p).reminded_at == now
+    just_before = session_with_cutoff_at(now + 24 * HOUR + timedelta(seconds=1))
+    q = make_signup(just_before, status=PENDING, confirmed_at=None, reminded_at=now)
     services._give_place(q, now)
     assert fresh(q).reminded_at is None
 
 
-def test_move_up_and_rejoin_follow_the_same_rule():
+def late_cancelled(session, now, **kw):
+    """A sign-up confirmed before the cutoff that deregistered after it: a real late cancel."""
+    signup = make_signup(session, confirmed_at=session.cutoff_at - 48 * HOUR, **kw)
+    services.cancel_signup(signup, now)
+    assert fresh(signup).late_cancel and fresh(signup).status == CANCELLED
+    return signup
+
+
+def test_rejoining_after_an_early_cancel_before_the_window_clears_reminded_at():
+    # A late cancel happens after the cutoff, when the window is always open, so the
+    # "before the window" case can only be an early cancel.
+    now = NOW
+    s = session_with_cutoff_at(now + 40 * HOUR)
+    r = make_signup(s, reminded_at=now)
+    services.cancel_signup(r, now)
+    services.rejoin_signup(fresh(r), now)
+    assert fresh(r).status == CONFIRMED and fresh(r).reminded_at is None
+
+
+def test_rejoining_after_a_real_late_cancel_inside_the_window_sets_reminded_at():
+    now = NOW
+    s = session_with_cutoff_at(now - HOUR)  # cutoff passed: the cancel is late
+    s.starts_at = now + 23 * HOUR  # still open for rejoining
+    s.save()
+    assert s.cutoff_at == now - HOUR and s.is_open(now)
+    r = late_cancelled(s, now)
+    assert services.rejoin_signup(fresh(r), now) == CONFIRMED
+    got = fresh(r)
+    assert not got.late_cancel and got.reminded_at == now
+
+
+def test_move_up_gives_the_waiting_family_a_place_and_the_window_rule():
     now = timezone.now()
     s = session_with_cutoff_at(now + 10 * HOUR, max_people=2)
     holder = make_signup(s, adults=1, children=1)
     waiting = make_signup(s, status=WAITING, adults=1, children=1)
     services.cancel_signup(holder, now)
     assert fresh(waiting).status == CONFIRMED and fresh(waiting).reminded_at is not None
-    # rejoin after a late cancel, window not open yet
-    later = session_with_cutoff_at(now + 40 * HOUR)
-    r = make_signup(later, reminded_at=None)
-    services.cancel_signup(r, now)
-    Signup.objects.filter(pk=r.pk).update(reminded_at=now)
-    services.rejoin_signup(fresh(r), now)
-    assert fresh(r).status == CONFIRMED and fresh(r).reminded_at is None
 
 
 # ---- sending ----
@@ -252,13 +291,13 @@ def test_command_reports_the_count(notifier):
     assert run()[0] == "Sent 2 reminders.\n"
 
 
-def test_command_failures_go_to_stderr_and_exit_1(notifier):
+def test_command_failure_is_one_error_line_and_exit_1(notifier):
     s = session_with_cutoff_at(now_s() + 10 * HOUR)
     ok, bad = make_signup(s), make_signup(s)
     notifier.fail = {bad.pk}
     out, err, error = run()
-    assert out == "Sent 1 reminder.\n" and err == "1 could not be sent.\n"
-    assert isinstance(error, CommandError)
+    assert out == "Sent 1 reminder.\n" and err == ""
+    assert isinstance(error, CommandError) and str(error) == "1 could not be sent."
 
 
 def test_dry_run_prints_and_claims_nothing(notifier):
@@ -336,3 +375,100 @@ def test_the_signup_page_shows_the_field_read_only_and_the_stale_check_passes(ad
     r = admin_client.post(signup_url(a), signup_post(a, name="Renamed"), **EN)
     assert r.status_code == 302
     assert fresh(a).name == "Renamed" and fresh(a).reminded_at is not None
+
+
+# ---- the admin never writes reminded_at back ----
+
+CLAIM = timezone.now().replace(microsecond=0) + timedelta(minutes=5)
+
+
+@pytest.fixture
+def claimed_behind_the_page(monkeypatch):
+    """A cron claim lands after the page loaded the sign-up and before it saves."""
+    from signups import admin as signup_admin
+
+    original = signup_admin._prepare_for_save
+
+    def claim_then_prepare(signup, is_new):
+        if not is_new:
+            Signup.objects.filter(pk=signup.pk).update(reminded_at=CLAIM)
+        return original(signup, is_new)
+
+    monkeypatch.setattr(signup_admin, "_prepare_for_save", claim_then_prepare)
+
+
+def test_the_signup_page_does_not_undo_a_claim_made_meanwhile(admin_client, claimed_behind_the_page):
+    s = session_with_cutoff_at(now_s() + 10 * HOUR)
+    a = make_signup(s)
+    r = admin_client.post(signup_url(a), signup_post(a, name="Renamed"), **EN)
+    assert r.status_code == 302
+    assert fresh(a).name == "Renamed" and fresh(a).reminded_at == CLAIM
+
+
+def test_the_signup_page_still_saves_the_timestamps_it_sets(admin_client, claimed_behind_the_page):
+    s = session_with_cutoff_at(now_s() + 10 * HOUR, max_people=1)
+    make_signup(s)
+    a = make_signup(s, status=WAITING)
+    r = admin_client.post(signup_url(a), signup_post(a, status=CANCELLED), **EN)
+    assert r.status_code == 302
+    got = fresh(a)
+    assert got.status == CANCELLED and got.cancelled_at is not None and got.waiting_since is None
+    assert got.reminded_at == CLAIM
+
+
+def test_the_session_page_does_not_undo_a_claim_made_meanwhile(admin_client, claimed_behind_the_page):
+    s = session_with_cutoff_at(now_s() + 10 * HOUR)
+    a = make_signup(s)
+    data = session_post(s)
+    data.update(table(row(0, a, name="Renamed")))
+    r = admin_client.post(change_url(s), data, **EN)
+    assert r.status_code == 302
+    assert fresh(a).name == "Renamed" and fresh(a).reminded_at == CLAIM
+
+
+def test_a_session_page_inline_status_change_still_saves_its_timestamps(admin_client, claimed_behind_the_page):
+    s = session_with_cutoff_at(now_s() + 10 * HOUR)
+    a = make_signup(s)
+    data = session_post(s)
+    data.update(table(row(0, a, status=CANCELLED)))
+    r = admin_client.post(change_url(s), data, **EN)
+    assert r.status_code == 302
+    got = fresh(a)
+    assert got.status == CANCELLED and got.cancelled_at is not None and got.reminded_at == CLAIM
+
+
+def test_an_organiser_added_signup_inside_the_window_is_due_via_the_inline(admin_client):
+    s = session_with_cutoff_at(now_s() + 10 * HOUR)
+    data = session_post(s)
+    data.update({
+        "signups-TOTAL_FORMS": 1, "signups-INITIAL_FORMS": 0,
+        "signups-0-name": "Added", "signups-0-email": "added@example.ch",
+        "signups-0-adults": 1, "signups-0-children": 0, "signups-0-status": CONFIRMED,
+    })
+    r = admin_client.post(change_url(s), data, **EN)
+    assert r.status_code == 302
+    added = Signup.objects.get(email="added@example.ch")
+    assert added.status == CONFIRMED and added.reminded_at is None
+    assert added.pk in due(timezone.now())
+
+
+def test_an_organiser_added_signup_inside_the_window_is_due_via_the_add_view(admin_client):
+    s = session_with_cutoff_at(now_s() + 10 * HOUR)
+    r = admin_client.post(reverse("admin:signups_signup_add"), {
+        "session": s.pk, "name": "Added", "email": "added@example.ch",
+        "adults": 1, "children": 0, "status": CONFIRMED,
+    }, **EN)
+    assert r.status_code == 302
+    added = Signup.objects.get(email="added@example.ch")
+    assert added.reminded_at is None and added.pk in due(timezone.now())
+
+
+def test_a_start_change_with_an_edited_inline_row_clears_reminders_and_saves_the_edit(admin_client):
+    s = session_with_cutoff_at(now_s() + 10 * HOUR)
+    a, b = reminded_signup(s), reminded_signup(s)
+    data = session_post(s, **local(s.starts_at + timedelta(days=3)))
+    data.update(table(row(0, a, name="Renamed"), row(1, b)))
+    r = admin_client.post(change_url(s), data, **EN)
+    assert r.status_code == 302
+    assert fresh(a).name == "Renamed" and fresh(a).reminded_at is None
+    assert fresh(b).reminded_at is None

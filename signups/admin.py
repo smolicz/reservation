@@ -10,10 +10,21 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from signups import pictures, services
-from signups.reminders import reminder_opens_at
 from signups.links import session_url
 from signups.models import Session, SessionPicture, Signup, queue_order
+from signups.reminders import reminder_opens_at
 from signups.sharing import share_text, whatsapp_url
+
+
+def _fields_but_reminded() -> list[str]:
+    """Every column an admin save may write: all but the key and `reminded_at`.
+
+    A cron claim between this page's load and save must not be undone by writing
+    the old value back (SQLite's IMMEDIATE lock serialises that; PostgreSQL does not)."""
+    return [
+        f.name for f in Signup._meta.concrete_fields
+        if not f.primary_key and f.name != "reminded_at"
+    ]
 
 
 def _prepare_for_save(signup: Signup, is_new: bool) -> None:
@@ -424,8 +435,12 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 
     def save_formset(self, request, form, formset, change):
         for signup in formset.save(commit=False):
-            _prepare_for_save(signup, is_new=signup.pk is None)
-            signup.save()
+            is_new = signup.pk is None
+            _prepare_for_save(signup, is_new=is_new)
+            if is_new:
+                signup.save()
+            else:
+                signup.save(update_fields=_fields_but_reminded())
         for removed in formset.deleted_objects:
             removed.delete()
         formset.save_m2m()
@@ -478,10 +493,16 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
         )
         if old_session_id not in (None, obj.session_id) and obj.status == Signup.Status.WAITING:
             obj.waiting_since = timezone.now()  # another session's list: joins it at the end
-        if old_session_id not in (None, obj.session_id):
-            obj.reminded_at = None  # the new session's window decides
+        moved_session = old_session_id not in (None, obj.session_id)
+        if moved_session:
+            obj.reminded_at = None  # the new session's window decides (shown on the page)
         _prepare_for_save(obj, is_new=not change)
-        super().save_model(request, obj, form, change)
+        if change:
+            obj.save(update_fields=_fields_but_reminded())  # never writes reminded_at back
+            if moved_session:
+                Signup.objects.filter(pk=obj.pk).update(reminded_at=None)
+        else:
+            obj.save()
         # A family put on the waiting list by hand while places are free moves
         # straight up again: nobody waits for a place that is free.
         moved = _move_up_sessions([obj.session_id, old_session_id] if old_session_id else [obj.session_id])

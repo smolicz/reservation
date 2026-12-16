@@ -21,5 +21,4 @@ class Command(BaseCommand):
         if sent:
             self.stdout.write(f"Sent {_count(sent, 'reminder', 'reminders')}.")
         if failed:
-            self.stderr.write(f"{failed} could not be sent.")
-            raise CommandError("Some reminders could not be sent.")
+            raise CommandError(f"{failed} could not be sent.")
