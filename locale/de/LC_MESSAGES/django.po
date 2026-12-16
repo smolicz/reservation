@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 19:03+0100\n"
+"POT-Creation-Date: 2026-12-16 19:13+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -139,6 +139,15 @@ msgstr "In der Liste auf dem Handy"
 msgid "In the list on larger screens"
 msgstr "In der Liste auf grösseren Bildschirmen"
 
+msgid "What and where"
+msgstr "Was und wo"
+
+msgid "When"
+msgstr "Wann"
+
+msgid "Places and fee"
+msgstr "Plätze und Eintritt"
+
 msgid "Cancelled"
 msgstr "Abgesagt"
 
@@ -147,9 +156,6 @@ msgstr "Beispiel"
 
 msgid "In the spotlight"
 msgstr "Im Rampenlicht"
-
-msgid "When"
-msgstr "Wann"
 
 msgid "Places"
 msgstr "Plätze"
@@ -173,6 +179,17 @@ msgid "%(n)s on the waiting list"
 msgid_plural "%(n)s on the waiting list"
 msgstr[0] "%(n)s auf der Warteliste"
 msgstr[1] "%(n)s auf der Warteliste"
+
+msgid "Has taken place"
+msgstr "Hat stattgefunden"
+
+#, python-format
+msgid "Called off on %(date)s"
+msgstr "Abgesagt am %(date)s"
+
+#, python-format
+msgid "Reason: %(reason)s"
+msgstr "Grund: %(reason)s"
 
 msgid "headcount"
 msgstr "Teilnehmerzahl"
@@ -1214,6 +1231,9 @@ msgstr "%(weekday)s %(day)s., %(time)s"
 
 msgid "No sessions in this period."
 msgstr "In diesem Zeitraum sind keine Anlässe geplant."
+
+msgid "Notes to the families"
+msgstr "Mitteilungen an die Familien"
 
 #, python-format
 msgid "not reached: %(names)s"

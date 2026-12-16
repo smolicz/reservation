@@ -8,8 +8,6 @@ from django.contrib.messages import get_messages
 from django.core import mail
 from django.core.cache import cache
 from django.urls import reverse
-from django.utils import translation
-from django.utils.translation import gettext
 
 from signups.models import Signup
 from signups.notes import note_recipients
@@ -35,12 +33,9 @@ def test_session_page_offers_the_note_in_german(admin_client):
     s = make_session()
     make_signup(s)
     html = admin_client.get(reverse("admin:signups_session_change", args=[s.pk]), **DE).content.decode()
-    # The heading's msgid is "Notes to the families" since round 47 (Ruling 935). Until the
-    # catalogue has its German («Mitteilungen an die Familien»), this checks the msgid; pin the
-    # German words here once it does.
-    with translation.override("de"):
-        heading = gettext("Notes to the families")
-    assert f'<h2 id="notes-heading">{heading}</h2>' in html and "Gesendete Mitteilungen" not in html
+    # The heading is «Mitteilungen an die Familien» since round 47 (Ruling 935).
+    assert '<h2 id="notes-heading">Mitteilungen an die Familien</h2>' in html
+    assert "Gesendete Mitteilungen" not in html
     assert "Den Familien schreiben" in html
     assert "Noch keine Mitteilungen gesendet." in html
 
