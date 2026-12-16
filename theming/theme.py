@@ -165,6 +165,7 @@ class Theme:
     heading_stack: str = FONT_STACKS["standard"]  # --heading-font, only when it differs from font_stack
     heading_font_preload: str | None = None  # the heading family's latin file, if not the text font's
     text_size: str = "standard"  # "standard" or "larger": the members' pages' root size
+    logo_alone: bool = False  # the tick; the header shows the logo alone only with a logo_url
 
     @property
     def icon_url(self) -> str:
@@ -308,6 +309,7 @@ def theme_from(appearance: Appearance) -> Theme:
         heading_stack=FONT_STACKS.get(heading_font, FONT_STACKS["standard"]),
         heading_font_preload=font_url(heading_face[1], "latin") if heading_face else None,
         text_size="larger" if appearance.text_size == Appearance.TextSize.LARGER else "standard",
+        logo_alone=bool(appearance.logo_alone),
     )
 
 

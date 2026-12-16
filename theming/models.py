@@ -164,6 +164,15 @@ class Appearance(models.Model):
         ),
     )
     club_name = models.CharField(_("Club name"), max_length=100, blank=True)
+    # Part of the club's identity, not its look (Ruling 352): not in LOOK.
+    logo_alone = models.BooleanField(
+        _("Logo only in the header"), default=False,
+        help_text=_(
+            "Tick this if your logo already contains the club name. The header then shows the "
+            "logo larger, without the name beside it; screen readers still read the name. "
+            "Without a logo the header shows the club name."
+        ),
+    )
     welcome_text = models.TextField(_("Welcome text"), max_length=1000, blank=True)
     logo = models.BinaryField(null=True, editable=False)
     logo_type = models.CharField(max_length=20, blank=True, editable=False)
