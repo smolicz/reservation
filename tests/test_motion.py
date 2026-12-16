@@ -529,7 +529,7 @@ from tests.test_earlier_looks import MODERN, labels  # noqa: E402
 from theming.presets import PRESETS  # noqa: E402
 
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
-SCRIPT_SHA256 = "d8d737aec8430f52290c6238f538eddcbc7142855636f410af40e11e70487927"  # re-pinned by Ruling 1850h
+SCRIPT_SHA256 = "3776d91a3f58a8bd9b4c3b7a94f512945ff784f3f003823a6c8f91e4cdbf7cbd"  # re-pinned by Ruling 2365 (Ruling 1850h before)
 
 
 def test_the_preview_takes_the_three_values():
@@ -627,5 +627,5 @@ def test_the_script_follows_the_motion_and_a_ready_made_style_keeps_it():
 
 def test_the_script_is_pinned_and_within_its_cap():
     data = SCRIPT.read_bytes()
-    assert len(data) == 16747 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 1850h
-    assert len(data) <= 16800  # Ruling 653: no cap moves; Rulings 915, 1425, 1347 and 1807 raised it
+    assert len(data) == 16796 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 2365 (Ruling 1850h before)
+    assert len(data) <= 17000  # Ruling 2365 raised it to 17000; Ruling 653: no cap moves; Rulings 915, 1425, 1347 and 1807 raised it

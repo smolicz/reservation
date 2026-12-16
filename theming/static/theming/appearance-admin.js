@@ -382,6 +382,9 @@
   // (Ruling 1343).
   addEventListener("pageshow", function () {
     for (const own of form.elements) {
+      if (!own.name) {
+        continue;
+      }
       const box = own.type === "checkbox" || own.type === "radio";
       const options = [...(own.options || [])];
       const first = Math.max(0, options.findIndex((o) => o.defaultSelected));

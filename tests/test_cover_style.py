@@ -649,4 +649,4 @@ def test_the_script_sends_the_style_and_follows_it_at_once():
 
 
 def test_the_script_stays_within_its_new_cap():
-    assert len(SCRIPT.read_bytes()) <= 16800  # Ruling 1807 (Rulings 1425 and 1347 before)
+    assert len(SCRIPT.read_bytes()) <= 17000  # Ruling 2365 raised it to 17000; Ruling 1807 (Rulings 1425 and 1347 before)

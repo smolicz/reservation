@@ -635,6 +635,18 @@ def test_fields_the_browser_restores_tell_the_rest():
     assert 'new Event(own.options || box ? "change" : "input", { bubbles: true })' in handler
 
 
+
+def test_the_restore_leaves_the_scripts_own_boxes_alone():
+    """Ruling 2365: the loop also met the colour pickers the script adds itself. They have no
+    name and no value in the page as sent, so every load «moved» them, and the second picker,
+    which shows the club colour while there is none, wrote the club colour into the second
+    colour: the look code changed, «Not saved yet.» showed, and a save stored a second colour
+    nobody chose. Only named fields are the page's; the loop skips the rest first."""
+    text = EDITOR_SCRIPT.read_text(encoding="utf-8")
+    handler = text[text.index('addEventListener("pageshow"'):]
+    loop = handler[handler.index("for (const own of form.elements) {") + len("for (const own of form.elements) {"):]
+    assert loop.lstrip().startswith("if (!own.name) {\n        continue;\n      }")
+
 # --- the edge of the header (round 61, Ruling 1710) ---------------------------------------------
 
 @needs_node
