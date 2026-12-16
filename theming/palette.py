@@ -1,7 +1,8 @@
-"""Accessible colour palettes derived from one club colour (WCAG 2.2 AA)."""
+"""Accessible colour palettes derived from one club colour (WCAG 2.2 AA), and an
+optional second colour for the date tiles and the chosen category (round 27)."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 LIGHT_BG = "#f7f5f0"
 LIGHT_CARD = "#ffffff"
@@ -82,6 +83,11 @@ class Palette:
     on_header: str
     pattern: str  # the header pattern's tone; equal to header when the band has none
     adjusted: bool
+    # The second colour (Ruling 281, §8.10): its text and its edge. Without one, equal to
+    # accent, on_accent and edge.
+    second: str = ""
+    on_second: str = ""
+    second_edge: str = ""
 
 
 def step_until(colour: str, towards: str, backgrounds, minimum: float = TEXT_MIN) -> str:
@@ -161,9 +167,30 @@ def _dark(accent: str, tinted: bool, coloured_header: bool) -> Palette:
     )
 
 
+def _with_second(palette: Palette, second: str | None, edge_towards: str) -> Palette:
+    """``palette`` with the second colour's fields (§8.10). The text is whichever of white
+    and ink reads better on it; if even that is below 4.5:1 the colour is nudged away from
+    the text. Its edge follows the club colour's rule, on this palette's backgrounds."""
+    if second is None:
+        return replace(palette, second=palette.accent, on_second=palette.on_accent,
+                       second_edge=palette.edge)
+    on_second = _better_text(second)
+    if contrast(on_second, second) < TEXT_MIN:
+        second = step_until(second, BLACK if on_second == WHITE else WHITE, [on_second])
+    return replace(
+        palette, second=second, on_second=on_second,
+        second_edge=step_until(second, edge_towards, [palette.card, palette.bg], UI_MIN),
+    )
+
+
 def build_palettes(
-    accent: str, tinted: bool = False, coloured_header: bool = False
+    accent: str, tinted: bool = False, coloured_header: bool = False, second: str | None = None
 ) -> tuple[Palette, Palette]:
-    """Return the (light, dark) palettes for a club colour."""
+    """Return the (light, dark) palettes for a club colour and an optional second colour.
+    The backgrounds come from the club colour only."""
     accent = normalize_hex(accent)
-    return _light(accent, tinted, coloured_header), _dark(accent, tinted, coloured_header)
+    second = normalize_hex(second) if second else None
+    return (
+        _with_second(_light(accent, tinted, coloured_header), second, BLACK),
+        _with_second(_dark(accent, tinted, coloured_header), second, WHITE),
+    )

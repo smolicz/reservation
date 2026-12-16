@@ -87,6 +87,14 @@ class Appearance(models.Model):
     accent = models.CharField(
         _("Club colour"), max_length=7, default="#1f6f5c", validators=[validate_colour]
     )
+    second_colour = models.CharField(
+        _("Second colour (optional)"), max_length=7, blank=True, default="",
+        validators=[validate_colour],
+        help_text=_(
+            "Optional. Used sparingly: for the date of each session and the chosen category. "
+            "Buttons and links stay in the club colour."
+        ),
+    )
     background = models.CharField(
         _("Background"), max_length=10, choices=Background, default=Background.PLAIN
     )
@@ -150,6 +158,12 @@ class Appearance(models.Model):
             self.accent = normalize_hex(self.accent)
         except ValueError:
             raise ValidationError({"accent": _invalid_colour()}) from None
+        # Blank means none (Ruling 279); anything else must be a colour.
+        second = (self.second_colour or "").strip()
+        try:
+            self.second_colour = normalize_hex(second) if second else ""
+        except ValueError:
+            raise ValidationError({"second_colour": _invalid_colour()}) from None
         self.club_name = self.club_name.strip()
         super().save(*args, **kwargs)
         cache.delete(CACHE_KEY)
@@ -184,6 +198,7 @@ class EarlierLook(models.Model):
     must still load, and an entry stands alone."""
 
     accent = models.CharField(max_length=7, default="#1f6f5c")
+    second_colour = models.CharField(max_length=7, blank=True, default="")
     background = models.CharField(max_length=10, default=Appearance.Background.PLAIN)
     font = models.CharField(max_length=10, default=Appearance.Font.STANDARD)
     corners = models.CharField(max_length=10, default=Appearance.Corners.SOFT)
@@ -199,8 +214,14 @@ class EarlierLook(models.Model):
         ordering = ["-used_until", "-id"]
 
     def save(self, *args, **kwargs):
+        # A value that is not a colour is kept as it is: history is not the place to refuse it.
         try:
             self.accent = normalize_hex(self.accent)
         except ValueError:
-            pass  # kept as it is: history is not the place to refuse a value
+            pass
+        if self.second_colour.strip():
+            try:
+                self.second_colour = normalize_hex(self.second_colour)
+            except ValueError:
+                pass
         super().save(*args, **kwargs)
