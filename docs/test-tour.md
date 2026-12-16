@@ -79,7 +79,7 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    **Expect:** the home preview changes; the pattern sits at the right end of the band.
    Then **Cards** (after **Corners**): try **Outlined**, then **Bold**.
    **Expect:** every box in both previews (the welcome, each session, the spotlight, the
-   sign-up form) gets a thin line, then a thick dark outline with a solid shadow in the
+   sign-up form) gets a thin line, then a thick outline in the text colour with a solid shadow in the
    club colour. A ready-made style keeps your choice.
    Then **Motion when scrolling** (after **Cards**): choose **Rise** and save; the
    previews stay still, so open the real home page on a phone and scroll.
@@ -90,7 +90,7 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    side. The organiser area, emails and the printable programme keep their size.
 9. **Dark mode:** follow the device, always light or always dark.
    **Expect:** with **Always dark**, every page the families see is dark on every
-   device, and the editor marks the light preview «(not shown)». Printing any page
+   device, and both previews show the dark page; the light one is headed «Light mode: shows the dark page». Printing any page
    (Ctrl+P) gives dark text on white paper in every mode.
 10. Save, change something else, save again; then look under **Recently used**.
     **Expect:** your earlier look is listed with a short description; one click brings

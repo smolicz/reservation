@@ -396,9 +396,9 @@ previews** at the top.
   the others **Same as the text**.
 - **Cards:** how the boxes on the families' pages (the welcome, each session,
   the spotlight, the sign-up form) stand out: **Soft shadow** (the default),
-  **Outlined** (a thin line, no shadow) or **Bold** (a thick dark outline and
-  a solid shadow in the club colour, for a playful look); the ready-made
-  styles leave this choice as it is.
+  **Outlined** (a thin line, no shadow) or **Bold** (a thick outline in the
+  text colour and a solid shadow in the club colour, for a playful look); the
+  ready-made styles leave this choice as it is.
 - **Motion when scrolling:** **No motion** (the default), **Fade in** or
   **Rise** (each session, the spotlight and the calendar box fade in, or fade
   in and rise a little, as families scroll them into view); phones and
@@ -437,8 +437,9 @@ previews** at the top.
   to leave them alone; a note above the previews then says so. **Always
   dark** makes them dark on every device, the same dark version, for a club
   whose look is dark; with the light header your logo then sits on a dark
-  band, so it must read on dark. Both previews stay, so you can compare: the
-  one families never get is headed "(not shown)". Printed pages are always
+  band, so it must read on dark. Both previews stay: each shows what a phone
+  in that mode gets, and the one that shows the other mode's page says so.
+  Printed pages are always
   light, and so are emails, the printed programme and the poster. The
   organiser area keeps its own light and dark switch. The ready-made styles
   leave this choice as it is.

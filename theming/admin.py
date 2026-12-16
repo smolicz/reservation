@@ -432,8 +432,8 @@ def preview_view(request):
         position = COVER_POSITIONS.get(appearance.cover_focus, COVER_POSITIONS["middle"])
         theme = replace(theme, cover=Cover(BLANK, BLANK, 640, 240, 640, 240, position))
     mode = "dark" if request.GET.get("mode") == "dark" else "light"
-    if theme.mode == "light":
-        mode = "light"  # an always-light club's dark preview shows what a dark-mode device gets
+    if theme.mode in ("light", "dark"):
+        mode = theme.mode  # each preview shows what a device in its mode gets (Ruling 656)
     if request.GET.get("page") == "session":
         return render(request, "signups/session_detail.html", preview_context(theme, mode))
     return render(request, "signups/home.html", home_preview_context(theme, mode))
@@ -631,11 +631,14 @@ class AppearanceAdmin(admin.ModelAdmin):
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,
                 "cover_focus": obj.cover_focus, "logo_alone": "1" if obj.logo_alone else "0"}
-        # Both previews stay, so the organiser can compare; the one families never get says so
-        # (Rulings 533, 542). From the form's value, like the note: it changes on the next save.
+        # Each preview shows what a device in its mode gets; the one that shows the other mode's
+        # page says so (Rulings 542, 656). From the form's value, like the note: it changes on
+        # the next save.
         dark_mode = obj.dark_mode
-        light_label = _("Light mode (not shown)") if dark_mode == Appearance.DarkMode.ON else _("Light mode")
-        dark_label = _("Dark mode (not shown)") if dark_mode == Appearance.DarkMode.OFF else _("Dark mode")
+        light_label = (_("Light mode: shows the dark page") if dark_mode == Appearance.DarkMode.ON
+                       else _("Light mode"))
+        dark_label = (_("Dark mode: shows the light page") if dark_mode == Appearance.DarkMode.OFF
+                      else _("Dark mode"))
         context["previews"] = [
             {
                 "mode": mode,

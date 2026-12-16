@@ -115,7 +115,7 @@ class Appearance(models.Model):
         SOFT = "soft", _("Soft shadow")
         # Translators: a style for the cards: a thin line and no shadow.
         OUTLINE = "outline", _("Outlined")
-        # Translators: a style for the cards: a thick dark outline and a solid offset shadow.
+        # Translators: a style for the cards: a thick outline in the text colour and a solid offset shadow.
         BOLD = "bold", _("Bold")
 
     class Motion(models.TextChoices):
@@ -219,8 +219,8 @@ class Appearance(models.Model):
         help_text=_(
             "Phones and computers set to dark mode get a dark version of the pages. "
             "Choose “Always light” if your logo or cover picture does not suit a dark page, "
-            "or “Always dark” if the club's look is dark (your logo must then read on a dark "
-            "background)."
+            "or “Always dark” if the club's look is dark (with the light header, your logo then sits "
+            "on a dark band and must read on dark)."
         ),
     )
     club_name = models.CharField(_("Club name"), max_length=100, blank=True)

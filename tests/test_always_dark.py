@@ -21,6 +21,12 @@ SITE_CSS = Path(__file__).resolve().parent.parent / "signups/static/signups/site
 HELP = (
     "Phones and computers set to dark mode get a dark version of the pages. "
     "Choose “Always light” if your logo or cover picture does not suit a dark page, "
+    "or “Always dark” if the club's look is dark (with the light header, your logo then sits "
+    "on a dark band and must read on dark)."  # Ruling 655
+)
+HELP_0017 = (
+    "Phones and computers set to dark mode get a dark version of the pages. "
+    "Choose “Always light” if your logo or cover picture does not suit a dark page, "
     "or “Always dark” if the club's look is dark (your logo must then read on a dark "
     "background)."
 )
@@ -56,8 +62,19 @@ def test_the_migration_alters_only_the_choice_and_its_help():
         "AlterField", "appearance", "dark_mode")
     assert operation.field.choices == [
         ("auto", "Follow the device"), ("off", "Always light"), ("on", "Always dark")]
-    assert operation.field.help_text == HELP
+    assert operation.field.help_text == HELP_0017
     assert operation.field.max_length == 4
+
+
+def test_a_later_migration_names_the_header_in_the_help():
+    # Ruling 655: only the help text changes; 0017's stays as it was shipped.
+    migration = importlib.import_module("theming.migrations.0020_dark_mode_help").Migration
+    assert migration.dependencies == [("theming", "0019_motion")]
+    [operation] = migration.operations
+    assert (type(operation).__name__, operation.model_name, operation.name) == (
+        "AlterField", "appearance", "dark_mode")
+    assert operation.field.help_text == HELP
+    assert operation.field.default == "auto" and operation.field.max_length == 4
 
 
 def test_no_migration_is_missing():
@@ -174,15 +191,18 @@ def test_follow_the_device_and_always_light_are_as_before(client, stored):
 
 
 @pytest.mark.parametrize("mode", ["light", "dark"])
-def test_the_preview_still_shows_its_own_mode(admin_client, mode):
-    # The editor's light preview stays light, so the organiser can compare (Rulings 530, 533).
+def test_each_preview_shows_what_a_device_in_its_mode_gets(admin_client, mode):
+    # Ruling 656: always dark shows the dark page in both previews, as always light shows the
+    # light page in both; the light preview's heading says so.
     set_appearance(dark_mode="on")
     for page in ("home", "session"):
         html = get_preview(admin_client, mode=mode, page=page)
-        assert f'<html lang="en" data-mode="{mode}">' in html
-        assert inline_css(html) == current_theme().css_for_mode(mode, text=True)
+        assert '<html lang="en" data-mode="dark">' in html
+        assert inline_css(html) == current_theme().css_for_mode("dark", text=True)
         unsaved = get_preview(admin_client, mode=mode, page=page, dark_mode="on")
-        assert f'<html lang="en" data-mode="{mode}">' in unsaved
+        assert '<html lang="en" data-mode="dark">' in unsaved
+    set_appearance(dark_mode="auto")
+    assert f'<html lang="en" data-mode="{mode}">' in get_preview(admin_client, mode=mode)
 
 
 # --- the manifest (Ruling 541) -----------------------------------------------------------------
@@ -322,8 +342,8 @@ def preview_headings(html):
 
 @pytest.mark.parametrize("stored, light, dark", [
     ("auto", "Light mode", "Dark mode"),
-    ("off", "Light mode", "Dark mode (not shown)"),
-    ("on", "Light mode (not shown)", "Dark mode"),
+    ("off", "Light mode", "Dark mode: shows the light page"),
+    ("on", "Light mode: shows the dark page", "Dark mode"),
 ])
 def test_the_preview_headings_say_which_mode_families_get(admin_client, client, stored, light, dark):
     set_appearance(dark_mode=stored)
@@ -340,7 +360,7 @@ def test_the_headings_change_with_the_next_save(admin_client):
     set_appearance()
     assert admin_client.post(CHANGE_URL, form_data(dark_mode="on"), **EN).status_code == 302
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
-    assert preview_headings(html) == ["Light mode (not shown)", "Dark mode", "Email"]
+    assert preview_headings(html) == ["Light mode: shows the dark page", "Dark mode", "Email"]
 
 
 def test_a_failed_save_heads_the_previews_by_the_typed_choice(admin_client):
@@ -348,7 +368,7 @@ def test_a_failed_save_heads_the_previews_by_the_typed_choice(admin_client):
     set_appearance()
     response = admin_client.post(CHANGE_URL, form_data(dark_mode="on", accent="nonsense"), **EN)
     assert response.status_code == 200
-    assert preview_headings(response.content.decode()) == ["Light mode (not shown)", "Dark mode", "Email"]
+    assert preview_headings(response.content.decode()) == ["Light mode: shows the dark page", "Dark mode", "Email"]
 
 
 def test_an_earlier_look_names_always_dark(admin_client):

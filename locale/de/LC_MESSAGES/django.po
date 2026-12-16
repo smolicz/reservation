@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 15:49+0100\n"
+"POT-Creation-Date: 2026-12-16 16:32+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1784,6 +1784,20 @@ msgid "Bold cards"
 msgstr "Karten kräftig"
 
 msgctxt "earlier look"
+msgid "No motion"
+msgstr "Ohne Bewegung"
+
+#. Translators: an earlier look's sessions fade in as they scroll into view.
+msgctxt "earlier look"
+msgid "Fade in"
+msgstr "Einblenden"
+
+#. Translators: an earlier look's sessions fade in and rise a little as they scroll into view.
+msgctxt "earlier look"
+msgid "Rise"
+msgstr "Hochgleiten"
+
+msgctxt "earlier look"
 msgid "No pattern"
 msgstr "Kein Muster"
 
@@ -1946,14 +1960,14 @@ msgstr ""
 msgid "Current logo"
 msgstr "Aktuelles Logo"
 
-msgid "Light mode (not shown)"
-msgstr "Heller Modus (nicht angezeigt)"
+msgid "Light mode: shows the dark page"
+msgstr "Heller Modus: zeigt die dunkle Seite"
 
 msgid "Light mode"
 msgstr "Heller Modus"
 
-msgid "Dark mode (not shown)"
-msgstr "Dunkler Modus (nicht angezeigt)"
+msgid "Dark mode: shows the light page"
+msgstr "Dunkler Modus: zeigt die helle Seite"
 
 msgid "Dark mode"
 msgstr "Dunkler Modus"
@@ -2123,9 +2137,20 @@ msgstr "Sanfter Schatten"
 msgid "Outlined"
 msgstr "Umrandet"
 
-#. Translators: a style for the cards: a thick dark outline and a solid offset shadow.
+#. Translators: a style for the cards: a thick outline in the text colour and a solid offset shadow.
 msgid "Bold"
 msgstr "Kräftig"
+
+msgid "No motion"
+msgstr "Keine Bewegung"
+
+#. Translators: a choice of motion: each session fades in as it scrolls into view.
+msgid "Fade in"
+msgstr "Einblenden"
+
+#. Translators: a choice of motion: each session fades in and rises a little into its place.
+msgid "Rise"
+msgstr "Hochgleiten"
 
 msgid "Light"
 msgstr "Hell"
@@ -2200,6 +2225,16 @@ msgstr "Karten"
 msgid "How the boxes on the families' pages stand out from the page."
 msgstr "Wie sich die Karten auf den Seiten der Familien von der Seite abheben."
 
+msgid "Motion when scrolling"
+msgstr "Bewegung beim Scrollen"
+
+msgid ""
+"How the sessions appear as families scroll. Phones and computers set to "
+"reduce motion never move."
+msgstr ""
+"Wie die Anlässe erscheinen, wenn Familien scrollen. Auf Handys und Computern "
+"mit «Bewegung reduzieren» bewegt sich nichts."
+
 msgid "Header"
 msgstr "Kopfzeile"
 
@@ -2241,14 +2276,14 @@ msgstr ""
 msgid ""
 "Phones and computers set to dark mode get a dark version of the pages. "
 "Choose “Always light” if your logo or cover picture does not suit a dark "
-"page, or “Always dark” if the club's look is dark (your logo must then read "
-"on a dark background)."
+"page, or “Always dark” if the club's look is dark (with the light header, "
+"your logo then sits on a dark band and must read on dark)."
 msgstr ""
 "Handys und Computer im dunklen Modus erhalten eine dunkle Fassung der "
 "Seiten. Wählen Sie «Immer hell», wenn Ihr Logo oder Ihr Titelbild nicht zu "
 "einer dunklen Seite passt, oder «Immer dunkel», wenn der Auftritt des "
-"Vereins dunkel ist (Ihr Logo muss dann auf dunklem Hintergrund gut lesbar "
-"sein)."
+"Vereins dunkel ist (mit der hellen Kopfzeile steht Ihr Logo dann auf einem "
+"dunklen Band und muss darauf gut lesbar sein)."
 
 msgid "Club name"
 msgstr "Vereinsname"

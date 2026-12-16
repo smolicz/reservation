@@ -13,8 +13,9 @@ pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 HELP = ("Handys und Computer im dunklen Modus erhalten eine dunkle Fassung der Seiten. "
         "Wählen Sie «Immer hell», wenn Ihr Logo oder Ihr Titelbild nicht zu einer dunklen "
-        "Seite passt, oder «Immer dunkel», wenn der Auftritt des Vereins dunkel ist (Ihr Logo "
-        "muss dann auf dunklem Hintergrund gut lesbar sein).")
+        "Seite passt, oder «Immer dunkel», wenn der Auftritt des Vereins dunkel ist (mit der "
+        "hellen Kopfzeile steht Ihr Logo dann auf einem dunklen Band und muss darauf gut "
+        "lesbar sein).")  # Ruling 655
 
 
 @pytest.fixture(autouse=True)
@@ -36,8 +37,8 @@ def test_the_choice_and_its_help_in_german(admin_client):
 
 @pytest.mark.parametrize("stored, light, dark", [
     ("auto", "Heller Modus", "Dunkler Modus"),
-    ("off", "Heller Modus", "Dunkler Modus (nicht angezeigt)"),
-    ("on", "Heller Modus (nicht angezeigt)", "Dunkler Modus"),
+    ("off", "Heller Modus", "Dunkler Modus: zeigt die helle Seite"),
+    ("on", "Heller Modus: zeigt die dunkle Seite", "Dunkler Modus"),
 ])
 def test_the_preview_headings_in_german(admin_client, stored, light, dark):
     set_appearance(dark_mode=stored)
