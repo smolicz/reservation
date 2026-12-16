@@ -63,6 +63,8 @@ Open **Website → Appearance**. The previews on the right follow every change a
    **Expect:** text stays readable; a very light colour gets a darker outline on buttons.
 4. Upload a logo (PNG, JPEG or WebP, up to 300 KB).
    **Expect:** its main colours appear under **From your logo**; one click uses one.
+   If the logo already holds the club's name, tick **Logo only in the header**.
+   **Expect:** the previews show the logo larger, without the name beside it.
 5. **Second colour:** click a suggestion.
    **Expect:** the date of each session and the chosen category take it; buttons stay in
    the club colour.
