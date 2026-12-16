@@ -1,17 +1,27 @@
 """Round 34: your own styles (Rulings 388-407; the builder check, §6, binds)."""
+import hashlib
 import importlib
+import re
 from datetime import datetime, timedelta, timezone as dt_timezone
+from html import unescape
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.contrib import admin
 from django.core.management import call_command
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone, translation
 
+from tests.test_appearance_admin import CHANGE_URL, EN, form_data, set_appearance, staff_client
+from tests.test_earlier_looks import labels, row_buttons
+from tests.test_reach_the_club import CONTACT, give_a_cover
 from theming import models as theming_models
+from theming.admin import earlier_looks_for_row
+from theming.forms import AppearanceForm
 from theming.history import LOOK
-from theming.models import EarlierLook, SavedStyle, style_key
+from theming.models import Appearance, EarlierLook, SavedStyle, style_key
 
 pytestmark = pytest.mark.django_db
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
@@ -29,7 +39,7 @@ def _english():
 @pytest.fixture(autouse=True)
 def _appearance():
     """The one row the editor edits."""
-    theming_models.Appearance.load()
+    Appearance.load()
 
 
 def look_of(row) -> dict:
@@ -157,10 +167,6 @@ def test_no_migration_is_missing():
 
 
 # --- the form (Rulings 389-391, 398, 399, 403; plan task 2) ---------------------------------
-
-from tests.test_appearance_admin import form_data  # noqa: E402
-from theming.forms import AppearanceForm  # noqa: E402
-from theming.models import Appearance  # noqa: E402
 
 SIX = ["Summer", "Winter", "Spring", "Autumn", "Christmas market", "Sports day"]
 FULL = "You already have six styles. Remove one to save another."
@@ -307,12 +313,6 @@ def test_a_refused_form_saves_and_removes_nothing():
 
 # --- the admin (Rulings 394, 401, 405, 406; plan task 3) ------------------------------------
 
-import re  # noqa: E402
-from html import unescape  # noqa: E402
-
-from tests.test_appearance_admin import CHANGE_URL, EN, set_appearance, staff_client  # noqa: E402
-from tests.test_reach_the_club import CONTACT, give_a_cover  # noqa: E402
-
 YOURS = ("Your styles", {"fields": ["save_style_as"]})
 YOURS_WITH_TICKS = ("Your styles", {"fields": ["save_style_as", "remove_styles"]})
 
@@ -445,9 +445,6 @@ def test_the_page_gets_the_styles_in_order(admin_client):
 
 # --- the row (Rulings 392, 395, 400, 407; plan task 4) --------------------------------------
 
-import hashlib  # noqa: E402
-from pathlib import Path  # noqa: E402
-
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
 # appearance-admin.js as it was before this round (commit e381daf): Ruling 400 leaves it alone.
@@ -558,12 +555,6 @@ def test_a_long_name_may_wrap_and_a_button_never_overflows():
 
 
 # --- earlier looks named after a style (Rulings 393, 404; plan task 5) ----------------------
-
-from django.db import connection  # noqa: E402
-from django.test.utils import CaptureQueriesContext  # noqa: E402
-
-from tests.test_earlier_looks import labels, row_buttons  # noqa: E402
-from theming.admin import earlier_looks_for_row  # noqa: E402
 
 MODERN = {**BASE, "accent": "#a23b72", "font": "modern", "header": "colour"}  # no ready-made style
 
