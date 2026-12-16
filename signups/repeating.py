@@ -1,14 +1,22 @@
 """Repeating a session: one page asks how often and until when, lists the dates with a tick
 box each, and makes the ticked ones in one go (round 55, Rulings 1101-1125)."""
+from urllib.parse import urlencode
+
 from django import forms
-from django.contrib import admin
+from django.conf import settings
+from django.contrib import admin, messages
+from django.contrib.admin.models import ADDITION, LogEntry
+from django.db import transaction
+from django.http import Http404, HttpResponseBadRequest
+from django.shortcuts import redirect
 from django.template.response import TemplateResponse
-from django.utils import timezone
+from django.urls import reverse
+from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
 from signups.copying import series_dates, until_bounds
-from signups.models import Session
+from signups.models import Session, SessionPicture
 from signups.templatetags.daywords import time_range
 
 EVERY = [
@@ -106,7 +114,66 @@ def _page(request, session: Session, form: RuleForm, *, warning: str = ""):
 
 
 def repeat(request, session: Session):
-    """The page (Rulings 1101, 1104): a GET with the rule's fields shows its dates."""
+    """The page (Rulings 1101, 1104): a GET with the rule's fields shows its dates; Make
+    posts them back with the ticked steps."""
+    if request.method == "POST":
+        return _make(request, session.pk)
     bound = "every" in request.GET or "until" in request.GET
     form = RuleForm(request.GET if bound else None, session=session, now=timezone.now())
     return _page(request, session, form)
+
+
+def _make(request, pk: int):
+    """Make the ticked dates in one transaction (Rulings 1107, 1112, 1116-1119).
+
+    The rule is worked out again from the posted `every` and `until`, and each tick names
+    its step: a rule that does not hold, or a step it does not give, answers 400 and no
+    date is read from the post. Under the source's lock, the dates the session already
+    has are left out (a second click, a reload, a colleague). Then the message and a 303
+    to the sessions list, searched for the title."""
+    # admin.py imports this module for its views, so these come in here.
+    from signups.admin import COPIED_FIELDS, _copy_picture, _day_and_date
+
+    with transaction.atomic():
+        source = Session.objects.select_for_update().filter(pk=pk).first()  # as services._lock does
+        if source is None:
+            raise Http404
+        form = RuleForm(request.POST, session=source, now=timezone.now())
+        if not form.is_valid():
+            return HttpResponseBadRequest()
+        steps = {str(k): (k, start, end) for k, start, end in form.dates}
+        ticked = request.POST.getlist("step")
+        if any(step not in steps for step in ticked):
+            return HttpResponseBadRequest()
+        chosen = sorted(steps[step] for step in set(ticked))
+        taken = taken_starts(source, (start for _k, start, _end in chosen))
+        dates = [(start, end) for _k, start, end in chosen if start not in taken]
+        sessions = []
+        if dates:
+            # Read once for the series: its bytes go into each new session (Ruling 1113).
+            picture = SessionPicture.objects.filter(session_id=source.pk).first()
+            categories = list(source.categories.values_list("pk", flat=True))
+            for start, end in dates:
+                values = {name: getattr(source, name) for name in COPIED_FIELDS}
+                session = Session(**values, starts_at=start, ends_at=end)
+                session.save()  # tidies the place; the model gives the rest its defaults (Ruling 1112)
+                if categories:
+                    session.categories.set(categories)
+                if picture is not None:
+                    _copy_picture(source, session, description=None, focus=None, picture=picture)
+                sessions.append(session)
+            # The history is the club's, in the installation's language (Ruling 1118).
+            with translation.override(settings.LANGUAGE_CODE):
+                history = _("Repeated from “%(title)s”") % {"title": source.title}
+            LogEntry.objects.log_actions(request.user.pk, sessions, ADDITION, change_message=history)
+    if not ticked:
+        return _page(request, source, form, warning=_("Tick at least one date."))
+    if not sessions:
+        return _page(request, source, form, warning=_("These dates are already there."))
+    count = len(sessions)
+    messages.success(request, ngettext(
+        "%(n)d session made, on %(first)s.", "%(n)d sessions made, from %(first)s to %(last)s.", count,
+    ) % {"n": count, "first": _day_and_date(sessions[0].starts_at), "last": _day_and_date(sessions[-1].starts_at)})
+    response = redirect(f'{reverse("admin:signups_session_changelist")}?{urlencode({"q": source.title})}')
+    response.status_code = 303  # after a POST: the list is fetched with GET (Ruling 1119)
+    return response

@@ -5,13 +5,18 @@ from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urlencode
 
 import pytest
+from django.contrib.admin.models import ADDITION, LogEntry
+from django.contrib.contenttypes.models import ContentType
+from django.contrib.messages import get_messages
+from django.core import mail
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from signups import admin as session_admin
 from signups.copying import series_dates, until_bounds
-from signups.models import Session
-from tests.factories import make_session
+from signups.models import Category, Session, SessionNote, SessionPicture
+from tests.factories import make_picture, make_session, make_signup
 from tests.test_admin import change_url
 from tests.test_copy_session import (  # noqa: F401 (admin and frozen are fixtures)
     EN, NOW, ZURICH, admin, frozen, object_tools, playgroup_on, source_session, staff, zurich,
@@ -311,7 +316,11 @@ def test_step_one_asks_how_often_and_until_when(admin):
     assert f"<h2>Wed, Dec. 9, 2026, 09:30{JOINED_DASH}11:00</h2>" in body
     rule = re.search(r'<form method="get" class="repeat-rule" novalidate>.*?</form>', body, re.S).group(0)
     assert "<legend>How often</legend>" in rule
-    radios = re.findall(r'<label class="repeat-choice"><input type="radio" name="every" value="(\d)"[^>]*?( checked)?>\s*([^<]+)</label>', rule)
+    radios = re.findall(
+        r'<label class="repeat-choice"><input type="radio" name="every" value="(\d)"'
+        r"[^>]*?( checked)?>\s*([^<]+)</label>",
+        rule,
+    )
     assert radios == [("1", " checked", "Every week"), ("2", "", "Every two weeks"), ("4", "", "Every four weeks")]
     # Twelve weeks after today for an old session; a year after today at most (Ruling 1140a).
     assert '<label for="id_until">Until</label>' in rule
@@ -361,7 +370,9 @@ def test_step_two_lists_the_dates_ticked_under_the_rule(admin):
     assert '<input type="hidden" name="until" value="2027-01-06">' in form
     assert "<legend>Dates</legend>" in form
     rows = re.findall(
-        r'<label class="repeat-date"><input type="checkbox" name="step" value="(\d+)" checked> <span>([^<]+)</span></label>', form,
+        r'<label class="repeat-date"><input type="checkbox" name="step" value="(\d+)" checked> '
+        r"<span>([^<]+)</span></label>",
+        form,
     )
     assert rows == [
         ("2", f"Wed, Dec. 23, 2026, 09:30{JOINED_DASH}11:00"),
@@ -476,7 +487,10 @@ def style_of(body) -> str:
 def test_every_choice_the_until_box_each_date_and_the_buttons_are_44_px(admin):
     source = source_session()
     css = style_of(page(admin, source, **THREE_WEEKS))
-    assert ".repeat-page .repeat-choice,.repeat-page .repeat-date{display:flex;align-items:center;gap:8px;min-block-size:44px" in css
+    assert (
+        ".repeat-page .repeat-choice,.repeat-page .repeat-date"
+        "{display:flex;align-items:center;gap:8px;min-block-size:44px"
+    ) in css
     assert ".repeat-page input[type=date]{" in css and "min-height:44px" in css
     assert ".repeat-page .submit-row input{min-block-size:44px" in css
 
@@ -503,3 +517,295 @@ def test_the_buttons_words_in_german(admin):
     body = admin.get(repeat_url(source, **THREE_WEEKS), **DE).content.decode()
     labels = re.search(r'<script id="repeat-make-labels" type="application/json">(.*?)</script>', body).group(1)
     assert len(json.loads(labels)) == 4
+
+
+# --- Make (Rulings 1106, 1107, 1112, 1113, 1117-1119) ----------------------------------
+
+def make(client, session, *steps, every=1, until="2027-01-06", **headers):
+    data = {"every": every, "until": until, "step": [str(step) for step in steps]}
+    return client.post(repeat_url(session), data, **{**EN, **headers})
+
+
+def made(source) -> list[Session]:
+    return list(Session.objects.exclude(pk=source.pk).order_by("starts_at"))
+
+
+def told(response) -> list[str]:
+    return [str(message) for message in get_messages(response.wsgi_request)]
+
+
+@pytest.mark.django_db
+def test_make_makes_the_ticked_dates_and_goes_to_the_list(admin):
+    source = source_session()
+    response = make(admin, source, 2, 4)
+    assert response.status_code == 303
+    assert response.url == reverse("admin:signups_session_changelist") + "?q=Spielgruppe+Sonnenberg"
+    copies = made(source)
+    assert [(copy.starts_at, copy.ends_at) for copy in copies] == [
+        (zurich(2026, 12, 23, 9, 30), zurich(2026, 12, 23, 11, 0)),
+        (zurich(2027, 1, 6, 9, 30), zurich(2027, 1, 6, 11, 0)),
+    ]
+    assert told(response) == ["2 sessions made, from Wed, Dec. 23, 2026 to Wed, Jan. 6, 2027."]
+
+
+@pytest.mark.django_db
+def test_one_session_made_says_so(admin):
+    source = source_session()
+    response = make(admin, source, 3)
+    assert told(response) == ["1 session made, on Wed, Dec. 30, 2026."]
+    assert [copy.starts_at for copy in made(source)] == [zurich(2026, 12, 30, 9, 30)]
+
+
+@pytest.mark.django_db
+def test_the_message_in_german(admin):
+    source = source_session()
+    response = make(admin, source, 2, 3, **DE)
+    assert "Mi, 23. Dezember 2026" in told(response)[0] and "Mi, 30. Dezember 2026" in told(response)[0]
+
+
+@pytest.mark.django_db
+def test_each_new_session_holds_what_a_copy_holds_and_nothing_else(admin):
+    toddlers = Category.objects.create(name="Toddlers", order=1)
+    family = Category.objects.create(name="Whole family", order=2)
+    Category.objects.create(name="Parents", order=3)
+    source = source_session(
+        spotlight=True, cancelled_at=NOW - timedelta(days=1), cancel_reason="Snow", is_example=True,
+    )
+    source.categories.set([toddlers, family])
+    make_signup(source)
+    SessionNote.objects.create(session=source, text="Bring shoes", recipients=1)
+    make(admin, source, 2, 3, 4)
+    copies = made(source)
+    assert len(copies) == 3
+    for copy in copies:
+        for name in session_admin.COPIED_FIELDS:
+            assert getattr(copy, name) == getattr(source, name), name
+        assert not copy.spotlight and copy.cancelled_at is None and copy.cancel_reason == ""
+        assert not copy.is_example
+        assert copy.public_id != source.public_id
+        assert set(copy.categories.all()) == {toddlers, family}
+        assert not copy.signups.exists() and not copy.notes.exists()
+    assert len({copy.public_id for copy in copies}) == 3
+    assert mail.outbox == []
+
+
+@pytest.mark.django_db
+def test_each_new_session_gets_the_picture_with_its_bytes_words_and_focus(admin):
+    source = source_session()
+    picture = make_picture(source, description="Children painting", focus="top")
+    make(admin, source, 2, 3)
+    for copy in made(source):
+        own = SessionPicture.objects.get(session=copy)
+        assert bytes(own.large) == bytes(picture.large) and bytes(own.small) == bytes(picture.small)
+        assert (own.description, own.focus, own.width, own.small_width) == (
+            "Children painting", "top", picture.width, picture.small_width,
+        )
+    assert SessionPicture.objects.count() == 3
+    assert SessionPicture.objects.get(session=source).description == "Children painting"
+
+
+@pytest.mark.django_db
+def test_without_a_picture_none_is_made(admin):
+    source = source_session()
+    make(admin, source, 2, 3)
+    assert SessionPicture.objects.count() == 0 and len(made(source)) == 2
+
+
+@pytest.mark.django_db
+def test_each_new_session_has_an_added_line_in_the_history(admin, admin_user, settings):
+    settings.LANGUAGE_CODE = "en"  # the club's language, whatever the browser's (Ruling 1118)
+    source = source_session()
+    make(admin, source, 2, 3, **DE)
+    entries = list(LogEntry.objects.order_by("object_id"))
+    copies = made(source)
+    assert [entry.object_id for entry in entries] == [str(copy.pk) for copy in copies]
+    for entry, copy in zip(entries, copies, strict=True):
+        assert entry.action_flag == ADDITION and entry.user_id == admin_user.pk
+        assert entry.content_type == ContentType.objects.get_for_model(Session)
+        assert entry.object_repr == str(copy)  # names the date
+        assert entry.get_change_message() == "Repeated from “Spielgruppe Sonnenberg”"
+
+
+@pytest.mark.django_db
+def test_the_new_sessions_show_in_the_recent_actions(admin):
+    source = source_session()
+    make(admin, source, 2, 3, 4)
+    body = admin.get(reverse("admin:index"), **EN).content.decode()
+    for copy in made(source):
+        assert reverse("admin:signups_session_change", args=[copy.pk]) in body
+
+
+@pytest.mark.django_db
+def test_a_second_make_makes_no_doubles(admin):
+    source = source_session()
+    assert make(admin, source, 2, 3).status_code == 303
+    again = make(admin, source, 2, 3)
+    assert again.status_code == 200 and len(made(source)) == 2
+    body = again.content.decode()
+    assert '<p class="errornote">These dates are already there.</p>' in body
+    assert body.count("(already there)") == 2
+    assert boxes(make_form(body)) == [
+        '<input type="checkbox" name="step" value="2" disabled>',
+        '<input type="checkbox" name="step" value="3" disabled>',
+        '<input type="checkbox" name="step" value="4" checked>',
+    ]
+    assert LogEntry.objects.count() == 2
+
+
+@pytest.mark.django_db
+def test_a_date_taken_meanwhile_is_skipped_and_the_rest_made(admin):
+    source = source_session()
+    playgroup_on(2026, 12, 30)  # by a colleague, after the page was shown
+    response = make(admin, source, 2, 3, 4)
+    assert response.status_code == 303
+    assert told(response) == ["2 sessions made, from Wed, Dec. 23, 2026 to Wed, Jan. 6, 2027."]
+    assert Session.objects.filter(starts_at=zurich(2026, 12, 30, 9, 30)).count() == 1
+
+
+@pytest.mark.django_db
+def test_nothing_ticked_makes_nothing_and_asks_for_a_tick(admin):
+    source = source_session()
+    response = make(admin, source)
+    assert response.status_code == 200 and made(source) == []
+    body = response.content.decode()
+    assert '<p class="errornote">Tick at least one date.</p>' in body
+    assert len(boxes(make_form(body))) == 3
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "steps", [(1,), (5,), (2, 99), ("02",), (" 2",), ("x",), ("",), ("-2",)],
+    ids=["gone-by", "after-until", "one-foreign", "leading-zero", "space", "word", "empty", "negative"],
+)
+def test_a_step_that_is_not_one_of_the_rules_dates_is_refused_as_a_whole(admin, steps):
+    source = source_session()
+    assert make(admin, source, *steps).status_code == 400
+    assert made(source) == [] and LogEntry.objects.count() == 0
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "rule",
+    [{"every": 3}, {"every": ""}, {"until": "2027-12-15"}, {"until": "2026-12-20"}, {"until": "6.1.2027"}],
+    ids=["three", "no-every", "too-late", "no-date-fits", "not-iso"],
+)
+def test_a_rule_that_does_not_hold_is_refused(admin, rule):
+    source = source_session()
+    assert make(admin, source, 2, **rule).status_code == 400
+    assert made(source) == []
+
+
+@pytest.mark.django_db
+def test_a_ticked_date_twice_is_made_once(admin):
+    source = source_session()
+    assert make(admin, source, 3, 3, 2).status_code == 303
+    assert [copy.starts_at for copy in made(source)] == [zurich(2026, 12, 23, 9, 30), zurich(2026, 12, 30, 9, 30)]
+
+
+@pytest.mark.django_db
+def test_every_two_weeks_is_made_from_its_own_steps(admin):
+    source = source_session()
+    assert make(admin, source, 1, 2, every=2, until="2027-01-06").status_code == 303
+    assert [copy.starts_at for copy in made(source)] == [zurich(2026, 12, 23, 9, 30), zurich(2027, 1, 6, 9, 30)]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "codenames", [("view_session",), ("change_session",), ("add_session",)],
+    ids=["viewer", "changer", "adder-without-view"],
+)
+def test_make_is_refused_to_who_may_not_add_or_not_see(client, frozen, codenames):
+    source = source_session()
+    assert make(staff(client, *codenames), source, 2).status_code == 403
+    assert made(source) == []
+
+
+@pytest.mark.django_db
+def test_an_adder_who_sees_sessions_may_make(client, frozen):
+    source = source_session()
+    assert make(staff(client, "add_session", "view_session"), source, 2).status_code == 303
+    assert len(made(source)) == 1
+
+
+@pytest.mark.django_db
+def test_make_needs_the_csrf_token(admin_user, frozen):
+    from django.test import Client
+
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(admin_user)
+    source = source_session()
+    assert make(client, source, 2).status_code == 403 and made(source) == []
+
+
+@pytest.mark.django_db
+def test_a_missing_session_is_not_found_on_make_either(admin):
+    source = source_session()
+    response = admin.post(
+        reverse("admin:signups_session_repeat", args=[source.pk + 1000]),
+        {"every": 1, "until": "2027-01-06", "step": 2},
+    )
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db(transaction=True)
+def test_all_or_none(admin, monkeypatch):
+    source = source_session()
+    make_picture(source)
+    copied = []
+    real = session_admin._copy_picture
+
+    def fail_on_the_second(*args, **kwargs):
+        copied.append(1)
+        if len(copied) == 2:
+            raise RuntimeError("inside the transaction")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(session_admin, "_copy_picture", fail_on_the_second)
+    with pytest.raises(RuntimeError):
+        make(admin, source, 2, 3, 4)
+    assert made(source) == [] and SessionPicture.objects.count() == 1 and LogEntry.objects.count() == 0
+
+
+def make_queries(client, source, steps, until) -> list[str]:
+    with CaptureQueriesContext(connection) as ctx:
+        assert make(client, source, *steps, until=until).status_code == 303
+    return [query["sql"] for query in ctx.captured_queries]
+
+
+@pytest.mark.django_db
+def test_the_queries_grow_by_a_few_per_session(admin):
+    source = source_session()
+    make_picture(source)
+    source.categories.set(
+        [Category.objects.create(name="Toddlers", order=1), Category.objects.create(name="Parents", order=2)],
+    )
+    ContentType.objects.get_for_model(Session)
+    page(admin, source, **THREE_WEEKS)  # warm the caches
+    two = make_queries(admin, source, (2, 3), "2026-12-30")
+    six = make_queries(admin, source, (4, 5, 6, 7, 8, 9), "2027-02-10")
+    per_session, rest = divmod(len(six) - len(two), 4)
+    assert rest == 0 and per_session <= 5, (len(two), len(six))
+    for queries in (two, six):
+        # The source's picture bytes are read once for the series (Ruling 1113).
+        bytes_read = [sql for sql in queries if sql.startswith("SELECT") and '"signups_sessionpicture"."large"' in sql]
+        assert len(bytes_read) == 1
+        # One INSERT for the whole history (Ruling 1118).
+        assert len([sql for sql in queries if 'INSERT INTO "django_admin_log"' in sql]) == 1
+    assert len(made(source)) == 8
+
+
+@pytest.mark.django_db
+def test_a_cancelled_session_is_repeated_not_cancelled(admin):
+    source = source_session(cancelled_at=NOW - timedelta(days=3), cancel_reason="Ill")
+    assert make(admin, source, 2).status_code == 303
+    (copy,) = made(source)
+    assert copy.cancelled_at is None and copy.cancel_reason == ""
+
+
+@pytest.mark.django_db
+def test_the_search_after_make_finds_the_new_sessions(admin):
+    source = source_session()
+    response = make(admin, source, 2, 3)
+    body = admin.get(response.url, **EN).content.decode()
+    for copy in made(source):
+        assert reverse("admin:signups_session_change", args=[copy.pk]) in body

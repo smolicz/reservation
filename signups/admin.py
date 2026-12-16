@@ -577,11 +577,14 @@ def _sub_lines(lines) -> str:
     return format_html_join("", ' <span class="gl-sub">{}</span>', ((line,) for line in lines))
 
 
-def _copy_picture(source, session, *, description, focus) -> None:
+def _copy_picture(source, session, *, description, focus, picture=None) -> None:
     """Give a new session the source's picture: both sizes, the form's words (Ruling 175).
 
-    Its bytes are read here only. A picture deleted since the form opened means none."""
-    picture = SessionPicture.objects.filter(session_id=source.pk).first()
+    Its bytes are read here only, or once by a series, which passes the source's
+    `picture` for each of its sessions (Ruling 1113). A picture deleted since the form
+    opened means none."""
+    if picture is None:
+        picture = SessionPicture.objects.filter(session_id=source.pk).first()
     if picture is None:
         return
     picture.session = session  # also the key: the save below inserts a new row
@@ -1032,7 +1035,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             ),
             path(
                 "<int:pk>/repeat/",
-                self.admin_site.admin_view(require_safe(self.repeat_view)),
+                self.admin_site.admin_view(require_http_methods(["GET", "HEAD", "POST"])(self.repeat_view)),
                 name="signups_session_repeat",
             ),
         ] + super().get_urls()

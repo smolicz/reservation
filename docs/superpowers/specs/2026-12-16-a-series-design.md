@@ -301,3 +301,19 @@ Where the build settles what §3 leaves open, these record what was done.
   when the address has `every` or `until`. A rule that does not hold there (an unknown
   «how often», a day that is no date, a day too late or too early) shows step 1 with the
   error on its field, not a 400: only Make's POST answers 400 (Ruling 1116).
+- **Ruling 1140g — Make reads the step numbers strictly.** A tick counts only when its
+  value is exactly one of the rule's step numbers as the page wrote it («2», never «02»
+  or « 2»). The same step ticked twice makes one session. The dates are made in the order
+  of their steps, so the message's first and last are the earliest and the latest. A page
+  left open until one of its dates has begun answers 400 on Make, as a changed form does:
+  that date is no longer one of the rule's, and the page shown again lists the rest.
+- **Ruling 1140h — a date taken meanwhile is skipped without a word.** When some ticked
+  dates have become taken by the time of Make, the others are made and the message counts
+  only those made, from the first made to the last. Only when none is left does the page
+  come back, with «These dates are already there.» above the dates. «Tick at least one
+  date.» stands in the same place, and the page then shows every free date ticked again,
+  as on its first showing.
+- **Ruling 1140i — a series costs four queries per session.** One INSERT for the
+  session, two for its categories (`set()` asks which are there, then inserts the rest),
+  one for its picture; the history is one INSERT for the whole series, and the source's
+  picture is read once. The test allows at most five per session.
