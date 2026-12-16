@@ -198,3 +198,19 @@ where a ruling below differs from §3, this section wins.
   twice its width. `sizes` follows the layout instead: in the list layout
   `(min-width: 36rem) 34rem, calc(100vw - 2rem)` (the session page's picture), in the
   cards layout `(min-width: 55rem) min(32rem, calc(50vw - 1rem)), calc(100vw - 2rem)`.
+- **Ruling 480b — the date line's colour (builder).** The second colour itself can be
+  too light for text on a card (a yellow, say). The line takes `--second-edge` (without
+  a second colour `--accent-edge`), which keeps 3:1 on cards in both modes, and is set
+  as large text (bold, 1.1875rem: 19px, over 14pt) so that 3:1 is enough (WCAG 1.4.3).
+- **Ruling 480c — the one link is the title's (browser check).** With the whole card an
+  `<a>` named by `aria-labelledby` (Ruling 473), axe 4.14 reports
+  `label-content-name-mismatch` (WCAG 2.5.3, level A) on every page: the date, place,
+  description and chips are visible text inside the link but not part of its name. The
+  card is now `<div class="card spotlight-card">` and the one link is the title,
+  `<a class="spotlight-title" id="spotlight-title" aria-describedby="spotlight-when
+  spotlight-chips">`, named by its own text; its `::after` covers the card (which is
+  `position: relative`), so a click anywhere on it, picture and button span included,
+  opens the session. Hover and focus colour the card's border (`:hover`,
+  `:focus-within`); the title keeps the site's focus ring. Still one link and nothing
+  else to press; the name is the title and the description the date and chips, as
+  Ruling 473 wanted.

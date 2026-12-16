@@ -3,13 +3,18 @@ import importlib
 import re
 from datetime import UTC, datetime, timedelta
 from io import StringIO
+from pathlib import Path
+from urllib.parse import urljoin
+from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth.models import Permission, User
+from django.contrib.staticfiles import finders
 from django.core.cache import cache
 from django.core.management import call_command
 from django.db import connection
+from django.templatetags.static import static
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -321,21 +326,24 @@ def test_the_section_comes_after_the_heading_and_the_categories_and_before_the_m
 
 
 def test_the_card_is_one_link_named_by_the_title_and_described_by_the_date_and_chips(client):
+    """The title's link, stretched over the card: named by its text, so the name and the
+    visible label agree (Ruling 480c, WCAG 2.5.3)."""
     party = make_session(
         title="Summer party", place="Village green", spotlight=True, max_people=30, starts_at=later(6, 20, 14),
     )
     card = spot(home(client))
-    link = re.search(r"<a [^>]*>", card).group(0)
-    assert link == (f'<a class="card spotlight-card" href="/s/{party.public_id}/" '
-                    'aria-labelledby="spotlight-title" aria-describedby="spotlight-when spotlight-chips">')
+    assert '<div class="card spotlight-card">' in card
+    link = re.search(r"<a [^>]*>[^<]*</a>", card).group(0)
+    assert link == (f'<a class="spotlight-title" id="spotlight-title" href="/s/{party.public_id}/" '
+                    'aria-describedby="spotlight-when spotlight-chips">Summer party</a>')
     assert card.count("<a ") == 1 and "<button" not in card and "<input" not in card
-    assert '<strong class="spotlight-title" id="spotlight-title">Summer party</strong>' in card
+    assert "aria-label" not in card.split('<div class="card spotlight-card">', 1)[1]
     assert f'<span class="spotlight-when" id="spotlight-when">{date_line(party)}</span>' in card
     assert '<span class="chips" id="spotlight-chips">' in card
     assert "30 places left" in card
     assert '<span class="button" aria-hidden="true">Sign up</span>' in card
     # In order: the panel, the date, the title, the place, the chips, the button.
-    inside = card.split(link, 1)[1]
+    inside = card.split('<div class="card spotlight-card">', 1)[1]
     order = ['class="spotlight-panel', 'id="spotlight-when"', 'id="spotlight-title"', "Village green",
              'id="spotlight-chips"', 'class="button"']
     assert [inside.index(part) for part in order] == sorted(inside.index(part) for part in order)
@@ -509,3 +517,156 @@ def test_the_editors_home_preview_shows_the_spotlight(admin_client):
     response = admin_client.get("/admin/theming/appearance/preview/", **EN)
     html = response.content.decode()
     assert SECTION in html and "Summer party" in spot(html) and "Summer party" in listed(html)
+
+
+# --- the style sheet (Rulings 463, 474, 477, 478, 480) ----------------------------------
+
+ROOT = Path(__file__).resolve().parent.parent
+SPOTLIGHT_CSS = ROOT / "signups/static/signups/spotlight.css"
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+PATTERNS = ROOT / "theming/static/theming/patterns"
+
+
+def css():
+    return SPOTLIGHT_CSS.read_text(encoding="utf-8")
+
+
+def rule(selector, text=None):
+    """The declarations of the rule with exactly this selector."""
+    match = re.search(r"(?:^|\n|\{|\})\s*" + re.escape(selector) + r" \{([^{}]*)\}", text or css())
+    assert match, selector
+    return match.group(1)
+
+
+def block(at_rule):
+    """The rules inside the first `@media ...`/`@supports ...` block of this name."""
+    text = css()
+    start = text.index(at_rule + " {") + len(at_rule) + 2
+    depth, end = 1, start
+    while depth:
+        depth += {"{": 1, "}": -1}.get(text[end], 0)
+        end += 1
+    return text[start:end - 1]
+
+
+def link_tag(name):
+    return f'<link rel="stylesheet" href="{static(f"signups/{name}")}">'
+
+
+def test_the_style_sheet_is_linked_only_with_a_spotlight(client):
+    gym = make_session(title="Gym", starts_at=later(2))
+    assert "spotlight.css" not in home(client)
+    Session.objects.update(spotlight=True)
+    html = home(client)
+    head = html.split("</head>", 1)[0]
+    assert head.count(link_tag("spotlight.css")) == 1 and "cards.css" not in head
+    assert head.index(link_tag("site.css")) < head.index(link_tag("spotlight.css"))
+    set_appearance(layout="cards")  # each on its own: the cards' sheet stays the layout's
+    head = home(client).split("</head>", 1)[0]
+    assert head.count(link_tag("spotlight.css")) == 1 and head.count(link_tag("cards.css")) == 1
+    detail = client.get(reverse("session_detail", args=[gym.public_id]), **EN).content.decode()
+    assert "spotlight" not in detail
+    assert finders.find("signups/spotlight.css") == str(SPOTLIGHT_CSS)
+
+
+def test_the_preview_links_it_with_its_spotlight(admin_client):
+    make_session(title="Summer party", spotlight=True, starts_at=timezone.now() + timedelta(days=2))
+    html = admin_client.get("/admin/theming/appearance/preview/", **EN).content.decode()
+    assert link_tag("spotlight.css") in html
+    Session.objects.update(spotlight=False)
+    html = admin_client.get("/admin/theming/appearance/preview/", **EN).content.decode()
+    assert "spotlight" not in html
+
+
+def test_site_css_is_untouched_and_the_spotlight_sheet_is_small():
+    assert SITE_CSS.stat().st_size == 19396
+    assert "spotlight" not in SITE_CSS.read_text(encoding="utf-8")
+    assert len(SPOTLIGHT_CSS.read_bytes()) <= 3000
+    assert "http://" not in css() and "https://" not in css()
+
+
+def test_colours_come_from_the_theme():
+    """Custom properties and system colours only, so dark mode, the club and second
+    colours and forced colours follow by themselves."""
+    text = re.sub(r"/\*.*?\*/", "", css(), flags=re.S)
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(", text)
+    assert "var(--second-edge, var(--accent-edge))" in rule(".spotlight-when")
+
+
+def test_the_date_line_is_large_bold_text():
+    """The second colour's edge keeps 3:1 on cards: enough for large text (bold from 14pt)."""
+    when = rule(".spotlight-when")
+    size = float(re.search(r"font-size: ([\d.]+)rem;", when).group(1))
+    assert "font-weight: 700;" in when and size * 16 >= 14 * 4 / 3
+
+
+def test_the_card_copies_the_session_card_and_wraps_long_words():
+    card = rule(".spotlight-card")
+    assert "overflow: hidden;" in card and "padding: 0;" in card and "position: relative;" in card
+    assert "border-color: var(--link);" in rule(".spotlight-card:hover, .spotlight-card:focus-within")
+    title = rule(".spotlight-title")
+    assert "color: var(--text);" in title and "text-decoration: none;" in title
+    # The title's link covers the whole card, picture and button included.
+    cover = rule(".spotlight-title::after")
+    assert 'content: "";' in cover and "position: absolute;" in cover and "inset: 0;" in cover
+    wrapping = rule(".spotlight-title, .spotlight-place")
+    assert "min-width: 0;" in wrapping and "overflow-wrap: anywhere;" in wrapping
+    title = rule(".spotlight-title")
+    assert "font-size: 1.5rem;" in title and "font-family: var(--heading-font, var(--font));" in title
+
+
+def test_the_button_is_a_button_not_a_bar():
+    button = rule(".spotlight .button")
+    assert "width: auto;" in button and "align-self: start;" in button
+    assert "min-height" not in button  # site.css's 3.25rem: over 44px
+    assert re.search(r"\.button \{[^}]*min-height: 3\.25rem;", SITE_CSS.read_text(encoding="utf-8"))
+
+
+def test_the_picture_is_16_by_9_with_the_focus_and_stacks_in_the_list_layout():
+    picture = rule(".spotlight-picture, .spotlight-panel")
+    assert "aspect-ratio: 16 / 9;" in picture and "object-fit: cover;" in picture and "width: 100%;" in picture
+    # Half and half only for picture cards, from 55rem, whether or not the list is there.
+    assert "--col: 64rem;" in rule("body:has(.spotlight-wide)")
+    wide = block("@media (min-width: 55rem)")
+    assert "grid-template-columns: 1fr 1fr;" in rule(".spotlight-wide .spotlight-card", wide)
+    assert "40rem" not in css()
+    assert re.findall(r"\.spotlight-wide", css().replace("body:has(.spotlight-wide)", "")) == \
+        re.findall(r"\.spotlight-wide", wide)
+
+
+def test_the_picture_is_dimmed_in_dark_mode_like_the_thumbnails():
+    assert "filter: brightness(.85);" in rule(':root:not([data-mode="light"]) .spotlight-picture',
+                                               block("@media (prefers-color-scheme: dark)"))
+    assert "filter: brightness(.85);" in rule(':root[data-mode="dark"] .spotlight-picture')
+
+
+@pytest.mark.parametrize("kind", ["dots", "waves", "confetti"])
+def test_the_panel_tiles_match_the_header_pattern_files(kind):
+    root = ElementTree.parse(PATTERNS / f"{kind}.svg").getroot()
+    declarations = rule(f".spotlight-pattern-{kind}")
+    assert f"--size: {root.get('width')}px {root.get('height')}px;" in declarations
+    url = re.search(r'--tile: url\("([^"]+)"\);', declarations).group(1)
+    assert urljoin(static("signups/spotlight.css"), url) == static(f"theming/patterns/{kind}.svg")
+
+
+def test_the_panel_is_the_club_tone_and_its_pattern_needs_masks():
+    panel = rule(".spotlight-panel")
+    assert "background: color-mix(in srgb, var(--accent-edge) 12%, var(--card));" in panel
+    supports = "@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x)))"
+    masks = block(supports)
+    drawn = rule('[class*="spotlight-pattern-"]::before', masks)
+    assert "-webkit-mask: var(--tile) 0 0 / var(--size) repeat;" in drawn and "content: \"\";" in drawn
+    assert "mask" not in css().replace(masks, "").replace(supports, "")
+
+
+def test_forced_colours_keep_the_button_and_panel_and_drop_the_pattern():
+    forced = block("@media (forced-colors: active)")
+    assert "content: none;" in rule('[class*="spotlight-pattern-"]::before', forced)
+    assert re.search(r"border: \d+px solid ButtonText;", rule(".spotlight .button", forced))
+    assert "CanvasText" in rule(".spotlight-panel", forced)
+
+
+def test_on_paper_the_text_stays_without_the_picture():
+    printed = block("@media print")
+    assert "display: none;" in rule(".spotlight-picture, .spotlight-panel", printed)
+    assert "spotlight-text" not in printed and "spotlight-title" not in printed

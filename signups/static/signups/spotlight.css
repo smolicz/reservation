@@ -1,0 +1,51 @@
+/* The home page's spotlight (round 37), after site.css when one shows. The picture
+   or panel on top; side by side only with picture cards (Ruling 477). */
+body:has(.spotlight-wide) { --col: 64rem; }
+.spotlight { margin-bottom: 1.75rem; }
+.spotlight h2 { margin-top: 0; }
+.spotlight-card { position: relative; display: grid; padding: 0; overflow: hidden; }
+.spotlight-card:hover, .spotlight-card:focus-within { border-color: var(--link); }
+.spotlight-picture, .spotlight-panel { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+.spotlight-panel {
+  position: relative; background: var(--bg); background: color-mix(in srgb, var(--accent-edge) 12%, var(--card));
+  background-image: linear-gradient(210deg, color-mix(in srgb, var(--accent-edge) 20%, transparent), transparent 75%);
+}
+.spotlight-text { display: flex; flex-direction: column; gap: .3rem; min-width: 0; padding: 1.25rem; }
+/* Large text: 3:1 (Ruling 480b). */
+.spotlight-when { color: var(--second-edge, var(--accent-edge)); font-size: 1.1875rem; font-weight: 700; line-height: 1.3; }
+.spotlight-title {
+  color: var(--text); text-decoration: none;
+  font-family: var(--heading-font, var(--font)); font-size: 1.5rem; font-weight: 700; line-height: 1.25;
+}
+/* The title's link covers the card (Ruling 480c). */
+.spotlight-title::after { content: ""; position: absolute; inset: 0; }
+.spotlight-title, .spotlight-place { min-width: 0; overflow-wrap: anywhere; }
+.spotlight .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .3rem; }
+.spotlight .button { width: auto; align-self: start; margin-top: .6rem; }
+@media (min-width: 55rem) {
+  .spotlight-wide .spotlight-card { grid-template-columns: 1fr 1fr; }
+  .spotlight-wide :is(.spotlight-picture, .spotlight-panel) { height: 100%; aspect-ratio: auto; }
+  .spotlight-wide .spotlight-text { align-self: center; padding: 1.75rem; }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) .spotlight-picture { filter: brightness(.85); }
+}
+:root[data-mode="dark"] .spotlight-picture { filter: brightness(.85); }
+.spotlight-pattern-dots { --tile: url("../theming/patterns/dots.svg"); --size: 24px 24px; }
+.spotlight-pattern-waves { --tile: url("../theming/patterns/waves.svg"); --size: 48px 32px; }
+.spotlight-pattern-confetti { --tile: url("../theming/patterns/confetti.svg"); --size: 48px 48px; }
+@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x))) {
+  [class*="spotlight-pattern-"]::before {
+    content: ""; position: absolute; inset: 0;
+    background: color-mix(in srgb, var(--accent-edge) 28%, transparent);
+    -webkit-mask: var(--tile) 0 0 / var(--size) repeat; mask: var(--tile) 0 0 / var(--size) repeat;
+  }
+}
+@media (forced-colors: active) {
+  [class*="spotlight-pattern-"]::before { content: none; }
+  .spotlight-panel { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .spotlight .button { border: 2px solid ButtonText; }
+}
+@media print {
+  .spotlight-picture, .spotlight-panel { display: none; }
+}

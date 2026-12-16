@@ -2,7 +2,7 @@
 {% load i18n static daywords %}
 {% block title %}{% if chosen_category %}{{ chosen_category.name }} – {% endif %}{{ club_name }}{% endblock %}
 {% block cover %}{% if theme.cover %}<div class="cover"><img src="{{ theme.cover.small_url }}"{% if theme.cover.width > theme.cover.small_width %} srcset="{{ theme.cover.small_url }} {{ theme.cover.small_width }}w, {{ theme.cover.large_url }} {{ theme.cover.width }}w"{% endif %} sizes="100vw" width="{{ theme.cover.width }}" height="{{ theme.cover.height }}" alt="" fetchpriority="high" decoding="async" style="object-position: {{ theme.cover.position }}"></div>{% endif %}{% endblock %}
-{% block scripts %}{% if theme.layout == "cards" %}<link rel="stylesheet" href="{% static 'signups/cards.css' %}">{% endif %}{% endblock %}
+{% block scripts %}{% if theme.layout == "cards" %}<link rel="stylesheet" href="{% static 'signups/cards.css' %}">{% endif %}{% if spotlight %}<link rel="stylesheet" href="{% static 'signups/spotlight.css' %}">{% endif %}{% endblock %}
 {% block content %}
 {# A logo with no text and no cover is in the header already (Ruling 438). #}{% if theme.welcome_text or theme.logo_url and theme.cover %}
 <section class="card welcome{% if theme.cover %} welcome-over-cover{% endif %}">
