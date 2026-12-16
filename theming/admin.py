@@ -76,8 +76,13 @@ def earlier_looks_for_row(saved: Appearance) -> list[dict]:
         values = {name: getattr(entry, name) for name in LOOK}
         if not _look_changed(current, values):
             continue
+        try:
+            swatch = normalize_hex(entry.accent)
+        except ValueError:
+            swatch = ""  # an entry written from code can hold anything: no fill
         rows.append({
             **values,
+            "swatch": swatch,
             "font_label": fonts.get(entry.font, entry.font),
             "header_label": headers.get(entry.header, entry.header),
             "until": _until(entry.used_until),

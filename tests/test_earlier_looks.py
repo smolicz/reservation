@@ -68,13 +68,21 @@ def test_entries_equal_to_the_new_look_are_dropped():
 
 
 def test_only_the_six_newest_are_kept_and_ties_go_by_id():
-    for number in range(6):
-        EarlierLook.objects.create(**look(accent=f"#00000{number}"), used_until=NOW)
+    # Created from the highest id down, so creation order cannot stand in for the id order.
+    for pk in range(66, 60, -1):
+        EarlierLook.objects.create(pk=pk, **look(accent=f"#0000{pk}"), used_until=NOW)
     record_earlier_look(look(accent="#ffffff"), BERRY, NOW)
     kept = [e["accent"] for e in entries()]
-    assert len(kept) == 6
-    assert kept[0] == "#ffffff"  # newest id first on equal times
-    assert "#000000" not in kept  # the oldest id lost the tie
+    assert kept == ["#ffffff", "#000066", "#000065", "#000064", "#000063", "#000062"]
+
+
+def test_equal_times_list_the_higher_id_first():
+    # SQLite happens to scan the time index backwards, which gives the same order by
+    # luck; the declared ordering is what other databases rely on, so pin it too.
+    assert EarlierLook._meta.ordering == ["-used_until", "-id"]
+    for pk in (3, 9, 5):
+        EarlierLook.objects.create(pk=pk, **look(accent=f"#00000{pk}"), used_until=NOW)
+    assert [e["accent"] for e in entries()] == ["#000009", "#000005", "#000003"]
 
 
 def test_the_order_is_newest_first():
@@ -136,6 +144,27 @@ def test_a_seventh_look_drops_the_oldest(admin_client):
     assert EarlierLook.objects.count() == 6
 
 
+def test_the_stored_look_is_read_fresh_not_from_the_cache(admin_client):
+    Appearance.load()  # warms the cache with the first look
+    Appearance.objects.filter(pk=1).update(accent="#112233", font="classic")  # the cache is stale now
+    admin_client.post(CHANGE_URL, form_data(accent="#a23b72"))
+    (entry,) = EarlierLook.objects.all()
+    assert (entry.accent, entry.font) == ("#112233", "classic")
+
+
+def test_going_back_and_forth_keeps_each_look_once_newest_first(admin_client):
+    a, b = form_data(), form_data(accent="#a23b72", font="rounded")
+    for data in (b, a, b):
+        admin_client.post(CHANGE_URL, data)
+    # Now B is current; A is the one earlier look. One more step: A again.
+    admin_client.post(CHANGE_URL, a)
+    assert [(e["accent"], e["font"]) for e in entries()] == [("#a23b72", "rounded")]
+    admin_client.post(CHANGE_URL, form_data(accent="#445566"))
+    assert [e["accent"] for e in entries()] == ["#1f6f5c", "#a23b72"]
+    admin_client.post(CHANGE_URL, b)
+    assert [e["accent"] for e in entries()] == ["#445566", "#1f6f5c"]
+
+
 # --- the row ------------------------------------------------------------------
 
 def page(client):
@@ -163,7 +192,24 @@ def test_the_row_has_one_button_per_other_look(admin_client, frozen):
         assert f'data-{name}="{value}"' in button
     assert 'class="appearance-preset"' in button
     assert "Standard · Light" in button
+    # A space before the date, so the text content reads "Standard · Light until 16 Dec, 05:12".
+    assert "Standard · Light <small>until 16 Dec, 05:12</small>" in button
+    assert "background:#1f6f5c" in button
     assert "<small>until 16 Dec, 05:12</small>" in button  # 04:12 UTC is 05:12 in Zurich
+
+
+def test_a_swatch_without_a_valid_colour_has_no_style(admin_client):
+    EarlierLook.objects.create(**look(accent="red;x"), used_until=timezone.now())
+    html = page(admin_client)
+    assert "background:red" not in html
+    assert '<span class="appearance-swatch" aria-hidden="true"></span>' in html
+
+
+def test_the_label_and_date_are_left_aligned(admin_client):
+    EarlierLook.objects.create(**BERRY, used_until=timezone.now())
+    html = page(admin_client)
+    assert ".appearance-preset-label{text-align:start}" in html
+    assert 'class="appearance-preset-label"' in html
 
 
 def test_the_date_carries_the_year_outside_this_one(admin_client, frozen):
