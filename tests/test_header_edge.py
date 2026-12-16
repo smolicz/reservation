@@ -270,3 +270,357 @@ def test_a_preview_link_made_before_still_opens_straight(client):
     client.cookies[COOKIE] = token
     html = client.get("/", **EN).content.decode()
     assert "look-preview-band" in html and "edge-wave" not in html and "edge.css" not in html
+
+
+# --- the page: the class and the sheet (Rulings 1703, 1706, 1722, 1728, 1738; plan task 2) -----
+
+import re  # noqa: E402
+from pathlib import Path  # noqa: E402
+from urllib.parse import urljoin  # noqa: E402
+from xml.etree import ElementTree  # noqa: E402
+
+from django.conf import settings as django_settings  # noqa: E402
+from django.core.cache import cache  # noqa: E402
+from django.contrib.staticfiles import finders  # noqa: E402
+from django.templatetags.static import static  # noqa: E402
+from django.test import Client, override_settings  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from tests.factories import jpeg_bytes, make_session, make_signup  # noqa: E402
+from tests.test_appearance_admin import PREVIEW_URL  # noqa: E402
+from tests.test_card_style import all_css, rules  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE_HTML = ROOT / "signups/templates/signups/base.html"
+EDGE_CSS = ROOT / "signups/static/signups/edge.css"
+TILES = ROOT / "theming/static/theming/edges"
+SHEET = f'<link rel="stylesheet" href="{static("signups/edge.css")}">'
+GUARD = "@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x)))"
+# base.html's two lines as round 60 left them: the straight edge's pages are rendered from them too.
+OLD_HEAD = "  {% block scripts %}{% endblock %}{% block motion %}{% endblock %}\n"
+OLD_HEADER = (
+    "  <header class=\"site-header{% if theme.header == 'colour' %} site-header-colour{% endif %}"
+    "{% if theme.pattern and theme.pattern != 'none' %} site-header-pattern-{{ theme.pattern }}{% endif %}\""
+    "{% if preview_mode %} inert{% endif %}>\n"
+)
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+STRAIGHT_LOOKS = [
+    {"header": "light", "edge": "wave"},  # stored, not drawn (Ruling 1702)
+    {"header": "light", "edge": "curve", "pattern": "dots"},
+    {"header": "colour", "edge": "straight", "pattern": "waves"},
+    {"header": "colour", "edge": "zigzag"},  # a value this version does not know
+]
+
+
+def line_of(source, start):
+    begin = source.index(start)
+    begin = source.rindex("\n", 0, begin) + 1
+    return source[begin:source.index("\n", begin) + 1]
+
+
+def old_base():
+    """Templates whose signups/base.html is today's with the two lines of round 60."""
+    source = BASE_HTML.read_text(encoding="utf-8")
+    source = source.replace(line_of(source, "{% block scripts %}"), OLD_HEAD)
+    source = source.replace(line_of(source, '<header class="site-header'), OLD_HEADER)
+    engine = django_settings.TEMPLATES[0]
+    loaders = [("django.template.loaders.locmem.Loader", {"signups/base.html": source}),
+               "django.template.loaders.app_directories.Loader"]
+    return override_settings(TEMPLATES=[{**engine, "APP_DIRS": False,
+                                         "OPTIONS": {**engine["OPTIONS"], "loaders": loaders}}])
+
+
+def get(client, url, status=200, **params):
+    response = client.get(url, params, **EN)
+    assert response.status_code == status, url
+    return CSRF.sub("", response.content.decode())
+
+
+def head(html):
+    return html[:html.index("</head>")]
+
+
+def header_tag(html):
+    return re.search(r"<header [^>]*>", html).group(0)
+
+
+def with_cover(**fields):
+    from signups.pictures import process
+
+    appearance = Appearance.objects.defer("logo", "cover_large", "cover_small").get_or_create(pk=1)[0]
+    appearance.set_cover(process(jpeg_bytes((1600, 600))))
+    for name, value in fields.items():
+        setattr(appearance, name, value)
+    appearance.save()
+    return appearance
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("look", STRAIGHT_LOOKS)
+def test_the_straight_edge_leaves_every_page_byte_for_byte(admin_client, look):
+    """Rulings 1706, 1728: the families' pages, a 404, the editor's previews and the ended
+    preview's page, as round 60's base.html renders them."""
+    with_cover(cover_style="tall", notice_text="Sommerpause", welcome_text="Willkommen", **look)
+    session = make_session(title="Basteln")
+    signup = make_signup(session)
+    urls = ["/", reverse("session_detail", args=[session.public_id]), "/privacy/", "/my/",
+            reverse("manage", args=[signup.token]), "/nowhere/"]
+    previews = [{"page": "home", "mode": "light", **look}, {"page": "session", "mode": "dark", **look}]
+    now = [get(admin_client, url, 404 if url == "/nowhere/" else 200) for url in urls]
+    now += [get(admin_client, PREVIEW_URL, **params) for params in previews]
+    with old_base():
+        before = [get(admin_client, url, 404 if url == "/nowhere/" else 200) for url in urls]
+        before += [get(admin_client, PREVIEW_URL, **params) for params in previews]
+    assert now == before
+    for html in now:
+        assert "edge" not in header_tag(html) and "edge.css" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("edge", SHAPES)
+def test_a_shape_with_the_club_colour_header_adds_the_class_and_the_sheet(client, edge):
+    set_appearance(header="colour", edge=edge, pattern="dots")
+    session = make_session()
+    for url in ("/", reverse("session_detail", args=[session.public_id]), "/privacy/", "/my/"):
+        html = get(client, url)
+        assert header_tag(html) == (
+            f'<header class="site-header site-header-colour site-header-pattern-dots edge-{edge}">')
+        assert html.count(SHEET) == 1 and SHEET in head(html)
+
+
+@pytest.mark.django_db
+def test_the_sheet_comes_after_cover_css_and_before_motion_css(client):
+    """Ruling 1706: between the two blocks, so after the page's own sheets."""
+    with_cover(cover_style="tall", layout="cards", month_overview=True, motion="fade", welcome_text="Hi",
+               header="colour", edge="wave")
+    make_session(title="Soon", spotlight=True)
+    make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
+    sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(get(client, "/")))
+    assert sheets == ["site", "cards", "spotlight", "month", "cover", "edge", "motion"]
+
+
+@pytest.mark.django_db
+def test_the_light_header_never_gets_them(client):
+    for edge in SHAPES:
+        set_appearance(header="light", edge=edge)
+        html = get(client, "/")
+        assert "edge-" not in header_tag(html) and "edge.css" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", ["home", "session"])
+def test_the_editors_previews_show_the_edge(admin_client, page):
+    """Ruling 1712: the previews read it through _CHOICES; an unknown value keeps the saved one."""
+    set_appearance(header="colour", edge="curve")
+    for params, edge in (({"edge": "wave"}, "wave"), ({"edge": "zigzag"}, "curve"), ({}, "curve"),
+                         ({"edge": "wave", "header": "light"}, None)):
+        html = get(admin_client, PREVIEW_URL, page=page, mode="light", **params)
+        if edge:
+            assert f" edge-{edge}\"" in header_tag(html) and SHEET in head(html), params
+        else:
+            assert "edge" not in header_tag(html) and "edge.css" not in html, params
+
+
+@pytest.mark.django_db
+def test_the_editor_opens_its_previews_with_the_edge(admin_client):
+    set_appearance(header="colour", edge="slant")
+    html = get(admin_client, CHANGE_URL)
+    frames = re.findall(r'<iframe[^>]*src="([^"]+)"', html)
+    assert len(frames) == 3 and all("edge=slant" in src for src in frames)
+
+
+@pytest.mark.django_db
+def test_a_previewed_look_on_a_phone_wears_its_edge(client):
+    from theming.look_preview import COOKIE, make_token
+
+    set_appearance()
+    client.cookies[COOKIE] = make_token(WAVY_CODE)[0]
+    html = get(client, "/")
+    assert "look-preview-band" in html and " edge-wave\"" in header_tag(html) and SHEET in head(html)
+
+
+@pytest.mark.django_db
+def test_the_500_page_the_poster_and_the_programme_stay_straight(admin_client):
+    """Ruling 1703: the 500 page links only site.css; the printable pages have no band."""
+    page = (ROOT / "signups/templates/500.html").read_text(encoding="utf-8")
+    assert "edge.css" not in page and "edge-" not in page.replace("--accent-edge", "")
+    set_appearance(header="colour", edge="wave")
+    session = make_session()
+    for url in (f"/admin/signups/session/{session.pk}/poster/", "/admin/signups/session/programme/"):
+        html = get(admin_client, url)
+        assert "edge.css" not in html and "edge-wave" not in html and "edges/" not in html
+
+
+@pytest.mark.django_db
+def test_emails_the_manifest_and_the_pictures_ignore_the_edge(client, settings):
+    """Ruling 1703: the same bytes with and without it."""
+    from signups import link_card, messages
+    from signups.share_picture import share_picture_png
+    from tests.test_email_html import DEFAULT_NOTE, fixed_signup
+
+    settings.LANGUAGE_CODE = "en"
+    session = make_session(title="Basteln")
+    signup = fixed_signup()
+
+    def made():
+        theme = current_theme()
+        return (messages.build_message(messages.CONFIRM, signup, note=DEFAULT_NOTE).html,
+                client.get("/manifest.webmanifest").content,
+                share_picture_png(session), link_card.draw(session, theme, None))
+
+    set_appearance(header="colour", edge="straight")
+    straight = made()
+    # Not saved through the model: the same updated_at, so the same versions in the icons' URLs.
+    Appearance.objects.filter(pk=1).update(edge="wave")
+    cache.clear()
+    assert current_theme().edge == "wave"
+    assert made() == straight
+
+
+@pytest.mark.parametrize("edge", SHAPES)
+def test_the_edge_is_never_in_the_themes_css(edge):
+    """Rulings 1703, 1734: css, page_css and css_for_mode (the poster's and the programme's)."""
+    look = {"header": "colour", "pattern": "dots", "accent": "#a23b72"}
+    assert all_css({**look, "edge": edge}) == all_css(look)
+
+
+# --- edge.css (Rulings 1704-1707, 1713, 1729, 1730, 1746) ----------------------------------------
+
+def edge_css():
+    return EDGE_CSS.read_text(encoding="utf-8")
+
+
+def declared(selector, inner=()):
+    """The declarations of ``selector`` inside the two guards and then ``inner``."""
+    found = [dict(declarations) for context, chosen, declarations in rules(edge_css())
+             if chosen == selector and context[2:] == tuple(inner)]
+    assert len(found) == 1, (selector, inner, found)
+    return found[0]
+
+
+def test_the_sheet_stays_within_its_cap():
+    assert 0 < EDGE_CSS.stat().st_size <= 1600
+
+
+def test_every_rule_is_on_screen_and_behind_the_mask_guard():
+    """Rulings 1706, 1746: no padding and no shape on paper or without masks; no gate on
+    forced-colors: none, which a browser without the feature would never match."""
+    found = rules(edge_css())
+    assert found
+    for context, _selector, _declarations in found:
+        assert context[:2] == ("@media screen", GUARD), context
+    css = re.sub(r"/\*.*?\*/", "", edge_css(), flags=re.S)
+    assert "forced-colors: none" not in css and "print" not in css and "!important" not in css
+    assert "animation" not in css and "transition" not in css  # nothing moves (Ruling 1713)
+
+
+def test_no_left_or_right():
+    """Ruling 1730: only left to right, and the tiles sit at the foot, centred."""
+    css = re.sub(r"/\*.*?\*/", "", edge_css(), flags=re.S)
+    assert not re.search(r"\b(left|right)\b", css)
+
+
+def test_the_depth_is_1rem_and_1_75rem_from_48rem():
+    assert declared(":root") == {"--edge": "1rem"}
+    assert declared(":root", ["@media (min-width: 48rem)"]) == {"--edge": "1.75rem"}
+
+
+def test_the_band_grows_by_the_depth_drops_its_line_and_paints_on_top():
+    """Rulings 1704, 1707, 1729: its text stays where it was."""
+    band = declared(".site-header")
+    assert band["padding-bottom"] == "calc(1rem + var(--edge))"
+    assert band["border-bottom"] == "0"
+    assert (band["position"], band["z-index"]) == ("relative", "1")
+
+
+def test_what_follows_the_band_is_drawn_up_under_it():
+    """Ruling 1704: the notice keeps its text in place, the cover its height; main is not drawn up."""
+    notice = declared(".site-header + .notice-band")
+    assert notice == {"margin-top": "calc(-1 * var(--edge))", "padding-top": "calc(.6rem + var(--edge))"}
+    assert declared(".site-header + .cover") == {"margin-top": "calc(-1 * var(--edge))"}
+    assert "main" not in edge_css() and ".welcome" not in edge_css()
+
+
+MASK = "linear-gradient(#000 0 0) top / 100% calc(100% - var(--edge) + 1px) no-repeat"
+FOOT = {
+    "curve": 'url("../theming/edges/curve.svg") bottom / 100% var(--edge) no-repeat',
+    "slant": 'url("../theming/edges/slant.svg") bottom / 100% var(--edge) no-repeat',
+    "wave": 'url("../theming/edges/wave.svg") bottom / calc(4 * var(--edge)) var(--edge) repeat-x',
+}
+
+
+def test_the_band_is_a_two_layer_mask_prefixed_and_unprefixed():
+    """Ruling 1707: solid over the top less the depth, with 1px of overlap against seams; then
+    the shape's tile (Ruling 1750g: written once, each shape names its tile)."""
+    band = declared(".site-header")
+    assert band["-webkit-mask"] == band["mask"] == f"{MASK}, var(--edge-shape)"
+    text = edge_css()
+    assert text.index("-webkit-mask: ") < text.index(" mask: ")
+
+
+@pytest.mark.parametrize("edge", SHAPES)
+def test_each_shape_puts_its_tile_at_the_foot(edge):
+    """The depth's height; the curve and the slant stretched across, the wave four depths wide."""
+    assert declared(f".edge-{edge}") == {"--edge-shape": FOOT[edge]}
+
+
+@pytest.mark.parametrize("edge", SHAPES)
+def test_the_sheet_finds_each_tile_beside_the_static_files(edge):
+    """Ruling 1739: static collection picks up theming/edges/."""
+    [url] = re.findall(r'url\("([^"]+)"\)', FOOT[edge])
+    assert finders.find(f"theming/edges/{edge}.svg")
+    assert urljoin(static("signups/edge.css"), url) == static(f"theming/edges/{edge}.svg")
+
+
+def test_forced_colours_take_the_mask_off_and_bring_the_line_back():
+    """Ruling 1746 (and 1750h): a straight band, its thin line drawn again."""
+    rule = declared(".site-header", ["@media (forced-colors: active)"])
+    assert rule == {"-webkit-mask": "none", "mask": "none", "border-bottom": "1px solid"}
+
+
+# --- the tiles (Rulings 1707, 1739) ------------------------------------------------------------
+
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def tile(edge):
+    return ElementTree.parse(TILES / f"{edge}.svg").getroot()
+
+
+def test_there_are_exactly_three_tiles():
+    assert sorted(path.name for path in TILES.iterdir()) == ["curve.svg", "slant.svg", "wave.svg"]
+
+
+@pytest.mark.parametrize("edge", SHAPES)
+def test_a_tile_is_one_small_black_path(edge):
+    text = (TILES / f"{edge}.svg").read_text(encoding="utf-8")
+    assert len(text.encode()) <= 300
+    assert "<!DOCTYPE" not in text and "<!ENTITY" not in text
+    root = tile(edge)
+    assert root.tag == SVG + "svg"
+    [path] = list(root)
+    assert path.tag == SVG + "path" and list(path) == []
+    assert set(path.attrib) == {"d"} and root.get("fill") == "#000"
+    for element in root.iter():
+        for attribute in element.attrib:
+            assert attribute.lower() not in {"style", "href", "src", "class", "opacity"}, attribute
+            assert not attribute.lower().startswith("on"), attribute
+
+
+def test_the_curve_and_the_slant_stretch_and_the_wave_is_four_depths_wide():
+    for edge in ("curve", "slant"):
+        assert tile(edge).get("preserveAspectRatio") == "none"
+    wave = tile("wave")
+    width, height = int(wave.get("width")), int(wave.get("height"))
+    assert width == 4 * height and wave.get("viewBox") == f"0 0 {width} {height}"
+    assert wave.get("preserveAspectRatio") is None
+
+
+@pytest.mark.parametrize("edge", SHAPES)
+def test_whitenoise_serves_the_tiles_as_svg(settings, edge):
+    settings.WHITENOISE_USE_FINDERS = True
+    settings.WHITENOISE_AUTOREFRESH = True
+    response = Client().get(static(f"theming/edges/{edge}.svg"))
+    assert response.status_code == 200
+    assert response["Content-Type"].startswith("image/svg+xml")
+    assert b"".join(response.streaming_content) == (TILES / f"{edge}.svg").read_bytes()

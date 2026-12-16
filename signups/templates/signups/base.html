@@ -18,11 +18,11 @@
   {% endif %}{% if theme.heading_font_preload %}<link rel="preload" href="{{ theme.heading_font_preload }}" as="font" type="font/woff2" crossorigin>
   {% endif %}<style>{{ theme_css }}</style>
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">
-  {% block scripts %}{% endblock %}{% block motion %}{% endblock %}
+  {% block scripts %}{% endblock %}{% if theme.edge and theme.edge != "straight" %}<link rel="stylesheet" href="{% static 'signups/edge.css' %}">{% endif %}{% block motion %}{% endblock %}
 </head>
 <body>{% if look_preview %}<div class="look-preview-band"><p>{% blocktranslate with when=look_preview.when %}Preview of a look that is not saved. Only in this browser, until {{ when }}.{% endblocktranslate %} <a href="{% url 'look_end' %}">{% translate "End preview" %}</a></p></div>{% endif %}
   {# The organiser preview is a picture of the page: nothing in it can be used. #}
-  <header class="site-header{% if theme.header == 'colour' %} site-header-colour{% endif %}{% if theme.pattern and theme.pattern != 'none' %} site-header-pattern-{{ theme.pattern }}{% endif %}"{% if preview_mode %} inert{% endif %}>
+  <header class="site-header{% if theme.header == 'colour' %} site-header-colour{% endif %}{% if theme.pattern and theme.pattern != 'none' %} site-header-pattern-{{ theme.pattern }}{% endif %}{% if theme.edge and theme.edge != 'straight' %} edge-{{ theme.edge }}{% endif %}"{% if preview_mode %} inert{% endif %}>
     {# Logo alone (Ruling 354): the image names the link, so the name is left out, not hidden. #}{% if theme.logo_url and theme.logo_alone %}<a class="brand brand-alone" href="{% url 'home' %}"><img src="{{ theme.logo_url }}" alt="{{ club_name }}" height="56"></a>{% else %}<a class="brand" href="{% url 'home' %}">{% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="" height="40">{% endif %}<span>{{ club_name }}</span></a>{% endif %}
   </header>{% if theme.notice %}
   {# The club's notice (Rulings 484, 485, 508): a labelled region, there when the page loads, never announced. #}<section class="notice-band" aria-label="{% translate 'Notice from the club' %}"{% if preview_mode %} inert{% endif %}><p>{% include "signups/icons/info.svg" %}<span>{{ theme.notice }}</span></p></section>{% endif %}

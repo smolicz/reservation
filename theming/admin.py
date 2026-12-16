@@ -49,6 +49,7 @@ _CHOICES = {
     "motion": Appearance.Motion.values,
     "header": Appearance.Header.values,
     "pattern": Appearance.Pattern.values,
+    "edge": Appearance.Edge.values,  # Ruling 1712
     "layout": Appearance.Layout.values,
     "text_size": Appearance.TextSize.values,
     "dark_mode": Appearance.DarkMode.values,

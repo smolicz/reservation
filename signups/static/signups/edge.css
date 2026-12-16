@@ -1,0 +1,22 @@
+/* An edge for the header (round 61), linked only for a shape with the header in the club
+   colour. Paper and browsers without masks keep the straight band. */
+@media screen {
+@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x))) {
+  :root { --edge: 1rem; }
+  /* Cut from extra padding: the text and its focus ring stay in the solid part. */
+  .site-header {
+    position: relative; z-index: 1; padding-bottom: calc(1rem + var(--edge)); border-bottom: 0;
+    -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--edge) + 1px) no-repeat, var(--edge-shape);
+    mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--edge) + 1px) no-repeat, var(--edge-shape);
+  }
+  .edge-curve { --edge-shape: url("../theming/edges/curve.svg") bottom / 100% var(--edge) no-repeat; }
+  .edge-slant { --edge-shape: url("../theming/edges/slant.svg") bottom / 100% var(--edge) no-repeat; }
+  .edge-wave { --edge-shape: url("../theming/edges/wave.svg") bottom / calc(4 * var(--edge)) var(--edge) repeat-x; }
+  /* Drawn up under the band: the notice's text and the cover's height stay. */
+  .site-header + .notice-band { margin-top: calc(-1 * var(--edge)); padding-top: calc(.6rem + var(--edge)); }
+  .site-header + .cover { margin-top: calc(-1 * var(--edge)); }
+  @media (min-width: 48rem) { :root { --edge: 1.75rem; } }
+  /* The system's plain boxes: a straight band with its line (Ruling 1746). */
+  @media (forced-colors: active) { .site-header { -webkit-mask: none; mask: none; border-bottom: 1px solid; } }
+}
+}
