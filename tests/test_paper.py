@@ -320,3 +320,217 @@ def test_without_paper_the_palettes_are_as_before():
     for accent, second in COLOURS:
         assert build_palettes(accent, second=second or None, glow=True, paper=False) == build_palettes(
             accent, second=second or None, glow=True)
+
+
+# --- the CSS (Rulings 2304, 2306, 2309, 2321, 2325) -------------------------------------------
+
+import hashlib  # noqa: E402
+
+from tests.test_appearance_admin import PREVIEW_URL  # noqa: E402
+from tests.test_card_style import LOOKS, all_css  # noqa: E402
+from theming.theme import GLOW_CSS, PAPER_CSS, Theme, _colours, current_theme, theme_from  # noqa: E402
+
+PAPER_RULE = "html body{background:var(--grain) 0 0/200px 200px,var(--bg)}"
+COMFORT_RULE = "@media (prefers-contrast: more), (forced-colors: active), print{html body{background:var(--bg)}}"
+LIGHT_TILE, DARK_TILE = static("theming/textures/paper.svg"), static("theming/textures/paper-dark.svg")
+# Alpine on paper: a second colour, the club-colour header and two fonts.
+ALPINE = {"accent": "#1f4e8c", "second_colour": "#d52b1e", "font": "modern", "heading_font": "classic",
+          "header": "colour", "background": "paper"}
+# sha256 of all_css() for test_card_style's five looks with each of the three earlier backgrounds,
+# and of their organiser area's CSS, taken before this round by a script and pasted in.
+BEFORE = {
+    "default-plain": "bb14fac9337d2877862f3889fa243c535c6ba601a4de9c685b6791f69062a00f",
+    "default-tinted": "4a3dc5d9b71eba721bfbf1aaff7c78875699d3ce42c1c387baebf5ea1219f0f8",
+    "default-glow": "d91fe96ba2ef800f96697ef40c7bafeb619dae5c59da74931f88497a16407ac3",
+    "berry-plain": "8b0e93124b4282964bf86c05c0e2100c62ec172c1076ba2686bf51fbcbe65374",
+    "berry-tinted": "2aca6e05ce9f7d718865f6986c0a9d89a509f62a69b15ffcdfc4c2f26d3906d5",
+    "berry-glow": "28f6a1875712f87775a54872412c3589fcd9f514e08d72a584198afb1752350f",
+    "alpine-plain": "7eda9fa02052de64b286b222349714cf188414f2f5730d6c8ac5ee7faced04d0",
+    "alpine-tinted": "ddece87945b6da0da997142b4052d77dea6d18f54ac87959c30fa96a0701977b",
+    "alpine-glow": "5417e6dedd347fb6509c2e2200adccd40f76132a04782b6b6204168bab23b60f",
+    "sunny-plain": "bc648ba2b8dc183e61d83e71a3ff23691d8f0a8769273766ed4deb7e848d36de",
+    "sunny-tinted": "84f2660e57c5a61e3355928bd7d2adc3e10dbcbf89e288f815f48899c27846e6",
+    "sunny-glow": "9315fff502cb45b8b167552b7d45edf1066d71931dce0b22ca2126e341d8c1af",
+    "black-plain": "facd733c80672f5c38290ee894605e9a912f53fd0f5388236c2e741c9de224e6",
+    "black-tinted": "03609fe9f9f329a5f1f7af99490bb0f1c771e190ee062c8518148f1080e1af49",
+    "black-glow": "8e9c3125bec15d698afb817b1bf55f0bba6a85a9d07b10ac9645a7b7362c6258",
+}
+ADMIN_BEFORE = {
+    "default": "0715c8d34101120a4b745007cf7fcfe566d6d99b8740c3f5f2efb7890ba2533c",
+    "berry": "1d93cbc692c5f51222dcde907243648b3a7c6a565ee17dc137b7ead757c3a7be",
+    "alpine": "a8c07056e6f0a52561fd5245f5054d42cb848b7ca367ec0ce1ebb8303ec0d812",
+    "sunny": "6421d7b1cd15376cc0d3d21330fd30d85596164d101a2417c345c74cb6861fc4",
+    "black": "ffd2819f8837c6bd4ae4b9adf66ea7fae9296e03f83dfcd97a3bc100ceb823b9",
+}
+
+
+def grain(url: str) -> str:
+    return f"--grain:url({url});"
+
+
+def admin_css(look: dict) -> str:
+    return "\n".join(str(theme_from(Appearance(**look, dark_mode=mode)).admin_css) for mode in ("auto", "off", "on"))
+
+
+@pytest.mark.parametrize("key", list(BEFORE))
+def test_plain_tinted_and_glow_css_are_byte_for_byte_as_before(key):
+    name, background = key.rsplit("-", 1)
+    css = all_css({**LOOKS[name], "background": background})
+    assert hashlib.sha256(css.encode()).hexdigest() == BEFORE[key]
+    assert "--grain" not in css and "textures/" not in css
+
+
+def test_the_paper_css_is_the_rule_then_the_comfort_rule():
+    assert PAPER_CSS == PAPER_RULE + COMFORT_RULE
+    assert GLOW_CSS.endswith(COMFORT_RULE)  # the glow's own, shared
+    # Ruling 2309: the tile scrolls with the page, nothing blends or filters, nothing is fixed.
+    assert not re.search(r"fixed|blend|filter|attachment|position:", PAPER_CSS)
+
+
+def test_the_theme_says_whether_the_page_has_grain():
+    assert Theme.__dataclass_fields__["grain"].default is False
+    for background, grain_ in (("plain", False), ("tinted", False), ("glow", False), ("paper", True),
+                               ("linen", False)):
+        theme = theme_from(Appearance(background=background))
+        assert theme.grain is grain_
+        assert theme.glow is (background == "glow")
+
+
+def test_theme_from_builds_the_paper_palettes():
+    theme = theme_from(Appearance(**ALPINE))
+    assert (theme.light, theme.dark) == build_palettes("#1f4e8c", False, True, "#d52b1e", paper=True)
+    assert theme.admin_palettes == build_palettes("#1f4e8c", False, True, "#d52b1e")
+
+
+def test_the_variable_is_declared_with_paper_only():
+    light, dark = build_palettes("#1f6f5c", paper=True)
+    assert _colours(light, paper=True) == _colours(light) + grain(LIGHT_TILE)
+    assert _colours(dark, second=True, paper=True) == _colours(dark, second=True) + grain(DARK_TILE)
+    assert "--grain" not in _colours(light) + _colours(dark, second=True, glow=True)
+    assert LIGHT_TILE.endswith("theming/textures/paper.svg") and DARK_TILE.endswith("theming/textures/paper-dark.svg")
+
+
+def test_follow_the_device_carries_both_tiles_and_paper():
+    theme = theme_from(Appearance(**ALPINE))
+    css = str(theme.page_css)
+    assert css.count(PAPER_CSS) == 1 and "radial-gradient" not in css
+    root, rest = css.split("}", 1)
+    assert grain(LIGHT_TILE) in root and grain(DARK_TILE) not in root
+    dark_block = re.search(r"@media \(prefers-color-scheme: dark\)\{:root\{(.*?)\}\}", rest).group(1)
+    assert grain(DARK_TILE) in dark_block and grain(LIGHT_TILE) not in dark_block
+    printed = re.search(r"@media print\{:root\{color-scheme:light;(.*?)\}\}", rest).group(1)
+    assert grain(LIGHT_TILE) in printed
+    # The comfort rule comes after the paper's, so the plain page wins where both apply.
+    assert css.index(PAPER_RULE) < css.index(COMFORT_RULE)
+    # Without the two tiles and the rule, it is the plain look's CSS in paper's colours.
+    plain = replace(theme_from(Appearance(**{**ALPINE, "background": "plain"})), light=theme.light, dark=theme.dark)
+    for written, before in ((theme.css, plain.css), (theme.page_css, plain.page_css)):
+        without = str(written).replace(grain(LIGHT_TILE), "").replace(grain(DARK_TILE), "").replace(PAPER_CSS, "")
+        assert without == str(before)
+
+
+@pytest.mark.parametrize("dark_mode, mode, tile", [("off", "light", LIGHT_TILE), ("on", "dark", DARK_TILE)])
+def test_always_light_and_always_dark_carry_their_tile(dark_mode, mode, tile):
+    theme = theme_from(Appearance(**ALPINE, dark_mode=dark_mode))
+    css = str(theme.page_css)
+    assert css == theme.css_for_mode(mode, only=True, text=True) + (
+        f"@media print{{:root{{color-scheme:light;{_colours(theme.light, True, paper=True)}}}}}")
+    assert css.startswith(f":root{{color-scheme:only {mode};")
+    assert grain(tile) in css.split("}", 1)[0]
+    assert css.count(PAPER_CSS) == 1
+    assert css.count("--grain:") == 2  # the screen's tile, then paper's own on paper
+
+
+def test_the_previews_css_carries_the_rule_and_print_documents_do_not():
+    """css_for_mode(text=True) is the editor's previews'; without text it is the poster's and the
+    programme's, which have neither the rule nor the variable (Ruling 2325)."""
+    theme = theme_from(Appearance(**ALPINE))
+    for mode, tile in (("light", LIGHT_TILE), ("dark", DARK_TILE)):
+        for only in (False, True):
+            with_text = str(theme.css_for_mode(mode, only=only, text=True))
+            assert with_text.count(PAPER_CSS) == 1 and grain(tile) in with_text
+            without = str(theme.css_for_mode(mode, only=only))
+            assert "--grain" not in without and "html body" not in without
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("dark_mode", ["auto", "off", "on"])
+def test_the_members_pages_wear_it(client, dark_mode):
+    set_appearance(**ALPINE, dark_mode=dark_mode)
+    for url in ("/", "/privacy/", "/my/"):
+        style = re.search(r"<style>(.*?)</style>", client.get(url, **EN).content.decode(), re.S).group(1)
+        assert style == current_theme().page_css
+        assert style.count(PAPER_CSS) == 1
+
+
+@pytest.mark.django_db
+def test_the_editor_previews_show_it(admin_client):
+    set_appearance()
+    for mode, tile in (("light", LIGHT_TILE), ("dark", DARK_TILE)):
+        for page in ("home", "session"):
+            response = admin_client.get(PREVIEW_URL, {"background": "paper", "mode": mode, "page": page}, **EN)
+            style = re.search(r"<style>(.*?)</style>", response.content.decode(), re.S).group(1)
+            assert style == theme_from(Appearance(background="paper")).css_for_mode(mode, text=True)
+            assert PAPER_CSS in style and grain(tile) in style
+
+
+@pytest.mark.django_db
+def test_a_previewed_look_on_a_phone_shows_it(client):
+    from tests.test_look_code import DEFAULT
+    from theming.look_preview import COOKIE, make_token
+    set_appearance()
+    client.cookies[COOKIE] = make_token(look_code({**DEFAULT, "background": "paper"}))[0]
+    html = client.get("/", **EN).content.decode()
+    assert PAPER_CSS in html and "look-preview-band" in html
+
+
+@pytest.mark.django_db
+def test_the_poster_and_the_programme_never_draw_it(admin_client):
+    from tests.factories import make_session
+    set_appearance(**ALPINE)
+    session = make_session()
+    for url in (f"/admin/signups/session/{session.pk}/poster/", "/admin/signups/session/programme/"):
+        response = admin_client.get(url, **EN)
+        assert response.status_code == 200
+        assert "--grain" not in response.content.decode() and "textures/paper" not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_organiser_area_keeps_the_plain_colours(admin_client):
+    """Ruling 2306: no grain, and the plain look's colours, though paper steps the families'."""
+    for name, look in LOOKS.items():
+        paper = {**look, "background": "paper"}
+        assert hashlib.sha256(admin_css(paper).encode()).hexdigest() == ADMIN_BEFORE[name], name
+        assert admin_css(paper) == admin_css({**look, "background": "plain"})
+    assert theme_from(Appearance(background="paper")).light.link != theme_from(Appearance()).light.link
+    set_appearance(background="paper")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert "--grain" not in html and PAPER_RULE not in html
+
+
+@pytest.mark.django_db
+def test_emails_keep_the_plain_background(settings):
+    from signups import messages
+    from tests.test_email_html import DEFAULT_NOTE, fixed_signup
+    settings.LANGUAGE_CODE = "en"
+    set_appearance(**ALPINE)
+    html = messages.build_message(messages.CONFIRM, fixed_signup(), note=DEFAULT_NOTE).html
+    assert f"background:{current_theme().light.bg};" in html
+    assert "--grain" not in html and "textures/" not in html
+
+
+def test_no_picture_email_or_manifest_reads_the_grain():
+    for path in ("signups/messages.py", "signups/link_card.py", "signups/share_picture.py",
+                 "theming/icons.py", "theming/views.py", *map(str, (ROOT / "signups/templates/signups/email").glob("*"))):
+        text = (ROOT / path).read_text()
+        assert "grain" not in text and "paper.svg" not in text, path
+
+
+@pytest.mark.django_db
+def test_site_css_knows_nothing_of_it(client):
+    """The rule is in the page's own CSS, before site.css; `html body` beats site.css's `body`."""
+    set_appearance(**ALPINE)
+    html = client.get("/", **EN).content.decode()
+    assert html.index("<style>") < html.index("signups/site.css")
+    site = (ROOT / "signups/static/signups/site.css").read_text()
+    assert "grain" not in site and "textures" not in site

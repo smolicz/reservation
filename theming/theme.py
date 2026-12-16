@@ -10,7 +10,7 @@ from django.utils.safestring import SafeString
 from theming.links import links_of
 from theming.models import LOOK, Appearance, club_name_of, normalise_heading, version_of
 from theming.palette import (
-    BLACK, WHITE, Palette, build_palettes, mix, normalize_hex, step_until,
+    BLACK, WHITE, Palette, build_palettes, contrast, mix, normalize_hex, step_until,
 )
 from theming.plans import planned
 
@@ -67,17 +67,31 @@ LARGER_TEXT = "html{font-size:112.5%}"
 # Agrees with SessionPicture.position_of (a test checks it); theming cannot import signups.
 COVER_POSITIONS = {"top": "center top", "middle": "center", "bottom": "center bottom"}
 
+# The plain page where more contrast is asked for, in forced colours and on paper: after the
+# glow's rule and paper's, so it wins there (Rulings 1527, 2304).
+COMFORT_RULE = "@media (prefers-contrast: more), (forced-colors: active), print{html body{background:var(--bg)}}"
+
 # The soft glow (Rulings 1526, 1527): two radial glows from the top corners over the page
 # colour, left and right in both languages, the sizes radii. `html body`, so it beats site.css's
-# `body` rule, which comes later. Then the plain page where more contrast is asked for, in forced
-# colours and on paper.
+# `body` rule, which comes later. Then the comfort rule.
 GLOW_CSS = (
     "html body{background:"
     "radial-gradient(min(70vw, 60rem) 45rem at 0 0, var(--glow-a), transparent 70%) no-repeat,"
     "radial-gradient(min(70vw, 60rem) 45rem at 100% 0, var(--glow-b), transparent 70%) no-repeat,"
     "var(--bg)}"
-    "@media (prefers-contrast: more), (forced-colors: active), print{html body{background:var(--bg)}}"
-)
+) + COMFORT_RULE
+
+# Paper (Rulings 2304, 2309, 2325): the scheme's grain tile over the page colour, 200px square,
+# scrolling with the page as any background does, then the comfort rule. `html body`, as the glow.
+PAPER_CSS = "html body{background:var(--grain) 0 0/200px 200px,var(--bg)}" + COMFORT_RULE
+
+
+def grain_url(palette: Palette) -> str:
+    """The grain tile for ``palette`` (Rulings 2302, 2321): dark specks on a light page,
+    light ones on a dark page, whichever scheme the page shows; an SVG background would follow
+    the device's."""
+    dark_page = contrast(WHITE, palette.bg) > contrast(BLACK, palette.bg)
+    return static(f"theming/textures/paper{'-dark' if dark_page else ''}.svg")
 
 # (card radius, button radius)
 RADII = {
@@ -131,11 +145,12 @@ def _admin_dark(palette: Palette, link: str) -> str:
     ])
 
 
-def _colours(palette: Palette, second: bool = False, glow: bool = False) -> str:
+def _colours(palette: Palette, second: bool = False, glow: bool = False, paper: bool = False) -> str:
     """The palette's custom properties. The second colour's only when the club chose one
     (§8.2): without them site.css falls back to the club colour's. The glow's only with a soft
     glow, ``transparent`` for a scheme that has none (Ruling 1525), so it never shows the
-    other scheme's."""
+    other scheme's. The grain's tile only on paper (Ruling 2321), so plain, tinted and glow
+    pages stay byte for byte."""
     colours = (
         f"--bg:{palette.bg};--card:{palette.card};--text:{palette.text};"
         f"--muted:{palette.muted};--border:{palette.border};"
@@ -151,6 +166,8 @@ def _colours(palette: Palette, second: bool = False, glow: bool = False) -> str:
         )
     if glow:
         colours += f"--glow-a:{palette.glow_a or 'transparent'};--glow-b:{palette.glow_b or 'transparent'};"
+    if paper:
+        colours += f"--grain:url({grain_url(palette)});"
     return colours
 
 
@@ -206,11 +223,14 @@ class Theme:
     motion: str = "none"  # "none", "fade" or "rise": how the sessions appear when scrolling (Ruling 641)
     month_overview: bool = False  # a small calendar above the home page's list (Ruling 900)
     glow: bool = False  # the soft glow behind the members' pages (Ruling 1505)
+    # Paper's grain behind the members' pages (Rulings 2304, 2321). Not "paper": the glow's
+    # comments and tests use that word for print.
+    grain: bool = False
     # The header band's lower edge as the pages draw it (Rulings 1702, 1728): "straight", or
     # "curve", "slant" or "wave" with the club-colour header. CSS only, never in css (Ruling 1703).
     edge: str = "straight"
     # The organiser area's (light, dark) palettes when they are not light and dark: without the
-    # glow, which steps the families' link (Rulings 1508, 1540e).
+    # glow or the grain, which step the families' colours (Rulings 1508, 1540e, 2322).
     admin_palettes: tuple[Palette, Palette] | None = None
 
     @property
@@ -261,13 +281,18 @@ class Theme:
         return GLOW_CSS if self.glow else ""
 
     @property
+    def _paper(self) -> str:
+        # Nothing without paper: plain, tinted and glow stay byte for byte (Ruling 2325).
+        return PAPER_CSS if self.grain else ""
+
+    @property
     def css(self) -> SafeString:
         light, dark = self.light, self.dark
         return SafeString(
-            f":root{{color-scheme:light dark;{_colours(light, self.has_second, self.glow)}"
+            f":root{{color-scheme:light dark;{_colours(light, self.has_second, self.glow, self.grain)}"
             f"{self._card_props(light)}{self._shape()}}}"
-            f"{self._text}{self._glow}"
-            f"@media (prefers-color-scheme: dark){{:root{{{_colours(dark, self.has_second, self.glow)}"
+            f"{self._text}{self._glow}{self._paper}"
+            f"@media (prefers-color-scheme: dark){{:root{{{_colours(dark, self.has_second, self.glow, self.grain)}"
             f"{self._card_props(dark)}}}}}"
             f"{self.font_faces}"
         )
@@ -280,7 +305,7 @@ class Theme:
         screen = self.css if self.mode == "auto" else self.css_for_mode(self.mode, only=True, text=True)
         light = self.light
         return SafeString(
-            f"{screen}@media print{{:root{{color-scheme:light;{_colours(light, self.has_second, self.glow)}"
+            f"{screen}@media print{{:root{{color-scheme:light;{_colours(light, self.has_second, self.glow, self.grain)}"
             f"{self._card_props(light)}}}}}"
         )
 
@@ -304,17 +329,17 @@ class Theme:
     def css_for_mode(self, mode: str, only: bool = False, text: bool = False) -> SafeString:
         """One mode's variables. `only` also refuses browsers' own darkening of the page
         (Chrome's and Samsung Internet's "dark websites"), for a club that keeps its pages light.
-        `text` adds the text size, the cards' style and the soft glow, for members' pages and
-        the editor's previews: the programme and the poster size their text for paper and have
-        no cards and no glow (§8.1, Rulings 567, 1528)."""
+        `text` adds the text size, the cards' style, the soft glow and the grain, for members'
+        pages and the editor's previews: the programme and the poster size their text for paper
+        and have no cards, no glow and no grain, not even its tile (§8.1, Rulings 567, 1528, 2325)."""
         mode = "dark" if mode == "dark" else "light"
         palette = self.dark if mode == "dark" else self.light
         scheme = f"only {mode}" if only else mode
         cards = self._card_props(palette) if text else ""
         return SafeString(
-            f":root{{color-scheme:{scheme};{_colours(palette, self.has_second, self.glow)}{cards}"
-            f"{self._shape()}}}"
-            f"{self._text + self._glow if text else ''}"
+            f":root{{color-scheme:{scheme};{_colours(palette, self.has_second, self.glow, self.grain and text)}"
+            f"{cards}{self._shape()}}}"
+            f"{self._text + self._glow + self._paper if text else ''}"
             f"{self.font_faces}"
         )
 
@@ -387,12 +412,13 @@ def theme_from(appearance: Appearance) -> Theme:
         accent = DEFAULT_ACCENT  # a row written outside save()
     second = second_colour_of(appearance.second_colour)
     glow = appearance.background == Appearance.Background.GLOW
+    paper = appearance.background == Appearance.Background.PAPER
     colours = {
         "tinted": appearance.background == Appearance.Background.TINTED,
         "coloured_header": appearance.header == Appearance.Header.COLOUR,
         "second": second or None,
     }
-    light, dark = build_palettes(accent, **colours, glow=glow)
+    light, dark = build_palettes(accent, **colours, glow=glow, paper=paper)
     radius, button_radius = RADII.get(appearance.corners, RADII["soft"])
     base = version_of(appearance.updated_at)
     # Decided by the type: the cached appearance carries no logo bytes. The logo's and the
@@ -457,7 +483,8 @@ def theme_from(appearance: Appearance) -> Theme:
         motion=appearance.motion if appearance.motion in Appearance.Motion.values else "none",
         month_overview=bool(appearance.month_overview),
         glow=glow,
-        admin_palettes=build_palettes(accent, **colours) if glow else None,
+        grain=paper,
+        admin_palettes=build_palettes(accent, **colours) if glow or paper else None,
         edge=edge_of(appearance),
     )
 
