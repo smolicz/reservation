@@ -117,3 +117,80 @@ the text font.
 - Uploaded fonts, fonts from other servers, per-heading-level fonts, italic choices.
 - A pairing score or warnings (Ruling 321).
 - Changing which elements count as headings beyond Ruling 313.
+
+## 8. Builder check (read-only) and what it settles
+
+The builder read the code before round 27 lands. Its findings amend the rulings above;
+where they differ, this section binds.
+
+- **8.1 CSS blocks (amends 314).** `--font` is emitted once, from `Theme._shape()`, in the
+  first `:root{}` and in `css_for_mode`; the dark block holds only colours.
+  `--heading-font` goes in `_shape()` too, so it is in the base block only and in
+  `css_for_mode("light"|"dark", only=True)`. `Theme` gains `heading_font` (resolved, never
+  `same`), `heading_stack` and `heading_font_preload`. `font_stack`, `font_faces` and
+  `font_preload` keep their meaning; the heading family's two `@font-face` rules are
+  appended to `font_faces` only when it differs from the text font and has a face.
+  `theme_from` resolves equal fonts to `same` itself, because the preview builds unsaved
+  objects.
+- **8.2 Preload (amends 315).** `base.html`, `programme.html` and `poster.html` each get a
+  second `{% if theme.heading_font_preload %}` link after the first. Order: text file,
+  heading file, then the `<style>`.
+- **8.3 Selectors (amends 313).** The header's club name is `.brand span`; a session's
+  name is `.session-text strong` in the list and cards and `.title` on the confirm and
+  manage pages; the session page uses `h1`. There is no `h3` on members' pages. One rule
+  after the `h1,h2` rules:
+  `h1,h2,.brand span,.session-text strong,.title{font-family:var(--heading-font,var(--font))}`.
+  Month headings and "Always up to date" are `h2` and follow it, as intended.
+- **8.4 CSS caps.** Measure after round 27 and raise all four `site.css` caps together by
+  the least 500 that fits.
+- **8.5 Pictures (replaces 316).**
+  - The poster is an HTML page; it belongs to 317.
+  - No cache key changes: the icons, the link card and the manifest hash `theme.version`
+    (`updated_at`), and the share picture is drawn per request with `no-store`. Tests
+    save through the model and compare bytes.
+  - Share picture: an optional trailing `heading_stem=None` (defaulting to `stem`) is
+    threaded through `texts_for`, `layout`, `_title_options`, `_arrange`, `draw_picture`,
+    `_plate` and `_club_block`. The title, its lines and the club name use the heading
+    stem, including `clean_text`; the tile, when, place, example, sign-up and link use the
+    text stem. `share_picture_png` takes both stems from the same theme.
+  - Link card: the same split; the club line and title use the heading stem;
+    `card_can_show` cleans the title with the heading stem.
+  - Icons: `letter_tile` uses the heading stem (only when there is no logo).
+  - Standard as a heading font draws with Figtree, as Standard does today.
+  - `ICONS_REVISION` and `CARD_RENDERER` are not bumped: `same` draws identically.
+- **8.6 Programme and poster (amends 317).** Both pages have their own `<style>`. Add
+  `font-family:var(--heading-font,var(--font))` to: programme `.bar`, `h1`, `h2`, `h3`;
+  poster `.club` (or `.bar`), `h1`, `.signup h2`. The poster's long-title threshold was
+  tuned for Figtree: a test prints a long title with Classic headings and checks it still
+  fits one page.
+- **8.7 Emails (amends 318).** Emails have no heading element. The club name is the `<p>`
+  in `email/base.html` without a logo, or the logo's `<img alt>`; the visible title is the
+  session name `<p>` in `_facts.html`. `render_html_email` passes
+  `heading_font_stack = EMAIL_FONTS[theme.heading_stack]`, and those elements add
+  `{% if heading_font_stack != font_stack %}font-family:…;{% endif %}` to their inline
+  style, so a mail with `same` stays byte-identical (a snapshot test taken before the
+  change).
+- **8.8 Normalising (amends 312).** One helper `normalise_heading(font, heading)` is called
+  from `AppearanceForm.clean()`, `Appearance.save`, `EarlierLook.save`, `history._clean`,
+  `_look_changed` and `theme_from`, so no comparison ever sees `classic`/`classic`. Lossy
+  by design: Classic text with Classic headings, then Modern text, gives Modern headings.
+  `form.changed_data` may still list the field; that only affects the admin log text.
+- **8.9 Editor (amends 319).** `heading_font` goes into `LOOK` right after `font`; the
+  fieldset and `Meta.fields` follow. In the script, `names` stays as it is (two tests pin
+  it); `heading_font` joins the `looks` array, which drives the preview parameters, the
+  listeners and the style loop. `_CHOICES` gets `"heading_font": ["same", *Font.values]`.
+  The ready-made style button carries `data-heading_font="same"`; the earlier-look
+  buttons carry `data-heading_font="{{ look.heading_font }}"`. The field is required, so
+  every test helper that posts the form adds it.
+- **8.10 Earlier-look labels (amends 320).** The heading part is built on its own, with the
+  same "differs among the current look and the shown rows" rule, and placed right after
+  the font (or after the style name in a row named after a style). Six msgids in
+  context "earlier look": "Headings: Standard", "Headings: Rounded", "Headings: Classic",
+  "Headings: Modern", "Headings: Easy to read", "Same font for headings".
+  `_preset_named` requires `heading_font == "same"` (and, after round 27, no second
+  colour).
+- **8.11 First steps.** The first-steps check compares with model defaults; the skip for
+  `heading_font` is explicit, next to round 27's skip for the second colour, with a test.
+- **8.12 Nothing to do:** the organiser area (it never reads `--font`), the hand-written
+  500 page, forced-colours and print blocks, demo data.
+- **8.13 README.** The fonts paragraph and the emails paragraph mention the heading font.
