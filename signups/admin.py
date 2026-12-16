@@ -933,7 +933,7 @@ class CategoryAdmin(admin.ModelAdmin):
         """The dot and the colour's name, as the form shows them; nothing for none."""
         if not obj.colour_hex:
             return self.get_empty_value_display()
-        return format_html("{}{}", colour_dot(obj.colour_hex), obj.get_colour_display())
+        return format_html('<span class="nowrap">{}{}</span>', colour_dot(obj.colour_hex), obj.get_colour_display())
 
     def get_deleted_objects(self, objs, request):
         """Django's list without the rows that tie a category to its sessions ("Session-category

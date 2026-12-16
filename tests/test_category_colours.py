@@ -286,6 +286,8 @@ def test_the_dot_is_a_round_ring_filled_by_its_style():
     for part in ("display: inline-block", "inline-size: .75em", "block-size: .75em",
                  "border: 1px solid currentColor", "border-radius: 50%"):
         assert part in dot_rule
+    # In a chip, a name that wraps must not squeeze the dot into an oval (the browser check).
+    assert "flex: none" in dot_rule
     # A border, not a shadow: forced colours drop shadows (Ruling 430).
     assert "box-shadow" not in dot_rule and "background" not in dot_rule
     assert "margin-inline-end: .3em" in css_rule(block, ".category-label .dot")  # the chip has its gap
@@ -299,7 +301,11 @@ def test_the_dot_keeps_its_colour_in_forced_colours_after_the_chips_block():
     media = [m.start() for m in re.finditer(r"@media \(forced-colors: active\)", block)]
     assert len(media) == 2
     assert block[media[0]:].startswith("@media (forced-colors: active) { .category-chip[aria-current] span {")
-    assert block[media[1]:].startswith("@media (forced-colors: active) { .dot { forced-color-adjust: none; } }")
+    # The hue stays; the ring is the forced text colour, as the chosen chip's own text colour
+    # (white on the club colour) would vanish on the forced background (the browser check).
+    assert block[media[1]:].startswith(
+        "@media (forced-colors: active) { .dot { forced-color-adjust: none; border-color: CanvasText; } }"
+    )
     assert not re.search(r"#[0-9a-fA-F]{3,6}\b|rgb\(", block)  # the colours come from the page
 
 
@@ -361,7 +367,8 @@ def test_the_category_list_has_a_colour_column_after_the_name(admin_client):
     assert columns == ["name", "colour_column", "order", "coming_sessions"]
     assert '<th scope="col" class="column-colour_column">\n   \n   <div class="text"><span>Colour</span></div>' in html
     cells = re.findall(r'<td class="field-colour_column">(.*?)</td>', html)
-    assert cells == [dot("orange") + "Orange", "-", "-"]
+    # On one line: at 320 px the cell would leave the dot alone (the browser check).
+    assert cells == [f'<span class="nowrap">{dot("orange")}Orange</span>', "-", "-"]
     assert 'name="form-0-order"' in html and 'name="form-0-colour"' not in html  # the order alone
 
 
