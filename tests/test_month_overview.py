@@ -947,7 +947,9 @@ MONTH_JS = ROOT / "signups/static/signups/month.js"
 # Every string the script may hold: selectors, attribute and event names, the media query and
 # the scroll behaviours. Nothing a person reads: the words are in the page (Ruling 2207).
 NOT_WORDS = {"use strict", ".month-box", ".months", ".month-nav", "button", "aria-disabled", "true",
-             "(prefers-reduced-motion: reduce)", "auto", "smooth", "click", "onscrollend", "scrollend", "scroll"}
+             "(prefers-reduced-motion: reduce)", "auto", "smooth", "click", "onscrollend", "scrollend", "scroll",
+             # Where the focus goes when the nav hides on it (the review, Ruling 2263).
+             ":focus-within", "a[href]", "[href],button,input,select,textarea,[tabindex]"}
 
 
 def month_js(comments=False):
@@ -959,7 +961,9 @@ def test_the_script_is_found_and_small():
     from django.contrib.staticfiles import finders
 
     assert finders.find("signups/month.js") == str(MONTH_JS)
-    assert 0 < MONTH_JS.stat().st_size <= 1600  # Ruling 2226 (1200 in 2207)
+    # Ruling 2266: 2262 said 1,700, for its own change; with 2263's focus move and the stop
+    # without scrollend, 2,100 (2226 said 1,600, 2207 1,200).
+    assert 0 < MONTH_JS.stat().st_size <= 2100
 
 
 def test_the_script_holds_no_words():
@@ -999,3 +1003,221 @@ def test_the_script_follows_the_rows_size_and_scroll():
     assert "nav.hidden = " in js and "scrollWidth" in js and "clientWidth" in js
     assert '"onscrollend" in window' in js and '"scrollend"' in js and '"scroll"' in js
     assert "requestAnimationFrame(" in js
+
+
+# --- month.js in node, on a stand-in row (the review, Rulings 2262, 2263, 2265) --------------
+
+import json  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+
+# As tests/test_point_at_the_preview.py's in_page: a scenario sets up a box, loads the script,
+# plays events and returns a result. Frames, timers and the row's smooth scroll run only when the
+# scenario says so: frame() for the animation frames, wait() for the timers, glide() for one step
+# of a smooth scroll and arrive() for its end.
+ROW_PAGE = r"""
+const MONTH_JS = process.argv[1];
+const frames = [], timers = [], asked = [], observers = [];
+let reduced = false, focused = null, goal = null, row, nav, back, ahead, outside;
+function target(props) {
+  const listeners = {};
+  return Object.assign({
+    addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+    fire(type, props) { (listeners[type] || []).forEach(fn => fn({ type, ...props })); },
+    listening: () => Object.keys(listeners),
+  }, props);
+}
+// An element: its tag, its attributes, and the elements in it in page order.
+function element(tag, attributes = {}, kids = []) {
+  const e = target({
+    tag, kids, up: null, hidden: false,
+    setAttribute(name, value) { attributes[name] = String(value); },
+    removeAttribute(name) { delete attributes[name]; },
+    hasAttribute: name => name in attributes,
+    getAttribute: name => name in attributes ? attributes[name] : null,
+    contains(other) { for (let o = other; o; o = o.up) if (o === e) return true; return false; },
+    all: () => kids.flatMap(k => [k, ...k.all()]),
+    // "tag", "[name]", "tag[name]", or a list of them; anything else is a mistake here.
+    is: selector => selector.split(",").some(one => {
+      const [, name, attribute] = one.trim().match(/^([a-z]*)(?:\[([a-z-]+)\])?$/) || [];
+      if (name === undefined) throw new Error("selector " + one);
+      return (!name || name === tag) && (!attribute || attribute in attributes) && !!(name || attribute);
+    }),
+    querySelector: selector => e.all().find(k => k.is(selector)) || null,
+    querySelectorAll: selector => e.all().filter(k => k.is(selector)),
+    matches(selector) {
+      if (selector !== ":focus-within") throw new Error("matches " + selector);
+      return e.contains(focused);
+    },
+    focus() { focused = e; },
+  });
+  kids.forEach(k => { k.up = e; });
+  return e;
+}
+const link = () => element("a", { href: "#s-1" });
+const day = () => element("span");
+// A month: a table with its caption, days without a session, and a day link or none.
+const month = (links, at) => Object.assign(
+  element("table", {}, [element("caption"), day(), ...(links ? [link(), link()] : []), day()]), { offsetLeft: at });
+global.window = target({});
+global.requestAnimationFrame = fn => frames.push(fn);
+global.setTimeout = (fn, ms) => timers.push({ fn, ms });
+global.clearTimeout = id => { if (id) timers[id - 1] = null; };
+global.matchMedia = query => ({ matches: query === "(prefers-reduced-motion: reduce)" && reduced });
+global.ResizeObserver = window.ResizeObserver = class {
+  constructor(fn) { observers.push(fn); }
+  observe(seen) { if (seen !== row) throw new Error("observed another element"); }
+};
+// The box as at 390 px: months 300 px wide with the 16 px gap, after the row's 6 px padding, in a
+// row 350 px wide; the last month's start lies past the end, so its scroll stops there.
+function setup({ months = 3, width = 350, links = true, scrollend = true, extra = [] } = {}) {
+  if (scrollend) window.onscrollend = null;
+  const tables = Array.from({ length: months }, (_, n) => month(links, 6 + 316 * n));
+  row = Object.assign(element("div", { class: "months" }, [...tables, ...extra]), {
+    scrollLeft: 0, clientWidth: width, scrollWidth: Math.max(width, 6 + 316 * months - 16 + 6),
+    scrollTo({ left, behavior }) {
+      asked.push([left, behavior]);
+      goal = Math.max(0, Math.min(left, row.scrollWidth - row.clientWidth));
+      if (behavior == "auto") arrive();
+    },
+  });
+  row.children = tables;
+  back = element("button"); ahead = element("button");
+  nav = element("div", { class: "month-nav" }, [back, ahead]);
+  nav.hidden = true;
+  outside = element("a", { href: "/" });
+  const box = element("section", {}, [nav, row]);
+  box.querySelector = s => ({ ".months": row, ".month-nav": nav })[s] || null;
+  global.document = target({ querySelectorAll: s => s === ".month-box" ? [box] : [] });
+  require(MONTH_JS);
+  resize();
+}
+const resize = () => observers.forEach(fn => fn([]));
+const frame = () => frames.splice(0).forEach(fn => fn(0));
+const wait = () => timers.forEach((t, i) => { if (t) { timers[i] = null; t.fn(); } });
+// A smooth scroll: one step a third of the way on, or its end; scrollend only where the browser has it.
+const glide = () => { row.scrollLeft += Math.round((goal - row.scrollLeft) / 3); row.fire("scroll"); };
+function arrive() {
+  if (goal !== null) row.scrollLeft = goal;
+  goal = null;
+  row.fire("scroll");
+  if ("onscrollend" in window) row.fire("scrollend");
+}
+// A swipe to ``x``.
+const swipe = x => { goal = x; arrive(); };
+const next = () => ahead.fire("click"), previous = () => back.fire("click");
+const state = () => [row.scrollLeft, nav.hidden, back.getAttribute("aria-disabled"), ahead.getAttribute("aria-disabled")];
+const result = (function () { SCENARIO })();
+console.log(JSON.stringify(result));
+"""
+
+
+def on_a_row(scenario):
+    """Run ``scenario`` (the body of a JS function) on the stand-in row; its return value."""
+    out = subprocess.run(["node", "-e", ROW_PAGE.replace("SCENARIO", scenario), str(MONTH_JS)],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+@needs_node
+@pytest.mark.parametrize("scrollend", [True, False])
+def test_next_and_previous_go_to_the_start_of_the_month_after_and_before(scrollend):
+    """Rulings 2205, 2250e: Next to the first month that starts after the row's position,
+    Previous to the last that starts before it; the last month's scroll stops at the row's end."""
+    assert on_a_row(f"setup({{ scrollend: {json.dumps(scrollend)} }});" + """
+        const seen = [state()];
+        for (const go of [next, next, previous, previous]) { go(); arrive(); frame(); wait(); seen.push(state()); }
+        return [asked, seen];
+    """) == [[[316, "smooth"], [632, "smooth"], [316, "smooth"], [0, "smooth"]],
+             [[0, False, "true", None], [316, False, None, None], [594, False, None, "true"],
+              [316, False, None, None], [0, False, "true", None]]]
+
+
+@needs_node
+def test_with_reduced_motion_the_row_jumps():
+    assert on_a_row("""
+        reduced = true; setup();
+        next(); frame();
+        return [asked, state()];
+    """) == [[[316, "auto"]], [316, False, None, None]]
+
+
+@needs_node
+@pytest.mark.parametrize("scrollend", [True, False])
+def test_aria_disabled_at_both_ends_and_in_the_middle_and_a_swipe_moves_it(scrollend):
+    """Ruling 2205: at an end the button is aria-disabled and does nothing; the state follows a
+    swipe too."""
+    assert on_a_row(f"setup({{ scrollend: {json.dumps(scrollend)} }});" + """
+        const seen = [state()];
+        previous(); seen.push(asked.length);
+        swipe(316); frame(); seen.push(state());
+        swipe(594); frame(); seen.push(state());
+        next(); seen.push(asked.length);
+        swipe(0); frame(); seen.push(state());
+        return seen;
+    """) == [[0, False, "true", None], 0, [316, False, None, None], [594, False, None, "true"], 0,
+             [0, False, "true", None]]
+
+
+@needs_node
+@pytest.mark.parametrize("months, width, hidden", [(3, 350, False), (2, 350, False), (3, 944, True), (3, 945, True),
+                                                   (3, 943, True), (3, 942, False)])
+def test_the_buttons_show_only_while_the_row_overflows(months, width, hidden):
+    """Ruling 2204: 944 px holds the three months; with 2 px of slack, 942 overflows."""
+    assert on_a_row(f"setup({{ months: {months}, width: {width} }}); return nav.hidden;") is hidden
+
+
+@needs_node
+@pytest.mark.parametrize("scrollend", [True, False])
+def test_a_quick_second_click_steps_on_from_where_the_first_was_going(scrollend):
+    """The review, Ruling 2262: a second click while the row still glides to the next month goes
+    one month further, not to the same one again. Once the scroll has ended, at scrollend or
+    where the browser has none once the row is still, a click steps from where the row is."""
+    assert on_a_row(f"setup({{ scrollend: {json.dumps(scrollend)} }});" + """
+        next(); glide(); next();
+        const twice = asked.slice();
+        arrive(); frame(); wait();
+        const there = state();
+        swipe(0); frame(); wait();
+        next();
+        return [twice, there, asked.at(-1)];
+    """) == [[[316, "smooth"], [632, "smooth"]], [594, False, None, "true"], [316, "smooth"]]
+
+
+@needs_node
+def test_a_quick_previous_after_next_goes_back_from_where_next_was_going():
+    """Ruling 2262: from the second month, Next then at once Previous lands on the second again."""
+    assert on_a_row("""
+        setup(); swipe(316); frame();
+        next(); glide(); previous(); arrive(); frame();
+        return [asked, state()];
+    """) == [[[632, "smooth"], [316, "smooth"]], [316, False, None, None]]
+
+
+@needs_node
+@pytest.mark.parametrize("links, focus", [(True, "the first day link"), (False, "the first focusable")])
+def test_when_the_nav_hides_on_a_focused_button_the_focus_goes_into_the_row(links, focus):
+    """The review, Ruling 2263: turned wide, the row holds every month and the nav hides; the
+    focus on its button would fall to the page. It goes to the row's first day link, or with none
+    to the row's first element that takes the focus."""
+    assert on_a_row(f"""
+        setup({{ links: {json.dumps(links)}, extra: [element("button", {{ type: "button" }})] }});
+        ahead.focus();
+        row.clientWidth = row.scrollWidth; resize();
+        const first = {json.dumps(links)} ? row.querySelector("a") : row.kids.at(-1);
+        return [nav.hidden, focused === first, row.contains(focused)];
+    """) == [True, True, True], focus
+
+
+@needs_node
+def test_when_the_nav_hides_with_the_focus_elsewhere_the_focus_stays():
+    assert on_a_row("""
+        setup(); outside.focus();
+        row.clientWidth = row.scrollWidth; resize();
+        const away = focused === outside;
+        row.querySelector("a").focus();
+        row.clientWidth = 350; resize(); row.clientWidth = row.scrollWidth; resize();
+        return [nav.hidden, away, focused === row.querySelector("a")];
+    """) == [True, True, True]
