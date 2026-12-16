@@ -630,4 +630,4 @@ def test_the_session_page_for_a_cutoff_of_0_says_any_time(client, settings):
     assert "less than 0 hours" not in page
     s24 = make_session(cutoff_hours=24)
     page = client.get(reverse("session_detail", args=[s24.public_id])).content.decode()
-    assert "Deregistering less than 24 hours before the start" in page
+    assert "Please do so at least 24 hours before" in page  # Ruling 612

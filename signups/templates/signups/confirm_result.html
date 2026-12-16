@@ -1,24 +1,27 @@
 {% extends "signups/base.html" %}
 {% load i18n %}
+{# The tab says where you are: the heading, then the session (Ruling 607). #}
+{% block title %}{% if ok %}{% translate "You are signed up" %}{% elif outcome == "waiting" %}{% translate "You are on the waiting list" %}{% elif outcome == "full" %}{% translate "This session is full" %}{% else %}{% translate "Sign-up is closed" %}{% endif %} – {{ session.title }} – {{ club_name }}{% endblock %}
 {% block content %}
 <div data-outcome="{{ outcome }}">
 {% if ok %}
   <div class="hero hero-ok">{% include "signups/icons/check.svg" %}</div>
   <h1 class="centred">{% translate "You are signed up" %}</h1>
   <div class="card">
-    <p class="title">{{ session.title }}</p>
+    <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title }}</a></p>
     {% include "signups/_session_facts.html" %}
     <p class="party">{% include "signups/icons/users.svg" %}<span>{% include "signups/_people.html" %}</span></p>
   </div>
-  <p><a class="button secondary" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>
-  <p><a class="button" href="{{ manage_path }}">{% translate "Change or deregister" %}</a></p>
+  {# Adding the date is the next step; changing it the exception (Ruling 611). #}
+  <p><a class="button" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>
+  <p><a class="button secondary" href="{{ manage_path }}">{% translate "Change or deregister" %}</a></p>
   <p class="hint">{% translate "The same link is in the email we sent you." %}</p>
 {% elif outcome == "waiting" %}
   <div class="hero hero-wait">{% include "signups/icons/clock.svg" %}</div>
   <h1 class="centred">{% translate "You are on the waiting list" %}</h1>
   <p>{% include "signups/_waiting_number.html" %}</p>
   <div class="card">
-    <p class="title">{{ session.title }}</p>
+    <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title }}</a></p>
     {% include "signups/_session_facts.html" %}
     <p class="party">{% include "signups/icons/users.svg" %}<span>{% include "signups/_people.html" %}</span></p>
   </div>

@@ -6,6 +6,7 @@ from django.db.models import F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse, HttpResponseNotModified
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.formats import date_format
@@ -331,6 +332,7 @@ def manage(request, token):
     error = None
     numbers = None
     confirming = False
+    action = None
 
     if request.method == "POST" and session.is_open():
         action = request.POST.get("action")
@@ -354,6 +356,8 @@ def manage(request, token):
                     services.change_numbers(
                         signup, numbers.cleaned_data["adults"], numbers.cleaned_data["children"]
                     )
+                    # Only a change of numbers comes back «Saved» (Rulings 606, 623).
+                    return redirect(reverse("manage", args=[signup.token]) + "?saved=1")
             if not confirming and (numbers is None or numbers.is_valid()):
                 return redirect(reverse("manage", args=[signup.token]))
         except services.NotEnoughPlaces:
@@ -364,18 +368,30 @@ def manage(request, token):
 
     now = timezone.now()
     moves_up = services.moves_up_automatically()
+    editable = session.is_open(now)
+    # Never on a page that comes back from a POST (the question, an error), whose
+    # address still carries ?saved=1 from the page it was sent from (Ruling 626g).
+    saved = (
+        request.method != "POST"
+        and request.GET.get("saved") == "1"
+        and signup.status in (Signup.Status.CONFIRMED, Signup.Status.WAITING)
+    )
     context = {
         "signup": signup,
         "session": session,
+        "saved_people": render_to_string("signups/_people.html", {"signup": signup}) if saved else "",
         "confirming": confirming,
         # The question's sentence: the places go on only to a family who gets them by itself.
         "places_go_on": confirming
         and signup.status == Signup.Status.CONFIRMED
         and moves_up
         and services.has_waiting(session),
-        "editable": session.is_open(now),
+        "editable": editable,
         "late_warning": _would_be_late(signup, now),
         "error": error,
+        # A failed change shows its error in the numbers form, where the page lands (Ruling 626i).
+        "error_at_numbers": bool(error) and action == "update" and editable
+        and signup.status != Signup.Status.CANCELLED,
         "position": signup.position(),
         "moves_up": moves_up,
         "joined_waiting_list": bool(request.GET.get("waiting"))

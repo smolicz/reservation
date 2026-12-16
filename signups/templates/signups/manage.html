@@ -1,11 +1,13 @@
 {% extends "signups/base.html" %}
 {% load i18n static %}{# Translators: put before the page's title (followed by a space) while the page asks whether to deregister or leave the waiting list. #}
-{% block title %}{% if confirming %}{% translate "Deregister?" %} {% endif %}{{ club_name }}{% endblock %}
+{% block title %}{% if confirming %}{% translate "Deregister?" %} {% elif numbers.errors or error %}{% translate "Error:" %} {% endif %}{% translate "Your sign-up" %} – {{ session.title }} – {{ club_name }}{% endblock %}
 {% block scripts %}{% if editable and signup.status != "cancelled" %}<script src="{% static 'signups/steppers.js' %}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 <h1>{% translate "Your sign-up" %}</h1>
+{% if saved_people %}{# Translators: after changing the numbers of a sign-up. %(people)s is the new numbers, for example "2 adults · 1 child". #}
+<p class="notice notice-ok" role="status">{% include "signups/icons/check.svg" %}<span>{% blocktranslate with people=saved_people %}Saved: {{ people }}{% endblocktranslate %}</span></p>{% endif %}
 <div class="card">
-  <p class="title">{{ session.title }}</p>
+  <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title }}</a></p>
   {% include "signups/_session_facts.html" %}
   <div class="status">
     {% if signup.status == "confirmed" %}
@@ -32,7 +34,7 @@
   <p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>
 {% endif %}
 {% if joined_waiting_list %}<p class="notice" data-waiting-notice>{% include "signups/icons/clock.svg" %}<span>{% translate "There are not enough places left, so you are on the waiting list." %}</span></p>{% endif %}
-{% if error %}<p class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}<span>{{ error }}</span></p>{% endif %}
+{% if error and not error_at_numbers %}<p class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}<span>{{ error }}</span></p>{% endif %}
 
 {% if editable %}
   {% if signup.status == "cancelled" %}
@@ -40,8 +42,10 @@
       <button type="submit" name="action" value="rejoin">{% translate "Sign up again" %}</button>
     </form>
   {% else %}
+    <section id="numbers">
     <h2>{% translate "Change the numbers" %}</h2>
-    <form class="card" method="post" novalidate>{% csrf_token %}
+    <form class="card" method="post" action="#numbers" novalidate>{% csrf_token %}
+      {% if error_at_numbers %}<p class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}<span>{{ error }}</span></p>{% endif %}
       {% if numbers.non_field_errors %}<div class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}{{ numbers.non_field_errors }}</div>{% endif %}
       <div class="numbers">
         <div class="field number">{{ numbers.adults.label_tag }}{{ numbers.adults }}{{ numbers.adults.errors }}</div>
@@ -49,6 +53,7 @@
       </div>
       <button type="submit" name="action" value="update" class="secondary">{% translate "Save" %}</button>
     </form>
+    </section>
 
     {% if confirming %}
     {# The question before deregistering takes the section's place; steppers.js focuses its heading (Rulings 603, 604, 613, 617-619). #}

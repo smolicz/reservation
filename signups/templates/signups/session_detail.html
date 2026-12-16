@@ -1,6 +1,6 @@
 {% extends "signups/base.html" %}
 {% load i18n static %}{# Translators: put before a page's title (followed by a space) when the page shows an error, so a screen reader hears it first. #}
-{% block title %}{% if form.errors or send_error %}{% translate "Error:" %} {% endif %}{{ session.title }} – {{ club_name }}{% endblock %}
+{% block title %}{% if form.errors or send_error %}{% translate "Error:" %} {% endif %}{% if state == "cancelled" %}{% blocktranslate with title=session.title %}Cancelled: {{ title }}{% endblocktranslate %}{% else %}{{ session.title }}{% endif %} – {{ club_name }}{% endblock %}
 {% block meta %}{% blocktranslate asvar description with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" start=session.starts_at|date:"H:i" end=session.ends_at|date:"H:i" place=session.place %}{{ weekday }}, {{ day }} · {{ start }}–{{ end }} · {{ place }}{% endblocktranslate %}{% if picture %}{% with image=site_url|add:picture_small_url %}{% include "signups/_meta.html" with title=session.title description=description path=request.path image=image image_width=picture.small_width image_height=picture.small_height image_alt=picture.description %}{% endwith %}{% elif card_url %}{% with image=site_url|add:card_url %}{% include "signups/_meta.html" with title=session.title description=description path=request.path image=image image_width=1200 image_height=630 image_type="image/jpeg" image_alt=card_alt %}{% endwith %}{% else %}{% include "signups/_meta.html" with title=session.title description=description path=request.path %}{% endif %}{% endblock %}
 {% block scripts %}{% if state == "open" or state == "full" %}<script src="{% static 'signups/steppers.js' %}" defer></script>
 <script src="{% static 'signups/address.js' %}" defer></script>{% endif %}{% if state == "open" %}
@@ -9,22 +9,20 @@
 {% if picture %}<img class="session-hero{% if state == "cancelled" %} is-cancelled{% endif %}" src="{{ picture_large_url }}"{% if picture.width > picture.small_width %} srcset="{{ picture_small_url }} {{ picture.small_width }}w, {{ picture_large_url }} {{ picture.width }}w" sizes="(min-width: 36rem) 34rem, calc(100vw - 2rem)"{% endif %} width="{{ picture.width }}" height="{{ picture.height }}" alt="{{ picture.description }}" fetchpriority="high" decoding="async" style="object-position:{{ picture.object_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}
 <h1>{{ session.title }}</h1>
 {% if session.is_example %}<p class="notice" data-example>{% include "signups/icons/info.svg" %}<span>{% translate "This is an example. It shows how the page looks; nothing takes place." %}</span></p>{% endif %}
-{# The page's categories, loaded once in the view (Ruling 520). #}{% include "signups/_session_facts.html" with categories=session_categories %}
+{# A session that takes no sign-ups says so first, before its facts (Rulings 609, 621). #}
+{% if state == "cancelled" %}<p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>
+{% elif state == "over" %}<p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "This session has taken place." %}</span></p>
+{% elif state == "closed" %}<p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "Sign-up for this session is closed." %}</span></p>
+{% endif %}{# The page's categories, loaded once in the view (Ruling 520). #}{% include "signups/_session_facts.html" with categories=session_categories %}
 {% if state != "cancelled" and state != "over" %}<p class="add-to-calendar"><a class="cal-link" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a>{% if state == "open" %}{% blocktranslate asvar share_line with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" start=session.starts_at|date:"H:i" end=session.ends_at|date:"H:i" place=session.place %}{{ weekday }}, {{ day }} · {{ start }}–{{ end }} · {{ place }}{% endblocktranslate %}{% url 'session_detail' session.public_id as share_path %}
   <button type="button" class="cal-link" data-share data-title="{{ session.title }}" data-text="{{ share_line }}" data-url="{{ site_url }}{{ share_path }}" data-done="{% translate 'Link copied' %}" hidden>{% include "signups/icons/share.svg" %}{% translate "Tell others" %}</button>
   <span class="share-status vh" role="status" aria-live="polite"></span>{% endif %}</p>{% endif %}
 {% if session.description %}<div class="description">{{ session.description|linebreaks }}</div>{% endif %}
 {% if state != "cancelled" and state != "over" %}{% include "signups/_capacity.html" %}{% endif %}
 
-{% if state == "cancelled" %}
-  <p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>
+{% if state == "cancelled" or state == "over" %}
   {# The section's own link takes over when it shows (Ruling 499). #}{% if preview_mode or not more_sessions %}<p class="way-on"><a href="{% url 'home' %}">{% translate "See upcoming sessions" %}</a></p>{% endif %}
-{% elif state == "over" %}
-  <p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "This session has taken place." %}</span></p>
-  {# The section's own link takes over when it shows (Ruling 499). #}{% if preview_mode or not more_sessions %}<p class="way-on"><a href="{% url 'home' %}">{% translate "See upcoming sessions" %}</a></p>{% endif %}
-{% elif state == "closed" %}
-  <p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "Sign-up for this session is closed." %}</span></p>
-{% else %}
+{% elif state != "closed" %}
   {% if state == "full" %}
   <p class="notice">{% include "signups/icons/users.svg" %}<span>{% if moves_up %}{% translate "This session is full. Put your name on the waiting list: if a place becomes free, you get it automatically and we email you." %}{% else %}{% translate "This session is full. Put your name on the waiting list: if a place becomes free, the club will contact you." %}{% endif %}</span></p>
   {% endif %}
@@ -52,7 +50,8 @@
       <button type="submit">{% if state == "full" %}{% translate "Join the waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</button>
     </form>
   </section>
-  <p class="rule">{% if session.cutoff_hours %}{% blocktranslate with hours=session.cutoff_hours %}You can deregister at any time before the start. Deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}{% else %}{% translate "You can deregister at any time before the start." %}{% endif %}</p>
+  {# The rule invites rather than warns (Rulings 612, 625). #}
+  <p class="rule">{% if session.cutoff_hours %}{% blocktranslate with hours=session.cutoff_hours %}You can deregister until the start. Please do so at least {{ hours }} hours before, so another family can take your place. Later deregistrations and not turning up are noted.{% endblocktranslate %}{% else %}{% translate "You can deregister at any time before the start." %}{% endif %}</p>
 {% endif %}
 {# Every state, after its own content: a family may still have a question (Ruling 364 as amended). #}
 {% if theme.contact_email %}<p class="hint">{% translate "Questions? Write to the club:" %} <a href="mailto:{{ theme.contact_email|urlencode:'@+' }}">{{ theme.contact_email }}</a></p>{% endif %}

@@ -126,10 +126,13 @@ def test_session_page_shows_calendar_as_a_link_after_the_facts(client):
     assert facts_end < html.index(link) < html.index("Bring slippers.")
     assert html.index(link) < html.index('id="signup-heading"')
     su = make_signup(s)
-    for name in ("confirm", "manage"):
-        page = client.get(reverse(name, args=[su.token])).content.decode()
-        (link,) = calendar_links(page, url)
-        assert 'class="button secondary"' in link
+    # The confirm page leads with the calendar (Ruling 611); the manage page's stays secondary.
+    page = client.get(reverse("confirm", args=[su.token])).content.decode()
+    (link,) = calendar_links(page, url)
+    assert 'class="button"' in link
+    page = client.get(reverse("manage", args=[su.token])).content.decode()
+    (link,) = calendar_links(page, url)
+    assert 'class="button secondary"' in link
 
 
 def test_no_calendar_link_after_deregistering(client):

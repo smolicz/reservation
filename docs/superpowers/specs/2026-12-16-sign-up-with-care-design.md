@@ -317,3 +317,20 @@ contradicts one above, this section wins.
   starts the title with «Deregister?» (Ruling 603 names one msgid; the German
   «Wirklich abmelden?» fits both). Only the exact value `confirm=1` confirms; any
   other value asks again.
+- **Ruling 626g — «Saved» only on a GET.** The manage page's forms post to the page's
+  own address, which still carries `?saved=1` after a save. So the notice shows only
+  when the page is opened, never on a page that comes back from a POST (the question,
+  a failed change); that also keeps it away from every `error` (Ruling 623). The msgid
+  is «Saved: %(people)s», the people rendered in the view from the existing partial,
+  and the notice carries the check icon, like every other notice.
+- **Ruling 626h — the rule's test follows its copy.** test_reminders.py pinned the
+  old rule on the session page («Deregistering less than 24 hours before the start»);
+  it now checks the new sentence. Only that changes.
+- **Ruling 626i — a failed change shows its error where the page lands.** The view's
+  `error` for a change of numbers (not enough places, closed meanwhile) used to sit
+  above the numbers section, so landing at `#numbers` would scroll it just out of view.
+  It now shows at the top of the numbers form, as the form's own errors do, with the
+  same markup (`role="alert"`, `data-error`). An error of «Sign up again» keeps its
+  place at the top: the numbers section is not there then.
+- **Ruling 626j — the sent page's session line is centred.** It is `p.title.centred`,
+  under the centred heading.
