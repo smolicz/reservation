@@ -193,7 +193,11 @@ On the session's page you see the headcount and everyone who signed up. People
 who answer some other way can be added by hand in the same table. Before the
 session, **Print attendance list** at the top of the same page gives you a
 list of everyone confirmed, sorted by name, with a box to tick as people
-arrive. After the session, tick **did not turn up** where needed. **Late
+arrive. At the door, open the same list on a phone (on the day, **coming up**
+links it as **Record attendance**) and tap **Here** as each family arrives; the
+counts above the list follow at once. Once the session has started, the button
+under the list marks every family without **Here** as did not turn up; you can
+still correct one family with **did not turn up** on the session's page. **Late
 cancellations and no-shows**, at the top of the session list, shows them
 across all sessions and can be downloaded as a CSV file.
 

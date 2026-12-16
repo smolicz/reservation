@@ -373,6 +373,7 @@ def toggles(html) -> list[str]:
 
 
 def test_a_ticking_organiser_gets_a_toggle_in_each_confirmed_row(admin_client):
+    """The toggle's name begins with its visible word, «Da: Lina Roth» (Ruling 700c)."""
     s = make_session()
     lina = make_signup(s, name="Lina Roth", adults=1, children=2)
     came = make_signup(s, name="Bert Came", adults=2, children=0, arrived_at=TICK)
@@ -382,9 +383,9 @@ def test_a_ticking_organiser_gets_a_toggle_in_each_confirmed_row(admin_client):
     assert f'<tr id="signup-{lina.pk}">' in html and f'<tr id="signup-{came.pk}">' in html
     assert toggles(html) == [
         f'<button type="submit" name="arrived" value="0" class="arrive" aria-pressed="true" '
-        f'aria-label="Arrived: Bert Came">',
+        f'aria-label="Here: Bert Came">',
         f'<button type="submit" name="arrived" value="1" class="arrive" aria-pressed="false" '
-        f'aria-label="Arrived: Lina Roth">',
+        f'aria-label="Here: Lina Roth">',
     ]
     form = html[html.index(f'<tr id="signup-{lina.pk}">'):]
     form = form[form.index("<form"):form.index("</form>")]
@@ -406,7 +407,7 @@ def test_a_name_with_quotes_stays_inside_the_label(admin_client):
     s = make_session()
     make_signup(s, name='Anna "Nini" <Roth>')
     [button] = toggles(page(admin_client, s))
-    assert 'aria-label="Arrived: Anna &quot;Nini&quot; &lt;Roth&gt;"' in button
+    assert 'aria-label="Here: Anna &quot;Nini&quot; &lt;Roth&gt;"' in button
 
 
 @pytest.mark.parametrize("codenames", [("view_session",), ("change_session",), ("view_session", "view_signup")])

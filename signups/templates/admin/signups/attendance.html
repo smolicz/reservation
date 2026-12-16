@@ -86,7 +86,7 @@ document.addEventListener("DOMContentLoaded", function () {
       {% if ticking %}<form method="post" action="{% url 'admin:signups_session_attendance' session.pk %}">{% csrf_token %}
         <input type="hidden" name="signup" value="{{ row.pk|unlocalize }}">
         <input type="hidden" name="arrived" value="{{ row.arrived_at|yesno:'0,1' }}">
-        <button type="submit" name="arrived" value="{{ row.arrived_at|yesno:'0,1' }}" class="arrive" aria-pressed="{{ row.arrived_at|yesno:'true,false' }}" aria-label="{% blocktranslate with name=row.name %}Arrived: {{ name }}{% endblocktranslate %}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8"/><path d="M6.5 10.5l2.5 2.5 4.5-5"/></svg>{% translate "Here" context "attendance button" %}</button>
+        <button type="submit" name="arrived" value="{{ row.arrived_at|yesno:'0,1' }}" class="arrive" aria-pressed="{{ row.arrived_at|yesno:'true,false' }}" aria-label="{% blocktranslate with name=row.name context "attendance button" %}Here: {{ name }}{% endblocktranslate %}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8"/><path d="M6.5 10.5l2.5 2.5 4.5-5"/></svg>{% translate "Here" context "attendance button" %}</button>
       </form>{% endif %}</td>
     </tr>
   {% endfor %}

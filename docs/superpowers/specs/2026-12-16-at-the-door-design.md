@@ -264,3 +264,59 @@ decided. Where they differ from §3, these win.
     Anwesenheit.
   - The page's `title` becomes "Attendance", with the session's title as `subtitle`, so
     the tab reads «Anwesenheit | …». The h2 «Anwesenheitsliste» stays.
+
+## 6. Built (Rulings 700a–700h)
+
+Where the build differs from or adds to §3 and §5, these record what was done.
+
+- **Ruling 700a — moving a sign-up clears its tick.** When the sign-up's own page moves
+  it to another session, `arrived_at` is cleared with `reminded_at`: the tick was for
+  the old session's door. Calling off (Ruling 688) and this are the only admin paths
+  that write it; every other admin save leaves it out (Ruling 686).
+- **Ruling 700b — a step that only clears a mark is reported.** The no-show step says
+  «Nichts geändert: …» only when neither update changed a row. When it only cleared
+  `no_show` on a family with a tick (a hand correction, Ruling 695), it reports the
+  success message with its count, «0 Familien als nicht erschienen markiert.», since
+  something did change.
+- **Ruling 700c — the toggle's name begins with its visible word (refines Rulings 673,
+  697).** Axe reports `label-content-name-mismatch` (WCAG 2.5.3, Label in Name) for the
+  name «Angekommen: Lina Roth» on a button that reads «Da», and Ruling 683 asks for no
+  violation. The name is therefore `pgettext("attendance button", "Here: %(name)s")`,
+  «Da: Lina Roth» once translated, and someone using voice control can say what they
+  see. The msgid "Arrived: %(name)s" is not used.
+- **Ruling 700d — the tab title.** `title` is "Attendance" and `subtitle` the session's
+  title, as on the note page (Ruling 700). The admin's `base_site.html` puts the
+  subtitle first, so the tab reads «[Titel] | Anwesenheit | [Verein]», like the note
+  and cancel pages, not «Anwesenheit | …».
+- **Ruling 700e — read-only pages.** Without `change_signup`, or on a called-off
+  session, the list has no forms, no live line, no script and no no-show step, and the
+  square stays on screen. It now holds a ✓ for a family with `arrived_at` on screen as
+  in print; that square is `role="img"` with the name «Anwesend» (the column's existing
+  msgid), and an empty square stays `aria-hidden`. «Dieser Anlass ist abgesagt.» shows
+  to everyone who may see the list, in bold, under the h2. Every row has its
+  `id="signup-<pk>"`, with or without toggles.
+- **Ruling 700f — nobody signed up.** Without confirmed families there is no table, so
+  there is no live line and no no-show step either, only «Noch niemand hat sich
+  angemeldet.».
+- **Ruling 700g — the view, concretely.** The URL takes GET, HEAD and POST through
+  `require_http_methods` in `admin.py`, as the cancel URL does (Ruling 716n). An
+  `action` other than `no_shows` is 400. On a called-off session a tick is 403 before
+  the sign-up is looked up. The tick's update itself is the lookup: when it matches no
+  confirmed sign-up of this session, the answer is 404. The no-show step's two updates
+  run in one transaction. `_fields_but_reminded()` keeps its name.
+- **Ruling 700h — the page, concretely.**
+  - The name cell has `overflow-wrap: anywhere`, so a long name never makes the table
+    wider than a phone. At 390 wide a long compound surname can break inside the word.
+  - The toggle is a pill with a 2 px border in the button colour; pressed, it takes the
+    button colours (`--button-bg`, `--button-fg`), as the admin's buttons do in each
+    mode and look. The no-show button is the admin's `.button`, at least 44 px high,
+    and wraps.
+  - The script listens for `submit` on the document. If disabling the button during
+    the request took the keyboard's focus away, it gives the focus back. It is 1625
+    bytes.
+  - Browser check (Chromium, 390 × 844 and 1280 × 900, light and dark): each toggle
+    90.9 × 44 px, the no-show button 44 px high, nothing scrolls sideways; ticks save
+    without a reload and survive one; a failed, non-ok or non-JSON answer shows «Nicht
+    gespeichert …» and leaves the toggle as it was; without JavaScript the page comes
+    back at the row; print shows the squares with ✓ and no buttons; axe finds no
+    violation with and without permission to tick.
