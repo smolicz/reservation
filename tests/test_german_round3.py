@@ -24,7 +24,7 @@ def test_overview_in_german(admin_client):
     html = admin_client.get("/admin/", **DE).content.decode()
     assert "Demnächst" in html
     assert "von 20 Plätzen belegt" in html
-    assert "1 noch nicht bestätigt" in html
+    assert "1 Anmeldung noch nicht bestätigt" in html
     assert "0 angemeldet" in html
     assert ">Plakat<" in html and ">Teilen<" in html and ">Anwesenheitsliste<" in html
 

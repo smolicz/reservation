@@ -259,3 +259,15 @@ def test_script_tag_carries_translated_swatch_labels(admin_client):
 
 def test_appearance_script_stays_under_six_kilobytes():
     assert (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").stat().st_size < 6000  # Ruling 12: 6 KB, so the colour maths keeps its comments
+
+
+def test_logo_colours_are_sampled_without_smoothing():
+    # Smoothing blends thin strokes with the white around them: "#2a9d8f" text gave "#55b1a6".
+    script = (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").read_text()
+    smoothing_off = script.index("imageSmoothingEnabled = false")
+    assert smoothing_off < script.index("drawImage(")
+
+
+def test_email_preview_is_refitted_when_the_window_changes_size():
+    script = (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").read_text()
+    assert re.search(r'addEventListener\("resize", \(\) => fit\(frame\)\)', script)

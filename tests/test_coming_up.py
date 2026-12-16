@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import pytest
@@ -7,7 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from signups.models import Signup
+from signups.models import Session, Signup
 from tests.factories import make_session, make_signup
 
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
@@ -66,7 +67,7 @@ def test_numbers(admin_client):
     make_session(title="Unlimited", max_people=None, starts_at=at(20))
     html = page(admin_client)
     assert "13 of 20 places taken" in html
-    assert "2 not yet confirmed" in html
+    assert "2 sign-ups not yet confirmed" in html
     assert "0 signed up" in html
     assert s.places_left() == 7
 
@@ -86,8 +87,15 @@ def test_overbooked_session_shows_true_count_and_full_bar(admin_client):
 
 
 def test_staff_without_permission_do_not_see_it(client):
-    html = page(staff_client(client, "change_session"))
+    html = page(staff_client(client, "view_signup"))
     assert "Coming up" not in html
+
+
+def test_staff_who_may_change_sessions_see_it(client):
+    # Django admin treats change as including view; so do the poster and attendance pages.
+    make_session(title="Editable one")
+    html = page(staff_client(client, "change_session"))
+    assert "Coming up" in html and "Editable one" in html
 
 
 def test_view_only_staff_see_it_without_add_link(client):
@@ -148,16 +156,16 @@ def test_query_count_does_not_grow_with_sessions(admin_client):
 def test_title_links_to_the_session(admin_client):
     s = make_session(title="Linked title")
     html = page(admin_client)
-    assert f'<a href="{reverse("admin:signups_session_change", args=[s.pk])}" class="cu-title">Linked title</a>' in html
+    assert f'<a href="{reverse("admin:signups_session_change", args=[s.pk])}" class="cu-title" id="cu-title-{s.pk}">Linked title</a>' in html
     assert ">Open<" not in html
 
 
 def test_date_reads_like_the_rest_of_the_site(admin_client, settings):
     settings.TIME_ZONE = "Europe/Zurich"
-    make_session(starts_at=timezone.make_aware(timezone.datetime(2031, 1, 4, 10, 0)))
-    assert "Sat, Jan. 4, 2031, 10:00" in page(admin_client)  # Django's English DATE_FORMAT, as elsewhere
+    make_session(starts_at=timezone.make_aware(timezone.datetime(2099, 1, 3, 10, 0)))  # a Saturday
+    assert "Sat, Jan. 3, 2099, 10:00" in page(admin_client)  # Django's English DATE_FORMAT, as elsewhere
     german = admin_client.get(INDEX, HTTP_ACCEPT_LANGUAGE="de").content.decode()
-    assert "Sa, 4. Januar 2031, 10:00" in german
+    assert "Sa, 3. Januar 2099, 10:00" in german
 
 
 def test_panel_sits_in_the_main_column_so_the_sidebar_lines_up(admin_client):
@@ -166,3 +174,26 @@ def test_panel_sits_in_the_main_column_so_the_sidebar_lines_up(admin_client):
     main = html.index('<div id="content-main">')
     assert main < html.index('class="module coming-up"') < html.index('id="content-related"')
     assert html.count('<div id="content-main">') == 1
+
+
+def test_row_links_say_which_session_they_belong_to(admin_client):
+    s = make_session(title="Named row")
+    html = page(admin_client)
+    assert f'id="cu-title-{s.pk}"' in html
+    links = re.findall(r'<a href="[^"]+"([^>]*)>(Share|Poster|Attendance list)</a>', html)
+    assert len(links) == 3
+    assert all(f'aria-describedby="cu-title-{s.pk}"' in attrs for attrs, _ in links)
+
+
+def test_sessions_at_the_same_minute_keep_a_stable_order(admin_client):
+    when = at(30)
+    first = make_session(title="Created first", starts_at=when)
+    make_session(title="Created second", starts_at=when)
+    html = page(admin_client)
+    assert html.index("Created first") < html.index("Created second")
+    assert first.pk < Session.objects.get(title="Created second").pk
+    # SQLite happens to keep insertion order for ties; the query must not rely on it.
+    with CaptureQueriesContext(connection) as queries:
+        page(admin_client)
+    overview = [q["sql"] for q in queries if "signups_signup" in q["sql"] and "LIMIT 5" in q["sql"]]
+    assert overview and re.search(r'ORDER BY .*"starts_at" ASC, .*"id" ASC', overview[0])

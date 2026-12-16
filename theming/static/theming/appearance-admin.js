@@ -54,6 +54,8 @@
   function logoColours(img) {
     const context = document.createElement("canvas").getContext("2d");
     context.canvas.width = context.canvas.height = 64;
+    // No smoothing: blending thin strokes with the white around them gives paler colours.
+    context.imageSmoothingEnabled = false;
     context.drawImage(img, 0, 0, 64, 64);
     const data = context.getImageData(0, 0, 64, 64).data;
     const buckets = {};
@@ -132,6 +134,7 @@
   for (const frame of document.querySelectorAll("iframe[data-fit-height]")) {
     frame.onload = () => fit(frame);
     addEventListener("load", () => fit(frame));
+    addEventListener("resize", () => fit(frame));
   }
 
   for (const name of names) {

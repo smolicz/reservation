@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 01:45+0100\n"
+"POT-Creation-Date: 2026-12-16 02:08+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -31,6 +31,9 @@ msgstr "{field}, Datum"
 #, python-brace-format
 msgid "{field}, time"
 msgstr "{field}, Zeit"
+
+msgid "Delete"
+msgstr "Löschen"
 
 msgid "headcount"
 msgstr "Teilnehmerzahl"
@@ -248,8 +251,68 @@ msgstr "Anmeldung"
 msgid "sign-ups"
 msgstr "Anmeldungen"
 
+msgid "Top"
+msgstr "Oben"
+
+msgid "Middle"
+msgstr "Mitte"
+
+msgid "Bottom"
+msgstr "Unten"
+
+msgid "large picture"
+msgstr "grosses Bild"
+
+msgid "small picture"
+msgstr "kleines Bild"
+
+msgid "width"
+msgstr "Breite"
+
+msgid "height"
+msgstr "Höhe"
+
+msgid "small width"
+msgstr "kleine Breite"
+
+msgid "small height"
+msgstr "kleine Höhe"
+
+msgid "focus"
+msgstr "Bildausschnitt"
+
+msgid "Which part stays visible when the picture is cropped."
+msgstr "Welcher Teil sichtbar bleibt, wenn das Bild zugeschnitten wird."
+
+msgid "description of the picture"
+msgstr "Beschreibung des Bildes"
+
+msgid ""
+"For people who cannot see the picture. Leave empty if it only decorates."
+msgstr ""
+"Für Menschen, die das Bild nicht sehen können. Leer lassen, wenn es nur "
+"schmückt."
+
+msgid "picture"
+msgstr "Bild"
+
+msgid "pictures"
+msgstr "Bilder"
+
 msgid "Late cancellations and no-shows"
 msgstr "Späte Abmeldungen und Nichterscheinen"
+
+msgid "The picture has too many pixels (at most 40 megapixels)."
+msgstr "Das Bild hat zu viele Pixel (höchstens 40 Megapixel)."
+
+msgid "Choose a JPEG, PNG or WebP picture."
+msgstr "Wählen Sie ein Bild im Format JPEG, PNG oder WebP."
+
+msgid "The picture can be at most 10 MB."
+msgstr "Das Bild darf höchstens 10 MB gross sein."
+
+msgid "The picture is too small. It needs to be at least 480 × 270 pixels."
+msgstr "Das Bild ist zu klein. Es muss mindestens 480 × 270 Pixel gross sein."
 
 msgid "Too many attempts. Please try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
@@ -272,10 +335,10 @@ msgid "%(taken)s signed up"
 msgstr "%(taken)s angemeldet"
 
 #, python-format
-msgid "%(n)s not yet confirmed"
-msgid_plural "%(n)s not yet confirmed"
-msgstr[0] "%(n)s noch nicht bestätigt"
-msgstr[1] "%(n)s noch nicht bestätigt"
+msgid "%(n)s sign-up not yet confirmed"
+msgid_plural "%(n)s sign-ups not yet confirmed"
+msgstr[0] "%(n)s Anmeldung noch nicht bestätigt"
+msgstr[1] "%(n)s Anmeldungen noch nicht bestätigt"
 
 msgid "Share"
 msgstr "Teilen"

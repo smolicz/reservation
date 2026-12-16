@@ -1,4 +1,5 @@
 {% extends "admin/index.html" %}
+{# This override lives in the theming app on purpose: theming comes before django.contrib.admin in INSTALLED_APPS, so Django finds this file first; signups comes after admin, and a copy there would never be used. The "extends" reaches Django's own admin/index.html. #}
 {% load i18n organiser %}
 
 {% block extrastyle %}{{ block.super }}

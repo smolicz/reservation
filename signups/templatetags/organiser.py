@@ -11,12 +11,13 @@ register = template.Library()
 
 @register.simple_tag
 def coming_up(user, limit=5):
-    """The next sessions with their headcount, or None without view permission.
+    """The next sessions with their headcount, or None without view or change permission.
 
     One query: the confirmed headcount is summed in the database, as on the
     member home page, so it matches Session.places_left().
     """
-    if not user.has_perm("signups.view_session"):
+    # Change includes view, as everywhere in the organiser area.
+    if not (user.has_perm("signups.view_session") or user.has_perm("signups.change_session")):
         return None
     sessions = (
         Session.objects.filter(cancelled_at__isnull=True, ends_at__gte=timezone.now())
@@ -30,7 +31,7 @@ def coming_up(user, limit=5):
             ),
             pending=Count("signups", filter=Q(signups__status=Signup.Status.PENDING)),
         )
-        .order_by("starts_at")[:limit]
+        .order_by("starts_at", "pk")[:limit]
     )
     for session in sessions:
         session.percent = (
