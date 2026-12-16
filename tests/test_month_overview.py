@@ -691,7 +691,7 @@ def month_css():
 
 
 def test_the_sheet_stays_within_its_cap():
-    assert 0 < MONTH_CSS.stat().st_size <= 1800
+    assert 0 < MONTH_CSS.stat().st_size <= 2400  # Ruling 2208 (1800 before)
 
 
 def test_the_sheet_uses_the_themes_properties_only():
@@ -706,8 +706,10 @@ def test_the_grid_cells_and_dots():
     found = {selector: dict(declarations) for context, selector, declarations in rules(month_css()) if not context}
     assert found[".month-grid"]["table-layout"] == "fixed"
     assert found[".month-box"]["padding-inline"] == ".5rem"  # Ruling 917
-    assert "minmax(min(100%, 17rem), 1fr)" in found[".month-box"]["grid-template-columns"]
-    assert found[".month-box"]["align-items"] == "start"  # a four-week month keeps its height
+    # The grid is the tables' row's, as the box's was (Ruling 2223).
+    assert found[".months"]["display"] == "grid" and found[".months"]["gap"] == "1rem"
+    assert "minmax(min(100%, 17rem), 1fr)" in found[".months"]["grid-template-columns"]
+    assert found[".months"]["align-items"] == "start"  # a four-week month keeps its height
     assert found[".month-grid td > *"]["min-height"] == "3rem"  # the link fills its cell
     assert found[".dot-club"]["background"] == "var(--accent)"
     assert found[".month-grid .past"]["color"] == "var(--muted)"  # never opacity (Ruling 918)
@@ -853,3 +855,74 @@ def test_the_preview_has_no_script(admin_client, zurich):
     months_of(3)
     html = admin_client.get(PREVIEW_URL, {"month_overview": "1"}, **EN).content.decode()
     assert box(html) and SHEET.search(html) and "month.js" not in html
+
+
+# --- month.css: the row (Rulings 2201-2203, 2208, 2222-2225) ----------------------------------
+
+QUERY = "@container month (width < 35rem)"
+NARROW_ROW = ".months:has(> :nth-child(2))"  # two months or more: one alone is as before (Ruling 2250c)
+NARROW_MONTH = ".months > :not(:only-child)"
+
+
+def found_rules(context=()):
+    return {selector: dict(declarations) for found, selector, declarations in rules(month_css()) if found == context}
+
+
+def test_the_box_is_the_container_and_the_grid_left_it():
+    """Rulings 2222, 2223: the box is the query's container; its grid is its row's now, and
+    the hint keeps its place with a margin."""
+    found = found_rules()
+    assert found[".month-box"] == {"container": "month / inline-size", "padding-inline": ".5rem"}
+    assert found[".month-box .hint"] == {"margin": "1rem .5rem 0"}  # the gap it had in the grid
+    assert "grid-column" not in month_css()
+
+
+def test_the_buttons_wrapper():
+    """Ruling 2225: the buttons are the steppers of site.css; the sheet only lines them up."""
+    assert found_rules()[".month-nav"] == {"display": "flex", "justify-content": "end", "gap": ".5rem"}
+    assert ".step" not in month_css()
+
+
+def test_the_query_is_where_the_grid_takes_a_second_column():
+    """Rulings 2201, 2222: 35rem is two 17rem months and the 1rem gap, on the box's content
+    box; the query and the grid agree."""
+    contexts = {context for context, _selector, _declarations in rules(month_css()) if context}
+    assert contexts == {(QUERY,), ("@media (forced-colors: active)",), ("@media print",)}
+    grid = found_rules()[".months"]
+    month = float(re.search(r"minmax\(min\(100%, ([\d.]+)rem\), 1fr\)", grid["grid-template-columns"]).group(1))
+    gap = float(re.fullmatch(r"([\d.]+)rem", grid["gap"]).group(1))
+    assert float(re.search(r"width < ([\d.]+)rem", QUERY).group(1)) == 2 * month + gap
+
+
+def test_the_query_is_in_rem_which_larger_text_scales():
+    """Ruling 2222: rem in a container query follows the root, which larger text sizes, so the
+    query moves with the grid's 17rem."""
+    from theming.theme import LARGER_TEXT
+
+    assert LARGER_TEXT.startswith("html{font-size:")
+    assert re.findall(r"@container[^{]*", month_css()) == [QUERY + " "]
+    assert re.fullmatch(r"@container month \(width < [\d.]+rem\)", QUERY)
+
+
+def test_the_narrow_row():
+    """Ruling 2202 as 2223 and 2224 amend it: a flex row that scrolls sideways and snaps to each
+    month; a month a little narrower than the row so the next one peeks in."""
+    found = found_rules((QUERY,))
+    assert set(found) == {NARROW_ROW, NARROW_MONTH}
+    assert found[NARROW_ROW] == {
+        "display": "flex", "overflow-x": "auto", "scroll-snap-type": "x mandatory",
+        "overscroll-behavior-x": "contain", "scrollbar-width": "thin",
+        # Room for a day's focus ring, 3px and 2px off (Ruling 2224), the tables where they were.
+        "padding": ".375rem", "margin-inline": "-.375rem", "scroll-padding-inline": ".375rem",
+    }
+    assert found[NARROW_MONTH] == {"flex": "0 0 max(86%, min(100%, 17rem))", "min-width": "0",
+                                   "scroll-snap-align": "start"}
+    # The grid's gap and align-items hold for the row too: the same element.
+    assert found_rules()[".months"]["gap"] == "1rem" and found_rules()[".months"]["align-items"] == "start"
+
+
+def test_the_scrollbar_is_never_hidden():
+    """Ruling 2203."""
+    css = month_css()
+    assert "scrollbar-width: none" not in css and "::-webkit-scrollbar" not in css
+    assert "overflow-x: hidden" not in css

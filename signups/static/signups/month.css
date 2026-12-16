@@ -1,6 +1,8 @@
 /* The month overview (round 53), only when shown; theme properties only. */
-.month-box { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); align-items: start; gap: 1rem; padding-inline: .5rem; }
-.month-box .hint { grid-column: 1 / -1; margin: 0 .5rem; }
+.month-box { container: month / inline-size; padding-inline: .5rem; }
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); align-items: start; gap: 1rem; }
+.month-box .hint { margin: 1rem .5rem 0; }
+.month-nav { display: flex; justify-content: end; gap: .5rem; }
 .month-grid { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; }
 .month-grid caption { padding: 0 .5rem .5rem; text-align: start; font-family: var(--heading-font, var(--font)); font-weight: 700; }
 .month-grid th { padding: 0 0 .25rem; color: var(--muted); font-size: .8125rem; font-weight: 600; }
@@ -16,5 +18,10 @@
 /* Where a day's link lands: 1rem below the top, also after Rise's 1.25rem */
 .session-list > li, .spotlight-card { scroll-margin-top: 2.25rem; }
 .session-list > li:target, .spotlight-card:target { outline: 3px solid var(--accent-edge); outline-offset: 3px; border-radius: var(--radius); }
+/* Round 66: one month a row, swiped, the next peeking in; at 35rem the grid takes two */
+@container month (width < 35rem) {
+  .months:has(> :nth-child(2)) { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; padding: .375rem; margin-inline: -.375rem; scroll-padding-inline: .375rem; }
+  .months > :not(:only-child) { flex: 0 0 max(86%, min(100%, 17rem)); min-width: 0; scroll-snap-align: start; }
+}
 @media (forced-colors: active) { .month-grid [aria-current="date"] { outline: 2px solid CanvasText; outline-offset: -2px; } }
 @media print { .month-box { display: none; } }
