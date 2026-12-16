@@ -258,3 +258,25 @@ on its points:
     the `v` values. The manifest name test checks that a name with quotes
     and `</script>` round-trips exactly. German RED covers the two long
     msgids ("iPhone" and "Android" translate to themselves).
+
+## 9. Review fixes
+
+**Ruling 162 — draw only what the font has.** The unicode-ranges of the
+woff2 files are wider than what the files hold: inside them, "‐" and "‑"
+(U+2010, U+2011), "‼", "⁉", "‰", "†", U+FFFD and hundreds of latin-ext
+letters ("Ƈ", "ƀ", …) draw the file's missing-glyph box. `theming/fonts.py`
+gets a public, lru-cached `has_glyph(stem, char) -> bool`: False when
+`subset_of(char)` is None or the character's mask equals the file's
+missing-glyph mask (probed with a private-use character, U+E000). The icons
+use it: a letter the font lacks gives "?". The share picture uses it too:
+`clean_text` checks every character against the club's font stem. U+2010
+and U+2011 become "-"; otherwise a character the font lacks is replaced by
+its NFKC form when the font has every character of that form ("‼" → "!!",
+"⁉" → "!?"), else it is dropped; spaces and control characters as before;
+then doubled spaces collapse. `texts_for(session, stem)` takes the stem (by
+default Figtree, the stand-in for standard) and `share_picture_png` passes
+the club's.
+
+Smaller fixes: tests pin the 22 % corner radius (where the arc crosses the
+diagonal) and a letter inside a range that no file has; a logo still draws
+when Pillow has no pixel limit (`Image.MAX_IMAGE_PIXELS` None).

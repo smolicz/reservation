@@ -326,4 +326,15 @@ English browser still gets the German picture).
 Deferred: the greedy wrapping of clipped titles (a product call, not a bug);
 the worst-case draw time (about 0.57 s, twice per change-page view) is
 accepted as §8.12 says; characters inside a font's range that the file lacks
-(U+2010, U+2011, ‼) are fixed with the shared font module of round 15.
+(U+2010, U+2011, ‼) are fixed with the shared font module of round 15
+(Ruling 162 below).
+
+**Ruling 162 (round 15) — the picture draws only what its font has.** The
+characters inside a font's range that the file lacks are fixed with the
+shared font module: `clean_text` checks each character against the club's
+font stem with `theming.fonts.has_glyph`. "‐" and "‑" (U+2010, U+2011)
+become "-"; another character the font lacks becomes its NFKC form when the
+font has all of it ("‼" → "!!", "⁉" → "!?"), else it is dropped; spaces,
+controls and doubled spaces as before. `texts_for(session, stem)` takes the
+stem and `share_picture_png` passes the club's. Details in the home-screen
+spec, §9.
