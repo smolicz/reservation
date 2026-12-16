@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 08:42+0100\n"
+"POT-Creation-Date: 2026-12-16 08:50+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -609,6 +609,12 @@ msgstr "Erledigt:"
 msgid "Hide these steps"
 msgstr "Diese Schritte ausblenden"
 
+msgid "QR code: link to the home page"
+msgstr "QR-Code: Link zur Startseite"
+
+msgid "All sessions and sign-up"
+msgstr "Alle Anlässe und Anmeldung"
+
 #, python-format
 msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
 msgstr "Erwachsene: %(adults)s · Kinder: %(children)s · Total: %(total)s"
@@ -717,12 +723,6 @@ msgstr "%(weekday)s %(day)s., %(time)s"
 
 msgid "No sessions in this period."
 msgstr "In diesem Zeitraum sind keine Anlässe geplant."
-
-msgid "QR code: link to the home page"
-msgstr "QR-Code: Link zur Startseite"
-
-msgid "All sessions and sign-up"
-msgstr "Alle Anlässe und Anmeldung"
 
 msgid "No notes sent yet."
 msgstr "Noch keine Mitteilungen gesendet."
@@ -1477,8 +1477,20 @@ msgstr ""
 #. Translators: the description of a session's link preview picture.
 #, python-format
 msgctxt "link card"
+msgid "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s, %(place)s"
+msgstr "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s, %(place)s"
+
+#. Translators: the description of a session's link preview picture, without a place.
+#, python-format
+msgctxt "link card"
 msgid "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s"
 msgstr "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s"
+
+#. Translators: the description of an example session's link preview picture.
+#, python-format
+msgctxt "link card"
+msgid "Example: %(description)s"
+msgstr "Beispiel: %(description)s"
 
 msgid "There are not enough places left for that many people."
 msgstr "Für so viele Personen sind nicht mehr genügend Plätze frei."
@@ -1545,6 +1557,11 @@ msgstr "j. N, H:i"
 msgctxt "date format"
 msgid "j M Y, H:i"
 msgstr "j. N Y, H:i"
+
+msgid "With this club colour the pattern would hardly show, so it is left out."
+msgstr ""
+"Mit dieser Vereinsfarbe wäre das Muster kaum zu sehen; es wird deshalb "
+"weggelassen."
 
 #, python-format
 msgctxt "earlier look"
@@ -1735,11 +1752,11 @@ msgid "Pattern"
 msgstr "Muster"
 
 msgid ""
-"A quiet pattern in the header band, in a tone of its own colour. It stays "
-"clear of the club name."
+"A quiet pattern at the end of the header band, in a tone of its own colour. "
+"It fades out towards the club name."
 msgstr ""
-"Ein dezentes Muster im Band zuoberst, in einem Ton seiner eigenen Farbe. Der "
-"Vereinsname bleibt frei."
+"Ein dezentes Muster am Ende des Bands zuoberst, in einem Ton seiner eigenen "
+"Farbe. Zum Vereinsnamen hin wird es schwächer."
 
 msgid ""
 "Phones and computers set to dark mode get a dark version of the pages. "

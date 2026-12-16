@@ -31,8 +31,14 @@ def test_pattern_field_in_german(admin_client):
     assert ">Muster:</label>" in html or ">Muster</label>" in html
     for word in ("Kein Muster", "Punkte", "Wellen", "Konfetti"):
         assert f">{word}</option>" in html
-    assert ("Ein dezentes Muster im Band zuoberst, in einem Ton seiner eigenen Farbe. "
-            "Der Vereinsname bleibt frei.") in html
+    assert ("Ein dezentes Muster am Ende des Bands zuoberst, in einem Ton seiner eigenen Farbe. "
+            "Zum Vereinsnamen hin wird es schwächer.") in html
+
+
+def test_dropped_pattern_note_in_german(admin_client):
+    set_appearance(accent="#cc00ff", header="colour", pattern="dots")
+    html = admin_client.get(CHANGE_URL, **DE).content.decode()
+    assert "Mit dieser Vereinsfarbe wäre das Muster kaum zu sehen; es wird deshalb weggelassen." in html
 
 
 def test_earlier_look_names_its_pattern_in_german(admin_client):
@@ -44,7 +50,18 @@ def test_earlier_look_names_its_pattern_in_german(admin_client):
 
 def test_link_card_description_in_german(client):
     start = datetime(2027, 1, 14, 16, 30, tzinfo=dt_timezone.utc)  # Thursday, 17:30 in Zurich
-    session = make_session(title="Laternenumzug", starts_at=start, ends_at=start + timedelta(hours=2))
+    session = make_session(title="Laternenumzug", starts_at=start, ends_at=start + timedelta(hours=2),
+                           place="Gemeinschaftsraum")
     html = client.get(reverse("session_detail", args=[session.public_id]), **DE).content.decode()
     [alt] = re.findall(r'<meta property="og:image:alt" content="([^"]*)">', html)
-    assert htmllib.unescape(alt) == "Laternenumzug – Donnerstag, 14. Januar 2027, 17:30–19:30"
+    assert htmllib.unescape(alt) == "Laternenumzug – Donnerstag, 14. Januar 2027, 17:30–19:30, Gemeinschaftsraum"
+
+
+def test_example_link_card_description_in_german(client):
+    start = datetime(2027, 1, 14, 16, 30, tzinfo=dt_timezone.utc)
+    session = make_session(title="Laternenumzug", starts_at=start, ends_at=start + timedelta(hours=2),
+                           place="Gemeinschaftsraum", is_example=True)
+    html = client.get(reverse("session_detail", args=[session.public_id]), **DE).content.decode()
+    [alt] = re.findall(r'<meta property="og:image:alt" content="([^"]*)">', html)
+    assert htmllib.unescape(alt) == (
+        "Beispiel: Laternenumzug – Donnerstag, 14. Januar 2027, 17:30–19:30, Gemeinschaftsraum")
