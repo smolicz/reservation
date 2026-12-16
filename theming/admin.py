@@ -49,7 +49,15 @@ _DIFFERENCES = {
         "soft": pgettext_lazy("earlier look", "Soft corners"),
         "round": pgettext_lazy("earlier look", "Round corners"),
     },
-    "dark_mode": dict(Appearance.DarkMode.choices),
+    "dark_mode": {
+        "auto": pgettext_lazy("earlier look", "Dark mode follows the device"),
+        "off": pgettext_lazy("earlier look", "Always light"),
+    },
+}
+# Ruling 195: the header's choice says it is the header.
+_HEADER_LABELS = {
+    "light": pgettext_lazy("earlier look", "Light header"),
+    "colour": pgettext_lazy("earlier look", "Club-colour header"),
 }
 
 
@@ -101,7 +109,7 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
     Each label names the preset the look equals, else its font and header, then each of
     background, corners and dark mode whose value differs among the current look and
     the looks shown (Ruling 152)."""
-    fonts, headers = dict(Appearance.Font.choices), dict(Appearance.Header.choices)
+    fonts = dict(Appearance.Font.choices)
     shown = []
     for entry in EarlierLook.objects.all():
         values = {name: getattr(entry, name) for name in LOOK}
@@ -119,7 +127,7 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
             swatch = ""  # an entry written from code can hold anything: no fill, no colour named
         preset = _preset_named(values, swatch) if swatch else None
         parts = [preset] if preset else [fonts.get(entry.font, entry.font),
-                                         headers.get(entry.header, entry.header)]
+                                         _HEADER_LABELS.get(entry.header, entry.header)]
         parts += [_DIFFERENCES[name].get(values[name], values[name]) for name in differing]
         colour = pgettext("earlier look", "colour %(hex)s") % {"hex": swatch.upper()} if swatch else ""
         rows.append({

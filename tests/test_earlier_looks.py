@@ -194,7 +194,7 @@ def row_buttons(html):
 
 def labels(client):
     """Each button's visible label: the text before the hidden colour and the date."""
-    return [re.search(r'class="appearance-preset-label">(.*?) <(?:span|small)', button, re.S).group(1)
+    return [re.search(r'class="appearance-preset-label">(.*?)\s*<(?:span|small)', button, re.S).group(1)
             for button in row_buttons(page(client))]
 
 
@@ -219,10 +219,10 @@ def test_the_row_has_one_button_per_other_look(admin_client, frozen):
         assert f'data-{name}="{value}"' in button
     assert 'class="appearance-preset"' in button
     # BASE is the Forest preset exactly (Ruling 152): its name, not "Standard · Light".
-    assert "Standard · Light" not in button
-    # Spaces around the hidden colour, so the text content reads
-    # "Forest colour #1F6F5C until 16 Dec, 05:12".
-    assert ('Forest <span class="visually-hidden">colour #1F6F5C</span> '
+    assert "Standard · Light header" not in button
+    # The hidden colour carries its own comma, so the text content reads
+    # "Forest, colour #1F6F5C until 16 Dec, 05:12".
+    assert ('Forest<span class="visually-hidden">, colour #1F6F5C</span> '
             "<small>until 16 Dec, 05:12</small>") in button
     assert "background:#1f6f5c" in button
     assert "<small>until 16 Dec, 05:12</small>" in button  # 04:12 UTC is 05:12 in Zurich
@@ -313,7 +313,7 @@ def test_the_row_reads_the_saved_look_fresh_not_from_the_cache(admin_client):
 def test_a_look_that_differs_only_in_dark_mode_says_so(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "dark_mode": "off"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club colour · Always light"]
+    assert labels(admin_client) == ["Modern · Club-colour header · Always light"]
 
 
 def test_every_button_names_each_field_that_differs_in_order(admin_client):
@@ -323,8 +323,8 @@ def test_every_button_names_each_field_that_differs_in_order(admin_client):
     EarlierLook.objects.create(**{**MODERN, "accent": "#445566", "dark_mode": "off"},
                                used_until=now - timedelta(hours=1))
     assert labels(admin_client) == [
-        "Modern · Club colour · Tinted background · Round corners · Follow the device",
-        "Modern · Club colour · Plain background · Soft corners · Always light",
+        "Modern · Club-colour header · Tinted background · Round corners · Dark mode follows the device",
+        "Modern · Club-colour header · Plain background · Soft corners · Always light",
     ]
 
 
@@ -333,8 +333,8 @@ def test_a_value_the_row_shares_but_the_current_look_does_not_is_named(admin_cli
     now = timezone.now()
     EarlierLook.objects.create(**{**MODERN, "corners": "square", "font": "classic"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "corners": "square"}, used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Classic · Club colour · Square corners",
-                                    "Modern · Club colour · Square corners"]
+    assert labels(admin_client) == ["Classic · Club-colour header · Square corners",
+                                    "Modern · Club-colour header · Square corners"]
 
 
 def test_a_look_equal_to_a_preset_carries_its_name(admin_client):
@@ -346,9 +346,9 @@ def test_a_look_equal_to_a_preset_carries_its_name(admin_client):
     # A colour written from code in capitals still matches: it is compared normalised.
     EarlierLook.objects.filter(dark_mode="off").update(accent="#1F6F5C")
     assert labels(admin_client) == [
-        "Forest · Follow the device",
+        "Forest · Dark mode follows the device",
         "Forest · Always light",  # dark mode is never part of a preset
-        "Classic · Light · Follow the device",  # one field off: not Forest
+        "Classic · Light header · Dark mode follows the device",  # one field off: not Forest
     ]
 
 
@@ -357,9 +357,9 @@ def test_each_button_names_its_colour_for_screen_readers(admin_client):
     EarlierLook.objects.create(**look(accent="#a23b72"), used_until=now)
     EarlierLook.objects.create(**look(accent="#445566"), used_until=now - timedelta(hours=1))
     first, second = row_buttons(page(admin_client))
-    assert '<span class="visually-hidden">colour #A23B72</span>' in first
-    assert '<span class="visually-hidden">colour #445566</span>' in second
-    assert labels(admin_client) == ["Standard · Light", "Standard · Light"]
+    assert '<span class="visually-hidden">, colour #A23B72</span>' in first
+    assert '<span class="visually-hidden">, colour #445566</span>' in second
+    assert labels(admin_client) == ["Standard · Light header", "Standard · Light header"]
     # The admin's own stylesheet hides the text from sight.
     assert ".visually-hidden {" in Path(finders.find("admin/css/base.css")).read_text()
 
@@ -389,3 +389,10 @@ def test_the_handler_keeps_its_guards():
 
 def test_script_budget_is_twelve_kilobytes():
     assert len(SCRIPT.encode()) <= 12288
+
+
+def test_the_swatch_keeps_its_shape_when_the_label_wraps():
+    html = (Path(__file__).resolve().parent.parent
+            / "theming/templates/admin/theming/appearance/change_form.html").read_text()
+    rule = re.search(r"\.appearance-swatch\{([^}]*)\}", html).group(1)
+    assert "flex:none" in rule

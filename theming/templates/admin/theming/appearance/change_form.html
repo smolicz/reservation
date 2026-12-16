@@ -16,7 +16,7 @@
 .appearance-preset-label{text-align:start}
 .appearance-preset small{display:block;color:var(--body-quiet-color)}
 .appearance-preset:hover{border-color:var(--body-fg)}
-.appearance-swatch{display:inline-block;width:1rem;height:1rem;border-radius:50%;border:1px solid var(--body-quiet-color)}
+.appearance-swatch{flex:none;display:inline-block;width:1rem;height:1rem;border-radius:50%;border:1px solid var(--body-quiet-color)}
 .appearance-logo-colours{display:inline-flex;vertical-align:middle;flex-wrap:wrap;align-items:center;gap:.5rem;margin-inline-start:.75rem}
 .appearance-logo-colours button:focus-visible{outline:2px solid var(--body-fg);outline-offset:2px}
 .appearance-logo-colours button{inline-size:2rem;block-size:2rem;padding:0;border:1px solid var(--body-quiet-color);border-radius:50%;cursor:pointer}
@@ -62,7 +62,7 @@
   <div class="appearance-preset-row" aria-labelledby="appearance-earlier-heading" role="group">
   {% for look in earlier_looks %}
     <button type="button" class="appearance-preset" data-accent="{{ look.accent }}" data-background="{{ look.background }}" data-font="{{ look.font }}" data-corners="{{ look.corners }}" data-header="{{ look.header }}" data-dark_mode="{{ look.dark_mode }}">
-      <span class="appearance-swatch"{% if look.swatch %} style="background:{{ look.swatch }}"{% endif %} aria-hidden="true"></span><span class="appearance-preset-label">{{ look.label }}{% if look.colour %} <span class="visually-hidden">{{ look.colour }}</span>{% endif %} <small>{% blocktranslate with date=look.until %}until {{ date }}{% endblocktranslate %}</small></span>
+      <span class="appearance-swatch"{% if look.swatch %} style="background:{{ look.swatch }}"{% endif %} aria-hidden="true"></span><span class="appearance-preset-label">{{ look.label }}{% if look.colour %}<span class="visually-hidden">, {{ look.colour }}</span>{% endif %} <small>{% blocktranslate with date=look.until %}until {{ date }}{% endblocktranslate %}</small></span>
     </button>
   {% endfor %}
   </div>
