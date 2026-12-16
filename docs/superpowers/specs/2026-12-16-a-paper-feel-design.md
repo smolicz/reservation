@@ -215,3 +215,41 @@ names the grain; site.css knows nothing of it.
 - **2350l — this section's number.** §4 and §5 were taken, so what was built is §6.
 
 **Full suite** in the worktree: `8494 passed in 596.25s (0:09:56)`.
+
+## 7. The review (Rulings 2361–2365)
+
+- **2361 — the red button on the grain.** «Deregister» and «Leave the waiting list» are
+  outlined buttons whose text is site.css's fixed `--bad` (#a3322b), drawn on the page itself,
+  not on a card. The palette sweep checks only palette colours: against the grain's strongest
+  pixel the red reads 4.33:1 (6.32:1 on the plain page). Chromium never draws the extreme
+  (its darkest pixel gives 4.52:1), but the round's own check is strict. `PAPER_CSS` now gives
+  the button the plain page under it, `html body .danger{background:var(--bg)}`, (0,1,2)
+  against site.css's (0,1,0), so its hover still wins; in forced colours and «more contrast»
+  the page is plain anyway. Measured on the manage page: the button's background is
+  rgb(247, 245, 240), the page's colour, and it reads as an ordinary outlined button. A test
+  reads the red from site.css and checks both numbers. `--ok` is only ever drawn on its own
+  tinted background (checked by the reviewer); nothing else of site.css's fixed colours sits
+  on the page as text.
+- **2362 — 2350j was wrong.** Round 65 («point at the preview») is in this tree. The two work
+  together: in the paper preview the hover box reads «Hintergrund», its outline takes paper's
+  link colour (#1b6251) and a click focuses `#id_background` (the reviewer's browser check).
+- **2363 — emails, poster, programme and share picture** read `theme.light`/`theme.dark`, so
+  on paper they take paper's slightly darker muted text, border, link and edges. Ruling
+  2350h's reading stands: «as for plain» means no grain; the colours are darker and still pass,
+  and they match the page the family sees. Accepted.
+- **2364 — a test that could not fail.** The grain's «every pixel between the page and the
+  extreme» test checks only that mixing is monotonic. Its docstring now says so, and the
+  measurement it stands for is recorded: Chromium's darkest pixel #d3d1cd and lightest
+  #303436 against the limits #cecdc8 and #34383a, at device scales 1 to 3.
+- **2365 — the editor wrote a second colour on every load (before this round).** The
+  `pageshow` handler of Ruling 1343 looped over every element of the form, including the two
+  colour pickers the script adds itself. They have no name and no value in the page as sent,
+  so on every load they counted as «moved» and got an `input` event; the second picker shows
+  the club colour while there is none, and its handler copied that colour into
+  `second_colour`. For a club without a second colour the look code changed by itself,
+  «Not saved yet.» showed, and any save stored a second colour nobody chose (and an earlier
+  look labelled «Second colour #…»). Reproduced in the browser: the field read #b4462b after a
+  plain load. The loop now skips elements without a name first; the field stays empty, and a
+  Back after changing the font still brings the changed font and its preview back.
+  `appearance-admin.js` is 16,796 bytes; its size cap moves from 16,800 to 17,000 in every test
+  that holds one, and its new size and SHA are pinned where the old ones were.

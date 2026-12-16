@@ -83,7 +83,9 @@ GLOW_CSS = (
 
 # Paper (Rulings 2304, 2309, 2325): the scheme's grain tile over the page colour, 200px square,
 # scrolling with the page as any background does, then the comfort rule. `html body`, as the glow.
-PAPER_CSS = "html body{background:var(--grain) 0 0/200px 200px,var(--bg)}" + COMFORT_RULE
+# The outlined red button sits on the page itself; on the grain its fixed red fell short of
+# 4.5:1, so it keeps the plain page under it (Ruling 2361).
+PAPER_CSS = "html body{background:var(--grain) 0 0/200px 200px,var(--bg)}html body .danger{background:var(--bg)}" + COMFORT_RULE
 
 
 def grain_url(palette: Palette) -> str:

@@ -223,9 +223,11 @@ def short_of_the_grain(palette, towards, alpha) -> list:
 
 @pytest.mark.parametrize("base, towards, alpha", [(LIGHT_BG, BLACK, PAPER_ALPHA[0]), (DARK_BG, WHITE, PAPER_ALPHA[1])])
 def test_every_pixel_of_the_grain_lies_between_the_page_and_the_extreme(base, towards, alpha):
-    """A browser draws a speck as the page with the specks' colour over it at the tile's alpha,
-    8 bits wide; the tile's alpha never passes s + o, so every pixel lies between the page and
-    mix(specks, page, alpha), and the two bound every pixel's luminance."""
+    """The arithmetic the contrast check rests on: every alpha up to s + o mixes the page
+    towards the specks no further than the extreme, so the page and the extreme bound every
+    pixel's luminance. That a browser never draws past the extreme is measured, not tested
+    here (Ruling 2364): Chromium's darkest pixel #d3d1cd and lightest #303436 against the
+    limits #cecdc8 and #34383a, at device scales 1 to 3."""
     strongest = mix(towards, base, alpha)
     low, high = sorted((_luminance(base), _luminance(strongest)))
     for step in range(int(alpha * 255) + 1):
@@ -380,11 +382,26 @@ def test_plain_tinted_and_glow_css_are_byte_for_byte_as_before(key):
     assert "--grain" not in css and "textures/" not in css
 
 
+DANGER_RULE = "html body .danger{background:var(--bg)}"
+
+
 def test_the_paper_css_is_the_rule_then_the_comfort_rule():
-    assert PAPER_CSS == PAPER_RULE + COMFORT_RULE
+    assert PAPER_CSS == PAPER_RULE + DANGER_RULE + COMFORT_RULE
     assert GLOW_CSS.endswith(COMFORT_RULE)  # the glow's own, shared
     # Ruling 2309: the tile scrolls with the page, nothing blends or filters, nothing is fixed.
     assert not re.search(r"fixed|blend|filter|attachment|position:", PAPER_CSS)
+
+
+def test_the_red_button_stands_on_the_plain_page():
+    """Ruling 2361: «Deregister» is outlined, its text in site.css's fixed red, drawn on the page
+    itself (not a card). On paper the red reads 6.3:1 on the page but only 4.3:1 on the grain's
+    strongest pixel, short of 4.5:1. The button keeps the plain page colour under it, (0,1,2)
+    against site.css's `.danger` (0,1,0); its hover, a class more, still wins."""
+    site = (Path(__file__).parent.parent / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    bad = re.search(r"--bad: (#[0-9a-f]{6});", site).group(1)
+    extreme = mix(BLACK, LIGHT_BG, PAPER_ALPHA[0])
+    assert contrast(bad, LIGHT_BG) >= 4.5 > contrast(bad, extreme)
+    assert DANGER_RULE in PAPER_CSS
 
 
 def test_the_theme_says_whether_the_page_has_grain():
