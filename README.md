@@ -398,6 +398,15 @@ In the organiser area, open **Website → Appearance**.
   of every page, in the organiser area, in emails, on posters and in link
   previews, for example in WhatsApp. Some mail programs, such as the classic
   Outlook for Windows, do not show WebP, so PNG or JPEG is safer for emails.
+- **Logo only in the header:** tick it if your logo already contains the
+  club name, as a crest with the name round it or a wordmark does. The
+  header of the members' pages then shows the logo alone and larger (56
+  instead of 40 pixels tall), without the name beside it; screen readers
+  still read the club name. A very wide logo shrinks to fit a phone's
+  screen. Without a logo the header shows the club name; the tick is kept
+  for a later logo. Posters, the printed programme, the share picture, link
+  previews and the home-screen icon still name the club in text, and emails
+  already show the logo alone. The previews follow the tick at once.
 - **Cover picture:** a wide photo of your club, shown across the top of the
   home page, with the welcome text on a card just below it. A JPEG, PNG or
   WebP file of up to 20 MB, straight from a phone; the site makes it smaller
