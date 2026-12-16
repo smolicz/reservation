@@ -114,7 +114,7 @@ def test_the_summary_keeps_djangos_own_messages_in_the_forms_order(client):
     assert links == [
         ("id_name", "Please enter your name."),
         ("id_email", "Enter a valid email address."),
-        ("id_children", "Ensure this value is greater than or equal to 0."),
+        ("id_children", "Please enter a number from 0 to 20."),
     ]
 
 

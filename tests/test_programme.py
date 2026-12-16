@@ -806,7 +806,8 @@ def test_session_list_object_tool_before_penalties(admin_client, english):
 
 def test_object_tools_do_not_cover_the_title_on_wide_screens(admin_client, english):
     # Django floats the tools up onto the title's line; with three of them the German title
-    # ("Anlass zur Änderung auswählen") ran under them on a 1280 px screen.
+    # (then "Anlass zur Änderung auswählen", now "Anlass auswählen") ran under them on a
+    # 1280 px screen.
     html = admin_page(admin_client, reverse("admin:signups_session_changelist"))
     css = re.sub(r"\s+", " ", html)
     rule = re.search(r"@media \(min-width: 1025px\) \{ #content-main > \.object-tools \{([^}]*)\}", css)

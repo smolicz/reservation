@@ -196,8 +196,8 @@ msgid_plural "It is removed from %(n)s sessions; the sessions stay."
 msgstr[0] "Sie wird von %(n)s Anlass entfernt; der Anlass bleibt."
 msgstr[1] "Sie wird von %(n)s Anlässen entfernt; die Anlässe bleiben."
 
-msgid "Sign-ups"
-msgstr "Anmeldungen"
+msgid "Programme"
+msgstr "Programm"
 
 #, python-format
 msgid "%(n)d of %(total)d family"
@@ -474,6 +474,10 @@ msgstr "Weniger Kinder"
 
 msgid "More children"
 msgstr "Mehr Kinder"
+
+#, python-format
+msgid "Please enter a number from 0 to %(max)s."
+msgstr "Bitte eine Zahl von 0 bis %(max)s eingeben."
 
 msgid "Adults"
 msgstr "Erwachsene"
@@ -1045,9 +1049,6 @@ msgstr "Dieser Anlass wurde abgesagt."
 #, python-format
 msgid "Programme – %(club)s"
 msgstr "Programm – %(club)s"
-
-msgid "Programme"
-msgstr "Programm"
 
 msgid "Back to the start page"
 msgstr "Zurück zur Übersicht"

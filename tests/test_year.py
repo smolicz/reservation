@@ -391,7 +391,7 @@ def test_title_and_breadcrumbs(admin_client, december):
     links = re.findall(r'<a href="([^"]+)">([^<]+)</a>', crumbs)
     assert links == [
         (reverse("admin:index"), "Home"),
-        (reverse("admin:app_list", args=["signups"]), "Sign-ups"),
+        (reverse("admin:app_list", args=["signups"]), "Programme"),
         (reverse("admin:signups_session_changelist"), "Sessions"),
     ]
     assert unescape(text(crumbs)).endswith("› Year in numbers")

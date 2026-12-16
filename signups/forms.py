@@ -1,4 +1,6 @@
 from django import forms
+from django.utils.functional import lazy
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from signups.services import MAX_PARTY
@@ -14,9 +16,22 @@ STEPPER_LABELS = {
 }
 
 
+# One sentence for a number below 0, above the limit or no number at all (Rulings 801,
+# 820). Built when shown, in that request's language: Django's validators pass only
+# limit_value, so a message with %(max)s of its own would fail there.
+NUMBER_RANGE = lazy(
+    lambda: gettext("Please enter a number from 0 to %(max)s.") % {"max": MAX_PARTY}, str
+)()
+NUMBER_ERRORS = {"min_value": NUMBER_RANGE, "max_value": NUMBER_RANGE, "invalid": NUMBER_RANGE}
+
+
 class NumbersForm(forms.Form):
-    adults = forms.IntegerField(label=_("Adults"), min_value=0, max_value=MAX_PARTY, initial=1)
-    children = forms.IntegerField(label=_("Children"), min_value=0, max_value=MAX_PARTY, initial=1)
+    adults = forms.IntegerField(
+        label=_("Adults"), min_value=0, max_value=MAX_PARTY, initial=1, error_messages=NUMBER_ERRORS
+    )
+    children = forms.IntegerField(
+        label=_("Children"), min_value=0, max_value=MAX_PARTY, initial=1, error_messages=NUMBER_ERRORS
+    )
 
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("label_suffix", "")

@@ -1,6 +1,7 @@
 """Round 50, plain words: Swiss German in the organiser area (Rulings 797-807, 820-830)."""
 import gettext as gnu_gettext
 import re
+from html import unescape
 from pathlib import Path
 
 import django
@@ -248,3 +249,130 @@ def test_the_german_organiser_pages_have_no_sharp_s(admin_client):
         reverse("admin:signups_signup_add"),
     ]:
         assert "ß" not in page(admin_client, url), url
+
+
+# Ruling 800, 826: the app is called «Programm».
+
+
+def app_caption(html):
+    """The signups app's name in an app list (the index's or the sidebar's)."""
+    found = re.findall(
+        r'<div class="app-signups module[^"]*">\s*<table>\s*<caption>\s*'
+        r'<a href="/admin/signups/" class="section" title="[^"]*">([^<]+)</a>',
+        html,
+    )
+    return found
+
+
+def breadcrumbs(html):
+    crumbs = re.search(r'<div class="breadcrumbs">(.*?)</div>', html, re.S).group(1)
+    return re.findall(r"<a href=\"[^\"]+\">([^<]+)</a>", crumbs)
+
+
+@pytest.mark.parametrize("headers, name, home, plural", [
+    (DE, "Programm", "Start", "Anmeldungen"),
+    (EN, "Programme", "Home", "Sign-ups"),
+])
+def test_the_app_name(admin_client, headers, name, home, plural):
+    assert app_caption(page(admin_client, reverse("admin:index"), headers)) == [name]
+    signups = page(admin_client, reverse("admin:signups_signup_changelist"), headers)
+    assert app_caption(signups) == [name]  # the sidebar
+    assert breadcrumbs(signups) == [home, name]
+    crumbs = re.search(r'<div class="breadcrumbs">(.*?)</div>', signups, re.S).group(1)
+    assert unescape(text(crumbs)) == (
+        f"{home} › {name} › {plural}"
+    )
+
+
+@pytest.mark.parametrize("headers, name", [(DE, "Programm"), (EN, "Programme")])
+def test_the_year_breadcrumb(admin_client, headers, name):
+    html = page(admin_client, "/admin/signups/session/year/", headers)
+    assert breadcrumbs(html)[1] == name
+
+
+def test_sign_ups_is_still_the_list():
+    with translation.override("de"):
+        from signups.models import Signup
+
+        assert str(Signup._meta.verbose_name_plural) == "Anmeldungen"
+        assert gettext("Programme") == "Programm"
+
+
+# Ruling 801, 820: a family's numbers, in plain words.
+
+NUMBER = {
+    "de": "Bitte eine Zahl von 0 bis 20 eingeben.",
+    "en": "Please enter a number from 0 to 20.",
+}
+WRONG = ["-1", "21", "x"]
+
+
+def headers_for(language):
+    return {"HTTP_ACCEPT_LANGUAGE": language}
+
+
+def field_error(name, message):
+    return f'<ul class="errorlist" id="id_{name}_error"><li>{message}</li></ul>'
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize("field", ["adults", "children"])
+@pytest.mark.parametrize("wrong", WRONG)
+def test_a_wrong_number_on_the_sign_up_form(client, language, field, wrong):
+    s = make_session()
+    data = {"name": "Anna", "email": "anna@example.ch", "adults": 1, "children": 1, "website": ""}
+    response = client.post(
+        reverse("session_detail", args=[s.public_id]), {**data, field: wrong}, **headers_for(language)
+    )
+    assert response.status_code == 200
+    html = response.content.decode()
+    message = NUMBER[language]
+    assert f'<li><a href="#id_{field}">{message}</a></li>' in html  # the summary
+    assert field_error(field, message) in html
+    assert html.count(message) == 2
+    assert "%(" not in html
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize("field", ["adults", "children"])
+@pytest.mark.parametrize("wrong", WRONG)
+def test_a_wrong_number_on_the_manage_page(client, language, field, wrong):
+    su = make_signup(make_session(), adults=1, children=1)
+    data = {"action": "update", "adults": 1, "children": 1, field: wrong}
+    response = client.post(reverse("manage", args=[su.token]), data, **headers_for(language))
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert field_error(field, NUMBER[language]) in html
+    assert "%(" not in html
+    su.refresh_from_db()
+    assert (su.adults, su.children) == (1, 1)
+
+
+def test_both_wrong_lists_both(client):
+    s = make_session()
+    data = {"name": "Anna", "email": "anna@example.ch", "adults": -1, "children": 21, "website": ""}
+    html = client.post(reverse("session_detail", args=[s.public_id]), data, **DE).content.decode()
+    links = re.findall(r'<li><a href="#(id_\w+)">(.*?)</a></li>', html)
+    assert links == [("id_adults", NUMBER["de"]), ("id_children", NUMBER["de"])]
+
+
+def test_the_limits_still_count(client):
+    s = make_session()
+    data = {"name": "Anna", "email": "anna@example.ch", "adults": 20, "children": 0, "website": ""}
+    response = client.post(reverse("session_detail", args=[s.public_id]), data, **DE)
+    assert response.status_code == 302
+    su = make_signup(make_session(), adults=1, children=1)
+    data = {"action": "update", "adults": 0, "children": 20}
+    response = client.post(reverse("manage", args=[su.token]), data, **DE)
+    assert response.status_code == 302
+    su.refresh_from_db()
+    assert (su.adults, su.children) == (0, 20)
+
+
+def test_the_message_follows_the_language_it_is_shown_in():
+    from signups.forms import NumbersForm
+
+    for language in ("de", "en"):
+        with translation.override(language):
+            form = NumbersForm({"adults": "x", "children": "-1"})
+            assert form.errors == {"adults": [NUMBER[language]], "children": [NUMBER[language]]}
