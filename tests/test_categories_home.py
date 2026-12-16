@@ -383,7 +383,7 @@ def test_css_block_follows_the_chips_rule_and_uses_the_club_colours():
     assert not re.search(r"\.category-label \{", block)
     line = re.search(r"\.categories \{(.*?)\}", block, re.S).group(1)
     assert "color: var(--muted)" in line and "border" not in line and "background" not in line
-    dot = re.search(r"\.category-label \+ \.category-label::before \{(.*?)\}", block, re.S).group(1)
+    dot = re.search(r"\.category-label:not\(:last-child\)::after \{(.*?)\}", block, re.S).group(1)
     assert 'content: "·"; content: "·" / "";' in dot  # an older browser keeps the plain dot
 
 

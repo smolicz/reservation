@@ -58,9 +58,9 @@ def test_one_label_is_as_before(client):
 
 
 def test_the_separator_keeps_its_spacing_after_the_space():
-    rule = css_rule(CSS, ".category-label + .category-label::before")
+    rule = css_rule(CSS, ".category-label:not(:last-child)::after")
     assert 'content: "·"; content: "·" / "";' in rule
-    assert "padding: 0 .4em 0 .15em" in rule  # the space before it makes up the rest
+    assert "padding: 0 .15em 0 .4em" in rule  # the space after it makes up the rest
 
 
 def test_fact_lines_may_shrink_below_their_longest_word():
