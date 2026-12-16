@@ -432,3 +432,9 @@ The tests are in `tests/test_family_review.py` (50), besides the re-pinned ones 
     question, so the family's answer was removed.» and «Already signed up? Then your earlier
     answer stays; you can change it with the link in the email.», the second with a
     translators' comment. The German is the main session's.
+
+- **Ruling 1668 — the review's words in German.** The admin's warning after a move reads «Der
+  neue Anlass stellt nicht dieselbe Frage, darum wurde die Antwort der Familie entfernt.»
+  The sent page's line reads «Schon angemeldet? Dann bleibt Ihre frühere Antwort; Sie können
+  sie mit dem Link in der E-Mail ändern.» `tests/test_german_round60.py` pins both, and was
+  red before the catalogue had them.

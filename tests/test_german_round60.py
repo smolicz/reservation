@@ -82,3 +82,24 @@ def test_the_models_words():
     with translation.override("de"):
         assert str(Session._meta.get_field("question").verbose_name) == "Frage an die Familien"
         assert str(Signup._meta.get_field("answer").verbose_name) == "Antwort"
+
+
+# --- the code review's words (Ruling 1668) -------------------------------------------------------
+
+def test_the_sent_page_s_answer_line_is_german(client):
+    from django.urls import reverse
+    from tests.factories import make_session
+    session = make_session(question="Allergien?")
+    html = client.get(reverse("signup_sent", args=[session.public_id]) + "?answered=1",
+                      HTTP_ACCEPT_LANGUAGE="de").content.decode()
+    assert ("Schon angemeldet? Dann bleibt Ihre frühere Antwort; Sie können sie mit dem Link "
+            "in der E-Mail ändern.") in " ".join(html.split())
+
+
+def test_the_move_warning_is_german():
+    from django.utils import translation
+    from django.utils.translation import gettext
+    with translation.override("de"):
+        assert gettext("The new session does not ask the same question, so the family's answer "
+                       "was removed.") == ("Der neue Anlass stellt nicht dieselbe Frage, darum wurde "
+                                           "die Antwort der Familie entfernt.")

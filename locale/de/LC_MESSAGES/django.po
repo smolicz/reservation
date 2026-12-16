@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 22:35+0100\n"
+"POT-Creation-Date: 2026-12-16 22:53+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -27,6 +27,13 @@ msgstr[1] ""
 #, python-format
 msgid "No email address, please tell them yourself: %(names)s"
 msgstr "Ohne E-Mail-Adresse, bitte selbst informieren: %(names)s"
+
+msgid ""
+"The new session does not ask the same question, so the family's answer was "
+"removed."
+msgstr ""
+"Der neue Anlass stellt nicht dieselbe Frage, darum wurde die Antwort der "
+"Familie entfernt."
 
 #, python-format
 msgid "Moved up from the waiting list: %(names)s."
@@ -2358,6 +2365,14 @@ msgid "Tap the link in it. Your sign-up counts once you have opened that link."
 msgstr ""
 "Tippen Sie auf den Link darin. Ihre Anmeldung zählt, sobald Sie diesen Link "
 "geöffnet haben."
+
+#. Translators: on the "Check your email" page, when the form sent held an answer to the session's question. Shown to everyone who answered: a family already signed up keeps the answer it gave before and changes it on the page the email links to.
+msgid ""
+"Already signed up? Then your earlier answer stays; you can change it with "
+"the link in the email."
+msgstr ""
+"Schon angemeldet? Dann bleibt Ihre frühere Antwort; Sie können sie mit dem "
+"Link in der E-Mail ändern."
 
 msgid ""
 "Nothing there after a few minutes? Check the spam folder, or sign up again."
