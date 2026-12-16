@@ -10,7 +10,7 @@ from django.contrib.admin.models import LogEntry
 from django.core import mail
 from django.templatetags.static import static
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from signups import mine, reminders, services
 from signups.forms import SignupForm
@@ -65,8 +65,10 @@ def test_without_a_session_or_a_question_the_form_has_no_answer():
 
 
 def test_the_field_is_the_questions_and_optional():
+    # English pinned: German is the default and has these words (Ruling 1661).
     field = SignupForm(session=make_session(question=QUESTION)).fields["answer"]
-    assert (field.label, field.max_length, field.required, str(field.help_text)) == (QUESTION, 500, False, HELP)
+    with translation.override("en"):
+        assert (field.label, field.max_length, field.required, str(field.help_text)) == (QUESTION, 500, False, HELP)
 
 
 @pytest.mark.parametrize("typed, kept", [
@@ -83,9 +85,10 @@ def test_500_characters_with_line_breaks_pass_and_501_do_not():
     s = make_session(question=QUESTION)
     fits = "a" * 250 + "\r\n" + "b" * 249  # 501 as posted, 500 as kept
     assert SignupForm({**FORM, "answer": fits}, session=s).is_valid()
-    form = SignupForm({**FORM, "answer": "a" * 501}, session=s)
-    assert not form.is_valid()
-    assert form.errors["answer"] == ["Please shorten your answer to 500 characters (it has 501)."]
+    with translation.override("en"):  # Ruling 1661
+        form = SignupForm({**FORM, "answer": "a" * 501}, session=s)
+        assert not form.is_valid()
+        assert form.errors["answer"] == ["Please shorten your answer to 500 characters (it has 501)."]
 
 
 def test_without_a_question_a_posted_answer_is_ignored():
