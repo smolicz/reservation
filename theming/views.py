@@ -1,3 +1,5 @@
+import unicodedata
+
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.shortcuts import render
 from django.views.decorators.http import require_safe
@@ -6,11 +8,26 @@ from theming.models import Appearance, version_of
 from theming.theme import current_theme
 
 
+def first_letter(name: str) -> str:
+    """The club name's first letter or digit, as one upper-case character.
+
+    Skips quotes, emoji and flags (a lone half of a flag is no glyph);
+    "ß" becomes "S"."""
+    for char in name:
+        if is_letter_or_digit(char):
+            return next((c for c in char.upper() if is_letter_or_digit(c)), char)
+    return "?"
+
+
+def is_letter_or_digit(char: str) -> bool:
+    # Modifier letters such as the apostrophe in "ʼN" are not shown on their own.
+    return char.isalnum() and unicodedata.category(char) != "Lm"
+
+
 @require_safe
 def favicon_svg(request):
     theme = current_theme()
-    name = theme.club_name.strip()
-    letter = name[0].upper()[0] if name else "?"
+    letter = first_letter(theme.club_name)
     response = render(
         request,
         "theming/favicon.svg",

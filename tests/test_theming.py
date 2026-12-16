@@ -139,7 +139,7 @@ def test_favicon_is_escaped_letter_on_club_colour(client):
     response = client.get("/favicon.svg")
     body = response.content.decode()
     assert response["Content-Type"].startswith("image/svg+xml")
-    assert "&lt;" in body
+    assert ">B<" in body  # the first letter, not the bracket
     assert current_theme().light.accent in body
     assert "<b>" not in body
     set_appearance(club_name=" élan")
@@ -149,6 +149,19 @@ def test_favicon_is_escaped_letter_on_club_colour(client):
 def test_favicon_letter_is_one_character_for_sharp_s(client):
     set_appearance(club_name="ßeta")
     assert ">S<" in client.get("/favicon.svg").content.decode()
+
+
+@pytest.mark.parametrize("name,letter", [
+    ("🇨🇭 Turnverein", "T"),      # a flag is two code points; half of one is not a glyph
+    ("👨‍👩‍👧 Familien", "F"),      # an emoji sequence joined with zero-width joiners
+    ('"Elan" club', "E"),
+    ("ŉoon", "N"),                # upper-cases to an apostrophe and N
+    ("4 Seasons", "4"),
+    ("🎉", "?"),
+])
+def test_favicon_letter_is_the_first_letter_or_digit(client, name, letter):
+    set_appearance(club_name=name)
+    assert f">{letter}<" in client.get("/favicon.svg").content.decode()
 
 
 def test_favicon_ico_redirects(client):

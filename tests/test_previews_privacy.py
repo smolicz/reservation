@@ -121,6 +121,15 @@ def test_privacy_page_has_its_own_preview(client):
     assert meta(page, "og:url").endswith("/privacy/")
 
 
+def test_privacy_preview_escapes_the_club_name_once(client):
+    set_appearance(club_name='A&B "Co" <b>')
+    page = get(client, "/privacy/")
+    assert "<b>" not in page and "&amp;amp;" not in page
+    assert meta(page, "og:title") == 'Privacy – A&B "Co" <b>'
+    assert meta(page, "og:description") == 'What A&B "Co" <b> stores when you sign up, and for how long.'
+    assert '<title>Privacy – A&amp;B &quot;Co&quot; &lt;b&gt;' in page
+
+
 def privacy_contact_with(**env):
     """PRIVACY_CONTACT as the settings module computes it from ``env``."""
     environ = {k: v for k, v in os.environ.items() if k not in ("PRIVACY_CONTACT", "DEFAULT_FROM_EMAIL")}
