@@ -379,3 +379,9 @@ Where the build differs from or adds to §2 and §4, these record what was done.
   it to every landmark list for a page that is only being tried. No WCAG rule and no contrast
   rule finds anything on the band (white on #1b1b1b), and axe on the band alone finds
   nothing.
+- **Ruling 1040i — the privacy page is unchanged.** It says the site uses only technical
+  cookies, one for the language and one for the forms. The preview's cookie is technical
+  too: it holds a look code and its end, nothing about a person, and only a browser that
+  opened an organiser's link gets it. The page is not changed this round, since it is
+  pinned and its German is not this round's to write; a sentence naming the preview's
+  cookie can come with the German if the club wants one.

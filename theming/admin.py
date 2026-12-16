@@ -30,8 +30,7 @@ from signups.views import upcoming_sessions
 from theming.forms import OPTIONAL_FIELDS, AppearanceForm
 from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
-from theming.look_code import look_code as code_of
-from theming.look_code import read_look_code
+from theming.look_code import look_code as code_of, read_look_code
 from theming.look_preview import make_token, preview_link, when_words
 from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, SavedStyle, normalise_heading
 from theming.palette import normalize_hex
@@ -703,7 +702,8 @@ class AppearanceAdmin(admin.ModelAdmin):
             token, until = make_token(code)
             link = preview_link(token)
             context.update(link=link, qr=qr_svg(link), when=when_words(until))
-        response = render(request, "admin/theming/appearance/phone.html", context, status=200 if code else 400)
+        response = render(request, "admin/theming/appearance/phone.html", context,
+                          status=200 if code else 400)
         patch_cache_control(response, private=True, no_store=True)
         return response
 

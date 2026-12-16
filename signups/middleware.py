@@ -50,7 +50,8 @@ class LookPreview:
             except (NotAPreview, PreviewEnded):
                 bad = True
         response = self.get_response(request)
-        if getattr(request, "look_preview_worn", False) and response.get("Content-Type", "").startswith("text/html"):
+        html = response.get("Content-Type", "").startswith("text/html")
+        if html and getattr(request, "look_preview_worn", False):
             keep_from_caches(response)
         if bad and COOKIE not in response.cookies:
             forget(response)
