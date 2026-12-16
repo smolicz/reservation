@@ -23,19 +23,42 @@ class PaymentProvider:
     def checkout_url(self, signup, return_url: str) -> str | None: ...
 ```
 
-`checkout_url` is called when a member opens their confirmation link and the
-sign-up is still unconfirmed. Return `None` when nothing has to be paid now;
-the sign-up is then confirmed straight away. Return a URL to send the member
-to a checkout page instead; the sign-up stays unconfirmed. When your provider
-reports that the payment succeeded, call:
+`checkout_url` is called when a member opens their confirmation link, the
+sign-up is unconfirmed or on the waiting list, and the party fits into the
+places left. Someone who does not fit is put on the waiting list and pays
+nothing. Return `None` when nothing has to be paid now; the sign-up is then
+confirmed straight away. Return a URL to send the member to a checkout page
+instead; the sign-up stays as it is. When your provider reports that the
+payment succeeded, call:
 
 ```python
 from signups import services
 services.confirm_signup(signup)
 ```
 
-It returns `ConfirmOutcome.FULL` or `ConfirmOutcome.CLOSED` if the session
-filled up or started in the meantime, in which case you should refund.
+It also confirms a sign-up on the waiting list. It returns
+`ConfirmOutcome.FULL` or `ConfirmOutcome.CLOSED` if the session filled up or
+started in the meantime, in which case you should refund, and
+`ConfirmOutcome.WAITING` if the sign-up was on the waiting list and still does
+not fit. The confirmation page itself calls `confirm_signup(signup,
+waiting_list=True)`, which puts a party that does not fit on the waiting list
+instead of returning `FULL`.
+
+When a place becomes free, the families on the waiting list move up on their
+own, in the order they joined, the first one who fits first, and get an email.
+That confirms them without a payment step, so it only happens when your class
+says so:
+
+```python
+class PayOnArrival(PaymentProvider):
+    moves_up_waiting_list = True
+```
+
+The default is `False`: with an online payment, the waiting list stays a list
+of names that the organisers handle by hand, and the pages tell families that
+the club will contact them. To give a waiting family a free place, an
+organiser can ask them to open their confirmation link again; they are then
+sent to your checkout like a new sign-up.
 `return_url` is the member's own page for the sign-up; send them back there
 after the checkout.
 
@@ -64,7 +87,8 @@ version of the body in the club's colours (an empty string when there is
 none). `html` is the last field and has a default, so `Message(kind, subject,
 body)` still works, and a notifier that only sends text can ignore it; the
 built-in email notifier sends both parts. The kinds are
-`confirm`, `manage_link`, `session_changed` and `session_cancelled`. Raise
+`confirm`, `manage_link`, `session_changed`, `session_cancelled` and
+`moved_up` (a place became free and the family on the waiting list has it). Raise
 `NotificationError` when the message cannot be handed over; the member or the
 organiser is then told that sending failed. A sign-up entered by an organiser
 may have no email address, so skip sign-ups you cannot reach.

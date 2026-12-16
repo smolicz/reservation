@@ -35,8 +35,8 @@ docker exec -it reservation python manage.py createsuperuser
 ```
 
 To see every screen at once, fill it with a sample club week: five example
-sessions with sign-ups, one of them full, one cancelled and one in the past
-with a late cancellation and a no-show. The command prints each session's link.
+sessions with sign-ups, one of them full with a family on the waiting list,
+one cancelled and one in the past with a late cancellation and a no-show. The command prints each session's link.
 
 ```sh
 docker exec -it reservation python manage.py demo
@@ -103,6 +103,17 @@ bottom), and give a short description for people who cannot see it. Everyone
 with the link sees the picture, so choose one without recognisable children,
 or ask their parents first. **Remove picture** takes it away again. Changing
 the picture sends no email.
+
+When a session with a maximum is full, its page offers a **waiting list**
+instead of the sign-up form. Families who join it see their number on the
+list, can change their numbers or leave it, and take no places. When a place
+becomes free (someone deregisters, a party gets smaller, you raise the maximum
+or delete a sign-up), the first family on the list that fits gets it
+automatically and an email saying so. The session list shows "Full, waiting
+list open", and **coming up** and the attendance list show how many are
+waiting. You can also put a family on the waiting list by hand in the
+sign-up table. If your installation takes payments online, families are not
+moved up automatically; see `docs/modules.md`.
 
 The organiser area's start page shows what is **coming up**: the next five
 sessions, how full each one is, sign-ups not yet confirmed, and links to

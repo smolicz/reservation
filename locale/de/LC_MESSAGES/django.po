@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 02:41+0100\n"
+"POT-Creation-Date: 2026-12-16 03:04+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -254,6 +254,9 @@ msgstr "bestätigt"
 msgid "deregistered"
 msgstr "abgemeldet"
 
+msgid "on the waiting list"
+msgstr "auf der Warteliste"
+
 msgid "name"
 msgstr "Name"
 
@@ -286,6 +289,9 @@ msgstr "bestätigt am"
 
 msgid "deregistered at"
 msgstr "abgemeldet am"
+
+msgid "on the waiting list since"
+msgstr "auf der Warteliste seit"
 
 msgid "sign-up"
 msgstr "Anmeldung"
@@ -374,6 +380,12 @@ msgid_plural "%(n)s sign-ups not yet confirmed"
 msgstr[0] "%(n)s Anmeldung noch nicht bestätigt"
 msgstr[1] "%(n)s Anmeldungen noch nicht bestätigt"
 
+#, python-format
+msgid "%(n)s on the waiting list"
+msgid_plural "%(n)s on the waiting list"
+msgstr[0] "%(n)s auf der Warteliste"
+msgstr[1] "%(n)s auf der Warteliste"
+
 msgid "Share"
 msgstr "Teilen"
 
@@ -392,6 +404,10 @@ msgstr "Anlass hinzufügen"
 #, python-format
 msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
 msgstr "Erwachsene: %(adults)s · Kinder: %(children)s · Total: %(total)s"
+
+#, python-format
+msgid "On the waiting list: %(n)s"
+msgstr "Auf der Warteliste: %(n)s"
 
 msgid "Print"
 msgstr "Drucken"
@@ -512,6 +528,22 @@ msgstr ""
 "Link, WhatsApp-Nachricht und Plakat stehen bereit, sobald der Anlass "
 "gespeichert ist."
 
+#, python-format
+msgid ""
+"You are number %(position)s on the waiting list. If a place becomes free, "
+"you get it automatically and we email you."
+msgstr ""
+"Sie sind Nummer %(position)s auf der Warteliste. Wird ein Platz frei, "
+"erhalten Sie ihn automatisch und wir schicken Ihnen eine E-Mail."
+
+#, python-format
+msgid ""
+"You are number %(position)s on the waiting list. If a place becomes free, "
+"the club will contact you."
+msgstr ""
+"Sie sind Nummer %(position)s auf der Warteliste. Wird ein Platz frei, meldet "
+"sich der Verein bei Ihnen."
+
 msgid "Upcoming sessions"
 msgstr "Kommende Anlässe"
 
@@ -537,6 +569,12 @@ msgstr "Ändern oder abmelden"
 msgid "The same link is in the email we sent you."
 msgstr ""
 "Denselben Link finden Sie in der E-Mail, die wir Ihnen geschickt haben."
+
+msgid "You are on the waiting list"
+msgstr "Sie stehen auf der Warteliste"
+
+msgid "Change or leave the waiting list"
+msgstr "Ändern oder von der Warteliste abmelden"
 
 msgid "This session is full"
 msgstr "Dieser Anlass ist ausgebucht"
@@ -582,6 +620,13 @@ msgstr "Bitte bestätigen Sie Ihre Anmeldung, indem Sie diesen Link öffnen:"
 msgid "Confirm sign-up"
 msgstr "Anmeldung bestätigen"
 
+msgid ""
+"The session is full at the moment. When you confirm, you are put on the "
+"waiting list."
+msgstr ""
+"Der Anlass ist im Moment ausgebucht. Wenn Sie bestätigen, kommen Sie auf die "
+"Warteliste."
+
 msgid "If your plans change, deregister or change the numbers here:"
 msgstr ""
 "Falls sich Ihre Pläne ändern, können Sie sich hier abmelden oder die "
@@ -604,6 +649,13 @@ msgid "Please confirm your sign-up: %(title)s"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung: %(title)s"
 
 msgid ""
+"You are already on the waiting list for this session. View, change or cancel "
+"your sign-up here:"
+msgstr ""
+"Sie stehen für diesen Anlass bereits auf der Warteliste. Hier können Sie "
+"Ihre Anmeldung ansehen, ändern oder sich abmelden:"
+
+msgid ""
 "You are already on the list for this session. View, change or cancel your "
 "sign-up here:"
 msgstr ""
@@ -617,6 +669,24 @@ msgstr "Meine Anmeldung verwalten"
 msgid "Your sign-up: %(title)s"
 msgstr "Ihre Anmeldung: %(title)s"
 
+msgid ""
+"A place has become free and it is yours: you are now signed up for this "
+"session."
+msgstr ""
+"Ein Platz ist frei geworden und er gehört Ihnen: Sie sind jetzt für diesen "
+"Anlass angemeldet."
+
+msgid ""
+"If you cannot come after all, please deregister so the next family can have "
+"the place:"
+msgstr ""
+"Falls Sie doch nicht kommen können, melden Sie sich bitte ab, damit die "
+"nächste Familie den Platz bekommt:"
+
+#, python-format
+msgid "You have a place: %(title)s"
+msgstr "Sie haben einen Platz: %(title)s"
+
 msgid "Unfortunately this session will not take place:"
 msgstr "Leider findet dieser Anlass nicht statt:"
 
@@ -628,11 +698,25 @@ msgid "Cancelled: %(title)s"
 msgstr "Abgesagt: %(title)s"
 
 msgid ""
+"The time or place of a session you are on the waiting list for has changed. "
+"The new details:"
+msgstr ""
+"Zeit oder Ort eines Anlasses, für den Sie auf der Warteliste stehen, haben "
+"sich geändert. Die neuen Angaben:"
+
+msgid ""
 "The time or place of a session you signed up for has changed. The new "
 "details:"
 msgstr ""
 "Zeit oder Ort eines Anlasses, für den Sie angemeldet sind, haben sich "
 "geändert. Die neuen Angaben:"
+
+msgid ""
+"If this no longer suits you, leave the waiting list or change the numbers "
+"here:"
+msgstr ""
+"Falls es Ihnen so nicht mehr passt, können Sie sich hier von der Warteliste "
+"abmelden oder die Personenzahl anpassen:"
 
 msgid "If this no longer suits you, deregister or change the numbers here:"
 msgstr ""
@@ -643,8 +727,8 @@ msgstr ""
 msgid "Changed: %(title)s"
 msgstr "Geändert: %(title)s"
 
-msgid "Full"
-msgstr "Ausgebucht"
+msgid "Full, waiting list open"
+msgstr "Ausgebucht, Warteliste offen"
 
 #, python-format
 msgid "%(n)s place left"
@@ -672,11 +756,19 @@ msgstr ""
 "Noch nicht bestätigt. Bitte öffnen Sie den Bestätigungslink in der E-Mail, "
 "die wir Ihnen geschickt haben."
 
+msgid "On the waiting list"
+msgstr "Auf der Warteliste"
+
 msgid "Deregistered"
 msgstr "Abgemeldet"
 
 msgid "You are deregistered from this session."
 msgstr "Sie sind von diesem Anlass abgemeldet."
+
+msgid "There are not enough places left, so you are on the waiting list."
+msgstr ""
+"Es sind nicht mehr genügend Plätze frei. Sie stehen deshalb auf der "
+"Warteliste."
 
 msgid "Sign up again"
 msgstr "Wieder anmelden"
@@ -686,6 +778,9 @@ msgstr "Personenzahl ändern"
 
 msgid "Save"
 msgstr "Speichern"
+
+msgid "Leave the waiting list"
+msgstr "Von der Warteliste abmelden"
 
 msgid "Deregister"
 msgstr "Abmelden"
@@ -697,6 +792,9 @@ msgid ""
 msgstr ""
 "Der Anlass beginnt in weniger als %(hours)s Stunden. Sie können sich noch "
 "abmelden, das wird aber als späte Abmeldung vermerkt."
+
+msgid "The session has started. No place became free for you."
+msgstr "Der Anlass hat begonnen. Für Sie ist leider kein Platz frei geworden."
 
 msgid "The session has started, so the sign-up can no longer be changed."
 msgstr ""
@@ -810,14 +908,32 @@ msgstr "Weitersagen"
 msgid "Sign-up for this session is closed."
 msgstr "Die Anmeldung für diesen Anlass ist geschlossen."
 
-msgid "This session is full."
-msgstr "Dieser Anlass ist ausgebucht."
+msgid ""
+"This session is full. Put your name on the waiting list: if a place becomes "
+"free, you get it automatically and we email you."
+msgstr ""
+"Dieser Anlass ist ausgebucht. Tragen Sie sich auf der Warteliste ein: Wird "
+"ein Platz frei, erhalten Sie ihn automatisch und wir schicken Ihnen eine E-"
+"Mail."
+
+msgid ""
+"This session is full. Put your name on the waiting list: if a place becomes "
+"free, the club will contact you."
+msgstr ""
+"Dieser Anlass ist ausgebucht. Tragen Sie sich auf der Warteliste ein: Wird "
+"ein Platz frei, meldet sich der Verein bei Ihnen."
+
+msgid "Waiting list"
+msgstr "Warteliste"
 
 msgid "Sign up"
 msgstr "Anmelden"
 
 msgid "We send you one email with a link to confirm."
 msgstr "Wir schicken Ihnen eine E-Mail mit einem Link zur Bestätigung."
+
+msgid "Join the waiting list"
+msgstr "Auf die Warteliste setzen"
 
 #, python-format
 msgid ""
