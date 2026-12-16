@@ -92,3 +92,86 @@ session page's description pattern.
 
 A card for the home page (the cover serves it); per-platform sizes; a card
 for sessions with their own picture.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+The builder read the code at 0e65800 (rounds 14 and 15 merged) and found the following.
+
+- **§8.1 Reuse by refactor, not by copy.** The share picture is tied to 1080 × 1350
+  (`signups/share_picture.py`: `_cropped` fits to `(WIDTH, height)`, `_title_options` to
+  `TITLE_WIDTH`, `_tile` reads `lay.tile` and the global tile size, `_top_picture` prefers the session
+  picture). Split out, with the poster's output byte-identical (the existing share-picture tests prove
+  it): `cover_bytes()`; `_cropped(data, size, focus, anchor_x)`; `_title_options(title, stem, width)`;
+  `_tile(..., box)`. The card lives in a new `signups/link_card.py` and reuses `clean_text`,
+  `texts_for(session, stem)`, `_wrap`, `_clipped`, `shorten`, `_balanced`, `_draw_line`, `_rounded`,
+  `_rgb`, `_radius`, `stem_for(Appearance.load().font)` and `theming.fonts` unchanged. It has its own
+  constants; no poster numbers copied.
+- **§8.2 Time line.** `"{start}–{end} · {place}"`, built in `link_card.py` with
+  `date_format(localtime(...), "H:i")` under `translation.override(settings.LANGUAGE_CODE)`, then
+  `clean_text`; no " · " when the place is empty; `shorten()` to the text width. Weekday and date appear
+  on the tile and in the alt text only.
+- **§8.3 Geometry.** The tile sits beside the title, as on the poster. Padding 56. Club name 30 px,
+  weight 700, `palette.muted`. Title sizes 64, 58, 52, 48, weight 800, up to three lines, using
+  `_title_options`' three groups (whole words, hyphenated, clipped) at the card's width; every option
+  fits 630 px. Time line 34 px, weight 500. With a cover: cover panel x 750–1200; text column x 56–710;
+  title width 450 (710 − 56 − 176 − 28). Without a cover: colour block x 0–330 with the tile centred in
+  it; text from x 378; title width 766. The text stack is centred vertically.
+- **§8.4 Tile colours.** With a cover the tile is `palette.accent`, as on the poster. Without one the
+  block is `palette.accent` with the poster's soft rings, scaled, and the tile is `palette.bg` with
+  its text in `palette.accent`, so the tile shows on the block. Pixel tests cover both.
+- **§8.5 Light palette.** The card uses `current_theme().light`; dark mode is never read.
+- **§8.6 Version.** The first 12 hex digits of SHA-256 over the NUL-joined `session.title`,
+  `localtime(starts_at).isoformat()`, `localtime(ends_at).isoformat()`, `place`, `is_example`,
+  `theme.version`, `settings.LANGUAGE_CODE` and `CARD_RENDERER = 1`. `theme.version` covers accent,
+  font, corners, cover, cover focus and club name. Every Appearance save changes it, so a welcome-text
+  save also gives new card URLs; that is accepted. The logo is not drawn and not an input. Lives in
+  `signups/pictures.py` as `card_version(session, theme)` and `card_url(session, theme)`.
+- **§8.7 Route and headers.** `path("s/<str:public_id>/card-<str:version>.jpg", views.session_card,
+  name="session_card")`, `@require_safe`. Current version: `public, max-age=31536000, immutable`, an
+  `ETag` of the version, 304 on a matching `If-None-Match`. Any other version: the current card with
+  `public, max-age=300`. Always `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
+  default-src 'none'`, `Content-Language`, and `response.drop_vary = True` as the manifest does. No
+  `Content-Disposition`.
+- **§8.8 What is served.** Unknown public ID and cancelled session: 404 (a chat preview of a cancelled
+  session may stay stale; accepted). Past sessions and sessions with a picture are served (only the
+  page decides which image it names). The card draws only title, time, place, date, club name and the
+  example badge, all public on the page; never the fee, capacity, description, picture, link or counts.
+- **§8.9 Example badge.** A small framed badge with the word "Example" under the time line, reusing an
+  existing msgid if one fits (else new msgid "Example", German "Beispiel"). If it does not fit, it is
+  dropped rather than the title shrunk.
+- **§8.10 The file.** Baseline JPEG (some scrapers handle progressive badly; this replaces
+  "progressive"), `quality=88, subsampling=0, optimize=True`, no ICC profile, RGB. If the bytes exceed
+  300 000, retry at 82, 76, 70; if 70 still exceeds, draw the no-cover layout.
+- **§8.11 Cache and threads.** Key `link-card:<public_id>:<version>`, a day. One module-level lock
+  around check-draw-store, with the cache checked again inside it, so a burst (gunicorn: 1 worker,
+  4 threads) draws once and no two threads share a FreeType face mid-draw. The database is read before
+  the lock. The default local-memory cache stays: a club has few sessions shared at once, and Django
+  culls it. Measure a draw and record the time in the report.
+- **§8.12 Head tags.** `_meta.html` gains `og:image:type`. `session_detail.html` gets a middle branch:
+  no picture and not cancelled → `image=site_url|add:card_url`, 1200, 630, `image/jpeg`, `card_alt`.
+  The view puts `card_url` and `card_alt` in the context only then. No `og:image:secure_url`.
+- **§8.13 Alt text.** Built in the view under `translation.override(settings.LANGUAGE_CODE)`:
+  "<title> – <weekday>, <date>, <start>–<end>" from `date_format`; not passed through `clean_text`
+  (it is text, not pixels).
+- **§8.14 German.** §4 becomes: every msgid the card uses is named with its German; a new one gets
+  German in the same commit wave (no ß, Sie, "Anlass").
+- **§8.15 Tests.** In place of §5:
+  - Meta: without a picture, exactly one `og:image`, equal to `SITE_URL` + the card URL, with width
+    1200, height 630, type `image/jpeg` and the §8.13 alt; with a picture, the picture and no card URL;
+    cancelled, cover then logo.
+  - Version: a table changing one input at a time (title, start, end, place, example flag, an
+    appearance save, the language) gives a new version; description, capacity, fee and a new sign-up
+    do not.
+  - Headers: current version immutable with ETag and 304; old version 300 s and the current bytes;
+    no `Vary`.
+  - Image: 1200 × 630, JPEG, not progressive, at most 300 000 bytes with a noise cover, each of the
+    four fonts and a 100-character title with a wide word and characters the font lacks.
+  - Geometry: tile-centre colour per §8.4; cover panel at x 750–1200 (two-colour test cover); block at
+    x 0–330 without a cover; identical bytes with dark mode set.
+  - Cache: a counting stub of the draw: two requests draw once; eight threads on a fresh version draw
+    once.
+  - 404 for unknown and cancelled; 200 for a past session and one with a picture.
+  - Language: `LANGUAGE_CODE="de"` with `Accept-Language: en` draws the German weekday.
+  - Nothing private: fee, description and capacity are not among the texts passed to the draw.
+- **§8.16 First fetch.** A chat app fetches the page, then the image, so the first fetch of a new URL
+  draws; the lock keeps that to one draw. No background warming.
