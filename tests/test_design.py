@@ -356,9 +356,12 @@ def test_date_tile_name_matches_between_list_and_detail(client):
     names = re.findall(r'class="date-tile" style="view-transition-name:(date-[^"]+)"', home)
     assert sorted(names) == sorted(f"date-{s.public_id}" for s in (a, b))
     assert len(set(names)) == len(names)
-    for s in (a, b):
+    for s, other in ((a, b), (b, a)):
         detail = session_page(client, s)
-        assert re.findall(r'view-transition-name:([^"]+)"', detail) == [f"date-{s.public_id}"]
+        # Its own date tile, then one per row of more sessions, each unique (Rulings 500, 523).
+        names = re.findall(r'view-transition-name:([^"]+)"', detail)
+        assert names == [f"date-{s.public_id}", f"date-{other.public_id}"]
+        assert len(set(names)) == len(names)
     signup = make_signup(a)
     for path in (reverse("manage", args=[signup.token]), reverse("confirm", args=[signup.token])):
         assert f'style="view-transition-name:date-{a.public_id}"' in page(client, path)

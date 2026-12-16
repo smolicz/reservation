@@ -287,7 +287,8 @@ def test_labels_on_session_page(client):
     assert html.index('class="facts"') < html.index('class="categories"') < html.index('class="add-to-calendar"')
     plain = make_session(title="Plain")
     html = client.get(reverse("session_detail", args=[plain.public_id]), **EN).content.decode()
-    assert 'class="categories"' not in html
+    # Gym's row among the more sessions carries its own labels (Ruling 497).
+    assert 'class="categories"' not in html.split('<section class="more-sessions"')[0]
 
 
 def test_labels_on_session_page_cost_one_query(client):

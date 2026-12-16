@@ -196,7 +196,8 @@ def test_a_dot_before_each_coloured_label_on_the_session_page(client):
     html = session_page(client, gym)
     run = re.search(r'<span class="categories" role="list">(.*?)</span></dd>', html, re.S).group(1)
     assert run == label("Toddlers", "purple") + " " + label("Whole family", "yellow")
-    assert len(DOTS.findall(html)) == 2
+    # The rows of more sessions below carry their own dots (Ruling 497).
+    assert len(DOTS.findall(html.split('<section class="more-sessions"')[0])) == 2
 
 
 def test_the_more_label_has_no_dot(client):
@@ -312,7 +313,7 @@ def test_the_dot_keeps_its_colour_in_forced_colours_after_the_chips_block():
 
 
 def test_site_css_stays_in_its_budget():
-    assert len(site_css().encode()) <= 19800  # Ruling 437; Ruling 514 (the notice)
+    assert len(site_css().encode()) <= 20200  # Ruling 437; Ruling 514 (the notice); 400 for the more sessions (Ruling 551)
 
 
 # ---- The organiser area (Ruling 433) ----

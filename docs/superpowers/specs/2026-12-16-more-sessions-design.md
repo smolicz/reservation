@@ -123,3 +123,22 @@ section wins. (Rulings 506–515 went to round 38's builder check, so this conti
   `test_design.py`'s «one view-transition name on the session page» counts the own
   date tile plus one `date-<id>` per row, each unique; `test_session_over.py`'s
   `WAY_ON` checks stay valid (one session only) and new tests cover the replacement.
+- **Ruling 523a — more tests change (found while building).** Ruling 523's list is not
+  complete: any test whose session page has other upcoming sessions now sees the section.
+  `test_reach_the_club.py`'s per-state «last content» for the over and cancelled pages is
+  their notice (the old paragraph gives way to the section's link);
+  `test_categories_home.py`'s «labels cost one query» counts the page's own labels apart
+  from the list's, and its plain page looks for labels above the section only;
+  `test_category_colours.py` counts the facts' dots above the section;
+  `test_member_pictures.py` expects a second picture query (the facts the list joins in,
+  never the bytes) and the other session's date tile among the transition names;
+  `test_spotlight.py`'s exact `site.css` size (19396, round 37 left it untouched) becomes
+  the shared cap of 19800, which Ruling 522's 16 bytes need.
+
+## §7 On landing (Ruling 551)
+
+**Ruling 551.** Round 38 (the notice) had already raised the site.css cap to 19800 for its own
+band. With both rounds in, site.css is 19810 bytes: the more-sessions print rule crosses the cap by
+ten bytes. Shaving ten bytes elsewhere would mean rewriting rules that other tests pin by their
+text, so the cap rises once more, by 400 to 20200, in all eight tests that share it and in the
+notice's own test. Round 40 (always dark) adds no page CSS and keeps this cap.

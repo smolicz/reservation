@@ -442,9 +442,10 @@ def sessions_in_every_state():
         "full": (full, '<p class="rule">'),
         "closed": (make_session(starts_at=now - timedelta(minutes=30), ends_at=now + timedelta(hours=1)),
                    "Sign-up for this session is closed."),
+        # With other sessions the old way on gives way to the more sessions' link (Ruling 499).
         "over": (make_session(starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1)),
-                 '<p class="way-on">'),
-        "cancelled": (make_session(cancelled_at=now), '<p class="way-on">'),
+                 "This session has taken place."),
+        "cancelled": (make_session(cancelled_at=now), "This session has been cancelled."),
     }
 
 
@@ -456,7 +457,9 @@ def test_the_session_page_line_shows_in_every_state_after_its_content(client):
         assert found and found.groups() == (ADDRESS, ADDRESS), state
         assert html.rindex(last) < found.start(), state
         main = re.search(r"<main[^>]*>(.*)</main>", html, re.S).group(1)
-        assert main.rstrip().endswith(found.group(0)), state
+        # The contact line comes before the more sessions, which end main (Rulings 499, 523).
+        after = main[main.index(found.group(0)) + len(found.group(0)):]
+        assert re.fullmatch(r'\s*<section class="more-sessions".*</section>\s*', after, re.S), state
 
 
 def test_the_full_state_has_the_line_below_the_waiting_list_form(client):

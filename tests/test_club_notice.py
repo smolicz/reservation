@@ -498,14 +498,14 @@ def test_print_hides_it():
 def test_forced_colours_need_no_rule_of_its_own():
     """Ruling 515a: forced colours draw the band on Canvas with a CanvasText line by themselves
     (its tint is a background colour and its line a border colour, both of which they replace),
-    so the 19800 cap keeps no bytes for a rule that would say the same."""
+    so the site.css cap keeps no bytes for a rule that would say the same."""
     band = rule(".notice-band", css())
     assert "background-image" not in band and "gradient" not in band and "forced-color-adjust" not in band
     assert "notice-band" not in "".join(re.findall(r"@media \(forced-colors: active\)[^\n]*", css()))
 
 
 def test_site_css_stays_under_the_raised_cap():
-    assert SITE_CSS.stat().st_size < 19800  # Ruling 514
+    assert SITE_CSS.stat().st_size <= 20200  # Ruling 514; Ruling 551 (the more sessions)
 
 
 # --- the editor (Rulings 490, 507, 513) -------------------------------------------------------

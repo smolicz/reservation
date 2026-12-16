@@ -7,12 +7,13 @@ from unittest import mock
 import pytest
 from django.db import connection
 from django.template import engines
+from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
 from signups import views
-from signups.models import Category
+from signups.models import Category, Session
 from tests.factories import make_picture, make_session, make_signup
 from tests.test_appearance_admin import set_appearance
 
@@ -71,7 +72,7 @@ def a_programme(spotlight=False):
     one), every chip (day word, example, places left, full), the first month longer than
     three."""
     now = timezone.now().replace(microsecond=0)
-    colours = ["orange", "teal", "", "blue"]
+    colours = ["orange", "green", "", "blue"]
     cats = [Category.objects.create(name=name, order=n, colour=colour)
             for n, (name, colour) in enumerate(zip(["Toddlers", "Crafts", "Music", "Outdoors"], colours))]
     soon = make_session(title="Soon", starts_at=now + timedelta(hours=2), max_people=10, spotlight=spotlight)
@@ -229,7 +230,7 @@ def test_the_page_gets_them_in_its_context(client):
 
 
 def test_the_session_page_asks_the_database_at_most_eight_times(client):
-    music = Category.objects.create(name="Music", colour="teal")
+    music = Category.objects.create(name="Music", colour="green")
     own = soon(days=1, title="Own", max_people=10)
     own.categories.set([music])
     make_signup(own)
@@ -253,3 +254,201 @@ def test_a_sign_up_that_redirects_never_chooses_them(client):
     with mock.patch.object(views, "more_sessions") as chosen:
         response = client.post(session_url(own), data, **EN)
     assert response.status_code == 302 and not chosen.called
+
+
+# --- the section (Rulings 497-499, 501-505, 517, 518, 521, 522) ---------------------------
+
+SECTION = re.compile(r'<section class="more-sessions" aria-labelledby="more-heading">(.*?)</section>', re.S)
+ALL = '<p class="way-on"><a href="/">All sessions</a></p>'
+SEE = '<p class="way-on"><a href="/">See upcoming sessions</a></p>'
+CONTACT = '<p class="hint">Questions? Write to the club:'
+
+
+def page(client, session, **extra):
+    response = client.get(session_url(session), **{**EN, **extra})
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def section(html):
+    found = SECTION.search(html)
+    return found.group(1) if found else None
+
+
+def main(html):
+    return re.search(r"<main[^>]*>(.*)</main>", html, re.S).group(1)
+
+
+def row(html, session):
+    """The session's row: the link and what is in it, with its white space folded."""
+    found = re.search(rf'<a class="card session-card" href="{session_url(session)}">.*?</a>', html, re.S)
+    return re.sub(r"\s+", " ", found.group(0)) if found else None
+
+
+def every_state():
+    """A session in each state, and two upcoming others for their pages to show."""
+    now = timezone.now().replace(microsecond=0)
+    full = soon(days=1, title="Full", max_people=2)
+    make_signup(full, adults=1, children=1)
+    pages = {
+        "open": soon(days=1, title="Open"),
+        "full": full,
+        "closed": make_session(title="Closed", starts_at=now - timedelta(minutes=30), ends_at=now + timedelta(hours=1)),
+        "over": make_session(title="Over", starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1)),
+        "cancelled": soon(days=2, title="Cancelled", cancelled_at=now),
+    }
+    soon(days=5, title="Later")
+    return pages
+
+
+def test_the_section_has_its_heading_the_rows_and_the_way_to_all_sessions(client):
+    music = Category.objects.create(name="Music", colour="green")
+    own = soon(days=1, title="Own")
+    other = soon(days=2, title="Songs & <games>", place="Hall 2", max_people=10)
+    other.categories.set([music])
+    part = section(page(client, own))
+    assert part.strip().startswith('<h2 id="more-heading">More sessions</h2>')
+    assert '<ul class="session-list" role="list">' in part and part.count("<li>") == 1
+    assert row(part, other) is not None
+    assert f'class="date-tile" style="view-transition-name:date-{other.public_id}"' in part
+    assert "<strong>Songs &amp; &lt;games&gt;</strong>" in part and "<span>Hall 2</span>" in part
+    assert '<span class="category-label" role="listitem"><i class="dot"' in part and "Music" in part
+    assert part.strip().endswith(ALL)
+
+
+def test_a_row_is_the_home_lists_row_without_its_chips(client):
+    music = Category.objects.create(name="Music", colour="green")
+    own = soon(days=1, title="Own")
+    other = soon(days=3, title="Songs", max_people=10)
+    other.categories.set([music])
+    home = client.get("/", **EN).content.decode()
+    on_home = re.sub(r' <span class="chips">.*?</span> </span> </span>', " </span>", row(home, other))
+    assert "chip" in row(home, other) and "chip" not in on_home
+    assert row(page(client, own), other) == on_home
+
+
+def test_the_rows_are_always_the_list_and_never_load_the_picture_cards(client):
+    set_appearance(layout="cards", pattern="dots")
+    own = soon(days=1, title="Own")
+    make_picture(own)
+    other = soon(days=2, title="Other")
+    make_picture(other)
+    soon(days=3, title="No picture")
+    html = page(client, own)
+    part = section(html)
+    assert '<ul class="session-list" role="list">' in part and "session-cards" not in part
+    assert "session-panel" not in part and "cards.css" not in html
+
+
+def test_the_rows_show_no_picture(client):
+    own = soon(days=1, title="Own")
+    other = soon(days=2, title="Other")
+    make_picture(other)
+    html = page(client, own)
+    assert row(html, other) is not None
+    assert "session-thumb" not in section(html) and "<img" not in section(html)
+    assert f"pic-{other.public_id}" not in html
+
+
+def test_an_example_keeps_its_chip_and_nothing_else_shows_one(client):
+    own = soon(days=3, title="Own")
+    example = soon(hours=2, title="An example", is_example=True, max_people=10)
+    full = soon(days=1, title="Full", max_people=2)
+    make_signup(full, adults=1, children=1)
+    home = client.get("/", **EN).content.decode()
+    assert "chip-soon" in row(home, example) and "chip-wait" in row(home, full)
+    part = section(page(client, own))
+    assert titles_in(part) == ["An example", "Full"]
+    assert part.count('<span class="chip chip-neutral">') == 1 and "<span>Example</span>" in row(part, example)
+    for chip in ("chip-soon", "chip-ok", "chip-wait"):
+        assert chip not in part
+    assert '<span class="chips">' not in row(part, full)
+
+
+def titles_in(html):
+    return re.findall(r"<strong>(.*?)</strong>", html)
+
+
+def test_the_headings_stay_in_order(client):
+    own = soon(days=1, title="Own")
+    soon(days=2, title="Other")
+    headings = re.findall(r"<h([1-6])[^>]*>(.*?)</h\1>", main(page(client, own)), re.S)
+    assert headings == [("1", "Own"), ("2", "Sign up"), ("2", "More sessions")]
+
+
+def test_the_section_ends_main_in_every_state_after_the_form_and_the_contact_line(client):
+    set_appearance(contact_email="club@example.ch")
+    for state, own in every_state().items():
+        html = page(client, own)
+        assert section(html) is not None, state
+        inside = main(html)
+        assert inside.rstrip().endswith("</section>"), state
+        assert inside.index(CONTACT) < inside.index('<section class="more-sessions"'), state
+        if state in ("open", "full"):
+            assert inside.index('<p class="rule">') < inside.index('<section class="more-sessions"'), state
+
+
+def test_on_cancelled_and_over_pages_the_section_replaces_the_old_link(client):
+    for state, own in every_state().items():
+        html = page(client, own)
+        assert ALL in html and SEE not in html, state
+
+
+def test_without_others_the_old_link_stays_and_there_is_no_section(client):
+    now = timezone.now().replace(microsecond=0)
+    over = make_session(title="Over", starts_at=now - timedelta(hours=3), ends_at=now - timedelta(hours=1))
+    cancelled = soon(days=2, title="Cancelled", cancelled_at=now)
+    for own in (over, cancelled):
+        html = page(client, own)
+        assert SEE in html and "more-sessions" not in html and "All sessions" not in html
+
+
+def test_every_view_transition_name_is_unique(client):
+    own = soon(days=1, title="Own")
+    make_picture(own)
+    others = [soon(days=days, title=f"Day {days}") for days in (2, 3, 4)]
+    for other in others:
+        make_picture(other)
+    names = re.findall(r"view-transition-name:([^;\"]+)", page(client, own))
+    assert sorted(names) == sorted([f"pic-{own.public_id}", f"date-{own.public_id}",
+                                    *(f"date-{other.public_id}" for other in others)])
+
+
+def test_a_row_leads_to_its_session_page(client):
+    own = soon(days=1, title="Own")
+    other = soon(days=2, title="Other")
+    html = page(client, own)
+    assert f'<a class="card session-card" href="{session_url(other)}">' in section(html)
+    assert "<h1>Other</h1>" in page(client, other)
+
+
+def test_not_in_the_editors_preview(admin_client):
+    from theming.admin import preview_context
+    from theming.theme import current_theme
+
+    soon(days=1, title="Upcoming")
+    html = admin_client.get("/admin/theming/appearance/preview/", {"page": "session"}, **EN).content.decode()
+    assert "more-sessions" not in html and "More sessions" not in html
+    context = preview_context(current_theme(), "light")
+    assert "more_sessions" not in context
+    # Even given some, a preview never shows them (Ruling 521).
+    upcoming = list(Session.objects.all())
+    html = render_to_string("signups/session_detail.html", {**context, "more_sessions": upcoming})
+    assert "more-sessions" not in html
+
+
+def test_the_sent_and_confirm_pages_are_unchanged(client):
+    own = soon(days=1, title="Own")
+    soon(days=2, title="Other")
+    sent = client.get(reverse("signup_sent", args=[own.public_id]), **EN).content.decode()
+    confirm = client.get(reverse("confirm", args=[make_signup(own).token]), **EN)
+    assert confirm.status_code == 200
+    for html in (sent, confirm.content.decode()):
+        assert "more-sessions" not in html and "More sessions" not in html
+
+
+def test_hidden_in_print():
+    css = (ROOT / "signups/static/signups/site.css").read_text()
+    block = re.search(r"@media print \{(.*?)\n\}", css, re.S).group(1)
+    hidden = re.search(r"([^{}]*)\{ display: none; \}", block).group(1)
+    assert ".more-sessions" in [part.strip() for part in hidden.split(",")]

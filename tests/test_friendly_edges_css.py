@@ -88,7 +88,7 @@ def test_rendered_subscribe_links_both_have_svg(client, settings):
 
 
 def test_site_css_stays_within_budget():
-    assert len(CSS.encode()) <= 19800  # round 24 added the categories, round 26 the mail hint, round 24's review 500, round 26's review; 400 for the wrapping labels (Ruling 440), the contact (round 32) and the category dots (round 35); 400 for the notice (Ruling 514)
+    assert len(CSS.encode()) <= 20200  # round 24 added the categories, round 26 the mail hint, round 24's review 500, round 26's review; 400 for the wrapping labels (Ruling 440), the contact (round 32) and the category dots (round 35); 400 for the notice (Ruling 514); 400 for the more sessions (Ruling 551)
 
 
 def test_a_wrapped_footer_link_lines_up_with_the_club_name():

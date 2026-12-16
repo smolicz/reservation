@@ -358,7 +358,7 @@ button, .button {
 /* ---- Print ---- */
 @media print {
   :root { --header: #fff; --on-header: #000; }
-  .site-footer, form, .bar, .session-thumb, .subscribe, .notice-band { display: none; }
+  .site-footer, form, .bar, .session-thumb, .subscribe, .notice-band, .more-sessions { display: none; }
   .card { box-shadow: none; }
   .cover { display: none; }
   .welcome-over-cover { margin-top: 0; }

@@ -18,10 +18,10 @@
 
 {% if state == "cancelled" %}
   <p class="notice notice-bad">{% include "signups/icons/circle-x.svg" %}<span>{% translate "This session has been cancelled." %}</span></p>
-  <p class="way-on"><a href="{% url 'home' %}">{% translate "See upcoming sessions" %}</a></p>
+  {# The section's own link takes over when it shows (Ruling 499). #}{% if preview_mode or not more_sessions %}<p class="way-on"><a href="{% url 'home' %}">{% translate "See upcoming sessions" %}</a></p>{% endif %}
 {% elif state == "over" %}
   <p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "This session has taken place." %}</span></p>
-  <p class="way-on"><a href="{% url 'home' %}">{% translate "See upcoming sessions" %}</a></p>
+  {# The section's own link takes over when it shows (Ruling 499). #}{% if preview_mode or not more_sessions %}<p class="way-on"><a href="{% url 'home' %}">{% translate "See upcoming sessions" %}</a></p>{% endif %}
 {% elif state == "closed" %}
   <p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "Sign-up for this session is closed." %}</span></p>
 {% else %}
@@ -53,4 +53,20 @@
 {% endif %}
 {# Every state, after its own content: a family may still have a question (Ruling 364 as amended). #}
 {% if theme.contact_email %}<p class="hint">{% translate "Questions? Write to the club:" %} <a href="mailto:{{ theme.contact_email|urlencode:'@+' }}">{{ theme.contact_email }}</a></p>{% endif %}
+{# Last on every state, below the form (Rulings 499, 501): the home list's rows, always the list layout, without pictures and with only the Example chip (Rulings 497, 517, 518). Never in the editor's preview (Ruling 521). #}
+{% if more_sessions and not preview_mode %}
+<section class="more-sessions" aria-labelledby="more-heading">
+  {# Translators: the heading above up to three other sessions at the end of a session page. #}
+  <h2 id="more-heading">{% translate "More sessions" %}</h2>
+  <ul class="session-list" role="list">
+    {% for other in more_sessions %}
+    <li>
+      {% include "signups/_session_row.html" with session=other cards=False chips="example" picture=False eager=False %}
+    </li>
+    {% endfor %}
+  </ul>
+  {# Translators: the link from the end of a session page to the home page's list of sessions. #}
+  <p class="way-on"><a href="{% url 'home' %}">{% translate "All sessions" %}</a></p>
+</section>
+{% endif %}
 {% endblock %}
