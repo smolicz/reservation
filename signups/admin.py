@@ -18,7 +18,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST, require_safe
 
 from signups import pictures, services
-from signups.copying import next_start
+from signups.copying import CopyDates, copy_dates
 from signups.links import session_url
 from signups.models import Session, SessionPicture, Signup, queue_order
 from signups.reminders import reminder_opens_at
@@ -236,11 +236,27 @@ def _picture_of(session, *, fresh=False) -> SessionPicture | None:
     return session._picture_facts
 
 
-# What a copy takes from its source as it is (Ruling 173); the dates follow §8.4.
+# What a copy takes from its source as it is (Ruling 173); the dates: §8.4, Rulings 235, 238.
 COPIED_FIELDS = [
     "title", "description", "place", "map_link", "fee_text", "max_people", "cutoff_hours",
 ]
 _NOT_LOOKED_UP = object()  # SessionAdmin._copy_source keeps a miss too
+
+
+def _copy_dates(source: Session) -> CopyDates:
+    """When the copy of `source` starts and ends, skipping weeks the same session already has.
+
+    One query for the starts taken: sessions with the same title, not cancelled, still to
+    come (Ruling 235). Kept on the source, which `SessionAdmin._copy_source` keeps for the
+    request, so the form and the note ask once."""
+    if not hasattr(source, "_proposed_dates"):
+        now = timezone.now()
+        taken = set(
+            Session.objects.filter(title=source.title, cancelled_at__isnull=True, starts_at__gt=now)
+            .values_list("starts_at", flat=True)
+        )
+        source._proposed_dates = copy_dates(source.starts_at, source.ends_at, now, taken)
+    return source._proposed_dates
 
 
 def _copied_values(source: Session) -> dict:
@@ -248,10 +264,9 @@ def _copied_values(source: Session) -> dict:
 
     Never the cancelled state, the example flag or the public link: the copy is
     neither cancelled nor an example, and the model makes it a link of its own."""
-    start = next_start(source.starts_at, timezone.now())
+    dates = _copy_dates(source)
     values = {name: getattr(source, name) for name in COPIED_FIELDS}
-    # The length in hours, not the end's wall time: a 2-hour session stays 2 hours.
-    values |= {"starts_at": start, "ends_at": start + (source.ends_at - source.starts_at)}
+    values |= {"starts_at": dates.starts_at, "ends_at": dates.ends_at}
     picture = _picture_of(source)
     if picture is not None:
         values |= {"picture_description": picture.description, "picture_focus": picture.focus}
@@ -341,6 +356,12 @@ class SessionAdminForm(forms.ModelForm):
         if isinstance(result, pictures.PictureError):
             raise forms.ValidationError(str(result), code=result.code)
         return result
+
+
+def _day_and_date(moment) -> str:
+    """Read like the start page's list: "Wed, Dec. 9, 2026" / "Mi, 9. Dezember 2026"."""
+    local = timezone.localtime(moment)
+    return f'{date_format(local, "D")}, {date_format(local, "DATE_FORMAT")}'
 
 
 def _copy_picture(source, session, *, description, focus) -> None:
@@ -534,11 +555,14 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         copy_source = self._copy_source(request) if add else None
         context["has_picture"] = _picture_of(obj or copy_source) is not None
         if copy_source is not None:
-            # Read like the start page's list: "Wed, Dec. 9, 2026" / "Mi, 9. Dezember 2026".
-            start = timezone.localtime(copy_source.starts_at)
             context["copy_source"] = copy_source
-            context["copy_date"] = f'{date_format(start, "D")}, {date_format(start, "DATE_FORMAT")}'
+            context["copy_date"] = _day_and_date(copy_source.starts_at)
             context["copy_has_picture"] = context["has_picture"]
+            dates = _copy_dates(copy_source)
+            if dates.taken is not None:
+                # Why the proposal is not the next week (Ruling 235).
+                context["copy_taken"] = _day_and_date(dates.taken)
+                context["copy_proposed"] = _day_and_date(dates.starts_at)
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     @admin.display(description=_("taking place"), boolean=True)

@@ -44,8 +44,9 @@ def test_print_programme_link_in_german(admin_client):
 
 def test_copy_in_german(admin_client):
     source = make_session(title="Eltern-Kind-Turnen", starts_at=timezone.now() + timedelta(days=2))
-    change = admin_client.get(reverse("admin:signups_session_change", args=[source.pk]), **DE)
-    assert ">Kopieren<" in change.content.decode()
+    # "Kopieren" stays in the start page's rows; the change page says "Copy session" (Ruling 237).
+    start = admin_client.get(reverse("admin:index"), **DE).content.decode()
+    assert f'aria-describedby="cu-title-{source.pk}">Kopieren</a>' in start
     add = admin_client.get(f"{reverse('admin:signups_session_add')}?copy_from={source.pk}", **DE)
     html = add.content.decode()
     assert "Kopie von «Eltern-Kind-Turnen» (" in html

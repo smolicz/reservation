@@ -130,11 +130,12 @@ The organiser area's start page shows what is **coming up**: the next five
 sessions, how full each one is, sign-ups not yet confirmed, and links to
 **Share**, the **Poster**, the **Attendance list** and **Copy**.
 
-**Copy** (also at the top of a session's page) opens a new session already
-filled in from that one: title, description, place, map link, fee, maximum
-and picture. The date moves on by whole weeks to the next one still ahead, at
-the same time of day, so a weekly playgroup lands on next week's slot. A note
-at the top says what was copied; check the date and details, then save.
+**Copy** (**Copy session** at the top of a session's page) opens a new
+session already filled in from that one: title, description, place, map link,
+fee, maximum and picture. The date moves on by whole weeks to the next one
+still ahead, at the same time of day, so a weekly playgroup lands on next
+week's slot; a week that already has the same session is skipped. A note at
+the top says what was copied; check the date and details, then save.
 Nothing is saved, and no family sees anything, until you do. Sign-ups are
 never copied.
 

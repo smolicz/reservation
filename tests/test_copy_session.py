@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from signups import services
-from signups.copying import next_start
+from signups.copying import copy_dates, next_start
 from signups.models import Session, SessionPicture
 from tests.factories import jpeg_bytes, make_picture, make_session, make_signup
 from tests.test_admin import change_url, session_post
@@ -154,6 +154,51 @@ def test_the_start_is_aware():
     assert new.tzinfo is not None
 
 
+def test_a_week_in_which_the_session_already_starts_is_skipped():
+    # Ruling 235: copying twice, or copying when the next one exists, proposed a duplicate.
+    source = zurich(2026, 12, 9, 10, 0)
+    next_week, week_after = zurich(2026, 12, 23, 10, 0), zurich(2026, 12, 30, 10, 0)
+    assert next_start(source, NOW, {next_week}) == week_after
+    assert next_start(source, NOW, {next_week, week_after}) == zurich(2027, 1, 6, 10, 0)
+    assert next_start(source, NOW, {week_after}) == next_week  # a later one does not matter
+    assert next_start(source, NOW, {zurich(2026, 12, 23, 14, 0)}) == next_week  # nor another time
+
+
+def test_copy_dates_name_the_first_week_skipped():
+    source = (zurich(2026, 12, 9, 10, 0), zurich(2026, 12, 9, 12, 0))
+    taken = {zurich(2026, 12, 23, 10, 0), zurich(2026, 12, 30, 10, 0)}
+    assert copy_dates(*source, NOW, taken) == (
+        zurich(2027, 1, 6, 10, 0), zurich(2027, 1, 6, 12, 0), zurich(2026, 12, 23, 10, 0),
+    )
+    assert copy_dates(*source, NOW) == (zurich(2026, 12, 23, 10, 0), zurich(2026, 12, 23, 12, 0), None)
+
+
+def test_a_stay_over_the_end_of_summer_time_keeps_its_end_time():
+    # Ruling 238: Fri 17:00 to Sun 15:00 over the night summer time ended (25 October 2026)
+    # is 47 hours long; a week on, the same length ended at 16:00.
+    start, end, _taken = copy_dates(
+        zurich(2026, 10, 23, 17, 0), zurich(2026, 10, 25, 15, 0), zurich(2026, 10, 26, 9, 0),
+    )
+    assert (start, end) == (zurich(2026, 10, 30, 17, 0), zurich(2026, 11, 1, 15, 0))
+
+
+def test_a_stay_copied_into_the_night_of_the_clock_change_keeps_its_end_time():
+    start, end, _taken = copy_dates(
+        zurich(2026, 10, 16, 17, 0), zurich(2026, 10, 18, 15, 0), zurich(2026, 10, 19, 9, 0),
+    )
+    assert (start, end) == (zurich(2026, 10, 23, 17, 0), zurich(2026, 10, 25, 15, 0))
+    assert end - start == timedelta(hours=47)
+
+
+def test_an_end_the_clock_would_put_before_the_start_keeps_the_length():
+    # 02:50 summer time to 02:10 winter time is 20 minutes; a week on, 02:10 comes first.
+    source_start = datetime(2026, 10, 25, 2, 50, tzinfo=ZURICH).astimezone(UTC)
+    source_end = datetime(2026, 10, 25, 2, 10, fold=1, tzinfo=ZURICH).astimezone(UTC)
+    assert source_end - source_start == timedelta(minutes=20)
+    start, end, _taken = copy_dates(source_start, source_end, zurich(2026, 10, 26, 9, 0))
+    assert start == zurich(2026, 11, 1, 2, 50) and end == start + timedelta(minutes=20)
+
+
 # --- the pre-filled add form (Rulings 172, 173, §8.2, §8.3) --------------------------
 
 COPIED = {
@@ -201,6 +246,73 @@ def test_the_copy_keeps_the_local_time_and_the_length_across_summer_time(admin, 
     initial = form_of(admin.get(copy_url(source), **EN)).initial
     assert initial["starts_at"] == zurich(2026, 10, 31, 10, 0)
     assert initial["ends_at"] == zurich(2026, 10, 31, 12, 0)
+
+
+@pytest.mark.django_db
+def test_a_stay_over_the_clock_change_keeps_its_end_on_the_form(admin, monkeypatch):
+    source = source_session(starts_at=zurich(2026, 10, 23, 17, 0), ends_at=zurich(2026, 10, 25, 15, 0))
+    monkeypatch.setattr(timezone, "now", lambda: zurich(2026, 10, 26, 9, 0))
+    body = admin.get(copy_url(source), **EN).content.decode()
+    assert 'name="ends_at_0" value="2026-11-01"' in body
+    assert 'name="ends_at_1" value="15:00:00"' in body
+
+
+def playgroup_on(*day):
+    """The same playgroup as the source, on another Wednesday."""
+    start = zurich(*day, 9, 30)
+    return make_session(title="Spielgruppe Sonnenberg", starts_at=start, ends_at=start + timedelta(minutes=90))
+
+
+@pytest.mark.django_db
+def test_the_copy_skips_a_week_the_session_already_has(admin):
+    source = source_session()
+    playgroup_on(2026, 12, 23)
+    r = admin.get(copy_url(source), **EN)
+    initial = form_of(r).initial
+    assert (initial["starts_at"], initial["ends_at"]) == (zurich(2026, 12, 30, 9, 30), zurich(2026, 12, 30, 11, 0))
+    assert TAKEN.format("Wed, Dec. 23, 2026", "Wed, Dec. 30, 2026") in r.content.decode()
+
+
+@pytest.mark.django_db
+def test_copying_the_next_one_when_the_one_after_exists(admin):
+    playgroup_on(2026, 12, 30)
+    source = playgroup_on(2026, 12, 23)
+    assert form_of(admin.get(copy_url(source), **EN)).initial["starts_at"] == zurich(2027, 1, 6, 9, 30)
+
+
+@pytest.mark.django_db
+def test_copying_twice_proposes_the_week_after(admin):
+    source = source_session()
+    assert admin.post(copy_url(source), copy_post(source), **EN).status_code == 302
+    initial = form_of(admin.get(copy_url(source), **EN)).initial
+    assert initial["starts_at"] == zurich(2026, 12, 30, 9, 30)
+
+
+@pytest.mark.django_db
+def test_a_cancelled_one_another_title_or_another_time_takes_no_week(admin):
+    source = source_session()
+    cancelled = playgroup_on(2026, 12, 23)
+    Session.objects.filter(pk=cancelled.pk).update(cancelled_at=NOW)
+    make_session(title="Waldspielgruppe", starts_at=zurich(2026, 12, 23, 9, 30))
+    make_session(title="Spielgruppe Sonnenberg", starts_at=zurich(2026, 12, 23, 14, 0))
+    r = admin.get(copy_url(source), **EN)
+    assert form_of(r).initial["starts_at"] == zurich(2026, 12, 23, 9, 30)
+    assert "already exists" not in r.content.decode()
+
+
+@pytest.mark.django_db
+def test_no_week_skipped_no_word_about_it(admin):
+    assert "already exists" not in admin.get(copy_url(source_session()), **EN).content.decode()
+
+
+@pytest.mark.django_db
+def test_the_taken_note_escapes_the_title(admin):
+    title = "<b>Lantern</b> & co"
+    source = source_session(title=title)
+    make_session(title=title, starts_at=zurich(2026, 12, 23, 9, 30))
+    body = admin.get(copy_url(source), **EN).content.decode()
+    assert "«&lt;b&gt;Lantern&lt;/b&gt; &amp; co» already exists on Wed, Dec. 23, 2026" in body
+    assert "<b>Lantern</b>" not in body
 
 
 @pytest.mark.django_db
@@ -283,11 +395,15 @@ def test_a_copy_costs_one_query_plus_the_picture_facts(admin):
     add_page_queries(admin, reverse(ADD))  # warm the caches
     plain = add_page_queries(admin, reverse(ADD))
     copy = add_page_queries(admin, copy_url(source))
-    assert len(copy) == len(plain) + 2, copy
+    assert len(copy) == len(plain) + 3, copy  # the source, its picture's facts, the weeks taken
     pictures = [sql for sql in copy if '"signups_sessionpicture"' in sql]
     assert len(pictures) == 1 and '"small_width"' in pictures[0]
     assert '"signups_sessionpicture"."large"' not in pictures[0]
     assert '"signups_sessionpicture"."small"' not in pictures[0]
+    # One query for the weeks taken, however many copies exist (Ruling 235).
+    for week in range(2, 8):
+        playgroup_on(*(timezone.localdate(source.starts_at) + timedelta(weeks=week)).timetuple()[:3])
+    assert len(add_page_queries(admin, copy_url(source))) == len(copy)
     junk = add_page_queries(admin, reverse(ADD) + "?copy_from=abc")
     assert len(junk) == len(plain)
 
@@ -299,14 +415,35 @@ NOTE = (
     "Check the date and the details, then save."
 )
 PICTURE_TOO = "The picture is copied too."
+TAKEN = "«Spielgruppe Sonnenberg» already exists on {}, so {} is proposed."
+# Ruling 236: an info box like Django's messages, not grey help text.
+BOX = '<ul class="messagelist copy-note"><li class="info">{}</li></ul>'
 DROPPED = "The place changed, so the map link to the old meeting point was removed."
 
 
 @pytest.mark.django_db
 def test_the_note_names_the_source_and_its_date(admin):
     body = admin.get(copy_url(source_session()), **EN).content.decode()
-    assert f'<p class="help copy-note" role="note">{NOTE}</p>' in body
+    assert BOX.format(NOTE) in body
     assert PICTURE_TOO not in body
+    assert 'class="help' not in body[: body.index("<form ")]
+
+
+@pytest.mark.django_db
+def test_the_note_is_above_the_form(admin):
+    body = admin.get(copy_url(source_session()), **EN).content.decode()
+    main = body.index('<div id="content-main">')
+    assert main < body.index(BOX.format(NOTE)) < body.index('<form ', main)
+
+
+@pytest.mark.django_db
+def test_the_note_says_which_week_was_taken(admin):
+    source = source_session()
+    make_picture(source)
+    playgroup_on(2026, 12, 23)
+    body = admin.get(copy_url(source), **EN).content.decode()
+    taken = TAKEN.format("Wed, Dec. 23, 2026", "Wed, Dec. 30, 2026")
+    assert BOX.format(f"{NOTE} {taken} {PICTURE_TOO}") in body
 
 
 @pytest.mark.django_db
@@ -314,7 +451,7 @@ def test_the_note_says_the_picture_is_copied_too(admin):
     source = source_session()
     make_picture(source)
     body = admin.get(copy_url(source), **EN).content.decode()
-    assert f'<p class="help copy-note" role="note">{NOTE} {PICTURE_TOO}</p>' in body
+    assert BOX.format(f"{NOTE} {PICTURE_TOO}") in body
 
 
 @pytest.mark.django_db
@@ -593,7 +730,8 @@ def test_the_picture_is_copied_in_the_saves_transaction(admin, monkeypatch):
 # --- the "Copy" links (Ruling 176, §8.9) --------------------------------------------
 
 def copy_link(session) -> str:
-    return f'<a href="{reverse(ADD)}?copy_from={session.pk}">Copy</a>'
+    # Ruling 237: "Copy" alone, next to "Share", read as copying to the clipboard.
+    return f'<a href="{reverse(ADD)}?copy_from={session.pk}">Copy session</a>'
 
 
 def object_tools(body) -> str:
@@ -606,7 +744,7 @@ def test_the_change_page_offers_copy(admin):
     source = source_session()
     tools = object_tools(admin.get(change_url(source), **EN).content.decode())
     assert f"<li>{copy_link(source)}</li>" in tools
-    assert tools.index("Print attendance list") < tools.index(">Copy<") < tools.index("History")
+    assert tools.index("Print attendance list") < tools.index(">Copy session<") < tools.index("History")
 
 
 @pytest.mark.django_db
@@ -619,7 +757,8 @@ def test_cancelled_and_example_sessions_offer_copy_too(admin):
 def test_the_add_page_offers_no_copy(admin):
     source = source_session()
     for url in (reverse(ADD), copy_url(source)):
-        assert ">Copy</a>" not in admin.get(url, **EN).content.decode(), url
+        body = admin.get(url, **EN).content.decode()
+        assert ">Copy session</a>" not in body and ">Copy</a>" not in body, url
 
 
 @pytest.mark.django_db
@@ -634,7 +773,7 @@ def test_without_add_permission_there_is_no_copy(client, frozen):
     source = source_session()
     upcoming = make_session(title="Next playgroup", starts_at=NOW + timedelta(days=2))
     client = staff(client, "change_session")
-    assert ">Copy</a>" not in client.get(change_url(source), **EN).content.decode()
+    assert ">Copy session</a>" not in client.get(change_url(source), **EN).content.decode()
     start_page = client.get("/admin/", **EN).content.decode()
     assert "Next playgroup" in start_page
     assert f"copy_from={upcoming.pk}" not in start_page and ">Copy</a>" not in start_page
