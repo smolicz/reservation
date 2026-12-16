@@ -156,7 +156,7 @@ New msgids, all in the admin:
 | English | German |
 |---|---|
 | On the home screen | Auf dem Startbildschirm |
-| How the club appears when members add the page to their phone's home screen. Shows the saved look. | So erscheint der Verein, wenn Mitglieder die Seite auf dem Handy zum Startbildschirm hinzufügen. Gezeigt wird das gespeicherte Aussehen. |
+| How the club appears when members add the page to their phone's home screen. Shows the saved look. | So erscheint der Verein, wenn Mitglieder die Seite auf dem Handy zum Startbildschirm hinzufügen. Gezeigt wird das gespeicherte Erscheinungsbild. |
 | iPhone | iPhone |
 | Android | Android |
 
@@ -280,3 +280,24 @@ the club's.
 Smaller fixes: tests pin the 22 % corner radius (where the arc crosses the
 diagonal) and a letter inside a range that no file has; a logo still draws
 when Pillow has no pixel limit (`Image.MAX_IMAGE_PIXELS` None).
+
+## 10. Final review fixes
+
+The final review measured that a small file with huge pixel dimensions made every icon request decode
+it in full (about 1.2 s and 1.35 GB at 9000 × 9000 px), and that the icons' version missed some of
+what they depend on.
+
+- **Ruling 213: a logo is never too big to draw.** Uploads above 4096 px on a side are refused
+  ("This logo is too large: at most 4096 × 4096 pixels. Please save it smaller."), read from the header
+  only. A stored logo above 16 million pixels gives the letter icon; others are shrunk before they are
+  converted.
+- **Ruling 214: each icon is drawn once per version,** kept in the cache for a day.
+- **Ruling 215: the version covers everything the icons depend on:** the saved look, `CLUB_NAME`,
+  `LANGUAGE_CODE` and a drawing revision. The manifest has a stable address and is always revalidated;
+  the icons inside it carry the version.
+- **Ruling 216: the Android preview shows the inner 80 %,** as launchers do.
+- **Ruling 217: the icon draws with the font it is given,** not the saved one.
+- **Ruling 218: a letter the font lacks tries its base letter** ("Ō" → "O") before "?".
+- **Ruling 219: a logo wider than 3:1 or taller than 1:3 gives the letter icon;** at 60 px it would be a
+  sliver.
+- **Ruling 220: the shared fonts say why they are safe** across threads.
