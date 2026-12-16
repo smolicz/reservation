@@ -124,3 +124,34 @@ def test_each_new_sentence_has_a_translator_comment():
         at = template.index('{% translate "' + words + '" %}')
         # The comment ends the line before the one with the words (how makemessages reads it).
         assert re.search(r"\{# Translators: [^#]+ #\}$", template[:at].splitlines()[-2]), words
+
+
+# --- the script's tag (Rulings 2407, 2424; plan task 2) -------------------------------------------
+
+TAG = '<script src="/static/theming/compare.js" defer></script>'
+
+
+@pytest.mark.django_db
+def test_the_tag_follows_the_other_editor_scripts_for_an_editor(admin_client):
+    html = editor(admin_client)
+    head = html[:html.index("</head>")]
+    assert html.count(TAG) == head.count(TAG) == 1
+    assert head.index("/theming/appearance-admin.js") < head.index("/theming/look-code.js") \
+        < head.index("/theming/look-mix.js") < head.index("/theming/pick.js") < head.index(TAG)
+    # Three tests pick the first tag that names appearance-admin.js (Ruling 878).
+    tags = re.findall(r"<script[^>]*>", html)
+    first = next(tag for tag in tags if "appearance-admin.js" in tag)
+    assert "data-picker-label" in first and tags.index(first) < tags.index(TAG.removesuffix("</script>"))
+
+
+@pytest.mark.django_db
+def test_a_viewer_gets_no_script(client):
+    assert "compare.js" not in viewer(client)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url", ["/admin/", "/admin/signups/session/add/", "/admin/auth/user/"])
+def test_no_other_admin_page_links_it(admin_client, url):
+    response = admin_client.get(url, **EN)
+    assert response.status_code == 200
+    assert "compare.js" not in response.content.decode()
