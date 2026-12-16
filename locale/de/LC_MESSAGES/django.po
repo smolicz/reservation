@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 00:19+0100\n"
+"POT-Creation-Date: 2026-12-17 00:41+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3442,6 +3442,16 @@ msgstr ""
 
 msgid "Session page"
 msgstr "Anlass-Seite"
+
+#. Translators: a toggle button above the Appearance editor's previews. Pressed, the previews show the club's look as saved; pressed again, they show the changes not saved yet.
+msgid "Show the saved look"
+msgstr "Gespeichertes Erscheinungsbild zeigen"
+
+#. Translators: under the button «Show the saved look» while it is pressed, above the Appearance editor's previews.
+msgid "The previews show the saved look. Press again to see your changes."
+msgstr ""
+"Die Vorschau zeigt das gespeicherte Erscheinungsbild. Drücken Sie nochmals, "
+"um Ihre Änderungen zu sehen."
 
 msgid "Dark mode is off: devices in dark mode get the light page too."
 msgstr ""

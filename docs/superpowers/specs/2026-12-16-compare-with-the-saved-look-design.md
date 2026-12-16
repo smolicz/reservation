@@ -125,9 +125,21 @@ press and they show the changes again. Nothing is saved or lost by pressing it.
   press, then the page switch: unpressed, the session page with the changes; press, then
   «Try a new look»: unpressed; keyboard only; axe on the editor; German.
 
-## 5. German
+## 5. German (Ruling 2460)
 
-By the main session after the code lands (Ruling 2460). Round 65 ruled the hint goes straight under the preview heading (`test_point_at_the_preview.py`): the new button and line must not come between them.
+Written by the main session after the merge, test first (`tests/test_german_round68.py`, seen
+failing before the catalogue changed). The editor already calls the look «Erscheinungsbild» and
+the previews «die Vorschau» (singular, as in «Vorschau ansehen» and «Ein neues
+Erscheinungsbild ist in der Vorschau»):
+
+- «Show the saved look» → «Gespeichertes Erscheinungsbild zeigen»
+- «The previews show the saved look. Press again to see your changes.» → «Die Vorschau zeigt
+  das gespeicherte Erscheinungsbild. Drücken Sie nochmals, um Ihre Änderungen zu sehen.»
+
+The catalogue has 856 translated messages, none untranslated or fuzzy.
+
+Round 65 ruled the hint goes straight under the preview heading (`test_point_at_the_preview.py`):
+the new button and line do not come between them.
 
 ## 6. What was built (Rulings 2450a–2450g)
 
