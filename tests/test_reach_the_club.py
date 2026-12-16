@@ -615,3 +615,60 @@ def test_the_email_previews_show_the_line(admin_client, mail_settings):
     assert f"{QUESTIONS}<br>Family Club<br>" in note
     set_appearance(contact_email="")
     assert QUESTIONS not in admin_client.get("/admin/theming/appearance/preview/email/").content.decode()
+
+
+# --- the printed programme (Ruling 368 as amended, §7.6) --------------------------------------
+
+from tests import test_programme as programme  # noqa: E402
+
+PROGRAMME_URL = "/admin/signups/session/programme/"
+PROGRAMME_LINE = f'<p class="foot-q">Questions: {ADDRESS}</p>'
+
+
+def programme_foot(client, *, first=False):
+    html = client.get(PROGRAMME_URL + "?months=6", **EN).content.decode()
+    css_class = "foot first" if first else "foot"
+    return re.search(rf'<footer class="{css_class}">(.*?)</footer>', html, re.S).group(1)
+
+
+def test_the_programme_foot_has_the_line_after_the_club_name(admin_client, settings):
+    settings.LANGUAGE_CODE = "en"
+    set_appearance(club_name="Verein Nord", contact_email=ADDRESS, links=LINKS)
+    foot = programme_foot(admin_client)
+    text = re.search(r'<div class="foot-text">(.*?)</div>', foot, re.S).group(1)
+    paragraphs = re.findall(r"<p[^>]*>.*?</p>", text)
+    assert paragraphs[-2:] == ['<p class="foot-club">Verein Nord</p>', PROGRAMME_LINE]
+    assert "Instagram" not in foot and "instagram.com" not in foot  # only the address
+
+
+def test_the_line_is_in_the_foot_when_the_code_goes_first(admin_client, settings, monkeypatch):
+    settings.LANGUAGE_CODE = "en"
+    set_appearance(contact_email=ADDRESS)
+    moment = programme.local(2026, 12, 16, 9, 0)
+    monkeypatch.setattr(timezone, "now", lambda: moment)
+    programme.rows(30, 3)
+    assert PROGRAMME_LINE in programme_foot(admin_client, first=True)
+
+
+def test_no_programme_line_without_an_email(admin_client, settings):
+    settings.LANGUAGE_CODE = "en"
+    set_appearance(links=LINKS)
+    foot = programme_foot(admin_client)
+    assert "foot-q" not in foot and "Questions" not in foot
+
+
+def test_the_line_is_escaped(admin_client, settings):
+    settings.LANGUAGE_CODE = "en"
+    from django.core.cache import cache
+
+    Appearance.load()
+    Appearance.objects.update(contact_email="<b>tv</b>&co@verein.example")  # not through the form
+    cache.clear()
+    foot = programme_foot(admin_client)
+    assert '<p class="foot-q">Questions: &lt;b&gt;tv&lt;/b&gt;&amp;co@verein.example</p>' in foot
+
+
+def test_the_line_is_in_the_foots_small_muted_type():
+    css = programme.template_css()
+    rule = programme.rule(css, ".foot-q")
+    assert "color: var(--muted);" in rule and "font-size: .875rem;" in rule

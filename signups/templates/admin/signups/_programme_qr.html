@@ -2,5 +2,6 @@
     <div class="foot-text">
       <p class="cta">{% translate "All sessions and sign-up" %}</p>
       <p class="address">{{ home_address }}</p>
-      <p class="foot-club">{{ theme.club_name }}</p>
+      <p class="foot-club">{{ theme.club_name }}</p>{% if theme.contact_email %}
+      <p class="foot-q">{% blocktranslate with address=theme.contact_email %}Questions: {{ address }}{% endblocktranslate %}</p>{% endif %}
     </div>
