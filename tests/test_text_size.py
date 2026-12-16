@@ -105,3 +105,151 @@ def test_a_text_size_change_alone_is_a_change_of_look():
 
     assert _look_changed(BASE, {**BASE, "text_size": "larger"})
     assert not _look_changed(BASE, dict(BASE))
+
+
+# --- the theme's CSS (Rulings 338, 339, §8.1, §8.2) --------------------------------------
+
+import re  # noqa: E402
+
+from django.core.cache import cache  # noqa: E402
+from django.test import Client  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from signups import messages  # noqa: E402
+from signups.models import Signup  # noqa: E402
+from tests.factories import make_session, make_signup  # noqa: E402
+from tests.test_email_html import DEFAULT_NOTE, fixed_signup  # noqa: E402
+from tests.test_error_pages import render_500  # noqa: E402
+from tests.test_second_colour import DEFAULT_CSS, SUNNY, SUNNY_LIGHT_ONLY  # noqa: E402
+from theming.theme import current_theme  # noqa: E402
+
+RULE = "html{font-size:112.5%}"
+PREVIEW_URL = "/admin/theming/appearance/preview/"
+
+
+def inline_css(html):
+    return re.search(r"<style>(.*?)</style>", html, re.S).group(1)
+
+
+def with_rule(css):
+    """``css`` with the rule right after its first block, the base ``:root{…}``."""
+    css = str(css)
+    end = css.index("}") + 1
+    return css[:end] + RULE + css[end:]
+
+
+def member_pages(client):
+    """The members' pages that use the theme (Ruling 338), and the 404 and 403 pages (§8.2)."""
+    session = make_session()
+    signup = make_signup(session, status=Signup.Status.PENDING)
+    paths = ["/", reverse("session_detail", args=[session.public_id]),
+             reverse("signup_sent", args=[session.public_id]), reverse("confirm", args=[signup.token]),
+             reverse("manage", args=[signup.token]), reverse("privacy"), "/nothing-here/"]
+    pages = [client.get(path, follow=True, **EN) for path in paths]
+    assert pages[-1].status_code == 404
+    expired = Client(enforce_csrf_checks=True).post(paths[1], {"name": "A"}, **EN)
+    assert expired.status_code == 403
+    return [response.content.decode() for response in [*pages, expired]]
+
+
+def test_with_standard_the_css_is_byte_for_byte_as_before(client):
+    set_appearance(text_size="standard")
+    theme = current_theme()
+    assert theme.text_size == "standard"
+    assert str(theme.css) == DEFAULT_CSS
+    for mode, only in (("light", False), ("dark", False), ("light", True)):
+        assert str(theme.css_for_mode(mode, only, text=True)) == str(theme.css_for_mode(mode, only))
+    assert all(inline_css(html) == DEFAULT_CSS for html in member_pages(client))
+    set_appearance(**SUNNY)
+    assert all(inline_css(html) == SUNNY_LIGHT_ONLY for html in member_pages(client))
+
+
+def test_larger_adds_the_rule_once_between_the_base_block_and_the_dark_block():
+    set_appearance(text_size="larger")
+    theme = current_theme()
+    assert theme.text_size == "larger"
+    css = str(theme.css)
+    assert css == DEFAULT_CSS.replace("@media", RULE + "@media", 1) == with_rule(DEFAULT_CSS)
+    assert css.count("font-size") == 1
+    assert RULE not in css.split("@media", 1)[1]  # not repeated in the dark block
+
+
+def test_the_rule_comes_before_the_font_faces():
+    set_appearance(text_size="larger", font="modern", heading_font="classic")
+    theme = current_theme()
+    css = str(theme.css)
+    assert css.index(RULE) < css.index("@media") < css.index("@font-face")
+    set_appearance(text_size="standard")
+    assert css == with_rule(current_theme().css)
+
+
+@pytest.mark.parametrize("mode, only", [("light", False), ("dark", False), ("light", True)])
+def test_css_for_mode_adds_the_rule_only_when_asked(mode, only):
+    set_appearance(text_size="larger", font="rounded")
+    theme = current_theme()
+    plain = str(theme.css_for_mode(mode, only))
+    assert "font-size" not in plain  # the programme and the poster keep their sizes (§8.1)
+    assert str(theme.css_for_mode(mode, only, text=True)) == with_rule(plain)
+    assert plain.startswith(":root{") and with_rule(plain).count(RULE) == 1
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_the_members_pages_follow_it(client, layout):
+    set_appearance(text_size="larger", layout=layout)
+    for html in member_pages(client):
+        assert inline_css(html) == with_rule(DEFAULT_CSS)
+
+
+def test_an_always_light_club_gets_it_too(client):
+    set_appearance(**SUNNY, text_size="larger")
+    for html in member_pages(client):
+        assert inline_css(html) == SUNNY_LIGHT_ONLY + RULE
+        assert "prefers-color-scheme" not in inline_css(html)
+
+
+def test_the_500_page_keeps_its_own_size():
+    set_appearance(text_size="larger")
+    assert "112.5%" not in render_500()
+
+
+def test_the_programme_and_the_poster_never_grow(admin_client):
+    set_appearance(text_size="larger", font="modern")
+    session = make_session()
+    for url in (reverse("admin:signups_session_programme"),
+                reverse("admin:signups_session_poster", args=[session.pk])):
+        response = admin_client.get(url, **EN)
+        assert response.status_code == 200
+        html = response.content.decode()
+        assert inline_css(html) == str(current_theme().css_for_mode("light"))
+        assert "112.5%" not in html, url
+
+
+def test_the_organiser_area_and_emails_keep_their_sizes(admin_client):
+    set_appearance(text_size="larger")
+    for url in ("/admin/", reverse("admin:signups_session_changelist")):
+        assert "112.5%" not in admin_client.get(url, **EN).content.decode(), url
+    assert "112.5%" not in messages.build_message(messages.CONFIRM, fixed_signup(), note=DEFAULT_NOTE).html
+
+
+@pytest.mark.parametrize("stored", ["huge", "", "</style>"])
+def test_a_text_size_this_version_does_not_know_counts_as_standard(stored):
+    set_appearance(text_size="larger")
+    Appearance.objects.update(text_size=stored)  # written outside save()
+    cache.clear()
+    theme = current_theme()
+    assert theme.text_size == "standard"
+    assert str(theme.css) == DEFAULT_CSS
+    assert str(theme.css_for_mode("light", text=True)) == str(theme.css_for_mode("light"))
+
+
+@pytest.mark.parametrize("page", ["home", "session"])
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_editor_previews_follow_the_saved_text_size(admin_client, page, mode):
+    """The previews are iframes: the root size applies inside them (Ruling 342)."""
+    set_appearance(text_size="larger")
+    html = admin_client.get(PREVIEW_URL, {"page": page, "mode": mode}).content.decode()
+    css = inline_css(html)
+    assert css.count(RULE) == 1 and css.index(RULE) == css.index("}") + 1
+    set_appearance(text_size="standard")
+    html = admin_client.get(PREVIEW_URL, {"page": page, "mode": mode}).content.decode()
+    assert "font-size" not in inline_css(html)

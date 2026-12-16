@@ -51,6 +51,10 @@ def font_faces_css(family: str, stem: str, weights: str) -> str:
         for subset, ranges in FONT_SUBSETS
     )
 
+# Larger text (Ruling 338): 18px at the usual 16px, scaled by the member's own setting. Every
+# size on the members' pages is in rem, so this one root size scales them all.
+LARGER_TEXT = "html{font-size:112.5%}"
+
 # Agrees with SessionPicture.position_of (a test checks it); theming cannot import signups.
 COVER_POSITIONS = {"top": "center top", "middle": "center", "bottom": "center bottom"}
 
@@ -160,6 +164,7 @@ class Theme:
     heading_font: str = "standard"  # the headings' font choice, resolved: never "same"
     heading_stack: str = FONT_STACKS["standard"]  # --heading-font, only when it differs from font_stack
     heading_font_preload: str | None = None  # the heading family's latin file, if not the text font's
+    text_size: str = "standard"  # "standard" or "larger": the members' pages' root size
 
     @property
     def icon_url(self) -> str:
@@ -186,9 +191,15 @@ class Theme:
         )
 
     @property
+    def _text(self) -> str:
+        # Nothing for Standard: the CSS stays as before round 30.
+        return LARGER_TEXT if self.text_size == "larger" else ""
+
+    @property
     def css(self) -> SafeString:
         return SafeString(
             f":root{{color-scheme:light dark;{_colours(self.light, self.has_second)}{self._shape()}}}"
+            f"{self._text}"
             f"@media (prefers-color-scheme: dark){{:root{{{_colours(self.dark, self.has_second)}}}}}"
             f"{self.font_faces}"
         )
@@ -209,14 +220,17 @@ class Theme:
             f'html[data-theme="dark"]{{{dark}}}'
         )
 
-    def css_for_mode(self, mode: str, only: bool = False) -> SafeString:
+    def css_for_mode(self, mode: str, only: bool = False, text: bool = False) -> SafeString:
         """One mode's variables. `only` also refuses browsers' own darkening of the page
-        (Chrome's and Samsung Internet's "dark websites"), for a club that keeps its pages light."""
+        (Chrome's and Samsung Internet's "dark websites"), for a club that keeps its pages light.
+        `text` adds the text size, for members' pages: the programme and the poster size
+        their text for paper and leave it out (§8.1)."""
         mode = "dark" if mode == "dark" else "light"
         palette = self.dark if mode == "dark" else self.light
         scheme = f"only {mode}" if only else mode
         return SafeString(
             f":root{{color-scheme:{scheme};{_colours(palette, self.has_second)}{self._shape()}}}"
+            f"{self._text if text else ''}"
             f"{self.font_faces}"
         )
 
@@ -293,6 +307,7 @@ def theme_from(appearance: Appearance) -> Theme:
         heading_font=heading_font,
         heading_stack=FONT_STACKS.get(heading_font, FONT_STACKS["standard"]),
         heading_font_preload=font_url(heading_face[1], "latin") if heading_face else None,
+        text_size="larger" if appearance.text_size == Appearance.TextSize.LARGER else "standard",
     )
 
 

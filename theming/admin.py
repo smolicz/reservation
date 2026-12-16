@@ -306,7 +306,7 @@ def preview_context(theme, mode: str) -> dict:
         "form": SignupForm(),
         "send_error": None,
         "theme": theme,
-        "theme_css": theme.css_for_mode(mode),
+        "theme_css": theme.css_for_mode(mode, text=True),
         "preview_mode": mode,
         "club_name": theme.club_name,
     }
@@ -317,7 +317,7 @@ def home_preview_context(theme, mode: str) -> dict:
     return {
         "sessions": upcoming_sessions(timezone.now(), limit=3),
         "theme": theme,
-        "theme_css": theme.css_for_mode(mode),
+        "theme_css": theme.css_for_mode(mode, text=True),
         "preview_mode": mode,
         "club_name": theme.club_name,
     }
