@@ -16,13 +16,14 @@ SCRIPT = ROOT / "theming/static/theming/look-mix.js"
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
 
 GROUPS = {"colours": ["accent", "second_colour", "background"], "letters": ["font", "heading_font"],
-          "shapes": ["corners", "card_style", "header", "pattern"]}
-NINE = [name for names in GROUPS.values() for name in names]
+          "shapes": ["corners", "card_style", "header", "pattern", "edge"]}  # the edge since round 61 (Ruling 1710)
+TEN = [name for names in GROUPS.values() for name in names]
 # The form's options, as the page reads them from each select.
 OPTIONS = {name: [value for value, _label in Appearance._meta.get_field(name).choices]
-           for name in NINE if name not in ("accent", "second_colour")}
+           for name in TEN if name not in ("accent", "second_colour")}
 CURRENT = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
-           "heading_font": "same", "corners": "soft", "card_style": "soft", "header": "light", "pattern": "none"}
+           "heading_font": "same", "corners": "soft", "card_style": "soft", "header": "light", "pattern": "none",
+           "edge": "straight"}
 # Ruling 1307: (text, heading); "same" where the heading is the text font.
 PAIRS = {("standard", "same"), ("standard", "classic"), ("standard", "modern"), ("standard", "rounded"),
          ("rounded", "same"), ("modern", "same"), ("modern", "classic"), ("classic", "same"),
@@ -101,7 +102,7 @@ def apart(a, b):
 # --- the drawing (plan task 1) -----------------------------------------------------------------
 
 @needs_node
-def test_the_groups_are_the_nine_fields_of_the_three_sections():
+def test_the_groups_are_the_ten_fields_of_the_three_sections():
     """Ruling 1301: never text size, dark mode, motion or the home page."""
     assert in_node([("groups",)]) == [GROUPS]
 
@@ -128,7 +129,7 @@ def test_to_hex_lowers_the_chroma_in_steps_until_the_colour_fits():
 @needs_node
 def test_every_drawn_value_is_one_the_form_offers():
     for look in draws(GROUPS):
-        assert list(look) == NINE
+        assert list(look) == TEN
         for name, values in OPTIONS.items():
             assert look[name] in values, (name, look)
 
@@ -219,7 +220,7 @@ def test_without_a_pair_the_fonts_are_drawn_evenly_and_same_is_written():
 @pytest.mark.parametrize("kept", [kept for size in (1, 2) for kept in combinations(GROUPS, size)])
 def test_a_kept_section_never_changes(kept):
     free = [group for group in GROUPS if group not in kept]
-    current = {**CURRENT, "accent": "#ABCDEF", "pattern": "waves"}  # as typed, upper case kept too
+    current = {**CURRENT, "accent": "#ABCDEF", "pattern": "waves", "edge": "wave"}  # as typed, upper case kept too
     for look in draws(free, current=current, seeds=SEEDS[:300]):
         for group in kept:
             assert {name: look[name] for name in GROUPS[group]} == {name: current[name] for name in GROUPS[group]}
@@ -372,7 +373,7 @@ def test_the_ticks_say_the_german_section_headings(admin_client):
 # --- the script on the page (Rulings 1311, 1314, 1322, 1326, 1328, 1333) ------------------------
 
 def test_the_script_is_small():
-    assert 0 < SCRIPT.stat().st_size <= 5400  # Rulings 1328, 1346
+    assert 0 < SCRIPT.stat().st_size <= 5500  # Rulings 1328, 1346; 1710 raised the cap for the edge
 
 
 def literals(text):
@@ -411,7 +412,7 @@ def test_the_script_leaves_the_forms_handlers_alone():
 
 
 # The page as far as the script sees it: the box, its buttons, ticks and region; the form's
-# nine fields (selects with their options, two text boxes) and the Colours section.
+# ten fields (selects with their options, two text boxes) and the Colours section.
 PAGE = r"""
 const vm = require("vm"), fs = require("fs");
 const [path, input] = process.argv.slice(1);
@@ -471,20 +472,20 @@ console.log(JSON.stringify(out));
 """
 
 
-def on_the_page(steps, missing=(), values=CURRENT):
-    setup = {"values": values, "options": OPTIONS, "missing": list(missing), "steps": steps}
+def on_the_page(steps, missing=(), values=CURRENT, options=OPTIONS):
+    setup = {"values": values, "options": options, "missing": list(missing), "steps": steps}
     out = subprocess.run(["node", "-e", PAGE, str(SCRIPT), json.dumps(setup)],
                          capture_output=True, text=True, check=True, timeout=30)
     return json.loads(out.stdout)
 
 
 def changed(before, after):
-    return {name for name in NINE if before["values"][name] != after["values"][name]}
+    return {name for name in TEN if before["values"][name] != after["values"][name]}
 
 
 @needs_node
-@pytest.mark.parametrize("name", NINE)
-def test_without_one_of_the_nine_the_box_stays_hidden(name):
+@pytest.mark.parametrize("name", TEN)
+def test_without_one_of_the_ten_the_box_stays_hidden(name):
     """Ruling 1322: a viewer's page, or a form without the field."""
     start, pressed = on_the_page([["mix"]], missing=[name])
     assert start["hidden"] is True and start["moved"] is False and start["mix"] is None
@@ -631,3 +632,54 @@ def test_fields_the_browser_restores_tell_the_rest():
                      'own.type !== "file"', "o.defaultSelected"):
         assert compared in handler, compared
     assert 'new Event(own.options || box ? "change" : "input", { bubbles: true })' in handler
+
+
+# --- the edge of the header (round 61, Ruling 1710) ---------------------------------------------
+
+@needs_node
+def test_the_draw_gives_a_light_header_a_straight_edge():
+    looks = draws(["shapes"], current={**CURRENT, "header": "colour", "edge": "wave"})
+    light = [look for look in looks if look["header"] == "light"]
+    assert light and all(look["edge"] == "straight" for look in light)
+
+
+@needs_node
+def test_the_draw_gives_a_coloured_header_any_shape_half_the_time():
+    looks = [look for look in draws(GROUPS) if look["header"] == "colour"]
+    found = Counter(look["edge"] for look in looks)
+    assert set(found) == set(OPTIONS["edge"]) == {"straight", "curve", "slant", "wave"}
+    assert 0.4 * len(looks) < found["straight"] < 0.6 * len(looks), found
+    for value in ("curve", "slant", "wave"):
+        assert 0.1 * len(looks) < found[value] < 0.24 * len(looks), found  # a sixth each
+
+
+@needs_node
+def test_an_edge_under_a_light_header_counts_as_straight():
+    """Only the shapes free and nothing else to draw: a stored wave under a light header looks
+    like the straight edge drawn, so no press brings a new look."""
+    options = {**OPTIONS, "corners": ["soft"], "card_style": ["soft"], "header": ["light"], "pattern": ["none"]}
+    assert draws(["shapes"], current={**CURRENT, "edge": "wave"}, options=options, seeds=SEEDS[:50]) == [None] * 50
+    # With the club-colour header the same press draws a shape: the straight edge is the form's.
+    options = {**options, "header": ["colour"]}
+    looks = draws(["shapes"], current={**CURRENT, "header": "colour"}, options=options, seeds=SEEDS[:200])
+    assert {look["edge"] for look in looks} == {"curve", "slant", "wave"}
+
+
+@needs_node
+def test_a_kept_shapes_section_keeps_the_edge():
+    current = {**CURRENT, "header": "colour", "edge": "slant"}
+    for look in draws(["colours", "letters"], current=current, seeds=SEEDS[:200]):
+        assert (look["header"], look["edge"]) == ("colour", "slant")
+
+
+@needs_node
+def test_back_undoes_the_edge():
+    """The press draws a light header, so the wave goes straight; Back brings it back."""
+    start = {**CURRENT, "header": "colour", "edge": "wave"}
+    options = {**OPTIONS, "header": ["light"]}
+    begin, kept, kept_too, pressed, back = on_the_page(
+        [["tick", "colours", True], ["tick", "letters", True], ["mix"], ["back"]], values=start, options=options)
+    assert (pressed["values"]["header"], pressed["values"]["edge"]) == ("light", "straight")
+    assert ["edge", "change", True] in pressed["events"]
+    assert back["values"] == begin["values"] == start
+    assert ["edge", "change", True] in back["events"]

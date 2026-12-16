@@ -1,7 +1,7 @@
 "use strict";
 // Try a new look (round 57); its words come from the page.
 (function () {
-const GROUPS = { colours: ["accent", "second_colour", "background"], letters: ["font", "heading_font"], shapes: ["corners", "card_style", "header", "pattern"] };
+const GROUPS = { colours: ["accent", "second_colour", "background"], letters: ["font", "heading_font"], shapes: ["corners", "card_style", "header", "pattern", "edge"] };
 // Text and heading fonts that go together (Ruling 1307).
 const PAIRS = "standard-same/standard-classic/standard-modern/standard-rounded/rounded-same/modern-same/modern-classic/classic-same/legible-same/legible-classic/legible-modern";
 
@@ -25,7 +25,7 @@ function draw(current, free, options, random) {
   const span = (low, high) => low + random() * (high - low);
   const has = (name, value) => options[name].includes(value);
   const pairs = PAIRS.split("/").map((pair) => pair.split("-")).filter(([text, heading]) => has("font", text) && has("heading_font", heading));
-  const rest = options.pattern.filter((value) => value !== "none");
+  const half = (name, off, on = true, rest = options[name].filter((v) => v != off)) => (on && rest.length && (random() < 0.5 || !has(name, off)) ? pick(rest) : off);
   for (let i = 0; i < 20; i++) {
     const look = { ...current };
     if (free.includes("colours")) {
@@ -40,10 +40,11 @@ function draw(current, free, options, random) {
     }
     if (free.includes("shapes")) {
       for (const name of GROUPS.shapes.slice(0, 3)) look[name] = pick(options[name]);
-      look.pattern = rest.length && (random() < 0.5 || !has("pattern", "none")) ? pick(rest) : "none";
+      look.pattern = half("pattern", "none");
+      look.edge = half("edge", "straight", look.header == "colour");
     }
-    // New as seen: a heading font equal to the text font is "same" (Ruling 1344).
-    const seen = (l, n) => (n == "heading_font" && l.font == l[n] ? "same" : l[n]);
+    // New as seen: a heading font equal to the text font is "same" (Ruling 1344), an unseen edge straight (1710).
+    const seen = (l, n) => (n == "heading_font" && l.font == l[n] ? "same" : n == "edge" && l.header != "colour" ? "straight" : l[n]);
     if (free.some((group) => GROUPS[group].some((n) => seen(look, n) !== seen(current, n)))) return look;
   }
   return null;

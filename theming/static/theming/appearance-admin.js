@@ -90,8 +90,8 @@
     return;
   }
   const names = ["accent", "background", "font", "corners", "header"];
-  // Ready-made styles set the heading font too and carry none of the other six.
-  const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", "text_size", "dark_mode"];
+  // Ready-made styles set the heading font too and carry none of the other seven.
+  const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];
   const fields = Object.fromEntries(looks.map((name) => [name, form.elements.namedItem(name)]));
   const second = form.elements.namedItem("second_colour"); // apart: blank means none
   if (looks.some((name) => !fields[name]) || !second || !form.elements.logo_upload) {

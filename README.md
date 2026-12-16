@@ -436,8 +436,8 @@ previews** at the top.
 - **Your styles:** to keep a look of your own, such as "Summer" or
   "Christmas market", type its name under **Save this look as a style** at
   the end of the page and save. The style keeps the whole look: colours,
-  fonts, background, corners, cards, motion, header, pattern, layout, text
-  size and dark mode. Its button then appears under **Your styles**, between the
+  fonts, background, corners, cards, motion, header, pattern, edge, layout,
+  text size and dark mode. Its button then appears under **Your styles**, between the
   ready-made styles and **Recently used**, and puts the look back into the
   form and the previews with one click. Saving a name you already used (in
   any capitals) replaces that style in its place. Up to six styles are
@@ -455,12 +455,13 @@ previews** at the top.
   club's own look.
 - **Pass a look on:** under **Your styles**, **Code of this look** shows the
   saved look as one line of text, such as
-  `look1/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto`,
+  `look2/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight`,
   and **Copy** puts it on the clipboard (where the browser does not allow
   that, the text is selected for you to copy). Like a style, the code holds
   the colours, fonts, background, corners, cards, motion, header, pattern,
-  layout, text size and dark mode, and nothing else: no club name, no texts,
-  no logo and no pictures. Another club, or you on a second site, pastes it
+  layout, text size, dark mode and edge, and nothing else: no club name, no
+  texts, no logo and no pictures. A code from before the edge, starting
+  `look1/`, still works, with the straight edge. Another club, or you on a second site, pastes it
   into **Paste a code**: the fields and the previews take the look at once,
   and it is kept only when you save (**Recently used** then keeps the look it
   replaced). While the fields differ from the saved look, "Not saved yet."
@@ -540,6 +541,14 @@ previews** at the top.
   end of the header band, in a tone of the band's own colour. It fades out
   before the club name, which always stays readable, and it is left out when
   printing and for visitors who use high-contrast colours.
+- **Edge of the header:** with the header in the club colour, the band can
+  end in a **Curve** (one shallow arc), a **Slant** (lower at the right) or a
+  **Wave** (a row of soft waves) instead of a **Straight** line. The club
+  name stays where it was, and a notice or cover picture right below the band
+  starts under the shape. Printed pages, browsers that cannot cut shapes and
+  visitors who use high-contrast colours see the straight band; with the
+  light header the edge is always straight. The ready-made styles leave this
+  choice as it is.
 - **Layout of the home page:** **List** (the default) shows the sessions one
   below the other. **Picture cards** shows each session's picture large,
   with the date on its edge and the details below it, in up to three columns

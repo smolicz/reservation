@@ -450,5 +450,5 @@ def test_the_script_sends_the_tick_and_follows_it_at_once():
     assert ('for (const field of [focus, remove, alone]) {\n'
             '    field?.addEventListener("change", reloadPreviews);') in SCRIPT
     # Not a look: the styles and earlier looks leave it (Ruling 352).
-    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", "text_size", "dark_mode"];' in SCRIPT
+    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in SCRIPT
     assert len(SCRIPT.encode()) <= 16700  # Ruling 1347 (Rulings 915 and 1425 before)

@@ -176,7 +176,7 @@ def test_the_editor_saves_a_layout_and_refuses_an_unknown_one(admin_client):
 def test_script_sends_layout_and_presets_leave_it(admin_client):
     script = SCRIPT.read_text()
     assert 'const names = ["accent", "background", "font", "corners", "header"];' in script
-    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", "text_size", "dark_mode"];' in script
+    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in script
     # Ready-made styles carry no layout, so a click keeps the chosen one (as with the pattern).
     assert all("layout" not in preset for preset in PRESETS)
     set_appearance(layout="cards")

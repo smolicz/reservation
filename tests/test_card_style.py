@@ -576,7 +576,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
 from tests.test_earlier_looks import MODERN, labels  # noqa: E402
 
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
-SCRIPT_SHA256 = "1245aabd86a5f25fc5ed3c1db9fb48a360be2ed7263eec5acd85d9f3bd030efc"  # re-pinned by Ruling 1347
+SCRIPT_SHA256 = "9febe22c8483d03f6ab994459545a148544d1d782123cea63d56aa3a3131e7b7"  # re-pinned by Ruling 1750j
 
 
 def test_the_preview_takes_the_three_values():
@@ -656,9 +656,9 @@ def test_the_cards_are_named_only_when_they_differ(admin_client):
 def test_the_script_follows_the_card_style_and_a_ready_made_style_keeps_it():
     script = SCRIPT.read_text(encoding="utf-8")
     # Ruling 562: after the heading font, with the parts no ready-made style carries.
-    assert ('const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", '
+    assert ('const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", '
             '"text_size", "dark_mode"];') in script
-    assert "// Ready-made styles set the heading font too and carry none of the other six." in script
+    assert "// Ready-made styles set the heading font too and carry none of the other seven." in script
     # A ready-made style's button has no data-card_style (test above), and the handler skips a
     # part a button does not carry, so the select keeps the club's choice (Ruling 554).
     handler = script[script.index("presets.querySelectorAll"):]
@@ -668,5 +668,5 @@ def test_the_script_follows_the_card_style_and_a_ready_made_style_keeps_it():
 
 def test_the_script_is_pinned_and_within_its_cap():
     data = SCRIPT.read_bytes()
-    assert len(data) == 16604 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 1425
+    assert len(data) == 16614 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 1750j
     assert len(data) <= 16700  # Ruling 575; Rulings 915, 1425 and 1347 raised the cap

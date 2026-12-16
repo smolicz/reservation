@@ -196,7 +196,7 @@ def test_the_script_sends_the_tick_and_follows_it_at_once():
     assert script.count('"month_overview"') == 1
     assert '\n  month.addEventListener("change", reloadPreviews);\n' in script
     # Not a look: styles, earlier looks and ready-made styles leave it.
-    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", "text_size", "dark_mode"];' in script
+    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in script
     assert len(SCRIPT.read_bytes()) <= 16700  # Ruling 1347 (Rulings 915 and 1425 before)
 
 

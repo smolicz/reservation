@@ -624,3 +624,92 @@ def test_whitenoise_serves_the_tiles_as_svg(settings, edge):
     assert response.status_code == 200
     assert response["Content-Type"].startswith("image/svg+xml")
     assert b"".join(response.streaming_content) == (TILES / f"{edge}.svg").read_bytes()
+
+
+# --- the editor: earlier looks, buttons and its script (Rulings 1711, 1712, 1725, 1732) ---------
+
+from hashlib import sha256  # noqa: E402
+
+from tests.test_earlier_looks import MODERN, labels, row_buttons  # noqa: E402
+from tests.test_earlier_looks import page as editor_page  # noqa: E402
+from tests.test_two_colour_styles import ALPINE  # noqa: E402
+from theming.admin import _DIFFERENCES, _NOT_IN_A_STYLE  # noqa: E402
+
+EDGE_LABELS = {"straight": "Straight edge", "curve": "Curved edge", "slant": "Slanted edge", "wave": "Wavy edge"}
+EDITOR_JS = ROOT / "theming/static/theming/appearance-admin.js"
+
+
+def test_the_earlier_look_labels_come_right_after_the_pattern():
+    assert list(_DIFFERENCES) == ["background", "corners", "card_style", "motion", "pattern", "edge", "layout",
+                                  "text_size", "dark_mode"]
+    with translation.override("en"):
+        assert {value: str(label) for value, label in _DIFFERENCES["edge"].items()} == EDGE_LABELS
+    source = (ROOT / "theming/admin.py").read_text(encoding="utf-8")
+    for label in EDGE_LABELS.values():
+        assert f'pgettext_lazy("earlier look", "{label}")' in source
+
+
+@pytest.mark.django_db
+def test_a_row_that_differs_in_the_edge_says_so(admin_client):
+    set_appearance(**{**MODERN, "edge": "wave"})
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "edge": "curve"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "corners": "round", "edge": "wave"}, used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Modern · Club-colour header · Soft corners · Curved edge",
+                                    "Modern · Club-colour header · Round corners · Wavy edge"]
+    first, second = row_buttons(editor_page(admin_client))
+    assert 'data-edge="curve"' in first and 'data-edge="wave"' in second
+    assert first.index("data-pattern=") < first.index("data-edge=")
+    # Where no row differs in it, nothing is said.
+    EarlierLook.objects.filter(edge="curve").delete()
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+
+
+@pytest.mark.django_db
+def test_after_a_styles_name_the_edge_may_follow(admin_client):
+    """Ruling 1711: the ready-made styles do not set it, so their names do not say it."""
+    assert _NOT_IN_A_STYLE.index("edge") == _NOT_IN_A_STYLE.index("pattern") + 1
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**ALPINE, "edge": "slant"}, used_until=now)
+    EarlierLook.objects.create(**ALPINE, used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Alpine · Slanted edge", "Alpine · Straight edge"]
+
+
+@pytest.mark.django_db
+def test_an_unknown_edge_in_history_is_shown_as_stored(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "edge": "zigzag"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · zigzag"]
+
+
+@pytest.mark.django_db
+def test_the_ready_made_buttons_leave_the_edge_alone(admin_client):
+    """Ruling 1711: only their own fields; a saved style's button carries the edge (1725)."""
+    set_appearance(**MODERN)
+    SavedStyle.objects.create(name="Wellen", **{**MODERN, "edge": "wave"})
+    html = editor_page(admin_client)
+    section = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    ready = section[:section.index('id="appearance-styles-heading"')]
+    own = section[section.index('id="appearance-styles-heading"'):]
+    assert ready.count('class="appearance-preset"') == 9 and "data-edge" not in ready
+    assert 'data-edge="wave"' in own
+
+
+def test_the_editor_script_sends_the_edge_with_the_look():
+    data = EDITOR_JS.read_bytes()
+    text = data.decode()
+    assert ('const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", '
+            '"text_size", "dark_mode"];') in text
+    assert "// Ready-made styles set the heading font too and carry none of the other seven." in text
+    assert len(data) == 16614 <= 16700  # Ruling 1732: under the cap, which does not move
+    assert sha256(data).hexdigest() == "9febe22c8483d03f6ab994459545a148544d1d782123cea63d56aa3a3131e7b7"
+
+
+def test_try_a_new_look_knows_the_edge():
+    """Ruling 1710: in «Shapes and header», after the pattern; the script within its new cap."""
+    script = ROOT / "theming/static/theming/look-mix.js"
+    text = script.read_text(encoding="utf-8")
+    assert 'shapes: ["corners", "card_style", "header", "pattern", "edge"]' in text
+    assert 'half("edge", "straight", look.header == "colour")' in text
+    assert script.stat().st_size <= 5500
