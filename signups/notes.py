@@ -116,9 +116,11 @@ def _send(request, session: Session, text: str, include_waiting: bool, expected:
         messages.warning(request, str(refused))
         return redirect(change_url)
     sent = note.recipients - note.failed
-    done = ngettext("Note sent to %(n)d family.", "Note sent to %(n)d families.", sent) % {"n": sent}
     if sent:
+        done = ngettext("Note sent to %(n)d family.", "Note sent to %(n)d families.", sent) % {"n": sent}
         messages.success(request, done)
+    else:  # every send failed; the warning below says so on the page
+        done = _("The note could not be sent to any family.")
     _warn_failed(request, note.failed)
     admin.site.get_model_admin(Session).log_change(request, session, done)
     return redirect(change_url)

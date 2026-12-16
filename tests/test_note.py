@@ -701,6 +701,27 @@ def test_when_every_send_fails_only_the_warning_shows(admin_client, recorder):
     assert SessionNote.objects.get().failed == 1
 
 
+def test_history_counts_the_families_reached_when_some_sends_fail(admin_client, recorder):
+    s = make_session()
+    a = make_signup(s)
+    make_signup(s)
+    recorder.fail = {a.pk}
+    send(admin_client, s)
+    assert LogEntry.objects.get().get_change_message() == "Note sent to 1 family."
+
+
+def test_history_says_when_the_note_reached_no_family(admin_client, recorder):
+    s = make_session()
+    a = make_signup(s)
+    b = make_signup(s)
+    recorder.fail = {a.pk, b.pk}
+    shown = messages_of(send(admin_client, s))
+    assert shown == ["2 emails could not be sent. Please tell those people yourself."]
+    entry = LogEntry.objects.get()
+    assert (entry.action_flag, entry.object_id) == (CHANGE, str(s.pk))
+    assert entry.get_change_message() == "The note could not be sent to any family."
+
+
 def test_a_second_send_of_the_same_note_is_refused(admin_client):
     s = make_session()
     make_signup(s)
