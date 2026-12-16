@@ -1,4 +1,6 @@
+import re
 import secrets
+import unicodedata
 from datetime import UTC, timedelta
 
 from urllib.parse import quote, urlencode
@@ -7,8 +9,8 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, URLValidator
 from django.db import IntegrityError, models, transaction
-from django.db.models import Q, Sum, Value
-from django.db.models.functions import Coalesce, Lower
+from django.db.models import Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
@@ -125,6 +127,14 @@ class Session(models.Model):
         return max(self.max_people - taken, 0)
 
 
+def category_key(name: str) -> str:
+    """The name as uniqueness reads it: "Ältere  Kinder" and "ältere kinder" are one name.
+
+    NFC, so an "Ä" typed as "A" plus its dots counts as "Ä"; runs of spaces as one, none
+    around; then casefolded, which (unlike SQLite's LOWER()) folds every letter (Ruling 291)."""
+    return " ".join(unicodedata.normalize("NFC", name).split()).casefold()
+
+
 class Category(models.Model):
     """The club's own word for a kind of session or its audience: "Toddlers", "Crafts".
 
@@ -135,31 +145,44 @@ class Category(models.Model):
     slug = models.SlugField(max_length=50, unique=True, editable=False)
     order = models.SmallIntegerField(_("Order"), default=0, help_text=_("Lower numbers come first."))
     is_example = models.BooleanField(default=False, editable=False)
+    # category_key(name), set on every save. Casefolding can make it longer than the name.
+    name_key = models.CharField(max_length=200, unique=True, editable=False)
 
     class Meta:
         verbose_name = _("category")
         verbose_name_plural = _("categories")
         ordering = ["order", "name"]
-        constraints = [
-            models.UniqueConstraint(
-                Lower("name"),
-                name="category_name_unique_ignoring_case",
-                violation_error_message=_("A category with this name already exists."),
-            )
-        ]
 
     def __str__(self) -> str:
         return self.name
 
-    def clean(self):
-        # The constraint's own check, but named at the name box, not above the form.
-        same = Category.objects.alias(lower=Lower("name")).filter(lower=Lower(Value(self.name)))
-        if same.exclude(pk=self.pk).exists():
-            raise ValidationError({"name": ValidationError(
-                _("A category with this name already exists."), code="unique"
-            )})
+    def _key_fits_name(self) -> bool:
+        """Whether `name_key` belongs to the name: its key, or the `<key>#<pk>` the name-key
+        migration gave a later duplicate (kept, for an organiser to merge by hand)."""
+        key = category_key(self.name)
+        return self.name_key == key or bool(re.fullmatch(re.escape(key) + r"#[0-9]+#*", self.name_key))
+
+    def validate_unique(self, exclude=None):
+        # The key's own check, but named at the name box, and only where there is one:
+        # the list edits the order alone.
+        errors = {}
+        try:
+            super().validate_unique(exclude=exclude)
+        except ValidationError as error:
+            errors = error.update_error_dict(errors)
+        if "name" not in (exclude or ()) and "name" not in errors:
+            if Category.objects.filter(name_key=category_key(self.name)).exclude(pk=self.pk).exists():
+                errors["name"] = [ValidationError(
+                    _("A category with this name already exists."), code="unique"
+                )]
+        if errors:
+            raise ValidationError(errors)
 
     def save(self, *args, **kwargs):
+        if not self._key_fits_name():
+            self.name_key = category_key(self.name)
+        if kwargs.get("update_fields") is not None and "name" in kwargs["update_fields"]:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "name_key"}
         if self.slug:
             return super().save(*args, **kwargs)
         base = slugify(self.name) or "category"

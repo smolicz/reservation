@@ -79,6 +79,26 @@ def test_category_form_names_a_taken_name_at_its_box(admin_client):
     form = response.context["adminform"].form
     assert form.errors == {"name": ["A category with this name already exists."]}
     assert Category.objects.count() == 1
+    response = admin_client.post(
+        reverse("admin:signups_category_add"), {"name": " TODDLERS ", "order": 0}, **EN
+    )
+    assert response.context["adminform"].form.errors == {"name": ["A category with this name already exists."]}
+
+
+def test_list_edits_the_order_of_a_kept_duplicate(admin_client):
+    """A duplicate the name-key migration kept apart (Ruling 291) can still be ordered in
+    the list, which has no name box to show an error at."""
+    first = Category.objects.create(name="Ältere Kinder")
+    kept = Category.objects.create(name="Kinder")
+    Category.objects.filter(pk=kept.pk).update(name="ältere kinder", name_key=f"ältere kinder#{kept.pk}")
+    data = {
+        "form-TOTAL_FORMS": 2, "form-INITIAL_FORMS": 2, "form-MIN_NUM_FORMS": 0,
+        "form-MAX_NUM_FORMS": 1000, "form-0-id": first.pk, "form-0-order": 0,
+        "form-1-id": kept.pk, "form-1-order": 3, "_save": "Save",
+    }
+    assert admin_client.post(list_url(), data, **EN).status_code == 302
+    kept.refresh_from_db()
+    assert kept.order == 3 and kept.name_key == f"ältere kinder#{kept.pk}"
 
 
 def test_session_form_shows_checkboxes_and_edit_link_by_permission(client, admin_client):

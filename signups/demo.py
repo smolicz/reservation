@@ -7,7 +7,7 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext as _
 
 from signups import demo_pictures
-from signups.models import Category, Session, Signup
+from signups.models import Category, Session, Signup, category_key
 from signups.pictures import process, save_picture
 from theming.models import BLOB_FIELDS, Appearance
 
@@ -50,7 +50,7 @@ def _signup(session, name, adults, children, status=Signup.Status.CONFIRMED, *,
 def _category(name: str, order: int) -> Category:
     """The club's own category of that name (any spelling), else a new one marked as an example."""
     return Category.objects.get_or_create(
-        name__iexact=name, defaults={"name": name, "order": order, "is_example": True}
+        name_key=category_key(name), defaults={"name": name, "order": order, "is_example": True}
     )[0]
 
 
