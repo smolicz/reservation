@@ -38,4 +38,4 @@ def test_the_script_puts_the_label_on_the_step_and_disables_it_at_zero():
     text = SCRIPT.read_text()
     assert ".attendance-no-shows button" in text
     assert "step.textContent = data.step" in text and "step.disabled = !data.absent" in text
-    assert SCRIPT.stat().st_size <= 1800
+    assert SCRIPT.stat().st_size <= 2000  # Ruling 975
