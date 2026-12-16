@@ -179,3 +179,91 @@ Research:
 - Share panel shows the row with both buttons and the preview; not for a
   cancelled session.
 - German strings (RED with the old catalogue).
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+- **8.1 Every font object gets its weight.** The files' default weight is
+  their lightest (Nunito 200, Figtree 300). Each `ImageFont.truetype` is
+  followed by `set_variation_by_axes([weight])` (one axis, Weight, in all
+  four files). Font objects are cached with `functools.lru_cache` on
+  `(stem, subset, size, weight)`.
+- **8.2 The font key.** `Theme` has no font key. Read
+  `Appearance.load().font` (cached); "standard" and unknown values use
+  `FONT_FACES["modern"]` (Ruling 117). Add no field to `Theme`.
+- **8.3 Reading pictures.** `Appearance.load()` defers the cover bytes: read
+  them with `Appearance.objects.filter(pk=1).values_list("cover_large",
+  flat=True)` as `theming/views.py` does; the focus is
+  `Appearance.load().cover_focus`. Session pictures: metadata with
+  `SessionPicture.objects.defer("large", "small")`, the `large` bytes in a
+  second `values_list` query; never `session.picture` (it loads both byte
+  fields). A small helper in `signups/pictures.py` serves the poster and the
+  share picture. Pictures are scaled with LANCZOS and cover-cropped
+  (upscaling allowed), the vertical anchor from the focus (top 0, middle
+  0.5, bottom 1).
+- **8.4 Colours and corners.** The light palette (`theme.light`, always
+  built) gives hex colours: canvas `bg`, plate `card`, text `text`, facts
+  `muted`, tile `accent` / `on_accent`. The radius is
+  `int(theme.radius[:-2]) * 2` (square 8, soft 20, round 36 px). Never use
+  `Theme.css`.
+- **8.5 A layout that cannot collide.** The bottom block is fixed: QR box
+  232 × 232 at (784, 1054), "Sign up now" and the link at the left from
+  y 1090. Everything above must end by y 1030. Layouts are tried in this
+  order until the facts end by 1030: picture height 600 then 520 then 440;
+  within each, title sizes 76, 68, 62, 56 px with up to three lines. If none
+  fits, the smallest picture with the title at 56 px on two lines ending in
+  "…". Facts use the full content width (952 px), one line each ("…" if
+  needed). A test draws the worst case (German, 200-character title,
+  100-character place, example line) and checks the layout's computed
+  bottom is ≤ 1030.
+- **8.6 QR at an exact size.** New `qr_image(data, size) -> Image` in
+  `signups/qr.py`: module scale `size // (modules + 2 * QUIET_ZONE)`, drawn
+  from the code's matrix with whole-pixel modules, centred on a white
+  `size × size` square.
+- **8.7 Text clean-up and font routing (Ruling 118).** NFC first; drop
+  characters of category Cc, Cf, Cs, Co and every character outside both
+  subsets' unicode-ranges; collapse spaces. Route each base character to
+  the subset whose range holds it (latin first); a combining mark (Mn)
+  stays with the run of the character before it. Draw run by run, advancing
+  by `getlength`. Applies to the title, the club name and the place.
+- **8.8 Dates and times.** Under `translation.override(settings.LANGUAGE_CODE)`
+  and `timezone.localtime`: the facts line is `date_format(start, "l")`,
+  `date_format(start, "DATE_FORMAT")` and `H:i–H:i`, as `signups/sharing.py`
+  builds it; the tile uses `D` (upper-cased after translation), `j` and `M`
+  as `_date_tile.html` does. No new msgids for dates.
+- **8.9 Existing msgids.** "Sign up now", "Example: this session does not
+  take place." and "Picture" exist; reuse them. New: "Print without
+  picture", "Print with picture", "Share picture", "Download picture
+  (PNG)", "Preview of the share picture".
+- **8.10 Poster band.** CSS: `.poster-picture { display:block; width:100%;
+  flex:0 100 50mm; min-height:30mm; object-fit:cover; margin-top:6mm;
+  border-radius:var(--radius); }`. With flex-shrink 100 the band gives up
+  its height before the description clips; the QR keeps its minimum. The
+  controller checks the longest poster in Chromium's print to PDF (one
+  page, description not clipped). Ruling 113's resolution: about 225 dpi
+  for landscape pictures, at least 75 dpi for the tallest (1:3) ones.
+  `alt` is the picture's description, empty when it has none.
+- **8.11 Download name.** `slugify(club_name)` (or "session" when empty)
+  + "-" + public_id + ".png". The view sends
+  `Content-Disposition: inline; filename="…"`, `Cache-Control: no-store`,
+  `Content-Language` and `X-Content-Type-Options: nosniff`; the panel's
+  link has `download="…"` with the same name from the change form context.
+- **8.12 Share script.** In `signups/static/signups/admin-share.js` (ES5,
+  `var`, no `?.`): the share-file code runs before the clipboard check's
+  early return (hoist `say()`/`status`). The `[data-share-file]` button stays
+  hidden unless `window.File && navigator.canShare && navigator.canShare(
+  {files: [new File([""], "x.png", {type: "image/png"})]})`. Then the
+  script prefetches the picture once into a File; the click calls
+  `navigator.share({files: [file], title: …})` synchronously inside the
+  gesture (Safari requires it). On an error other than AbortError it
+  clicks the download link. No "http" text in the script or templates.
+  Two renders per change-page view (preview and prefetch) are accepted.
+- **8.13 Tests.** The poster permission tests (`tests/test_poster.py`) add
+  the new URL; the share button uses `data-share-file`, never `data-copy`
+  (`tests/test_sharing.py` counts `data-copy`); the poster template keeps
+  no "http" text. Helpers: `tests/factories.py` `make_picture`,
+  `jpeg_bytes`; the cover helper `with_cover` in `tests/test_cover.py`.
+- **8.14 Corrections.** The logo is not drawn (the plate shows the club
+  name): drop "logo" from §5. Pin the URL behaviour: 302 to the login for
+  anonymous, 403 without view or change permission, 404 for cancelled.
+  The link line strips the scheme and breaks before "/s/" like the
+  poster's `link_head` / `link_tail`.
