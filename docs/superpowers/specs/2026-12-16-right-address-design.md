@@ -292,3 +292,48 @@ spec.
   - With an error, `aria-describedby` keeps Django's error id first.
   - While the Sign up button is being pressed, the hint waits until the click, so it
     never moves the button away under the pointer.
+
+## 10. Final review and what it settles
+
+The final review (browser at 390 px, node probes of `suggest()`, full suite) found no
+critical problem. Its findings are settled here.
+
+- **Ruling 301 — real domains stay as typed.** mail.com, email.com and ymail.com join the
+  known list. For the providers that have a domain per country (hotmail, outlook, live,
+  yahoo, gmx, msn), a typed domain with exactly the provider's name and a top level of
+  two letters is taken as real, unless those two letters are one of the listed mistypes
+  (`cm`, `om`, `hc`, `cg`, `vh`). So hotmail.es, hotmail.pt, hotmail.be, outlook.es and
+  yahoo.co… (`co`, a real top level) get no hint, while hotmail.cm and gmx.vh still do.
+  Clubs in Switzerland have many families from Spain, Portugal and Italy; sending their
+  confirmation to a stranger is the failure this round exists to prevent.
+- **Ruling 302 — one announcement, not one per key.** While a hint is showing, typing
+  that changes the suggestion clears the line; leaving the field shows it again. Typing
+  that keeps the same suggestion leaves the line alone. The live region therefore speaks
+  at most once per visit to the field.
+- **Ruling 303 — long addresses wrap.** `.mail-hint button` and the sent page's address
+  get `overflow-wrap: anywhere`, so a 43-character address never makes the page scroll
+  sideways at 320 px. The "?" stays inside the button with the address.
+- **Ruling 304 — no hint after Sign up.** The existing `submit` listener sets a flag; the
+  deferred hint does not appear once the form is on its way.
+- **Ruling 305 — the map link is as wide as its words.** `.facts .map-link` keeps its own
+  line but gets `width: fit-content`; the empty space beside it is no longer a link.
+- **Ruling 306 — the refilled form shows its hint, then forgets.** After "Sign up again
+  with the right address" refills the form, the hint for the refilled address shows at
+  once (the reason the family came back). The stored entry is then removed: it has done
+  its work, and a reload of the form brings nothing back.
+- **Ruling 307 — wording.** English: "We sent the email to {address}." German stays "Die
+  E-Mail ging an {address}."
+- **Ruling 308 — the privacy sentence says "this tab only".** English: "After you sign up,
+  your browser keeps what you typed in the form, in this tab only, so the next page can
+  show your address and you can correct it. None of it is sent anywhere." German: "Nach
+  der Anmeldung behält Ihr Browser, was Sie ins Formular eingegeben haben, nur in diesem
+  Tab. So kann die nächste Seite Ihre Adresse zeigen, und Sie können sie korrigieren.
+  Diese Angaben werden nirgendwohin gesendet." Browsers that restore a closed tab restore
+  its storage too, so "until you close the tab" was too absolute.
+- **Ruling 309 — the end comes after the start.** `Session.clean()` refuses an end at or
+  before the start, on `ends_at`: "The end must be after the start." / "Das Ende muss
+  nach dem Beginn liegen." Every admin form (add, change, copy) gets it. Objects made in
+  code are not checked, as before.
+- **Ruling 310 — the theme preview keeps the script.** The Appearance editor's session
+  preview loads `address.js` like the real page. It writes only to the admin tab's own
+  storage and only if someone submits the preview form; no change.
