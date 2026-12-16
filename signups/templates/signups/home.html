@@ -12,6 +12,7 @@
 {% endif %}
 <h1>{% translate "Upcoming sessions" %}</h1>
 {% include "signups/_category_row.html" %}
+{% if spotlight %}{% include "signups/_spotlight.html" %}{% endif %}
 {% if sessions %}
 {% regroup sessions by 0.month as months %}
 {% for month in months %}
@@ -27,21 +28,7 @@
         <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>
         <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
         {% include "signups/_category_labels.html" with labels=session.categories.all card=True %}
-        {% if word or session.is_example or places_left is not None %}
-        <span class="chips">
-        {% if word %}
-        <span class="chip chip-soon">{% if session.has_started %}{% include "signups/icons/clock.svg" %}{% else %}{% include "signups/icons/calendar.svg" %}{% endif %}{{ word }}</span>
-        {% endif %}
-        {% if session.is_example %}
-        <span class="chip chip-neutral">{% include "signups/icons/info.svg" %}<span>{% translate "Example" %}</span></span>
-        {% endif %}
-        {% if places_left == 0 %}
-        <span class="chip chip-wait">{% include "signups/icons/clock.svg" %}{% translate "Full, waiting list open" %}</span>
-        {% elif places_left is not None %}
-        <span class="chip chip-ok">{% include "signups/icons/users.svg" %}{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</span>
-        {% endif %}
-        </span>
-        {% endif %}
+        {% include "signups/_session_chips.html" %}
       </span>
       {% if theme.layout == "cards" %}{% if session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}"{% if session.pic_large_w > session.pic_w %} srcset="{{ session.pic_url }} {{ session.pic_w }}w, {{ session.pic_large_url }} {{ session.pic_large_w }}w" sizes="(min-width: 55rem) min(20.75rem, calc((100vw - 4rem) / 3)), (min-width: 37rem) calc((100vw - 3rem) / 2), calc(100vw - 2rem)"{% endif %} alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}"{% if not forloop.parentloop.first or forloop.counter > 3 %} loading="lazy" decoding="async"{% endif %} style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% else %}<span class="session-panel" aria-hidden="true"></span>{% endif %}{% elif session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}" alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}" loading="lazy" decoding="async" style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}
     </a>
@@ -49,6 +36,7 @@
   {% endfor %}
 </ul>
 {% endfor %}
+{# A session in the spotlight is not "no sessions" (Ruling 469). #}{% elif spotlight %}
 {% elif chosen_category %}
 <p class="notice">{% include "signups/icons/calendar.svg" %}<span>{% translate "No sessions in this category right now." %} <a href="{% url 'home' %}">{% translate "Show all sessions" %}</a></span></p>
 {% else %}

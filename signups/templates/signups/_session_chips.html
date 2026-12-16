@@ -1,0 +1,15 @@
+{% load i18n %}{% if word or session.is_example or places_left is not None %}
+        <span class="chips"{% if chips_id %} id="{{ chips_id }}"{% endif %}>
+        {% if word %}
+        <span class="chip chip-soon">{% if session.has_started %}{% include "signups/icons/clock.svg" %}{% else %}{% include "signups/icons/calendar.svg" %}{% endif %}{{ word }}</span>
+        {% endif %}
+        {% if session.is_example %}
+        <span class="chip chip-neutral">{% include "signups/icons/info.svg" %}<span>{% translate "Example" %}</span></span>
+        {% endif %}
+        {% if places_left == 0 %}
+        <span class="chip chip-wait">{% include "signups/icons/clock.svg" %}{% translate "Full, waiting list open" %}</span>
+        {% elif places_left is not None %}
+        <span class="chip chip-ok">{% include "signups/icons/users.svg" %}{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</span>
+        {% endif %}
+        </span>
+        {% endif %}

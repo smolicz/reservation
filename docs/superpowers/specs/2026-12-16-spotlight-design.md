@@ -191,3 +191,10 @@ where a ruling below differs from §3, this section wins.
 - **Ruling 480 — size of the button.** `.button` is full width in `site.css`; inside the
   spotlight it is `width:auto; align-self:start` so it reads as a button, not a bar, and
   at least 44px high.
+- **Ruling 480a — the picture's `sizes` (builder).** Ruling 461's
+  `(min-width: 40rem) 50vw, 100vw` predates Ruling 477: the picture is half the card
+  only in the picture-cards layout from 55rem, so between 40rem and 55rem it said half
+  while the picture fills the column, and a tablet took the small file for a picture
+  twice its width. `sizes` follows the layout instead: in the list layout
+  `(min-width: 36rem) 34rem, calc(100vw - 2rem)` (the session page's picture), in the
+  cards layout `(min-width: 55rem) min(32rem, calc(50vw - 1rem)), calc(100vw - 2rem)`.

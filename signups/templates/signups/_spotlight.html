@@ -1,0 +1,19 @@
+{% load i18n daywords spotlight %}{% with session=spotlight.0 places_left=spotlight.1 %}{% day_word session as word %}
+{# One link with nothing else to press in it (Ruling 459), named by the title and described by the date and the chips (Ruling 473). Ids are fixed: there is one spotlight on a page. #}
+<section class="spotlight{% if theme.layout == "cards" %} spotlight-wide{% endif %}" aria-labelledby="spotlight-heading">
+  <h2 id="spotlight-heading">{% translate "Not to be missed" %}</h2>
+  <a class="card spotlight-card" href="{% url 'session_detail' session.public_id %}" aria-labelledby="spotlight-title" aria-describedby="spotlight-when{% if word or session.is_example or places_left is not None %} spotlight-chips{% endif %}">
+    {# The picture flies to the session page only when the list leaves the session out; a panel never (Ruling 476). #}{% if session.pic_at %}<img class="spotlight-picture" src="{{ session.pic_large_url }}"{% if session.pic_large_w > session.pic_w %} srcset="{{ session.pic_url }} {{ session.pic_w }}w, {{ session.pic_large_url }} {{ session.pic_large_w }}w" sizes="{% if theme.layout == "cards" %}(min-width: 55rem) min(32rem, calc(50vw - 1rem)), calc(100vw - 2rem){% else %}(min-width: 36rem) 34rem, calc(100vw - 2rem){% endif %}"{% endif %} alt="" width="{{ session.pic_large_w }}" height="{{ session.pic_large_h }}"{% if not theme.cover %} fetchpriority="high"{% endif %} decoding="async" style="object-position:{{ session.pic_position }}{% if spotlight not in sessions %};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture{% endif %}">{% else %}<span class="spotlight-panel{% if theme.pattern != "none" %} spotlight-pattern-{{ theme.pattern }}{% endif %}" aria-hidden="true"></span>{% endif %}
+    <span class="spotlight-text">
+      {# Translators: the date line of the session in the spotlight on the home page, e.g. "Saturday, 19 December 2026 · 10:00–11:30". #}
+      <span class="spotlight-when" id="spotlight-when">{% blocktranslate with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" start=session.starts_at|date:"H:i" end=session.ends_at|date:"H:i" %}{{ weekday }}, {{ day }} · {{ start }}–{{ end }}{% endblocktranslate %}</span>
+      <strong class="spotlight-title" id="spotlight-title">{{ session.title }}</strong>
+      <span class="meta spotlight-place">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
+      {% if session.description %}<span class="spotlight-description">{{ session.description|one_line|truncatechars:160 }}</span>{% endif %}
+      {% include "signups/_session_chips.html" with chips_id="spotlight-chips" %}
+      {# The link is the action; the span only shows it (Ruling 473). #}
+      <span class="button" aria-hidden="true">{% if places_left == 0 %}{% translate "Join the waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</span>
+    </span>
+  </a>
+</section>
+{% endwith %}

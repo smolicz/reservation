@@ -1,21 +1,27 @@
 """Round 37: a session in the spotlight (Rulings 454-480)."""
 import importlib
+import re
 from datetime import UTC, datetime, timedelta
 from io import StringIO
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth.models import Permission, User
+from django.core.cache import cache
 from django.core.management import call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.formats import date_format
 
 from signups.models import Category, Session
 from signups.spotlight import pick_spotlight
 from signups.views import upcoming_sessions
-from tests.factories import make_picture, make_session
+from tests.factories import make_picture, make_session, make_signup
 from tests.test_admin import change_url, session_post
+from tests.test_appearance_admin import set_appearance
+from tests.test_cover_home import set_cover
 from theming.admin import home_preview_context
 from theming.theme import current_theme
 
@@ -261,3 +267,245 @@ def test_the_preview_shows_the_spotlight_only_among_its_three_sessions(admin_cli
     context = home_preview_context(current_theme(), "light")
     assert context["spotlight"][0] == sessions[0]
     assert titles(context["sessions"]) == ["Evening 1", "Evening 2"]
+
+
+# --- the card on the home page (Rulings 458-460, 469, 471-473, 475, 476, 479) ------------
+
+ZURICH = ZoneInfo("Europe/Zurich")
+SECTION = '<section class="spotlight" aria-labelledby="spotlight-heading">'
+HEADING = '<h2 id="spotlight-heading">Not to be missed</h2>'
+NO_SESSIONS = "There are no upcoming sessions at the moment."
+NO_SESSIONS_HERE = "No sessions in this category right now."
+
+
+def later(month, day=10, hour=18):
+    """A local time in a year to come, so the months are known."""
+    return datetime(timezone.now().year + 2, month, day, hour, 0, tzinfo=ZURICH)
+
+
+def home(client, query="", **extra):
+    cache.clear()  # the appearance a test just changed
+    response = client.get("/" + query, **EN, **extra)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def spot(html):
+    """The spotlight section's HTML, or None."""
+    match = re.search(r'<section class="spotlight[^"]*"[^>]*>.*?</section>', html, re.S)
+    return match.group(0) if match else None
+
+
+def listed(html):
+    """The list below the spotlight (empty without one)."""
+    start = html.find('<ul class="session-list')
+    return html[start:html.rindex("</ul>")] if start >= 0 else ""
+
+
+def date_line(session):
+    start, end = timezone.localtime(session.starts_at), timezone.localtime(session.ends_at)
+    with translation.override("en"):
+        return f'{date_format(start, "l")}, {date_format(start, "DATE_FORMAT")} · {start:%H:%M}–{end:%H:%M}'
+
+
+def test_the_section_comes_after_the_heading_and_the_categories_and_before_the_months(client):
+    toddlers, crafts = Category.objects.create(name="Toddlers"), Category.objects.create(name="Crafts")
+    make_session(title="Toddler gym", starts_at=later(1)).categories.add(toddlers)
+    party = make_session(title="Craft party", spotlight=True, starts_at=later(3))
+    party.categories.add(crafts)
+    html = home(client)
+    assert html.count(SECTION) == 1 and html.count(HEADING) == 1
+    assert (html.index("<h1>") < html.index('<nav class="category-row"') < html.index(SECTION)
+            < html.index(HEADING) < html.index('<h2 class="month">'))
+    assert re.findall(r"<h(\d)", html) == ["1", "2", "2", "2", "2"]  # spotlight, two months, subscribe
+
+
+def test_the_card_is_one_link_named_by_the_title_and_described_by_the_date_and_chips(client):
+    party = make_session(
+        title="Summer party", place="Village green", spotlight=True, max_people=30, starts_at=later(6, 20, 14),
+    )
+    card = spot(home(client))
+    link = re.search(r"<a [^>]*>", card).group(0)
+    assert link == (f'<a class="card spotlight-card" href="/s/{party.public_id}/" '
+                    'aria-labelledby="spotlight-title" aria-describedby="spotlight-when spotlight-chips">')
+    assert card.count("<a ") == 1 and "<button" not in card and "<input" not in card
+    assert '<strong class="spotlight-title" id="spotlight-title">Summer party</strong>' in card
+    assert f'<span class="spotlight-when" id="spotlight-when">{date_line(party)}</span>' in card
+    assert '<span class="chips" id="spotlight-chips">' in card
+    assert "30 places left" in card
+    assert '<span class="button" aria-hidden="true">Sign up</span>' in card
+    # In order: the panel, the date, the title, the place, the chips, the button.
+    inside = card.split(link, 1)[1]
+    order = ['class="spotlight-panel', 'id="spotlight-when"', 'id="spotlight-title"', "Village green",
+             'id="spotlight-chips"', 'class="button"']
+    assert [inside.index(part) for part in order] == sorted(inside.index(part) for part in order)
+    assert "pin.svg" not in card and card.count('<svg class="icon"') >= 1
+
+
+def test_without_chips_the_card_is_described_by_its_date_alone(client):
+    make_session(title="Summer party", spotlight=True, starts_at=later(6))  # no limit, not soon
+    html = home(client)
+    assert 'aria-describedby="spotlight-when">' in spot(html)
+    assert "spotlight-chips" not in html
+
+
+def test_a_full_session_offers_the_waiting_list(client):
+    party = make_session(title="Summer party", spotlight=True, max_people=2, starts_at=later(6))
+    make_signup(party, adults=1, children=1)
+    card = spot(home(client))
+    assert '<span class="button" aria-hidden="true">Join the waiting list</span>' in card
+    assert "Full, waiting list open" in card and "chip-wait" in card
+    assert "Sign up" not in card
+
+
+def test_the_day_word_and_the_example_chip_show_in_the_spotlight(client):
+    tomorrow = timezone.localtime() + timedelta(days=1)
+    make_session(title="Summer party", spotlight=True, starts_at=tomorrow.replace(hour=15, minute=0))
+    Session.objects.update(is_example=True)
+    card = spot(home(client))
+    assert '<span class="chip chip-soon">' in card and "Tomorrow" in card
+    assert "Example</span>" in card
+
+
+def test_the_description_is_cut_at_160_characters_on_one_line(client):
+    words = "Bring a lantern.\r\nWe walk through the village. " + "And then on and on. " * 20
+    make_session(title="Lantern walk", spotlight=True, description=words, starts_at=later(11))
+    card = spot(home(client))
+    shown = re.search(r'<span class="spotlight-description">(.*?)</span>', card, re.S).group(1)
+    assert len(shown) == 160 and shown.endswith("…") and "\n" not in shown and "\r" not in shown
+    assert shown.startswith("Bring a lantern. We walk through the village. And then")
+
+
+def test_no_description_no_line(client):
+    make_session(title="Lantern walk", spotlight=True, starts_at=later(11))
+    assert "spotlight-description" not in spot(home(client))
+
+
+def test_the_place_has_the_pin_and_the_title_is_text(client):
+    make_session(title="Bake <sale>", place="Hall & yard", spotlight=True, starts_at=later(11))
+    card = spot(home(client))
+    assert "Bake &lt;sale&gt;" in card
+    assert re.search(r'<span class="meta spotlight-place"><svg class="icon"[^>]*>.*?</svg><span>Hall &amp; yard</span></span>', card)
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_one_picture_name_per_page_when_the_spotlight_repeats_a_session(client, layout):
+    set_appearance(layout=layout)
+    make_session(title="Gym", starts_at=later(2))
+    party = make_session(title="Summer party", spotlight=True, starts_at=later(3))
+    make_picture(party)
+    html = home(client)
+    card = spot(html)
+    assert "view-transition-name" not in card and "date-tile" not in card
+    assert html.count(f"view-transition-name:pic-{party.public_id}") == 1
+    assert html.count(f"view-transition-name:date-{party.public_id}") == 1
+    assert f"pic-{party.public_id}" in listed(html)
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_the_spotlight_picture_takes_the_name_when_the_list_leaves_the_session_out(client, layout):
+    set_appearance(layout=layout)
+    party = make_session(title="Summer party", spotlight=True, starts_at=later(2))
+    make_picture(party)
+    make_session(title="Gym", starts_at=later(3))
+    html = home(client)
+    card = spot(html)
+    assert "Summer party" not in listed(html)
+    assert (f"view-transition-name:pic-{party.public_id};view-transition-class:session-picture" in card)
+    assert html.count(f"view-transition-name:pic-{party.public_id}") == 1
+    assert f"date-{party.public_id}" not in html  # a line of text has no flight (Ruling 476)
+
+
+def test_a_panel_has_no_name(client):
+    make_session(title="Summer party", spotlight=True, starts_at=later(2))
+    make_session(title="Gym", starts_at=later(3))
+    card = spot(home(client))
+    assert '<span class="spotlight-panel" aria-hidden="true"></span>' in card
+    assert "view-transition" not in card and "<img" not in card
+
+
+def test_the_panel_takes_the_header_pattern(client):
+    set_appearance(pattern="waves")
+    make_session(title="Summer party", spotlight=True, starts_at=later(2))
+    assert '<span class="spotlight-panel spotlight-pattern-waves" aria-hidden="true"></span>' in spot(home(client))
+
+
+def test_the_picture_is_the_large_one_with_its_size_and_not_lazy(client):
+    party = make_session(title="Summer party", spotlight=True, starts_at=later(2))
+    picture = make_picture(party, size=(2400, 1350))
+    party = upcoming_sessions(timezone.now())[0][0]
+    img = re.search(r"<img [^>]*>", spot(home(client))).group(0)
+    assert f'src="{party.pic_large_url}"' in img
+    assert f'srcset="{party.pic_url} {picture.small_width}w, {party.pic_large_url} {picture.width}w"' in img
+    assert f'width="{picture.width}" height="{picture.height}"' in img
+    assert 'alt=""' in img and 'loading="lazy"' not in img
+    assert 'fetchpriority="high"' in img
+    assert "object-position:center" in img
+
+
+@pytest.mark.parametrize("layout,sizes", [
+    ("list", "(min-width: 36rem) 34rem, calc(100vw - 2rem)"),
+    ("cards", "(min-width: 55rem) min(32rem, calc(50vw - 1rem)), calc(100vw - 2rem)"),
+])
+def test_the_picture_sizes_follow_the_layout(client, layout, sizes):
+    set_appearance(layout=layout)
+    make_picture(make_session(title="Summer party", spotlight=True, starts_at=later(2)))
+    assert f'sizes="{sizes}"' in spot(home(client))
+
+
+def test_with_a_cover_only_the_cover_has_the_high_priority(client):
+    set_cover()
+    make_picture(make_session(title="Summer party", spotlight=True, starts_at=later(2)))
+    html = home(client)
+    assert 'fetchpriority' not in spot(html)
+    assert html.count('fetchpriority="high"') == 1
+
+
+def test_the_wide_class_only_with_picture_cards(client):
+    make_session(title="Summer party", spotlight=True, starts_at=later(2))
+    assert SECTION in home(client)
+    set_appearance(layout="cards")
+    assert '<section class="spotlight spotlight-wide" aria-labelledby="spotlight-heading">' in home(client)
+
+
+def test_a_month_emptied_by_the_spotlight_has_no_heading(client, settings):
+    make_session(title="January party", spotlight=True, starts_at=later(1))
+    make_session(title="March gym", starts_at=later(3))
+    make_session(title="April gym", starts_at=later(4))
+    html = home(client)
+    year = timezone.now().year + 2
+    assert re.findall(r'<h2 class="month">([^<]*)</h2>', html) == [f"March {year}", f"April {year}"]
+    assert "January party" in spot(html) and "January party" not in listed(html)
+
+
+def test_the_only_session_in_the_spotlight_is_not_announced_as_missing(client):
+    make_session(title="Summer party", spotlight=True, starts_at=later(2))
+    html = home(client)
+    assert spot(html) and NO_SESSIONS not in html and 'class="session-list' not in html
+    Session.objects.update(spotlight=False)
+    html = home(client)
+    assert spot(html) is None and NO_SESSIONS not in html
+    Session.objects.all().delete()
+    assert NO_SESSIONS in home(client)
+
+
+def test_a_category_with_only_the_spotlight_session_is_not_announced_as_empty(client):
+    toddlers, crafts, gym, party = two_categories()
+    html = home(client, f"?category={crafts.slug}")
+    assert "Craft party" in spot(html) and NO_SESSIONS_HERE not in html and NO_SESSIONS not in html
+    html = home(client, f"?category={toddlers.slug}")
+    assert spot(html) is None
+
+
+def test_no_spotlight_no_section_and_no_style_sheet(client):
+    make_session(title="Gym", starts_at=later(2))
+    html = home(client)
+    assert spot(html) is None and "Not to be missed" not in html
+
+
+def test_the_editors_home_preview_shows_the_spotlight(admin_client):
+    make_session(title="Gym", starts_at=timezone.now() + timedelta(days=1))
+    make_session(title="Summer party", spotlight=True, starts_at=timezone.now() + timedelta(days=2))
+    response = admin_client.get("/admin/theming/appearance/preview/", **EN)
+    html = response.content.decode()
+    assert SECTION in html and "Summer party" in spot(html) and "Summer party" in listed(html)
