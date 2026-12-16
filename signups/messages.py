@@ -38,6 +38,27 @@ def preheader(kind: str, context: dict) -> str:
     return when_and_where
 
 
+def render_html_email(kind: str, context: dict, theme, logo_url: str | None) -> tuple[str, str]:
+    """The subject and HTML part of an email. Call inside the language override.
+
+    ``context`` needs ``session``, ``signup``, ``urls`` and ``club_name``.
+    """
+    # Joining makes a plain str again, so the HTML template escapes the
+    # subject in <title>; the subject template itself does not escape.
+    subject = " ".join(render_to_string(f"signups/email/{kind}_subject.txt", context).split())
+    html = render_to_string(f"signups/email/{kind}_body.html", {
+        **context,
+        "subject": subject,
+        "preheader": preheader(kind, context),
+        "palette": theme.light,
+        "font_stack": EMAIL_FONTS.get(theme.font_stack, theme.font_stack),
+        "button_radius": theme.button_radius,
+        "logo_url": logo_url,
+        "lang": settings.LANGUAGE_CODE,
+    })
+    return subject, html
+
+
 def build_message(kind: str, signup) -> Message:
     theme = current_theme()
     context = {
@@ -47,18 +68,9 @@ def build_message(kind: str, signup) -> Message:
         "club_name": theme.club_name,
     }
     with translation.override(settings.LANGUAGE_CODE):
-        # Joining makes a plain str again, so the HTML template escapes the
-        # subject in <title>; the subject template itself does not escape.
-        subject = " ".join(render_to_string(f"signups/email/{kind}_subject.txt", context).split())
+        subject, html = render_html_email(
+            kind, context, theme,
+            settings.SITE_URL + theme.logo_url if theme.logo_url else None,
+        )
         body = render_to_string(f"signups/email/{kind}_body.txt", context)
-        html = render_to_string(f"signups/email/{kind}_body.html", {
-            **context,
-            "subject": subject,
-            "preheader": preheader(kind, context),
-            "palette": theme.light,
-            "font_stack": EMAIL_FONTS.get(theme.font_stack, theme.font_stack),
-            "button_radius": theme.button_radius,
-            "logo_url": settings.SITE_URL + theme.logo_url if theme.logo_url else None,
-            "lang": settings.LANGUAGE_CODE,
-        })
     return Message(kind=kind, subject=subject, body=body.strip() + "\n", html=html.strip())

@@ -20,6 +20,8 @@
 .appearance-preview{flex:1 1 320px;margin:0}
 .appearance-preview p{margin:0 0 .25rem;font-weight:600}
 .appearance-preview iframe{display:block;inline-size:100%;block-size:720px;border:1px solid var(--border-color);border-radius:4px}
+.appearance-preview-email{flex-basis:640px}
+.appearance-preview-email iframe{block-size:1000px}
 </style>
 {% endblock %}
 
@@ -42,9 +44,9 @@
   <h2 id="appearance-previews-heading">{% translate "Preview" %}</h2>
   <div class="appearance-preview-row">
   {% for preview in previews %}
-    <div class="appearance-preview">
+    <div class="appearance-preview{{ preview.css_class }}">
       <p>{{ preview.label }}</p>
-      <iframe src="{{ preview.url }}" title="{{ preview.title }}" data-preview-url="{{ preview.base_url }}" data-preview-mode="{{ preview.mode }}"></iframe>
+      <iframe src="{{ preview.url }}" title="{{ preview.title }}" data-preview-url="{{ preview.base_url }}" data-preview-mode="{{ preview.mode }}"{% if preview.css_class %} sandbox=""{% endif %}></iframe>
     </div>
   {% endfor %}
   </div>

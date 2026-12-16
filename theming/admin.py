@@ -1,18 +1,22 @@
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_safe
 
 from signups.forms import SignupForm
-from signups.models import Session
+from signups.links import SignupUrls
+from signups.messages import CONFIRM, render_html_email
+from signups.models import Session, Signup
 from theming.forms import AppearanceForm
 from theming.models import Appearance
 from theming.palette import normalize_hex
@@ -90,6 +94,22 @@ def preview_view(request):
     return render(request, "signups/session_detail.html", preview_context(theme, mode))
 
 
+@require_safe
+@xframe_options_sameorigin
+def email_preview_view(request):
+    """The confirmation email for a sample sign-up, with links that go nowhere."""
+    theme = theme_from(preview_appearance(request.GET))
+    context = {
+        "session": _sample_session(),
+        "signup": Signup(name="Anna", adults=2, children=1),
+        "urls": SignupUrls("#", "#", "#"),
+        "club_name": theme.club_name,
+    }
+    with translation.override(settings.LANGUAGE_CODE):
+        _subject, html = render_html_email(CONFIRM, context, theme, theme.logo_url)
+    return HttpResponse(html.strip())
+
+
 @admin.register(Appearance)
 class AppearanceAdmin(admin.ModelAdmin):
     form = AppearanceForm
@@ -115,6 +135,11 @@ class AppearanceAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.preview),
                 name="theming_appearance_preview",
             ),
+            path(
+                "preview/email/",
+                self.admin_site.admin_view(self.email_preview),
+                name="theming_appearance_email_preview",
+            ),
         ] + super().get_urls()
 
     def _require_view_or_change(self, request):
@@ -124,6 +149,10 @@ class AppearanceAdmin(admin.ModelAdmin):
     def preview(self, request):
         self._require_view_or_change(request)
         return preview_view(request)
+
+    def email_preview(self, request):
+        self._require_view_or_change(request)
+        return email_preview_view(request)
 
     def has_add_permission(self, request):
         return False
@@ -140,17 +169,23 @@ class AppearanceAdmin(admin.ModelAdmin):
         preview_url = reverse("admin:theming_appearance_preview")
         look = _look_of(obj)  # never None: there is no add page
         context["presets"] = PRESETS
+        email_url = reverse("admin:theming_appearance_email_preview")
         context["previews"] = [
             {
                 "mode": mode,
                 "label": label,
                 "title": title,
-                "base_url": preview_url,
-                "url": f"{preview_url}?{urlencode({**look, 'mode': mode})}",
+                "base_url": base_url,
+                "url": f"{base_url}?{urlencode({**look, **extra})}",
+                "css_class": css_class,
             }
-            for mode, label, title in (
-                ("light", _("Light mode"), _("Preview, light mode")),
-                ("dark", _("Dark mode"), _("Preview, dark mode")),
+            for mode, label, title, base_url, extra, css_class in (
+                ("light", _("Light mode"), _("Preview, light mode"), preview_url,
+                 {"mode": "light"}, ""),
+                ("dark", _("Dark mode"), _("Preview, dark mode"), preview_url,
+                 {"mode": "dark"}, ""),
+                ("light", _("Email"), _("Preview, confirmation email"), email_url,
+                 {}, " appearance-preview-email"),
             )
         ]
         return super().render_change_form(request, context, add, change, form_url, obj)

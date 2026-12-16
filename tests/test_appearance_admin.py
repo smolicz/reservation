@@ -167,7 +167,7 @@ def test_new_logo_wins_over_remove(admin_client):
     assert bytes(appearance.logo) == PNG and appearance.logo_type == "image/png"
 
 
-def test_change_page_offers_presets_and_two_previews(admin_client):
+def test_change_page_offers_presets_and_three_previews(admin_client):
     set_appearance(accent="#a23b72", font="rounded")
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     assert 'name="remove_logo"' not in html  # nothing to remove yet
@@ -176,9 +176,13 @@ def test_change_page_offers_presets_and_two_previews(admin_client):
     assert 'data-accent="#f2b705"' in html
     assert "Pages in dark mode use a lighter shade of this colour" in html
     assert "theming/appearance-admin.js" in html
-    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    all_sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    assert len(all_sources) == 3
+    sources = [src for src in all_sources if src.startswith(PREVIEW_URL + "?")]
     assert len(sources) == 2
-    assert all(src.startswith(PREVIEW_URL + "?") for src in sources)
+    (email_source,) = [src for src in all_sources if src not in sources]
+    assert email_source.startswith(PREVIEW_URL + "email/?")
+    assert parse_qs(urlsplit(email_source).query)["accent"] == ["#a23b72"]
     queries = [parse_qs(urlsplit(src).query) for src in sources]
     assert sorted(q["mode"][0] for q in queries) == ["dark", "light"]
     assert all(q["accent"] == ["#a23b72"] and q["font"] == ["rounded"] for q in queries)
