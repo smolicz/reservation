@@ -16,10 +16,11 @@
 </style>
 {% endblock %}
 
+{# Django's own content block, with the panel at the top of the main column so the sidebar lines up with it. #}
 {% block content %}
-{% coming_up request.user as upcoming %}
-{% if upcoming is not None %}
-{% include "admin/signups/_coming_up.html" with upcoming=upcoming %}
-{% endif %}
-{{ block.super }}
+<div id="content-main">
+  {% coming_up request.user as upcoming %}
+  {% if upcoming is not None %}{% include "admin/signups/_coming_up.html" with upcoming=upcoming %}{% endif %}
+  {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+</div>
 {% endblock %}

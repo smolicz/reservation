@@ -143,3 +143,26 @@ def test_query_count_does_not_grow_with_sessions(admin_client):
         s = make_session(starts_at=at(i + 2))
         make_signup(s)
     assert count_queries(admin_client) == one
+
+
+def test_title_links_to_the_session(admin_client):
+    s = make_session(title="Linked title")
+    html = page(admin_client)
+    assert f'<a href="{reverse("admin:signups_session_change", args=[s.pk])}" class="cu-title">Linked title</a>' in html
+    assert ">Open<" not in html
+
+
+def test_date_reads_like_the_rest_of_the_site(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    make_session(starts_at=timezone.make_aware(timezone.datetime(2031, 1, 4, 10, 0)))
+    assert "Sat, Jan. 4, 2031, 10:00" in page(admin_client)  # Django's English DATE_FORMAT, as elsewhere
+    german = admin_client.get(INDEX, HTTP_ACCEPT_LANGUAGE="de").content.decode()
+    assert "Sa, 4. Januar 2031, 10:00" in german
+
+
+def test_panel_sits_in_the_main_column_so_the_sidebar_lines_up(admin_client):
+    make_session()
+    html = page(admin_client)
+    main = html.index('<div id="content-main">')
+    assert main < html.index('class="module coming-up"') < html.index('id="content-related"')
+    assert html.count('<div id="content-main">') == 1
