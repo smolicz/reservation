@@ -1,4 +1,4 @@
-# Round 24: topics — design
+# Round 24: categories (first called topics) — design
 
 Date: 2026-12-16. Status: approved by the controller (the user asked for no
 questions; rulings are recorded here).
@@ -107,3 +107,187 @@ Topic colours or icons; several topics chosen at once; filtering the
 calendar feed, the programme or the admin list by topic (the admin list may
 get a plain list filter, which Django gives for free, if the builder finds it
 costs one line).
+
+## 7. Merge order
+
+Round 22 adds `signups/migrations/0008_sessionnote.py`; this round's
+migration is `0009_category.py` on top of it and is written only after round
+22 is on the working branch.
+
+## 8. Builder check (binding over §1–§6)
+
+A read-only builder check at c9657a0 found the points below. Where they
+differ from earlier sections, this section wins.
+
+**Ruling 228 — the word.** "Thema" fits "Basteln" but not "Babys" or
+"Eltern", which are audiences. The organiser's word for both is
+**Kategorie**. The English text says **Category / Categories** and the code
+says the same, so the model, the query parameter and the files match what
+people read: model `Category`, field `Session.categories`, parameter
+`?category=<slug>`, helper module `signups/categories.py`, partials
+`_category_row.html` and `_category_labels.html`, tests
+`tests/test_categories*.py`. Wherever §1–§6 say topic, read category.
+
+8.1 **Migration.** `signups/migrations/0009_category.py`, depending on
+`("signups", "0008_sessionnote")`; generated after round 22 is merged.
+
+8.2 **The list stays one query plus one.** Filtering in SQL would add a join
+to the annotated sum in `upcoming_sessions` (views.py) and make "categories
+in use" depend on the filter. So: `upcoming_sessions` gains
+`.prefetch_related("categories")` (runs after any slice, so the editor
+preview's `limit=3` still works). The home view always loads the full,
+unfiltered list; categories in use are collected from the prefetched
+`session.categories.all()` (category order, no duplicates); the filter is
+applied in Python on the slug. The view reads `request.GET.get("category",
+"")` (a repeated parameter takes the last value; other parameters are
+ignored). The helpers live in `signups/categories.py`; `home` changes by a
+few lines.
+
+8.3 **Ruling 224 and Ruling 227 together.** Binding order:
+- Fewer than two categories in use: `?category` is ignored entirely. No row,
+  all sessions, no extra query.
+- The slug is in use: filter by it.
+- Otherwise one `Category.objects.filter(slug=…).exists()`. True: the empty
+  state with **Show all sessions**, and the row. False: all sessions,
+  **All** current.
+Ruling 227 now reads: one extra query for the prefetch; a second only when
+the chosen slug is not in use.
+
+8.4 **Existing test.** `tests/test_preview_home.py` counts queries whose SQL
+contains `signups_session`; the prefetch's `signups_session_categories`
+matches too. Match `FROM "signups_session"` instead and expect one more query
+in total. The preview keeps the prefetch, so its cards show labels.
+
+8.5 **Query count.** New `test_home_query_count_does_not_grow`: warm up, then
+1 session with 1 category against 10 sessions with 5 categories and 3 shown
+chips give equal counts, with and without `?category=`; exactly one captured
+query contains `signups_session_categories`.
+
+8.6 **No canonical, no new noindex.** `base.html` already sends `noindex` on
+every page and `og:url` already drops the query string. Ruling 224's last
+sentence is dropped; `base.html` and `_meta.html` stay untouched (round 20
+edits `_meta.html`). Only `{% block title %}` in `home.html` changes:
+"Kleinkinder – <club>", as `session_detail.html` does, for a known slug
+only. The language switch keeps `?category` already.
+
+8.7 **Slugs.** Set on first save, never changed on rename (shared links keep
+working). `slugify(name)`; empty result (e.g. "???") gives `category`; a
+clash gets `-2`, `-3`, with the base cut so the suffix fits; retry on
+`IntegrityError`. `slug` is `SlugField(max_length=50, unique=True,
+editable=False)`. `name` max 40, unique ignoring case
+(`UniqueConstraint(Lower("name"))`, with a friendly form error). Meta
+`ordering = ["order", "name"]`, verbose names "category"/"categories".
+
+8.8 **Demo and Remove examples.** `Category.is_example =
+BooleanField(default=False, editable=False)`. `create_examples` uses
+`get_or_create` by translated name (`_()` msgids "Toddlers" →
+"Kleinkinder", "School children" → "Schulkinder", "Whole family" → "Ganze
+Familie"; the demo runs under `settings.LANGUAGE_CODE`) and sets the flag
+only when it created the row. Gym → Toddlers + Whole family; forest → Whole
+family; lantern → School children (three in use, so the demo shows the row).
+`remove_all_examples` deletes, in the same transaction after the sessions,
+`Category.objects.filter(is_example=True, sessions__isnull=True)`; its return
+value is unchanged. Tests: a category not marked is kept; an example
+category a real session uses is kept.
+
+8.9 **Copy.** `_copied_values` (admin.py) adds `values["categories"] =
+list(source.categories.values_list("pk", flat=True))`. Update the exact
+`initial == {…}` assertion in `tests/test_copy_session.py` (it gains
+`"categories": []`); add a copy test with two categories, and one that an
+unchanged copy POST does not list `categories` in `changed_data`.
+
+8.10 **Admin.**
+- `"categories"` goes after `"map_link"` in `session_fields`.
+- `formfield_for_manytomany` gives `CheckboxSelectMultiple` with
+  `can_add_related = False` (Django's "+" popup does not update checkboxes),
+  and help text with the link **Edit categories** only when the user has
+  `signups.add_category`. `change_form.html` is not touched (round 22 edits
+  it).
+- `CategoryAdmin`: `list_display = ["name", "order", "coming_sessions"]`,
+  `list_editable = ["order"]` (the name is edited on its form; Ruling 222
+  said name and order). The count is `Count("sessions", filter=Q(ends_at ≥
+  now, not cancelled), distinct=True)`, the home page's definition. It sits
+  under the app "Sign-ups" in Django's order ("Sessions → Topics" was
+  wrong).
+- `SessionAdmin.list_filter` gains `"categories"` (one line).
+- Permissions: organisers get the new ones through their usual group; the
+  app grants no permissions in code.
+
+8.11 **Labels.** Not `.chip` (bold status pills in `.session-text .chips`).
+A separate `<ul class="categories" role="list">` after the meta lines and
+before `.chips`, each `<li class="category-label">`: normal weight,
+`--muted` text on `--bg`, 1px `--border` ring, `var(--radius)` corners
+(about 5.6:1 light, more in dark; the ring at least 3:1). A card shows three,
+then `<li>+N<span class="visually-hidden"> … more</span></li>` with a
+translatable plural ("%(n)s more" → "%(n)s weitere"; use the class the site
+already has for hidden text). Plain text: the card is already one link. One
+partial `_category_labels.html` serves the card and the session page (one
+include line in `session_detail.html` after the date lines, reading
+`session.categories.all()`; the `session_detail` view is not touched, round
+20 edits it).
+
+8.12 **Filter row.** `<nav aria-label="Categories"><ul role="list">` of
+links; `aria-current="page"` only on the chosen one, with
+`icons/check.svg` (`aria-hidden`) and a filled style; class `.category-chip`
+(not a clickable `.chip`), `display:inline-flex`, `min-height:44px` like
+`.cal-link`, the row wraps. Global `:focus-visible` already applies. Not
+rendered in the editor preview (`preview_mode`; the preview is `inert`), and
+the template defaults to no row when the variables are missing. There is no
+visible "Categories:" label, only the `aria-label`.
+
+8.13 **German.** Replaces the §4 table:
+
+| English | German |
+|---|---|
+| category / categories (model) | Kategorie / Kategorien |
+| Categories (nav label) | Kategorien |
+| All | Alle |
+| No sessions in this category right now. | In dieser Kategorie sind gerade keine Anlässe geplant. |
+| Show all sessions | Alle Anlässe anzeigen |
+| Edit categories | Kategorien bearbeiten |
+| %(n)s more (plural) | %(n)s weitere |
+| Coming sessions (admin column) | Kommende Anlässe |
+| Order | Reihenfolge |
+| Toddlers / School children / Whole family (demo) | Kleinkinder / Schulkinder / Ganze Familie |
+
+New `tests/test_german_round24.py` (controller).
+
+8.14 **Tests.** The repo has no browser harness; axe runs in the
+controller's browser check, not in the suite. Binding names
+(`tests/test_categories.py`, `tests/test_categories_home.py`,
+`tests/test_categories_admin.py`):
+`test_slug_from_name_and_clash_suffixes` ("Für Eltern" → `fur-eltern`, a
+second `-2`, "???" → `category`), `test_slug_survives_rename`,
+`test_name_unique_ignoring_case`, `test_ordering_by_order_then_name`,
+`test_deleting_a_category_keeps_sessions`,
+`test_row_hidden_with_one_category_in_use` (cancelled and past sessions do
+not count), `test_row_lists_all_then_categories_in_order`,
+`test_chosen_chip_has_aria_current_and_check` (exactly one
+`aria-current="page"`; "All" carries it without a parameter),
+`test_filter_keeps_month_headings`,
+`test_known_unused_category_gives_empty_state`,
+`test_unknown_or_odd_slug_shows_all_without_error` (`nope`, `%00`,
+`<script>`, 500 × `a`, repeated parameter, extra parameter → 200),
+`test_title_has_category`, `test_category_ignored_with_one_in_use`,
+`test_labels_max_three_plus_n`, `test_labels_on_session_page`,
+`test_home_query_count_does_not_grow`,
+`test_admin_list_counts_coming_sessions_only`,
+`test_admin_order_editable_in_list`,
+`test_session_form_shows_checkboxes_and_edit_link_by_permission`,
+`test_copy_takes_categories`, `test_copy_unchanged_categories_not_changed`,
+`test_demo_categories_and_remove`, and one smoke test that the `.ics` feed
+is unchanged.
+
+8.15 **Where the edits go** (rounds 20–23 run in parallel):
+- `models.py`: `Session.categories` after the `is_example` line; `Category`
+  between `Session` and `Signup` (round 22 appends `SessionNote`).
+- `admin.py`: `session_fields`, `_copied_values`, one new
+  `formfield_for_manytomany`, `CategoryAdmin` at the end. Not `get_urls` or
+  `render_change_form` (rounds 21 and 22).
+- `views.py`: only `upcoming_sessions` and `home` (round 20 edits
+  `session_detail` and adds a view).
+- `site.css`: one block `/* Categories (round 24) */` right after the
+  `.session-text .chips` rule (round 23's block sits before the print
+  section).
+- Templates: `home.html` (row, title block, labels include) and one include
+  line in `session_detail.html`.
