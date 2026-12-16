@@ -1,7 +1,7 @@
 "use strict";
 // Appearance page extras; the form works without them.
 (function () {
-  // Suggestions for the second colour (round 27), in OKLCH: Bjorn Ottosson's OKLab, in polar form.
+  // Second-colour suggestions in OKLCH (OKLab in polar form).
   function oklch(hex) {
     const [r, g, b] = [1, 3, 5].map((i) => {
       const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -39,10 +39,9 @@
 
   const apart = (a, b) => 180 - Math.abs((Math.abs(a - b) % 360) - 180); // degrees round the circle
 
-  // Up to three picture colours that are not grey and differ from the club colour by 30 degrees
-  // of hue (from a grey any colour does), then the complement and split complement (for a grey:
-  // orange, green, blue), each skipped within 20 degrees of one shown. Lightness kept in 0.45-0.8,
-  // chroma at least 0.1, so black, navy or white get colours; never the club colour (Ruling 345).
+  // Up to three non-grey picture colours 30 degrees of hue from the club colour, then the
+  // complement and split complement (a grey: orange, green, blue), 20 degrees apart.
+  // Lightness 0.45-0.8, chroma at least 0.1; never the club colour (Ruling 345).
   function suggestions(club, found) {
     const [L, C, h] = oklch(club);
     const own = [...new Set(found)].filter((colour) => {
@@ -183,7 +182,7 @@
   });
 
   // Up to five main colours of a logo or cover picture, as "#rrggbb", most common first.
-  // Photos (strict) keep only lightness 0.2-0.8: pale skies and dark shadows make poor club colours.
+  // Photos (strict) keep only lightness 0.2-0.8: skies and shadows make poor club colours.
   function mainColours(img, strict) {
     const [dark, light] = strict ? [0.4, 1.6] : [0.24, 1.84];
     const context = document.createElement("canvas").getContext("2d");
@@ -211,7 +210,7 @@
     }
     const kept = [];
     for (const bucket of Object.values(buckets).sort((a, b) => b[1] - a[1])) {
-      // Drop small shares (soft edges of a shape) and near-repeats: same lightness band, hue one step away.
+      // Drop small shares (soft edges) and near-repeats: same lightness band, hue one step away.
       if (bucket[1] >= counted / 20 && !kept.some(([key]) => key % 3 === bucket[0] % 3 && (Math.abs(key - bucket[0]) + 3) % 72 <= 6)) {
         kept.push(bucket);
       }
@@ -285,7 +284,7 @@
     reloadPreviews();
   }
 
-  // A chosen cover file shows in the previews from an object URL, revoked when the file changes.
+  // A chosen cover file shows in the previews from an object URL, revoked on change.
   coverUpload?.addEventListener("change", function () {
     coverUrl && URL.revokeObjectURL(coverUrl);
     coverUrl = coverUpload.files[0] ? URL.createObjectURL(coverUpload.files[0]) : null;

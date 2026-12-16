@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 10:28+0100\n"
+"POT-Creation-Date: 2026-12-16 10:51+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1653,6 +1653,30 @@ msgid "Always light"
 msgstr "Immer hell"
 
 msgctxt "earlier look"
+msgid "Same font for headings"
+msgstr "Gleiche Schrift für Überschriften"
+
+msgctxt "earlier look"
+msgid "Headings: Standard"
+msgstr "Überschriften: Standard"
+
+msgctxt "earlier look"
+msgid "Headings: Rounded"
+msgstr "Überschriften: Abgerundet"
+
+msgctxt "earlier look"
+msgid "Headings: Classic"
+msgstr "Überschriften: Klassisch"
+
+msgctxt "earlier look"
+msgid "Headings: Modern"
+msgstr "Überschriften: Modern"
+
+msgctxt "earlier look"
+msgid "Headings: Easy to read"
+msgstr "Überschriften: Gut lesbar"
+
+msgctxt "earlier look"
 msgid "Light header"
 msgstr "Kopfzeile hell"
 
@@ -1822,6 +1846,9 @@ msgstr "Modern"
 msgid "Easy to read"
 msgstr "Gut lesbar"
 
+msgid "Same as the text"
+msgstr "Wie der Text"
+
 msgid "Square"
 msgstr "Eckig"
 
@@ -1876,6 +1903,17 @@ msgstr "Hintergrund"
 
 msgid "Font"
 msgstr "Schrift"
+
+msgid "Font for headings"
+msgstr "Schrift für Überschriften"
+
+msgid ""
+"For the club name, page titles and session names. A clear contrast works "
+"best, for example Classic headings with Modern text."
+msgstr ""
+"Für den Vereinsnamen, die Seitentitel und die Namen der Anlässe. Ein "
+"deutlicher Gegensatz wirkt am besten, zum Beispiel Überschriften in "
+"«Klassisch» mit Text in «Modern»."
 
 msgid "Corners"
 msgstr "Ecken"

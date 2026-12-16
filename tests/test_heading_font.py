@@ -773,7 +773,7 @@ def test_it_comes_before_the_second_colour(admin_client):
     EarlierLook.objects.create(**{**MODERN, "heading_font": "rounded", "second_colour": "#e07a2e"},
                                used_until=timezone.now())
     assert labels(admin_client) == [
-        "Modern · Headings: Rounded · Club-colour header · second colour #E07A2E"]
+        "Modern · Headings: Rounded · Club-colour header · Second colour #E07A2E"]
 
 
 @pytest.mark.parametrize("heading,label", [
