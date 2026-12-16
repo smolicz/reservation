@@ -237,3 +237,20 @@ Where one of them contradicts a ruling above, this section wins.
 - **Ruling 576 — German help text (corrects 565).** The label says «Karten», so the help
   text says it too: «Wie sich die Karten auf den Seiten der Familien von der Seite
   abheben.»
+- **Ruling 576a — the select and the buttons come with the field (moves part of plan task
+  3 to task 1).** (Builder.) Once `card_style` is in `LOOK`, two existing checks fail
+  until the editor shows it: every look field must sit in a section
+  (test_editor_sections), and a saved style's or an earlier look's button must carry the
+  whole look (test_own_styles, test_earlier_looks). So the select in **Shapes and header**
+  and the `data-card_style` attributes land with the field in task 1, and the suite passes
+  at every commit. Task 3 keeps the previews, the earlier-look labels, `_NOT_IN_A_STYLE`
+  and the script.
+- **Ruling 576b — pins Ruling 575 does not list.** (Builder.) The field in the look also
+  reaches these, each changed only in its literal, as round 30 did for the text size:
+  - the look dictionaries the tests post and compare gain `"card_style": "soft"`:
+    `form_data` in test_appearance_admin, `BASE` in test_earlier_looks, test_heading_font,
+    test_own_styles and test_text_size, and `OLD` in test_pattern_band and
+    test_picture_cards;
+  - test_own_styles counts a style button's data attributes: 11 becomes 12;
+  - test_own_styles checks that migration 0015 made `SavedStyle` with every look field; it
+    now leaves out `card_style`, which 0018 adds.

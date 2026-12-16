@@ -16,8 +16,8 @@ CACHE_SECONDS = 60
 # Columns that pages never read: only the views that serve them do.
 BLOB_FIELDS = ("logo", "cover_large", "cover_small")
 # The fields that make a look, in the form's order.
-LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "header",
-        "pattern", "layout", "text_size", "dark_mode")
+LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "card_style",
+        "header", "pattern", "layout", "text_size", "dark_mode")
 
 
 def _invalid_colour():
@@ -109,6 +109,15 @@ class Appearance(models.Model):
         SOFT = "soft", _("Soft")
         ROUND = "round", _("Round")
 
+    class CardStyle(models.TextChoices):
+        """How the cards stand out (Ruling 552): today's shadow, a thin line, or a thick line
+        with a solid offset shadow."""
+        SOFT = "soft", _("Soft shadow")
+        # Translators: a style for the cards: a thin line and no shadow.
+        OUTLINE = "outline", _("Outlined")
+        # Translators: a style for the cards: a thick dark outline and a solid offset shadow.
+        BOLD = "bold", _("Bold")
+
     class Header(models.TextChoices):
         LIGHT = "light", _("Light")
         COLOUR = "colour", _("Club colour")
@@ -158,6 +167,11 @@ class Appearance(models.Model):
     )
     corners = models.CharField(
         _("Corners"), max_length=10, choices=Corners, default=Corners.SOFT
+    )
+    card_style = models.CharField(
+        # Translators: the editor's choice of how the boxes on the families' pages look.
+        _("Cards"), max_length=10, choices=CardStyle, default=CardStyle.SOFT,
+        help_text=_("How the boxes on the families' pages stand out from the page."),
     )
     header = models.CharField(
         _("Header"), max_length=10, choices=Header, default=Header.LIGHT,
@@ -306,6 +320,7 @@ class StoredLook(models.Model):
     font = models.CharField(max_length=10, default=Appearance.Font.STANDARD)
     heading_font = models.CharField(max_length=10, default=Appearance.HeadingFont.SAME)
     corners = models.CharField(max_length=10, default=Appearance.Corners.SOFT)
+    card_style = models.CharField(max_length=10, default=Appearance.CardStyle.SOFT)
     header = models.CharField(max_length=10, default=Appearance.Header.LIGHT)
     pattern = models.CharField(max_length=10, default=Appearance.Pattern.NONE)
     layout = models.CharField(max_length=10, default=Appearance.Layout.LIST)

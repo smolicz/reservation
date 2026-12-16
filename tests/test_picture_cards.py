@@ -49,7 +49,7 @@ HELP = ("Picture cards show each session's picture large, in up to three columns
         "Best when most sessions have a picture.")
 OLD = {"accent": "#1f6f5c", "background": "plain", "font": "standard", "corners": "soft",
        "header": "light", "pattern": "none", "layout": "cards", "dark_mode": "auto",
-       "second_colour": "", "heading_font": "same", "text_size": "standard"}
+       "second_colour": "", "heading_font": "same", "text_size": "standard", "card_style": "soft"}
 
 
 @pytest.fixture(autouse=True)
@@ -94,7 +94,7 @@ def test_models_need_no_further_migration():
 
 def test_layout_is_part_of_the_look_after_pattern():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "header", "pattern", "layout", "text_size", "dark_mode")  # round 27 added the second colour, round 28 the heading font, round 30 the text size
+                    "card_style", "header", "pattern", "layout", "text_size", "dark_mode")  # round 27 added the second colour, round 28 the heading font, round 30 the text size
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 

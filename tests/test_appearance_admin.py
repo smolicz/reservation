@@ -39,7 +39,7 @@ def form_data(**changes):
         "accent": "#1f6f5c", "background": "plain", "font": "standard",
         "corners": "soft", "header": "light", "dark_mode": "auto", "club_name": "", "welcome_text": "",
         "pattern": "none", "layout": "list", "second_colour": "", "heading_font": "same",
-        "text_size": "standard",
+        "text_size": "standard", "card_style": "soft",
     }
     data.update(changes)
     return data

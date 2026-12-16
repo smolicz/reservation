@@ -85,9 +85,9 @@ class AppearanceForm(forms.ModelForm):
     class Meta:
         model = Appearance
         fields = [
-            "accent", "second_colour", "background", "font", "heading_font", "corners", "header",
-            "pattern", "layout", "text_size", "dark_mode", "logo_alone", "club_name", "welcome_text",
-            "notice_text", "notice_until", "contact_email", "links",
+            "accent", "second_colour", "background", "font", "heading_font", "corners", "card_style",
+            "header", "pattern", "layout", "text_size", "dark_mode", "logo_alone", "club_name",
+            "welcome_text", "notice_text", "notice_until", "contact_email", "links",
         ]
         field_classes = {"notice_text": OneLineField}
         # The email box as wide as a web address box: the admin's 20em cut a club address off.
