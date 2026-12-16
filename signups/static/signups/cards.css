@@ -18,6 +18,15 @@ body:has(.session-cards) { --col: 64rem; }
   box-shadow: inset 0 0 0 1.5px var(--accent-edge), 0 0 0 4px var(--card);
 }
 .session-cards .session-text { grid-area: 2 / 1; align-self: start; padding: 3.4rem 1.25rem 1.25rem; }
+/* One column: wider crops, so a phone shows the first name without scrolling. */
+@media (max-width: 36.99rem) {
+  .session-cards .session-thumb { aspect-ratio: 2 / 1; }
+  .session-panel { aspect-ratio: 4 / 1; }
+}
+/* Three columns: the welcome and calendar cards end on a column edge. */
+@media (min-width: 55rem) {
+  .welcome, .subscribe { max-width: calc((200% - 1rem) / 3); }
+}
 .session-cards-pattern-dots { --tile: url("../theming/patterns/dots.svg"); --size: 24px 24px; }
 .session-cards-pattern-waves { --tile: url("../theming/patterns/waves.svg"); --size: 48px 32px; }
 .session-cards-pattern-confetti { --tile: url("../theming/patterns/confetti.svg"); --size: 48px 48px; }
@@ -30,6 +39,7 @@ body:has(.session-cards) { --col: 64rem; }
 }
 @media (forced-colors: active) {
   .session-cards .session-panel::before { content: none; }
+  .session-cards .date-tile { outline: 2px solid CanvasText; }
 }
 /* On paper: one card under the other, laid out as in the list. */
 @media print {

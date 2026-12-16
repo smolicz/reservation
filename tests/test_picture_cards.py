@@ -421,7 +421,7 @@ def rule(selector):
 
 
 def test_cards_css_stays_within_budget():
-    assert len(CARDS_CSS.read_bytes()) <= 3000
+    assert len(CARDS_CSS.read_bytes()) <= 3500  # the final review added 500 (Rulings 323, 325, 327)
     # site.css is not touched (§8.6): it knows nothing of cards.
     assert "session-cards" not in SITE_CSS.read_text() and "session-panel" not in SITE_CSS.read_text()
 
@@ -497,3 +497,47 @@ def test_panel_pattern_is_drawn_only_where_masks_work():
     printed = after.split("@media print {", 1)[1]
     assert re.search(r"\.session-panel \{ display: none; \}", printed)
     assert re.search(r"\.session-cards \{ display: block; \}", printed)
+
+
+# ---- Final review (Rulings 323–327) ----
+
+def media_block(text, query):
+    start = text.index("@media " + query + " {")
+    depth, i = 0, text.index("{", start)
+    for i in range(i, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        if depth == 0:
+            return text[start:i + 1]
+    raise AssertionError(query)
+
+
+def test_one_column_has_shorter_pictures_and_panels():
+    """Ruling 323: 2:1 pictures and 4:1 panels in one column; 3:2 stays from two columns."""
+    block = media_block(css(), "(max-width: 36.99rem)")
+    assert re.search(r"\.session-cards \.session-thumb \{\s*aspect-ratio: 2 / 1;\s*\}", block)
+    assert re.search(r"\.session-panel \{\s*aspect-ratio: 4 / 1;\s*\}", block)
+    # Two columns start at 37rem (the sizes breakpoint), so the media query ends just before.
+    assert "aspect-ratio: 3 / 2;" in rule(".session-cards .session-thumb, .session-panel")
+
+
+def test_a_long_word_breaks_inside_the_session_text():
+    """Ruling 324: the grid items of a session's text may shrink, in the list and the cards."""
+    assert re.search(r"(?:^|\n)\.session-text > \* \{\s*min-width: 0;\s*\}", SITE_CSS.read_text())
+
+
+def test_date_tile_has_an_outline_in_forced_colours():
+    """Ruling 325: forced colours drop the tile's rings; an outline keeps its edge."""
+    block = media_block(css(), "(forced-colors: active)")
+    assert re.search(r"\.session-cards \.date-tile \{\s*outline: 2px solid CanvasText;\s*\}", block)
+
+
+def test_chips_keep_a_pill_on_one_line_and_a_box_on_two():
+    """Ruling 326."""
+    chip = re.search(r"\n\.chip \{(.*?)\}", SITE_CSS.read_text(), re.S).group(1)
+    assert "border-radius: 1.1em;" in chip and "999px" not in chip
+
+
+def test_welcome_and_calendar_cards_span_two_columns_with_three():
+    """Ruling 327: from 55rem (three columns) they end on a column edge."""
+    block = media_block(css(), "(min-width: 55rem)")
+    assert re.search(r"\.welcome, \.subscribe \{\s*max-width: calc\(\(200% - 1rem\) / 3\);\s*\}", block)

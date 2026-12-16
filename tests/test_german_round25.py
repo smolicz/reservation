@@ -41,4 +41,4 @@ def test_earlier_look_layout_in_german(admin_client):
     EarlierLook.objects.create(**{**MODERN, "layout": "list", "corners": "round"},
                                used_until=now - timedelta(hours=1))
     first, second = row_buttons(editor(admin_client).replace("Zuletzt verwendet", "Recently used"))
-    assert "Als Bildkarten" in first and "Als Liste" in second
+    assert "Startseite mit Bildkarten" in first and "Startseite als Liste" in second  # Ruling 328

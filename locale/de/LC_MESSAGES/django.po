@@ -1635,11 +1635,11 @@ msgstr "Konfettimuster"
 
 msgctxt "earlier look"
 msgid "List"
-msgstr "Als Liste"
+msgstr "Startseite als Liste"
 
 msgctxt "earlier look"
 msgid "Picture cards"
-msgstr "Als Bildkarten"
+msgstr "Startseite mit Bildkarten"
 
 msgctxt "earlier look"
 msgid "Dark mode follows the device"
