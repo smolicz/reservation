@@ -16,6 +16,13 @@
     <button type="button" class="button" data-copy="share-text" data-done="{% translate 'Copied' %}" data-failed="{% translate 'Select the text and copy it' %}" hidden>{% translate "Copy text" %}</button>
     <a class="button" href="{{ share_whatsapp }}" target="_blank" rel="noopener noreferrer">{% translate "Open in WhatsApp" %}</a>
   </div>
+  {% url 'admin:signups_session_share_picture' original.pk as share_picture_url %}
+  <div class="form-row">
+    <span class="share-label">{% translate "Picture" %}</span>
+    <img class="share-preview" src="{{ share_picture_url }}" width="216" height="270" loading="lazy" alt="{% translate 'Preview of the share picture' %}" style="display:block; max-width:100%; height:auto; margin:6px 0 8px; border:1px solid var(--border-color); border-radius:8px; background:var(--darkened-bg)">
+    <button type="button" class="button" data-share-file="{{ share_picture_url }}" data-title="{{ share_title }}" data-download="share-picture-download" hidden>{% translate "Share picture" %}</button>
+    <a id="share-picture-download" class="button" href="{{ share_picture_url }}" download="{{ share_picture_name }}">{% translate "Download picture (PNG)" %}</a>
+  </div>
   <div class="form-row">
     <span class="share-label">{% translate "Print" %}</span>
     <a class="button" href="{% url 'admin:signups_session_poster' original.pk %}">{% translate "Poster (A4) with QR code" %}</a>

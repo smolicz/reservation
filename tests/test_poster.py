@@ -36,6 +36,10 @@ def qr_url(s):
     return reverse("admin:signups_session_qr", args=[s.pk])
 
 
+def share_picture_url(s):
+    return reverse("admin:signups_session_share_picture", args=[s.pk])
+
+
 def fixed_session(**overrides):
     tz = timezone.get_current_timezone()
     starts = datetime(2027, 3, 6, 14, 0, tzinfo=tz)
@@ -69,25 +73,27 @@ def test_urls():
     assert reverse("admin:signups_session_qr", args=[7]) == "/admin/signups/session/7/qr.png"
 
 
-@pytest.mark.parametrize("url", [poster_url, qr_url])
+@pytest.mark.parametrize("url", [poster_url, qr_url, share_picture_url])
 def test_anonymous_redirects_to_admin_login(client, url):
     r = client.get(url(make_session()))
     assert r.status_code == 302
     assert r["Location"].startswith(reverse("admin:login"))
 
 
-@pytest.mark.parametrize("url", [poster_url, qr_url])
+@pytest.mark.parametrize("url", [poster_url, qr_url, share_picture_url])
 def test_staff_without_session_permission_gets_403(client, url):
     assert staff(client).get(url(make_session())).status_code == 403
 
 
-@pytest.mark.parametrize("url", [poster_url, qr_url])
+@pytest.mark.parametrize("url", [poster_url, qr_url, share_picture_url])
 @pytest.mark.parametrize("codename", ["view_session", "change_session"])
 def test_view_or_change_permission_is_enough(client, url, codename):
     assert staff(client, codename).get(url(make_session())).status_code == 200
 
 
-@pytest.mark.parametrize("name", ["admin:signups_session_poster", "admin:signups_session_qr"])
+@pytest.mark.parametrize("name", [
+    "admin:signups_session_poster", "admin:signups_session_qr", "admin:signups_session_share_picture",
+])
 def test_unknown_session_404(admin_client, name):
     assert admin_client.get(reverse(name, args=[99999])).status_code == 404
 

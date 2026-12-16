@@ -243,3 +243,16 @@ def picture_version(updated_at) -> str:
 
 def picture_url(public_id: str, size: str, updated_at) -> str:
     return reverse("session_picture", args=[public_id, size]) + "?v=" + picture_version(updated_at)
+
+
+def picture_facts(session: Session) -> SessionPicture | None:
+    """The session's picture without its bytes, or None.
+
+    Never `session.picture`: that loads both renditions' bytes."""
+    return SessionPicture.objects.defer("large", "small").filter(session_id=session.pk).first()
+
+
+def large_picture_bytes(session: Session) -> bytes | None:
+    """Only the large rendition's bytes, read on their own."""
+    data = SessionPicture.objects.filter(session_id=session.pk).values_list("large", flat=True).first()
+    return bytes(data) if data else None

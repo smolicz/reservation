@@ -411,10 +411,14 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             saved = Session.objects.get(pk=obj.pk) if request.method == "POST" else obj
             context["share_cancelled"] = saved.is_cancelled
             if not saved.is_cancelled:
+                from signups.share_picture import share_picture_name
+
                 text = share_text(saved)
                 context["share_link"] = session_url(saved)
                 context["share_text"] = text
                 context["share_whatsapp"] = whatsapp_url(text)
+                context["share_title"] = saved.title
+                context["share_picture_name"] = share_picture_name(saved)
         context["has_picture"] = _picture_of(obj) is not None
         return super().render_change_form(request, context, add, change, form_url, obj)
 
@@ -428,6 +432,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         from signups.attendance import attendance_view
         from signups.penalties import penalties_view
         from signups.poster import poster_view, qr_view
+        from signups.share_picture import share_picture_view
 
         return [
             path("penalties/", self.admin_site.admin_view(penalties_view), name="signups_penalties"),
@@ -442,6 +447,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 name="signups_session_poster",
             ),
             path("<int:pk>/qr.png", self.admin_site.admin_view(qr_view), name="signups_session_qr"),
+            path(
+                "<int:pk>/share.png",
+                self.admin_site.admin_view(share_picture_view),
+                name="signups_session_share_picture",
+            ),
         ] + super().get_urls()
 
     def get_actions(self, request):

@@ -1,0 +1,704 @@
+"""The share picture: a 1080 × 1350 PNG of a session for chats, feeds and print.
+
+Drawn per request with Pillow in the club's self-hosted font and light colours
+(Rulings 116–123)."""
+import io
+import re
+import unicodedata
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import lru_cache, partial
+from pathlib import Path
+
+from django.conf import settings
+from django.http import Http404, HttpResponse
+from django.utils import translation
+from django.utils.formats import date_format
+from django.utils.text import slugify
+from django.utils.timezone import localtime
+from django.utils.translation import gettext as _
+from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
+
+from signups.links import session_url
+from signups.pictures import large_picture_bytes, picture_facts
+from signups.poster import _session_for
+from signups.qr import qr_image
+from theming.models import Appearance
+from theming.palette import Palette, mix
+from theming.theme import FONT_FACES, FONT_SUBSETS, Theme, club_name, current_theme
+
+WIDTH, HEIGHT = 1080, 1350
+PAD = 64
+CONTENT_WIDTH = WIDTH - 2 * PAD  # 952
+# Tried in this order until everything above the sign-up block ends by BOTTOM_LIMIT (§8.5).
+PICTURE_HEIGHTS = (600, 520, 440)
+TITLE_SIZES = (76, 68, 62, 56)
+TITLE_LINES = 3
+TITLE_LEADING = 1.16  # at least: lines also clear a capital umlaut under a descender
+TILE_WIDTH, TILE_HEIGHT = 176, 196
+TITLE_X = PAD + TILE_WIDTH + 32  # 272
+TITLE_WIDTH = WIDTH - PAD - TITLE_X  # 744
+FACTS_GAP = 40
+FACTS_SIZE = 38
+FACTS_LEADING = 1.45
+EXAMPLE_SIZE = 32
+EXAMPLE_GAP = 32
+EXAMPLE_PAD = (22, 14)  # across, down
+BOTTOM_LIMIT = 1030
+# The sign-up block never moves: the QR code at the bottom right, the words beside it.
+QR_SIZE = 232
+QR_X, QR_Y = WIDTH - PAD - QR_SIZE, HEIGHT - PAD - QR_SIZE  # 784, 1054
+SIGN_UP_TOP = 1090
+SIGN_UP_WIDTH = QR_X - 40 - PAD  # 680
+SIGN_UP_SIZE = 52
+SIGN_UP_GAP = 22
+LINK_SIZE = 34
+LINK_LEADING = 1.3
+# Weights as the pages use them (Ruling 117).
+TITLE_WEIGHT = 800
+FACTS_WEIGHT = 500
+EXAMPLE_WEIGHT = 700
+SIGN_UP_WEIGHT = 800
+LINK_WEIGHT = 500
+
+# The club plate on the picture, the date tile, the club name when there is no picture.
+PLATE_X = PLATE_Y = 48
+PLATE_PAD = (28, 18)  # across, down
+PLATE_SIZE = 34
+PLATE_WEIGHT = 700
+PLATE_WIDTH = WIDTH - 2 * PLATE_X  # 984
+TILE_TEXT = ((30, 700), (88, 800), (30, 600))  # weekday, day, month: (size, weight)
+TILE_GAP = 18
+TILE_EDGE = 3  # the site's 1.5 px outline, at the picture's scale
+WEEKDAY_TRACKING = 0.06  # em, as the site spaces the weekday
+CLUB_SIZES = (88, 76, 64, 52)
+CLUB_WEIGHT = 800
+FOCUS_ANCHORS = {"top": 0.0, "middle": 0.5, "bottom": 1.0}
+SUPERSAMPLE = 4  # shapes are drawn at four times the size, for smooth edges
+
+FONT_DIR = Path(__file__).resolve().parent.parent / "theming" / "static" / "theming" / "fonts"
+ELLIPSIS = "…"
+TRIM = " ,;:.-‐–—·/"  # not left in front of "…"
+
+
+# ---- Text the fonts can draw (Ruling 118) ----
+
+def _parse_ranges(ranges: str) -> tuple[tuple[int, int], ...]:
+    parts = []
+    for part in ranges.split(","):
+        low, _dash, high = part.strip().removeprefix("U+").partition("-")
+        parts.append((int(low, 16), int(high or low, 16)))
+    return tuple(parts)
+
+
+SUBSET_RANGES = tuple((subset, _parse_ranges(ranges)) for subset, ranges in FONT_SUBSETS)
+DROPPED_CATEGORIES = {"Cc", "Cf", "Cs", "Co"}
+
+
+def _subset_of(char: str) -> str | None:
+    code = ord(char)
+    for subset, ranges in SUBSET_RANGES:  # latin first
+        if any(low <= code <= high for low, high in ranges):
+            return subset
+    return None
+
+
+def clean_text(text: str) -> str:
+    """The text as the fonts can draw it: NFC, every kind of space a plain one,
+    without control and format characters (zero-width joiners, soft hyphens) and
+    without characters neither subset file has (emoji, other scripts); no doubled
+    spaces. The pages still show the text as typed."""
+    text = unicodedata.normalize("NFC", text)
+    kept = []
+    for char in text:
+        if char.isspace():
+            kept.append(" ")
+        elif unicodedata.category(char) not in DROPPED_CATEGORIES and _subset_of(char):
+            kept.append(char)
+    return " ".join("".join(kept).split())
+
+
+def font_runs(text: str) -> list[tuple[str, str]]:
+    """``[(subset, run), ...]``: each character goes to the file whose range holds it;
+    a combining mark stays with the character before it. Expects clean text."""
+    runs: list[tuple[str, str]] = []
+    for char in text:
+        if runs and unicodedata.category(char) == "Mn":
+            subset = runs[-1][0]
+        else:
+            subset = _subset_of(char) or SUBSET_RANGES[0][0]
+        if runs and runs[-1][0] == subset:
+            runs[-1] = (subset, runs[-1][1] + char)
+        else:
+            runs.append((subset, char))
+    return runs
+
+
+# ---- Fonts ----
+
+@lru_cache(maxsize=256)
+def _font(stem: str, subset: str, size: int, weight: int) -> ImageFont.FreeTypeFont:
+    """One subset file at one size and weight. The files are variable fonts whose
+    default is their lightest weight, so the weight is always set (§8.1)."""
+    font = ImageFont.truetype(str(FONT_DIR / f"{stem}-{subset}-wght-normal.woff2"), size)
+    font.set_variation_by_axes([weight])
+    return font
+
+
+def text_width(text: str, stem: str, size: int, weight: int) -> float:
+    return sum(_font(stem, subset, size, weight).getlength(run) for subset, run in font_runs(text))
+
+
+@lru_cache(maxsize=256)
+def _vertical(stem: str, size: int, weight: int) -> tuple[int, int, int]:
+    """(cap height, descender depth, height of a capital umlaut): text is placed by
+    what the eye sees, not by the font's line box."""
+    font = _font(stem, SUBSET_RANGES[0][0], size, weight)
+    return (
+        -font.getbbox("H", anchor="ls")[1],
+        font.getbbox("gjpqy", anchor="ls")[3],
+        -font.getbbox("ÄÖÜ", anchor="ls")[1],
+    )
+
+
+def _title_advance(stem: str, size: int) -> int:
+    """Baseline to baseline: never so tight that an "Ü" touches a "g" above it."""
+    _cap, descent, umlaut = _vertical(stem, size, TITLE_WEIGHT)
+    return max(round(size * TITLE_LEADING), descent + umlaut + 4)
+
+
+# ---- Lines ----
+
+Fits = Callable[[str], bool]
+VOWELS = set("aeiouy")
+KEPT_TOGETHER = {"ch", "ck", "ph", "th", "sh", "sc", "qu", "gh"}
+
+
+def _fits(stem: str, size: int, weight: int, width: float) -> Fits:
+    return lambda text: text_width(text, stem, size, weight) <= width
+
+
+def _pieces(text: str) -> list[tuple[str, bool]]:
+    """The text between break opportunities, each with whether a space comes before it.
+    A line may break at a space and after a hyphen inside a word."""
+    pieces = []
+    for word in text.split(" "):
+        if word:
+            parts = re.split(r"(?<=[-\u2010])(?=\w)", word)
+            pieces += [(part, index == 0) for index, part in enumerate(parts)]
+    return pieces
+
+
+def _is_vowel(char: str) -> bool:
+    return unicodedata.normalize("NFD", char)[:1].lower() in VOWELS
+
+
+def _syllable_break(word: str, at: int) -> bool:
+    """A rough German and English rule: between two consonants that are not kept
+    together ("Nachmit-tag", "Bastel-nachmittag"), or before the one consonant
+    between two vowels ("Na-tur")."""
+    before, after = word[at - 1], word[at]
+    if not (before.isalpha() and after.isalpha()):
+        return False
+    if not _is_vowel(before) and not _is_vowel(after):
+        return (before + after).lower() not in KEPT_TOGETHER
+    following = word[at + 1:at + 2]
+    return _is_vowel(before) and not _is_vowel(after) and bool(following) and _is_vowel(following)
+
+
+def _hyphenate(word: str, fits: Fits) -> tuple[str, str]:
+    """(head with "-", rest) for a word wider than the line: as much as fits,
+    at a syllable when one is near the end of that."""
+    low, high, most = 1, len(word) - 1, 1
+    while low <= high:
+        middle = (low + high) // 2
+        if fits(word[:middle] + "-"):
+            most, low = middle, middle + 1
+        else:
+            high = middle - 1
+    for at in range(most, max(2, int(most * 0.6)) - 1, -1):
+        if len(word) - at >= 3 and _syllable_break(word, at):
+            return word[:at] + "-", word[at:]
+    while most > 1 and unicodedata.category(word[most]) == "Mn":
+        most -= 1  # a mark stays with its letter
+    return word[:most] + "-", word[most:]
+
+
+def _wrap(text: str, fits: Fits, hyphenate: bool) -> list[str] | None:
+    """Lines filled greedily. A piece wider than a whole line is hyphenated, or,
+    without `hyphenate`, the text does not fit (None)."""
+    lines, line = [], ""
+    for piece, spaced in _pieces(text):
+        candidate = line + (" " if spaced and line else "") + piece
+        if fits(candidate):
+            line = candidate
+            continue
+        if line:
+            lines.append(line)
+        line = piece
+        while not fits(line):
+            if not hyphenate or len(line) < 2:
+                return None
+            head, line = _hyphenate(line, fits)
+            lines.append(head)
+    if line:
+        lines.append(line)
+    return lines
+
+
+def _balanced(text: str, measure: Callable[[str], float], width: float) -> list[str] | None:
+    """Whole-word lines of about equal length, as CSS `text-wrap: balance` makes them:
+    the narrowest width that needs no more lines than the full width does."""
+    lines = _wrap(text, lambda line: measure(line) <= width, hyphenate=False)
+    if lines is None or len(lines) < 2:
+        return lines
+    low, high = 1, int(width)
+    while low < high:
+        middle = (low + high) // 2
+        trial = _wrap(text, lambda line: measure(line) <= middle, hyphenate=False)
+        if trial is not None and len(trial) <= len(lines):
+            high = middle
+        else:
+            low = middle + 1
+    return _wrap(text, lambda line: measure(line) <= low, hyphenate=False)
+
+
+def _with_ellipsis(text: str, fits: Fits) -> str:
+    """As much of the text as fits with "…" after it, ending at a word when that
+    loses little."""
+    low, high, most = 0, len(text), 0
+    while low <= high:
+        middle = (low + high) // 2
+        if fits(text[:middle].rstrip(TRIM) + ELLIPSIS):
+            most, low = middle, middle + 1
+        else:
+            high = middle - 1
+    while 0 < most < len(text) and unicodedata.category(text[most]) == "Mn":
+        most -= 1
+    cut = text[:most]
+    space = cut.rfind(" ")
+    if space > 0.7 * len(cut):
+        cut = cut[:space]
+    return cut.rstrip(TRIM) + ELLIPSIS
+
+
+def shorten(text: str, fits: Fits) -> str:
+    """The text on one line, ending in "…" when it is too long."""
+    return text if fits(text) else _with_ellipsis(text, fits)
+
+
+def _clipped(text: str, fits: Fits, max_lines: int) -> list[str]:
+    """At most `max_lines` lines, hyphenating where needed; the last ends in "…"
+    when text is left over."""
+    lines = _wrap(text, fits, hyphenate=True) or []
+    if len(lines) <= max_lines:
+        return lines
+    return [*lines[:max_lines - 1], _with_ellipsis(lines[max_lines - 1], fits)]
+
+
+# ---- Texts and layout ----
+
+@dataclass(frozen=True)
+class Texts:
+    """What the picture says, cleaned for the fonts (Ruling 118)."""
+
+    club: str
+    title: str
+    when: str
+    place: str
+    weekday: str
+    day: str
+    month: str
+    example: str
+    sign_up: str
+    link: str  # without the scheme
+
+
+def _clean_link(url: str) -> str:
+    return url.split("://", 1)[-1]
+
+
+def texts_for(session) -> Texts:
+    """The session's texts in the installation's language (Ruling 122), dates as
+    the pages write them (§8.8)."""
+    with translation.override(settings.LANGUAGE_CODE):
+        start, end = localtime(session.starts_at), localtime(session.ends_at)
+        when = "{weekday}, {date} · {start}–{end}".format(
+            weekday=date_format(start, "l"),
+            date=date_format(start, "DATE_FORMAT"),
+            start=date_format(start, "H:i"),
+            end=date_format(end, "H:i"),
+        )
+        weekday, day, month = date_format(start, "D"), date_format(start, "j"), date_format(start, "M")
+        sign_up = _("Sign up now")
+        example = _("Example: this session does not take place.") if session.is_example else ""
+    return Texts(
+        club=clean_text(club_name()),
+        title=clean_text(session.title),
+        when=clean_text(when),
+        place=clean_text(session.place),
+        weekday=clean_text(weekday).upper(),
+        day=clean_text(day),
+        month=clean_text(month),
+        example=clean_text(example),
+        sign_up=clean_text(sign_up),
+        link=clean_text(_clean_link(session_url(session))),
+    )
+
+
+Box = tuple[int, int, int, int]
+
+
+@dataclass(frozen=True)
+class Layout:
+    picture_height: int
+    title_size: int
+    title_lines: tuple[str, ...]
+    title_baselines: tuple[int, ...]
+    title_bottom: int
+    tile: Box
+    facts_top: int
+    when_line: str
+    when_baseline: int
+    place_line: str
+    place_baseline: int
+    example_line: str
+    example_box: Box | None
+    example_baseline: int
+    bottom: int  # of everything above the sign-up block
+    sign_up_line: str
+    sign_up_baseline: int
+    link_lines: tuple[str, ...]
+    link_size: int
+    link_baselines: tuple[int, ...]
+
+
+def _title_options(title: str, stem: str) -> list[list[tuple[int, list[str]]]]:
+    """Groups of (size, lines) to try, best group first: whole words in three lines
+    or fewer; then with words hyphenated; then "…" at the smallest size (Ruling 119)."""
+    whole, hyphenated = [], []
+    for size in TITLE_SIZES:
+        lines = _balanced(title, partial(text_width, stem=stem, size=size, weight=TITLE_WEIGHT), TITLE_WIDTH)
+        if lines is not None and len(lines) <= TITLE_LINES:
+            whole.append((size, lines))
+        lines = _wrap(title, _fits(stem, size, TITLE_WEIGHT, TITLE_WIDTH), hyphenate=True)
+        if lines is not None and len(lines) <= TITLE_LINES:
+            hyphenated.append((size, lines))
+    smallest = TITLE_SIZES[-1]
+    clipped = [(smallest, _clipped(title, _fits(stem, smallest, TITLE_WEIGHT, TITLE_WIDTH), TITLE_LINES))]
+    return [group for group in (whole, hyphenated, clipped) if group]
+
+
+def _sign_up_block(texts: Texts, stem: str) -> dict:
+    sign_up = shorten(texts.sign_up, _fits(stem, SIGN_UP_SIZE, SIGN_UP_WEIGHT, SIGN_UP_WIDTH))
+    # One line if it fits; else it breaks only before the session's code, like the poster's,
+    # and a very long address gets smaller.
+    head, marker, tail = texts.link.rpartition("/s/")
+    lines, size = [texts.link], LINK_SIZE
+    if head and text_width(texts.link, stem, size, LINK_WEIGHT) > SIGN_UP_WIDTH:
+        lines = [head, marker + tail]
+    while size > 20 and any(text_width(line, stem, size, LINK_WEIGHT) > SIGN_UP_WIDTH for line in lines):
+        size -= 2
+    lines = [shorten(line, _fits(stem, size, LINK_WEIGHT, SIGN_UP_WIDTH)) for line in lines]
+    sign_up_cap = _vertical(stem, SIGN_UP_SIZE, SIGN_UP_WEIGHT)[0]
+    link_cap, link_descent, _umlaut = _vertical(stem, size, LINK_WEIGHT)
+    advance = round(size * LINK_LEADING)
+    height = sign_up_cap + SIGN_UP_GAP + link_cap + (len(lines) - 1) * advance + link_descent
+    # Centred beside the QR code, never above SIGN_UP_TOP.
+    top = max(SIGN_UP_TOP, QR_Y + (QR_SIZE - height) // 2)
+    first_link = top + sign_up_cap + SIGN_UP_GAP + link_cap
+    return {
+        "sign_up_line": sign_up,
+        "sign_up_baseline": top + sign_up_cap,
+        "link_lines": tuple(lines),
+        "link_size": size,
+        "link_baselines": tuple(first_link + index * advance for index in range(len(lines))),
+    }
+
+
+def _arrange(texts: Texts, stem: str, picture_height: int, title_size: int, title_lines,
+             facts: dict, sign_up: dict) -> Layout:
+    tile_top = picture_height + PAD
+    tile = (PAD, tile_top, PAD + TILE_WIDTH, tile_top + TILE_HEIGHT)
+    cap, descent, _umlaut = _vertical(stem, title_size, TITLE_WEIGHT)
+    advance = _title_advance(stem, title_size)
+    # A title shorter than the tile sits in its middle (capitals to the last baseline);
+    # a taller one starts level with it.
+    block = cap + (len(title_lines) - 1) * advance
+    title_top = tile_top + max(0, (TILE_HEIGHT - block) // 2)
+    baselines = tuple(title_top + cap + index * advance for index in range(len(title_lines)))
+    title_bottom = baselines[-1] + descent if baselines else tile_top
+    facts_top = max(tile[3], title_bottom) + FACTS_GAP
+    facts_cap, facts_descent, _umlaut = _vertical(stem, FACTS_SIZE, FACTS_WEIGHT)
+    when_baseline = facts_top + facts_cap
+    place_baseline = when_baseline + round(FACTS_SIZE * FACTS_LEADING)
+    bottom = place_baseline + facts_descent
+    example_line, example_box, example_baseline = facts["example_line"], None, 0
+    if example_line:
+        example_cap, example_descent, _umlaut = _vertical(stem, EXAMPLE_SIZE, EXAMPLE_WEIGHT)
+        across, down = EXAMPLE_PAD
+        top = bottom + EXAMPLE_GAP
+        example_baseline = top + down + example_cap
+        width = round(text_width(example_line, stem, EXAMPLE_SIZE, EXAMPLE_WEIGHT)) + 2 * across
+        example_box = (PAD, top, PAD + width, example_baseline + example_descent + down)
+        bottom = example_box[3]
+    return Layout(
+        picture_height=picture_height,
+        title_size=title_size,
+        title_lines=tuple(title_lines),
+        title_baselines=baselines,
+        title_bottom=title_bottom,
+        tile=tile,
+        facts_top=facts_top,
+        when_line=facts["when_line"],
+        when_baseline=when_baseline,
+        place_line=facts["place_line"],
+        place_baseline=place_baseline,
+        example_line=example_line,
+        example_box=example_box,
+        example_baseline=example_baseline,
+        bottom=bottom,
+        **sign_up,
+    )
+
+
+def layout(texts: Texts, stem: str) -> Layout:
+    """Where everything goes (§8.5). Pure: the same texts and font give the same layout."""
+    facts_fit = _fits(stem, FACTS_SIZE, FACTS_WEIGHT, CONTENT_WIDTH)
+    facts = {
+        "when_line": shorten(texts.when, facts_fit),
+        "place_line": shorten(texts.place, facts_fit),
+        "example_line": shorten(
+            texts.example, _fits(stem, EXAMPLE_SIZE, EXAMPLE_WEIGHT, CONTENT_WIDTH - 2 * EXAMPLE_PAD[0])
+        ) if texts.example else "",
+    }
+    sign_up = _sign_up_block(texts, stem)
+    for group in _title_options(texts.title, stem):
+        # The picture gives way last: every title size is tried under each height (§8.5).
+        for height in PICTURE_HEIGHTS:
+            for size, lines in group:
+                arranged = _arrange(texts, stem, height, size, lines, facts, sign_up)
+                if arranged.bottom <= BOTTOM_LIMIT:
+                    return arranged
+    # Nothing fits: the smallest picture and two lines of the smallest title.
+    smallest = TITLE_SIZES[-1]
+    lines = _clipped(texts.title, _fits(stem, smallest, TITLE_WEIGHT, TITLE_WIDTH), 2)
+    return _arrange(texts, stem, PICTURE_HEIGHTS[-1], smallest, lines, facts, sign_up)
+
+
+# ---- Drawing ----
+
+def _rgb(colour: str) -> tuple[int, int, int]:
+    return ImageColor.getrgb(colour)
+
+
+def _draw_line(draw, x: float, baseline: int, text: str, stem: str, size: int, weight: int,
+               fill: str, centre: bool = False, tracking: float = 0) -> None:
+    """One line, run by run, each in the file that has its characters (§8.7).
+    With `tracking` (extra pixels after each letter) letter by letter."""
+    runs = font_runs(text)
+    if tracking:
+        runs = [(subset, char) for subset, run in runs for char in run]
+    if centre:
+        x -= (text_width(text, stem, size, weight) + tracking * (len(runs) - 1)) / 2
+    for subset, run in runs:
+        font = _font(stem, subset, size, weight)
+        draw.text((x, baseline), run, font=font, fill=fill, anchor="ls")
+        x += font.getlength(run) + tracking
+
+
+def _rounded_mask(size: tuple[int, int], radius: int) -> Image.Image:
+    width, height = size
+    big = Image.new("L", (width * SUPERSAMPLE, height * SUPERSAMPLE), 0)
+    ImageDraw.Draw(big).rounded_rectangle(
+        (0, 0, big.width - 1, big.height - 1), radius * SUPERSAMPLE, fill=255
+    )
+    return big.reduce(SUPERSAMPLE)
+
+
+def _rounded(image: Image.Image, box: Box, radius: int, fill: str) -> None:
+    left, top, right, bottom = box
+    image.paste(_rgb(fill), box, _rounded_mask((right - left, bottom - top), radius))
+
+
+def _shadow(image: Image.Image, box: Box, radius: int) -> None:
+    """A soft shadow under a plate, so a white plate still stands out from a light photo."""
+    left, top, right, bottom = box
+    blur, drop, margin = 10, 4, 32
+    mask = Image.new("L", (right - left + 2 * margin, bottom - top + 2 * margin), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (margin, margin, margin + right - left - 1, margin + bottom - top - 1), radius, fill=70
+    )
+    image.paste((0, 0, 0), (left - margin, top - margin + drop), mask.filter(ImageFilter.GaussianBlur(blur)))
+
+
+def _radius(theme: Theme) -> int:
+    """The club's corner setting at the picture's scale: square 8, soft 20, round 36 px (§8.4)."""
+    return int(theme.radius[:-2]) * 2
+
+
+def _top_picture(session, theme: Theme) -> tuple[bytes, str] | None:
+    """(JPEG bytes, focus) of the session's picture, else of the club cover, else None (§8.3)."""
+    facts = picture_facts(session)
+    if facts is not None:
+        data = large_picture_bytes(session)
+        if data:
+            return data, facts.focus
+    if theme.cover is not None:
+        # The cached appearance has no picture bytes: read only the large cover.
+        data = Appearance.objects.filter(pk=1).values_list("cover_large", flat=True).first()
+        if data:
+            return bytes(data), Appearance.load().cover_focus
+    return None
+
+
+def _cropped(data: bytes, height: int, focus: str) -> Image.Image | None:
+    """The picture scaled and cut to fill the top, keeping the part the focus names."""
+    try:
+        with Image.open(io.BytesIO(data), formats=["JPEG"]) as source:
+            return ImageOps.fit(
+                source.convert("RGB"), (WIDTH, height), Image.Resampling.LANCZOS,
+                centering=(0.5, FOCUS_ANCHORS.get(focus, 0.5)),
+            )
+    except (OSError, SyntaxError, ValueError):
+        return None  # a damaged file: the club colour instead
+
+
+def _plate(image: Image.Image, draw, name: str, stem: str, palette: Palette, radius: int) -> None:
+    across, down = PLATE_PAD
+    name = shorten(name, _fits(stem, PLATE_SIZE, PLATE_WEIGHT, PLATE_WIDTH - 2 * across))
+    if not name:
+        return
+    cap = _vertical(stem, PLATE_SIZE, PLATE_WEIGHT)[0]
+    height = 2 * down + round(PLATE_SIZE * 1.2)
+    width = round(text_width(name, stem, PLATE_SIZE, PLATE_WEIGHT)) + 2 * across
+    box = (PLATE_X, PLATE_Y, PLATE_X + width, PLATE_Y + height)
+    _shadow(image, box, radius)
+    _rounded(image, box, radius, palette.card)
+    # The capitals sit in the middle of the plate.
+    _draw_line(draw, PLATE_X + across, PLATE_Y + (height + cap) // 2, name, stem, PLATE_SIZE,
+               PLATE_WEIGHT, palette.text)
+
+
+def _club_block(image: Image.Image, draw, name: str, stem: str, palette: Palette, height: int) -> None:
+    """No picture: the top in the club colour, with soft rings and the club name."""
+    image.paste(_rgb(palette.accent), (0, 0, WIDTH, height))
+    layer = Image.new("L", (WIDTH * SUPERSAMPLE, height * SUPERSAMPLE), 0)
+    rings = ImageDraw.Draw(layer)
+    # (centre x, centre y, radius, ring width; 0 for a disc), clear of the top left.
+    for x, y, r, width in ((1010, 40, 250, 64), (1010, 40, 110, 0), (40, height - 10, 170, 40)):
+        box = [value * SUPERSAMPLE for value in (x - r, y - r, x + r, y + r)]
+        if width:
+            rings.ellipse(box, outline=255, width=width * SUPERSAMPLE)
+        else:
+            rings.ellipse(box, fill=255)
+    ring = _rgb(mix(palette.on_accent, palette.accent, 0.09))
+    image.paste(ring, (0, 0, WIDTH, height), layer.reduce(SUPERSAMPLE))
+    if not name:
+        return
+    for size in CLUB_SIZES:
+        lines = _balanced(name, partial(text_width, stem=stem, size=size, weight=CLUB_WEIGHT), CONTENT_WIDTH)
+        if lines is not None and len(lines) <= 2:
+            break
+    else:
+        lines = _clipped(name, _fits(stem, size, CLUB_WEIGHT, CONTENT_WIDTH), 2)
+    cap = _vertical(stem, size, CLUB_WEIGHT)[0]
+    advance = round(size * 1.12)
+    first = (height - (cap + (len(lines) - 1) * advance)) // 2 + cap
+    for index, line in enumerate(lines):
+        _draw_line(draw, WIDTH / 2, first + index * advance, line, stem, size, CLUB_WEIGHT,
+                   palette.on_accent, centre=True)
+
+
+def _tile(image: Image.Image, draw, texts: Texts, lay: Layout, stem: str, palette: Palette,
+          radius: int) -> None:
+    """The member pages' date tile: club colour, outlined so a light colour still
+    stands out from the page."""
+    left, top, right, bottom = lay.tile
+    _rounded(image, lay.tile, radius, palette.edge)
+    inner = (left + TILE_EDGE, top + TILE_EDGE, right - TILE_EDGE, bottom - TILE_EDGE)
+    _rounded(image, inner, max(radius - TILE_EDGE, 0), palette.accent)
+    caps = [_vertical(stem, size, weight)[0] for size, weight in TILE_TEXT]
+    baseline = top + (TILE_HEIGHT - sum(caps) - 2 * TILE_GAP) // 2
+    parts = (texts.weekday, texts.day, texts.month)
+    for index, (text, cap, (size, weight)) in enumerate(zip(parts, caps, TILE_TEXT)):
+        baseline += cap
+        text = shorten(text, _fits(stem, size, weight, TILE_WIDTH - 24))
+        tracking = round(size * WEEKDAY_TRACKING, 1) if index == 0 else 0
+        _draw_line(draw, (left + right) / 2, baseline, text, stem, size, weight, palette.on_accent,
+                   centre=True, tracking=tracking)
+        baseline += TILE_GAP
+
+
+def draw_picture(texts: Texts, lay: Layout, stem: str, palette: Palette, radius: int,
+                 top_picture: tuple[bytes, str] | None, link: str) -> Image.Image:
+    image = Image.new("RGB", (WIDTH, HEIGHT), _rgb(palette.bg))
+    draw = ImageDraw.Draw(image)
+    picture = None
+    if top_picture is not None:
+        data, focus = top_picture
+        picture = _cropped(data, lay.picture_height, focus)
+    if picture is not None:
+        image.paste(picture, (0, 0))
+        _plate(image, draw, texts.club, stem, palette, radius)
+    else:
+        _club_block(image, draw, texts.club, stem, palette, lay.picture_height)
+
+    _tile(image, draw, texts, lay, stem, palette, radius)
+    for line, baseline in zip(lay.title_lines, lay.title_baselines):
+        _draw_line(draw, TITLE_X, baseline, line, stem, lay.title_size, TITLE_WEIGHT, palette.text)
+    _draw_line(draw, PAD, lay.when_baseline, lay.when_line, stem, FACTS_SIZE, FACTS_WEIGHT, palette.text)
+    _draw_line(draw, PAD, lay.place_baseline, lay.place_line, stem, FACTS_SIZE, FACTS_WEIGHT, palette.muted)
+    if lay.example_box:
+        # Framed in ink, as on the poster.
+        left, top, right, bottom = lay.example_box
+        _rounded(image, lay.example_box, radius, palette.text)
+        _rounded(image, (left + 3, top + 3, right - 3, bottom - 3), max(radius - 3, 0), palette.bg)
+        _draw_line(draw, left + EXAMPLE_PAD[0], lay.example_baseline, lay.example_line, stem,
+                   EXAMPLE_SIZE, EXAMPLE_WEIGHT, palette.text)
+
+    # The call to sign up in the club's link colour, as the pages' links are.
+    _draw_line(draw, PAD, lay.sign_up_baseline, lay.sign_up_line, stem, SIGN_UP_SIZE, SIGN_UP_WEIGHT,
+               palette.link)
+    for line, baseline in zip(lay.link_lines, lay.link_baselines):
+        _draw_line(draw, PAD, baseline, line, stem, lay.link_size, LINK_WEIGHT, palette.muted)
+    # White with its quiet zone; the rounding stays well inside the quiet zone.
+    code = qr_image(link, QR_SIZE).convert("RGB")
+    image.paste(code, (QR_X, QR_Y), _rounded_mask((QR_SIZE, QR_SIZE), min(radius, 24)))
+    return image
+
+
+def share_picture_png(session) -> bytes:
+    """The share picture of a session, light whatever the club's dark mode (Ruling 123)."""
+    theme = current_theme()
+    # "Standard" is each device's own letters, which the server does not have (Ruling 117).
+    stem = FONT_FACES.get(Appearance.load().font, FONT_FACES["modern"])[1]
+    texts = texts_for(session)
+    image = draw_picture(
+        texts, layout(texts, stem), stem, theme.light, _radius(theme), _top_picture(session, theme),
+        session_url(session),
+    )
+    out = io.BytesIO()
+    image.save(out, format="PNG", compress_level=6)
+    return out.getvalue()
+
+
+# ---- The organiser view ----
+
+def share_picture_name(session) -> str:
+    """The download's file name, ASCII: ``<club-slug>-<public_id>.png``."""
+    return f"{slugify(club_name()) or 'session'}-{session.public_id}.png"
+
+
+def share_picture_view(request, pk: int):
+    """Organisers only, with the poster's permission rule; drawn on every request,
+    so a change to the session shows at once (Ruling 116)."""
+    session = _session_for(request, pk)
+    if session.is_cancelled:
+        raise Http404  # Ruling 121: nothing to share
+    response = HttpResponse(share_picture_png(session), content_type="image/png")
+    response["Content-Disposition"] = f'inline; filename="{share_picture_name(session)}"'
+    response["Cache-Control"] = "no-store"
+    response["Content-Language"] = settings.LANGUAGE_CODE
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
