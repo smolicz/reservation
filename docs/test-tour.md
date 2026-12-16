@@ -53,9 +53,10 @@ Then open that address on the phone.
 
 Open **Website → Appearance**. The page is in sections (**Your club**, **Notice**,
 **Colours**, **Letters**, **Shapes and header**, **Home page**, **Cover picture**,
-**Contact**, **Your styles**). The previews follow every change at once: on a wide
-screen (about 1400 pixels and more) they stay beside the form as you scroll; on a
-narrower one they are below it, and **See the previews** at the top jumps there.
+**Contact**, **Your styles**). The previews follow every change at once: wherever
+there is room, on most laptops too, they stay beside the form as you scroll; folding
+the admin menu away (**«**) gives more room. On a narrower screen they are below the
+form, and **See the previews** at the top jumps there.
 
 1. Type a club name and save.
    **Expect:** the first step is ticked off on the start page.
