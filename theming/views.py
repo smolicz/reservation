@@ -10,7 +10,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_safe
 
 from theming.icons import ICONS, icons_version, render_icon
-from theming.look_preview import forget
+from theming.look_preview import (
+    COOKIE, NotAPreview, PreviewEnded, forget, keep_from_caches, read_token, wear,
+)
 from theming.models import Appearance, version_of
 from theming.theme import current_theme
 
@@ -177,4 +179,31 @@ def look_end_view(request):
     and changes nothing on the site."""
     response = _home()
     forget(response)
+    return response
+
+
+@require_safe
+def look_preview_view(request, token):
+    """A preview link (Ruling 1003). A good one sets the cookie and goes home, never anywhere
+    else; one whose hours are over says so (410); anything else is not found. No login and no
+    limit: nothing is written (Ruling 1030)."""
+    try:
+        preview = read_token(token)
+    except NotAPreview:
+        raise Http404 from None
+    except PreviewEnded:
+        return _ended(request)
+    response = _home()
+    wear(response, request, token, preview.until)
+    return response
+
+
+def _ended(request):
+    """The 410 page, in the saved look whatever the cookie holds; it removes an old cookie and
+    no cache keeps it (Rulings 1003, 1030)."""
+    request.look_preview = None
+    response = render(request, "theming/look_ended.html", status=410)
+    if COOKIE in request.COOKIES:
+        forget(response)
+    keep_from_caches(response)
     return response

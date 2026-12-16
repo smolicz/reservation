@@ -1,0 +1,10 @@
+{% extends "signups/base.html" %}
+{% load i18n %}
+{% block meta %}{% endblock %}
+{% block title %}{% translate "This preview has ended." %} – {{ club_name }}{% endblock %}
+{% block content %}
+<div class="hero hero-mail">{% include "signups/icons/clock.svg" %}</div>
+<h1 class="centred">{% translate "This preview has ended." %}</h1>
+<p class="centred">{% translate "A preview link lasts two days. Ask the club for a new one, or see the site as it is." %}</p>
+<p class="centred"><a class="button" href="{% url 'home' %}">{% translate "To the home page" %}</a></p>
+{% endblock %}

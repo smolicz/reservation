@@ -15,4 +15,5 @@ urlpatterns = [
     path("brand/cover/small.jpg", views.brand_cover, {"size": "small"}, name="brand_cover_small"),
     # A look seen on a phone (round 54): the end first, so no token can stand for it (Ruling 1024).
     path("look/end/", views.look_end_view, name="look_end"),
+    path("look/<str:token>/", views.look_preview_view, name="look_preview"),
 ]

@@ -341,3 +341,10 @@ Where the build differs from or adds to §2 and §4, these record what was done.
   lines as it can. Its focus ring is white. On paper it is black on white with a black
   1 px edge, because browsers leave backgrounds off paper, and «End preview» is left out
   there.
+- **Ruling 1040e — the 410 page and the cookie's seconds.** The 410 page is
+  `theming/templates/theming/look_ended.html`, built like the 404 page: no share tags, the
+  heading as the page title with the club's name («This preview has ended. – Sonnenberg»), a
+  clock in the neutral hero circle, the sentence, and «To the home page» as a button. It
+  deletes the cookie only when the browser sends one, so a phone that never had a preview gets
+  no `Set-Cookie`. The cookie's `max_age` is what the link has left, rounded up to a whole
+  second, so a link opened in its last second still sets a cookie that ends with it.

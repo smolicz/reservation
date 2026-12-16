@@ -4,10 +4,13 @@ The link carries a look code (round 52) and the moment it ends, signed with the 
 key: ``{"c": code, "u": until}``, ``until`` in whole seconds since 1970 (Ruling 1024). Nothing is
 stored (Ruling 1002). The token holds its own end, so ``timezone.now`` decides, as it does
 everywhere else, and the cookie ends with the link."""
+import math
 from datetime import datetime, timezone as dt_timezone
 from typing import NamedTuple
 
+from django.conf import settings
 from django.core import signing
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.formats import date_format
@@ -95,11 +98,30 @@ def read_token(token: str, now=None) -> Preview:
     return Preview(data["c"], look, data["u"])
 
 
+def preview_link(token: str) -> str:
+    """The link's whole address: the site's own, as the families' links are, never the address
+    the organiser happens to use (Ruling 1024)."""
+    return settings.SITE_URL + reverse("look_preview", args=[token])
+
+
+def cookie_seconds(until: int, now=None) -> int:
+    """The cookie's ``max_age``: what the link has left, so cookie and link end together,
+    rounded up, so a live link's cookie never ends at once (Ruling 1003)."""
+    return max(0, math.ceil(seconds_left(until, now)))
+
+
 def keep_from_caches(response) -> None:
     """A page in a preview's look, or one that sets or deletes the cookie, is this browser's
     alone: no cache keeps it (Rulings 1005, 1030, 1040c)."""
     patch_cache_control(response, private=True, no_store=True)
     patch_vary_headers(response, ("Cookie",))
+
+
+def wear(response, request, token: str, until: int) -> None:
+    """Sets the cookie: HttpOnly, SameSite=Lax, Secure when the request is (Ruling 1003)."""
+    response.set_cookie(COOKIE, token, max_age=cookie_seconds(until), path="/",
+                        secure=request.is_secure(), httponly=True, samesite="Lax")
+    keep_from_caches(response)
 
 
 def forget(response) -> None:

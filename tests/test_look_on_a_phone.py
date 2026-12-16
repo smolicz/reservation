@@ -485,3 +485,168 @@ def test_the_band_ends_the_preview(client):
     html = client.get("/", **EN).content.decode()
     assert f"--accent:{accent_of(SAVED)};" in style_of(html)
     assert "look-preview-band" not in html
+
+
+# --- the families' two addresses (Rulings 1003, 1008, 1030; plan task 3) ------------------------
+
+from django.urls import resolve  # noqa: E402
+
+from theming.look_preview import preview_link  # noqa: E402
+
+ENDED = "This preview has ended."
+ENDED_TEXT = "A preview link lasts two days. Ask the club for a new one, or see the site as it is."
+
+
+def link_path(code=SEEN_CODE) -> tuple[str, int]:
+    token, until = make_token(code)
+    return reverse("look_preview", args=[token]), until
+
+
+def test_the_link_is_the_site_address_and_the_token(settings):
+    settings.SITE_URL = "https://club.example.ch"
+    token, _until = make_token(SEEN_CODE)
+    assert preview_link(token) == f"https://club.example.ch/look/{token}/"
+
+
+def test_the_end_comes_first_so_no_token_can_stand_for_it():
+    assert reverse("look_preview", args=["end"]) == "/look/end/"
+    assert resolve("/look/end/").url_name == "look_end"
+    token, _until = make_token(SEEN_CODE)
+    assert resolve(f"/look/{token}/").url_name == "look_preview"
+
+
+@pytest.mark.django_db
+def test_a_good_link_sets_the_cookie_and_goes_home(client, monkeypatch):
+    own()
+    at(monkeypatch, MADE)
+    path, until = link_path()
+    at(monkeypatch, MADE + timedelta(hours=1))
+    response = client.get(path, **EN)
+    assert response.status_code == 303
+    assert response["Location"] == "/"
+    cookie = response.cookies[COOKIE]
+    assert cookie.value == path.split("/")[2]
+    assert cookie["httponly"] is True and cookie["samesite"] == "Lax" and cookie["path"] == "/"
+    assert not cookie["secure"]  # only on a secure request
+    assert cookie["max-age"] == 47 * 60 * 60 == until - int((MADE + timedelta(hours=1)).timestamp())
+    assert set(response["Cache-Control"].split(", ")) == {"private", "no-store"}
+    html = client.get("/", **EN).content.decode()
+    assert f"--accent:{accent_of(SEEN)};" in style_of(html)
+    assert band_of(html)
+
+
+@pytest.mark.django_db
+def test_on_a_secure_request_the_cookie_is_secure(client):
+    own()
+    path, _until = link_path()
+    response = client.get(path, secure=True, **EN)
+    assert response.status_code == 303
+    assert response.cookies[COOKIE]["secure"] is True
+
+
+@pytest.mark.django_db
+def test_the_cookie_lasts_what_the_link_has_left(client, monkeypatch):
+    own()
+    at(monkeypatch, MADE)
+    path, _until = link_path()
+    at(monkeypatch, MADE + timedelta(hours=47, minutes=59))
+    assert client.get(path).cookies[COOKIE]["max-age"] == 60  # rounded up, never 0 for a live link
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("query", ["", "?next=https://elsewhere.example/", "?next=/privacy/",
+                                   "?url=//elsewhere.example"])
+def test_the_link_always_goes_to_the_home_page(client, query):
+    own()
+    path, _until = link_path()
+    response = client.get(path + query, HTTP_REFERER="https://elsewhere.example/", **EN)
+    assert response.status_code == 303 and response["Location"] == "/"
+
+
+@pytest.mark.django_db
+def test_a_new_link_replaces_an_ended_cookie(client, monkeypatch):
+    own()
+    at(monkeypatch, MADE)
+    wear(client, DEFAULT_CODE)
+    at(monkeypatch, MADE + timedelta(hours=49))
+    path, _until = link_path()
+    response = client.get(path)
+    assert response.status_code == 303
+    assert response.cookies[COOKIE].value == path.split("/")[2]
+    assert f"--accent:{accent_of(SEEN)};" in style_of(client.get("/", **EN).content.decode())
+
+
+@pytest.mark.django_db
+def test_an_ended_link_says_so_in_the_saved_look(client, monkeypatch):
+    own()
+    at(monkeypatch, MADE)
+    path, _until = link_path()
+    at(monkeypatch, MADE + timedelta(hours=48, seconds=1))
+    response = client.get(path, **EN)
+    assert response.status_code == 410
+    html = response.content.decode()
+    assert f"--accent:{accent_of(SAVED)};" in style_of(html)
+    assert "look-preview-band" not in html
+    assert re.search(r'<h1 class="centred">This preview has ended\.</h1>', html)
+    assert f"<p class=\"centred\">{ENDED_TEXT}</p>" in html
+    assert '<a class="button" href="/">To the home page</a>' in html
+    assert "<title>This preview has ended. – Sonnenberg</title>" in html
+    assert COOKIE not in response.cookies  # no cookie was set, and none is set now
+    assert set(response["Cache-Control"].split(", ")) == {"private", "no-store"}
+
+
+@pytest.mark.django_db
+def test_an_ended_link_removes_an_old_cookie_and_is_not_worn(client, monkeypatch):
+    """Ruling 1003: it sets no cookie and removes an old one; the page is in the saved look even
+    while the old cookie is still good."""
+    own()
+    at(monkeypatch, MADE)
+    path, _until = link_path(DEFAULT_CODE)
+    at(monkeypatch, MADE + timedelta(hours=48, seconds=1))
+    wear(client)  # a good preview, opened later
+    response = client.get(path, **EN)
+    assert response.status_code == 410
+    html = response.content.decode()
+    assert f"--accent:{accent_of(SAVED)};" in style_of(html)
+    assert f"--accent:{accent_of(SEEN)};" not in style_of(html)
+    assert "look-preview-band" not in html
+    assert deleted(response)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("token", ["nope", "a:b:c", "changed", "unreadable"])
+def test_a_link_that_is_not_one_is_not_found(client, token):
+    own()
+    if token == "changed":
+        token = changed(make_token(SEEN_CODE)[0], 30)
+    elif token == "unreadable":
+        token = signing.dumps({"c": "look2/x", "u": int(timezone.now().timestamp()) + 60}, salt=SALT)
+    response = client.get(reverse("look_preview", args=[token]), **EN)
+    assert response.status_code == 404
+    assert "This page does not exist" in response.content.decode()
+    assert COOKIE not in response.cookies
+
+
+@pytest.mark.django_db
+def test_opening_a_link_needs_no_login_and_writes_nothing(client, django_assert_max_num_queries):
+    own()
+    Appearance.load()
+    path, _until = link_path()
+    with django_assert_max_num_queries(0):
+        assert client.get(path).status_code == 303
+
+
+@pytest.mark.django_db
+def test_the_end_works_without_a_cookie_and_only_by_get(client):
+    response = client.get("/look/end/")
+    assert response.status_code == 303 and response["Location"] == "/"
+    assert deleted(response)
+    assert client.post("/look/end/").status_code == 405
+
+
+@pytest.mark.django_db
+def test_the_links_address_is_the_same_in_every_language(client):
+    own()
+    path, _until = link_path()
+    assert client.get(path, HTTP_ACCEPT_LANGUAGE="de").status_code == 303
+    assert client.get(path, HTTP_ACCEPT_LANGUAGE="en").status_code == 303
