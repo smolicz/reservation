@@ -1,0 +1,93 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block extrastyle %}{{ block.super }}
+{# Each choice, the until box, each date and the buttons are 44 px targets; each date's label holds its box (Ruling 1108). #}
+<style>
+.repeat-page form{max-inline-size:40rem}
+.repeat-page fieldset{min-inline-size:0;margin:0 0 1rem;padding:0;border:0}
+.repeat-page legend,.repeat-page .repeat-until>label{display:block;float:none;inline-size:auto;margin:0 0 4px;padding:0;font-weight:bold;color:var(--body-fg)}
+.repeat-page .repeat-choice,.repeat-page .repeat-date{display:flex;align-items:center;gap:8px;min-block-size:44px;padding:0;cursor:pointer}
+.repeat-page .repeat-choice input,.repeat-page .repeat-date input{flex:none;margin:0}
+.repeat-page .repeat-date input:disabled+span{color:var(--body-quiet-color)}
+.repeat-page .repeat-date input:disabled,.repeat-page .repeat-date:has(input:disabled){cursor:default}
+.repeat-page input[type=date]{border:1px solid var(--border-color);background:var(--body-bg);color:var(--body-fg);border-radius:4px;padding:5px 6px;min-height:44px;box-sizing:border-box;width:11rem;max-width:100%}
+@media (max-width:1024px){.repeat-page input[type=date]{font-size:1rem}}
+.repeat-page .errorlist{margin:0 0 4px;padding:0}
+.repeat-page .submit-row{margin:0 0 1.5rem}
+.repeat-page .submit-row input{min-block-size:44px;height:auto;margin:0;white-space:normal}
+</style>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} repeat-page{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'change' session.pk|admin_urlquote %}">{{ session|truncatewords:"18" }}</a>
+&rsaquo; {% translate "Repeat" %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+{# Step 1, the rule: a GET, so the browser's Back works (Rulings 1104, 1122). #}
+<form method="get" class="repeat-rule" novalidate>
+<fieldset class="repeat-every">
+<legend>{{ form.every.label }}</legend>
+{{ form.every.errors }}{% for radio in form.every %}<label class="repeat-choice">{{ radio.tag }} {{ radio.choice_label }}</label>
+{% endfor %}</fieldset>
+<div class="repeat-until">
+<label for="{{ form.until.id_for_label }}">{{ form.until.label }}</label>
+{{ form.until.errors }}{{ form.until }}
+</div>
+<div class="submit-row"><input type="submit" value="{% translate 'Show the dates' %}"{% if not dates %} class="default"{% endif %}></div>
+</form>
+{% if dates %}
+{# Step 2, the dates: the rule goes with them, and each tick is its step's number (Ruling 1116). #}
+<form method="post" class="repeat-make">{% csrf_token %}
+<input type="hidden" name="every" value="{{ every }}">
+<input type="hidden" name="until" value="{{ until|date:'Y-m-d' }}">
+{% if warning %}<p class="errornote">{{ warning }}</p>
+{% endif %}<fieldset class="repeat-dates">
+<legend>{% translate "Dates" %}</legend>
+{% for date in dates %}<label class="repeat-date"><input type="checkbox" name="step" value="{{ date.k }}"{% if date.taken %} disabled{% else %} checked{% endif %}> <span>{{ date.label }}{% if date.taken %} ({% translate "already there" %}){% endif %}</span></label>
+{% endfor %}</fieldset>
+<div class="submit-row"><input type="submit" value="{% translate 'Make the ticked sessions' %}" class="default"></div>
+</form>
+{{ make_labels|json_script:"repeat-make-labels" }}
+<script>
+// The button says how many sessions Make makes, in the page's own words for each count
+// (Rulings 1123, 1140d). Pressed once, as on the note page (Ruling 253): a second click
+// while the page is on its way would post again. The server's own check stays the guard.
+(function () {
+  var form = document.querySelector("form.repeat-make");
+  var button = form.querySelector("[type=submit]");
+  var labels = JSON.parse(document.getElementById("repeat-make-labels").textContent);
+  var busy = false;
+  function count() {
+    button.value = labels[form.querySelectorAll("input[name=step]:checked").length];
+  }
+  form.addEventListener("change", count);
+  form.addEventListener("submit", function (event) {
+    if (busy) {
+      event.preventDefault();
+      return;
+    }
+    busy = true;
+    setTimeout(function () { button.disabled = true; }, 0);
+  });
+  // Back on this page from the browser's history: the boxes may differ, and the button works again.
+  window.addEventListener("pageshow", function () {
+    busy = false;
+    button.disabled = false;
+    count();
+  });
+  count();
+})();
+</script>
+{% endif %}
+</div>
+{% endblock %}

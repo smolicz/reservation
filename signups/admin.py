@@ -1030,6 +1030,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 self.admin_site.admin_view(require_http_methods(["GET", "HEAD", "POST"])(self.cancel_view)),
                 name="signups_session_cancel",
             ),
+            path(
+                "<int:pk>/repeat/",
+                self.admin_site.admin_view(require_safe(self.repeat_view)),
+                name="signups_session_repeat",
+            ),
         ] + super().get_urls()
 
     def cancel_view(self, request, pk):
@@ -1039,6 +1044,15 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         if not self.has_change_permission(request):
             raise PermissionDenied
         return call_off_one(request, get_object_or_404(Session, pk=pk))
+
+    def repeat_view(self, request, pk):
+        """Repeat one session every one, two or four weeks (Rulings 1101, 1115): only for
+        those who may add sessions and see this one, as Copy (Ruling 172)."""
+        from signups.repeating import repeat
+
+        if not (self.has_add_permission(request) and self.has_view_permission(request)):
+            raise PermissionDenied
+        return repeat(request, get_object_or_404(Session, pk=pk))
 
     def hide_first_steps_view(self, request):
         request.session["first_steps_hidden"] = True

@@ -274,3 +274,30 @@ Where the build settles what §3 leaves open, these record what was done.
   weekly day from today on (the session's weekday, counted from today). The latest is
   then 363 to 365 days after today, and the list never passes 52 dates
   (`copying.MAX_DATES`). The proposed day stays twelve weeks after today.
+- **Ruling 1140b — a date's times are joined as in the session list.** The label is
+  `_day_and_date` and the start and end through `time_range`, the helper the session
+  list and the card use: the en dash is held to both times by word joiners, so
+  «09:00–11:00» never breaks over two lines on a phone.
+- **Ruling 1140c — the until box knows its latest day, and the server says why.** The
+  date box carries `max`, so the browser's picker greys out the days after it. The rule's
+  form is `novalidate`, as the admin's own forms are, so a day typed past it reaches the
+  server and gets «Up to one year after the session.» in the page's language. There is no
+  `min`: the first date depends on how often, and «No date fits. Choose a later day.»
+  covers it.
+- **Ruling 1140d — the button's words for each count come from the page.** The page
+  carries, with `json_script`, «Make %(n)d session(s)» for every count from 0 to the
+  number of free dates, made with `ngettext` on the server. The script only counts the
+  ticked boxes and picks that entry, so it has no words of its own and any language's
+  plural rules hold. Without the script the button reads «Make the ticked sessions». The
+  same script lets Make be pressed once, as the note and call-off pages do (Ruling 253):
+  without it, a double click's second answer, the one the browser shows, would be the
+  page again with «These dates are already there.» after the first had made them.
+- **Ruling 1140e — the page's heading and the session's date.** The `h1` is «Repeat
+  “%(title)s”» and the admin's subtitle (`h2`) under it is the session's own date and
+  times, in the dates' format, so the organiser sees what is repeated. The breadcrumbs
+  are Home › the app › Sessions › the session › Repeat (Ruling 1101), the session as the
+  change page names it.
+- **Ruling 1140f — step 2 is a GET with the rule's fields.** The page shows the dates
+  when the address has `every` or `until`. A rule that does not hold there (an unknown
+  «how often», a day that is no date, a day too late or too early) shows step 1 with the
+  error on its field, not a 400: only Make's POST answers 400 (Ruling 1116).
