@@ -155,3 +155,85 @@ the page transitions already are.
     lists.
   - Animating headings or the form.
   - A script fallback for browsers without support.
+
+## 4. The builder check (Rulings 641–656)
+
+A read-only builder check ran against HEAD after round 41 landed (migration 0018,
+editor script 15367 bytes). Its findings, decided:
+
+- **Ruling 641 — the theme carries it.** `Theme` gets `motion: str = "none"`, and
+  `theme_from` sets it from the appearance, falling back to "none" for any value not in
+  `Appearance.Motion.values`. `base.html` reads `theme.motion`; without this nothing
+  shows.
+- **Ruling 642 — where the sheet is linked (replaces the second bullet of Ruling 585).**
+  - `base.html` gets an empty `{% block motion %}{% endblock %}` right after
+    `{% block scripts %}{% endblock %}`, so the sheet comes after `cards.css` and
+    `spotlight.css`, which `home.html` links in its scripts block.
+  - Only `home.html` and `session_detail.html` fill it, with
+    `{% if theme.motion != "none" and not preview_mode %}<link rel="stylesheet" href="{% static 'signups/motion.css' %}">{% endif %}`.
+    Those are the only pages with something to move. The privacy, 404, CSRF, sent,
+    confirm and manage pages never link it.
+  - The attribute is simpler: `base.html` puts `data-motion` on `<html>` on every page
+    that extends it, whenever `theme.motion != "none"`. On a page without the sheet it
+    does nothing, just as `data-mode` does nothing on a page without dark rules.
+- **Ruling 643 — attribute order.** `<html lang="…" data-mode="…" data-motion="…">`:
+  motion last, so the existing exact `<html …>` pins hold while motion is "none".
+- **Ruling 644 — the labels (replaces Ruling 583's first choice and Ruling 594's table
+  rows for None and the earlier looks).**
+  - The first choice is `NONE = "none", _("No motion")`, not "None". Django admin's own
+    catalogue translates "None" as "-", and a project msgid "None" would override that
+    across the whole admin. "No motion" also matches "No pattern".
+  - The earlier-look labels are capitalised, like every other one, and joined with
+    " · ": `pgettext_lazy("earlier look", "No motion")`, `"Fade in"` and `"Rise"`.
+  - `_DIFFERENCES["motion"]` comes right after `card_style`.
+  - German: the choice «Keine Bewegung»; the earlier looks «Ohne Bewegung»,
+    «Einblenden» and «Hochgleiten». `# Translators:` comments sit on Fade in and Rise,
+    as round 41 did.
+- **Ruling 645 — no editor note (drops Ruling 591).** A note needs markup, CSS and a
+  `matchMedia` listener. That is about 200 bytes, which takes the script over its
+  15400 cap and moves seven cap tests. The previews are inert, so they cannot be
+  scrolled and would not show the motion anyway (Ruling 646). The help text already
+  says what reduce motion does.
+- **Ruling 646 — the previews do not link the sheet.** A preview is an inert iframe
+  that never scrolls. With the sheet, every row below its fold would sit at .15
+  forever and look broken. So the previews keep the attribute (the parameter still
+  round-trips, and a test checks it) but never link the sheet. The help text tells the
+  organiser what to expect; the tour says to try it on the real home page.
+- **Ruling 647 — Ruling 586, corrected.** The more-sessions rows appear only on the
+  session page (`views.session_detail`): open, full, cancelled and over. The sent,
+  confirm and manage pages have no list and no sheet.
+- **Ruling 648 — Ruling 588, worded precisely.** An element at least 60 % in view when
+  the page loads is past its range and shows fully. A row straddling the fold is
+  partly faded until scrolled, by design.
+- **Ruling 649 — the scroller guard.** `view()` binds to the nearest scrolling
+  ancestor. If `html` or `body` ever got `overflow` or `overflow-x`, every row would
+  stay faint. A test pins that `site.css` sets neither on `html` or `body`.
+- **Ruling 650 — automated checks without scrolling.** Lighthouse or axe run without
+  scrolling see rows below the fold at .15 and may report contrast. Accepted: the
+  motion is decoration, and reduced motion removes it. The browser check runs axe with
+  reduced motion emulated, plus once with motion on after scrolling to the bottom
+  (Ruling 593).
+- **Ruling 651 — forced colours, worded honestly.** At the very start of its range a
+  row is nearly invisible in any colour mode. It completes within the first fifth of
+  the viewport (Ruling 592), so no rule is needed.
+- **Ruling 652 — the sheet's shape, pinned.**
+  - Selectors are prefixed `[data-motion="fade"]` or `[data-motion="rise"]`.
+  - `animation-timeline` comes after the `animation` shorthand, which resets it.
+  - The shorthand names no duration (`auto`, right for a view timeline).
+  - A test checks that none of `.session-list > li`, `.spotlight` and `.subscribe` has
+    a `transform` in any sheet. The only transforms today are `.date-tile` in
+    `cards.css` and `button:active`.
+- **Ruling 653 — caps and pins.** `"motion", ` takes the script to about 15377 bytes,
+  under its 15400 cap, so no cap moves.
+  - What moves: the size and SHA pins (test_card_style, test_editor_sections,
+    test_own_styles); the `looks` literal in nine places; the comment "carry none of
+    the other five", which becomes "six"; and the LOOK tuples in six files.
+  - Also: the `_NOT_IN_A_STYLE` literal in test_text_size, and the editor field order
+    in test_editor_sections.
+  - `tests/test_own_styles.py`'s `round_32` list must also leave out "motion", since
+    migration 0015's saved style has no such column.
+- **Ruling 654 — migration 0019_motion.** Three AddFields:
+  - `appearance`, with the same choices, verbose name and help text as the model;
+  - `earlierlook` and `savedstyle`, plain, with default "none".
+
+  It is modelled on 0018.
