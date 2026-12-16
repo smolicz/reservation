@@ -229,7 +229,16 @@ def test_pictures_are_cropped_not_stretched():
     assert "aspect-ratio: 3 / 1" in strip and "object-fit: cover" in strip and "height: auto" in strip
     hero = rule(css, ".session-hero")
     assert "aspect-ratio: 16 / 9" in hero and "object-fit: cover" in hero and "height: auto" in hero
-    wide = css.split("@media (min-width: 26rem)")[1].split("\n}")[0]
+    wide = css.split("@media (min-width: 32rem)")[1].split("\n}")[0]
     assert "aspect-ratio: 1" in rule(wide, ".session-thumb")
     assert "flex-wrap: nowrap" in rule(wide, ".session-card:has(.session-thumb)")
     assert "filter: grayscale(1)" in rule(css, ".session-hero.is-cancelled")
+
+
+def test_the_picture_moves_beside_the_text_only_with_room_to_spare():
+    # Beside the date tile and the picture, the text needs about 16rem; below
+    # 32rem (big phones of 412 to 430 px) the title and the places pill broke
+    # over several lines, so the picture stays on top there (Ruling 85).
+    css = CSS.read_text()
+    assert "@media (min-width: 26rem)" not in css
+    assert css.count("@media (min-width: 32rem) {") == 1
