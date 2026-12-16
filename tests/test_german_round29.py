@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from tests.test_appearance_admin import CHANGE_URL, set_appearance
 from tests.test_earlier_looks import MODERN, row_buttons
+from tests.test_look_thumb import PICTURE
 from theming.models import EarlierLook
 from theming.presets import PRESETS
 
@@ -27,7 +28,8 @@ def editor(client):
 def test_the_new_styles_in_german(admin_client):
     set_appearance()
     html = editor(admin_client)
-    names = re.findall(r'class="appearance-preset".*?aria-hidden="true"></span>(.*?)\s*</button>', html, re.S)
+    # Each name after its button's picture (round 69, Ruling 2524).
+    names = re.findall(r'class="appearance-preset"[^>]*>\s*' + PICTURE.pattern + r'(.*?)\s*</button>', html, re.S)
     assert names[-3:] == ["Alpen", "Wiese", "Hafen"]
 
 

@@ -38,6 +38,7 @@ from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
 from theming.presets import PRESETS
 from theming.theme import COVER_POSITIONS, Cover, cover_style_of, cover_tint_of, second_colour_of, theme_from
+from theming.thumbs import look_thumb
 
 # A valid 1x1 transparent GIF: the editor's script fills in the chosen cover file.
 BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
@@ -290,7 +291,7 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
         try:
             swatch = normalize_hex(entry.accent)
         except ValueError:
-            swatch = ""  # an entry written from code can hold anything: no fill, no colour named
+            swatch = ""  # an entry written from code can hold anything: no colour named
         own = own_names.get(_comparable(values)) if swatch else None
         preset = _preset_named(values, swatch) if swatch and not own else None
         if own:
@@ -310,7 +311,7 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
         colour = pgettext("earlier look", "colour %(hex)s") % {"hex": swatch.upper()} if swatch else ""
         rows.append({
             **values,
-            "swatch": swatch,
+            "thumb": look_thumb(values),  # the default colour's for one that is not a colour (Ruling 2522)
             "label": " · ".join(str(part) for part in parts),
             "colour": colour,
             "until": _until(entry.used_until),
@@ -321,17 +322,12 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
 def saved_styles_for_row(styles) -> list[dict]:
     """The club's own styles as buttons, oldest first (Rulings 392, 395, 400): every look
     field as an earlier look's button gives it (the second colour as the pages show it, the
-    heading font in its one spelling), and a swatch from the normalised club colour, none
-    for a stored one that is not a colour."""
+    heading font in its one spelling), and the look's picture (Ruling 2521)."""
     rows = []
     for style in styles:
         values = {name: getattr(style, name) for name in LOOK}
-        try:
-            swatch = normalize_hex(style.accent)
-        except ValueError:
-            swatch = ""
-        rows.append({**values, "second_colour": second_colour_of(style.second_colour),
-                     "heading_font": _heading_of(values), "name": style.name, "swatch": swatch})
+        values.update(second_colour=second_colour_of(style.second_colour), heading_font=_heading_of(values))
+        rows.append({**values, "name": style.name, "thumb": look_thumb(values)})
     return rows
 
 
@@ -748,7 +744,8 @@ class AppearanceAdmin(admin.ModelAdmin):
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
         preview_url = reverse("admin:theming_appearance_preview")
         look = _look_of(obj)  # never None: there is no add page
-        context["presets"] = PRESETS
+        # Each with its picture, built here: their labels are lazy (Ruling 2521).
+        context["presets"] = [{**preset, "thumb": look_thumb(preset)} for preset in PRESETS]
         # Fresh, as save_model reads it: a read between a save's cache clear and its commit
         # can put the replaced look back in the cache, which would hide it here (Ruling 153).
         saved = _stored_look() or _look_of(Appearance.load())

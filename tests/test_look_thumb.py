@@ -258,3 +258,204 @@ def test_no_query(django_assert_num_queries):
         for preset in PRESETS:
             look_thumb(preset)
         thumb(card_style="bold", header="colour", edge="wave", background="glow", dark_mode="on")
+
+
+# --- the editor's three rows (Rulings 2501, 2506, 2508, 2521, 2524, 2529; plan task 2) ------------
+
+from datetime import timedelta  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.db import connection  # noqa: E402
+from django.template.loader import render_to_string  # noqa: E402
+from django.test.utils import CaptureQueriesContext  # noqa: E402
+from django.utils import timezone  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, EN, set_appearance, staff_client  # noqa: E402
+from theming import admin as theming_admin  # noqa: E402
+from theming.models import Appearance, EarlierLook, SavedStyle  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+INCLUDE = "admin/theming/appearance/_look_thumb.html"
+TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
+# The include's markup, whatever its look.
+PICTURE = re.compile(r'<span class="look-thumb[^"]*" style="[^"]*" aria-hidden="true">'
+                     r'<span class="thumb-band"></span><span class="thumb-card"><span class="thumb-bar"></span>'
+                     r'(?:<span class="thumb-dot"></span>)?</span></span>')
+# Six own styles as varied as the editor allows, and six other earlier looks.
+OWN = [
+    {**BASE, "card_style": "bold", "accent": "#e4572e"},
+    {**BASE, "card_style": "outline", "font": "classic", "corners": "square"},
+    {**BASE, "corners": "round", "font": "rounded", "second_colour": "#f4a300"},
+    {**BASE, "background": "glow", "accent": "#1d5fa8", "second_colour": "#e4572e"},
+    {**BASE, "header": "colour", "edge": "wave", "accent": "#0e6f7c", "heading_font": "modern"},
+    {**BASE, "dark_mode": "on", "header": "colour", "accent": "#a23b72", "font": "legible"},
+]
+EARLIER = [{**look, "text_size": "larger"} for look in OWN]
+
+
+def picture(thumb) -> str:
+    """The include's markup for ``thumb`` (a look_thumb result): what every button shows first."""
+    classes = f" {thumb['classes']}" if thumb["classes"] else ""
+    dot = '<span class="thumb-dot"></span>' if thumb["second"] else ""
+    return (f'<span class="look-thumb{classes}" style="{thumb["vars"]}" aria-hidden="true">'
+            '<span class="thumb-band"></span><span class="thumb-card"><span class="thumb-bar"></span>'
+            f"{dot}</span></span>")
+
+
+def editor(client) -> str:
+    Appearance.load()  # the one row the editor edits
+    response = client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def rows(html) -> dict:
+    """The buttons of each row of the section, whole."""
+    section = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    found = {}
+    for name, start, end in (("ready", 0, 'id="appearance-styles-heading"'),
+                             ("own", 'id="appearance-styles-heading"', 'id="appearance-earlier-heading"'),
+                             ("earlier", 'id="appearance-earlier-heading"', None)):
+        if start and start not in section:
+            found[name] = []
+            continue
+        part = section[section.index(start) if start else 0:]
+        part = part[:part.index(end)] if end and end in part else part
+        found[name] = re.findall(r'<button type="button" class="appearance-preset".*?</button>', part, re.S)
+    return found
+
+
+def many():
+    """Six own styles and six earlier looks, none of them the current look."""
+    set_appearance(accent="#3d4a5c", font="modern")
+    start = timezone.now() - timedelta(days=1)
+    for number, look in enumerate(OWN):
+        style = SavedStyle.objects.create(name=f"Style {number}", **look)
+        SavedStyle.objects.filter(pk=style.pk).update(saved_at=start + timedelta(minutes=number))
+    for hours, look in enumerate(EARLIER):
+        EarlierLook.objects.create(**look, used_until=timezone.now() - timedelta(hours=hours))
+
+
+@pytest.mark.django_db
+def test_each_ready_made_button_shows_its_picture_then_its_name(admin_client):
+    buttons = rows(editor(admin_client))["ready"]
+    assert len(buttons) == len(PRESETS) == 9
+    for button, preset in zip(buttons, PRESETS, strict=True):
+        start = button.index(">") + 1
+        assert button[start:] == f"\n      {picture(look_thumb(preset))}{preset['label']}\n    </button>"
+
+
+@pytest.mark.django_db
+def test_each_own_style_and_earlier_look_shows_its_own_picture(admin_client):
+    many()
+    found = rows(editor(admin_client))
+    assert len(found["own"]) == len(found["earlier"]) == 6
+    for button, look in zip(found["own"] + found["earlier"], OWN + EARLIER, strict=True):
+        assert PICTURE.findall(button) == [picture(look_thumb(look))]
+        # Before the label, as the dot was (Ruling 2529).
+        assert f'{picture(look_thumb(look))}<span class="appearance-preset-label">' in button
+    # Every picture is its look's: twelve different ones.
+    assert len({PICTURE.search(button).group(0) for button in found["own"]}) == 6
+
+
+@pytest.mark.django_db
+def test_the_hidden_colour_words_stay_inside_the_label(admin_client):
+    set_appearance(accent="#3d4a5c", font="modern")
+    EarlierLook.objects.create(**BASE, used_until=timezone.now())
+    (button,) = rows(editor(admin_client))["earlier"]
+    assert (f'{picture(look_thumb(BASE))}<span class="appearance-preset-label">Forest'
+            '<span class="visually-hidden">, colour #1F6F5C</span> <small>until ') in button
+
+
+@pytest.mark.django_db
+def test_the_dot_is_gone(admin_client):
+    many()
+    html = editor(admin_client)
+    assert "appearance-swatch" not in html.replace(".appearance-swatch{", "") and "linear-gradient" not in html
+    assert html.count('class="look-thumb') == 9 + 6 + 6
+
+
+@pytest.mark.django_db
+def test_a_viewer_sees_the_ready_made_pictures_only(client):
+    many()
+    found = rows(editor(staff_client(client, "view_appearance")))
+    assert len(found["ready"]) == 9 and found["own"] == found["earlier"] == []
+    assert all(len(PICTURE.findall(button)) == 1 for button in found["ready"])
+
+
+def test_the_include_writes_no_data_no_tick_and_no_button_class():
+    """Ruling 2524: the ready-made section's counts and absences hold with the pictures in it."""
+    for look in [*PRESETS, *OWN, {**BASE, "accent": "red;x", "font": "<u>"}]:
+        html = render_to_string(INCLUDE, {"thumb": look_thumb(look)})
+        assert PICTURE.fullmatch(html), html  # no newline before or after: the label follows
+        assert "data-" not in html and "logo_alone" not in html and 'class="appearance-preset"' not in html
+        assert "<u>" not in html and "red" not in html
+
+
+def test_the_picture_holds_no_words():
+    """Decoration a screen reader skips (Ruling 2502): hidden, and no text in the markup («Aa» is
+    the stylesheet's)."""
+    html = render_to_string(INCLUDE, {"thumb": look_thumb(BASE)})
+    assert re.sub(r"<[^>]*>", "", html) == ""
+    assert html.startswith('<span class="look-thumb') and 'aria-hidden="true"' in html
+    assert html.count("aria-hidden") == 1  # the whole picture, once
+
+
+def queries(client) -> int:
+    """The editor's queries, after a first request has filled the caches."""
+    editor(client)
+    with CaptureQueriesContext(connection) as captured:
+        html = editor(client)
+    assert html.count('class="look-thumb') == 9 + SavedStyle.objects.count() + EarlierLook.objects.count()
+    return len(captured.captured_queries)
+
+
+@pytest.mark.django_db
+def test_the_pictures_add_no_query(admin_client, monkeypatch):
+    """Ruling 2507 (2550c): the pictures are drawn from the rows already read. With one own style
+    and one earlier look, and with six of each, the same number; with six of each, the same as
+    with no pictures. Without any style the page has one query less: the tick boxes that remove
+    styles, shown only when there is one, read them again (round 34, test_own_styles)."""
+    set_appearance(accent="#3d4a5c", font="modern")
+    none = queries(admin_client)
+    SavedStyle.objects.create(name="One", **OWN[0])
+    EarlierLook.objects.create(**EARLIER[0], used_until=timezone.now())
+    one = queries(admin_client)
+    SavedStyle.objects.all().delete()
+    EarlierLook.objects.all().delete()
+    many()
+    six = queries(admin_client)
+    assert none + 1 == one == six
+    monkeypatch.setattr(theming_admin, "look_thumb", lambda values: {"vars": "", "classes": "", "second": False})
+    assert queries(admin_client) == six
+
+
+@pytest.mark.django_db
+def test_each_picture_is_drawn_once_per_page(admin_client, monkeypatch):
+    many()
+    drawn = []
+
+    def counted(values):
+        drawn.append(values)
+        return look_thumb(values)
+
+    monkeypatch.setattr(theming_admin, "look_thumb", counted)
+    editor(admin_client)
+    assert len(drawn) == 9 + 6 + 6
+
+
+@pytest.mark.django_db
+def test_the_buttons_and_their_names_are_unchanged(admin_client):
+    """Ruling 2506: the data attributes the scripts read, the names and the dates stay."""
+    many()
+    found = rows(editor(admin_client))
+    for button, look in zip(found["own"], OWN, strict=True):
+        opening = button[:button.index(">") + 1]
+        assert opening == ('<button type="button" class="appearance-preset" '
+                           + " ".join(f'data-{name}="{look[name]}"' for name in (
+                               "accent", "second_colour", "background", "font", "heading_font", "corners",
+                               "card_style", "motion", "header", "pattern", "layout", "text_size",
+                               "dark_mode", "edge")) + ">")
+    assert all(button.count("data-") == 14 for button in found["own"] + found["earlier"])
+    assert all("<small>until " in button for button in found["earlier"])
+    assert Appearance.load().accent == "#3d4a5c"

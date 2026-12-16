@@ -9,9 +9,11 @@ from django.core.cache import cache
 from django.utils import timezone
 
 from tests.test_appearance_admin import CHANGE_URL, EN, form_data, set_appearance, staff_client
+from tests.test_look_thumb import picture
 from theming.admin import LOOK
 from theming.history import record_earlier_look
 from theming.models import CACHE_KEY, CACHE_SECONDS, Appearance, EarlierLook
+from theming.thumbs import look_thumb
 
 pytestmark = pytest.mark.django_db
 SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appearance-admin.js").read_text()
@@ -226,16 +228,19 @@ def test_the_row_has_one_button_per_other_look(admin_client, frozen):
     # "Forest, colour #1F6F5C until 16 Dec, 05:12".
     assert ('Forest<span class="visually-hidden">, colour #1F6F5C</span> '
             "<small>until 16 Dec, 05:12</small>") in button
-    assert "background:#1f6f5c" in button
+    # The look's picture, where the round dot of its colour was (round 69, Ruling 2524).
+    assert picture(look_thumb(BASE)) + '<span class="appearance-preset-label">Forest<span' in button
+    assert "--thumb-accent:#1f6f5c;" in button
     assert "<small>until 16 Dec, 05:12</small>" in button  # 04:12 UTC is 05:12 in Zurich
 
 
-def test_a_swatch_without_a_valid_colour_has_no_style(admin_client):
+def test_a_look_without_a_valid_colour_is_drawn_in_the_default_colour(admin_client):
+    # Round 69 (Ruling 2522): as the pages would show it, never the stored value.
     EarlierLook.objects.create(**look(accent="red;x"), used_until=timezone.now())
     html = page(admin_client)
     assert "background:red" not in html
-    assert '<span class="appearance-swatch" aria-hidden="true"></span>' in html
     (button,) = row_buttons(html)
+    assert picture(look_thumb(BASE)) in button and "red" not in button.split(">", 1)[1]
     assert "visually-hidden" not in button  # no colour to name
 
 

@@ -1,0 +1,7 @@
+{% comment %}
+The picture of a look on a style button (round 69, Rulings 2501-2506, 2521-2530): the page, the
+header band, a card in the look's corners and card style with «Aa» in its heading letters, the
+bar of its button and the dot of its second colour. ``thumb`` is look_thumb()'s: colours and
+lengths from the palette, classes from its tables. Decoration: a screen reader skips it, and the
+label follows with no space between.
+{% endcomment %}<span class="look-thumb{% if thumb.classes %} {{ thumb.classes }}{% endif %}" style="{{ thumb.vars }}" aria-hidden="true"><span class="thumb-band"></span><span class="thumb-card"><span class="thumb-bar"></span>{% if thumb.second %}<span class="thumb-dot"></span>{% endif %}</span></span>

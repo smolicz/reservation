@@ -16,12 +16,14 @@ from django.utils import timezone, translation
 
 from tests.test_appearance_admin import CHANGE_URL, EN, form_data, set_appearance, staff_client
 from tests.test_earlier_looks import labels, row_buttons
+from tests.test_look_thumb import picture
 from tests.test_reach_the_club import CONTACT, give_a_cover
 from theming import models as theming_models
 from theming.admin import earlier_looks_for_row
 from theming.forms import AppearanceForm
 from theming.history import LOOK
 from theming.models import Appearance, EarlierLook, SavedStyle, style_key
+from theming.thumbs import look_thumb
 
 pytestmark = pytest.mark.django_db
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
@@ -506,19 +508,23 @@ def test_one_button_per_style_oldest_first_each_carrying_the_whole_look(admin_cl
               "dark_mode": "off", "font": "classic", "heading_font": "modern"}
     attributes = " ".join(f'data-{name}="{value}"' for name, value in summer.items())
     assert first.startswith(f'<button type="button" class="appearance-preset" {attributes}>')
-    assert ('<span class="appearance-swatch" style="background:#e4572e" aria-hidden="true"></span>'
-            '<span class="appearance-preset-label">Summer</span>') in first
+    # The whole look's picture before the name, where the round dot was (round 69, Ruling 2524).
+    assert picture(look_thumb(summer)) + '<span class="appearance-preset-label">Summer</span>' in first
+    assert "--thumb-accent:#e4572e;" in first and "thumb-classic" not in first  # Modern headings
+    assert "thumb-modern" in first
     # Fourteen since round 61's edge (Ruling 1725).
     assert first.count("data-") == 14 and "visually-hidden" not in first and "<small>" not in first
     assert '<span class="appearance-preset-label">Winter</span>' in second
 
 
-def test_a_style_with_a_second_colour_has_a_split_swatch(admin_client):
+def test_a_style_with_a_second_colour_shows_both_colours(admin_client):
     make_styles("Alpine-ish", accent="#1f4e8c", second_colour="#d52b1e")
     (button,) = style_row(editor(admin_client))
     assert 'data-second_colour="#d52b1e"' in button
-    assert ('<span class="appearance-swatch" style="background:linear-gradient(90deg, #1f4e8c 50%,'
-            ' #d52b1e 50%)" aria-hidden="true"></span>') in button
+    # Round 69: the club colour's bar and the second colour's dot (Ruling 2502).
+    assert picture(look_thumb({**BASE, "accent": "#1f4e8c", "second_colour": "#d52b1e"})) in button
+    assert "--thumb-accent:#1f4e8c;--thumb-second:#d52b1e;" in button
+    assert '<span class="thumb-bar"></span><span class="thumb-dot"></span>' in button
 
 
 def test_the_buttons_give_the_colours_and_heading_font_as_the_pages_show_them(admin_client):
@@ -527,7 +533,9 @@ def test_the_buttons_give_the_colours_and_heading_font_as_the_pages_show_them(ad
     (button,) = style_row(editor(admin_client))
     assert 'data-accent="#ABCDEF"' in button  # as stored: the script accepts six digits in any case
     assert 'data-second_colour="#e07a2e"' in button and 'data-heading_font="same"' in button
-    assert "linear-gradient(90deg, #abcdef 50%, #e07a2e 50%)" in button
+    # The picture too (round 69): drawn from the colours as the pages show them.
+    assert picture(look_thumb({**BASE, "accent": "#abcdef", "second_colour": "#e07a2e"})) in button
+    assert "--thumb-second:#e07a2e;" in button and "ABCDEF" not in button.split("<span", 1)[1]
 
 
 def test_names_and_stored_values_are_escaped_or_left_out(admin_client):
@@ -536,7 +544,9 @@ def test_names_and_stored_values_are_escaped_or_left_out(admin_client):
     html = editor(admin_client)
     (button,) = style_row(html)
     assert '<span class="appearance-preset-label">&lt;b&gt;&quot;&amp;</span>' in button
-    assert '<span class="appearance-swatch" aria-hidden="true"></span>' in button  # no colour: no fill
+    # Not a colour: the picture is the default colour's, as the pages show it (round 69,
+    # Ruling 2522), with no second colour and the standard letters.
+    assert picture(look_thumb(BASE)) in button
     assert 'data-accent="red;x"' in button and "background:red" not in html
     assert 'data-second_colour=""' in button  # not a colour: none, as the pages show it
     assert 'data-font="&lt;u&gt;"' in button

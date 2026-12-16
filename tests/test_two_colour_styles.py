@@ -11,10 +11,12 @@ from django.utils.functional import Promise
 from tests.test_appearance_admin import CHANGE_URL, set_appearance
 from tests.test_earlier_looks import MODERN, labels, row_buttons
 from tests.test_earlier_looks import page as editor_page
+from tests.test_look_thumb import picture
 from tests.test_second_colour import apart, oklch
 from theming.models import Appearance, EarlierLook
 from theming.palette import TEXT_MIN, UI_MIN, build_palettes, contrast
 from theming.presets import PRESETS
+from theming.thumbs import look_thumb
 
 pytestmark = pytest.mark.django_db
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,7 +112,7 @@ def test_the_second_colour_is_a_second_hue_not_a_shade(key):
     assert apart(oklch(preset["accent"])[2], oklch(preset["second_colour"])[2]) >= 60
 
 
-# --- the buttons and the swatch (Rulings 329, 333, 334, §7.2, §7.4) -------------------
+# --- the buttons and their pictures (Rulings 329, 333, 334, §7.2, §7.4; round 69's 2524) ---
 
 def style_buttons(client):
     """The ready-made styles' buttons, whole, in the page's order (no earlier looks here)."""
@@ -138,24 +140,27 @@ def test_each_button_carries_its_style_in_the_forms_order(admin_client):
 
 
 def test_the_old_six_buttons_are_unchanged(admin_client):
-    # Byte for byte as before this round, swatch included.
+    # Byte for byte as before this round; since round 69 the look's picture in place of the
+    # round dot (Ruling 2524), drawn from the old keys alone.
     for button, old in zip(style_buttons(admin_client), OLD):
+        thumb = look_thumb({**old, "second_colour": "", "heading_font": "same"})
         assert button == (
             f'<button type="button" class="appearance-preset" data-accent="{old["accent"]}"'
             f' data-second_colour="" data-background="{old["background"]}" data-font="{old["font"]}"'
             f' data-heading_font="same" data-corners="{old["corners"]}" data-header="{old["header"]}">\n'
-            f'      <span class="appearance-swatch" style="background:{old["accent"]}"'
-            f' aria-hidden="true"></span>{old["label"]}\n'
+            f'      {picture(thumb)}{old["label"]}\n'
             "    </button>")
 
 
-def test_a_two_colour_style_has_a_split_swatch(admin_client):
+def test_a_two_colour_style_shows_both_colours(admin_client):
+    # Round 69: the club colour's bar and the second colour's dot beside it (Ruling 2502), the
+    # colour as chosen, never nudged.
     buttons = style_buttons(admin_client)
     for button, new in zip(buttons[6:], NEW, strict=True):
-        swatch = (f'<span class="appearance-swatch" style="background:linear-gradient(90deg,'
-                  f' {new["accent"]} 50%, {new["second_colour"]} 50%)" aria-hidden="true"></span>')
-        assert swatch + new["label"] in button
-    assert all("gradient" not in button for button in buttons[:6])
+        assert picture(look_thumb(new)) + new["label"] in button
+        assert f'--thumb-second:{new["second_colour"]};' in button
+        assert '<span class="thumb-bar"></span><span class="thumb-dot"></span>' in button
+    assert all("thumb-dot" not in button and "--thumb-second" not in button for button in buttons[:6])
 
 
 def test_the_swatch_rule_is_unchanged():
