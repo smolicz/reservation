@@ -189,6 +189,8 @@ def test_sign_up_again_with_room_is_confirmed_without_notice(client):
     su = make_signup(s, status=Signup.Status.CANCELLED)
     r = client.post(manage_url(su), {"action": "rejoin"}, **EN)
     assert r.url == manage_url(su)
+    assert Signup.objects.get(pk=su.pk).status == Signup.Status.CONFIRMED
+    assert "waiting list" not in get(client, r.url)
 
 
 def test_waiting_notice_needs_a_waiting_signup(client):

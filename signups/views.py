@@ -179,9 +179,7 @@ def confirm(request, token):
     session = signup.session
     # Payment comes first, and only for a party that gets a place right now.
     waiting_or_pending = signup.status in (Signup.Status.PENDING, Signup.Status.WAITING)
-    left = session.places_left(exclude=signup)
-    fits = left is None or signup.party_size <= left
-    if waiting_or_pending and session.is_open() and fits:
+    if waiting_or_pending and session.is_open() and services.fits_now(signup):
         checkout = get_payments().checkout_url(signup, return_url=signup_urls(signup).manage)
         if checkout:
             return redirect(checkout)

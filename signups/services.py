@@ -61,6 +61,17 @@ def _fits(session: Session, signup: Signup, size: int | None = None) -> bool:
     return left is None or (signup.party_size if size is None else size) <= left
 
 
+def fits_now(signup: Signup) -> bool:
+    """The party fits into the places left right now (for pages and messages)."""
+    return _fits(signup.session, signup)
+
+
+def would_wait(signup: Signup) -> bool:
+    """Confirming now would put the party on the waiting list: it fits into the
+    session, but not into the places left."""
+    return not _too_big(signup.session, signup.party_size) and not fits_now(signup)
+
+
 def _give_place(signup: Signup, now) -> None:
     """Confirm the sign-up. Coming back after a late cancellation clears the flag
     but keeps the original confirmation time, so cancelling once more is late again."""

@@ -164,11 +164,20 @@ def test_moving_a_signup_to_another_session_moves_up_in_the_old_one(admin_client
     assert status_of(waiting) == CONFIRMED and recipients() == [[waiting.email]]
 
 
-def test_a_new_signup_that_fits_the_waiting_list_check_is_harmless(admin_client):
+def test_saving_a_waiting_signup_in_a_full_session_moves_nobody(admin_client):
     s, *_, waiting = full_session()
     data = signup_post(waiting, status=WAITING)
     admin_client.post(signup_url(waiting), data, **EN)
     assert status_of(waiting) == WAITING and mail.outbox == []
+
+
+def test_a_family_put_on_the_waiting_list_by_hand_while_places_are_free_moves_straight_up(admin_client):
+    s = make_session(max_people=10)
+    su = make_signup(s, adults=1, children=1)
+    r = admin_client.post(signup_url(su), signup_post(su, status=WAITING), **EN)
+    assert r.status_code == 302
+    assert status_of(su) == CONFIRMED and recipients() == [[su.email]]
+    assert Signup.objects.get(pk=su.pk).waiting_since is None
 
 
 def test_deleting_a_signup_on_its_page_moves_up(admin_client):

@@ -61,16 +61,9 @@ def render_html_email(kind: str, context: dict, theme, logo_url: str | None) -> 
     return subject, html
 
 
-def _full_now(signup) -> bool:
-    """Confirming now would put the party on the waiting list: it does not fit
-    into the places left, but it does fit into the session."""
-    session = signup.session
-    left = session.places_left(exclude=signup)
-    return left is not None and left < signup.party_size <= session.max_people
-
-
 def build_message(kind: str, signup) -> Message:
-    from signups.services import moves_up_automatically  # services imports this module
+    # services imports this module, so these come in here.
+    from signups.services import moves_up_automatically, would_wait
 
     theme = current_theme()
     context = {
@@ -81,7 +74,7 @@ def build_message(kind: str, signup) -> Message:
         "moves_up": moves_up_automatically(),
     }
     if kind == CONFIRM:
-        context["full_now"] = _full_now(signup)
+        context["full_now"] = would_wait(signup)
     with translation.override(settings.LANGUAGE_CODE):
         subject, html = render_html_email(
             kind, context, theme,

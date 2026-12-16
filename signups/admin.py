@@ -367,12 +367,14 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
         )
         _prepare_for_save(obj, is_new=not change)
         super().save_model(request, obj, form, change)
+        # A family put on the waiting list by hand while places are free moves
+        # straight up again: nobody waits for a place that is free.
         moved = _move_up_sessions([obj.session_id, old_session_id] if old_session_id else [obj.session_id])
         _warn_failed(request, services.send_moved_up(moved))
 
     def delete_model(self, request, obj):
+        session_id = obj.session_id
         with transaction.atomic():
-            session_id = obj.session_id
             super().delete_model(request, obj)
             moved = _move_up_sessions([session_id])
         _warn_failed(request, services.send_moved_up(moved))

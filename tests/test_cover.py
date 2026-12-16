@@ -159,8 +159,7 @@ def test_cover_focus_labels():
 
 @pytest.mark.parametrize("size", ["large", "small"])
 def test_cover_url_serves_the_stored_bytes(client, processed, size):
-    appearance = with_cover(processed)
-    version = version_of(Appearance.objects.get(pk=1).updated_at)
+    version = version_of(with_cover(processed).updated_at)
     response = client.get(f"/brand/cover/{size}.jpg?v={version}")
     assert response.status_code == 200
     assert response["Content-Type"] == "image/jpeg"
