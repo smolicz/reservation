@@ -334,3 +334,44 @@ contradicts one above, this section wins.
   place at the top: the numbers section is not there then.
 - **Ruling 626j — the sent page's session line is centred.** It is `p.title.centred`,
   under the centred heading.
+- **Ruling 626k — focus comes back at `load` (completes 613).** In the browser check,
+  Ruling 613's line focused the summary and the question, but once the page had loaded
+  `document.activeElement` was `<body>`. A timeline showed why. Chromium's step that
+  scrolls to the fragment (`#signup`, `#deregister`) runs after `DOMContentLoaded` and
+  before `load`. The section it names cannot take focus, so the step moves focus to the
+  page. It did so with and without the view transition and with reduced motion.
+  - `steppers.js` gains a second line. At `load`, if focus is still on `<body>`, it goes
+    back to the `[data-focus]` element.
+  - If something else has focus by then (a tap in a field, a Tab), focus stays there.
+  - The first line stays.
+  - Checked in the browser with a slow stylesheet and a slow picture too.
+  - The file is 2710 bytes, up from 2209; its pins are `< 4_000`. Node tests cover both
+    cases, and one pins the two lines.
+- **Ruling 626l — links in a bad notice take its colour.** axe found the summary's
+  links too faint in dark mode: `--link` on `--bad-bg` (#3a201f).
+  - `.notice-bad a { color: inherit; }` gives them the notice's own colour, about 7.4:1
+    in dark mode and 6:1 in light. They stay underlined.
+  - It is 34 bytes. site.css is 20064 bytes, up from 19920. With round 41's line it comes
+    to about 20101, under the cap and the three checks of Ruling 620.
+  - No other bad notice holds a link. Links in other notices keep `--link`.
+- **Ruling 626m — «Saved» lands at its notice.** The numbers form posts to `#numbers`
+  (Ruling 622). A redirect without a fragment of its own keeps the request's, so after a
+  save the page opened at the numbers section. «Saved» was above it, out of view on a
+  phone. The update now redirects to `?saved=1#saved`, and the notice has `id="saved"`.
+- **Ruling 626n — «Sign up again» posts to the page's path.** After «Yes, deregister»
+  the address ends in `#deregister` (Ruling 626).
+  - The problem: the rejoin form had no `action`, so it posted to that address, and its
+    redirect kept `#deregister` too. That fragment now names the first step's section,
+    so the page opened scrolled down (343px at 390px wide), with the new status out of
+    view.
+  - The fix: the form's `action` is the manage path alone, so the page opens at the top.
+  - It stays a plain POST with no question (Ruling 623).
+- **Ruling 626o — what the browser check left alone.**
+  - **The view transition.** A failed POST's page cross-fades in a quarter of a second,
+    and only without reduced motion. Focus and the landing place are the same either
+    way. It is calm, so it stays (Ruling 626).
+  - **The label above a focused field.** A summary link focuses its field, and the
+    browser scrolls the field to the top edge, so the field's label sits just above the
+    screen. The field and its error line are in view, and a screen reader reads the
+    label with the field. Scrolling the label in would cost CSS bytes for
+    `scroll-margin-top` or a script, so it is left as it is.

@@ -5,7 +5,7 @@
 {% block content %}
 <h1>{% translate "Your sign-up" %}</h1>
 {% if saved_people %}{# Translators: after changing the numbers of a sign-up. %(people)s is the new numbers, for example "2 adults · 1 child". #}
-<p class="notice notice-ok" role="status">{% include "signups/icons/check.svg" %}<span>{% blocktranslate with people=saved_people %}Saved: {{ people }}{% endblocktranslate %}</span></p>{% endif %}
+<p class="notice notice-ok" id="saved" role="status">{% include "signups/icons/check.svg" %}<span>{% blocktranslate with people=saved_people %}Saved: {{ people }}{% endblocktranslate %}</span></p>{% endif %}
 <div class="card">
   <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title }}</a></p>
   {% include "signups/_session_facts.html" %}
@@ -38,7 +38,8 @@
 
 {% if editable %}
   {% if signup.status == "cancelled" %}
-    <form method="post">{% csrf_token %}
+    {# To the path alone: after deregistering, the address ends in #deregister (Ruling 626n). #}
+    <form method="post" action="{% url 'manage' signup.token %}">{% csrf_token %}
       <button type="submit" name="action" value="rejoin">{% translate "Sign up again" %}</button>
     </form>
   {% else %}

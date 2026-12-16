@@ -207,18 +207,25 @@ def test_clear_required_messages_on_the_sign_up_form_only(client):
 
 # --- the scripts (Rulings 602, 613, 616) -------------------------------------------
 
-def focus_in_node(has_target):
-    """steppers.js on a stand-in page: what it focuses on load."""
+def focus_in_node(has_target, scenario=""):
+    """steppers.js on a stand-in page: what it focuses, on running and then at load.
+
+    `scenario` runs between the two, as the browser and the family would."""
     script = r"""
-    const focused = [];
-    const target = { focus() { focused.push("target"); } };
+    const focused = [], loads = [];
+    const body = { tagName: "BODY" }, field = { tagName: "INPUT" };
+    const target = { focus() { focused.push("target"); document.activeElement = target; } };
+    global.addEventListener = (type, fn) => { if (type === "load") loads.push(fn); };
     global.document = {
+      body, activeElement: body,
       querySelectorAll: () => [],
       querySelector: selector => selector === "[data-focus]" && HAS ? target : null,
     };
     require(process.argv[1]);
+    SCENARIO
+    loads.forEach(fn => fn());
     console.log(JSON.stringify(focused));
-    """.replace("HAS", "true" if has_target else "false")
+    """.replace("HAS", "true" if has_target else "false").replace("SCENARIO", scenario)
     out = subprocess.run(
         ["node", "-e", script, str(STEPPERS_JS)], capture_output=True, text=True, check=True, timeout=30
     )
@@ -226,16 +233,32 @@ def focus_in_node(has_target):
 
 
 @needs_node
-def test_steppers_js_focuses_the_first_marked_element_on_load():
-    assert focus_in_node(True) == ["target"]
+def test_steppers_js_focuses_the_first_marked_element():
+    assert focus_in_node(True) == ["target"]  # still focused at load: nothing again
     assert focus_in_node(False) == []
 
 
-def test_the_focus_is_one_line_and_the_script_stays_small():
+@needs_node
+def test_focus_comes_back_at_load_after_the_fragment_took_it():
+    # The browser's own step for #signup or #deregister, a target that takes no focus,
+    # leaves focus on the page after the script has run (Ruling 626k).
+    assert focus_in_node(True, "document.activeElement = body;") == ["target", "target"]
+
+
+@needs_node
+def test_focus_never_comes_back_once_something_else_has_it():
+    assert focus_in_node(True, "document.activeElement = field;") == ["target"]
+    assert focus_in_node(False, "document.activeElement = body;") == []
+
+
+def test_the_focus_lines_and_the_script_stays_small():
     js = STEPPERS_JS.read_text(encoding="utf-8")
+    lines = [line.strip() for line in js.splitlines() if "first" in line and "//" not in line]
+    assert lines == [
+        'var first = document.querySelector("[data-focus]"); if (first) first.focus();',
+        'addEventListener("load", function () { if (first && document.activeElement === document.body) first.focus(); });',
+    ]
     assert js.count("[data-focus]") == 1
-    line = next(line for line in js.splitlines() if "[data-focus]" in line)
-    assert line.strip() == 'var first = document.querySelector("[data-focus]"); if (first) first.focus();'
     assert STEPPERS_JS.stat().st_size < 4_000
 
 
@@ -285,5 +308,9 @@ def test_the_summary_heading_has_one_small_rule():
     css = SITE_CSS.read_text(encoding="utf-8")
     assert ".notice h3 { margin: 0 0 .4rem; font-size: 1rem; }" in css
     assert css.index(".notice {") < css.index(".notice h3 {")
+    # The summary's links take the notice's colour: the link colour fails on the dark
+    # notice's background (Ruling 626l).
+    assert ".notice-bad a { color: inherit; }" in css
+    assert css.index(".notice-bad {") < css.index(".notice-bad a {")
     assert "error-summary" not in css
     assert SITE_CSS.stat().st_size <= 20_200

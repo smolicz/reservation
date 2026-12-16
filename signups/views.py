@@ -356,8 +356,10 @@ def manage(request, token):
                     services.change_numbers(
                         signup, numbers.cleaned_data["adults"], numbers.cleaned_data["children"]
                     )
-                    # Only a change of numbers comes back «Saved» (Rulings 606, 623).
-                    return redirect(reverse("manage", args=[signup.token]) + "?saved=1")
+                    # Only a change of numbers comes back «Saved» (Rulings 606, 623), at the
+                    # notice: without a fragment of its own the redirect would keep the
+                    # form's #numbers, below it (Ruling 626m).
+                    return redirect(reverse("manage", args=[signup.token]) + "?saved=1#saved")
             if not confirming and (numbers is None or numbers.is_valid()):
                 return redirect(reverse("manage", args=[signup.token]))
         except services.NotEnoughPlaces:

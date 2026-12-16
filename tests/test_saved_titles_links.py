@@ -43,7 +43,9 @@ def main(html):
 
 
 def saved_notice(html):
-    found = re.search(r'<p class="notice notice-ok" role="status">(<svg.*?</svg>)<span>(.*?)</span></p>', html, re.S)
+    found = re.search(
+        r'<p class="notice notice-ok" id="saved" role="status">(<svg.*?</svg>)<span>(.*?)</span></p>', html, re.S
+    )
     return found and found.group(2)
 
 
@@ -52,8 +54,10 @@ def saved_notice(html):
 def test_a_change_of_numbers_comes_back_saved(client):
     su = make_signup(make_session(), adults=1, children=1)
     response = client.post(manage_url(su), {"action": "update", "adults": 2, "children": 1}, **EN)
-    assert response.status_code == 302 and response.url == manage_url(su) + "?saved=1"
+    # Its own fragment: else the redirect keeps the form's #numbers, below the notice (Ruling 626m).
+    assert response.status_code == 302 and response.url == manage_url(su) + "?saved=1#saved"
     html = get(client, response.url)
+    assert html.count('id="saved"') == 1
     assert saved_notice(html) == "Saved: 2 adults · 1 child"
     page = main(html)
     assert page.index("<h1>Your sign-up</h1>") < page.index("notice-ok") < page.index('<div class="card">')
@@ -64,7 +68,7 @@ def test_saved_while_waiting(client):
     make_signup(s, adults=1, children=1)
     su = make_signup(s, status=Signup.Status.WAITING, adults=2, children=0)
     response = client.post(manage_url(su), {"action": "update", "adults": 1, "children": 0}, **EN)
-    assert response.url == manage_url(su) + "?saved=1"
+    assert response.url == manage_url(su) + "?saved=1#saved"
     assert saved_notice(get(client, response.url)) == "Saved: 1 adult"
 
 
@@ -97,8 +101,10 @@ def test_no_notice_on_a_page_that_comes_back_from_a_post(client):
 def test_signing_up_again_is_a_plain_post(client):
     su = make_signup(make_session(), status=Signup.Status.CANCELLED, confirmed_at=timezone.now())
     html = get(client, manage_url(su))
+    # To the page's own path: the address it is on still ends in #deregister after the
+    # redirect that deregistered, and the page signed up again would land there (Ruling 626n).
     assert re.search(
-        r'<form method="post"><input type="hidden" name="csrfmiddlewaretoken"[^>]*>\s*'
+        rf'<form method="post" action="{manage_url(su)}"><input type="hidden" name="csrfmiddlewaretoken"[^>]*>\s*'
         r'<button type="submit" name="action" value="rejoin">Sign up again</button>',
         html,
     )

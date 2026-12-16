@@ -20,10 +20,13 @@ A mistyped address is the most common reason a sign-up never counts, so the
 form helps: for "anna@gmial.com" it asks "Did you mean anna@gmail.com?" (real
 providers such as mail.com or hotmail.es are left as typed), and the next page
 names the address the email went to, with a link that brings the filled-in form
-back to correct it. A session that has taken place says so and points to the
-coming ones. Every session page ends with **More sessions**: up to three other
-coming sessions of the club, those in the same category first, so a family who
-came from a shared link sees what else is on.
+back to correct it. If something is missing, the form comes back with a short
+list of what to fix at its top, each item a link to its field. Deregistering
+asks once and says what will happen, for example that the places go to the
+next family on the waiting list. A session that has taken place says so and
+points to the coming ones. Every session page ends with **More sessions**: up
+to three other coming sessions of the club, those in the same category first,
+so a family who came from a shared link sees what else is on.
 
 ## Try it on your computer
 
