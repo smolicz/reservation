@@ -127,3 +127,33 @@ where a ruling below differs from §3, this section wins.
   no print block: they are never printed. (3) The change costs 91 bytes, not 20, past round
   38's cap: site.css is 19885 bytes and the cap is raised to 20200 (it also stays under
   test_cover_home's own 20000).
+
+## 7. Review of rounds 40 and 41 (Rulings 655–657)
+
+A code review of the always-dark, few-places and card-style diffs found no bugs. It
+found one minor problem and two nits, decided here. They are built after round 42
+lands, because the help text needs a migration and round 42 takes number 0019.
+
+- **Ruling 655 — the logo advice names its header.** The help text said, with no
+  condition, that with «Always dark» the logo must read on a dark background. But the
+  coloured header's white plate, the home-screen icons, emails and print all keep the
+  logo on white. A white logo chosen on that advice would vanish in all of them. The
+  help text now ends: "…or “Always dark” if the club's look is dark (with the light
+  header, your logo then sits on a dark band and must read on dark)." This matches the
+  README and Ruling 545. A migration (0020) carries the new help text, and the German
+  follows.
+- **Ruling 656 — each preview shows what that device gets.**
+  - Always light forces the dark preview light, so "Dark mode (not shown)" stood above
+    the light page that dark devices *do* get. Always dark did not force its light
+    preview, so it showed a palette nobody gets.
+  - Now both follow one rule: each preview shows what a device in that mode gets. Always
+    dark forces the light preview dark, as always light already forces the dark one
+    light.
+  - The heading of the preview that is forced says so: "Dark mode: shows the light
+    page" and "Light mode: shows the dark page". German: «Dunkler Modus: zeigt die
+    helle Seite» and «Heller Modus: zeigt die dunkle Seite».
+  - The "(not shown)" msgids go. The README sentence follows: "Both previews stay: each
+    shows what a phone in that mode gets."
+- **Ruling 657 — the bold outline's colour.** README and the Translators comment said "a
+  thick dark outline". In dark mode the bold outline is the light text colour. Both now
+  say "a thick outline in the text colour".
