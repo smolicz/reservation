@@ -20,7 +20,7 @@
 .session-list > li:target, .spotlight-card:target { outline: 3px solid var(--accent-edge); outline-offset: 3px; border-radius: var(--radius); }
 /* Round 66: one month a row, swiped, the next peeking in; at 35rem the grid takes two */
 @container month (width < 35rem) {
-  .months:has(> :nth-child(2)) { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; padding: .375rem; margin-inline: -.375rem; scroll-padding-inline: .375rem; }
+  .months:has(> :nth-child(2)) { position: relative; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; padding: .375rem; margin-inline: -.375rem; scroll-padding-inline: .375rem; }
   .months > :not(:only-child) { flex: 0 0 max(86%, min(100%, 17rem)); min-width: 0; scroll-snap-align: start; }
 }
 @media (forced-colors: active) { .month-grid [aria-current="date"] { outline: 2px solid CanvasText; outline-offset: -2px; } }

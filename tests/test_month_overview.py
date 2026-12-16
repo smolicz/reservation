@@ -914,6 +914,9 @@ def test_the_narrow_row():
         "overscroll-behavior-x": "contain", "scrollbar-width": "thin",
         # Room for a day's focus ring, 3px and 2px off (Ruling 2224), the tables where they were.
         "padding": ".375rem", "margin-inline": "-.375rem", "scroll-padding-inline": ".375rem",
+        # The words hidden in the days are placed absolutely: with the row as their containing
+        # block they scroll and clip with it, and never widen the page (Ruling 2250g).
+        "position": "relative",
     }
     assert found[NARROW_MONTH] == {"flex": "0 0 max(86%, min(100%, 17rem))", "min-width": "0",
                                    "scroll-snap-align": "start"}
