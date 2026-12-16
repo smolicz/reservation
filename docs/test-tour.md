@@ -61,7 +61,9 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    **Expect:** the first step is ticked off on the start page.
 2. Click each **ready-made style** in turn.
    **Expect:** colours, letters, corners and header change in the previews; nothing is
-   saved until you press Save.
+   saved until you press Save. Before you click, each button shows a small picture of
+   its style: the page, the header band, a card with «Aa» in its heading font, and its
+   colours; Slate's «Aa» has serifs, Berry's is rounded.
 3. Type your own club colour (for example `#1f6f5c`) or use the colour picker. Try a
    very light one (`#ffe066`).
    **Expect:** text stays readable; a very light colour gets a darker outline on buttons.

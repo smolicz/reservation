@@ -133,3 +133,59 @@ decoration that a screen reader skips, as the dot is today.
 ## 5. German
 
 Nothing new to translate: the picture holds no words.
+
+## 6. What was built (Rulings 2550a–2550m)
+
+- **2550a — the data.** `theming/thumbs.py`'s `look_thumb(values)` returns `vars` (the `style`
+  attribute), `classes` and `second` (whether to draw the dot). The glow's two properties are
+  written only with the glow background, `--thumb-second` only with a second colour; the rest
+  always, in 2530's order. It reuses `edge_of`, `second_colour_of`, `normalise_heading` and
+  `FONT_STACKS`, so an unknown value falls back exactly as on the pages, and it runs no query.
+- **2550b — one font class.** «Aa» is the only lettering drawn, so the picture carries one
+  class, for the heading letters as resolved (2523), and none for the text font (the plan listed
+  both). Standard, the system font, has none.
+- **2550c — the class names** all start with `thumb-` (the admin has classes of its own such as
+  `wide`): `thumb-rounded|classic|modern|legible`, `thumb-light`, `thumb-curve|slant|wave`,
+  `thumb-outline|bold`, `thumb-glow`. Only the light header has a class (its top line); the
+  club-colour band, soft cards, a straight edge and a plain or tinted page are the picture's own.
+- **2550d — the band** is 12 px with or without an edge: with one, its lowest 4 px are the tile
+  under a 9 px solid top (edge.css's `100% − edge + 1px`), so the card never moves. The light
+  band is the palette's white with the 2 px line in `--thumb-line` (2522) and a faint 1 px line
+  under it, 8 % black like the site's `--line`, so it shows on the near-white page.
+- **2550e — the card's lines are drawn inside it**: outlined `inset 0 0 0 1px` of the text
+  colour at 30 % (as on the pages), bold `inset 0 0 0 2px` of the text colour and a 2 px offset
+  shadow in `--thumb-line`. A border shrinks the box «Aa», the bar and the dot are placed in; in
+  the browser check the bold card's bar met «Aa». The bold card moves «Aa» down and the bar and
+  dot down by 1 px for its line.
+- **2550f — «Aa» is the stylesheet's** (`::before` content), 13 px bold: the markup holds no
+  words, so nothing to translate, find-in-page never matches it and the buttons' text and names
+  are as before. The four faces' ink boxes in a 13 px line were measured (system 1.5–12.5 px,
+  Nunito 0.5–11.5, Literata 2–13, Figtree 1–12, Atkinson 2–12); Literata is lifted 1 px to keep
+  clear of the bar.
+- **2550g — the faces** have no `unicode-range` and no `font-style`: only «Aa» is drawn, which
+  the latin file holds. Each family keeps a short fallback (`"Literata",Georgia,serif`). Only
+  the four latin files load, each when a picture first uses it (checked in the browser).
+- **2550h — the glow**: two radial gradients, 70 % × 100 % of the picture, from the top corners
+  to transparent over the page colour; as faint as the palette's mixes make it.
+- **2550i — forced colours**: the card, the bar and the dot get `outline: 1px solid CanvasText;
+  outline-offset: -1px`, lines inside their boxes that move nothing (a border moved «Aa» onto
+  the bar). The system drops box-shadows there, so a bold card's line is 1 px; the band loses
+  its mask and gets a 1 px line; the light header keeps its top line.
+- **2550j — the include** ends without a newline (as `_date_chip.html` does), so a ready-made
+  button still reads `…</span>Forest` and the name follows the picture directly.
+- **2550k — the rows** carry `thumb` instead of `swatch`, which no template reads any more; an
+  earlier look's own `swatch` still decides its hidden colour words and its name. A stored colour
+  that is not one now draws the default colour's picture where the dot was empty (2522); its
+  hidden colour words stay left out. The dot's `.appearance-swatch` rule left the template; the
+  `.appearance-preset{…}` rule is pinned byte for byte.
+- **2550l — the queries.** With no style the editor has one query less than with one: the tick
+  boxes that remove styles, shown only when there is one, read them again (round 34 pins that
+  second read). So the test compares one own style and one earlier look with six of each (the
+  same), six of each with the pictures stubbed out (the same), and none with one (one less);
+  another counts nine, six and six pictures drawn per page.
+- **2550m — the tests that pinned the dot** pin the picture: in `test_two_colour_styles`
+  the old six buttons byte for byte with the picture, the two-colour styles' dot and
+  `--thumb-second`, and the picture's rule; in `test_own_styles` the whole look's picture, the
+  second colour's dot, the colours as the pages read them and the default colour's picture for
+  a stored value that is not a colour; in `test_earlier_looks` the picture and its `flex:none`;
+  in `test_german_round29` each name after its picture.

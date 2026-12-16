@@ -412,7 +412,7 @@ def queries(client) -> int:
 
 @pytest.mark.django_db
 def test_the_pictures_add_no_query(admin_client, monkeypatch):
-    """Ruling 2507 (2550c): the pictures are drawn from the rows already read. With one own style
+    """Ruling 2507 (2550l): the pictures are drawn from the rows already read. With one own style
     and one earlier look, and with six of each, the same number; with six of each, the same as
     with no pictures. Without any style the page has one query less: the tick boxes that remove
     styles, shown only when there is one, read them again (round 34, test_own_styles)."""
@@ -553,7 +553,7 @@ def test_the_picture():
 def test_the_card_styles():
     """Outlined: a 1px line of the text colour, 30 % as on the pages; bold: a 2px line in the text
     colour and a 2px offset shadow in the club colour's edge shade. Drawn inside the card, so «Aa»,
-    the bar and the dot sit alike on every card (2550d)."""
+    the bar and the dot sit alike on every card (2550e)."""
     assert rule(".thumb-outline .thumb-card") == (
         "box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--thumb-text) 30%,transparent)")
     assert rule(".thumb-bold .thumb-card") == (
@@ -591,7 +591,7 @@ def test_forced_colours():
     inside = block(FORCED)
     assert rule(".look-thumb", inside) == "border-color:CanvasText;background-image:none"
     assert rule(".look-thumb .thumb-band", inside) == "-webkit-mask:none;mask:none;border-bottom:1px solid CanvasText"
-    # Lines inside their boxes, which move nothing: «Aa» and the bar stay apart (2550e).
+    # Lines inside their boxes, which move nothing: «Aa» and the bar stay apart (2550i).
     assert rule(".thumb-card,.thumb-bar,.thumb-dot", inside) == "outline:1px solid CanvasText;outline-offset:-1px"
     assert css().index(SUPPORTS) < css().index(FORCED)  # after the masks, so it wins
 

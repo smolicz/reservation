@@ -688,6 +688,17 @@ replaced, with the date each was in use until. One click puts an earlier look
 back into the form (and the preview), to compare or to undo; nothing changes
 for members until you save.
 
+Every style button, in the ready-made styles, your styles and **Recently
+used**, shows a small picture of its look before its name: the page in its
+colour (with the soft glow's corners, if it has them), the header band in the
+club colour or light, with its edge, a card with the look's corners and card
+style, «Aa» in the font for headings, and the club colour as a small button
+with the second colour as a dot beside it. The colours are the readable
+shades the site would use, and a look kept dark is drawn dark. A ready-made
+style's picture shows its own choices with soft cards and a straight edge,
+since a click keeps yours. The picture is decoration only: screen readers read
+the name, as before.
+
 Emails to members carry the club's colours, a matching font and the logo too, with the club
 name and the session's name in one matching the font for headings; each one also has a
 plain-text version for mail programs that prefer it.
