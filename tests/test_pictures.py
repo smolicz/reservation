@@ -44,8 +44,9 @@ def gps_exif() -> Image.Exif:
 # --- what survives processing -------------------------------------------------
 
 def test_location_and_other_metadata_never_survive():
-    data = jpeg_bytes((3000, 2000), exif=gps_exif(), comment=b"secret place")
-    assert b"Exif" in data and b"secret place" in data  # the test picture really carries them
+    xmp = b"<x:xmpmeta>secret-xmp-payload</x:xmpmeta>"
+    data = jpeg_bytes((3000, 2000), exif=gps_exif(), comment=b"secret place", xmp=xmp)
+    assert b"Exif" in data and b"secret place" in data and xmp in data  # the test picture really carries them
     result = process(data)
     for blob, size in ((result.large, (1600, 1067)), (result.small, (640, 427))):
         im = open_jpeg(blob)
@@ -53,8 +54,9 @@ def test_location_and_other_metadata_never_survive():
         assert dict(im.getexif()) == {}
         assert b"Exif" not in blob
         assert b"secret place" not in blob
+        assert b"secret-xmp-payload" not in blob
         assert b"\xff\xfe" not in blob  # no COM segment
-        assert not {"exif", "comment", "icc_profile"} & set(im.info)
+        assert not {"exif", "comment", "icc_profile", "xmp"} & set(im.info)
     assert (result.width, result.height) == (1600, 1067)
     assert (result.small_width, result.small_height) == (640, 427)
 
@@ -101,6 +103,21 @@ def test_animated_pictures_keep_their_first_frame():
     assert Image.open(io.BytesIO(out.getvalue())).n_frames == 2
     pixel = open_jpeg(process(out.getvalue()).large).getpixel((10, 10))
     assert pixel[0] > 200 and pixel[2] < 60
+
+
+def junk_exif_pictures():
+    png, webp = io.BytesIO(), io.BytesIO()
+    Image.new("RGB", (800, 450), "#2a9d8f").save(png, format="PNG", exif=b"this is not exif")
+    Image.new("RGB", (800, 450), "#2a9d8f").save(webp, format="WEBP", exif=b"this is not exif")
+    return png.getvalue(), webp.getvalue()
+
+
+@pytest.mark.parametrize("data", junk_exif_pictures(), ids=["png", "webp"])
+def test_broken_exif_is_ignored_not_an_error(data):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # Pillow's "Corrupt EXIF data" must not leak
+        result = process(data)
+    assert open_jpeg(result.large).size == (800, 450)
 
 
 # --- colour -------------------------------------------------------------------
@@ -170,6 +187,22 @@ def test_every_mode_becomes_an_rgb_jpeg(data):
         assert open_jpeg(blob).mode == "RGB"
 
 
+def test_16_bit_grey_is_scaled_not_clipped():
+    result = process(png_bytes((800, 450), "I;16", 32768))
+    assert open_jpeg(result.large).getpixel((10, 10)) == pytest.approx((128, 128, 128), abs=3)
+
+
+def test_colour_key_transparency_is_flattened_onto_white():
+    im = Image.new("RGB", (800, 450), (200, 0, 0))
+    im.paste((0, 0, 0), (0, 0, 400, 450))
+    out = io.BytesIO()
+    im.save(out, format="PNG", transparency=(0, 0, 0))
+    assert "transparency" in Image.open(io.BytesIO(out.getvalue())).info
+    result = open_jpeg(process(out.getvalue()).large)
+    assert result.getpixel((10, 10)) == pytest.approx((255, 255, 255), abs=3)
+    assert result.getpixel((600, 200))[0] > 180
+
+
 # --- errors -------------------------------------------------------------------
 
 def gif_bytes() -> bytes:
@@ -227,7 +260,7 @@ def test_saving_twice_keeps_one_row_and_replaces_the_bytes():
     assert bytes(stored.large) == second.large != first.large
     assert (stored.width, stored.height) == (800, 600)
     assert stored.focus == "top" and stored.description == ""
-    assert stored.updated_at >= first.updated_at
+    assert stored.updated_at > first.updated_at
 
 
 def test_deleting_the_session_deletes_the_picture():

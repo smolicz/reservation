@@ -69,7 +69,22 @@ def open_checked(data: bytes) -> Image.Image:
 
 
 def has_alpha(im: Image.Image) -> bool:
-    return im.mode in ("RGBA", "LA", "PA") or (im.mode == "P" and "transparency" in im.info)
+    # "transparency" also marks a colour-key (tRNS) picture in RGB or L mode.
+    return im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
+
+
+def to_8_bit(im: Image.Image) -> Image.Image:
+    """16-bit greyscale scaled down; a plain convert would clip it to white."""
+    return im.point(lambda value: value / 256).convert("L")
+
+
+def turn_upright(im: Image.Image) -> Image.Image:
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)  # "Corrupt EXIF data"
+            return ImageOps.exif_transpose(im)
+    except (SyntaxError, ValueError, TypeError, KeyError, OSError):
+        return im  # unreadable EXIF: keep the picture as stored; the metadata is dropped anyway
 
 
 def flatten_on_white(im: Image.Image) -> Image.Image:
@@ -102,7 +117,7 @@ def process(data: bytes) -> ProcessedPicture:
     if len(data) > MAX_UPLOAD_BYTES:
         raise PictureError(_("The picture can be at most 10 MB."), "too_big_file")
     im = open_checked(data)
-    im = ImageOps.exif_transpose(im)
+    im = turn_upright(im)
     if im.width < MIN_SIZE[0] or im.height < MIN_SIZE[1]:
         raise PictureError(
             _("The picture is too small. It needs to be at least 480 × 270 pixels."), "too_small"
@@ -111,10 +126,13 @@ def process(data: bytes) -> ProcessedPicture:
     if has_alpha(im):
         im = flatten_on_white(im)
     im = to_srgb(im, icc)
+    if im.mode in ("I", "I;16", "I;16L", "I;16B"):
+        im = to_8_bit(im)
     if im.mode != "RGB":
         im = im.convert("RGB")
 
-    large = im.copy()
+    # Shrink in place: a second full-size copy would double the memory used.
+    large = im
     large.thumbnail((LARGE, LARGE), Image.Resampling.LANCZOS)
     small = large.copy()
     small.thumbnail((SMALL, SMALL), Image.Resampling.LANCZOS)
