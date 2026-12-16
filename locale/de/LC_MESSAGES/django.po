@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 12:46+0100\n"
+"POT-Creation-Date: 2026-12-16 13:00+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -358,6 +358,30 @@ msgstr "Anlässe"
 msgid "The end must be after the start."
 msgstr "Das Ende muss nach dem Beginn liegen."
 
+msgid "No colour"
+msgstr "Keine Farbe"
+
+msgid "Orange"
+msgstr "Orange"
+
+msgid "Sky blue"
+msgstr "Hellblau"
+
+msgid "Green"
+msgstr "Grün"
+
+msgid "Yellow"
+msgstr "Gelb"
+
+msgid "Blue"
+msgstr "Blau"
+
+msgid "Red"
+msgstr "Rot"
+
+msgid "Purple"
+msgstr "Violett"
+
 msgid "name"
 msgstr "Name"
 
@@ -366,6 +390,9 @@ msgstr "Reihenfolge"
 
 msgid "Lower numbers come first."
 msgstr "Kleinere Zahlen kommen zuerst."
+
+msgid "colour"
+msgstr "Farbe"
 
 msgid "category"
 msgstr "Kategorie"
