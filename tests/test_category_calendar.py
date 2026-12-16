@@ -107,9 +107,14 @@ def test_an_unknown_category_is_not_found(client, toddlers, slug):
     assert feed(client, f"?category={slug}").status_code == 404
 
 
+def without_stamps(response):
+    """The two requests may fall either side of a second: DTSTAMP is the time of the request."""
+    return re.sub(rb"DTSTAMP:[0-9TZ]+\r\n", b"", response.content)
+
+
 def test_an_empty_category_parameter_is_the_club_feed(client, toddlers):
     make_session()
-    assert feed(client, "?category=").content == feed(client).content
+    assert without_stamps(feed(client, "?category=")) == without_stamps(feed(client))
 
 
 def test_headers_as_the_club_feed(client, toddlers):
