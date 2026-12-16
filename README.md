@@ -343,6 +343,12 @@ In the organiser area, open **Website → Appearance**.
   named fonts come with the app, so every family sees the same letters and
   nothing loads from other servers. Emails use similar fonts that mail
   programs already have.
+- **Font for headings:** **Same as the text** (the default), or one of the
+  same five fonts for the club name, the page titles and the session names;
+  everything else stays in the text font. A clear contrast works best, for
+  example **Classic** headings with **Modern** text. Posters, the printed
+  programme, the share picture, link previews and the home-screen icon use
+  it too. The ready-made styles set it back to **Same as the text**.
 - **Header:** the band at the top of every page is either light, or in the
   club colour with the club name in white or dark letters, whichever reads
   better. In dark mode the band is a deep shade of the club colour. A logo
@@ -382,9 +388,9 @@ In the organiser area, open **Website → Appearance**.
 - **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
 - **On the home screen:** members can add the site to their phone's home
   screen, where it opens like an app. The icon is drawn from the saved look:
-  the logo on a white tile, or the club name's first letter in the club's
-  font on the club colour. The row shows how it looks on an iPhone and on
-  Android.
+  the logo on a white tile, or the club name's first letter in the font for
+  headings on the club colour. The row shows how it looks on an iPhone and
+  on Android.
 - **Welcome text:** a few words at the top of the home page.
 
 The preview below the form shows the home page in light and dark mode side
@@ -400,8 +406,9 @@ replaced, with the date each was in use until. One click puts an earlier look
 back into the form (and the preview), to compare or to undo; nothing changes
 for members until you save.
 
-Emails to members carry the club's colours, a matching font and the logo too; each one also
-has a plain-text version for mail programs that prefer it.
+Emails to members carry the club's colours, a matching font and the logo too, with the club
+name and the session's name in one matching the font for headings; each one also has a
+plain-text version for mail programs that prefer it.
 
 Members' pages change smoothly in current browsers: opening a session from
 the list moves its date into place. Visitors who have asked their device to
