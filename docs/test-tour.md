@@ -184,6 +184,14 @@ narrower one they are below it, and **See the previews** at the top jumps there.
 20. Point at the header in the light home preview, then click it.
     **Expect:** a dashed outline with «Header» round it; the page jumps to **Header**,
     which has the focus and is outlined for two seconds.
+21. Type another club colour without saving, then press **Show the saved look**, beside
+    **Show** above the previews.
+    **Expect:** the button appears once the previews change; pressed, the three previews show
+    the saved colour, with «The previews show the saved look. Press again to see your
+    changes.» under it, and the colour box keeps your colour. Press again: your colour is
+    back and the line is gone. Press once more, then type in **Club name**: the button is no
+    longer pressed and the previews show the new name. A cover picture chosen but not saved
+    stays in the page previews while you compare (a known limit).
 
 ## 3. Sessions
 

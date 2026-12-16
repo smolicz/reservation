@@ -128,3 +128,67 @@ press and they show the changes again. Nothing is saved or lost by pressing it.
 ## 5. German
 
 By the main session after the code lands (Ruling 2460). Round 65 ruled the hint goes straight under the preview heading (`test_point_at_the_preview.py`): the new button and line must not come between them.
+
+## 6. What was built (Rulings 2450a–2450g)
+
+These amend §2 and §2b; where they differ, they win. The browser check (on a copy of the demo
+database, in Chromium) found what 2450d and 2450e answer: the stand-in page in node could not
+show it.
+
+- **2450a — shown at once after a failed save, or with the remove tick (2422 as built).**
+  `compare.js` unhides the button when it starts if the page has `.errornote` or
+  `#id_remove_cover:checked`. After a failed save the first load already holds the typed values,
+  so no load would tell it. `appearance-admin.js` reloads the previews for a restored tick while
+  it starts, and the deferred scripts run in order, so that load comes before the observer. A
+  restored form after Back reloads after both scripts have started: the observer sees it.
+- **2450b — one row for the page switch and the button.** For an editor,
+  `<div class="appearance-preview-tools">` holds the switch's `div` and then the button
+  (`display:flex`, wrapping, `column-gap:1.5rem`, the items centred). The switch keeps its own
+  rules and its bottom margin; the button gets the same margin. The wrapper is never hidden
+  itself, so it needs no `[hidden]` rule. The `{% if %}` tags sit so that a viewer's editor
+  renders byte for byte as before.
+- **2450c — the line looks like the plan notice.** `.appearance-compare-said` has a 3px start
+  border in `--primary`, `--darkened-bg` behind it and text at .8125rem in `--body-fg`, so it reads
+  as a state of the previews, not as help. It sits between the row and the dark-mode note.
+- **2450d — «a change to compare» is what the first preview shows (amends 2422).**
+  `appearance-admin.js` loads the previews once more after every page load. Its `pageshow`
+  handler (Ruling 1343) sees the colour pickers it made itself, whose value differs from their
+  empty default, and fires `input` on them. That load carries the same look in its own order
+  of parameters, so a byte compare showed the button on every load. Now the button shows when
+  the first frame's query, sorted, with `\r\n` read as `\n`, differs from the one it started
+  with. A saved welcome text keeps the `\r\n` a browser posts, and a text box gives `\n`. The first
+  frame is enough: `appearance-admin.js` writes all three at once, and the first frame's `mode`
+  is the same in both its addresses.
+- **2450e — a load of the remembered address is an echo, not a change (amends 2404, 2421,
+  2426).** A click on the button takes the focus from a text box just typed in. Its `change`
+  event makes `appearance-admin.js` load the same changes again 300 ms later, so the first press
+  after typing always ended at once (2426 allowed for a load already pending, not one the press
+  itself starts). While pressed, a frame loaded with exactly the address remembered at the press
+  gets the saved look back, and the button stays pressed. Anything new still ends the
+  comparison, a load pending from typing included (2426 holds for it). So does the echo once the
+  comparison has ended. A ready-made style or the page switch that brings nothing new keeps the
+  comparison.
+- **2450f — the saved address as text, the frames' src resolved (amends 2421, 2426).** The
+  saved address is `frame.dataset.previewUrl + "?mode=" + mode`, plus `"&page=" + page` but for
+  the email (`"fitHeight" in frame.dataset`). Both values are words of the page (`light`, `dark`,
+  `home`, `session`), and the 1500-byte cap left no room for `new URL` and two `set` calls. The
+  script reads `frame.src`, the resolved address, for what it remembers and compares. It notes
+  its own write right after setting `src`, which is still before the observer's microtask. The
+  pressed state is the line's: `said.hidden` is false while pressed, and `aria-pressed`
+  follows it. `compare.js` is 1497 bytes.
+- **2450g — how it is tested.** Besides the template and the file read as text, the script runs
+  in node on a stand-in editor (as round 65 did for `pick.js`). Frames record their `src` writes
+  and a stand-in `MutationObserver` delivers them a microtask later. The cases: no change before
+  the first one, press and unpress, the page from the switch, every kind of other load, the echo,
+  undone by hand, a failed save and the tick, missing parts, the focus. Mutants of each rule
+  (no own-write map, a byte compare, no `\r` fold, no echo rule, the echo even when unpressed,
+  the email given a page, a rebuilt address on unpress) each fail a test.
+
+### Found in the browser check, outside this round
+
+`appearance-admin.js` (pinned, unchanged here) puts the club colour into an empty **Second
+colour** box on every load. The `input` it fires on the second picker (see 2450d) copies the
+picker's value, which shows the club colour while there is no second colour, into the box.
+Opening the editor and pressing **Save** with no change then stores the club colour as the second
+colour (seen on the scratch copy). For such a club the button also shows straight after the page
+loads. That is right by 2450d, since the box then really differs from the saved look.
