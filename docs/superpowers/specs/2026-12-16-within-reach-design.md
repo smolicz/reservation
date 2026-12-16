@@ -131,3 +131,113 @@ settle at its own place ([MDN: position](https://developer.mozilla.org/en-US/doc
   unchanged in form.
 - The bar's labels reuse «Anmelden», «Noch %(n)s Plätze frei» and «Auf die Warteliste»
   (existing).
+
+## 4. The builder check (Rulings 717–732)
+
+A read-only builder check ran against HEAD after round 43 landed. Its findings, decided.
+Where they differ from §2 and §3, these win.
+
+- **Ruling 717 — room in site.css, without raising the cap.**
+  - site.css is 20102 bytes against its 20200 cap. This round's rules need about
+    160 bytes: the chip's `hyphens` with its `-webkit-` twin, the separator, and the
+    way-on target.
+  - The cap does not move. Round 41's own test says no cap rises again.
+  - Make room by shortening comments in site.css, starting with the 765-byte header
+    comment. Keep every comment that a test pins (grep the tests for any comment text
+    before trimming). Keep what a reader needs: the file's purpose, and the pointers
+    to rulings that explain non-obvious rules.
+  - Report the bytes freed and the final size.
+- **Ruling 718 — the way-on target, everywhere (refines Ruling 635).** The rule is
+  `.way-on { margin-top: 1rem; }` plus `.way-on a { display: inline-block; padding-block:
+  .6rem; }`, with no `.more-sessions` prefix. It also enlarges «Alle Anlässe ansehen» on
+  the cancelled and over pages, which had the same small target. These rules stay in
+  site.css, because the more-sessions section and the way-on link show on pages that do
+  not load the bar's sheet.
+- **Ruling 719 — the separator, exactly (refines Ruling 634).**
+  `.category-label:not(:last-child)::after { content: "·"; content: "·" / "";
+  padding: 0 .15em 0 .4em; }`. The padding is mirrored, because the space now follows
+  the dot. The pins in test_category_wrap and test_categories_home change together.
+- **Ruling 720 — chips.** `.chip { hyphens: manual; -webkit-hyphens: manual; }`. The
+  body sets `-webkit-hyphens: auto` for older Safari.
+- **Ruling 721 — the wrapper's extent (refines Ruling 627).**
+  - `<div class="before-signup">` opens right after the h1 and its notices, and closes
+    just above `<section class="card" id="signup">`.
+  - It holds the facts, the calendar and share line, the description, the capacity,
+    the "This session is full…" notice and, last, the bar. The bar settles next to the
+    form, not above the full-session notice.
+  - The wrapper is rendered in every state, so there is one markup path. The bar shows
+    only when open or full and not in a preview.
+  - The view computes one context flag, `show_signup_bar`, because template `{% if %}`
+    has no parentheses.
+  - The wrapper's gap to the form is `padding-bottom: 1rem` on the wrapper, never a
+    margin on the bar. A bar margin would make it float above the viewport's bottom
+    while stuck.
+- **Ruling 722 — the bar is a button link.**
+  - It is `<a class="button signup-bar" href="#signup">`, reusing `.button`'s look.
+  - signup-bar.css adds only:
+    - `position: sticky; bottom: 0; z-index: 1`;
+    - the top-corner radius and the shadow;
+    - `display: none` from 48rem;
+    - the print rule;
+    - the focus ring;
+    - the scroll padding (Ruling 724).
+  - The sheet is linked in session_detail.html's scripts block, after site.css, only
+    when `show_signup_bar`. Round 42's motion sheet comes later in base.html, so the
+    order holds.
+  - `min-height`, never `height`, because a German label wraps to two lines at 320 px.
+- **Ruling 723 — the bar's focus ring.** `outline: 3px solid var(--on-accent);
+  outline-offset: -.35rem`, as the coloured header's brand link does. The site's
+  `--link` ring can fall under 3:1 on the accent.
+- **Ruling 724 — nothing focused hides under the bar (WCAG 2.4.11).** Inside the bar's
+  media query, `html { scroll-padding-bottom: 5rem; }`. Tabbing to a link near the
+  bottom then scrolls it clear of the bar. Anchor jumps align to the top and are
+  unaffected.
+- **Ruling 725 — the breakpoint, checked.** At the default font size 48rem is 768 px.
+  The browser check expects the bar at 767 px and none at 768 px (this replaces
+  Ruling 638's "768").
+- **Ruling 726 — after a failed sign-up.** The page lands at `#signup`, below the
+  wrapper's end, so the bar is not on screen. It is not hidden by a template branch.
+  A 429 and a send error behave the same.
+- **Ruling 727 — no safe-area change.** The viewport meta has no `viewport-fit=cover`,
+  so `env(safe-area-inset-bottom)` is 0 and the bar sits at the bottom edge. No meta
+  change for this round.
+- **Ruling 728 — the fee line, placed and named (refines Ruling 631).**
+  - In rows it sits between the place line and the categories line.
+  - It is rendered only when `fee_text` is set, so rows without a fee keep their bytes.
+  - It reads `<span class="vh">Eintritt: </span>` (the existing "Admission fee" msgid)
+    before the text, so a screen reader knows what the amount is. The ticket icon stays
+    `aria-hidden`.
+  - In the spotlight the fee span also takes the class `spotlight-place`, so it wraps
+    the same way. No new spotlight CSS, and the exact-selector pin holds.
+- **Ruling 729 — the time-range filter, exactly (refines Ruling 633).**
+  - It is `start|time_range:end`, in `daywords.py`, registered with
+    `expects_localtime=True` so both times arrive in Zurich time.
+  - It joins `H:i`, a word joiner, the en dash, a word joiner and `H:i`. The output
+    holds no HTML characters.
+  - It is used in the row, the session facts (which also show on the confirm and
+    manage pages), and the spotlight's date line.
+  - `_session_row.html` gains the `{% load %}` it needs.
+  - The `<title>`, the meta description, the share line, emails, the calendar file and
+    the programme keep the plain `H:i–H:i`.
+- **Ruling 730 — pins that change, literals only.**
+  - The time-range literals in test_day_words, test_german_round13, test_german_round37
+    and test_spotlight's `date_line()` gain the joiners.
+  - test_more_sessions' `OLD_ROW` uses the filter.
+  - test_saved_titles_links' `</h1>\s*<div class="facts">` allows the wrapper.
+  - The separator pins (Ruling 719).
+  - Nothing else is weakened.
+- **Ruling 731 — the spotlight's German, inside the round.**
+  - The spotlight's date line gets the new msgid
+    `"%(weekday)s, %(day)s · %(times)s"`, with the Translators comment moved with it.
+  - Without its German the German page would show English, which turns
+    test_german_round37 red. So, as an exception, the builder updates the `.po` for
+    this one entry and recompiles the `.mo`. The old msgid is removed, and the msgstr
+    is `%(weekday)s, %(day)s · %(times)s`.
+  - The bar's labels reuse existing msgids: "Sign up", "Join the waiting list"
+    («Auf die Warteliste setzen», which corrects §3's «Auf die Warteliste») and the
+    places-left plural.
+  - The " · " joiner stays in the template.
+- **Ruling 732 — round 42, merged later.** Round 42 is being built in parallel. Both
+  rounds edit the head of session_detail.html, and round 42's "None renders as today"
+  goldens may need re-taking after this round lands. That merge belongs to the main
+  session, not the builder.
