@@ -139,3 +139,41 @@ The builder check read this spec against the code. These points override anythin
 - Waiting families can change their numbers, leave, and are told about a cancelled or moved session.
 - With a payment module that takes payment online, nobody is moved up without paying.
 - German is complete, the README and `docs/modules.md` say how it works, axe is clean on the changed pages, and the full suite passes.
+
+## 9. Final review rulings (rounds 5 and 6 together)
+
+The whole-branch review (opus, 772d191..539bbd8) found no Critical issue,
+2 Important and 6 Minor ones, each confirmed by a reproduction. Settled:
+
+- **Ruling 50.** A stale organiser page never overwrites newer changes. Rows
+  the organiser did not touch are not written; a row or sign-up page whose
+  stored values changed since the page was loaded is refused with "This
+  sign-up was changed meanwhile, by the family or by the waiting list. Reload
+  the page to see the change." (Important: a page loaded before a move-up put
+  the moved-up family back on the waiting list after its email.)
+- **Ruling 51.** Only a family that had a place before gets it back directly
+  with "Sign up again". One that never had a place goes back through the
+  confirmation link, which takes payment first. (Important: leave the waiting
+  list, then sign up again skipped an online payment; the same hole existed
+  for pending sign-ups.)
+- **Ruling 52.** The confirmation link gives a place without checkout only
+  when it checked the fit itself or payment is on arrival; a place that frees
+  in the milliseconds between is not taken unpaid.
+- **Ruling 53.** Lowering a maximum below a waiting party's size warns the
+  organiser and names the families.
+- **Ruling 54.** After an organiser's save or delete that moved families up,
+  an info message names them (families without email learn it from the
+  organiser).
+- **Ruling 55.** A waiting sign-up an organiser moves to another session joins
+  the end of that session's list.
+- Docs: a WAITING outcome after a payment is refunded like FULL. A threaded
+  move-up test guards the locking. README wording fixed.
+- Declined, as already ruled: organiser emails inside the admin transaction
+  (§8.9), silent move-up for families without email (§8.9; Ruling 54 now tells
+  the organiser), logged email failures on member actions (§2), the cover's
+  60 s cache after removal and upscaling past 1600 px (round 6 §8.17), the
+  editor's missing home preview (Ruling 34; round 7 adds it), the GET
+  confirmation link (round 1), "first who fits" (Ruling 23), online payments
+  and the waiting list by hand (Ruling 24), late moves and no-shows
+  (Ruling 22), hand-set WAITING with free places moving straight up
+  (b491537), and "Von der Warteliste abmelden" (3ba1a93).
