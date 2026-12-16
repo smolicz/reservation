@@ -695,3 +695,204 @@ def test_the_rest_of_the_signups_list_stays(admin_client):
     assert names(listing(admin_client, SIGNUPS, data={"q": "cleo@"})) == ["Cleo Graf"]
     pending = listing(admin_client, SIGNUPS, data={"status__exact": "pending"})
     assert names(pending) == ["Ben Roth"]
+
+
+# ---- task 4: the sheet (Rulings 747-749, 767-771, 779) ----
+
+from hashlib import sha256  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.templatetags.static import static  # noqa: E402
+
+from theming.palette import contrast  # noqa: E402
+from theming.theme import ADMIN_DARK_BACKGROUNDS, ADMIN_LIGHT_BACKGROUNDS  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+GLANCE = ROOT / "signups/static/signups/admin-glance.css"
+GLANCE_LINK = f'<link rel="stylesheet" href="{static("signups/admin-glance.css")}">'
+INDEX_TEMPLATE = ROOT / "theming/templates/admin/index.html"
+# Ruling 771: (light, dark) for each status's dot.
+DOT_COLOURS = {
+    "--gl-ok": ("#1a7f37", "#3fb950"),  # confirmed
+    "--gl-wait": ("#9a6700", "#d29922"),  # pending
+    "--gl-list": ("#0969da", "#58a6ff"),  # waiting
+    "--gl-off": ("#6e7781", "#8b949e"),  # cancelled
+}
+
+
+def sheet() -> str:
+    return GLANCE.read_text(encoding="utf-8")
+
+
+def block(css: str, opening: str) -> str:
+    """The text inside the braces that follow `opening` (an at-rule or a selector)."""
+    start = css.index(opening + "{") + len(opening) + 1
+    depth = 1
+    for end in range(start, len(css)):
+        depth += {"{": 1, "}": -1}.get(css[end], 0)
+        if depth == 0:
+            return css[start:end]
+    raise AssertionError(f"{opening} is not closed")
+
+
+def declarations(css: str, selector: str) -> str:
+    """The declarations of the rule whose selector list is exactly `selector`."""
+    found = re.search(r"(?:^|[}\s])" + re.escape(selector) + r"\{([^{}]*)\}", css)
+    assert found, selector
+    return found.group(1)
+
+
+def test_the_sheet_stays_within_its_cap():
+    assert 0 < GLANCE.stat().st_size <= 2800  # Ruling 770
+
+
+@pytest.mark.parametrize("url, after", [
+    (SESSIONS, "admin/css/changelists.css"),
+    (SIGNUPS, "admin/css/changelists.css"),
+    ("/admin/", "admin/css/dashboard.css"),
+])
+def test_the_sheet_is_linked_after_djangos_own(admin_client, url, after):
+    html = listing(admin_client, url)
+    assert html.count(GLANCE_LINK) == 1
+    head = html[:html.index("</head>")]
+    for earlier in ("admin/css/base.css", "admin/css/dark_mode.css", after):
+        assert head.index(static(earlier)) < head.index(GLANCE_LINK), earlier
+    # Django's responsive sheet comes last; the phone rules carry the ids to win (Ruling 769).
+    assert head.index(GLANCE_LINK) < head.index(static("admin/css/responsive.css"))
+
+
+def test_the_index_lost_its_inline_bar_rules_to_the_sheet():
+    template = INDEX_TEMPLATE.read_text(encoding="utf-8")
+    assert ".cu-bar" not in template
+    assert "{% static 'signups/admin-glance.css' %}" in template
+    css = sheet()
+    assert "display:block" in declarations(css, ".cu-bar") and "var(--darkened-bg)" in declarations(css, ".cu-bar")
+    assert "var(--link-fg)" in declarations(css, ".cu-bar span")
+
+
+# The index's two bar rules before this round, as its inline <style> held them.
+OLD_BAR_RULES = (
+    ".coming-up .cu-bar{display:block;height:.4rem;margin-top:.25rem;background:var(--darkened-bg);"
+    "border:1px solid var(--border-color);border-radius:.25rem;overflow:hidden}\n"
+    ".coming-up .cu-bar span{display:block;height:100%;background:var(--link-fg)}\n"
+)
+# sha256 of the index as served before this round, from fixed_index() with its pks and token masked.
+INDEX_BEFORE = "976f3e748c344de7d1918f11dcb9db265c08bbec3b10747d071afcc7943e7951"
+
+
+def fixed_index(client):
+    """The organiser start page on fixed sessions, with what varies between runs masked."""
+    a = sess(local(2030, 3, 14, 15, 0), title="Basteln", place="Raum 1", max_people=20)
+    make_signup(a, adults=2, children=3)
+    make_signup(a, status=PENDING)
+    sess(local(2030, 3, 16, 10, 0), title="Waldtag", place="Wald")
+    html = listing(client, "/admin/")
+    html = re.sub(r'name="csrfmiddlewaretoken" value="[^"]+"', 'name="csrfmiddlewaretoken" value=""', html)
+    return re.sub(r"(/session/|cu-title-|copy_from=)[0-9]+", r"\g<1>0", html)
+
+
+def test_the_index_is_the_same_page_but_for_the_moved_rules_and_the_link(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    settings.SITE_URL = "https://club.example"
+    html = fixed_index(admin_client)
+    assert html.count(GLANCE_LINK) == 1 and ".cu-bar{" not in html and ".cu-bar span{" not in html
+    restored = html.replace(GLANCE_LINK, "").replace(".coming-up .cu-links{", OLD_BAR_RULES + ".coming-up .cu-links{")
+    assert sha256(restored.encode()).hexdigest() == INDEX_BEFORE, sha256(html.encode()).hexdigest()
+
+
+def test_the_dot_colours_are_set_once_per_theme_and_read_at_3_to_1():
+    css = sheet()
+    light = declarations(css, ':root,html[data-theme="light"]')
+    dark_auto = block(block(css, "@media (prefers-color-scheme:dark)"), ":root")
+    dark_chosen = declarations(css, 'html[data-theme="dark"]')
+    for name, (light_hex, dark_hex) in DOT_COLOURS.items():
+        assert f"{name}:{light_hex}" in light, name
+        assert f"{name}:{dark_hex}" in dark_auto and f"{name}:{dark_hex}" in dark_chosen, name
+        for background in ADMIN_LIGHT_BACKGROUNDS:  # the selected row #ffffcc included
+            assert contrast(light_hex, background) >= 3, (name, background)
+        for background in ADMIN_DARK_BACKGROUNDS:  # the selected row #00363a included
+            assert contrast(dark_hex, background) >= 3, (name, background)
+
+
+def test_each_status_has_its_dot_rule():
+    css = sheet()
+    for status, name in (("confirmed", "--gl-ok"), ("pending", "--gl-wait"), ("waiting", "--gl-list"),
+                         ("cancelled", "--gl-off")):
+        assert status in Signup.Status.values
+        assert declarations(css, f".gl-dot.s-{status}") == f"background:var({name})"
+    dot = declarations(css, ".gl-dot")
+    assert "border-radius:50%" in dot and "display:inline-block" in dot
+
+
+def test_badges_and_muted_lines_follow_djangos_theme_variables():
+    css = sheet()
+    badge = declarations(css, ".gl-badge")
+    for part in ("color:var(--body-fg)", "background:var(--darkened-bg)", "border:1px solid var(--border-color)"):
+        assert part in badge, part
+    sub = declarations(css, ".gl-sub")
+    assert "display:block" in sub and "color:var(--body-quiet-color)" in sub and "overflow-wrap:anywhere" in sub
+    assert "style=" not in css and "!important" not in css
+
+
+def test_in_forced_colours_the_dot_is_canvastext():
+    rules = block(sheet(), "@media (forced-colors:active)")
+    dot = re.search(r"\.gl-dot[^{]*\{([^}]*)\}", rules).group(1)
+    assert "background:CanvasText" in dot and "forced-color-adjust:none" in dot
+    # It outweighs the four status rules, whatever their order.
+    assert re.search(r"\.gl-dot\[class\]\{", rules)
+
+
+PHONE = "@media (max-width:767px)"
+LIST = "#changelist #result_list"
+
+
+def phone_rules() -> str:
+    return block(sheet(), PHONE)
+
+
+def test_the_phone_rules_stack_the_rows_below_djangos_breakpoint():
+    css = sheet()
+    assert css.count("@media (max-width:") == 1
+    rules = phone_rules()
+    assert "display:block" in declarations(rules, f"{LIST},{LIST} thead,{LIST} tbody")
+    row = declarations(rules, f"{LIST} tbody tr")
+    assert "display:grid" in row and "grid-template-columns:2rem 1fr" in row
+    assert "border-bottom:1px solid var(--hairline-color)" in row
+    cell = declarations(rules, f"{LIST} tbody :is(th,td)")
+    assert "grid-column:2" in cell and "border:0" in cell and "padding:.15rem .5rem" in cell
+    assert "grid-column:1" in declarations(rules, f"{LIST} tbody .action-checkbox")
+    assert declarations(rules, "#changelist-form .results") == "overflow-x:visible"
+    # Every selector in the block is scoped to the list (or its scrolling box).
+    for selectors in re.findall(r"([^{}]+)\{", rules):
+        for selector in re.split(r",(?![^(]*\))", selectors):  # not the commas inside :not(…)
+            assert selector.strip().startswith(("#changelist #result_list", "#changelist-form .results")), selector
+
+
+def test_the_heading_row_stays_on_a_phone_with_select_all_and_sorting():
+    rules = phone_rules()
+    heading = declarations(rules, f"{LIST} thead tr")
+    assert "display:flex" in heading and "flex-wrap:wrap" in heading
+    assert "display:none" not in rules  # never hidden from a screen reader (Ruling 767)
+
+
+def test_a_heading_that_cannot_sort_is_hidden_only_visually_on_a_phone():
+    hidden = declarations(phone_rules(), f"{LIST} thead th:not(.sortable,.action-checkbox-column)")
+    for part in ("position:absolute", "width:1px", "height:1px", "overflow:hidden", "clip:rect(0 0 0 0)"):
+        assert part in hidden, part
+
+
+def test_a_row_without_a_checkbox_spans_the_whole_width():
+    """A view-only user has no actions, so no checkbox column (Ruling 768)."""
+    assert declarations(phone_rules(), f"{LIST} tr:not(:has(.action-checkbox))>*") == "grid-column:1/-1"
+
+
+def test_a_view_only_user_sees_the_sessions_list_without_checkboxes(client):
+    from django.contrib.auth.models import Permission
+
+    families()
+    viewer = User.objects.create_user("viewer", password="unused", is_staff=True)
+    viewer.user_permissions.add(*Permission.objects.filter(codename__in=["view_session", "view_signup"]))
+    client.force_login(viewer)
+    html = listing(client, SESSIONS)  # calling off needs the change permission: no actions
+    assert GLANCE_LINK in html and "action-checkbox" not in table(html)
+    assert all(set(row) == {"session_column", "when_column", "places_column"} for row in rows(html))

@@ -1,8 +1,8 @@
 {% extends "admin/index.html" %}
 {# This override lives in the theming app on purpose: theming comes before django.contrib.admin in INSTALLED_APPS, so Django finds this file first; signups comes after admin, and a copy there would never be used. The "extends" reaches Django's own admin/index.html. #}
-{% load i18n organiser %}
+{% load i18n organiser static %}
 
-{% block extrastyle %}{{ block.super }}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'signups/admin-glance.css' %}">
 <style>
 .first-steps ol{list-style:none;margin:0;padding:0}
 .first-steps li{position:relative;display:flex;flex-wrap:wrap;gap:.25rem .75rem;align-items:baseline;padding:.6rem .75rem;border-top:1px solid var(--hairline-color)}
@@ -20,8 +20,6 @@
 .coming-up .cu-when{color:var(--body-quiet-color);white-space:nowrap}
 .coming-up .cu-title{font-weight:bold;overflow-wrap:anywhere}
 .coming-up .cu-numbers{flex-basis:100%;color:var(--body-quiet-color)}
-.coming-up .cu-bar{display:block;height:.4rem;margin-top:.25rem;background:var(--darkened-bg);border:1px solid var(--border-color);border-radius:.25rem;overflow:hidden}
-.coming-up .cu-bar span{display:block;height:100%;background:var(--link-fg)}
 .coming-up .cu-links{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.25rem 1rem}
 .coming-up .cu-empty{padding:.6rem .75rem;margin:0}
 .coming-up .cu-print{padding:.6rem .75rem;margin:0;border-top:1px solid var(--hairline-color)}

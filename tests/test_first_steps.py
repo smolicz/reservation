@@ -455,11 +455,19 @@ def _index_css():
     return html
 
 
-@pytest.mark.parametrize("selector", [
-    ".first-steps .fs-check", ".first-steps .fs-bar span", ".coming-up .cu-bar span",
+def _glance_css():
+    from pathlib import Path
+
+    return (Path(__file__).resolve().parent.parent / "signups/static/signups/admin-glance.css").read_text()
+
+
+@pytest.mark.parametrize("css, selector", [
+    (_index_css, ".first-steps .fs-check"), (_index_css, ".first-steps .fs-bar span"),
+    # «Demnächst»'s fill bar moved to the sheet the lists share, unscoped (round 48, Ruling 779).
+    (_glance_css, ".cu-bar span"),
 ])
-def test_tick_and_progress_fills_use_the_link_colour(selector):
-    rule = re.search(re.escape(selector) + r"\{([^}]*)\}", _index_css()).group(1)
+def test_tick_and_progress_fills_use_the_link_colour(css, selector):
+    rule = re.search(re.escape(selector) + r"\{([^}]*)\}", css()).group(1)
     assert "var(--link-fg)" in rule and "var(--primary)" not in rule
 
 
