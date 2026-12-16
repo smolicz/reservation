@@ -87,6 +87,13 @@ class Session(models.Model):
     def __str__(self) -> str:
         return f"{self.title} ({timezone.localtime(self.starts_at):%d.%m.%Y %H:%M})"
 
+    def save(self, *args, **kwargs):
+        # The admin's box strips the place, so a stored one never carries spaces either:
+        # else the box would show it "changed" on every Save (Ruling 883).
+        if self.place:
+            self.place = self.place.strip()
+        super().save(*args, **kwargs)
+
     def clean(self):
         # Every admin form (add, change, copy) checks it; sessions made in code are not
         # checked (Ruling 309).

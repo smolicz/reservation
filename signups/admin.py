@@ -421,6 +421,10 @@ class SessionAdminForm(forms.ModelForm):
                 # Django's add view sends no initial values with a POST. The copy's
                 # are what the organiser saw, so `changed_data` compares with them.
                 self.initial = {**_copied_values(source), **self.initial}
+        # The box strips what is typed. A place stored with spaces (a shell, an import)
+        # would be "changed" by every Save, and email everyone (Ruling 883).
+        if isinstance(self.initial.get("place"), str):
+            self.initial["place"] = self.initial["place"].strip()
 
     def clean(self):
         cleaned = super().clean()
@@ -564,7 +568,7 @@ def _change_note(form, saved: Session, families: list) -> dict:
         "without_email": [signup.name for signup in families if not signup.email],
         "saved_date": widget.widgets[0].format_value(date),
         "saved_time": widget.widgets[1].format_value(time),
-        "saved_place": saved.place,
+        "saved_place": saved.place.strip(),  # as the box shows it (Ruling 883)
         # Back from a failed save that moved the start or the place: shown at once.
         "shown": form.is_bound and bool({"starts_at", "place"} & set(form.changed_data)),
         "box": form["just_a_correction"],

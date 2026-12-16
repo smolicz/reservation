@@ -1176,3 +1176,90 @@ def test_the_report_counts_the_families_as_the_same_save_left_them(admin_client)
     assert response.status_code == 302
     assert recipients() == [["bea@example.ch"]]
     assert "The new time or place was sent to 1 family by email." in texts_of(response)
+
+
+# Ruling 883: the script and the server agree on "changed".
+
+@needs_node
+@pytest.mark.parametrize("saved, typed", [
+    ("16.12.2026", "16.12.2026"),
+    ("16.12.2026", " 16.12.2026 "),
+    ("06.01.2027", "6.1.2027"),
+    ("16.12.2026", "16.12.26"),  # a two-digit year is 20yy, as Django's %y reads it
+    ("2026-12-16", "2026-12-16"),
+    ("2026-01-06", "2026-1-6"),
+    ("16.12.2026", "2026-12-16"),  # a four-digit first group is the year: native date inputs
+    ("2026-12-16", "16.12.2026"),
+])
+def test_the_same_date_written_another_way_is_no_change(saved, typed):
+    assert note_in_node(saved=(saved, "14:00:00", "Hall A"), typed=(typed, "14:00:00", "Hall A"))["hidden"]
+
+
+@needs_node
+@pytest.mark.parametrize("saved, typed", [
+    ("16.12.2026", "17.12.2026"),
+    ("16.12.2026", "16.11.2026"),
+    ("16.12.2026", "16.12.2027"),
+    ("16.12.2026", "16.12.25"),
+    ("2026-12-16", "2026-12-17"),
+    ("16.12.2026", "2026-16-12"),
+    ("16.12.2026", ""),
+    ("16.12.2026", "16.12."),
+    ("16.12.2026", "tomorrow"),
+])
+def test_another_date_shows_the_note(saved, typed):
+    assert not note_in_node(saved=(saved, "14:00:00", "Hall A"), typed=(typed, "14:00:00", "Hall A"))["hidden"]
+
+
+@needs_node
+@pytest.mark.parametrize("saved, typed", [
+    ("14:00:00", "14:00"),
+    ("14:00:00", " 14:00:00 "),
+    ("09:00:00", "9:00"),
+    ("09:00:00", "09:00:00"),
+    ("09:05:00", "9:5"),
+    ("14:30:15", "14:30:15"),
+])
+def test_the_same_time_written_another_way_is_no_change(saved, typed):
+    assert note_in_node(saved=("16.12.2026", saved, "Hall A"), typed=("16.12.2026", typed, "Hall A"))["hidden"]
+
+
+@needs_node
+@pytest.mark.parametrize("saved, typed", [
+    ("14:00:00", "14:30"),
+    ("14:00:00", "15:00"),
+    ("14:00:00", "14:00:30"),
+    ("14:00:00", "14:00:00.5"),  # Django reads the fraction: another time
+    ("14:00:00", "14"),
+    ("14:00:00", ""),
+])
+def test_another_time_shows_the_note(saved, typed):
+    assert not note_in_node(saved=("16.12.2026", saved, "Hall A"), typed=("16.12.2026", typed, "Hall A"))["hidden"]
+
+
+@needs_node
+def test_the_place_is_compared_without_its_spaces():
+    assert note_in_node(typed=("16.12.2026", "14:00:00", "  Hall A "))["hidden"]
+    assert not note_in_node(typed=("16.12.2026", "14:00:00", "Hall B"))["hidden"]
+
+
+def test_a_place_stored_with_spaces_is_not_changed_by_a_save(admin_client):
+    s = a_session_with_families()
+    Session.objects.filter(pk=s.pk).update(place="  Hall A ")  # from a shell or an import
+    html = admin_client.get(change_url(s), **EN).content.decode()
+    assert input_value(html, "place") == "Hall A"
+    assert 'data-saved-place="Hall A"' in note_of(html)
+    s.refresh_from_db()
+    response = save(admin_client, s, place=input_value(html, "place"), max_people=2, picture_focus="middle")
+    assert response.status_code == 302 and mail.outbox == []
+    assert len(texts_of(response)) == 1
+    with translation_en():
+        assert LogEntry.objects.get().get_change_message() == "No fields changed."
+
+
+def test_a_session_never_stores_spaces_around_its_place():
+    s = make_session(place="  Hall A \t")
+    assert Session.objects.get(pk=s.pk).place == "Hall A"
+    s.place = " Hall B "
+    s.save(update_fields=["place"])
+    assert Session.objects.get(pk=s.pk).place == "Hall B"
