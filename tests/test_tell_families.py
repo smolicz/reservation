@@ -978,3 +978,82 @@ def test_a_correction_still_warns_of_a_moved_up_email_that_failed(admin_client):
         "The families were not told (only a correction).",
         "1 email could not be sent. Please tell that person yourself.",
     ]
+
+
+# --- the code review (Rulings 880-885) ------------------------------------------------------
+
+@pytest.fixture
+def called_off_behind_the_page(monkeypatch):
+    """Another organiser calls the session off after this page read it and before it saves."""
+    from signups.admin import SessionAdminForm
+
+    original = SessionAdminForm.clean
+
+    def call_off_then_clean(form):
+        if form.instance.pk:
+            services.cancel_session(Session.objects.get(pk=form.instance.pk), reason="Snow on the paths.")
+        return original(form)
+
+    monkeypatch.setattr(SessionAdminForm, "clean", call_off_then_clean)
+
+
+def test_a_save_from_before_a_call_off_leaves_it_called_off_with_its_reason(
+    admin_client, called_off_behind_the_page
+):
+    """Ruling 880: the page's copy is live and stale; its Save writes everything else."""
+    s = a_session_with_families(place="Hall A")
+    response = save(admin_client, s, place="Hall B", description="Bring boots.", max_people=2)
+    assert response.status_code == 302
+    s.refresh_from_db()
+    assert s.is_cancelled and s.cancel_reason == "Snow on the paths."
+    assert s.place == "Hall B" and s.description == "Bring boots."  # nothing the organiser did is lost
+
+
+def test_a_session_called_off_meanwhile_gets_no_changed_email_and_nobody_moves_up(
+    admin_client, called_off_behind_the_page, english
+):
+    s = a_session_with_families(place="Hall A")
+    response = save(admin_client, s, place="Hall B")  # no maximum: the waiting would move up
+    assert response.status_code == 302
+    # Only the other request's emails: one each to the families with an address.
+    assert recipients() == [["anna@example.ch"], ["wim@example.ch"]]
+    assert all(m.subject.startswith("Cancelled:") for m in mail.outbox), [m.subject for m in mail.outbox]
+    assert Signup.objects.filter(status=WAITING).count() == 2
+    found = texts_of(response)
+    assert len(found) == 1 and "was changed successfully" in found[0]
+
+
+def test_a_save_writes_every_column_but_the_call_off_and_an_add_writes_all(admin_client, monkeypatch):
+    s = make_session()
+    seen = []
+    real = Session.save
+
+    def spy(self, *args, **kwargs):
+        seen.append(kwargs.get("update_fields"))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Session, "save", spy)
+    assert save(admin_client, s, description="Bring boots.").status_code == 302
+    columns = {f.name for f in Session._meta.concrete_fields if not f.primary_key}
+    assert [set(fields) for fields in seen] == [columns - {"cancelled_at", "cancel_reason"}]
+    seen.clear()
+    response = admin_client.post(reverse("admin:signups_session_add"), session_post(s, title="New one"), **EN)
+    assert response.status_code == 302 and seen == [None]
+
+
+def test_the_call_off_email_carries_the_place_a_save_stored_meanwhile(admin_client, monkeypatch):
+    s = make_session(place="Hall A")
+    make_signup(s, email="anna@example.ch")
+    real = services.cancel_session
+
+    def saved_meanwhile(session, now=None, *, reason=""):
+        # The cancel page has read the session; a Save lands before the call-off claims it.
+        Session.objects.filter(pk=session.pk).update(place="Hall B")
+        return real(session, now, reason=reason)
+
+    monkeypatch.setattr(services, "cancel_session", saved_meanwhile)
+    assert admin_client.post(cancel_url(s), {"reason": ""}, **EN).status_code == 302
+    [email] = mail.outbox
+    html = email.alternatives[0][0]
+    assert "Hall B" in email.body and "Hall B" in html
+    assert "Hall A" not in email.body and "Hall A" not in html

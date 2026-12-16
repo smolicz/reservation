@@ -401,7 +401,9 @@ def cancel_session(session, now=None, *, reason: str = "") -> int:
         if not claimed:
             return 0
         session.signups.update(late_cancel=False, no_show=False, arrived_at=None)  # Ruling 688
-    session.cancelled_at, session.cancel_reason = now, reason
+        # The time and place as stored: a Save may have changed them since the caller
+        # read the session (Ruling 880). The time and the reason called off come with it.
+        session.refresh_from_db()
     return _notify_attending(session, messages.SESSION_CANCELLED)
 
 

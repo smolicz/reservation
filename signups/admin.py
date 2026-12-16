@@ -44,6 +44,18 @@ def _fields_but_reminded() -> list[str]:
     ]
 
 
+def _fields_but_called_off() -> list[str]:
+    """Every column a Save on the session page writes: all but the key, `cancelled_at`
+    and `cancel_reason` (Ruling 880).
+
+    Neither is on the form. The page reads the session without a lock, so a Save that
+    began before another organiser called it off must not make it live again."""
+    return [
+        f.name for f in Session._meta.concrete_fields
+        if not f.primary_key and f.name not in ("cancelled_at", "cancel_reason")
+    ]
+
+
 def _prepare_for_save(signup: Signup, is_new: bool) -> None:
     """Keep the timestamps in step with a status an organiser set by hand."""
     now = timezone.now()
@@ -889,7 +901,10 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         return super().has_delete_permission(request, obj)
 
     def save_model(self, request, obj, form, change):
-        super().save_model(request, obj, form, change)
+        if change:
+            obj.save(update_fields=_fields_but_called_off())  # never undoes a call-off (Ruling 880)
+        else:
+            super().save_model(request, obj, form, change)
         _save_picture_changes(obj, form, source=None if change else self._copy_source(request))
         if getattr(form, "map_link_dropped", False):
             messages.warning(request, _(
@@ -922,6 +937,9 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
+        if change:
+            # Called off since the page read it? Then nobody hears of a change (Ruling 880).
+            form.instance.refresh_from_db(fields=["cancelled_at", "cancel_reason"])
         changed = {"starts_at", "place"} & set(form.changed_data)
         if change and {"starts_at", "cutoff_hours"} & set(form.changed_data):
             session = form.instance
