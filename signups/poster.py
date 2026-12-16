@@ -9,7 +9,8 @@ from django.utils import translation
 from django.utils.text import Truncator
 
 from signups.links import session_url
-from signups.models import Session
+from signups.models import Session, SessionPicture
+from signups.pictures import picture_url
 from signups.qr import QUIET_ZONE, qr_modules, qr_png, qr_svg
 from theming.theme import current_theme
 
@@ -54,6 +55,14 @@ def poster_view(request, pk: int):
         context["qr"] = qr_svg(link)
         # Whole symbol / visible code, so CSS can size the code without the quiet zone.
         context["qr_ratio"] = f"{(modules + 2 * QUIET_ZONE) / modules:.4f}"
+        # Metadata only: the bytes are fetched by the browser from the picture URL.
+        picture = SessionPicture.objects.defer("large", "small").filter(session=session).first()
+        if picture:
+            context["has_picture"] = True
+            if request.GET.get("picture") != "0":
+                context["picture"] = picture
+                context["picture_url"] = picture_url(session.public_id, "large", picture.updated_at)
+                context["picture_position"] = SessionPicture.position_of(picture.focus)
     # Members read the poster, so it is in the installation's language.
     with translation.override(settings.LANGUAGE_CODE):
         response = render(request, "admin/signups/poster.html", context)
