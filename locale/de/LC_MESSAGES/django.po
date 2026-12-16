@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 12:23+0100\n"
+"POT-Creation-Date: 2026-12-16 12:46+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1752,6 +1752,9 @@ msgstr "Titelbild"
 msgid "Contact"
 msgstr "Kontakt"
 
+msgid "Your styles"
+msgstr "Eigene Vorlagen"
+
 msgid "On wide screens"
 msgstr "Auf breiten Bildschirmen"
 
@@ -1795,6 +1798,14 @@ msgstr "Vorschau, dunkler Modus"
 msgid "Preview, confirmation email"
 msgstr "Vorschau, Bestätigungs-E-Mail"
 
+#, python-format
+msgid "Style “%(name)s” removed."
+msgstr "Vorlage «%(name)s» entfernt."
+
+#, python-format
+msgid "Style “%(name)s” saved."
+msgstr "Vorlage «%(name)s» gespeichert."
+
 msgid ""
 "Your colour was made a little darker for links, so that text stays readable."
 msgstr ""
@@ -1829,6 +1840,22 @@ msgstr ""
 
 msgid "Remove cover picture"
 msgstr "Titelbild entfernen"
+
+msgid "Save this look as a style"
+msgstr "Dieses Erscheinungsbild als Vorlage speichern"
+
+msgid ""
+"Give it a name, such as “Summer” or “Christmas market”. It is saved with the "
+"look when you save this page and appears under “Your styles” at the top. "
+"Saving a name you already used replaces that style. Up to six."
+msgstr ""
+"Geben Sie ihr einen Namen, zum Beispiel «Sommer» oder «Weihnachtsmarkt». Sie "
+"wird beim Speichern dieser Seite mit dem Erscheinungsbild gespeichert und "
+"erscheint oben unter «Eigene Vorlagen». Ein Name, den Sie schon verwendet "
+"haben, ersetzt diese Vorlage. Höchstens sechs."
+
+msgid "Remove styles"
+msgstr "Vorlagen entfernen"
 
 msgid ""
 "Standard uses each device's own letters. The others come with the site, so "
@@ -1869,6 +1896,11 @@ msgstr "Höchstens drei Links, einer pro Zeile."
 
 msgid "Choose a new cover picture or remove it, not both."
 msgstr "Wählen Sie ein neues Titelbild oder entfernen Sie es, nicht beides."
+
+msgid "You already have six styles. Remove one to save another."
+msgstr ""
+"Sie haben schon sechs Vorlagen. Entfernen Sie eine, um eine weitere zu "
+"speichern."
 
 msgid "Enter a colour as six hex digits, for example #1f6f5c."
 msgstr ""
@@ -2066,6 +2098,12 @@ msgstr "früheres Erscheinungsbild"
 
 msgid "earlier looks"
 msgstr "frühere Erscheinungsbilder"
+
+msgid "saved style"
+msgstr "eigene Vorlage"
+
+msgid "saved styles"
+msgstr "eigene Vorlagen"
 
 msgid "Forest"
 msgstr "Wald"

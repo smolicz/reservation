@@ -141,3 +141,15 @@ kept; tick-and-retype goes last; two styles equal to one earlier look, the first
 a view-only user sees no style names and no style fields; the script is byte-identical to
 before this round; a name `<b>"&` and a stored accent `red;x` are escaped or left out; the
 migration depends on round 32's.
+
+## 7. After the build
+
+- **Ruling 443 — what the build settled.** The section comes last, after Contact (Ruling 401
+  «appends»; round 36 regroups the page). The messages are success messages, removals
+  first. The look fields and their clean-up live in one abstract model, `StoredLook`,
+  shared by `EarlierLook` and `SavedStyle`, through one `normalise_look()`; `LOOK` moved to
+  `theming/models.py` and `theming.history.LOOK` still works. The name box has no
+  `maxlength`, so a name that fits only once its spaces are collapsed is not cut off.
+- **Ruling 444 — German.** The ready-made styles are «Vorlagen», so the club's own are
+  «Eigene Vorlagen»; «Dieses Erscheinungsbild als Vorlage speichern», «Vorlagen
+  entfernen», «Vorlage «Sommer» gespeichert.»
