@@ -14,7 +14,7 @@ html[data-theme="dark"]{--gl-ok:#3fb950;--gl-wait:#d29922;--gl-list:#58a6ff;--gl
 .gl-dot.s-cancelled{background:var(--gl-off)}
 @media (forced-colors:active){.gl-dot[class]{forced-color-adjust:none;background:CanvasText}}
 #changelist-form{container-type:inline-size}
-@container (max-width:40rem){
+@container (max-width:34rem){
 #changelist-form .results{overflow-x:visible}
 #changelist #result_list,#changelist #result_list thead,#changelist #result_list tbody{display:block}
 #changelist #result_list thead tr{display:flex;flex-wrap:wrap;align-items:center;background:var(--darkened-bg);border-block:1px solid var(--hairline-color)}

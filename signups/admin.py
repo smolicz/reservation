@@ -1092,7 +1092,10 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
     def family_column(self, obj):
         """The name and the address under it, all of it the row's one link (Ruling 766)."""
         if obj.email:
-            return format_html('{} <span class="gl-sub">{}</span>', obj.name, obj.email)
+            # A narrow cell breaks the address after its «@», not inside a word (Ruling 893).
+            local, at, domain = obj.email.rpartition("@")
+            address = format_html("{}@<wbr>{}", local, domain) if at else obj.email
+            return format_html('{} <span class="gl-sub">{}</span>', obj.name, address)
         return format_html('{} <span class="gl-sub"><i>{}</i></span>', obj.name, _("no email address"))
 
     @admin.display(description=capfirst(Session._meta.verbose_name), ordering="session__starts_at")

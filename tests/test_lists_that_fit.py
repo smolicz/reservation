@@ -560,7 +560,7 @@ def test_each_status_and_each_flag(admin_client, settings):
     html = listing(admin_client, SIGNUPS)
     expected = {
         made.anna: (
-            link(made.anna, 'Anna Meier <span class="gl-sub">anna@example.ch</span>'),
+            link(made.anna, 'Anna Meier <span class="gl-sub">anna@<wbr>example.ch</span>'),
             'Basteln <span class="gl-sub">Thu, March 14, 2030, 15:00</span>',
             people("2 adults", "1 child"),
             badge("confirmed", "confirmed") + ' <span class="gl-badge">Here</span>',
@@ -572,19 +572,19 @@ def test_each_status_and_each_flag(admin_client, settings):
             badge("pending", "waiting for confirmation") + ' <span class="gl-badge">entered by hand</span>',
         ),
         made.cleo: (
-            link(made.cleo, 'Cleo Graf <span class="gl-sub">cleo@example.ch</span>'),
+            link(made.cleo, 'Cleo Graf <span class="gl-sub">cleo@<wbr>example.ch</span>'),
             'Waldtag <span class="gl-sub">Sat, March 16, 2030, 10:00</span>',
             people("2 children"),
             badge("waiting", "on the waiting list"),
         ),
         made.dora: (
-            link(made.dora, 'Dora Frei <span class="gl-sub">dora@example.ch</span>'),
+            link(made.dora, 'Dora Frei <span class="gl-sub">dora@<wbr>example.ch</span>'),
             'Waldtag <span class="gl-sub">Sat, March 16, 2030, 10:00</span>',
             "0",
             badge("cancelled", "deregistered") + ' <span class="gl-badge">late cancellation</span>',
         ),
         made.emil: (
-            link(made.emil, 'Emil Huber <span class="gl-sub">emil@example.ch</span>'),
+            link(made.emil, 'Emil Huber <span class="gl-sub">emil@<wbr>example.ch</span>'),
             'Waldtag <span class="gl-sub">Sat, March 16, 2030, 10:00</span>',
             people("1 adult", "1 child"),
             badge("confirmed", "confirmed") + ' <span class="gl-badge">did not turn up</span>',
@@ -620,7 +620,7 @@ def test_the_signup_cells_escape_what_was_typed(admin_client):
     s = make_signup(session, name="<b>Anna</b>", email="<b>@example.ch")
     html = listing(admin_client, SIGNUPS)
     row = row_of(html, s)
-    assert row["family_column"] == link(s, '&lt;b&gt;Anna&lt;/b&gt; <span class="gl-sub">&lt;b&gt;@example.ch</span>')
+    assert row["family_column"] == link(s, '&lt;b&gt;Anna&lt;/b&gt; <span class="gl-sub">&lt;b&gt;@<wbr>example.ch</span>')
     assert row["session_column"].startswith('&lt;b&gt;Gym&lt;/b&gt; <span class="gl-sub">')
     assert "<b>" not in table(html)
 
@@ -859,7 +859,7 @@ def test_in_forced_colours_the_dot_is_canvastext():
 
 # Ruling 781a: the rows stack wherever the list itself is narrow, not only below 768 px: beside
 # Django's sidebar and the filter, a 768 to 1024 px screen leaves the list 200 to 455 px.
-PHONE = "@container (max-width:40rem)"
+PHONE = "@container (max-width:34rem)"  # Ruling 893
 LIST = "#changelist #result_list"
 
 

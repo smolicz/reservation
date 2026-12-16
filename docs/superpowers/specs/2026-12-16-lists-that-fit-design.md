@@ -466,3 +466,19 @@ Browser check (Chromium, its own server and database, both lists, German):
   «Familie», «Personen», «1 erwachsene Person», «2 Erwachsene, 1 Kind», «keine
   E-Mail-Adresse», «von Hand erfasst» and «Im Rampenlicht» (as the existing «im
   Rampenlicht zeigen»).
+- **Ruling 893 — the lists stay tables down to 34rem (amends Ruling 781a).**
+  - Ruling 781a meant a plain table at 1280 px with the sidebar open, measured then at
+    about 670 px. With today's filter panel the list is 631 px there, under 40rem, so
+    both lists stacked on a common laptop.
+  - The rows now stack below `@container (max-width:34rem)` (544 px). Lists: 1280 px →
+    631 px, a table; 1180 px → 531 px, stacked; 1024 px → 455 px, stacked; 600 px → 570
+    px, a table; 390 px → 360 px, stacked. No width scrolls sideways.
+  - In a four-column sign-ups list at 631 px the address cell is about 117 px, and
+    `overflow-wrap:anywhere` broke «anna.meier@ex / ample.org». The family cell now puts
+    `<wbr>` after the «@» (both halves escaped), so it reads «anna.meier@ / example.org».
+    A longer first half still breaks where it must.
+  - One breakpoint for both lists, not one each: a second copy of the stacking rules
+    would cost about 1 KB of the sheet's cap.
+  - Axe finds nothing at 600 and 1280 px, light and dark, on either list.
+  - The tests are `tests/test_list_breaks.py`, red before the change; round 48's pins of
+    the address and the breakpoint changed only in their literals.
