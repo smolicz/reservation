@@ -16,7 +16,8 @@ from signups import ratelimit, services
 from signups.forms import NumbersForm, SignupForm
 from signups.calendar import session_ics
 from signups.links import signup_urls
-from signups.models import Session, Signup
+from signups.models import Session, SessionPicture, Signup
+from theming.models import version_of
 
 
 def _session_state(session, now) -> str:
@@ -218,3 +219,22 @@ def manage(request, token):
         or NumbersForm(initial={"adults": signup.adults, "children": signup.children}),
     }
     return render(request, "signups/manage.html", context)
+
+
+@require_safe
+def session_picture(request, public_id, size):
+    if size not in ("small", "large"):
+        raise Http404
+    # Only the requested column, in one query.
+    row = SessionPicture.objects.filter(session__public_id=public_id).values_list(size, "updated_at").first()
+    if row is None:
+        raise Http404
+    data, updated_at = row
+    response = HttpResponse(bytes(data), content_type="image/jpeg")
+    if request.GET.get("v") == str(version_of(updated_at)):
+        response["Cache-Control"] = "public, max-age=31536000, immutable"
+    else:  # an old or missing version: never keep it for good
+        response["Cache-Control"] = "no-cache"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'"
+    return response

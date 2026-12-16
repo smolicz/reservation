@@ -1,0 +1,313 @@
+import io
+import warnings
+
+import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from django.urls import reverse
+from PIL import Image, ImageCms
+
+from signups import pictures
+from signups.models import Session, SessionPicture
+from signups.pictures import PictureError, picture_url, process, save_picture
+from tests.factories import jpeg_bytes, make_picture, make_session
+
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture(autouse=True)
+def english(settings):
+    settings.LANGUAGE_CODE = "en"
+
+
+def png_bytes(size, mode="RGB", colour=None, **save_kwargs) -> bytes:
+    out = io.BytesIO()
+    Image.new(mode, size, colour).save(out, format="PNG", **save_kwargs)
+    return out.getvalue()
+
+
+def open_jpeg(data: bytes) -> Image.Image:
+    im = Image.open(io.BytesIO(data))
+    assert im.format == "JPEG"
+    return im
+
+
+def gps_exif() -> Image.Exif:
+    ex = Image.Exif()
+    gps = ex.get_ifd(0x8825)
+    gps[1] = "N"
+    gps[2] = (47.0, 22.0, 1.0)
+    return ex
+
+
+# --- what survives processing -------------------------------------------------
+
+def test_location_and_other_metadata_never_survive():
+    data = jpeg_bytes((3000, 2000), exif=gps_exif(), comment=b"secret place")
+    assert b"Exif" in data and b"secret place" in data  # the test picture really carries them
+    result = process(data)
+    for blob, size in ((result.large, (1600, 1067)), (result.small, (640, 427))):
+        im = open_jpeg(blob)
+        assert im.size == size
+        assert dict(im.getexif()) == {}
+        assert b"Exif" not in blob
+        assert b"secret place" not in blob
+        assert b"\xff\xfe" not in blob  # no COM segment
+        assert not {"exif", "comment", "icc_profile"} & set(im.info)
+    assert (result.width, result.height) == (1600, 1067)
+    assert (result.small_width, result.small_height) == (640, 427)
+
+
+def test_phone_jpegs_with_several_pictures_are_accepted():
+    # Phones write "MPO" files, which Pillow reports as format MPO, not JPEG.
+    buffer = io.BytesIO()
+    first = Image.new("RGB", (1200, 800), "#2a9d8f")
+    first.save(buffer, format="MPO", save_all=True, append_images=[Image.new("RGB", (300, 200), "red")])
+    assert Image.open(io.BytesIO(buffer.getvalue())).format == "MPO"
+    result = process(buffer.getvalue())
+    assert open_jpeg(result.large).size == (1200, 800)
+
+
+def test_orientation_turns_the_picture_upright():
+    ex = Image.Exif()
+    ex[0x0112] = 6
+    result = process(jpeg_bytes((1200, 800), exif=ex))
+    assert open_jpeg(result.large).size == (800, 1200)  # never enlarged
+    assert open_jpeg(result.small).size == (427, 640)
+    assert (result.width, result.height) == (800, 1200)
+
+
+def test_small_pictures_are_never_enlarged():
+    result = process(jpeg_bytes((800, 450)))
+    assert open_jpeg(result.large).size == (800, 450)
+    assert open_jpeg(result.small).size == (640, 360)
+
+
+def test_transparency_is_flattened_onto_white():
+    im = Image.new("RGBA", (800, 450), (0, 0, 0, 0))
+    im.paste((200, 0, 0, 255), (400, 0, 800, 450))
+    out = io.BytesIO()
+    im.save(out, format="PNG")
+    result = open_jpeg(process(out.getvalue()).large)
+    assert result.getpixel((5, 5)) == pytest.approx((255, 255, 255), abs=3)
+    assert result.getpixel((600, 200))[0] > 180
+
+
+def test_animated_pictures_keep_their_first_frame():
+    frames = [Image.new("RGB", (800, 450), colour) for colour in ("#ff0000", "#0000ff")]
+    out = io.BytesIO()
+    frames[0].save(out, format="WEBP", save_all=True, append_images=frames[1:], duration=100)
+    assert Image.open(io.BytesIO(out.getvalue())).n_frames == 2
+    pixel = open_jpeg(process(out.getvalue()).large).getpixel((10, 10))
+    assert pixel[0] > 200 and pixel[2] < 60
+
+
+# --- colour -------------------------------------------------------------------
+
+def tagged_jpeg(icc: bytes) -> bytes:
+    return jpeg_bytes((800, 450), icc_profile=icc)
+
+
+def test_a_colour_profile_is_converted_to_srgb(monkeypatch):
+    calls = []
+    real = ImageCms.profileToProfile
+
+    def spy(*args, **kwargs):
+        calls.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pictures.ImageCms, "profileToProfile", spy)
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    data = tagged_jpeg(profile)
+    assert "icc_profile" in Image.open(io.BytesIO(data)).info
+    result = process(data)
+    assert len(calls) == 1 and calls[0]["outputMode"] == "RGB"
+    for blob in (result.large, result.small):
+        assert "icc_profile" not in open_jpeg(blob).info
+
+
+def test_a_junk_colour_profile_does_not_fail_the_upload():
+    result = process(tagged_jpeg(b"this is not a colour profile"))
+    assert open_jpeg(result.large).size == (800, 450)
+    assert "icc_profile" not in open_jpeg(result.large).info
+
+
+def test_a_picture_without_profile_skips_the_conversion(monkeypatch):
+    monkeypatch.setattr(pictures.ImageCms, "profileToProfile", lambda *a, **k: pytest.fail("converted"))
+    process(jpeg_bytes((800, 450)))
+
+
+# --- modes --------------------------------------------------------------------
+
+def cmyk_jpeg() -> bytes:
+    out = io.BytesIO()
+    Image.new("CMYK", (800, 450), (0, 100, 100, 0)).save(out, format="JPEG")
+    return out.getvalue()
+
+
+def palette_png() -> bytes:
+    im = Image.new("P", (800, 450), 0)
+    im.putpalette([255, 0, 0] * 256)
+    out = io.BytesIO()
+    im.save(out, format="PNG", transparency=0)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(palette_png(), id="P with transparency"),
+        pytest.param(png_bytes((800, 450), "LA", (100, 128)), id="LA"),
+        pytest.param(png_bytes((800, 450), "L", 100), id="L"),
+        pytest.param(cmyk_jpeg(), id="CMYK"),
+        pytest.param(png_bytes((800, 450), "I;16", 30000), id="16-bit"),
+    ],
+)
+def test_every_mode_becomes_an_rgb_jpeg(data):
+    result = process(data)
+    for blob in (result.large, result.small):
+        assert open_jpeg(blob).mode == "RGB"
+
+
+# --- errors -------------------------------------------------------------------
+
+def gif_bytes() -> bytes:
+    out = io.BytesIO()
+    Image.new("P", (800, 450)).save(out, format="GIF")
+    return out.getvalue()
+
+
+BAD_TYPE = "Choose a JPEG, PNG or WebP picture."
+TOO_MANY = "The picture has too many pixels (at most 40 megapixels)."
+
+
+@pytest.mark.parametrize(
+    "data, code, message",
+    [
+        pytest.param(b"x" * (10 * 1024 * 1024 + 1), "too_big_file", "The picture can be at most 10 MB.", id="10 MB + 1"),
+        pytest.param(gif_bytes(), "bad_type", BAD_TYPE, id="gif"),
+        pytest.param(b"just some text", "bad_type", BAD_TYPE, id="text"),
+        pytest.param(jpeg_bytes((1200, 800))[:3000], "bad_type", BAD_TYPE, id="truncated"),
+        pytest.param(
+            jpeg_bytes((479, 300)), "too_small",
+            "The picture is too small. It needs to be at least 480 × 270 pixels.", id="too small",
+        ),
+        pytest.param(png_bytes((9000, 5000), "1"), "too_many_pixels", TOO_MANY, id="45 MP"),
+        pytest.param(png_bytes((20000, 10000), "1"), "too_many_pixels", TOO_MANY, id="bomb"),
+    ],
+)
+def test_errors_give_their_message_and_code(data, code, message):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no Pillow warning may leak out
+        with pytest.raises(PictureError) as error:
+            process(data)
+    assert error.value.code == code
+    assert str(error.value) == message
+
+
+def test_the_size_in_pixels_is_checked_before_decoding(monkeypatch):
+    data = png_bytes((9000, 5000), "1")
+    monkeypatch.setattr(Image.Image, "load", lambda self: pytest.fail("decoded"))
+    with pytest.raises(PictureError) as error:
+        process(data)
+    assert error.value.code == "too_many_pixels"
+
+
+# --- storing ------------------------------------------------------------------
+
+def test_saving_twice_keeps_one_row_and_replaces_the_bytes():
+    session = make_session()
+    first = save_picture(session, process(jpeg_bytes((1200, 800), colour="#ff0000")), description="Red")
+    second = save_picture(
+        session, process(jpeg_bytes((800, 600), colour="#0000ff")), focus=SessionPicture.Focus.TOP
+    )
+    assert SessionPicture.objects.count() == 1
+    stored = SessionPicture.objects.get(session=session)
+    assert bytes(stored.large) == second.large != first.large
+    assert (stored.width, stored.height) == (800, 600)
+    assert stored.focus == "top" and stored.description == ""
+    assert stored.updated_at >= first.updated_at
+
+
+def test_deleting_the_session_deletes_the_picture():
+    session = make_session()
+    make_picture(session)
+    session.delete()
+    assert SessionPicture.objects.count() == 0
+
+
+def test_model_basics():
+    session = make_session(title="Forest afternoon")
+    picture = make_picture(session)
+    assert str(picture) == "Forest afternoon"
+    assert picture.object_position == "center"
+    picture.focus = "top"
+    assert picture.object_position == "center top"
+    picture.focus = "bottom"
+    assert picture.object_position == "center bottom"
+    assert [label for _value, label in SessionPicture.Focus.choices] == ["Top", "Middle", "Bottom"]
+
+
+def test_picture_url_carries_the_version():
+    session = make_session()
+    picture = make_picture(session)
+    url = picture_url(session.public_id, "small", picture.updated_at)
+    assert url == f"/s/{session.public_id}/picture/small.jpg?v={int(picture.updated_at.timestamp())}"
+
+
+# --- the view -----------------------------------------------------------------
+
+@pytest.fixture
+def pictured():
+    session = make_session()
+    return session, make_picture(session)
+
+
+@pytest.mark.parametrize("size", ["small", "large"])
+def test_view_serves_each_size(client, pictured, size):
+    session, picture = pictured
+    response = client.get(picture_url(session.public_id, size, picture.updated_at))
+    assert response.status_code == 200
+    assert response["Content-Type"] == "image/jpeg"
+    assert response.content == bytes(getattr(picture, size))
+    assert response["Cache-Control"] == "public, max-age=31536000, immutable"
+    assert response["X-Content-Type-Options"] == "nosniff"
+    assert response["Content-Security-Policy"] == "default-src 'none'"
+
+
+def test_view_does_not_cache_without_the_right_version(client, pictured):
+    session, _picture = pictured
+    url = reverse("session_picture", args=[session.public_id, "small"])
+    assert client.get(url)["Cache-Control"] == "no-cache"
+    assert client.get(url + "?v=1")["Cache-Control"] == "no-cache"
+
+
+def test_view_loads_one_query_with_only_the_requested_column(client, pictured):
+    session, _picture = pictured
+    with CaptureQueriesContext(connection) as context:
+        client.get(reverse("session_picture", args=[session.public_id, "small"]))
+    picture_queries = [q["sql"] for q in context.captured_queries if "signups_sessionpicture" in q["sql"]]
+    assert len(picture_queries) == 1
+    assert '"small"' in picture_queries[0] and '"large"' not in picture_queries[0]
+
+
+def test_view_404s(client, pictured):
+    session, _picture = pictured
+    other = make_session()
+    assert client.get(reverse("session_picture", args=[session.public_id, "huge"])).status_code == 404
+    assert client.get(reverse("session_picture", args=["nope", "small"])).status_code == 404
+    assert client.get(reverse("session_picture", args=[other.public_id, "small"])).status_code == 404
+
+
+def test_view_works_for_head_and_refuses_post(client, pictured):
+    session, _picture = pictured
+    url = reverse("session_picture", args=[session.public_id, "small"])
+    assert client.head(url).status_code == 200
+    assert client.post(url).status_code == 405
+
+
+def test_cancelled_sessions_still_serve_their_picture(client):
+    session = make_session(cancelled_at=timezone.now())
+    make_picture(session)
+    assert client.get(reverse("session_picture", args=[session.public_id, "large"])).status_code == 200

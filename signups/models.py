@@ -132,3 +132,43 @@ class Signup(models.Model):
     @property
     def party_size(self) -> int:
         return self.adults + self.children
+
+
+class SessionPicture(models.Model):
+    """The one optional picture of a session, in two sizes.
+
+    Its own table, so a query for sessions never reads the picture bytes."""
+
+    class Focus(models.TextChoices):
+        TOP = "top", _("Top")
+        MIDDLE = "middle", _("Middle")
+        BOTTOM = "bottom", _("Bottom")
+
+    session = models.OneToOneField(Session, primary_key=True, related_name="picture", on_delete=models.CASCADE)
+    large = models.BinaryField(_("large picture"))
+    small = models.BinaryField(_("small picture"))
+    width = models.PositiveIntegerField(_("width"))
+    height = models.PositiveIntegerField(_("height"))
+    small_width = models.PositiveIntegerField(_("small width"))
+    small_height = models.PositiveIntegerField(_("small height"))
+    focus = models.CharField(
+        _("focus"), max_length=6, choices=Focus.choices, default=Focus.MIDDLE,
+        help_text=_("Which part stays visible when the picture is cropped."),
+    )
+    description = models.CharField(
+        _("description of the picture"), max_length=200, blank=True,
+        help_text=_("For people who cannot see the picture. Leave empty if it only decorates."),
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("picture")
+        verbose_name_plural = _("pictures")
+
+    def __str__(self):
+        return self.session.title
+
+    @property
+    def object_position(self) -> str:
+        """The CSS `object-position` that keeps the chosen part visible."""
+        return {"top": "center top", "bottom": "center bottom"}.get(self.focus, "center")
