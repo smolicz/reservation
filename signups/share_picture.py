@@ -23,7 +23,7 @@ from signups.pictures import large_picture_bytes, picture_facts
 from signups.poster import _session_for
 from signups.qr import qr_image
 # The font code is shared with the home-screen icons; FONT_DIR stays importable from here.
-from theming.fonts import FONT_DIR, SUBSET_RANGES, font_runs, stem_for, subset_of
+from theming.fonts import FONT_DIR, STANDARD_STEM, SUBSET_RANGES, font_runs, has_glyph, stem_for
 from theming.fonts import load as _font
 from theming.models import Appearance
 from theming.palette import Palette, mix
@@ -85,20 +85,31 @@ TRIM = " ,;:.-‐–—·/"  # not left in front of "…"
 # ---- Text the fonts can draw (Ruling 118) ----
 
 DROPPED_CATEGORIES = {"Cc", "Cf", "Cs", "Co"}
+# Hyphens no file has, drawn as the hyphen-minus every file has (Ruling 162).
+HYPHENS = {"\u2010": "-", "\u2011": "-"}
 
 
-def clean_text(text: str) -> str:
-    """The text as the fonts can draw it: NFC, every kind of space a plain one,
-    without control and format characters (zero-width joiners, soft hyphens) and
-    without characters neither subset file has (emoji, other scripts); no doubled
-    spaces. The pages still show the text as typed."""
+def clean_text(text: str, stem: str = STANDARD_STEM) -> str:
+    """The text as the font ``stem`` can draw it (Rulings 118, 162): NFC, every kind
+    of space a plain one, without control and format characters (zero-width joiners,
+    soft hyphens); "‐" and "‑" as "-"; a character the font lacks as its compatibility
+    form when the font has all of that ("‼" as "!!"), else left out (emoji, other
+    scripts); no doubled spaces. The pages still show the text as typed."""
     text = unicodedata.normalize("NFC", text)
     kept = []
     for char in text:
         if char.isspace():
             kept.append(" ")
-        elif unicodedata.category(char) not in DROPPED_CATEGORIES and subset_of(char):
+        elif unicodedata.category(char) in DROPPED_CATEGORIES:
+            continue
+        elif char in HYPHENS:
+            kept.append(HYPHENS[char])
+        elif has_glyph(stem, char):
             kept.append(char)
+        else:
+            form = unicodedata.normalize("NFKC", char)
+            if form != char and all(has_glyph(stem, part) for part in form):
+                kept.append(form)
     return " ".join("".join(kept).split())
 
 
@@ -278,9 +289,9 @@ def _clean_link(url: str) -> str:
     return url.split("://", 1)[-1]
 
 
-def texts_for(session) -> Texts:
+def texts_for(session, stem: str = STANDARD_STEM) -> Texts:
     """The session's texts in the installation's language (Ruling 122), dates as
-    the pages write them (§8.8)."""
+    the pages write them (§8.8), cleaned for the font ``stem`` (Ruling 162)."""
     with translation.override(settings.LANGUAGE_CODE):
         start, end = localtime(session.starts_at), localtime(session.ends_at)
         when = "{weekday}, {date} · {start}–{end}".format(
@@ -292,17 +303,18 @@ def texts_for(session) -> Texts:
         weekday, day, month = date_format(start, "D"), date_format(start, "j"), date_format(start, "M")
         sign_up = _("Sign up now")
         example = _("Example: this session does not take place.") if session.is_example else ""
+    clean = partial(clean_text, stem=stem)
     return Texts(
-        club=clean_text(club_name()),
-        title=clean_text(session.title),
-        when=clean_text(when),
-        place=clean_text(session.place),
-        weekday=clean_text(weekday).upper(),
-        day=clean_text(day),
-        month=clean_text(month),
-        example=clean_text(example),
-        sign_up=clean_text(sign_up),
-        link=clean_text(_clean_link(session_url(session))),
+        club=clean(club_name()),
+        title=clean(session.title),
+        when=clean(when),
+        place=clean(session.place),
+        weekday=clean(weekday).upper(),
+        day=clean(day),
+        month=clean(month),
+        example=clean(example),
+        sign_up=clean(sign_up),
+        link=clean(_clean_link(session_url(session))),
     )
 
 
@@ -635,7 +647,7 @@ def share_picture_png(session) -> bytes:
     theme = current_theme()
     # "Standard" is each device's own letters, which the server does not have (Ruling 117).
     stem = stem_for(Appearance.load().font)
-    texts = texts_for(session)
+    texts = texts_for(session, stem)
     lay = layout(texts, stem)
     picture = _top_picture(session, theme, lay.picture_height)
     image = draw_picture(texts, lay, stem, theme.light, _radius(theme), picture, session_url(session))

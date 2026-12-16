@@ -57,3 +57,34 @@ def test_the_share_picture_uses_the_same_loader():
     assert share_picture._font is fonts.load
     assert share_picture.font_runs is fonts.font_runs
     assert share_picture.FONT_DIR == fonts.FONT_DIR
+
+
+# ---- Characters a file holds (Ruling 162) ----
+
+STEMS = sorted({face[1] for face in FONT_FACES.values()})
+
+
+@pytest.mark.parametrize("stem", STEMS)
+def test_has_glyph(stem):
+    for char in "Aäßł€–„“…·0 ":
+        assert fonts.has_glyph(stem, char), char
+    # Inside a file's range, but the file draws its missing-glyph box.
+    for char in ("‐", "‑", "‼", "⁉", "‰", "†", "�", "Ƈ", "ƀ"):
+        assert not fonts.has_glyph(stem, char), char
+    # In neither range.
+    for char in ("Ж", "日", "🎉", "️"):
+        assert not fonts.has_glyph(stem, char), char
+
+
+def test_has_glyph_survives_a_character_the_layout_refuses():
+    # Raqm refuses U+2029 in one file; elsewhere it draws nothing.
+    assert fonts.has_glyph("atkinson-hyperlegible-next", " ") is False
+    for stem in STEMS:
+        fonts.has_glyph(stem, " ")
+
+
+def test_has_glyph_is_cached():
+    fonts.has_glyph.cache_clear()
+    fonts.has_glyph("figtree", "A")
+    fonts.has_glyph("figtree", "A")
+    assert fonts.has_glyph.cache_info().hits == 1

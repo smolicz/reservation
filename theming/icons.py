@@ -30,8 +30,6 @@ LETTER_WEIGHT = 700
 PROBE_SIZE = 400
 SUPERSAMPLE = 4
 LOGO_FORMATS = ("PNG", "JPEG", "WEBP")
-# A private-use character: no font here has it, so it draws the fonts' "missing" box.
-NO_GLYPH = "\ue000"
 # Unreadable, damaged or too big; KeyError and TypeError come from broken EXIF. The
 # warning is raised by Image.open itself where warnings are made errors (python -W error),
 # before our own pixel check runs.
@@ -110,28 +108,15 @@ def logo_tile(data: bytes, tile: str, size: int, shape: str) -> Image.Image | No
 
 # ---- The letter ----
 
-def _ink(font, letter: str) -> Image.Image | None:
-    """The letter as an "L" mask cut to its ink (the drawn pixels, not the line box);
-    None if it draws nothing."""
-    left, top, right, bottom = font.getbbox(letter)
-    margin = 2
-    mask = Image.new("L", (right - left + 2 * margin, bottom - top + 2 * margin), 0)
-    ImageDraw.Draw(mask).text((margin - left, margin - top), letter, font=font, fill=255)
-    box = mask.getbbox()
-    return mask.crop(box) if box else None
-
-
 def _drawable(letter: str, stem: str) -> tuple[str, str, Image.Image]:
-    """(letter, subset, ink at the probe size), with "?" in place of a letter that
-    neither font file has (it would draw the fonts' "missing" box)."""
-    subset = fonts.subset_of(letter)
-    if subset is not None:
-        probe = fonts.load(stem, subset, PROBE_SIZE, LETTER_WEIGHT)
-        ink = _ink(probe, letter)
-        missing = _ink(probe, NO_GLYPH)
-        if ink is not None and (missing is None or ink.tobytes() != missing.tobytes()):
+    """(letter, subset, ink at the probe size), with "?" in place of a letter the font
+    lacks (it would draw the missing-glyph box) or one that draws nothing."""
+    if fonts.has_glyph(stem, letter):
+        subset = fonts.subset_of(letter)
+        ink = fonts.ink_mask(fonts.load(stem, subset, PROBE_SIZE, LETTER_WEIGHT), letter)
+        if ink is not None:
             return letter, subset, ink
-    return "?", "latin", _ink(fonts.load(stem, "latin", PROBE_SIZE, LETTER_WEIGHT), "?")
+    return "?", "latin", fonts.ink_mask(fonts.load(stem, "latin", PROBE_SIZE, LETTER_WEIGHT), "?")
 
 
 def _fits(ink: Image.Image, size: int, shape: str) -> bool:
@@ -143,11 +128,11 @@ def letter_tile(letter: str, stem: str, tile: str, colour: str, size: int, shape
     at a probe size, drawn again at the fitted size, never a scaled bitmap."""
     letter, subset, probe = _drawable(letter, stem)
     font_size = max(1, round(PROBE_SIZE * _fit(probe.width, probe.height, size, shape)))
-    ink = _ink(fonts.load(stem, subset, font_size, LETTER_WEIGHT), letter)
+    ink = fonts.ink_mask(fonts.load(stem, subset, font_size, LETTER_WEIGHT), letter)
     # Rounding and hinting can add a pixel: one size smaller until it is inside.
     while font_size > 1 and not _fits(ink, size, shape):
         font_size -= 1
-        ink = _ink(fonts.load(stem, subset, font_size, LETTER_WEIGHT), letter)
+        ink = fonts.ink_mask(fonts.load(stem, subset, font_size, LETTER_WEIGHT), letter)
     image = _tile(tile, size)
     image.paste(
         ImageColor.getrgb(colour) + (255,),

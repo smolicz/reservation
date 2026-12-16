@@ -186,6 +186,7 @@ def test_the_letter_is_bold_in_the_club_font(monkeypatch, key):
     set_appearance(club_name="Sonnenberg")
     Appearance.objects.filter(pk=1).update(font=key)
     cache.clear()
+    fonts.has_glyph(fonts.stem_for(key), "S")  # the glyph check, cached: the spy sees the drawing
     calls = []
     real = fonts.load
 
@@ -204,6 +205,7 @@ def test_the_letter_is_bold_in_the_club_font(monkeypatch, key):
 
 def test_a_letter_from_the_latin_ext_file(monkeypatch):
     set_appearance(club_name="Łódź")
+    fonts.has_glyph(fonts.stem_for(Appearance.load().font), "Ł")  # cached: the spy sees the drawing
     calls = []
     real = fonts.load
 
