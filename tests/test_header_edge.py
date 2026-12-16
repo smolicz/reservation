@@ -389,6 +389,19 @@ def test_a_shape_with_the_club_colour_header_adds_the_class_and_the_sheet(client
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("edge", SHAPES)
+def test_the_notice_or_the_cover_follows_the_band_directly(client, edge):
+    """Ruling 1762 (the review of round 61): edge.css draws them up with `.site-header +
+    .notice-band` and `.site-header + .cover`, so on a page with a shape each must come right
+    after the header, with nothing but white space between."""
+    with_cover(header="colour", edge=edge, cover_style="band", notice_text="Sommerpause")
+    assert re.search(r'</header>\s*<section class="notice-band"', get(client, "/"))
+    for style, cover in (("band", '<div class="cover">'), ("tall", '<div class="cover cover-tall">')):
+        with_cover(header="colour", edge=edge, cover_style=style, notice_text="")
+        assert re.search(r"</header>\s*" + re.escape(cover), get(client, "/")), style
+
+
+@pytest.mark.django_db
 def test_the_sheet_comes_after_cover_css_and_before_motion_css(client):
     """Ruling 1706: between the two blocks, so after the page's own sheets."""
     with_cover(cover_style="tall", layout="cards", month_overview=True, motion="fade", welcome_text="Hi",
@@ -605,6 +618,20 @@ def test_a_tile_is_one_small_black_path(edge):
         for attribute in element.attrib:
             assert attribute.lower() not in {"style", "href", "src", "class", "opacity"}, attribute
             assert not attribute.lower().startswith("on"), attribute
+
+
+# Ruling 1761 (the review of round 61): the shapes themselves, pinned. Each path runs along the
+# top, then back along its lower edge: the curve's control point at x 50 and twice the depth,
+# so the arc is deepest in the middle and meets the top at both ends; the slant at full depth
+# on the right only; the wave leaves and meets the next tile at half depth, its crest at
+# x 30 and its trough at x 10, so the tiles join without a seam.
+PATHS = {"curve": "M0 0H100Q50 20 0 0Z", "slant": "M0 0H100V10Z", "wave": "M0 0H40V5Q30 -5 20 5T0 5Z"}
+
+
+@pytest.mark.parametrize("edge", SHAPES)
+def test_each_tile_draws_its_own_shape(edge):
+    [path] = list(tile(edge))
+    assert path.get("d") == PATHS[edge]
 
 
 def test_the_curve_and_the_slant_stretch_and_the_wave_is_four_depths_wide():

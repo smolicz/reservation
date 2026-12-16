@@ -354,3 +354,28 @@ club colour."; "Straight"; "Curve"; "Slant"; "Wave". With msgctxt "earlier look"
   «Schräge», «Welle». An earlier look names its edge with an adjective, beside «Kopfzeile in
   Vereinsfarbe»: «Gerader Rand», «Gebogener Rand», «Schräger Rand», «Gewellter Rand».
   `tests/test_german_round61.py` pins them all, and was red before the catalogue had them.
+
+## 6. Code review (Rulings 1761–1764)
+
+The review of the round's diff found no wrong behaviour: light headers stay straight, look
+codes read `look1/` and write `look2/`, stored looks keep the edge, the shuffle and Back
+round-trip it, the previews follow, nothing scrolls sideways, the wave shows no seams at
+device pixel ratios 0.67 to 2.2, forced colours and print are straight, and axe finds nothing.
+It found two gaps in the tests.
+
+- **1761 — the tiles' shapes are pinned.** The tile tests checked a tile's root, size and fill
+  but not its path, so a curve arched upward, a slant lower at the left (against 1701) or a
+  flat wave passed. `test_each_tile_draws_its_own_shape` pins each path's `d`, with the
+  geometry it means in a comment; it fails on the reviewer's three wrong tiles.
+- **1762 — what follows the band, on the page.** The pull-up rules are adjacent-sibling
+  selectors, so they work only when the notice, or else the cover, comes right after the
+  header. `test_the_notice_or_the_cover_follows_the_band_directly` renders the home page with
+  each shape, first with a notice, then with a band cover and a large cover and no notice;
+  it fails when anything is rendered between.
+- **1763 — a migration check failed once.** `test_models_need_no_further_migration` failed
+  once while another full suite ran at the same time, and never again. Not this round's
+  doing; noted.
+- **1764 — the band in dark mode: accepted.** In dark mode the club-colour band stands only
+  1.2–1.5:1 against the page for typical colours, so a shape is quieter there. It is
+  decoration (WCAG 1.4.11 does not apply), the tint still shows it, and the light header,
+  which is the case 1702 keeps straight, is quieter still (1.1:1).
