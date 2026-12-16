@@ -28,6 +28,8 @@
     --shadow: none;
   }
   :root:not([data-mode="light"]) .cover img { filter: brightness(.85); }
+  :root:not([data-mode="light"]) :is(.session-thumb, .session-hero) { filter: brightness(.85); }
+  :root:not([data-mode="light"]) .session-hero.is-cancelled { filter: grayscale(1) brightness(.85); }
 }
 :root[data-mode="dark"] {
   --bad: #f0a39d; --bad-bg: #3a201f;
@@ -37,6 +39,8 @@
   --shadow: none;
 }
 :root[data-mode="dark"] .cover img { filter: brightness(.85); }
+:root[data-mode="dark"] :is(.session-thumb, .session-hero) { filter: brightness(.85); }
+:root[data-mode="dark"] .session-hero.is-cancelled { filter: grayscale(1) brightness(.85); }
 
 /* ---- Base ---- */
 *, ::before, ::after { box-sizing: border-box; }
@@ -88,7 +92,7 @@ main { flex: 1; padding-block: .5rem 3rem; }
   padding-block: 1rem; background: var(--card); border-top: 1px solid var(--line);
   color: var(--muted);
 }
-.site-footer p { margin: 0; }
+.site-footer p { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; }
 .site-footer a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .25rem; }
 
 /* ---- Components ---- */
@@ -144,9 +148,10 @@ input[type=text], input[type=email], input[type=number] {
   background: var(--card); border: 1.5px solid var(--border); border-radius: calc(var(--radius) * .8);
 }
 input[aria-invalid="true"] { border-color: var(--bad); }
-.numbers { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-bottom: 1.5rem; }
+.numbers { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; margin-bottom: 1.5rem; container-type: inline-size; }
 .number { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; margin: 0; }
 .number label { margin: 0; }
+@container (max-width: 17.99em) { .number label { flex-basis: 100%; } }
 .number input { width: 6rem; padding-inline: .25rem; min-width: 0; flex: 0 1 auto; text-align: center; font-variant-numeric: tabular-nums; }
 .number .errorlist { flex-basis: 100%; margin: 0; }
 .stepper { display: flex; align-items: center; gap: .5rem; max-width: 100%; }

@@ -84,7 +84,7 @@ def test_live_club_name_reaches_header_title_and_footer(admin_client):
         html = get(admin_client, page=page, club_name="Chess <Club>")
         assert "Chess &lt;Club&gt;</title>" in html
         assert '<span>Chess &lt;Club&gt;</span>' in html
-        assert "Chess &lt;Club&gt; · " in html
+        assert "<p><span>Chess &lt;Club&gt;</span> <a" in html
         assert "Chess <Club>" not in html
 
 

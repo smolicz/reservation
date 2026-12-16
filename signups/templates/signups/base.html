@@ -25,7 +25,7 @@
     {% block content %}{% endblock %}
   </main>
   <footer class="site-footer"{% if preview_mode %} inert{% endif %}>
-    <p>{{ club_name }} · <a href="{% url 'privacy' %}">{% translate "Privacy" %}</a></p>
+    <p><span>{{ club_name }}</span> <a href="{% url 'privacy' %}">{% translate "Privacy" %}</a></p>
     {% if not preview_mode %}<form class="lang" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Language' %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.get_full_path }}">
