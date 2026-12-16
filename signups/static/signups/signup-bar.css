@@ -1,0 +1,19 @@
+/* The sign-up bar on open and full session pages, after site.css: a .button
+   at the foot of narrow screens (Rulings 627-629, 721-727). */
+@media (max-width: 47.99rem) {
+  html { scroll-padding-bottom: 5rem; }
+  .before-signup { padding-bottom: 1rem; }
+  .signup-bar {
+    --r: min(var(--radius-button), var(--radius));
+    position: sticky; bottom: 0; z-index: 1;
+    padding-bottom: calc(.625rem + env(safe-area-inset-bottom));
+    border-radius: var(--r) var(--r) 0 0;
+    box-shadow: 0 -2px 12px rgb(0 0 0 / .12);
+  }
+}
+@media (min-width: 48rem), print { .signup-bar { display: none; } }
+/* The coloured header's ring (Ruling 723) */
+.signup-bar:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -.35rem; }
+@media (forced-colors: active) {
+  .signup-bar { color: ButtonText; background: ButtonFace; border: 2px solid ButtonText; }
+}

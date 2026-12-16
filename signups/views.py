@@ -201,12 +201,16 @@ def session_detail(request, public_id):
     else:
         context_picture = {}
     categories = list(session.categories.all())  # for the facts and the choice (Ruling 520)
+    state = _session_state(session, timezone.now())
     context = {
         **context_picture,
         "session": session,
         "session_categories": categories,
         "more_sessions": more_sessions(session, now, categories=categories),
-        "state": _session_state(session, timezone.now()),
+        "state": state,
+        # The sign-up bar and its sheet: only where there is a form (Rulings 627, 630, 721).
+        # The editor's preview renders the template without this view, so never there.
+        "show_signup_bar": state in ("open", "full"),
         "places_left": session.places_left(),
         "moves_up": services.moves_up_automatically(),
         **_capacity(session),

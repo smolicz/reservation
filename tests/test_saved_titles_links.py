@@ -257,7 +257,7 @@ def test_the_way_on_stays_where_it_was(client, state):
 
 def test_an_open_session_has_no_state_notice_under_its_heading(client):
     page = main(get(client, session_url(make_session())))
-    assert re.search(r"</h1>\s*<div class=\"facts\">", page)
+    assert re.search(r"</h1>\s*<div class=\"before-signup\">\s*<div class=\"facts\">", page)
 
 
 # --- the cards link their session (Ruling 610) --------------------------------------

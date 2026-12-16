@@ -536,8 +536,8 @@ PAGES_BEFORE = {
     ("home", "list", "auto"): "89c42a3ab760f51300481bb0429acd637df936d61fce5dd7ab7fa2a046b425bc",
     ("home", "cards", "on"): "f11a6e490728e9247bd25b85606276ade2c0d1177f85444288a416656bd20e11",
     # Re-taken after round 43 changed the session page (its notices, links and form), and
-    # after round 44 joined its time ranges.
-    ("session", "list", "off"): "ed979544df0a096b4c4ab59d02669a935d6a4989a1ad7a6f6c179d6c624d5fdf",
+    # after round 44 joined its time ranges and added the sign-up bar, its wrapper and sheet.
+    ("session", "list", "off"): "04988c1c746f36a0d39063ba906303ec89f0c74dadb76181a2560b1503e22ae5",
 }
 
 
