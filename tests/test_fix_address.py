@@ -103,3 +103,21 @@ def test_the_address_is_text_not_html():
     assert '.split("{address}")' in text and "strong.textContent = " in text
     assert "innerHTML" not in text and "insertAdjacentHTML" not in text
     assert ".hidden = false" in text
+
+
+# --- privacy (Ruling 273) ----------------------------------------------------------
+
+def test_privacy_page_says_what_the_tab_keeps(client):
+    html = get(client, reverse("privacy"))
+    cookies = (
+        "<p>We only use technical cookies. One remembers your language. The other keeps the forms "
+        "secure. We do not use tracking or advertising. These pages load nothing from other servers. "
+        "The links to Google Maps and Google Calendar lead to Google; Google only learns of your "
+        "visit when you open one.</p>"
+    )
+    tab = (
+        "<p>After you sign up, your browser keeps what you typed in the form until you close the "
+        "tab, so the next page can show your address and you can correct it. It is not sent "
+        "anywhere.</p>"
+    )
+    assert f"{cookies}\n{tab}\n" in html
