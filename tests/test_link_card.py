@@ -11,17 +11,18 @@ import pytest
 from django.core.cache import cache
 from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image, ImageColor, ImageDraw, JpegImagePlugin
 
 from signups import link_card, share_picture
 from signups.models import Session
-from signups.pictures import card_url, card_version, process
+from signups.pictures import CARD_RENDERER, card_url, card_version, process
 from signups.share_picture import _cropped, _tile, _title_options, cover_bytes, text_width, texts_for
 from tests.factories import jpeg_bytes, make_picture, make_session, make_signup
 from tests.test_cover import with_cover
-from theming.models import Appearance
+from theming.models import CACHE_KEY, Appearance
 from theming.palette import build_palettes, contrast
 from theming.theme import current_theme
 
@@ -42,6 +43,18 @@ def two_colour_jpeg(first="#d62828", second="#1d4ed8", size=(1200, 1200), across
 def close(pixel, colour, tolerance=8):
     expected = ImageColor.getrgb(colour) if isinstance(colour, str) else colour
     return all(abs(a - b) <= tolerance for a, b in zip(pixel, expected))
+
+
+def card_of(session, theme=None):
+    """The card's JPEG bytes as the view draws them: the cover read first (Ruling 260)."""
+    theme = theme or current_theme()
+    return link_card.draw(session, theme, link_card.cover_for(theme))
+
+
+def picture_of(session, theme=None):
+    """The card before encoding, with the cover as the view reads it."""
+    theme = theme or current_theme()
+    return link_card.picture(session, theme, link_card.cover_for(theme))
 
 
 # ---- The share picture's helpers take a size (§8.1) ----
@@ -239,7 +252,7 @@ def counted(monkeypatch):
     """A counting stub of the draw."""
     calls = []
 
-    def draw(session, theme):
+    def draw(session, theme, cover):
         calls.append(session.pk)
         time.sleep(0.05)  # long enough for a burst to arrive while it draws
         return JPEG_MAGIC + b"card of %d" % len(calls)
@@ -392,7 +405,7 @@ def test_the_draw_gets_the_theme_the_version_was_computed_from(client, monkeypat
         return given[-1]
 
     monkeypatch.setattr(views, "current_theme", theme_once)
-    monkeypatch.setattr(link_card, "draw", lambda session, theme: drawn.append(theme) or JPEG_MAGIC)
+    monkeypatch.setattr(link_card, "draw", lambda session, theme, cover: drawn.append(theme) or JPEG_MAGIC)
     assert client.get(path, **EN).status_code == 200
     assert len(given) == 1 and len(drawn) == 1
     assert drawn[0] is given[0]
@@ -415,7 +428,7 @@ def test_the_drawing_reads_the_look_from_the_given_theme(settings, monkeypatch):
     real = link_card.card_layout
     monkeypatch.setattr(link_card, "card_layout",
                         lambda texts, stem, cover: seen.append((texts, stem)) or real(texts, stem, cover))
-    image = link_card.picture(session, theme)
+    image = picture_of(session, theme)
     [(texts, stem)] = seen
     assert (texts.club, stem) == ("Given name", "literata")
     assert close(image.getpixel((975, 315)), "#d62828", tolerance=24)  # the top of the cover
@@ -423,6 +436,60 @@ def test_the_drawing_reads_the_look_from_the_given_theme(settings, monkeypatch):
     left, top, right, bottom = lay.tile
     assert image.getpixel((left + 10, (top + bottom) // 2)) == ImageColor.getrgb(theme.light.accent)
     assert image.getpixel((5, 5)) == ImageColor.getrgb(theme.light.bg)
+
+
+class QueriesInside:
+    """Stands in for the drawing lock and keeps the queries run while it is held. The
+    cached appearance expires as the lock is taken: the worst moment for it."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.held = 0
+        self.queries = []
+
+    def __enter__(self):
+        self.lock.acquire()
+        self.held += 1
+        cache.delete(CACHE_KEY)
+        self.capture = CaptureQueriesContext(connection)
+        self.capture.__enter__()
+
+    def __exit__(self, *exc):
+        self.capture.__exit__(*exc)
+        self.queries += [query["sql"] for query in self.capture.captured_queries]
+        self.lock.release()
+
+
+@pytest.mark.django_db
+def test_no_query_runs_inside_the_drawing_lock(client, settings, monkeypatch, drawn_texts):
+    """The cover's bytes and the club name are read before the lock (Ruling 260): a
+    burst of fetches waits for one draw, not for the database."""
+    settings.LANGUAGE_CODE = "en"
+    with_cover(process(two_colour_jpeg()), club_name="Elternverein Sonnenberg")  # red over blue
+    session = make_session(title="Play afternoon")
+    lock = QueriesInside()
+    monkeypatch.setattr(link_card, "_lock", lock)
+    r = client.get(card_path(session), **EN)
+    assert r.status_code == 200
+    assert lock.held == 1
+    assert lock.queries == []
+    [texts] = drawn_texts
+    assert texts.club == "Elternverein Sonnenberg"  # from the theme the version was computed from
+    assert close(opened(r.content).convert("RGB").getpixel((975, 100)), "#d62828", tolerance=24)
+
+
+@pytest.mark.django_db
+def test_the_cover_is_read_before_the_lock_and_passed_to_the_draw(monkeypatch):
+    processed = process(two_colour_jpeg())
+    with_cover(processed)
+    session = make_session()
+    given = []
+    monkeypatch.setattr(link_card, "draw", lambda session, theme, cover: given.append(cover) or JPEG_MAGIC)
+    link_card.card_bytes(session, current_theme(), "0123456789ab")
+    assert given == [processed.large]
+    with_cover(None)  # no cover: nothing to read
+    link_card.card_bytes(session, current_theme(), "ba9876543210")
+    assert given == [processed.large, None]
 
 
 @pytest.mark.django_db
@@ -467,6 +534,7 @@ def test_the_card_is_in_the_installation_language_not_the_browsers(client, setti
     assert client.get(card_path(session), **EN).status_code == 200
     [texts] = drawn_texts
     assert (texts.weekday, texts.day, texts.month) == ("SA", "6", "Mär")
+    assert (texts.hours, texts.place) == ("14:00–16:30", "Gemeinschaftszentrum")
     assert texts.time == "14:00–16:30 · Gemeinschaftszentrum"
     assert texts.example == "Beispiel"
 
@@ -482,6 +550,7 @@ def test_card_texts(settings, language, tile, example):
     texts = link_card.card_texts(session, "figtree", current_theme())
     assert texts.club == "Elternverein Sonnenberg"
     assert texts.title == "Basteln im Park"
+    assert (texts.hours, texts.place) == ("14:00–16:30", "Park !!")
     assert texts.time == "14:00–16:30 · Park !!"
     assert (texts.weekday, texts.day, texts.month) == tile
     assert texts.example == example
@@ -493,6 +562,7 @@ def test_no_dot_without_a_place(settings, place):
     settings.LANGUAGE_CODE = "de"
     session = make_session(place=place, starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30))
     texts = link_card.card_texts(session, "figtree", current_theme())
+    assert (texts.hours, texts.place) == ("14:00–16:30", "")
     assert texts.time == "14:00–16:30"
     assert texts.example == ""
 
@@ -509,7 +579,7 @@ def test_nothing_private_is_passed_to_the_draw(client, drawn_texts):
     every = " ".join(str(value) for value in vars(texts).values())
     for private in ("Secret", "description", "CHF", "17", "93", "Anna", "anna@", "/s/", "example.ch"):
         assert private not in every
-    assert set(vars(texts)) == {"club", "title", "time", "weekday", "day", "month", "example"}
+    assert set(vars(texts)) == {"club", "title", "hours", "place", "weekday", "day", "month", "example"}
 
 
 # ---- The layout (§8.3, §8.9) ----
@@ -520,6 +590,7 @@ FONTS = [("modern", "figtree"), ("rounded", "nunito"), ("classic", "literata"),
 LONG = (
     "Weihnachtsbastelnachmittagsveranstaltung für Familien ‼ mit Kinderschminken 🎄, Ƈ Kuchen und Musik!!!"
 )
+VERY_LONG_PLACE = "Gemeinschaftszentrum Sonnenberg, Saal im ersten Stock, Eingang hinter dem Spielplatz"
 
 
 def texts_of(session, stem="figtree"):
@@ -530,11 +601,13 @@ def texts_of(session, stem="figtree"):
 @pytest.mark.parametrize("stem", STEMS)
 @pytest.mark.parametrize("cover", [True, False])
 def test_the_tallest_stack_fits(settings, stem, cover):
-    """Every title option fits: three lines at the largest size with the badge."""
+    """Every title option fits: three lines at the largest size, the place on its own
+    line and the badge."""
     settings.LANGUAGE_CODE = "de"
-    texts = texts_of(make_session(is_example=True), stem)
+    texts = texts_of(make_session(is_example=True, place=VERY_LONG_PLACE), stem)
     lay = link_card._arrange(texts, stem, cover, link_card.TITLE_SIZES[0], ["Hg", "Äg", "Üg"])
     assert lay.example_line == "Beispiel"
+    assert lay.place_line and lay.time_baseline < lay.place_baseline < lay.example_box[1]
     assert link_card.PAD <= lay.top and lay.bottom <= link_card.HEIGHT - link_card.PAD
     assert abs((lay.top + lay.bottom) / 2 - link_card.HEIGHT / 2) <= 1  # centred
 
@@ -554,9 +627,70 @@ def test_a_long_title_takes_three_lines_and_ends_in_an_ellipsis(settings, stem, 
     for line in lay.title_lines:
         assert text_width(line, stem, lay.title_size, 800) <= width
     column = 654 if cover else 766
-    assert lay.time_line.endswith("…")
-    assert text_width(lay.time_line, stem, 34, 500) <= column
+    # The place on its own line, which alone is shortened (Ruling 259).
+    assert lay.time_line == texts.hours
+    assert lay.place_line.endswith("…") and lay.place_line.startswith("Gemeinschaftszentrum Sonnenberg")
+    assert text_width(lay.place_line, stem, 34, 500) <= column
     assert link_card.PAD <= lay.top and lay.bottom <= link_card.HEIGHT - link_card.PAD
+
+
+SWISS_PLACES = ["Turnhalle Schulhaus Sonnenberg", "Familienzentrum, Bastelraum", "Gemeinschaftsraum, 1. Stock"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("stem", STEMS)
+@pytest.mark.parametrize("cover", [True, False])
+@pytest.mark.parametrize("place", SWISS_PLACES)
+def test_ordinary_places_show_whole(settings, stem, cover, place):
+    """"time · place" on one line when it fits; else the place on its own line under the
+    time, whole (Ruling 259)."""
+    settings.LANGUAGE_CODE = "de"
+    texts = texts_of(make_session(place=place, starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30)), stem)
+    lay = link_card.card_layout(texts, stem, cover)
+    column = 654 if cover else 766
+    if text_width(texts.time, stem, 34, 500) <= column:
+        assert (lay.time_line, lay.place_line) == ("14:00–16:30 · " + place, "")
+    else:
+        assert (lay.time_line, lay.place_line) == ("14:00–16:30", place)
+        assert lay.place_baseline > lay.time_baseline
+    if cover:  # beside the cover the column is narrow: these never fit with the time
+        assert lay.place_line == place
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cover", [True, False])
+def test_a_place_that_fits_with_the_time_shares_its_line(settings, cover):
+    settings.LANGUAGE_CODE = "de"
+    texts = texts_of(make_session(place="Waldhütte", starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30)))
+    lay = link_card.card_layout(texts, "figtree", cover)
+    assert (lay.time_line, lay.place_line, lay.place_baseline) == ("14:00–16:30 · Waldhütte", "", 0)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("cover", [True, False])
+def test_the_place_line_is_drawn_muted_under_the_time(settings, cover):
+    settings.LANGUAGE_CODE = "de"
+    if cover:
+        with_cover(process(two_colour_jpeg()))
+    session = make_session(title="Spielnachmittag", place=VERY_LONG_PLACE)
+    light = current_theme().light
+    lay = link_card.card_layout(texts_of(session), "figtree", cover)
+    assert lay.place_line
+    image = picture_of(session)
+    right = 710 if cover else 1144
+
+    def inks(baseline):
+        band = image.crop((lay.text_x, baseline - 24, right, baseline))
+        return {colour for _count, colour in band.getcolors(maxcolors=100_000)}
+
+    time_inks, place_inks = inks(lay.time_baseline), inks(lay.place_baseline)
+    assert ImageColor.getrgb(light.text) in time_inks and ImageColor.getrgb(light.muted) not in time_inks
+    assert ImageColor.getrgb(light.muted) in place_inks and ImageColor.getrgb(light.text) not in place_inks
+
+
+def test_the_new_place_line_comes_with_a_new_renderer():
+    """Cards cached under the old drawing are not reused (§8.6)."""
+    assert CARD_RENDERER >= 2
 
 
 @pytest.mark.django_db
@@ -604,7 +738,7 @@ def test_an_empty_title_and_club_still_draw(settings):
     for cover in (True, False):
         lay = link_card.card_layout(texts, "figtree", cover)
         assert lay.title_lines == () and lay.club_line == ""
-    assert Image.open(io.BytesIO(link_card.draw(session, current_theme()))).size == (1200, 630)
+    assert Image.open(io.BytesIO(card_of(session))).size == (1200, 630)
 
 
 # ---- The image (§8.4, §8.5, §8.10) ----
@@ -631,7 +765,7 @@ def test_worst_case_is_a_small_baseline_jpeg(settings, font, stem):
     set_look(font=font, club_name="Elternverein Sonnenberg-Gemeinschaftszentrum am See")
     session = make_session(title=LONG, place="Gemeinschaftszentrum Sonnenberg, Saal im ersten Stock",
                            is_example=True, starts_at=at(2027, 9, 30, 10), ends_at=at(2027, 9, 30, 11, 30))
-    data = link_card.draw(session, current_theme())
+    data = card_of(session)
     assert data.startswith(JPEG_MAGIC)
     assert len(data) <= 300_000
     image = opened(data)
@@ -651,7 +785,7 @@ def test_jpeg_settings(monkeypatch):
         return real(image, fp, format=format, **params)
 
     monkeypatch.setattr(Image.Image, "save", spy)
-    link_card.draw(make_session(), current_theme())
+    card_of(make_session())
     [(mode, info, fmt, params)] = saved
     assert (mode, fmt) == ("RGB", "JPEG")
     assert params == {"quality": 88, "subsampling": 0, "optimize": True}
@@ -672,15 +806,15 @@ def test_too_many_bytes_lower_the_quality_then_drop_the_cover(monkeypatch):
 
     monkeypatch.setattr(link_card, "_jpeg", spy)
     # Fits at 76: 88 and 82 were too big.
-    sizes = {quality: len(real(link_card.picture(session, current_theme()), quality)) for quality in (88, 82, 76)}
+    sizes = {quality: len(real(picture_of(session), quality)) for quality in (88, 82, 76)}
     monkeypatch.setattr(link_card, "MAX_BYTES", sizes[76])
     tried.clear()
-    assert len(link_card.draw(session, current_theme())) == sizes[76]
+    assert len(card_of(session)) == sizes[76]
     assert tried == [(88, True), (82, True), (76, True)]
     # Too big at 70: the layout without the cover.
     monkeypatch.setattr(link_card, "MAX_BYTES", 1000)
     tried.clear()
-    image = opened(link_card.draw(session, current_theme())).convert("RGB")
+    image = opened(card_of(session)).convert("RGB")
     assert [quality for quality, _cover in tried] == [88, 82, 76, 70, 88, 82, 76, 70]
     assert [cover for _quality, cover in tried] == [True] * 4 + [False] * 4
     accent = current_theme().light.accent
@@ -695,7 +829,7 @@ def test_with_a_cover_the_panel_fills_the_right_and_the_tile_is_in_the_club_colo
     with_cover(process(two_colour_jpeg()))  # red over blue
     session = make_session(title="Play afternoon")
     light = current_theme().light
-    image = link_card.picture(session, current_theme())
+    image = picture_of(session)
     assert image.size == (1200, 630)
     for y in (5, 100, 250):
         assert image.getpixel((749, y)) == ImageColor.getrgb(light.bg)
@@ -710,7 +844,7 @@ def test_with_a_cover_the_panel_fills_the_right_and_the_tile_is_in_the_club_colo
         assert image.getpixel((x, (top + bottom) // 2)) == ImageColor.getrgb(light.accent)
     assert image.getpixel((left - 10, (top + bottom) // 2)) == ImageColor.getrgb(light.bg)
     # And through the JPEG, clear of the 8-pixel blocks the edge runs through.
-    drawn = opened(link_card.draw(session, current_theme())).convert("RGB")
+    drawn = opened(card_of(session)).convert("RGB")
     assert close(drawn.getpixel((743, 100)), light.bg, tolerance=6)
     assert close(drawn.getpixel((752, 100)), "#d62828", tolerance=24)
     assert close(drawn.getpixel((left + 10, (top + bottom) // 2)), light.accent, tolerance=6)
@@ -723,7 +857,7 @@ def test_without_a_cover_the_block_holds_a_light_tile(settings, accent):
     set_look(accent=accent)
     session = make_session(title="Play afternoon")
     light = current_theme().light
-    image = link_card.picture(session, current_theme())
+    image = picture_of(session)
     for y in (5, 315, 625):  # clear of the rings
         assert image.getpixel((20, y)) == ImageColor.getrgb(light.accent)
     for y in (200, 315, 625):
@@ -758,7 +892,7 @@ def test_a_light_tile_on_a_pale_block_gets_a_wide_outline_that_stands_out(settin
     light = current_theme().light
     assert contrast(light.bg, light.accent) < 3
     session = make_session(title="Play afternoon")
-    image = link_card.picture(session, current_theme())
+    image = picture_of(session)
     left, top, right, bottom = link_card.card_layout(texts_of(session), "figtree", False).tile
     middle = (top + bottom) // 2
     frame = image.getpixel((left, middle))
@@ -779,7 +913,7 @@ def test_a_light_tile_on_a_strong_block_needs_no_wider_outline(settings, accent)
     light = current_theme().light
     assert contrast(light.bg, light.accent) >= 3
     session = make_session(title="Play afternoon")
-    image = link_card.picture(session, current_theme())
+    image = picture_of(session)
     left, top, right, bottom = link_card.card_layout(texts_of(session), "figtree", False).tile
     middle = (top + bottom) // 2
     assert image.getpixel((left - 1, middle)) == ImageColor.getrgb(light.accent)
@@ -793,9 +927,9 @@ def test_the_card_is_light_whatever_the_dark_mode(cover):
         with_cover(process(two_colour_jpeg()))
     session = make_session()
     set_look(accent="#1d4ed8", dark_mode="auto")
-    auto = link_card.draw(session, current_theme())
+    auto = card_of(session)
     set_look(dark_mode="off")
-    assert link_card.draw(session, current_theme()) == auto
+    assert card_of(session) == auto
     assert close(opened(auto).convert("RGB").getpixel((700, 620)), current_theme().light.bg, tolerance=3)
 
 
@@ -806,7 +940,7 @@ def test_an_example_card_shows_the_framed_badge(settings):
     lay = link_card.card_layout(texts_of(session), "figtree", False)
     left, top, right, bottom = lay.example_box
     assert lay.time_baseline < top and left == lay.text_x
-    image = link_card.picture(session, current_theme())
+    image = picture_of(session)
     light = current_theme().light
     middle = (top + bottom) // 2
     assert image.getpixel((left + 1, middle)) == ImageColor.getrgb(light.text)  # the frame
@@ -826,7 +960,7 @@ def test_every_font_draws_in_its_own_file(monkeypatch, font, stem):
         return real(*args)
 
     monkeypatch.setattr(share_picture, "_font", spy)
-    link_card.draw(make_session(title="Łódź und Zürich"), current_theme())
+    card_of(make_session(title="Łódź und Zürich"))
     assert {call[0] for call in calls} == {stem}
 
 
@@ -847,8 +981,8 @@ def head_of(client, session):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("language,alt", [
-    ("de", "Laternenumzug – Samstag, 6. März 2027, 14:00–16:30"),
-    ("en", "Laternenumzug – Saturday, March 6, 2027, 14:00–16:30"),
+    ("de", "Laternenumzug – Samstag, 6. März 2027, 14:00–16:30, Community hall"),
+    ("en", "Laternenumzug – Saturday, March 6, 2027, 14:00–16:30, Community hall"),
 ])
 def test_a_session_without_a_picture_previews_as_the_card(client, settings, language, alt):
     settings.LANGUAGE_CODE = language  # the card's language, whatever the browser asks for
@@ -870,6 +1004,23 @@ def test_a_session_without_a_picture_previews_as_the_card(client, settings, lang
     # The address the page names is the current card, kept for good.
     r = client.get(path, **EN)
     assert r.status_code == 200 and r["Cache-Control"] == "public, max-age=31536000, immutable"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("place,example,alt", [
+    ("Gemeinschaftszentrum", False, "Laternenumzug – Saturday, March 6, 2027, 14:00–16:30, Gemeinschaftszentrum"),
+    ("", False, "Laternenumzug – Saturday, March 6, 2027, 14:00–16:30"),
+    ("Gemeinschaftszentrum", True,
+     "Example: Laternenumzug – Saturday, March 6, 2027, 14:00–16:30, Gemeinschaftszentrum"),
+    ("", True, "Example: Laternenumzug – Saturday, March 6, 2027, 14:00–16:30"),
+], ids=["place", "no place", "example", "example without a place"])
+def test_the_alt_text_says_what_the_card_shows(client, settings, place, example, alt):
+    """The place, and "Example:" first for an example session; no comma without a place
+    (Ruling 261)."""
+    settings.LANGUAGE_CODE = "en"
+    session = make_session(title="Laternenumzug", place=place, is_example=example,
+                           starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30))
+    assert meta_tags(head_of(client, session), "og:image:alt") == [alt]
 
 
 @pytest.mark.django_db
@@ -914,11 +1065,64 @@ def test_a_cancelled_session_keeps_the_cover_then_the_logo(client, settings):
 @pytest.mark.django_db
 def test_the_card_is_only_in_the_context_for_a_session_without_a_picture(client):
     plain, pictured, cancelled = make_session(), make_session(), make_session(cancelled_at=timezone.now())
+    emoji = make_session(title="🎉🎈")
     make_picture(pictured)
-    for session, has_card in ((plain, True), (pictured, False), (cancelled, False)):
+    for session, has_card in ((plain, True), (pictured, False), (cancelled, False), (emoji, False)):
         response = client.get(reverse("session_detail", args=[session.public_id]), **EN)
         assert ("card_url" in response.context) is has_card
         assert ("card_alt" in response.context) is has_card
+
+
+# ---- No card without its title (Ruling 258) ----
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("title,shown", [
+    ("Play afternoon", True),
+    ("Łódź und Zürich", True),
+    ("Basteln 🎨 im Park ‼", True),
+    ("Sommerfest 2027", True),
+    ("Зустріч / Meeting", True),  # half of the letters
+    ("Ab Жж", True),
+    ("A Жж", False),  # one of three
+    ("Ƈ Жж", False),
+    ("Зустріч українських родин", False),
+    ("لقاء العائلات", False),
+    ("🎉🎈", False),
+    ("🎉 ‼ 🎈", False),
+])
+def test_the_card_needs_half_of_the_titles_letters(title, shown):
+    assert link_card.card_can_show(make_session(title=title), current_theme()) is shown
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("font", ["standard", "modern", "rounded", "classic", "legible"])
+def test_every_font_decides_with_its_own_letters(font):
+    set_look(font=font)
+    assert link_card.card_can_show(make_session(title="Łódź und Zürich"), current_theme())
+    assert not link_card.card_can_show(make_session(title="Зустріч українських родин"), current_theme())
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("title", ["Зустріч українських родин", "لقاء العائلات", "🎉🎈"])
+def test_a_title_the_card_cannot_draw_previews_as_the_cover_then_the_logo(client, settings, title):
+    """The card would show an empty title column: the page keeps the cover or the logo,
+    as a cancelled session does (Ruling 258)."""
+    settings.SITE_URL = "https://club.example"
+    session = make_session(title=title)
+    head = head_of(client, session)
+    assert meta_tags(head, "og:image") == [] and "card-" not in head
+    Appearance.objects.update_or_create(pk=1, defaults={"logo": b"\x89PNG\r\n\x1a\n" + b"0" * 10,
+                                                        "logo_type": "image/png"})
+    cache.clear()
+    [logo] = meta_tags(head_of(client, session), "og:image")
+    assert logo.startswith("https://club.example/brand/logo?v=")
+    with_cover(process(jpeg_bytes((1600, 600))))
+    head = head_of(client, session)
+    [cover] = meta_tags(head, "og:image")
+    assert cover.startswith("https://club.example/brand/cover/small.jpg?v=")
+    assert "card-" not in head and meta_tags(head, "og:image:type") == []
+    # The card itself is still served (§8.8): only the page decides which image it names.
+    assert client.get(card_path(session), **EN).status_code == 200
 
 
 @pytest.mark.django_db

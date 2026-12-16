@@ -159,7 +159,8 @@ def session_detail(request, public_id):
             "picture_small_url": picture_url(session.public_id, "small", picture.updated_at),
             "picture_large_url": picture_url(session.public_id, "large", picture.updated_at),
         }
-    elif not session.is_cancelled:  # the link card stands in for a picture (Ruling 178)
+    # The link card stands in for a picture (Ruling 178) when it can draw the title (Ruling 258).
+    elif not session.is_cancelled and link_card.card_can_show(session, current_theme()):
         context_picture = _card_meta(session)
     else:
         context_picture = {}
@@ -178,17 +179,28 @@ def session_detail(request, public_id):
 
 def _card_meta(session) -> dict:
     """The link card's address and its description for the head tags (§8.12, §8.13), in
-    the installation's language as the card is. Text, not pixels: not cleaned for a font."""
+    the installation's language as the card is: what the card shows, with "Example:"
+    first for an example session (Ruling 261). Text, not pixels: not cleaned for a font."""
     start, end = timezone.localtime(session.starts_at), timezone.localtime(session.ends_at)
     with translation.override(settings.LANGUAGE_CODE):
-        # Translators: the description of a session's link preview picture.
-        alt = pgettext("link card", "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s") % {
+        values = {
             "title": session.title,
             "weekday": date_format(start, "l"),
             "date": date_format(start, "DATE_FORMAT"),
             "start": date_format(start, "H:i"),
             "end": date_format(end, "H:i"),
+            "place": session.place.strip(),
         }
+        if values["place"]:
+            # Translators: the description of a session's link preview picture.
+            alt = pgettext("link card", "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s, %(place)s")
+        else:
+            # Translators: the description of a session's link preview picture, without a place.
+            alt = pgettext("link card", "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s")
+        alt %= values
+        if session.is_example:
+            # Translators: the description of an example session's link preview picture.
+            alt = pgettext("link card", "Example: %(description)s") % {"description": alt}
     return {"card_url": card_url(session, current_theme()), "card_alt": alt}
 
 

@@ -5,6 +5,7 @@ with the club's cover as a picture panel when there is one; light whatever the c
 dark mode (Rulings 178–183). It reuses the share picture's drawing code."""
 import io
 import threading
+import unicodedata
 from dataclasses import dataclass, replace
 
 from django.conf import settings
@@ -40,6 +41,7 @@ TITLE_SIZES = (64, 58, 52, 48)
 TITLE_WEIGHT = 800  # as _title_options measures
 TIME_SIZE, TIME_WEIGHT = 34, 500
 TIME_GAP = 30  # above the time line
+PLACE_ADVANCE = 46  # baseline to baseline: the place's own line under the time (Ruling 259)
 EXAMPLE_SIZE, EXAMPLE_WEIGHT = 26, 700
 EXAMPLE_PAD = (18, 10)  # across, down
 EXAMPLE_GAP = 24
@@ -69,17 +71,24 @@ class CardTexts:
 
     club: str
     title: str
-    time: str  # "14:00–16:30 · place"
+    hours: str  # "14:00–16:30"
+    place: str
     weekday: str
     day: str
     month: str
     example: str
 
+    @property
+    def time(self) -> str:
+        """The time line when it fits: "14:00–16:30 · place", no dot without a place."""
+        return " · ".join(part for part in (self.hours, self.place) if part)
+
 
 def card_texts(session, stem: str, theme: Theme) -> CardTexts:
     """The card's texts in the installation's language (Ruling 183), cleaned for the
-    font ``stem`` (Ruling 162), with the club name of ``theme``."""
-    texts = texts_for(session, stem)
+    font ``stem`` (Ruling 162), with the club name of ``theme``: nothing is read from
+    the database (Ruling 260)."""
+    texts = texts_for(session, stem, club=theme.club_name)
     with translation.override(settings.LANGUAGE_CODE):
         hours = "{start}–{end}".format(
             start=date_format(localtime(session.starts_at), "H:i"),
@@ -87,14 +96,29 @@ def card_texts(session, stem: str, theme: Theme) -> CardTexts:
         )
         example = _("Example") if session.is_example else ""
     return CardTexts(
-        club=clean_text(theme.club_name, stem),
+        club=texts.club,
         title=texts.title,
-        time=clean_text(" · ".join(part for part in (hours, texts.place) if part), stem),
+        hours=clean_text(hours, stem),
+        place=texts.place,
         weekday=texts.weekday,
         day=texts.day,
         month=texts.month,
         example=clean_text(example, stem),
     )
+
+
+def _letters(text: str) -> int:
+    return sum(char.isalnum() for char in text)
+
+
+def card_can_show(session, theme: Theme) -> bool:
+    """Whether the card in the look of ``theme`` draws at least half of the title's
+    letters (Ruling 258). A title in a script the font lacks (Cyrillic, Arabic) or made
+    only of emoji would leave the title column empty: the page then keeps the cover or
+    logo preview. Letters and digits count; emoji and punctuation do not."""
+    letters = _letters(unicodedata.normalize("NFC", session.title))
+    drawn = _letters(clean_text(session.title, stem_for(theme.font)))
+    return letters > 0 and 2 * drawn >= letters
 
 
 @dataclass(frozen=True)
@@ -110,6 +134,8 @@ class CardLayout:
     title_baselines: tuple[int, ...]
     time_line: str
     time_baseline: int
+    place_line: str  # empty when the place shares the time's line
+    place_baseline: int
     example_line: str
     example_box: Box | None
     example_baseline: int
@@ -127,11 +153,16 @@ def _columns(cover: bool) -> tuple[int, int, int]:
 def _arrange(texts: CardTexts, stem: str, cover: bool, title_size: int, title_lines,
              example_line: str | None = None) -> CardLayout:
     """The text stack, centred vertically: the club name, the title (beside the tile
-    when there is a cover), the time line and the example badge."""
+    when there is a cover), the time line, the place's own line when "time · place" is
+    too long for one (Ruling 259), and the example badge."""
     text_x, title_x, right = _columns(cover)
     width = right - text_x
     club_line = shorten(texts.club, _fits(stem, CLUB_SIZE, CLUB_WEIGHT, width))
-    time_line = shorten(texts.time, _fits(stem, TIME_SIZE, TIME_WEIGHT, width))
+    time_fits = _fits(stem, TIME_SIZE, TIME_WEIGHT, width)
+    if time_fits(texts.time):
+        time_line, place_line = texts.time, ""
+    else:  # the place under the time: only its line is shortened
+        time_line, place_line = shorten(texts.hours, time_fits), shorten(texts.place, time_fits)
     if example_line is None:
         example_line = texts.example
     title_lines = tuple(title_lines)
@@ -158,6 +189,10 @@ def _arrange(texts: CardTexts, stem: str, cover: bool, title_size: int, title_li
     time_cap, time_descent, _umlaut = _vertical(stem, TIME_SIZE, TIME_WEIGHT)
     time_baseline = (0 if bottom is None else bottom + TIME_GAP) + time_cap
     bottom = time_baseline + time_descent
+    place_baseline = 0
+    if place_line:
+        place_baseline = time_baseline + PLACE_ADVANCE
+        bottom = place_baseline + time_descent
 
     example_box, example_baseline = None, 0
     if example_line:
@@ -190,6 +225,8 @@ def _arrange(texts: CardTexts, stem: str, cover: bool, title_size: int, title_li
         title_baselines=tuple(baseline + shift for baseline in baselines),
         time_line=time_line,
         time_baseline=time_baseline + shift,
+        place_line=place_line,
+        place_baseline=place_baseline + shift if place_line else 0,
         example_line=example_line,
         example_box=example_box,
         example_baseline=example_baseline + shift if example_line else 0,
@@ -262,6 +299,9 @@ def card_image(texts: CardTexts, lay: CardLayout, stem: str, palette: Palette, r
     for line, baseline in zip(lay.title_lines, lay.title_baselines):
         _draw_line(draw, lay.title_x, baseline, line, stem, lay.title_size, TITLE_WEIGHT, palette.text)
     _draw_line(draw, lay.text_x, lay.time_baseline, lay.time_line, stem, TIME_SIZE, TIME_WEIGHT, palette.text)
+    if lay.place_line:
+        _draw_line(draw, lay.text_x, lay.place_baseline, lay.place_line, stem, TIME_SIZE, TIME_WEIGHT,
+                   palette.muted)
     if lay.example_box:
         # Framed in ink, as on the share picture.
         left, top, right, bottom = lay.example_box
@@ -273,24 +313,28 @@ def card_image(texts: CardTexts, lay: CardLayout, stem: str, palette: Palette, r
     return image
 
 
-def _cover_panel(theme: Theme) -> Image.Image | None:
-    """The club cover cut to the panel by its focus; None without a cover or when the
-    stored bytes cannot be drawn."""
-    if theme.cover is None:
-        return None
-    data = cover_bytes()
-    if not data:
+def cover_for(theme: Theme) -> bytes | None:
+    """The cover's bytes for a card in the look of ``theme``, or None without a cover.
+    Read from the database: before the drawing lock, never inside it (Ruling 260)."""
+    return cover_bytes() if theme.cover is not None else None
+
+
+def _cover_panel(theme: Theme, data: bytes | None) -> Image.Image | None:
+    """The cover cut to the panel by its focus; None without a cover or when its bytes
+    cannot be drawn."""
+    if theme.cover is None or not data:
         return None
     return _cropped(data, (WIDTH - PANEL_X, HEIGHT), theme.cover.focus, 0.5)
 
 
-def picture(session, theme: Theme, cover: bool = True) -> Image.Image:
+def picture(session, theme: Theme, cover: bytes | None) -> Image.Image:
     """The card before encoding, in the look of ``theme``: the one its version was
-    computed from. With ``cover`` False, the layout without the cover."""
+    computed from, with ``cover`` its cover's bytes (None: the layout without it).
+    Reads nothing from the database."""
     # "Standard" is each device's own letters, which the server does not have (Ruling 117).
     stem = stem_for(theme.font)
     texts = card_texts(session, stem, theme)
-    panel = _cover_panel(theme) if cover else None
+    panel = _cover_panel(theme, cover)
     lay = card_layout(texts, stem, panel is not None)
     # The light palette whatever the club's dark mode (§8.5).
     return card_image(texts, lay, stem, theme.light, _radius(theme), panel)
@@ -312,24 +356,27 @@ def _encoded(image: Image.Image) -> bytes:
     return data
 
 
-def draw(session, theme: Theme) -> bytes:
-    """The link card as JPEG bytes (§8.10), in the look of ``theme``. A cover so busy that
-    the card stays too big at every quality gives way to the layout without it."""
-    data = _encoded(picture(session, theme))
-    if len(data) > MAX_BYTES and theme.cover is not None:
-        data = _encoded(picture(session, theme, cover=False))
+def draw(session, theme: Theme, cover: bytes | None) -> bytes:
+    """The link card as JPEG bytes (§8.10), in the look of ``theme`` with ``cover`` its
+    cover's bytes. A cover so busy that the card stays too big at every quality gives way
+    to the layout without it."""
+    data = _encoded(picture(session, theme, cover))
+    if len(data) > MAX_BYTES and theme.cover is not None and cover:
+        data = _encoded(picture(session, theme, None))
     return data
 
 
 def card_bytes(session, theme: Theme, version: str) -> bytes:
     """The card under ``version`` (the one ``theme`` gives), drawn once and kept a day.
-    The caller reads the session and the theme before this takes the lock."""
+    The caller reads the session and the theme, and this the cover's bytes, before the
+    lock: inside it the card is only drawn (§8.11, Ruling 260)."""
     key = f"link-card:{session.public_id}:{version}"
     data = cache.get(key)
     if data is None:
+        cover = cover_for(theme)
         with _lock:
             data = cache.get(key)  # drawn by another thread while this one waited
             if data is None:
-                data = draw(session, theme)
+                data = draw(session, theme, cover)
                 cache.set(key, data, CACHE_SECONDS)
     return data

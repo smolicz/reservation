@@ -289,9 +289,10 @@ def _clean_link(url: str) -> str:
     return url.split("://", 1)[-1]
 
 
-def texts_for(session, stem: str = STANDARD_STEM) -> Texts:
+def texts_for(session, stem: str = STANDARD_STEM, club: str | None = None) -> Texts:
     """The session's texts in the installation's language (Ruling 122), dates as
-    the pages write them (§8.8), cleaned for the font ``stem`` (Ruling 162)."""
+    the pages write them (§8.8), cleaned for the font ``stem`` (Ruling 162). The club
+    name is ``club`` when given (the link card's theme), else the saved one."""
     with translation.override(settings.LANGUAGE_CODE):
         start, end = localtime(session.starts_at), localtime(session.ends_at)
         when = "{weekday}, {date} · {start}–{end}".format(
@@ -305,7 +306,7 @@ def texts_for(session, stem: str = STANDARD_STEM) -> Texts:
         example = _("Example: this session does not take place.") if session.is_example else ""
     clean = partial(clean_text, stem=stem)
     return Texts(
-        club=clean(club_name()),
+        club=clean(club_name() if club is None else club),
         title=clean(session.title),
         when=clean(when),
         place=clean(session.place),
