@@ -242,3 +242,103 @@ def test_a_copy_sent_back_as_shown_has_no_changed_fields(frozen, admin_client):
     form = admin_client.post(copy_url(source), data, **EN).context["adminform"].form
     assert form.changed_data == ["title"]
     assert Session.objects.count() == 1
+
+
+# ---- task 2: the end's group, the live region and the time-zone line (Rulings 786, 950, 955, 958) ----
+
+MOVED = "The end is now on {date}."
+SET = "End: {date}, {time}"
+FIRST = "Enter the start first."
+
+
+def when_box(html) -> str:
+    start = html.index('<div class="when-box">')
+    return html[start:html.index("<!-- end of the when box -->", start)]
+
+
+@pytest.mark.parametrize("url", ["add", "copy", "change"])
+def test_the_ends_box_has_the_durations_then_the_live_region(admin_client, url):
+    s = make_session()
+    html = html_of(admin_client, {"add": ADD, "copy": copy_url(s), "change": change_url(s)}[url])
+    assert html.count('<div class="when-box">') == 1
+    end = when_box(html)
+    assert end.index('<p class="datetime">') < end.index('name="ends_at_0"') < end.index('name="ends_at_1"') \
+        < end.index('<div class="durations"') < end.index('<p class="dates-said"')
+    assert "starts_at" not in end and html.index('name="starts_at_1"') < html.index('<div class="when-box">')
+    group = re.search(r'<div class="durations"[^>]*>', end).group(0)
+    assert 'role="group" aria-labelledby="id_ends_at_duration_label"' in group
+    assert group.endswith(" hidden>")  # until the script shows it
+    assert '<span id="id_ends_at_duration_label">Duration:</span>' in end
+    buttons = re.findall(r'<button type="button" class="button" data-minutes="(\d+)">([^<]*)</button>', end)
+    assert buttons == [("60", "1 h"), ("90", "1½ h"), ("120", "2 h"), ("180", "3 h")]
+    assert "aria-describedby" not in end
+    assert '<p class="dates-said" role="status" aria-live="polite"></p>' in end  # always there, empty
+
+
+def test_the_group_carries_the_three_sentences_in_english(admin_client):
+    html = html_of(admin_client, change_url(make_session()))
+    group = re.search(r'<div class="durations"[^>]*>', when_box(html)).group(0)
+    data = {key: unescape(value) for key, value in re.findall(r'data-(moved|set|first)="([^"]*)"', group)}
+    assert data == {"moved": MOVED, "set": SET, "first": FIRST}
+
+
+def test_the_sentences_are_escaped_in_their_attributes():
+    from signups.admin import NativeSplitDateTimeEnd
+
+    with translation.override("en"):
+        html = NativeSplitDateTimeEnd().render("ends_at", None, {"id": "id_ends_at"})
+    assert 'data-set="End: {date}, {time}"' in html
+    with translation.override("en"), pytest.MonkeyPatch.context() as patch:
+        patch.setattr("signups.admin.DURATION_WORDS", {"set": 'Ende: "{date}" <b>'})
+        html = NativeSplitDateTimeEnd().render("ends_at", None, {"id": "id_ends_at"})
+    assert 'data-set="Ende: &quot;{date}&quot; &lt;b&gt;"' in html
+
+
+def description_of(html) -> str:
+    when = html.index('class="fieldset-heading">When</h2>')
+    found = re.search(r'\s*<div class="description">(.*?)</div>', html[html.index("</h2>", when) + 5:])
+    assert found and found.start() == 0, "the description is right under the heading"
+    return found.group(1)
+
+
+@pytest.mark.parametrize("url", ["add", "copy", "change"])
+def test_the_when_heading_says_whose_time_it_is(admin_client, url):
+    s = make_session()
+    html = html_of(admin_client, {"add": ADD, "copy": copy_url(s), "change": change_url(s)}[url])
+    assert description_of(html) == "All times are local time in Zurich."
+    assert html.count('<div class="description">') == 1  # under «When» only
+
+
+def test_a_viewer_gets_the_line_but_no_durations(client):
+    s = make_session()
+    html = html_of(staff(client, "view_session"), change_url(s))
+    assert description_of(html) == "All times are local time in Zurich."
+    assert "durations" not in html and "dates-said" not in html and "when-box" not in html
+
+
+def test_the_place_is_a_name_for_the_clubs_own_zone_and_the_zones_last_part_otherwise(admin_client, settings):
+    from signups.admin import zone_place
+
+    with translation.override("en"):
+        assert str(zone_place("Europe/Zurich")) == "Zurich"
+        assert zone_place("America/New_York") == "New York"
+        assert zone_place("America/Argentina/Buenos_Aires") == "Buenos Aires"
+        assert zone_place("UTC") == "UTC"
+    settings.TIME_ZONE = "America/New_York"
+    html = html_of(admin_client, change_url(make_session()))
+    assert description_of(html) == "All times are local time in New York."
+
+
+def test_the_clubs_own_place_is_translated_with_the_time_zone_context():
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parent.parent / "signups/admin.py").read_text(encoding="utf-8")
+    assert '"Europe/Zurich": pgettext_lazy("time zone", "Zurich")' in source
+
+
+def test_the_description_escapes(admin_client, monkeypatch):
+    from signups import admin as session_admin
+
+    monkeypatch.setitem(session_admin.ZONE_PLACES, "Europe/Zurich", "<b>Zurich</b> & co")
+    html = html_of(admin_client, change_url(make_session()))
+    assert description_of(html) == "All times are local time in &lt;b&gt;Zurich&lt;/b&gt; &amp; co."

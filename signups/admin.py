@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminRadioSelect, AdminSplitDateTime
 from django.core.exceptions import PermissionDenied
@@ -393,8 +394,45 @@ class NativeSplitDateTime(AdminSplitDateTime):
         forms.MultiWidget.__init__(self, boxes, attrs)
 
 
+# What admin-dates.js says in the live region (Rulings 786, 958); it fills in {date} and {time}.
+DURATION_WORDS = {
+    "moved": _("The end is now on {date}."),
+    "set": _("End: {date}, {time}"),
+    "first": _("Enter the start first."),
+}
+DURATIONS = [(60, _("1 h")), (90, _("1½ h")), (120, _("2 h")), (180, _("3 h"))]
+
+
 class NativeSplitDateTimeEnd(NativeSplitDateTime):
-    """A session's end: the start's boxes (Ruling 786)."""
+    """A session's end: the start's boxes, then «Duration:» and its four buttons, then the live
+    region the script speaks in, all in one box so they stack under the boxes (Rulings 786, 950).
+
+    The buttons are `hidden` until the script shows them: without it there are no dead buttons."""
+
+    template_name = "signups/widgets/split_datetime_end.html"
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        context["duration_label"] = _("Duration:")
+        context["durations"] = DURATIONS
+        context["words"] = DURATION_WORDS
+        return context
+
+
+# The club's own zone has a name in the page's language; any other is its last part (Ruling 955).
+ZONE_PLACES = {"Europe/Zurich": pgettext_lazy("time zone", "Zurich")}
+
+
+def zone_place(zone: str) -> str:
+    """«Zurich» for Europe/Zurich, «New York» for America/New_York."""
+    return ZONE_PLACES.get(zone) or zone.rsplit("/", 1)[-1].replace("_", " ")
+
+
+def _when_description() -> str:
+    """The line under «When» (Ruling 955), which replaces Django's per-box server-time warning.
+    Django prints a fieldset's description unescaped."""
+    sentence = _("All times are local time in %(place)s.")
+    return format_html("{}", sentence % {"place": zone_place(settings.TIME_ZONE)})
 
 
 class SessionAdminForm(forms.ModelForm):
@@ -843,6 +881,8 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             if has_picture:
                 picture = ["picture_previews", *picture, "remove_picture"]
         fieldsets = [(name, {"fields": list(fields)}) for name, fields in self.session_fieldsets]
+        when = next(options for _name, options in fieldsets if "starts_at" in options["fields"])
+        when["description"] = _when_description()  # for editors and viewers
         if editing and request.user.has_perm("signups.add_category"):
             what = fieldsets[0][1]["fields"]
             what.insert(what.index("categories") + 1, "new_category")  # under the boxes

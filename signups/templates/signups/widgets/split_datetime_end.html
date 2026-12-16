@@ -1,0 +1,4 @@
+{% with id=widget.attrs.id %}<div class="when-box">{% include "admin/widgets/split_datetime.html" %}
+<div class="durations" role="group" aria-labelledby="{{ id }}_duration_label" data-moved="{{ words.moved }}" data-set="{{ words.set }}" data-first="{{ words.first }}" hidden><span id="{{ id }}_duration_label">{{ duration_label }}</span>{% for minutes, label in durations %} <button type="button" class="button" data-minutes="{{ minutes }}">{{ label }}</button>{% endfor %}</div>
+<p class="dates-said" role="status" aria-live="polite"></p>
+</div><!-- end of the when box -->{% endwith %}
