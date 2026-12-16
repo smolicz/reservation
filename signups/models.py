@@ -141,6 +141,30 @@ def category_key(name: str) -> str:
     return " ".join(unicodedata.normalize("NFC", name).split()).casefold()
 
 
+# A category's colour (Rulings 408, 409, 431): seven of the Okabe-Ito colours, which stay
+# apart for the common colour-vision deficiencies and in grey; black reads as text. Pages
+# take the colour from COLOUR_HEX, never from the stored value.
+COLOUR_CHOICES = [
+    ("", _("No colour")),
+    ("orange", _("Orange")),
+    ("sky", _("Sky blue")),
+    ("green", _("Green")),
+    ("yellow", _("Yellow")),
+    ("blue", _("Blue")),
+    ("red", _("Red")),
+    ("purple", _("Purple")),
+]
+COLOUR_HEX = {
+    "orange": "#E69F00",
+    "sky": "#56B4E9",
+    "green": "#009E73",
+    "yellow": "#F0E442",
+    "blue": "#0072B2",
+    "red": "#D55E00",
+    "purple": "#CC79A7",
+}
+
+
 class Category(models.Model):
     """The club's own word for a kind of session or its audience: "Toddlers", "Crafts".
 
@@ -153,6 +177,8 @@ class Category(models.Model):
     is_example = models.BooleanField(default=False, editable=False)
     # category_key(name), set on every save. Casefolding can make it longer than the name.
     name_key = models.CharField(max_length=200, unique=True, editable=False)
+    # A dot in this colour before the name; the name stays the meaning (WCAG 1.4.1).
+    colour = models.CharField(_("colour"), max_length=10, blank=True, default="", choices=COLOUR_CHOICES)
 
     class Meta:
         verbose_name = _("category")
@@ -161,6 +187,11 @@ class Category(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def colour_hex(self) -> str:
+        """The colour as "#RRGGBB", or "" for none and for a key this version does not know."""
+        return COLOUR_HEX.get(self.colour, "")
 
     def _key_fits_name(self) -> bool:
         """Whether `name_key` belongs to the name: its key, or the `<key>#<pk>` the name-key

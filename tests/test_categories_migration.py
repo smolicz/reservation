@@ -46,7 +46,8 @@ def test_duplicates_are_kept_under_keys_of_their_own(before):
     session = Session.objects.create(title="Turnen", place="Halle", starts_at=now, ends_at=now)
     session.categories.add(lower.pk)
 
-    migrate(AFTER)
+    # The model as this migration left it: later ones add columns (round 35's colour).
+    New = migrate(AFTER).get_model("signups", "Category")
 
     keys = dict(Category.objects.values_list("pk", "name_key"))
     assert keys == {
@@ -62,10 +63,10 @@ def test_duplicates_are_kept_under_keys_of_their_own(before):
         ("Ältere  Kinder ", "altere-kinder-3", 0), (f"ältere kinder#{lower.pk}", "lookalike", 0),
         ("Babys", "babys", 2),
     ]
-    assert list(Category.objects.get(pk=lower.pk).sessions.values_list("title", flat=True)) == ["Turnen"]
+    assert list(New.objects.get(pk=lower.pk).sessions.values_list("title", flat=True)) == ["Turnen"]
     # The key is unique now, and the old constraint is gone.
     with pytest.raises(IntegrityError), transaction.atomic():
-        Category.objects.create(name="ÄLTERE KINDER")
+        New.objects.create(name="ÄLTERE KINDER", name_key="ältere kinder", slug="altere-kinder-4")
     constraints = connection.introspection.get_constraints(connection.cursor(), "signups_category")
     assert "category_name_unique_ignoring_case" not in constraints
 
