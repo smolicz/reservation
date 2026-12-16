@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 15:23+0100\n"
+"POT-Creation-Date: 2026-12-16 15:49+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -277,8 +277,14 @@ msgstr "Bitte geben Sie mindestens eine Person an."
 msgid "Name"
 msgstr "Name"
 
+msgid "Please enter your name."
+msgstr "Bitte geben Sie Ihren Namen ein."
+
 msgid "Email"
 msgstr "E-Mail"
+
+msgid "Please enter your email address."
+msgstr "Bitte geben Sie Ihre E-Mail-Adresse ein."
 
 #. Translators: under the email field when its domain looks mistyped. Keep {address}: the suggested address goes there, as a button.
 #, python-brace-format
@@ -1122,6 +1128,15 @@ msgstr "Sprache"
 msgid "You are signed up"
 msgstr "Sie sind angemeldet"
 
+msgid "You are on the waiting list"
+msgstr "Sie stehen auf der Warteliste"
+
+msgid "This session is full"
+msgstr "Dieser Anlass ist ausgebucht"
+
+msgid "Sign-up is closed"
+msgstr "Die Anmeldung ist geschlossen"
+
 msgid "Add to calendar"
 msgstr "Zum Kalender hinzufügen"
 
@@ -1132,14 +1147,8 @@ msgid "The same link is in the email we sent you."
 msgstr ""
 "Denselben Link finden Sie in der E-Mail, die wir Ihnen geschickt haben."
 
-msgid "You are on the waiting list"
-msgstr "Sie stehen auf der Warteliste"
-
 msgid "Change or leave the waiting list"
 msgstr "Ändern oder von der Warteliste abmelden"
-
-msgid "This session is full"
-msgstr "Dieser Anlass ist ausgebucht"
 
 msgid ""
 "Unfortunately there are not enough places left for your sign-up, so it was "
@@ -1150,9 +1159,6 @@ msgstr ""
 
 msgid "See other sessions"
 msgstr "Weitere Anlässe ansehen"
-
-msgid "Sign-up is closed"
-msgstr "Die Anmeldung ist geschlossen"
 
 msgid ""
 "This session has already started or was cancelled, so the sign-up could not "
@@ -1375,6 +1381,19 @@ msgstr ""
 "Abonnieren Sie den Vereinskalender: Neue Anlässe und Änderungen erscheinen "
 "von selbst in Ihrem Kalender."
 
+#. Translators: put before the page's title (followed by a space) while the page asks whether to deregister or leave the waiting list.
+msgid "Deregister?"
+msgstr "Wirklich abmelden?"
+
+#. Translators: put before a page's title (followed by a space) when the page shows an error, so a screen reader hears it first.
+msgid "Error:"
+msgstr "Fehler:"
+
+#. Translators: after changing the numbers of a sign-up. %(people)s is the new numbers, for example "2 adults · 1 child".
+#, python-format
+msgid "Saved: %(people)s"
+msgstr "Gespeichert: %(people)s"
+
 msgid "Signed up"
 msgstr "Angemeldet"
 
@@ -1411,11 +1430,15 @@ msgstr "Personenzahl ändern"
 msgid "Save"
 msgstr "Speichern"
 
-msgid "Leave the waiting list"
-msgstr "Von der Warteliste abmelden"
+#. Translators: the question before leaving the waiting list, as a heading. The session's title goes between the quotes.
+#, python-format
+msgid "Leave the waiting list for “%(session)s”?"
+msgstr "Warteliste für «%(session)s» verlassen?"
 
-msgid "Deregister"
-msgstr "Abmelden"
+#. Translators: the question before deregistering, as a heading. The session's title goes between the quotes.
+#, python-format
+msgid "Deregister from “%(session)s”?"
+msgstr "Von «%(session)s» abmelden?"
 
 #, python-format
 msgid ""
@@ -1424,6 +1447,42 @@ msgid ""
 msgstr ""
 "Der Anlass beginnt in weniger als %(hours)s Stunden. Sie können sich noch "
 "abmelden, das wird aber als späte Abmeldung vermerkt."
+
+msgid "You lose your number on the waiting list."
+msgstr "Sie verlieren Ihre Nummer auf der Warteliste."
+
+#. Translators: under the question before deregistering a sign-up not confirmed yet: what deregistering will do.
+msgid "Your sign-up is cancelled."
+msgstr "Ihre Anmeldung wird aufgehoben."
+
+msgid ""
+"Your places go to the next family on the waiting list. If you sign up again, "
+"you join the end of the waiting list."
+msgstr ""
+"Ihre Plätze gehen an die nächste Familie auf der Warteliste. Wenn Sie sich "
+"wieder anmelden, kommen Sie ans Ende der Warteliste."
+
+msgid "Your places become free for other families."
+msgstr "Ihre Plätze werden für andere Familien frei."
+
+msgid "Yes, leave the waiting list"
+msgstr "Ja, Warteliste verlassen"
+
+msgid "Yes, deregister"
+msgstr "Ja, abmelden"
+
+#. Translators: a link back that changes nothing, under the question before deregistering.
+msgid "Keep my sign-up"
+msgstr "Angemeldet bleiben"
+
+msgid "Stay on the waiting list"
+msgstr "Auf der Warteliste bleiben"
+
+msgid "Leave the waiting list"
+msgstr "Von der Warteliste abmelden"
+
+msgid "Deregister"
+msgstr "Abmelden"
 
 msgid "The session has started. No place became free for you."
 msgstr "Der Anlass hat begonnen. Für Sie ist leider kein Platz frei geworden."
@@ -1547,17 +1606,17 @@ msgstr ""
 msgid "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
 msgstr "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
 
-msgid "Link copied"
-msgstr "Link kopiert"
-
-msgid "Tell others"
-msgstr "Weitersagen"
-
 msgid "This session has taken place."
 msgstr "Dieser Anlass hat stattgefunden."
 
 msgid "Sign-up for this session is closed."
 msgstr "Die Anmeldung für diesen Anlass ist geschlossen."
+
+msgid "Link copied"
+msgstr "Link kopiert"
+
+msgid "Tell others"
+msgstr "Weitersagen"
 
 msgid ""
 "This session is full. Put your name on the waiting list: if a place becomes "
@@ -1577,16 +1636,22 @@ msgstr ""
 msgid "Waiting list"
 msgstr "Warteliste"
 
+#. Translators: the heading of the list of errors at the top of the sign-up form, each a link to its field.
+msgid "Please check your details"
+msgstr "Bitte prüfen Sie Ihre Angaben"
+
 msgid "We send you one email with a link to confirm."
 msgstr "Wir schicken Ihnen eine E-Mail mit einem Link zur Bestätigung."
 
 #, python-format
 msgid ""
-"You can deregister at any time before the start. Deregistering less than "
-"%(hours)s hours before the start, or not turning up, is recorded."
+"You can deregister until the start. Please do so at least %(hours)s hours "
+"before, so another family can take your place. Later deregistrations and not "
+"turning up are noted."
 msgstr ""
-"Sie können sich bis zum Beginn jederzeit abmelden. Wer sich weniger als "
-"%(hours)s Stunden vor Beginn abmeldet oder nicht erscheint, wird vermerkt."
+"Sie können sich bis zum Beginn abmelden. Bitte tun Sie es spätestens "
+"%(hours)s Stunden vorher, damit eine andere Familie nachrücken kann. Spätere "
+"Abmeldungen und Nichterscheinen werden vermerkt."
 
 msgid "You can deregister at any time before the start."
 msgstr "Sie können sich bis zum Beginn jederzeit abmelden."
