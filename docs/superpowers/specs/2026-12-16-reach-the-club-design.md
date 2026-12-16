@@ -100,3 +100,65 @@ text:
 - A contact form, a phone number, opening hours, a postal address.
 - Icons for social networks.
 - A separate contact per session.
+
+## 7. Builder check (folded in before planning)
+
+A read-only check against the code after round 28; rounds 29–31 taken into account.
+
+1. **Sending.** Every family email is built by `signups/messages.py` `build_message` and
+   sent by `modules/notifications.py` `EmailNotifier.send` through `send_mail`, once per
+   family; nothing goes to organisers. `Message` gains `reply_to: str = ""`, set from the
+   theme in `build_message`. Nine tests patch `modules.notifications.send_mail` to make
+   sending fail, so that name stays: a module-level `send_mail(...)` in
+   `modules/notifications.py` builds an `EmailMultiAlternatives` with `reply_to` and the
+   HTML alternative. A custom notifier may ignore `reply_to` (README, Extending).
+2. **The email foot.** The HTML foot is `{{ club_name }}<br>` and the "why" line; the
+   plain-text bodies end with the club name and have no "why" line. The new line goes
+   before the club name in both: inline `{% if %}` in the HTML (21 emails are pinned by
+   hash, so nothing may change without a contact email) and a shared `_questions.txt`
+   include in the seven text bodies. `render_html_email` gets `contact_email` in its
+   context, because the note and email previews call it directly.
+3. **Footer.** The footer's `<p>` is a wrapping flex row with a gap; the club name and
+   Privacy are separated by that gap only. The email and links go inside the same `<p>`,
+   between the name and Privacy, separated the same way.
+4. **Session page states** are cancelled, over, closed (started, not ended), full and
+   open. One line after all of them covers every state.
+5. **Previews.** `preview_appearance` builds an unsaved `Appearance` from a fixed list of
+   fields: the contact fields are copied from the saved row. Typing in the contact fields
+   does not update the previews (the script does not send them).
+6. **Programme.** The QR foot comes first on a tight page (`qr_first`), so "below the
+   sessions" does not always hold. The line goes in the foot's text, after the club name,
+   in its small type. The one-page budgets were measured in Chrome; the browser check
+   measures them again with the line.
+7. **Fieldset.** `test_copy_session.py` takes the second fieldset as the cover's, so
+   **Contact** comes after the cover fieldset.
+8. **Validation.** `URLValidator(schemes=["http", "https"])` accepts a user name in the
+   address (`https://instagram.com@evil.com`): refused too. Line numbers count the
+   lines as typed, blank ones included.
+9. **Names.** Host match is "equal to the domain or ends with '.' + domain" (never a plain
+   suffix: `notinstagram.com` is not Instagram). Punycode hosts are shown decoded; a
+   port is not shown.
+10. **Sizes.** `site.css` has about 214 bytes left before rounds 30 and 31. The footer
+    needs no new rule, apart from letting a long address wrap. The session line reuses
+    `.hint`.
+11. **Migration** `theming/0014_contact` (after rounds 30 and 31).
+
+### Rulings from the check
+
+- **Ruling 363 (amended) — the footer.** The address and links sit in the footer's
+  existing row between the club name and Privacy, separated by its gap like the
+  items there now. There is no "·", so there is no new rule beyond
+  `.site-footer a { overflow-wrap: anywhere; }` for a long address at 320 px.
+- **Ruling 364 (amended) — the session line** shows in every state, including "closed"
+  (the hour while the session runs), placed after the state's own content.
+- **Ruling 366 (amended) — the email line** comes right before the club name at the foot of
+  the HTML and the plain-text versions.
+- **Ruling 368 (amended) — the programme line** is in the QR foot's text, after the club
+  name, wherever the foot is placed.
+- **Ruling 375 — the previews** show the saved contact details; they follow the fields
+  after saving, like the cover picture's file.
+- **Ruling 376 — refused addresses.** Besides other schemes, an address with a user name
+  or password before the host is refused ("Line 2 is not a web address."). Line numbers
+  count the lines as typed.
+- **Ruling 377 — the Contact fieldset** comes after the cover picture's, titled
+  **Contact**, for editors and (read-only) for viewers.
