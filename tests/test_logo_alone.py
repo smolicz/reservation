@@ -5,7 +5,7 @@ from io import StringIO
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
-from django.utils import translation
+from django.utils import timezone, translation
 
 from theming.models import Appearance, EarlierLook
 from theming.theme import current_theme, theme_from
@@ -299,3 +299,51 @@ def test_site_css_sizes_the_logo_alone_after_the_brand_image():
     assert "\n.brand img { height: 40px; width: auto; }\n" + RULE + "\n" in css
     assert css.count("brand-alone") == 1
     assert len(css.encode()) <= 19000
+
+
+# --- not a look (Rulings 352, 359) ------------------------------------------------------------
+
+from tests.test_earlier_looks import BASE as LOOK_BASE  # noqa: E402
+from tests.test_earlier_looks import entries  # noqa: E402
+from tests.test_first_steps import card, progress  # noqa: E402
+from theming.presets import PRESETS  # noqa: E402
+
+
+def test_it_is_not_part_of_the_look():
+    assert "logo_alone" not in LOOK
+    assert all("logo_alone" not in preset for preset in PRESETS)
+
+
+def test_ticking_alone_records_no_earlier_look(admin_client):
+    set_appearance(logo=PNG, logo_type="image/png")
+    admin_client.post(CHANGE_URL, form_data(logo_alone="on"))
+    assert Appearance.objects.get().logo_alone is True
+    assert entries() == []
+    admin_client.post(CHANGE_URL, form_data())
+    assert entries() == []
+    # With a change of look, the entry is the look alone.
+    admin_client.post(CHANGE_URL, form_data(logo_alone="on", corners="round"))
+    assert entries() == [LOOK_BASE]
+
+
+def test_neither_styles_nor_earlier_looks_carry_it(admin_client):
+    set_appearance(logo=PNG, logo_type="image/png", logo_alone=True)
+    EarlierLook.objects.create(**{**LOOK_BASE, "corners": "round"}, used_until=timezone.now())
+    html = editor_page(admin_client)
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    assert "Recently used" in ready_made and "logo_alone" not in ready_made
+
+
+def test_first_steps_do_not_count_the_tick_alone(admin_client, settings):
+    """Set through the model, the tick does not make a look (Rulings 352, 359)."""
+    settings.LANGUAGE_CODE = "en"
+    set_appearance(logo_alone=True)
+    assert progress(card(admin_client)) == ("0", "3")
+
+
+def test_first_steps_count_a_save_of_the_page_with_the_tick(admin_client, settings):
+    """Any save of the Appearance page counts, as saving the club name does (Ruling 359)."""
+    settings.LANGUAGE_CODE = "en"
+    Appearance.load()
+    assert admin_client.post(CHANGE_URL, form_data(logo_alone="on")).status_code == 302
+    assert progress(card(admin_client)) == ("1", "3")
