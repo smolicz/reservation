@@ -55,11 +55,16 @@ def test_the_note_is_hidden_for_auto_and_shown_for_off(admin_client):
     assert f"<p>{NOTE}</p>" in shown and "hidden" not in shown
 
 
-def test_the_note_sits_under_the_dark_preview_only(admin_client):
+def test_the_note_sits_above_the_previews_so_the_frames_line_up(admin_client):
+    # Inside the dark column it pushed the dark frame below the light one.
     html = change_page(admin_client)
     previews = re.findall(r'<div class="appearance-preview[ "].*?</iframe>', html, re.S)
-    assert [("appearance-dark-note" in p) for p in previews] == [False, True, False]
-    assert 'data-preview-mode="dark"' in previews[1]
+    assert not any("appearance-dark-note" in p for p in previews)
+    switch = html.index('id="appearance-page-switch"')
+    note = html.index('<div class="appearance-dark-note"')
+    row = html.index('<div class="appearance-preview-row">')
+    assert switch < note < row
+    assert html.count('<div class="appearance-dark-note"') == 1
 
 
 def test_a_failed_save_keeps_the_typed_note_state(admin_client):

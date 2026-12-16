@@ -231,7 +231,7 @@
     fields[name].addEventListener("input", reloadSoon);
     fields[name].addEventListener("change", reloadSoon);
   }
-  // The note under the dark preview follows the choice at once.
+  // The note above the previews follows the choice at once.
   const note = document.querySelector(".appearance-dark-note p");
   fields.dark_mode.addEventListener("change", function () {
     if (note) {

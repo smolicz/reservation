@@ -173,3 +173,16 @@ to fold in. All are settled here.
     area's colours and the favicon are unaffected; there are no custom error
     pages. tests/test_theming.py's check for `prefers-color-scheme: dark` on
     `/` stays valid for `auto`.
+
+## 9. Controller amendments after the browser check
+
+**Ruling 84 — the note sits above both previews.** In the browser, the note
+under the dark preview's label pushed the dark frame about 40 px below the
+light one, so the two previews no longer lined up side by side. Pushing the
+frames to the bottom of equal-height columns does not work either: on wide
+screens the email preview shares the row and is taller, so both page frames
+would drop far below their labels. The live region therefore moves out of
+the loop to sit once between the **Show** switch and the preview row, with
+`margin: 0 0 1rem`. The sentence names dark mode, so it reads on its own; both
+frames start at the same height at 1300 and 1920 px. This replaces §8.9's
+placement; everything else in §8.9 stands.
