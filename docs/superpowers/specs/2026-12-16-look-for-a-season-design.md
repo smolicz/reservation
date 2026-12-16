@@ -301,3 +301,51 @@ A read-only check against the code. Where these rulings differ from §2 and §3,
   - the logo and cover URLs are the same with and without a plan.
 - **Ruling 841 — the editor script is not touched.** `appearance-admin.js` reads named
   fields only, so new fields need nothing from it. Its pinned hash stays.
+
+## 5. What was built (Rulings 842–853)
+
+Where the build differs from or adds to §2–§4, these record what was done.
+
+- **Ruling 842 — a plan refused at the last moment is said.** `save_plans()` checks the
+  count and the days again, and that the style still exists. If one fails, nothing is
+  planned and a warning says so: "The style “%(name)s” was not planned: the plans or
+  styles changed meanwhile. Check them and plan it again." It is a new msgid.
+- **Ruling 843 — the form reads the styles, the editor reuses them (refines Ruling
+  834).** The admin builds the form itself, so it cannot pass a list in. The form reads
+  the styles once, when the plan's choice or the editor first needs them
+  (`form.styles`). `render_change_form` takes that list for the style buttons and the
+  earlier looks. The page still reads the styles' names twice.
+- **Ruling 844 — the labels.** The plan's choice is labelled "Plan for a while", with no
+  separate "Style" label: the section can have no sub-heading, no new fieldset and no
+  description. Its first option is Django's own "---------". "from" and "until" have the
+  msgctxt `plan` and a translators' note, so they never meet another "from".
+- **Ruling 845 — a plan's box label.** "%(name)s, %(days)s" (Ruling 836), and for a plan
+  running today, " (running now)" after it, in brackets: «Advent, 1. Dezember 2026 –
+  26. Dezember 2026 (läuft jetzt)». "Running" is decided by the dates.
+- **Ruling 846 — the messages.** "Plans removed: %(names)s." comes once, with the ticked
+  plans' names joined by ", ", before "Plan “%(name)s” saved.". Ended plans are removed
+  without a message.
+- **Ruling 847 — the checks' order.** A last day before the first is said before one in
+  the past. An overlap (on "from") and a seventh plan (on the style) can both show in one
+  post. An unknown style or an unreadable day shows only its own field's error.
+- **Ruling 848 — the notice is for those who edit.** A viewer of the editor sees no plan
+  name and no plan field, as with the styles' names (Ruling 401), so there is no notice
+  for them either. The notice reads the plans fresh from the database, as the editor
+  reads the saved look, not the 60-second list.
+- **Ruling 849 — the notice's look.** The admin's `p.help` is 11 px in the quiet colour.
+  The notice is 13 px in the text colour, on the darker background, with a bar in the
+  club's link colour (`.appearance-fields p.appearance-plan-notice`, in the editor's own
+  style block). site.css is not touched.
+- **Ruling 850 — the first steps and a plan-only post (Ruling 840).** Every save in the
+  editor writes an admin log entry, and that alone marks the look step done.
+  So a plan-only post adds nothing of its own. The tests check that it records no
+  earlier look and that a running plan does not mark the step done.
+- **Ruling 851 — one pinned test gains a line.**
+  `test_the_form_follows_the_sections_and_meta_keeps_the_look_first` pins the form's
+  order where every field is shown. "Remove plans" shows only while a plan is kept, so
+  the test creates one. The other pins changed only their literals.
+- **Ruling 852 — the home page's query ceiling.** With a cold cache the home page reads
+  the plans' list once more, so `test_home_uses_a_fixed_number_of_queries` allows 7, not
+  6. With a warm cache it reads nothing more. The midnight tests stay at zero queries.
+- **Ruling 853 — the model's names.** "planned look" and "planned looks" are new msgids.
+  The model is not in the admin, so no page shows them.

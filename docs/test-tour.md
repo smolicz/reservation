@@ -110,6 +110,12 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     **Expect:** every page the families see shows the line in a band under the header,
     also on a phone. After that day it disappears by itself, and the editor says the
     notice has ended. Empty the line to take it away at once.
+14. With a style saved (step 10), choose it under **Plan for a while**, pick today under
+    **from** and tomorrow under **until**, and save.
+    **Expect:** «Plan … saved.»; a note at the top of the editor says until when the site
+    shows the style, while the editor's previews keep the club's own look. The home page
+    and a session page wear the style, the club's name and notice unchanged. Tick the
+    plan under **Remove plans** and save: the home page is the club's own again.
 
 ## 3. Sessions
 

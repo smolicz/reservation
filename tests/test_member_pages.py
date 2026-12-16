@@ -187,7 +187,8 @@ def test_home_uses_a_fixed_number_of_queries(client, django_assert_max_num_queri
     for n in range(count):
         s = make_session(max_people=10, starts_at=timezone.now() + timedelta(days=1 + n))
         make_signup(s, adults=1, children=1)
-    with django_assert_max_num_queries(6):
+    # Round 51: one more with a cold cache, the planned looks' list (cached like the appearance).
+    with django_assert_max_num_queries(7):
         assert client.get("/").status_code == 200
 
 

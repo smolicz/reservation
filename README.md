@@ -375,6 +375,15 @@ previews** at the top.
   kept; **Remove styles** takes one away without changing the current look.
   An earlier look under **Recently used** that equals one of your styles
   carries its name.
+- **A style for a while:** to wear one of your styles for a season, such as a
+  winter blue in December, choose it under **Plan for a while**, pick the first
+  and the last day, and save. On those days the families' pages, the emails,
+  the pictures and the home-screen icon wear it; the day after, the site goes
+  back to the look above by itself, with nothing to undo. Plans may not share
+  a day, up to six are kept, and **Remove plans** takes one away. A plan keeps
+  the style as it was when you planned it. While one runs, a note at the top
+  of the page says until when; the organiser area and the previews keep the
+  club's own look.
 - **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
   the colour picker. Text always stays readable, in light and in dark mode.
   Where your colour would be hard to read as a link, the site uses a slightly
