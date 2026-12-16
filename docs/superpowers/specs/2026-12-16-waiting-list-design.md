@@ -106,6 +106,25 @@ A fifth email kind, with plain text, HTML and subject templates like the others:
 - README: a paragraph under "Your first session" on what happens when a session is full.
 - `docs/modules.md` as in section 6; the list of message kinds gains `moved_up`.
 
+## 8. Builder check amendments (binding)
+
+The builder check read this spec against the code. These points override anything above that disagrees.
+
+1. **Queue order never sees an empty `waiting_since`.** Every path that makes a sign-up `WAITING` sets it: the services, the organiser's table and sign-up page (`_prepare_for_save` sets it for `WAITING` and clears it for any other status), the test factory and the demo. Queue order is one helper used by `move_up` and `position()`: `Coalesce("waiting_since", "created_at")`, then `pk`. The place in the queue counts from the click on the confirmation link, not from filling in the form.
+2. **A party bigger than the whole session never waits.** When `party_size > max_people`, `confirm_signup` returns `FULL` even with `waiting_list=True`, and `rejoin_signup` and `change_numbers` raise `NotEnoughPlaces` as today. Such a party could never move up.
+3. **No promise the club cannot keep.** `services.moves_up_automatically()` reads `getattr(get_payments(), "moves_up_waiting_list", False)`. Templates and the confirmation email get it as `moves_up`. When it is false, the sentences "you get it automatically and we email you" become "If a place becomes free, the club will contact you." The home chip is true either way.
+4. **Nobody skips a payment.** The confirmation view first works out whether the party fits now. Only if it fits, and the sign-up is `PENDING` or `WAITING`, does it ask `checkout_url`; then it calls `confirm_signup(waiting_list=True)`. A waiting member who reopens the link when a place is free is sent to the checkout like a new one.
+5. **"Sign up again" onto the waiting list shows its notice** through `?waiting=1` on the redirect; the page shows the notice only if the sign-up really is `WAITING`.
+6. **A late cancellation stays late.** `cancel_signup` on a `WAITING` sign-up leaves `late_cancel` as it is. `move_up` clears `late_cancel` but keeps the old `confirmed_at` when it was set, like "Sign up again" does, so deregistering again is late again.
+7. **Where `move_up` runs.** `cancel_signup` (when the sign-up was `CONFIRMED`), `change_numbers` (always); `SessionAdmin.save_related` on every save, after `session_changed` when that runs, with both failure counts in one warning; `SignupAdmin.save_model` (for the sign-up's session, and for its old session when the organiser moved it to another one), `delete_model` and `delete_queryset` (session ids collected before deleting, inside `transaction.atomic()`). Nothing else frees places.
+8. **`move_up` locks the session row itself**, checks inside the lock whether anyone is waiting, reads `places_left()` once and counts down. An organiser who confirmed people beyond the maximum leaves no places, so nobody moves.
+9. **Emails.** Services send after their atomic block and return the number of failed emails (`cancel_signup` and `change_numbers` now return it). The organiser's hooks send inside the hook, as `session_changed` already does. No `on_commit`. Failures are logged with `logging.getLogger("signups")`. Sign-ups without an email address move up silently.
+10. **`confirm_signup` order:** closed → `CLOSED`; already confirmed → `ALREADY_CONFIRMED`; bigger than the session → `FULL`; fits → `CONFIRMED` (clears `waiting_since`); does not fit → `WAITING` (sets `waiting_since` if empty) or `FULL`, by the flag; a `WAITING` sign-up that does not fit stays `WAITING` whatever the flag.
+11. **Wording for waiting people.** The "changed" email says "a session you are on the waiting list for" and "If this no longer suits you, leave the waiting list or change the numbers here:". The "manage link" email says "You are already on the waiting list for this session." The confirmation email's full line comes from `build_message` for `confirm` only (`full_now`, default false, so the organiser's email preview still works).
+12. **Units.** The organiser start page and the attendance list count waiting *sign-ups* ("2 on the waiting list"). The sign-up's own organiser page shows "on the waiting list since" read-only.
+13. **Session page.** The form shows for `open` and `full`; the steppers script loads for both; sharing ("Tell others") stays open-only.
+14. **Ruling 26:** the full sample session (forest afternoon) gets one waiting family, so the feature can be seen right after `manage.py demo`.
+
 ## Rulings
 
 - **Ruling 22:** people are moved up automatically and told by email, rather than offered a place they must claim in time. Claiming in time turns a freed place into a race between whoever reads email first, and most families on the list want the place. Cost: someone who no longer wants it must deregister; the email asks them to, and their deregistration moves the next family up.
