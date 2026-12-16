@@ -84,16 +84,21 @@
 - `tests/test_coming_up.py` (new).
 
 - [ ] **Query.** `coming_up(user, limit=5)` returns `None` when the user lacks `signups.view_session`.
-  - Otherwise it returns the next `limit` sessions in one query: not cancelled (check how the model marks cancelled), `ends_at` in the future, ordered by `starts_at`.
-  - The query is annotated with the confirmed headcount (adults + children of confirmed sign-ups) and the pending sign-up count. Use the same definition as `Session.places_left()` and the home view's annotation in `signups/views.py`.
+  - Otherwise it returns the next `limit` sessions in one query: `cancelled_at__isnull=True`, `ends_at__gte=now` (as the home view), ordered by `starts_at`.
+  - The query is annotated, on the one `signups` join, with:
+    - the confirmed headcount, `Coalesce(Sum(F("signups__adults") + F("signups__children"), filter=Q(signups__status=CONFIRMED)), 0)`, the same as the home view's annotation in `signups/views.py:53-62` and `Session.places_left()`;
+    - the pending count, `Count("signups", filter=Q(signups__status=PENDING))`.
+  - Use `user.has_perm("signups.view_session")`; Django's change permission does not imply view, and the spec says "may view sessions".
   - Precompute `percent` for the bar (0–100, capped).
 - [ ] **Template.** An inclusion tag or simple tag plus `{% include %}`, your choice; keep the template logic small.
   - The panel is `<section class="module coming-up" aria-labelledby="coming-up-heading">` with an `<h2>` "Coming up". It contains a list or table of rows as in spec section 4.
   - Links:
     - the change page `admin:signups_session_change` (+ `#share-heading` for Share);
     - `admin:signups_session_poster`;
-    - the attendance list URL (find its name in `signups/admin.py`).
-  - Show only the links the user may open. They all need view permission on sessions; check how the existing views guard them.
+    - `admin:signups_session_attendance`.
+  - The poster and attendance views accept view or change permission (`signups/poster.py:21`, `signups/attendance.py:20`), and the overview requires view, so every link shown can be opened.
+  - Example sessions (`is_example`) show a small "Example" label (reuse the msgid "Example").
+  - The admin start page's content is only about 600 px wide on desktop (`.dashboard #content`). Rows must wrap (flex-wrap) so that the date, title, numbers and the three links fit at 600 px and at 320 px.
   - The bar is decorative (`aria-hidden="true"`); the text carries the numbers.
   - Use admin CSS variables only, in a small `<style>` in the override's `extrastyle` block with `{{ block.super }}`. Check the dark admin theme.
 - [ ] **Override.** `admin/index.html` puts the panel at the top of `{% block content %}` and then `{{ block.super }}`. The panel appears only when the tag returned a list.
@@ -106,8 +111,9 @@
   - staff without permission do not see the panel;
   - view-only staff see it without the "Add session" link;
   - escaped hostile title;
-  - `django_assert_max_num_queries` equal for 1 and 10 sessions (measure, then pin);
-  - the Share link ends with `#share-heading`, and that id exists on the change page.
+  - the number of queries on the start page is equal for 1 and 10 upcoming sessions (`CaptureQueriesContext`, compare the two counts; the page also runs auth and session queries, so don't pin an absolute number);
+  - an over-booked session (more confirmed than places) shows its true count and a full (100 %) bar;
+  - the Share link ends with `#share-heading`, and that id exists on a live session's change page. Cancelled sessions have no share panel (`_share.html` shows only a note), and the overview never lists them.
 - [ ] **Browser check.** Screenshots of the admin index at 1280 px light and dark and at 320 px. The demo server can be started on any free port with a scratch database (`DATABASE_URL=sqlite:////path`).
 - [ ] Commit: `feat: organiser start page shows what is coming up`.
 
@@ -120,23 +126,27 @@
 - `tests/test_email_html.py` or `tests/test_theming.py`;
 - a new `tests/test_email_preview.py`.
 
-- [ ] **Shared render function.** Split the HTML rendering out of `build_message` into a function, e.g. `email_html(kind, context, theme, *, logo_url)`. `build_message` calls it with exactly what it uses today: the absolute logo URL from `SITE_URL`.
+- [ ] **Shared render function.** Split the rendering out of `build_message` into a function that takes the template context (it must contain `session`, `signup`, `urls`, `club_name`), the theme and `logo_url`, and returns `(subject, html)`.
+  - It owns the subject rendering, the preheader (`preheader(kind, context)` needs `session`) and the HTML context (palette, email font, button radius, `lang`).
+  - `build_message` calls it inside its `translation.override(settings.LANGUAGE_CODE)` with exactly what it uses today: the absolute logo URL `settings.SITE_URL + theme.logo_url`.
   - The golden tests in `tests/test_email_html.py` must pass unchanged.
   - The subject used for `<title>` comes from the same subject template.
 - [ ] **Preview view.** In `theming/admin.py`, add `preview/email/` → `theming_appearance_email_preview`, wrapped like the site preview (`admin_view`, `_require_view_or_change`, `require_safe`, `xframe_options_sameorigin`). It renders `CONFIRM` for:
   - `_sample_session()`;
   - an unsaved `Signup(name="Anna", adults=2, children=1)`;
-  - `urls` whose confirm and manage are `"#"`;
+  - `urls = SignupUrls("#", "#", "#")` (the dataclass in `signups/links.py`; do not call `signup_urls()`, which reverses URLs with the token);
   - the theme from `preview_appearance(request.GET)`;
-  - the logo's relative URL.
-  It renders in the installation's language, as the real email does.
+  - the logo's relative URL, `theme.logo_url`.
+  It renders inside `translation.override(settings.LANGUAGE_CODE)`, as the real email does.
 - [ ] **Template.** Add a third preview figure, "Email". Its iframe has:
   - `src` set to the preview URL with the current look;
   - `data-preview-url` set to the email preview URL;
   - `data-preview-mode="light"`;
-  - `sandbox` with no value;
-  - a `title`;
-  - a height near 1000 px.
+  - `sandbox=""`, an empty sandbox: no scripts, no navigation;
+  - a `title`.
+  - In `render_change_form`, the `previews` list today holds only light and dark. Add a third entry with the email URL, a label, a title, and `mode="light"`.
+  - The existing `<style>` sets `.appearance-preview iframe{block-size:720px}`, and CSS beats a `height` attribute. Give the email figure a class (e.g. `appearance-preview-email`) with `block-size:1000px` for its iframe and `flex-basis:640px`, because the email is 600 px wide.
+  - Existing test `tests/test_appearance_admin.py::test_change_page_offers_presets_and_two_previews` (about lines 170–185) asserts exactly two iframes on the site preview URL. Update it deliberately: filter by the site preview URL for the two, assert the third iframe is the email preview, rename the test, and say so in your report.
   The existing script reloads it with the others; verify in a browser that changing the colour reloads the email preview.
 - [ ] **Tests:**
   - anonymous → login redirect;
@@ -159,10 +169,13 @@
 - `tests/test_theming.py`.
 
 - [ ] Implement the extraction and the swatch row as in spec section 1.
-  - **Placement.** Insert the row after the colour picker in the accent field's form row.
+  - **Placement.** Insert the row after the colour picker (`picker.insertAdjacentElement("afterend", row)`), in the accent field's form row (`.form-row.field-accent`). Do not put it inside the `.help` text.
+  - **Logo URL.** `render_change_form` passes the saved logo's URL (`theme_from(obj).logo_url`, or None) into the template context. The script tag gets `data-logo-url` only when there is one.
   - **Swatches.** Each swatch is a button. Its background is the colour, and it has a 1px border in `--body-quiet-color`. Its visible focus comes from admin defaults; check them. Its `aria-label` comes from the label with `%s` replaced.
   - **On click.** Set the accent and sync the picker, the same way a preset sets it. Then call `reloadPreviews()`.
-  - **Logo field.** On `change` of the logo file input (`logo_upload`), rebuild the row from the chosen file: use `URL.createObjectURL` and revoke it after load or error. If the file is not an image, remove the row.
+  - **Logo field.** On `change` of the logo file input (`logo_upload`), rebuild the row from the chosen file: use `URL.createObjectURL` and revoke it after load or error. If the file is not an image, remove the row. If the selection is cleared, show the saved logo's colours again (or no row without a saved logo).
+  - **Size.** Measure with `wc -c`. Keep the code readable, without minifying. If it is over budget, drop comments first.
+  - **`%s` in the label.** `{% translate "Use colour %s" %}` is extracted with a `python-format` flag. Check that `msgfmt -c` would pass; the German string keeps `%s`.
   - **Failures.** On a load error, a canvas error or no candidates, show no row. Never throw.
 - [ ] **Tests (Python):**
   - the script tag carries `data-logo-url` only with a saved logo;
@@ -186,8 +199,10 @@
 - `tests/test_design.py`.
 
 - [ ] Add the `@view-transition` rule inside `@media (prefers-reduced-motion: no-preference)`. Add durations of about .25 s for `::view-transition-group(*)`, `::view-transition-old(root)` and `::view-transition-new(root)`, inside the same media query.
-- [ ] `_date_tile.html` takes an optional `vt_name`. When given, it renders `style="view-transition-name:date-{{ vt_name }}"`. `home.html` and `_session_facts.html` pass `session.public_id`.
-  - Check every other include of the tile.
+- [ ] `_date_tile.html` takes an optional `vt_name`. When given, it renders `style="view-transition-name:date-{{ vt_name }}"`, placed after `class` (`class="date-tile"{% if vt_name %} style="…"{% endif %}>`). `home.html` and `_session_facts.html` pass `session.public_id`.
+  - `_session_facts.html` is used by the session, manage and confirm-result pages, one session per page. The poster (`admin/signups/poster.html`) also includes the tile; leave it without a name.
+  - Existing test `tests/test_design.py` (about line 213) matches `<time datetime="[^"]+" class="date-tile">` and will fail. Update its regex deliberately to `class="date-tile"[^>]*>`, and say so in your report. `html.count('class="date-tile"')` checks keep passing.
+  - Print needs no rule: view transitions don't apply to print.
   - `public_id` uses URL-safe base64 characters (`A–Z a–z 0–9 - _`). With the `date-` prefix that is a valid CSS identifier; test one that starts with `-` or a digit.
 - [ ] **Tests:**
   - the CSS rule is inside the reduced-motion query;
@@ -222,8 +237,12 @@
   - From your logo: → "Aus Ihrem Logo:";
   - Use colour %s → "Farbe %s verwenden";
   - Email → "E-Mail";
-  - Attendance list → as already translated;
-  - Add session → as Django or the .po already has it.
+  - Attendance list → "Anwesenheitsliste" (already in the .po);
+  - Poster → "Plakat";
+  - Add session → "Anlass hinzufügen" (the .po calls a session "Anlass");
+  - "{n} of {max} places taken", "{n} signed up", "{n} not yet confirmed", "No sessions coming up.", the "Email" preview label and its iframe title: translate in the same voice as the existing strings (for example, "Anlässe" for sessions, "angemeldet", "noch nicht bestätigt").
+  - Translate every new string, including those above.
+- [ ] Start from a clean, committed state: round 2's German pass edited `locale/` just before this round.
 - [ ] German tests: the overview heading "Demnächst"; the swatch label attribute in German.
 - [ ] README: one short paragraph each on logo colours, the email preview and the start page overview, in the organiser section.
 - [ ] Full suite, `makemigrations --check`, and the size budgets. Commit: `feat: German for the overview and logo colours; docs`.
