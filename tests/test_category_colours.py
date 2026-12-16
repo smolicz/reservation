@@ -262,3 +262,46 @@ def test_no_dot_in_the_feed_or_the_confirmation_facts(client):
     assert b"dot" not in client.get(reverse("session_calendar", args=[gym.public_id])).content
     assert b"dot" not in client.get(reverse("club_calendar")).content
     assert 'class="dot"' not in render_to_string("signups/_session_facts.html", {"session": gym})
+
+
+# ---- The members' CSS (Rulings 430, 432, 437) ----
+
+def site_css():
+    from pathlib import Path
+
+    return (Path(__file__).resolve().parent.parent / "signups/static/signups/site.css").read_text(encoding="utf-8")
+
+
+def categories_block():
+    css = site_css()
+    block = css[css.index("/* Categories (round 24)"):]
+    return block[: block.index("\n\n")]
+
+
+def test_the_dot_is_a_round_ring_filled_by_its_style():
+    from tests.test_design import css_rule
+
+    block = categories_block()
+    dot_rule = css_rule(block, ".dot")
+    for part in ("display: inline-block", "inline-size: .75em", "block-size: .75em",
+                 "border: 1px solid currentColor", "border-radius: 50%"):
+        assert part in dot_rule
+    # A border, not a shadow: forced colours drop shadows (Ruling 430).
+    assert "box-shadow" not in dot_rule and "background" not in dot_rule
+    assert "margin-inline-end: .3em" in css_rule(block, ".category-label .dot")  # the chip has its gap
+    # Ruling 432: a dot never ends a line without its name.
+    keep = css_rule(block, ".category-label:has(.dot)")
+    assert "display: inline-block" in keep and "vertical-align: top" in keep
+
+
+def test_the_dot_keeps_its_colour_in_forced_colours_after_the_chips_block():
+    block = categories_block()
+    media = [m.start() for m in re.finditer(r"@media \(forced-colors: active\)", block)]
+    assert len(media) == 2
+    assert block[media[0]:].startswith("@media (forced-colors: active) { .category-chip[aria-current] span {")
+    assert block[media[1]:].startswith("@media (forced-colors: active) { .dot { forced-color-adjust: none; } }")
+    assert not re.search(r"#[0-9a-fA-F]{3,6}\b|rgb\(", block)  # the colours come from the page
+
+
+def test_site_css_stays_in_its_budget():
+    assert len(site_css().encode()) <= 19400  # Ruling 437
