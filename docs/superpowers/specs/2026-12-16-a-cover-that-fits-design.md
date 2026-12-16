@@ -259,3 +259,11 @@ here and overrides §2 and §3 where they differ.
   Anlässe», which is in view at 390 × 844 in every style. The demo's first session is in
   the spotlight, whose title is below its own picture: at 859 px with the band and 933 px
   with the large picture, below the fold in both.
+
+## 7. The German (Ruling 1441)
+
+- **1441 – The words of Ruling 1435, as written.** «Darstellung des Titelbilds», «Band über
+  die ganze Breite», «Grosses Bild», «Neben dem Begrüssungstext», and the help «Auf dem
+  Handy steht das Bild bei ‹Neben dem Begrüssungstext› über dem Text.»: the style's name
+  inside the sentence takes the inner Swiss quotes, as a quotation inside a quotation
+  would. `tests/test_german_round58.py` was red on the catalogue before and is green.

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 20:56+0100\n"
+"POT-Creation-Date: 2026-12-16 21:09+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2648,6 +2648,13 @@ msgstr ""
 "Alle mit dem Link sehen es: Wählen Sie ein Bild ohne erkennbare Kinder oder "
 "fragen Sie zuerst die Eltern."
 
+msgid "How the picture sits"
+msgstr "Darstellung des Titelbilds"
+
+msgid "On a phone, “Beside the welcome text” puts the picture above the text."
+msgstr ""
+"Auf dem Handy steht das Bild bei ‹Neben dem Begrüssungstext› über dem Text."
+
 msgid "Remove cover picture"
 msgstr "Titelbild entfernen"
 
@@ -2792,6 +2799,18 @@ msgstr "Gut lesbar"
 
 msgid "Same as the text"
 msgstr "Wie der Text"
+
+#. Translators: a choice of how the cover picture sits: a band across the top of the home page.
+msgid "Band across the page"
+msgstr "Band über die ganze Breite"
+
+#. Translators: a choice of how the cover picture sits: a taller picture, the welcome text on its lower edge.
+msgid "Large picture"
+msgstr "Grosses Bild"
+
+#. Translators: a choice of how the cover picture sits: in the welcome text's box, beside the text.
+msgid "Beside the welcome text"
+msgstr "Neben dem Begrüssungstext"
 
 msgid "Square"
 msgstr "Eckig"
