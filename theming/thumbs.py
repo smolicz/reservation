@@ -1,0 +1,60 @@
+"""The small picture of a look on the editor's style buttons (round 69, Rulings 2502, 2504,
+2521-2530): its colours from the look's palette, as custom properties, and its shapes as
+classes from tables. No stored string reaches either: an unknown value is its field's default."""
+from theming.models import Appearance, normalise_heading
+from theming.palette import build_palettes, normalize_hex
+from theming.theme import DEFAULT_ACCENT, FONT_STACKS, edge_of, second_colour_of
+
+# The corners scaled to the picture; an unknown value is soft.
+RADII = {"square": "2px", "soft": "4px", "round": "8px"}
+# The letters «Aa» is drawn in: the four fonts that come with the site. Standard is the
+# picture's own, the system font.
+FONTS = {"rounded": "thumb-rounded", "classic": "thumb-classic", "modern": "thumb-modern",
+         "legible": "thumb-legible"}
+# Soft cards are the picture's own.
+CARDS = {"outline": "thumb-outline", "bold": "thumb-bold"}
+EDGES = {"curve": "thumb-curve", "slant": "thumb-slant", "wave": "thumb-wave"}
+
+
+def look_thumb(values: dict) -> dict:
+    """The picture of ``values``: a look's fields as a button's row holds them, or a ready-made
+    style's seven, drawn with the defaults for the rest (soft cards, a straight edge, the light
+    palette). ``vars`` is the ``style`` attribute, each property a ``#rrggbb`` from the palette or
+    a length from RADII; ``classes`` names the letters, the light header, the edge, the cards and
+    the glow; ``second`` whether there is a second colour's dot."""
+    try:
+        accent = normalize_hex(values.get("accent"))
+    except ValueError:
+        accent = DEFAULT_ACCENT  # as theme_from does
+    second = second_colour_of(values.get("second_colour"))
+    background = values.get("background")
+    glow = background == Appearance.Background.GLOW
+    coloured = values.get("header") == Appearance.Header.COLOUR
+    light, dark = build_palettes(accent, tinted=background == Appearance.Background.TINTED,
+                                 coloured_header=coloured, second=second or None, glow=glow)
+    palette = dark if values.get("dark_mode") == Appearance.DarkMode.ON else light
+    # The heading letters, resolved as theme_from resolves them.
+    font = values.get("font")
+    heading = normalise_heading(font, values.get("heading_font"))
+    letters = heading if heading in FONT_STACKS else font
+    edge = edge_of(Appearance(header=values.get("header"), edge=values.get("edge", "straight")))
+    colours = [("bg", palette.bg)]
+    if glow:  # the page colour where no glow passes
+        colours += [("glow-a", palette.glow_a or palette.bg), ("glow-b", palette.glow_b or palette.bg)]
+    colours += [("band", palette.header), ("line", palette.edge), ("card", palette.card),
+                ("text", palette.text), ("accent", palette.accent)]
+    if second:
+        colours.append(("second", palette.second))
+    colours.append(("radius", RADII.get(values.get("corners"), RADII["soft"])))
+    classes = [
+        FONTS.get(letters),
+        None if coloured else "thumb-light",
+        EDGES.get(edge),
+        CARDS.get(values.get("card_style")),
+        "thumb-glow" if glow else None,
+    ]
+    return {
+        "vars": ";".join(f"--thumb-{name}:{value}" for name, value in colours),
+        "classes": " ".join(name for name in classes if name),
+        "second": bool(second),
+    }
