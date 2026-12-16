@@ -97,3 +97,118 @@ the grid stays even.
 
 A layout per month or per category; a family-side switch between list and
 cards; a featured (larger) first card; masonry layouts.
+
+## 7. Merge order
+
+Built after round 24 (categories) is on the working branch: both edit
+`home.html` and `upcoming_sessions`.
+
+## 8. Builder check (binding over §1–§6)
+
+8.1 **Migration, model, look.** `theming/migrations/0008_layout.py` on
+`("theming", "0007_pattern")`, adding `appearance.layout` and
+`earlierlook.layout` (like 0007). `Appearance.Layout`: `LIST = "list"`
+("List"), `CARDS = "cards"` ("Picture cards"); field label "Layout of the
+home page", `max_length=10`, default list, after `pattern`. `EarlierLook.layout`
+without choices, default list. `LOOK = (…, "pattern", "layout",
+"dark_mode")`; `AppearanceForm.Meta.fields` the same order. The first-steps
+look step counts it without code changes. `makemigrations --check` clean.
+
+8.2 **Theme, preview, editor.** `Theme.layout: str = "list"`, taken from
+`Appearance.Layout.values` only (it ends up in class names). `_CHOICES` gains
+`layout`; `_DIFFERENCES` gains `layout` with `pgettext_lazy("earlier look",
+…)` "List" / "Picture cards". The earlier-look button gets `data-layout`;
+the ready-made styles carry none, so they leave the layout alone. The JS:
+`const looks = [...names, "pattern", "layout", "dark_mode"]`. The preview
+iframes are narrow, so they show one column of cards; with no coming
+sessions the change is not visible there (the help text need not say so).
+
+8.3 **Width.** Header, main and footer already share one inner width through
+`--col: 34rem`. The cards stylesheet sets `body:has(.session-cards) { --col:
+64rem }`, which widens all three on a home page with a card grid only (no
+template change; browsers without `:has()` keep one narrow column; a fourth
+column would need about 70.6rem, so at most three). `.welcome` and
+`.subscribe` keep `max-width: 34rem`. Each month keeps its own `<ul>` under
+its heading. Ruling 240's last sentence is already true.
+
+8.4 **Picture.** `crop_to_ratio` keeps the upload's ratio (between 3:1 and
+1:3); the 3:2 box is a CSS crop (`object-fit: cover`, the saved vertical
+focus). `upcoming_sessions` adds the large width and URL in the same query
+(`pic_large_w=F("picture__width")`, `pic_large_url` in the loop). `srcset`
+lists small and large with their real widths, and only when large is wider.
+`sizes` (binding): `(min-width: 55rem) min(20.75rem, calc((100vw - 4rem) /
+3)), (min-width: 37rem) calc((100vw - 3rem) / 2), calc(100vw - 2rem)`. The
+first three cards of the first month load eagerly (no `loading`), the rest
+`loading="lazy" decoding="async"`; no `fetchpriority` (the cover has it).
+The `<img>` keeps `class="session-thumb"` (dark-mode dimming, print, pins)
+and its view-transition name and class; the cards stylesheet overrides size
+and ratio with a two-class selector.
+
+8.5 **Panel, tile, pattern.** The panel is `<span class="session-panel"
+aria-hidden="true"></span>` in the picture's place: `background: var(--bg);
+background: color-mix(in srgb, var(--accent-edge) 12%, var(--card))`. The
+pattern tile on it (shape only, not `--pattern`, which is the band's tone)
+is `color-mix(in srgb, var(--accent-edge) 28%, transparent)`, via
+`session-cards-pattern-<kind>` on the list, `--tile`/`--size` per kind
+(24×24, 48×32, 48×48, the same SVG files), one `@supports` mask rule on
+`.session-panel::before`; none in forced colours; in print the panel is
+hidden and the grid becomes a block. The header pattern rules are not
+refactored. The date tile shares grid cell 1/1 with the picture
+(`align-self: end; justify-self: start; translateY(50%)`,
+`position: relative; z-index: 1`, an outer ring of `--card` added to its
+existing inset ring); the text row gets the room it needs below. The card
+is a grid with `overflow: hidden` and no padding; reading order unchanged.
+
+8.6 **Stylesheet.** `site.css` is not touched. The block lives in a new
+`signups/static/signups/cards.css` (about 2 KB, capped at 3000 bytes by a
+test), linked from `home.html` in `{% block scripts %}` only when
+`theme.layout == "cards"`, after `site.css`. List clubs load nothing more.
+
+8.7 **Existing tests to update.** The `LOOK` pin and look dicts
+(`test_pattern_band.py`, `test_earlier_looks.py` `BASE`); the form helpers
+in `test_appearance_admin.py`, `test_cover_admin.py`,
+`test_dark_mode_choice.py`, `test_fonts_everywhere.py`,
+`test_header_style.py` (`"layout": "list"`); the `looks` string and field
+order pins in `test_appearance_admin.py` and `test_dark_mode_editor.py`; a
+`{"layout": "cards"}` case in `test_first_steps.py`. The list markup stays
+byte-identical (`<ul class="session-list" role="list">`); cards add classes
+to that line only.
+
+8.8 **Tests** (`tests/test_picture_cards.py`):
+`test_layout_field_defaults_to_list_and_offers_two_choices`,
+`test_migration_only_adds_the_two_fields`,
+`test_models_need_no_further_migration`,
+`test_layout_is_part_of_the_look_after_pattern`,
+`test_earlier_look_keeps_and_labels_layout`,
+`test_first_steps_look_step_counts_layout`,
+`test_list_markup_unchanged_by_default`,
+`test_cards_class_and_pattern_class`,
+`test_card_picture_has_srcset_sizes_focus_and_transition_names`,
+`test_srcset_omitted_when_large_is_not_larger`,
+`test_first_three_cards_are_eager_and_the_rest_lazy`,
+`test_session_without_picture_gets_an_aria_hidden_panel`,
+`test_sessions_keep_order_and_month_headings`,
+`test_no_extra_queries_in_cards_layout`,
+`test_cards_stylesheet_linked_only_for_cards`,
+`test_preview_follows_unsaved_layout_and_ignores_invalid_one`,
+`test_editor_shows_layout_select_after_pattern_with_help`,
+`test_script_sends_layout_and_presets_leave_it`,
+`test_session_page_emails_and_poster_unchanged_with_cards`,
+`test_cards_css_stays_within_budget`,
+`test_cards_css_widens_only_with_a_grid`,
+`test_panel_tile_sizes_match_the_svg_files`,
+`test_panel_pattern_is_drawn_only_where_masks_work`,
+`test_no_dense_packing`. German: `tests/test_german_round25.py`
+(controller).
+
+8.9 **Where the edits go.** `home.html`: a `{% block scripts %}` after the
+cover block, the `<ul class="session-list" …>` line, and the final picture
+line becomes an `{% if cards %}…{% elif %}…` branch (round 24's row and
+labels sit elsewhere). `views.py`: the two annotations and one loop line in
+`upcoming_sessions`. Create the migration, `cards.css`, the tests. Change
+the theming files named above, `views.py`, `home.html`, the tests in 8.7.
+
+8.10 **Corrections.** Ruling 241: "a CSS crop to 3:2" and "the first three
+cards of the first month". Ruling 242: the tile shape only, coloured from
+the accent edge. Known and accepted: a very wide picture is enlarged more
+than its slot suggests; a portrait picture loads the large file.
