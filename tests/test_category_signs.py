@@ -417,18 +417,34 @@ def queries_of(client, path):
     return len(queries.captured_queries)
 
 
-def test_signs_cost_no_query(client):
+def test_signs_cost_no_query(client, admin_client, monkeypatch):
+    """Ruling 2063: the same pages with the views' sign helpers stubbed to a constant cost as
+    many queries, so a query per row cannot cancel out (with and without signs alike it
+    would); and the club without signs costs as many, so the badges' markup costs none."""
     from django.urls import reverse
 
+    import signups.views
+    import theming.admin
+
     _cats, gym = signed_club(signs=("", "", ""))
-    paths = ["/", "/?category=toddlers", reverse("session_detail", args=[gym.public_id])]
-    for path in paths:
-        queries_of(client, path)  # warm the caches
-    plain = [queries_of(client, path) for path in paths]
+    pages = [(client, "/"), (client, "/?category=toddlers"),
+             (client, reverse("session_detail", args=[gym.public_id])),
+             (admin_client, "/admin/theming/appearance/preview/?page=home")]
+
+    def counts():
+        return [queries_of(browser, path) for browser, path in pages]
+
+    counts()  # warm the caches
+    plain = counts()
     Category.objects.update(sign="puzzle")
-    for path in paths:
-        queries_of(client, path)
-    assert [queries_of(client, path) for path in paths] == plain
+    counts()
+    signed = counts()
+    with monkeypatch.context() as stub:
+        for module in (signups.views, theming.admin):
+            stub.setattr(module, "any_sign", lambda *groups: True)
+            stub.setattr(module, "drawn_labels", lambda categories, card=False: [])
+        stubbed = counts()
+    assert signed == stubbed and plain == stubbed
     assert LINK in home(client)
 
 
