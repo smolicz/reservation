@@ -92,6 +92,10 @@ The site is now reachable at your domain, with HTTPS set up automatically.
    ready **Message for WhatsApp** into your group (see **Sharing a session**
    below).
 
+The organiser area's start page shows what is **coming up**: the next five
+sessions, how full each one is, sign-ups not yet confirmed, and links to
+**Share**, the **Poster** and the **Attendance list**.
+
 On the session's page you see the headcount and everyone who signed up. People
 who answer some other way can be added by hand in the same table. Before the
 session, **Print attendance list** at the top of the same page gives you a
@@ -147,6 +151,9 @@ In the organiser area, open **Website → Appearance**.
   shade where needed, automatically (the note under the colour field says
   so). Very light colours get a darker outline on buttons, so they keep their
   shape.
+  Once a logo is saved, or as soon as you choose a new logo file, its main
+  colours appear next to the colour picker under **From your logo**; one
+  click makes a colour the club colour.
 - **Background**, **Font** and **Corners:** a plain or lightly tinted
   background, standard, rounded or classic letters, and square, soft or round
   corners.
@@ -158,11 +165,15 @@ In the organiser area, open **Website → Appearance**.
 - **Welcome text:** a few words at the top of the home page.
 
 The preview below the form shows a session page in light and dark mode side
-by side and follows your changes as you make them. Once you save, members see
-the new look straight away.
+by side, and the confirmation email members receive, and follows your changes
+as you make them. Once you save, members see the new look straight away.
 
 Emails to members carry the club's colours, font and logo too; each one also
 has a plain-text version for mail programs that prefer it.
+
+Members' pages change smoothly in current browsers: opening a session from
+the list moves its date into place. Visitors who have asked their device to
+reduce motion get plain page changes.
 
 ## Update
 

@@ -257,5 +257,5 @@ def test_script_tag_carries_translated_swatch_labels(admin_client):
 
 
 
-def test_appearance_script_stays_under_five_kilobytes():
+def test_appearance_script_stays_under_six_kilobytes():
     assert (Path(__file__).parent.parent / "theming/static/theming/appearance-admin.js").stat().st_size < 6000  # Ruling 12: 6 KB, so the colour maths keeps its comments

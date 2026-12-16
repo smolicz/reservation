@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 01:09+0100\n"
+"POT-Creation-Date: 2026-12-16 01:32+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -249,8 +249,40 @@ msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
 msgid "Sign up:"
 msgstr "Anmelden:"
 
+msgid "Coming up"
+msgstr "Demnächst"
+
+msgid "Example"
+msgstr "Beispiel"
+
+#, python-format
+msgid "%(taken)s of %(max)s places taken"
+msgstr "%(taken)s von %(max)s Plätzen belegt"
+
+#, python-format
+msgid "%(taken)s signed up"
+msgstr "%(taken)s angemeldet"
+
+#, python-format
+msgid "%(n)s not yet confirmed"
+msgid_plural "%(n)s not yet confirmed"
+msgstr[0] "%(n)s noch nicht bestätigt"
+msgstr[1] "%(n)s noch nicht bestätigt"
+
+msgid "Share"
+msgstr "Teilen"
+
+msgid "Poster"
+msgstr "Plakat"
+
 msgid "Attendance list"
 msgstr "Anwesenheitsliste"
+
+msgid "No sessions coming up."
+msgstr "Zurzeit sind keine Anlässe geplant."
+
+msgid "Add session"
+msgstr "Anlass hinzufügen"
 
 #, python-format
 msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
@@ -328,9 +360,6 @@ msgstr "Dieser Anlass ist abgesagt. Es gibt nichts zu teilen."
 msgid "Cancellation notice for the door (A4)"
 msgstr "Absage-Aushang für die Tür (A4)"
 
-msgid "Share"
-msgstr "Teilen"
-
 msgid "Link"
 msgstr "Link"
 
@@ -368,9 +397,12 @@ msgstr ""
 "Dies ist ein Beispielanlass. Alle Beispiele entfernen Sie mit: python manage."
 "py demo --remove"
 
-#, python-format
-msgid "%(taken)s of %(max)s places taken"
-msgstr "%(taken)s von %(max)s Plätzen belegt"
+msgid ""
+"The link, the WhatsApp message and the poster are ready once the session is "
+"saved."
+msgstr ""
+"Link, WhatsApp-Nachricht und Plakat stehen bereit, sobald der Anlass "
+"gespeichert ist."
 
 msgid "Upcoming sessions"
 msgstr "Kommende Anlässe"
@@ -502,9 +534,6 @@ msgstr ""
 #, python-format
 msgid "Changed: %(title)s"
 msgstr "Geändert: %(title)s"
-
-msgid "Example"
-msgstr "Beispiel"
 
 msgid "Full"
 msgstr "Ausgebucht"
@@ -733,6 +762,9 @@ msgstr "Dunkler Modus"
 msgid "Preview, dark mode"
 msgstr "Vorschau, dunkler Modus"
 
+msgid "Preview, confirmation email"
+msgstr "Vorschau, Bestätigungs-E-Mail"
+
 msgid ""
 "Your colour was made a little darker for links, so that text stays readable."
 msgstr ""
@@ -833,6 +865,13 @@ msgstr "Schiefer"
 
 msgid "Pick the club colour"
 msgstr "Vereinsfarbe auswählen"
+
+#, python-format
+msgid "Use colour %%s"
+msgstr "Farbe %%s verwenden"
+
+msgid "From your logo:"
+msgstr "Aus Ihrem Logo:"
 
 msgid "Ready-made styles"
 msgstr "Vorlagen"
