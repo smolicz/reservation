@@ -141,7 +141,56 @@ colour, found the following; each is settled here and overrides §2 where they d
 - **1536 – Order of rounds.** This round is built after round 58 has landed, for the
   migration chain.
 
-## 6. What was built (Rulings 1540a–)
+## 6. What was built (Rulings 1540a–1540g)
+
+- **Where it is:**
+  - `theming/palette.py`: `Palette.glow_a`/`glow_b` after `second_edge`;
+    `GLOW_LIGHT_PERCENTS`, `GLOW_DARK_PERCENTS`; `_shades` and `_with_glow` (cached);
+    `build_palettes(..., glow=False)`, the glow applied last. `_light`, `_dark` and
+    `_with_second` are untouched.
+  - `theming/models.py`: `Appearance.Background.GLOW` "Soft glow" (migration `theming`
+    0024, `AlterField` on the choices only).
+  - `theming/theme.py`: `GLOW_CSS` (the rule of 1526 and the fallback of 1527);
+    `_colours(palette, second, glow)`; `Theme.glow` and `Theme.admin_palettes` after
+    `month_overview`; the rule in `css` (so in the page CSS) and in
+    `css_for_mode(text=True)`; `theme_from` builds the glow palettes.
+  - `theming/admin.py`: `_DIFFERENCES["background"]["glow"]`, «Background with a soft
+    glow» (msgctxt "earlier look").
+  - `signups/static/signups/site.css`, the editor's scripts and the templates are
+    unchanged: the select and round 57's mixer take the new option from the model.
+  - README (the Background, Font and Corners item) and `docs/test-tour.md` (step 5 of the
+    look, after the second colour).
+- **Tests:** `tests/test_soft_glow.py`, 36 test functions (1362 cases): the pin of 1524
+  (52 literal palette pairs taken before the change), the strength loop, the ratios over
+  every shade, the shades themselves, the measured strengths, the floor, the choice and
+  migration, the CSS in each mode and emitter, the pages, the previews, a look previewed on
+  a phone, the poster and the programme, the organiser area, emails and the manifest, the
+  look code and an earlier look's label. Re-pinned by Ruling 1524: the palette's last
+  fields in `test_second_colour.py`. Re-pinned by Rulings 1509 and 1534: the mixer's
+  background in `test_look_mix.py` (a third each of plain, tinted and glow, drawn evenly
+  from the select's options as before; the test's name says so now). The CSS and page
+  hashes for plain and tinted looks (`test_card_style.py`, `test_motion.py`,
+  `test_cover_style.py`'s site.css) are untouched and green.
+- **The browser check** (Chromium, a check server with the demo, the sample cover
+  removed so that the page shows below the header): Forest, Sunshine, Alpine (with
+  picture cards and the dots pattern) and black, each with Soft glow; always light seen on
+  a dark device, always dark on a light one, follow the device on both; 390 × 844 and
+  1280 × 900: 32 home pages.
+  - In all 32: axe (WCAG 2.0/2.1 A and AA, 2.2 AA, best practice) finds no violation (it
+    leaves 7 to 8 contrast checks over the gradient incomplete, which the pixels below
+    answer); nothing scrolls sideways; the headings, month headings, chips and chip
+    outlines use `--text`, `--muted` and `--border`; under `prefers-contrast: more`,
+    `forced-colors: active` and print emulation the body has no background image.
+  - The pixels: each page was shot again with every element hidden, leaving the body's
+    background alone, and every pixel's colour compared. Just below the header (the
+    strongest visible glow, 1533) at the left and right edges, and over everything below
+    the header: text at least 12.10:1, muted 4.70:1, link 4.70:1, chip outlines 3.12:1.
+    Over the whole page, including the full-strength corner under the header: text
+    11.58:1, muted 4.53:1 (black, light), link 4.56:1 (Forest, light), outlines 3.00003:1
+    (black, light, exactly at its glow `#dedcd8`).
+  - Dark mode: the cards keep their 1 px line over the glow (1532).
+  - The editor: with Forest plain, choosing «Soft glow» in the select reloads both home
+    previews with the glow (`--glow-a` `#d4e0d8` light, `#142322` dark).
 
 - **Ruling 1540a — glow-b is the second colour as chosen.** The palette nudges a second
   colour that neither white nor ink reads on (`_with_second`) for the date tiles' text; the

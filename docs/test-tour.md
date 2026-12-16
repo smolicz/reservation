@@ -72,6 +72,10 @@ narrower one they are below it, and **See the previews** at the top jumps there.
 5. **Second colour:** click a suggestion.
    **Expect:** the date of each session and the chosen category take it; buttons stay in
    the club colour.
+   Then **Background:** choose **Soft glow**.
+   **Expect:** in both home previews two faint glows come from the top corners, the club
+   colour on the left and the second colour on the right; the boxes, the header and the
+   notice stay solid, and all text stays readable, in light and dark mode.
 6. **Font** and **Font for headings:** choose Modern text and Classic headings.
    **Expect:** the club name, page titles and session names change; the rest does not.
 7. **Header pattern** (dots, waves, confetti) and **Layout of the home page** (list or

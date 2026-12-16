@@ -492,7 +492,11 @@ previews** at the top.
   colour, in light and in dark mode. The ready-made styles set it: Alpine,
   Meadow and Harbour their own, the others none.
 - **Background**, **Font** and **Corners:** a plain or lightly tinted
-  background; square, soft or round corners; and one of five fonts:
+  background, or **Soft glow** (two faint glows from the top corners, the club
+  colour on the left and the second colour, or the club colour again, on the
+  right; only as strong as all text on the page stays readable, and plain on
+  paper and where a device asks for more contrast); square, soft or round
+  corners; and one of five fonts:
   **Standard** (each device's own letters), **Rounded** (Nunito),
   **Classic** (Literata), **Modern** (Figtree) or **Easy to read**
   (Atkinson Hyperlegible Next, made for readers with low vision). The four
