@@ -1,4 +1,4 @@
-"""Round 53: a month at a glance (Rulings 900-923; §4 binds)."""
+"""Round 53: a month at a glance (Rulings 900-923; §4 binds; the code review's 1464, §6)."""
 import importlib
 import re
 from html import unescape
@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from django.core.management import call_command
 from django.utils import timezone, translation
+from django.utils.formats import date_format
 
 from tests.test_appearance_admin import CHANGE_URL, form_data, set_appearance
 from theming.admin import preview_appearance
@@ -346,22 +347,80 @@ def test_a_dot_is_the_first_coloured_category_or_the_club_colour(zurich):
 
 
 def test_today_past_days_and_a_session_under_way_since_yesterday(zurich):
+    """Ruling 1464 (amends 919): a session under way since yesterday counts on today, so
+    yesterday is quiet like every day before today, and today leads to it."""
     today = timezone.localdate()
     yesterday = today - timedelta(days=1)
     start = timezone.make_aware(datetime.combine(yesterday, datetime.min.time().replace(hour=10)))
     running = make_session(title="Lager", starts_at=start, ends_at=start + timedelta(days=3))
-    # Today has one too, so today's month has a calendar even on the first of a month.
-    make_session(title="Heute", starts_at=timezone.make_aware(datetime.combine(today, datetime.min.time())),
-                 ends_at=start + timedelta(days=3))
+    # Today has one too, which began after the camp.
+    heute = make_session(title="Heute", starts_at=timezone.make_aware(datetime.combine(today, datetime.min.time())),
+                         ends_at=start + timedelta(days=3))
     found = month_overview(upcoming_sessions(timezone.now()), today)
-    day = day_of(found, yesterday)
-    assert day.past and not day.today and not day.quiet
-    assert day.anchor == f"s-{running.public_id}"  # the list keeps it, so its day leads to it
-    assert day_of(found, today).today and not day_of(found, today).past
-    earlier = [d for month in found.months for d in days(month).values() if d.date < yesterday]
-    assert all(d.past and d.quiet and not d.anchor for d in earlier)
+    assert found.months[0].first == today.replace(day=1)
+    day = day_of(found, today)
+    assert day.today and not day.past and not day.quiet
+    assert day.sessions == (running, heute) and day.anchor == f"s-{running.public_id}"
+    earlier = [d for month in found.months for d in days(month).values() if d.date < today]
+    assert all(d.past and d.quiet and not d.anchor and not d.sessions for d in earlier)
     later = [d for month in found.months for d in days(month).values() if d.date > today]
     assert not any(d.past or d.quiet or d.today for d in later)
+
+
+# Ruling 1464: «today» is Monday 16 December 2030 in these.
+MONDAY_16 = date(2030, 12, 16)
+
+
+def a_season_course(**extra):
+    """A course since September that runs until March: under way on every «today» below."""
+    return make_session(title="Saisonkurs", starts_at=at(9, 5, 9), ends_at=at(3, 29, 12, year=2031), **extra)
+
+
+def test_a_session_under_way_since_an_earlier_month_takes_no_calendar(zurich):
+    """The review's case: the course from September took one of the three calendars and cut
+    February. It counts on today, so the calendars are December, January and February."""
+    course = a_season_course()
+    make_session(title="Dez", starts_at=at(12, 19, 10))
+    make_session(title="Jan", starts_at=at(1, 9, 10, year=2031))
+    make_session(title="Feb", starts_at=at(2, 13, 10, year=2031))
+    with translation.override("de"):
+        found = overview(MONDAY_16)
+    assert [month.first for month in found.months] == [date(2030, 12, 1), date(2031, 1, 1), date(2031, 2, 1)]
+    assert found.cut is False
+    today = day_of(found, MONDAY_16)
+    assert today.today and today.sessions == (course,) and today.anchor == f"s-{course.public_id}"
+    assert today.label == "Montag, 16. Dezember: Saisonkurs" and today.dots == (None,)
+    assert all(d.quiet and not d.anchor for d in days(found.months[0]).values() if d.date < MONDAY_16)
+
+
+def test_today_leads_to_the_session_under_way_first_then_names_its_own(zurich):
+    """Today's link goes to the first of its sessions in the list's order, which is time order:
+    a session under way began before today's own, and of two under way, the one that began first."""
+    course = a_season_course()
+    camp = make_session(title="Lager", starts_at=at(12, 14, 10), ends_at=at(12, 20, 16))
+    own = make_session(title="Singen", starts_at=at(12, 16, 9))
+    with translation.override("en"):
+        today = day_of(overview(MONDAY_16), MONDAY_16)
+    assert today.sessions == (course, camp, own) and today.anchor == f"s-{course.public_id}"
+    assert today.label == "Monday, December 16: Saisonkurs; Lager; Singen"
+
+
+def test_a_session_under_way_on_its_own_gives_todays_month(zurich):
+    """With nothing else to show, the overview is today's month, never September."""
+    course = a_season_course()
+    (month,) = overview(MONDAY_16).months
+    assert month.first == date(2030, 12, 1)
+    assert [d.date for d in days(month).values() if d.anchor] == [MONDAY_16]
+    assert day_of(overview(MONDAY_16), MONDAY_16).anchor == f"s-{course.public_id}"
+
+
+def test_a_session_that_starts_today_or_later_keeps_its_own_day(zurich):
+    """Only one that began before today moves: today's and later ones stay on their days."""
+    later = make_session(title="Wald", starts_at=at(12, 17, 10))
+    early = make_session(title="Früh", starts_at=at(12, 16, 0, 15))
+    found = overview(MONDAY_16)
+    assert day_of(found, MONDAY_16).sessions == (early,)
+    assert day_of(found, date(2030, 12, 17)).sessions == (later,)
 
 
 def test_days_are_local_around_zurich_midnight(zurich):
@@ -445,6 +504,22 @@ def test_the_ids_are_on_the_rows_and_on_the_spotlight_the_list_leaves_out(client
     overview = box(html)
     assert overview.index('href="#s-month01"') < overview.index('href="#s-month02"') \
         < overview.index('href="#s-month03"')
+
+
+def test_a_session_under_way_since_an_earlier_month_keeps_its_row_and_today_leads_to_it(client, zurich):
+    """Ruling 1464 on the page: the list shows the course as before, in its own month; the
+    overview starts at today's month, and today's number leads to the course's row."""
+    now = timezone.localtime()
+    started = now - timedelta(days=100)
+    make_session(title="Saisonkurs", starts_at=started, ends_at=now + timedelta(days=100), public_id="course1")
+    set_appearance(month_overview=True)
+    html = home(client)
+    assert '<li id="s-course1">' in html  # its row, unchanged
+    overview = box(html)
+    with translation.override("en"):
+        assert re.findall(r"<caption>([^<]*)</caption>", overview)[0] == date_format(now, "F Y")
+    links = re.findall(r'<a href="#s-(\w+)"( aria-current="date")?>(\d+) ', overview)
+    assert links == [("course1", ' aria-current="date"', str(now.day))]
 
 
 def test_a_spotlight_the_list_keeps_has_no_id(client, zurich):

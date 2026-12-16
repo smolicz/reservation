@@ -324,3 +324,36 @@ A read-only check against the code. Where these rulings differ from §2 and §3,
 - **Ruling 924j — the cut line and the caps.** «More months are in the list below.» is a
   quiet `hint` after the last calendar, across the whole box. To stay under 1800
   bytes, `month.css` leaves out `tabular-nums`: the numbers are centred anyway.
+
+## 6. Code review (Rulings 1461–1464)
+
+A code review of round 49 and this round. Rulings 1461–1463 are round 49's and are recorded in
+its spec. Ruling 1464 is this round's. Where it differs from §2, §4 and §5, it wins.
+
+- **1464 – A session under way counts on today (amends 919 and 924e).** A session that
+  started in an earlier month and is still running took one of the three calendars. On
+  16.12.2026, with a course running since 05.09.2026, the overview showed September, December
+  and January, and cut February. Now, for the overview only, a session under way that started
+  before today counts on today's date:
+  - no month before today's month is ever chosen;
+  - today's number links to the session's row, unless another session counted on today comes
+    before it in the list;
+  - every day before today is quiet and has no link.
+
+  Its row in the list is unchanged.
+- **1465g – Which session today leads to.** Today's sessions are in time order, as in the
+  list. So a session under way comes before today's own, and of two under way, the one that
+  began first comes first. The link goes to the first. The hidden words name them all:
+  «Montag, 16. Dezember: Saisonkurs; Lager; Singen». A session that starts later today stays
+  on today, and one that starts tomorrow stays on tomorrow.
+- **1465h – Tests.** `tests/test_month_overview.py`, with «today» fixed at Monday 16 December
+  2030:
+  - the review's case gives December, January and February, with no cut line, and today leads
+    to the course;
+  - today's order, with one session under way, two, and today's own;
+  - a course alone gives today's month;
+  - sessions from today on keep their days.
+
+  Ruling 919's test of a session under way since yesterday now expects yesterday quiet and
+  today leading to it. A page test checks that the list keeps the course's row, the overview
+  starts at today's month, and the only link is today's, to that row.

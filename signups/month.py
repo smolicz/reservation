@@ -1,4 +1,4 @@
-"""The home page's month overview (round 53, Rulings 901, 902, 912, 914, 918, 919, 922).
+"""The home page's month overview (round 53, Rulings 901, 902, 912, 914, 918, 919, 922, 1464).
 
 Built in Python from the rows the list is made from, after the category filter and before
 the spotlight is picked: it costs no query, and a day always leads to a session the page
@@ -24,14 +24,15 @@ class Day:
     in_month: bool  # outside the month the cell is empty
     past: bool  # before today
     today: bool
-    sessions: tuple = ()  # the list's sessions that start on this day, in time order
+    sessions: tuple = ()  # the list's sessions that count on this day (Ruling 1464), in time order
     anchor: str = ""  # "s-<public_id>" of the first of them: a row of the list or the spotlight
     label: str = ""  # the link's hidden words: the date and every title
     dots: tuple = ()  # up to three: a category's "#RRGGBB", or None for the club colour
 
     @property
     def quiet(self) -> bool:
-        """Drawn quieter and never linked: a day before today with no session (Ruling 919)."""
+        """Drawn quieter and never linked: a day before today, which never has a session
+        (Rulings 919, 1464)."""
         return self.past and not self.sessions
 
 
@@ -82,14 +83,17 @@ def weekdays() -> tuple:
 def month_overview(rows, today: date) -> Overview | None:
     """The overview of ``rows`` (the shown ``(session, places_left)`` rows, before the spotlight)
     as of ``today`` (the club's local date), or None when there are none. A session counts on
-    the local day it starts, even when it is under way since then (Ruling 919)."""
+    the local day it starts (Ruling 919); one under way since before today counts on today, so
+    no month before today's takes a calendar, and today leads to it (Ruling 1464). The list
+    keeps its row where it was."""
     found = {}
     for session, _places_left in rows:
-        found.setdefault(timezone.localtime(session.starts_at).date(), []).append(session)
+        found.setdefault(max(timezone.localtime(session.starts_at).date(), today), []).append(session)
     if not found:
         return None
     for sessions in found.values():
-        sessions.sort(key=lambda session: session.starts_at)  # stable: the list's order on a tie
+        # Time order, the list's: on today, one under way comes before today's own. Stable on a tie.
+        sessions.sort(key=lambda session: session.starts_at)
     firsts = sorted({day.replace(day=1) for day in found})
     weeks_of = calendar.Calendar(firstweekday=0).monthdatescalendar
     months = tuple(
