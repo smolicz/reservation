@@ -1,7 +1,7 @@
 """Quick dates on the session page (round 49).
 
-Rulings 755-765 (§2), 782-796 (§4) and 950-959 (§5) of
-docs/superpowers/specs/2026-12-16-quick-dates-design.md; §5 wins over §4, §4 over §2.
+Rulings 755-765 (§2), 782-796 (§4), 950-959 (§5) and the code review's 1461-1463 and 1465a-1465f
+(§7) of docs/superpowers/specs/2026-12-16-quick-dates-design.md; a later section wins.
 """
 import re
 from datetime import UTC, datetime, timedelta
@@ -209,6 +209,62 @@ def test_an_end_before_the_start_still_errors_with_its_message(admin_client):
     response = admin_client.post(change_url(s), data, **EN)
     assert response.status_code == 200
     assert "ends_at" in response.context["adminform"].form.errors
+
+
+# ---- Ruling 1462: an end on a clock-change night ----
+
+def post_dates(client, start, end, headers=DE):
+    """The change page posted with a new start and end, each («YYYY-MM-DD», «HH:MM»)."""
+    s = make_session(starts_at=zurich(2026, 12, 14, 18, 0), ends_at=zurich(2026, 12, 14, 19, 0))
+    data = session_post(s, starts_at_0=start[0], starts_at_1=start[1], ends_at_0=end[0], ends_at_1=end[1])
+    return s, client.post(change_url(s), data, **headers)
+
+
+@pytest.mark.parametrize("start, end, saved_end, hours", [
+    # «3 Std.» from 23:30 on the night the clocks go forward: 02:30 is not on the clock that night;
+    # the end is on by the hour skipped, 03:30 summer time, three hours after the start.
+    (("2027-03-27", "23:30"), ("2027-03-28", "02:30"), datetime(2027, 3, 28, 1, 30, tzinfo=UTC), 3),
+    # «2 Std.» from 00:30 on the night they go back: 02:30 comes twice; the end is the first, in
+    # summer time, two hours after the start.
+    (("2026-10-25", "00:30"), ("2026-10-25", "02:30"), datetime(2026, 10, 25, 0, 30, tzinfo=UTC), 2),
+    # An ordinary end on either night is what it says.
+    (("2027-03-28", "01:00"), ("2027-03-28", "04:00"), zurich(2027, 3, 28, 4, 0), 2),
+    (("2026-10-25", "01:00"), ("2026-10-25", "04:00"), zurich(2026, 10, 25, 4, 0), 4),
+])
+def test_an_end_the_clock_skips_or_repeats_is_saved_on_the_real_clock(admin_client, start, end, saved_end, hours):
+    s, response = post_dates(admin_client, start, end)
+    assert response.status_code == 302
+    s.refresh_from_db()
+    assert s.ends_at == saved_end and s.ends_at - s.starts_at == timedelta(hours=hours)
+
+
+def test_an_end_in_the_skipped_hour_shows_as_the_summer_time_it_became(admin_client):
+    s, _response = post_dates(admin_client, ("2027-03-27", "23:30"), ("2027-03-28", "02:30"))
+    html = html_of(admin_client, change_url(s))
+    assert (value_of(html, "ends_at_0"), value_of(html, "ends_at_1")) == ("2027-03-28", "03:30")
+
+
+@pytest.mark.parametrize("start, end", [
+    (("2027-03-28", "03:45"), ("2027-03-28", "02:30")),  # 02:30 is 03:30, still before 03:45
+    (("2026-10-25", "03:00"), ("2026-10-25", "02:30")),  # either 02:30 is before 03:00 winter time
+])
+def test_an_end_before_the_start_still_errors_on_a_clock_change_night(admin_client, start, end):
+    s, response = post_dates(admin_client, start, end, EN)
+    assert response.status_code == 200
+    errors = response.context["adminform"].form.errors
+    with translation.override("en"):
+        found = {name: list(messages) for name, messages in errors.items()}
+    assert found == {"ends_at": ["The end must be after the start."]}
+
+
+@pytest.mark.parametrize("start", [("2027-03-28", "02:30"), ("2026-10-25", "02:30")])
+def test_a_start_the_clock_skips_or_repeats_still_gets_djangos_error(admin_client, start):
+    """Only the end is read on (Ruling 1462): a start that is not on the clock, or is on it twice,
+    is the organiser's to choose."""
+    s, response = post_dates(admin_client, start, ("2027-03-28", "06:00"))
+    assert response.status_code == 200
+    errors = response.context["adminform"].form.errors.as_data()
+    assert [error.code for error in errors["starts_at"]] == ["ambiguous_timezone"]
 
 
 def a_source():
@@ -419,8 +475,9 @@ def test_a_cancelled_sessions_page_still_edits_its_dates_and_has_the_script(admi
 # The script in node, on a stand-in for the few parts of the page it touches. Each event sets a
 # box's value, then calls what the script listens for; a click on the group names the minutes.
 # The events come one straight after the other; a "pause" (and the end) lets waiting timers run.
+# Each box has the type the browser gave it: "date" and "time", or "text" where it has neither.
 DATES_PAGE = r"""
-const [lang, values, events] = process.argv.slice(2).map(JSON.parse);
+const [lang, values, events, types] = process.argv.slice(2).map(JSON.parse);
 const listeners = {}, sent = [], said = [], timers = [];
 global.setTimeout = (fn, ms) => timers.push(ms === 500 ? fn : () => { throw new Error("delay " + ms); });
 global.clearTimeout = id => { if (id) timers[id - 1] = null; };
@@ -428,7 +485,7 @@ const pause = () => timers.splice(0).forEach(fn => fn && fn());
 const on = name => (type, fn) => (listeners[name + type] = listeners[name + type] || []).push(fn);
 const boxes = {};
 for (const id of ["id_starts_at_0", "id_starts_at_1", "id_ends_at_0", "id_ends_at_1"]) {
-  boxes[id] = { id, value: values[id] || "", addEventListener: on(id),
+  boxes[id] = { id, type: types[id], value: values[id] || "", addEventListener: on(id),
                 dispatchEvent: e => sent.push([id, e.type, e.bubbles]) };
 }
 const words = { moved: "Moved to {date}.", set: "End: {date}, {time}", first: "Start first." };
@@ -456,12 +513,15 @@ console.log(JSON.stringify({ hidden: group.hidden, boxes: shown, said, sent }));
 """
 
 
-def dates_in_node(start, end, events=(), lang="de", zone="Europe/Zurich"):
+BOX_IDS = ("id_starts_at_0", "id_starts_at_1", "id_ends_at_0", "id_ends_at_1")
+
+
+def dates_in_node(start, end, events=(), lang="de", zone="Europe/Zurich", types=("date", "time") * 2):
     """The page after the script ran and the events were played: start and end are (date, time)."""
-    values = dict(zip(("id_starts_at_0", "id_starts_at_1", "id_ends_at_0", "id_ends_at_1"), (*start, *end)))
+    values = dict(zip(BOX_IDS, (*start, *end)))
     out = subprocess.run(
         ["node", "-e", DATES_PAGE, str(SCRIPT), json.dumps(lang), json.dumps(values),
-         json.dumps([list(event) for event in events])],
+         json.dumps([list(event) for event in events]), json.dumps(dict(zip(BOX_IDS, types)))],
         capture_output=True, text=True, check=True, timeout=30, env={**os.environ, "TZ": zone},
     )
     return json.loads(out.stdout)
@@ -500,9 +560,72 @@ def test_the_live_region_speaks_the_pages_language():
 
 
 @needs_node
-def test_an_end_on_another_day_stays_and_nothing_is_said():
-    page = dates_in_node(("2026-12-21", "17:00"), ("2026-12-23", "15:00"), typed("2026-12-22"))
-    assert ends(page) == ("2026-12-23", "15:00") and page["said"] == [] and page["sent"] == []
+@pytest.mark.parametrize("end", [
+    ("2026-12-23", "15:00"),  # two days after the start: a stay over several days
+    ("2026-12-28", "12:00"),  # a week
+    ("2026-12-20", "15:00"),  # before the start, which the server refuses: left for it to say
+])
+@pytest.mark.parametrize("moved_to", ["2026-12-22", "2026-12-14"])
+def test_an_end_on_another_day_stays_and_nothing_is_said(end, moved_to):
+    """Ruling 1461: only a same-day or overnight end follows; a real stay over days stays put."""
+    page = dates_in_node(("2026-12-21", "17:00"), end, typed(moved_to))
+    assert ends(page) == end and page["said"] == [] and page["sent"] == []
+
+
+# ---- Ruling 1461: an overnight end follows the start too ----
+
+@needs_node
+@pytest.mark.parametrize("start, end, moved_to, new_end, said", [
+    # Overnight, a week later: 31.12. 23:00 to 01.01. 01:00.
+    (("2026-12-31", "23:00"), ("2027-01-01", "01:00"), "2027-01-07", "2027-01-08", "Moved to 8. Januar 2027."),
+    # Overnight, a week earlier, back over the new year: the review's case, which saved a week.
+    (("2026-12-31", "23:00"), ("2027-01-01", "01:00"), "2026-12-24", "2026-12-25", "Moved to 25. Dezember 2026."),
+    # Overnight onto the end of a month, and of a leap February.
+    (("2027-02-20", "22:00"), ("2027-02-21", "00:30"), "2027-02-28", "2027-03-01", "Moved to 1. März 2027."),
+    (("2028-02-20", "22:00"), ("2028-02-21", "00:30"), "2028-02-28", "2028-02-29", "Moved to 29. Februar 2028."),
+    # Overnight from the end of a month back into it.
+    (("2027-01-31", "20:00"), ("2027-02-01", "02:00"), "2027-01-30", "2027-01-31", "Moved to 31. Januar 2027."),
+    # Same-day, over the end of a year and of a month, both ways.
+    (("2026-12-31", "09:30"), ("2026-12-31", "11:00"), "2027-01-01", "2027-01-01", "Moved to 1. Januar 2027."),
+    (("2027-03-01", "09:30"), ("2027-03-01", "11:00"), "2027-02-28", "2027-02-28", "Moved to 28. Februar 2027."),
+])
+def test_a_same_day_or_overnight_end_moves_by_the_starts_days_and_keeps_its_time(start, end, moved_to, new_end,
+                                                                                   said):
+    page = dates_in_node(start, end, typed(moved_to))
+    assert ends(page) == (new_end, end[1])
+    assert page["said"] == [said] and page["sent"] == SENT_DATE
+
+
+@needs_node
+def test_an_end_a_duration_put_on_the_next_day_follows_the_start():
+    """The review's steps: «2 h» from 31.12. 23:00 ends on 01.01. at 01:00; the start then moves a
+    week earlier, typed day by day as a date box sends it, and the end goes with it."""
+    events = [("click", "group", "120"), ("pause", None, None), *typed("2026-12-02", "2026-12-24")]
+    page = dates_in_node(("2026-12-31", "23:00"), ("2026-12-31", "23:30"), events)
+    assert ends(page) == ("2026-12-25", "01:00")
+    assert page["said"] == ["End: 1. Januar 2027, 01:00", "Moved to 25. Dezember 2026."]
+    assert page["sent"] == SENT_BOTH + SENT_DATE * 2
+
+
+@needs_node
+def test_an_end_that_follows_keeps_its_place_while_a_day_is_typed():
+    """Each date on the way moves the end by the same days, so it is still overnight at the last."""
+    page = dates_in_node(("2026-12-31", "23:00"), ("2027-01-01", "01:00"), typed("2026-12-01", "2026-12-17"))
+    assert ends(page) == ("2026-12-18", "01:00") and page["said"] == ["Moved to 18. Dezember 2026."]
+
+
+# ---- Ruling 1463: a browser without date and time boxes ----
+
+@needs_node
+@pytest.mark.parametrize("types", [("text",) * 4, ("text", "time", "text", "time"), ("date", "text", "date", "text")])
+def test_without_date_and_time_boxes_the_durations_stay_hidden_and_the_end_stays(types):
+    """The boxes fell back to text, where «21.12.2026» and «9:30» are typed (the server takes
+    both): the script cannot read them, so it shows no buttons and moves nothing."""
+    events = [*typed("21.12.2026"), ("input", "id_starts_at_1", "9:30"), *typed("2026-12-22"),
+              ("click", "group", "60")]
+    page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"), events, types=types)
+    assert page["hidden"] is True
+    assert ends(page) == ("2026-12-21", "11:00") and page["said"] == [] and page["sent"] == []
 
 
 @needs_node

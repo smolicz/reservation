@@ -452,6 +452,29 @@ class NativeSplitDateTimeEnd(NativeSplitDateTime):
         return context
 
 
+class SessionEndField(forms.SplitDateTimeField):
+    """A session's end, read on the club's real clock on the nights it changes (Ruling 1462).
+
+    A duration counts on the clock's own numbers (Ruling 790), so «3 h» from 23:30 can end at
+    02:30 on the spring night that has no 02:30, and «2 h» from 00:30 at the autumn night's
+    02:30, which comes twice. Django refuses both with a message about the time zone. The end
+    instead takes the offset from before the change (`fold=0`): a skipped time is on by the hour
+    skipped (02:30 is 03:30 summer time) and a repeated one is its first, summer-time instant.
+    The start keeps Django's check; the model's «end after the start» still applies."""
+
+    def compress(self, data_list):
+        try:
+            return super().compress(data_list)
+        except forms.ValidationError as error:
+            if error.code != "ambiguous_timezone":
+                raise
+        zone = timezone.get_current_timezone()
+        wall = dt.datetime.combine(*data_list).replace(tzinfo=zone)
+        # Through UTC, so a skipped 02:30 reads 03:30, as it is saved and shown. Python compares two
+        # times in one zone by their clock, as the model's «end after the start» does.
+        return wall.astimezone(dt.UTC).astimezone(zone)
+
+
 # The club's own zone has a name in the page's language; any other is its last part (Ruling 955).
 ZONE_PLACES = {"Europe/Zurich": pgettext_lazy("time zone", "Zurich")}
 
@@ -515,7 +538,7 @@ class SessionAdminForm(forms.ModelForm):
     class Meta:
         model = Session
         fields = "__all__"
-        field_classes = {"map_link": HttpsURLField}
+        field_classes = {"map_link": HttpsURLField, "ends_at": SessionEndField}  # Ruling 1462
         # Here, not in formfield_overrides: no other page's dates change (Rulings 783, 953).
         widgets = {"starts_at": NativeSplitDateTime, "ends_at": NativeSplitDateTimeEnd}
 

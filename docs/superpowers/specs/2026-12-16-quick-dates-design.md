@@ -460,3 +460,78 @@ Where the build differs from or adds to §2, §4 and §5, these record what was 
   - Axe finds one thing on every page, before this round as after: `empty-table-header`
     on the sign-up table's empty first heading, Django's tabular inline. Nothing is new,
     with the live region empty or holding a sentence.
+
+## 7. Code review (Rulings 1461–1464)
+
+A code review of the round played the script in Chromium on a check server and saved the
+results. Rulings 1461–1463 are this round's. Ruling 1464 is round 53's and is recorded in its
+spec. Where these differ from §2, §4, §5 and §6, they win.
+
+- **1461 – An overnight end follows the start too (amends 759 and 787).** The end followed a
+  new start date only when it was on the old start's date. An overnight end, such as the one
+  «2 h» sets from 31.12. at 23:00 (01.01. at 01:00), was taken for a stay over several days
+  and left behind. Moving the start a week earlier then saved a session of a week, and
+  families were emailed that range. Now, when the start date changes:
+  - an end on the old start's date or the day after it moves by as many days as the start,
+    and keeps its time;
+  - an end two or more days after the old start is a real stay over several days, and stays
+    where it is;
+  - the live region says the moved end, «Das Ende ist jetzt am 25. Dezember 2026.», as it
+    did for a same-day end.
+- **1462 – An end on a clock-change night is saved (amends 790).** A duration counts on the
+  clock's own numbers. So «3 Std.» from 27.03.2027 at 23:30 ends at 02:30, which the Zurich
+  clock skips that night, and «2 Std.» from 25.10.2026 at 00:30 ends at 02:30, which it shows
+  twice. Saving either failed with Django's message about the time zone. Now the end, and
+  only the end, is read on the real clock:
+  - a time the clock skips is on by the hour skipped: 02:30 is saved and shown as 03:30;
+  - a time the clock shows twice is the first of the two, in summer time.
+
+  The start keeps Django's check and its message, and «end after the start» still applies.
+- **1463 – Without date and time boxes, the script stays out.** A browser without them shows
+  text boxes. The organiser types «21.12.2026» and «9:30», which the server takes, and the
+  duration buttons then said «Zuerst den Beginn eintragen.». Now, when the start's box is not
+  a date box (its `type` is not `date` once the browser has read it), the duration buttons
+  stay hidden and the end never moves. The server still checks the dates.
+- **1465a – The time box is checked too.** The script also stays out when the start's time
+  box is not a time box. A browser that has one has the other, but a time box that fell back
+  alone would make the buttons ask for the start again.
+- **1465b – Ends that do not follow.** An empty end still takes the new start's date. An end
+  before the old start, which the server refuses, stays as it is for the server to say. While a
+  date is typed, each date on the way moves the end by the same days, so it is still overnight
+  at the last one.
+- **1465c – The cap stays 2800 bytes.** The script is 2798 bytes, from 2727. It now reads a
+  date as its text and adds minutes to `Date.parse` of it. An ISO date alone is midnight UTC,
+  so this is still the clock's own numbers, as Rulings 790 and 960i ask. One helper does the
+  arithmetic for the buttons and for following, and the comments are shorter.
+- **1465d – Where Ruling 1462 is.**
+  - `SessionEndField(forms.SplitDateTimeField)` in `signups/admin.py` is set in
+    `SessionAdminForm.Meta.field_classes` for `ends_at`, beside `map_link`.
+  - Its `compress` steps in only on Django's `ambiguous_timezone` error, so every other end
+    is read exactly as before. It then takes the offset from before the change (`fold=0`) and
+    goes through UTC. So the saved and shown end is 03:30, and the model's «end after the
+    start» compares the real times.
+  - Nothing is said on the page: after the save, the box shows 03:30. There are no new words.
+- **1465e – Tests.**
+  - `tests/test_quick_dates.py` plays the script on its stand-in page. Each box now has the
+    `type` the browser gave it. The tests cover:
+    - same-day and overnight ends, later and earlier, over the end of a month, of a leap
+      February and of a year;
+    - the review's steps, «2 h» from 23:00 and then the start a week earlier, typed day by day;
+    - stays of two days and of a week, and an end before the start, which stay;
+    - text boxes, all four or one kind, where the buttons stay hidden and nothing moves.
+  - Posting covers:
+    - both nights' 02:30, and an ordinary end on each night;
+    - the skipped end shown as 03:30;
+    - an end before the start on both nights, which still errors with its message alone;
+    - a start at 02:30 on either night, which keeps Django's error.
+- **1465f – The browser check.** Chromium on a check server, with the device in New York and
+  the page in German:
+  - 31.12. 23:00 with «2 h», saved, then the start moved to 24.12.: the end became 25.12.
+    01:00, and the save stored two hours.
+  - The start typed with the keyboard: the end followed each date on the way and stayed
+    overnight.
+  - An end eight days on stayed.
+  - 27.03.2027 23:30 with «3 Std.» saved as 28.03. 03:30 summer time, three hours.
+  - 25.10.2026 00:30 with «2 Std.» saved as 02:30 summer time, two hours.
+  - With the boxes rewritten to text, the buttons stayed hidden, the end stayed, and
+    «21.12.2026» and «9:30» saved.
