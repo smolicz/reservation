@@ -190,3 +190,36 @@ points; all are settled here.
 11. **Unchanged pins.** The home page's `<h1>` text, the single-session file's
     bytes for a non-example session, and `<ul class="session-list"
     role="list">` (now once per month group) stay as today.
+
+## 9. Final review amendments (binding)
+
+The final review (opus) asked for fixes; all are taken.
+
+1. **Ruling 62 amended — cancelled events say so in the title.** Calendar
+   apps treat `STATUS:CANCELLED` in a subscribed feed unevenly (some strike
+   it through, some show an ordinary event). A cancelled session's `SUMMARY`
+   is "Cancelled: {title}" (the existing msgid, "Abgesagt: …" in German),
+   looked up in `settings.LANGUAGE_CODE` like the example line, and
+   `STATUS:CANCELLED` stays. Normal sessions' bytes are unchanged; the single
+   file and the feed stay identical.
+2. **Ruling 63 back to its first form — Google gets the webcal address.**
+   §8.3's switch to the https address had no evidence behind it; the widely
+   used add-to-calendar libraries hand Google `cid=` the percent-encoded
+   `webcal://` address. `google = "https://calendar.google.com/calendar/r?cid=" + quote(webcal, safe="")`.
+   The README asks the club to click-test it once on the public site.
+3. **Ruling 67 amended — what organisers share.** A plain https link to the
+   `.ics` imports a one-off copy in most apps instead of subscribing. The
+   organiser line becomes "Families subscribe to the club calendar on the
+   home page. For “subscribe by URL” in a calendar app, use this address:"
+   followed by the address; the README tells organisers to link the home
+   page in newsletters and group chats.
+4. **Headers.** The feed sends `Content-Language: {LANGUAGE_CODE}` (its
+   body's language) whatever the request. The middleware removes only the
+   `Accept-Language` token from `Vary` (another token, such as `Cookie`,
+   would stay); a test pins that the home page still varies.
+5. **Tests.** The local-time grouping test asserts the full
+   `<h2 class="month">Februar …</h2>` heading and the heading count (the
+   date tiles' hidden full dates made the old assertion pass without
+   headings).
+6. **README.** "Subscribe in your calendar app" works in Apple Calendar and
+   Outlook; on Android, families use "Add to Google Calendar".
