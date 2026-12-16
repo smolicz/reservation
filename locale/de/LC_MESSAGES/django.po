@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 02:18+0100\n"
+"POT-Creation-Date: 2026-12-16 02:41+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -39,11 +39,11 @@ msgid "Picture"
 msgstr "Bild"
 
 msgid ""
-"JPEG, PNG or WebP, up to 10 MB. It is made smaller and its location data is "
+"JPEG, PNG or WebP, up to 20 MB. It is made smaller and its location data is "
 "removed. Everyone with the link sees it: choose a picture without "
 "recognisable children, or ask their parents first."
 msgstr ""
-"JPEG, PNG oder WebP, bis 10 MB. Das Bild wird verkleinert und seine "
+"JPEG, PNG oder WebP, bis 20 MB. Das Bild wird verkleinert und seine "
 "Standortdaten werden entfernt. Alle mit dem Link sehen es: Wählen Sie ein "
 "Bild ohne erkennbare Kinder oder fragen Sie zuerst die Eltern."
 
@@ -64,9 +64,6 @@ msgstr "Welcher Teil sichtbar bleibt, wenn das Bild zugeschnitten wird."
 
 msgid "Remove picture"
 msgstr "Bild entfernen"
-
-msgid "The picture can be at most 10 MB."
-msgstr "Das Bild darf höchstens 10 MB gross sein."
 
 msgid "On the session page"
 msgstr "Auf der Seite des Anlasses"
@@ -338,8 +335,12 @@ msgstr "Bilder"
 msgid "Late cancellations and no-shows"
 msgstr "Späte Abmeldungen und Nichterscheinen"
 
-msgid "The picture has too many pixels (at most 40 megapixels)."
-msgstr "Das Bild hat zu viele Pixel (höchstens 40 Megapixel)."
+msgid "The picture can be at most 20 MB."
+msgstr "Das Bild darf höchstens 20 MB gross sein."
+
+#, python-format
+msgid "The picture has too many pixels (at most %(megapixels)d megapixels)."
+msgstr "Das Bild hat zu viele Pixel (höchstens %(megapixels)d Megapixel)."
 
 msgid "Choose a JPEG, PNG or WebP picture."
 msgstr "Wählen Sie ein Bild im Format JPEG, PNG oder WebP."

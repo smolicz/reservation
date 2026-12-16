@@ -1,4 +1,5 @@
 import io
+import re
 import warnings
 
 import pytest
@@ -213,12 +214,22 @@ def gif_bytes() -> bytes:
 
 BAD_TYPE = "Choose a JPEG, PNG or WebP picture."
 TOO_MANY = "The picture has too many pixels (at most 40 megapixels)."
+TOO_MANY_JPEG = "The picture has too many pixels (at most 120 megapixels)."
+
+
+def jpeg_claiming(width: int, height: int) -> bytes:
+    """A small JPEG whose header claims another size, to test limits without the memory."""
+    data = bytearray(jpeg_bytes((640, 480)))
+    sof = data.index(b"\xff\xc0")  # baseline frame header: length, precision, height, width
+    data[sof + 5:sof + 7] = height.to_bytes(2, "big")
+    data[sof + 7:sof + 9] = width.to_bytes(2, "big")
+    return bytes(data)
 
 
 @pytest.mark.parametrize(
     "data, code, message",
     [
-        pytest.param(b"x" * (10 * 1024 * 1024 + 1), "too_big_file", "The picture can be at most 10 MB.", id="10 MB + 1"),
+        pytest.param(b"x" * (20 * 1024 * 1024 + 1), "too_big_file", "The picture can be at most 20 MB.", id="20 MB + 1"),
         pytest.param(gif_bytes(), "bad_type", BAD_TYPE, id="gif"),
         pytest.param(b"just some text", "bad_type", BAD_TYPE, id="text"),
         pytest.param(jpeg_bytes((1200, 800))[:3000], "bad_type", BAD_TYPE, id="truncated"),
@@ -228,6 +239,7 @@ TOO_MANY = "The picture has too many pixels (at most 40 megapixels)."
         ),
         pytest.param(png_bytes((9000, 5000), "1"), "too_many_pixels", TOO_MANY, id="45 MP"),
         pytest.param(png_bytes((20000, 10000), "1"), "too_many_pixels", TOO_MANY, id="bomb"),
+        pytest.param(jpeg_claiming(12000, 11000), "too_many_pixels", TOO_MANY_JPEG, id="132 MP JPEG"),
     ],
 )
 def test_errors_give_their_message_and_code(data, code, message):
@@ -247,7 +259,109 @@ def test_the_size_in_pixels_is_checked_before_decoding(monkeypatch):
     assert error.value.code == "too_many_pixels"
 
 
+@pytest.mark.filterwarnings("ignore::PIL.Image.DecompressionBombWarning")  # pytest resets the module's filter
+def test_a_jpeg_too_big_in_pixels_is_refused_before_decoding(monkeypatch):
+    data = jpeg_claiming(12000, 11000)
+    monkeypatch.setattr(Image.Image, "load", lambda self: pytest.fail("decoded"))
+    with pytest.raises(PictureError) as error:
+        process(data)
+    assert error.value.code == "too_many_pixels"
+
+
+# --- large and odd pictures (review round 4) -------------------------------
+
+def grey_jpeg(size) -> bytes:
+    out = io.BytesIO()
+    Image.new("L", size, 90).save(out, format="JPEG", quality=70)
+    return out.getvalue()
+
+
+def test_a_48_megapixel_phone_photo_is_decoded_at_reduced_scale(monkeypatch):
+    """Ruling 28: big JPEGs are decoded just above the stored size, not in full."""
+    from PIL import JpegImagePlugin
+
+    decoded = []
+    real_load = JpegImagePlugin.JpegImageFile.load
+
+    def load(self):
+        result = real_load(self)
+        decoded.append(self.size)
+        return result
+
+    monkeypatch.setattr(JpegImagePlugin.JpegImageFile, "load", load)
+    result = process(grey_jpeg((8000, 6000)))
+    assert (result.width, result.height) == (1600, 1200)
+    assert (result.small_width, result.small_height) == (640, 480)
+    assert decoded and decoded[0] == (2000, 1500)  # an eighth of the pixels
+
+
+def test_reduced_decoding_respects_a_sideways_photo():
+    ex = Image.Exif()
+    ex[0x0112] = 6
+    out = io.BytesIO()
+    Image.new("RGB", (6000, 4000), "#336699").save(out, format="JPEG", exif=ex, quality=60)
+    result = process(out.getvalue())
+    assert (result.width, result.height) == (1067, 1600)
+
+
+@pytest.mark.parametrize(
+    "size, large, small",
+    [
+        ((10000, 500), (1500, 500), (640, 213)),  # cropped to 3:1 around the centre
+        ((500, 10000), (500, 1500), (213, 640)),
+        ((3000, 1000), (1600, 533), (640, 213)),  # exactly 3:1: unchanged
+    ],
+)
+def test_very_wide_or_tall_pictures_are_cropped_to_three_to_one(size, large, small):
+    """Ruling 27: no frame shows more than the centre 3:1, so the rest is not kept."""
+    result = process(grey_jpeg(size))
+    assert (result.width, result.height) == large
+    assert (result.small_width, result.small_height) == small
+
+
+def test_a_cropped_panorama_keeps_its_centre():
+    im = Image.new("RGB", (9000, 600), "#0000ff")
+    im.paste((255, 0, 0), (0, 0, 2000, 600))  # red only at the far left
+    im.paste((0, 255, 0), (3600, 0, 5400, 600))  # green in the middle
+    out = io.BytesIO()
+    im.save(out, format="PNG")
+    result = open_jpeg(process(out.getvalue()).large).convert("RGB")
+    assert result.size == (1600, 533)
+    r, g, b = result.getpixel((800, 266))
+    assert g > 200 and r < 60
+    assert all(result.getpixel((x, 266))[0] < 60 for x in (5, 800, 1594))  # no red left
+
+
+def test_sixteen_bit_grey_with_a_transparent_colour_keeps_its_greys():
+    im = Image.new("I;16", (800, 450), 117 * 257)
+    im.paste(5 * 257, (0, 0, 100, 100))  # the colour key
+    out = io.BytesIO()
+    im.save(out, format="PNG", transparency=5 * 257)
+    result = open_jpeg(process(out.getvalue()).large).convert("L")
+    assert abs(result.getpixel((400, 300)) - 117) <= 3
+    assert result.getpixel((10, 10)) >= 250
+
+
+def test_processing_leaves_the_process_wide_warning_filters_alone(monkeypatch):
+    """Two uploads at once (gunicorn threads) must not switch warnings off for good."""
+    # warnings.catch_warnings swaps the filters of the whole process, not one thread;
+    # the filters are set once when the module loads instead.
+    monkeypatch.setattr(pictures, "warnings", None)
+    process(junk_exif_pictures()[0])  # Pillow warns "Corrupt EXIF data"
+    process(png_bytes((9000, 4000), "1"))  # 36 MP: above Pillow's own warning size for its limit
+
+
 # --- storing ------------------------------------------------------------------
+
+def test_replacing_a_picture_does_not_read_the_old_bytes():
+    session = make_session()
+    make_picture(session)
+    new = process(jpeg_bytes((800, 600)))
+    with CaptureQueriesContext(connection) as ctx:
+        save_picture(session, new)
+    for q in ctx.captured_queries:
+        assert not re.search(r'"signups_sessionpicture"\."(large|small)"', q["sql"].split("SET")[0]
+                             if q["sql"].startswith("UPDATE") else q["sql"]), q["sql"]
 
 def test_saving_twice_keeps_one_row_and_replaces_the_bytes():
     session = make_session()

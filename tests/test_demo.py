@@ -236,9 +236,11 @@ def test_drawings_are_the_same_every_time():
 
 def test_remove_takes_the_pictures_too():
     from signups.models import SessionPicture
+    from tests.factories import make_picture
 
     demo.create_examples()
     real = make_session(title="Real one")
+    kept = make_picture(real)
     demo.remove_examples()
-    assert not SessionPicture.objects.exists()
     assert Session.objects.get() == real
+    assert list(SessionPicture.objects.values_list("pk", flat=True)) == [kept.pk]

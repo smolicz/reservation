@@ -63,4 +63,4 @@ def test_too_large_file_in_german(admin_client, monkeypatch):
     session = make_session()
     upload = SimpleUploadedFile("bild.jpg", jpeg_bytes(), content_type="image/jpeg")
     r = admin_client.post(change_url(session), session_post(session, picture_upload=upload), **DE)
-    assert "Das Bild darf höchstens 10 MB gross sein." in r.content.decode()
+    assert "Das Bild darf höchstens 20 MB gross sein." in r.content.decode()

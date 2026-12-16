@@ -215,7 +215,69 @@ def test_oversize_file_is_refused_before_reading(admin_client, monkeypatch):
     s = make_session()
     r = admin_client.post(change_url(s), session_post(s, picture_upload=upload()), **EN)
     assert r.status_code == 200
-    assert "at most 10 MB" in r.content.decode()
+    assert "at most 20 MB" in r.content.decode()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_picture_is_processed_before_the_save_transaction_opens(admin_client, monkeypatch):
+    """SQLite takes its write lock when the transaction begins (IMMEDIATE), so Pillow's
+    work inside it would make every member's sign-up wait, or fail after 5 seconds."""
+    from signups import pictures
+
+    real, seen = pictures.process, []
+
+    def watched(data):
+        seen.append(connection.in_atomic_block)
+        return real(data)
+
+    monkeypatch.setattr(pictures, "process", watched)
+    s = make_session()
+    r = admin_client.post(change_url(s), session_post(s, picture_upload=upload()), **EN)
+    assert r.status_code == 302
+    assert seen == [False]
+    assert SessionPicture.objects.filter(session=s).exists()
+    r = admin_client.post(change_url(s), session_post(s, picture_upload=upload(data=b"nope")), **EN)
+    assert seen == [False, False]
+    assert "Choose a JPEG, PNG or WebP picture." in r.content.decode()
+
+
+def test_an_upload_without_permission_is_not_processed(client, monkeypatch):
+    from django.contrib.auth.models import Permission, User
+
+    from signups import pictures
+
+    monkeypatch.setattr(pictures, "process", lambda data: pytest.fail("processed"))
+    viewer = User.objects.create_user("viewer", password="x", is_staff=True)
+    viewer.user_permissions.add(Permission.objects.get(codename="view_session", content_type__app_label="signups"))
+    client.force_login(viewer)
+    s = make_session()
+    r = client.post(change_url(s), session_post(s, picture_upload=upload()), **EN)
+    assert r.status_code == 403
+
+
+def test_view_only_organisers_see_the_previews_but_no_picture_fields(client):
+    from django.contrib.auth.models import Permission, User
+
+    viewer = User.objects.create_user("viewer", password="x", is_staff=True)
+    viewer.user_permissions.add(Permission.objects.get(codename="view_session", content_type__app_label="signups"))
+    client.force_login(viewer)
+    s = make_session()
+    make_picture(s, description="A hall")
+    body = client.get(change_url(s), **EN).content.decode()
+    assert "picture-previews" in body
+    for absent in ("Picture upload", "Picture description", "Picture focus", "Remove picture", ">None<"):
+        assert absent not in body, absent
+    plain = make_session()
+    assert "picture-previews" not in client.get(change_url(plain), **EN).content.decode()
+
+
+def test_the_focus_preview_also_follows_the_choice_shown_on_load():
+    """After a failed save the browser shows the chosen focus; the frames must agree."""
+    script = Path(__file__).resolve().parent.parent / "signups/static/signups/admin-picture.js"
+    text = script.read_text()
+    assert re.search(r"addEventListener\(\"change\", (\w+)\)", text)
+    name = re.search(r"addEventListener\(\"change\", (\w+)\)", text).group(1)
+    assert re.search(rf"\n\s*{name}\(\);", text)
 
 
 def test_picture_changes_send_no_mail(admin_client):

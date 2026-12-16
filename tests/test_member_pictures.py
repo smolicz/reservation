@@ -121,6 +121,16 @@ def test_hero_has_description_srcset_and_sizes(client):
     assert "is-cancelled" not in img
 
 
+def test_a_picture_smaller_than_the_small_size_has_no_duplicate_srcset(client):
+    """HTML allows one candidate per width; both files are the same size here."""
+    s = make_session()
+    p = make_picture(s, size=(600, 400))
+    assert (p.width, p.small_width) == (600, 600)
+    img = re.search(r"<img class=\"session-hero[^>]*>", detail(client, s)).group(0)
+    assert "srcset" not in img and "sizes=" not in img
+    assert 'width="600" height="400"' in img
+
+
 def test_hero_without_description_has_empty_alt(client):
     s = make_session()
     make_picture(s)

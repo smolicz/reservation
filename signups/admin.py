@@ -106,7 +106,7 @@ class SessionAdminForm(forms.ModelForm):
         label=_("Picture"),
         required=False,
         help_text=_(
-            "JPEG, PNG or WebP, up to 10 MB. It is made smaller and its location data is removed. "
+            "JPEG, PNG or WebP, up to 20 MB. It is made smaller and its location data is removed. "
             "Everyone with the link sees it: choose a picture without recognisable children, "
             "or ask their parents first."
         ),
@@ -142,12 +142,20 @@ class SessionAdminForm(forms.ModelForm):
         upload = self.cleaned_data.get("picture_upload")
         if not upload:
             return None
-        if upload.size > pictures.MAX_UPLOAD_BYTES:
-            raise forms.ValidationError(_("The picture can be at most 10 MB."), code="too_big_file")
-        try:
-            return pictures.process(upload.read())
-        except pictures.PictureError as error:
-            raise forms.ValidationError(str(error), code=error.code) from None
+        result = getattr(upload, "processed", None) or _process_upload(upload)
+        if isinstance(result, pictures.PictureError):
+            raise forms.ValidationError(str(result), code=result.code)
+        return result
+
+
+def _process_upload(upload) -> pictures.ProcessedPicture | pictures.PictureError:
+    """The processed picture, or why it cannot be used. Reads no file over the limit."""
+    if upload.size > pictures.MAX_UPLOAD_BYTES:
+        return pictures.too_big_file()
+    try:
+        return pictures.process(upload.read())
+    except pictures.PictureError as error:
+        return error
 
 
 def _save_picture_changes(session, form) -> None:
@@ -208,10 +216,32 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         }
 
     def get_fieldsets(self, request, obj=None):
-        picture = ["picture_upload", "picture_description", "picture_focus"]
-        if _picture_of(obj) is not None:
-            picture = ["picture_previews", *picture, "remove_picture"]
-        return [(None, {"fields": self.session_fields}), (_("Picture"), {"fields": picture})]
+        has_picture = _picture_of(obj) is not None
+        if obj is not None and not self.has_change_permission(request, obj):
+            # Viewing only: the picture as members see it, not a form's empty fields.
+            picture = ["picture_previews"] if has_picture else []
+        else:
+            picture = ["picture_upload", "picture_description", "picture_focus"]
+            if has_picture:
+                picture = ["picture_previews", *picture, "remove_picture"]
+        fieldsets = [(None, {"fields": self.session_fields})]
+        if picture:
+            fieldsets.append((_("Picture"), {"fields": picture}))
+        return fieldsets
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        # Django opens the save transaction inside this view, and SQLite takes its
+        # write lock as the transaction begins. Pillow needs up to a few seconds for a
+        # big picture, so it works here, before that: members signing up meanwhile
+        # are not kept waiting. The form picks the result up from the file.
+        upload = request.FILES.get("picture_upload") if request.method == "POST" else None
+        allowed = (
+            self.has_add_permission(request) if object_id is None
+            else self.has_change_permission(request)
+        )
+        if upload is not None and allowed:
+            upload.processed = _process_upload(upload)
+        return super().changeform_view(request, object_id, form_url, extra_context)
 
     @admin.display(description=_("Preview"))
     def picture_previews(self, obj):
