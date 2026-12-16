@@ -1,20 +1,23 @@
 # reservation
 
 A small sign-up system for clubs. An organiser publishes a session and shares
-its link, for example in a WhatsApp group. Members sign up with a name and an
-email address and confirm through a link in an email; there are no accounts or
-passwords. The organiser sees how many people are coming and who cancelled
-late or did not turn up.
+its link, for example in a WhatsApp group or on a poster with a QR code.
+Members sign up with a name and an email address and confirm through a link in
+an email; there are no accounts or passwords. The organiser sees how many
+people are coming and who cancelled late or did not turn up.
 
 Each club runs its own copy, in its own colours and with its own logo. The
-interface is in German and English; members can switch at the bottom of every
-page. A session can be added to the phone's calendar with **Add to calendar**.
+pages are in German and English; members can switch at the bottom of every
+page. Emails, posters and WhatsApp texts are in the club's language
+(`LANGUAGE_CODE`). Members can add a session to the phone's calendar with
+**Add to calendar** and pass it on with **Tell others**.
 
 ## Try it on your computer
 
 You can try everything on your own computer first, without a server, a domain
-or a mail account. Emails are not sent; they appear in the terminal instead,
-so you can open the confirmation links from there.
+or a mail account. Emails are not sent; they appear in the terminal instead
+(the plain text first, then the HTML version), so you can open the
+confirmation links from there.
 
 With [Docker](https://docs.docker.com/get-docker/) installed, run this in the
 project folder:
@@ -31,11 +34,26 @@ In a second terminal, create your organiser login:
 docker exec -it reservation python manage.py createsuperuser
 ```
 
+To see every screen at once, fill it with a sample club week: five example
+sessions with sign-ups, one of them full, one cancelled and one in the past
+with a late cancellation and a no-show. The command prints each session's link.
+
+```sh
+docker exec -it reservation python manage.py demo
+```
+
+It only fills an installation that has no sessions yet. Adding `--remove` to
+the same command deletes the examples and their sign-ups again and never
+touches any other session, so you can also try the examples on your server
+before the real sessions go in.
+
 Then open <http://localhost:8000/admin/>, log in, and follow
 **Your first session** below. Open the session's link to sign up as a member;
 the email with the confirmation link is printed in the first terminal. Pages
-are in German or English, depending on your browser's language. Everything is
-deleted when you stop it with Ctrl+C.
+are in German or English, depending on your browser's language; the sample
+sessions, emails, posters and WhatsApp texts are in German unless you add
+`-e LANGUAGE_CODE=en` to `docker run`. Everything is deleted when you stop it
+with Ctrl+C.
 
 Without Docker, Python 3.12 works too; see **Development** at the end.
 
@@ -53,7 +71,10 @@ cp .env.example .env
 ```
 
 Open `.env` and fill in the domain, the site address, a secret key, the club
-name and the email details. Then start it and create the first organiser:
+name and the email details. The site address (`SITE_URL`) is in every link
+the site hands out: in emails, WhatsApp texts, posters and QR codes. It must
+be the club's real address before anything is printed or shared. Then start
+it and create the first organiser:
 
 ```sh
 docker compose up -d
@@ -67,7 +88,9 @@ The site is now reachable at your domain, with HTTPS set up automatically.
 1. Log in at `https://<your domain>/admin/`.
 2. Under **Sessions**, add a session: title, place, start, end and, if you
    like, the admission fee as text and a maximum number of people.
-3. Save, open the session again and copy the **link to share** into your group.
+3. Save, open the session again and, under **Share**, copy the link or the
+   ready **Message for WhatsApp** into your group (see **Sharing a session**
+   below).
 
 On the session's page you see the headcount and everyone who signed up. People
 who answer some other way can be added by hand in the same table. Before the
@@ -83,6 +106,33 @@ session also emails everyone signed up.
 
 More organisers can be added under **Users**; tick **Staff status** and give
 them the permissions for sessions and sign-ups.
+
+## Sharing a session
+
+A saved session's page in the organiser area has a **Share** panel:
+
+- **Link**, with **Copy link**.
+- **Message for WhatsApp:** a ready message with the title in bold, the day
+  and time, the place and the link. **Copy text** copies it; **Open in
+  WhatsApp** opens WhatsApp with the message filled in, and you pick the chat.
+  It gives no number of free places, because that soon goes out of date in a
+  chat.
+- **Poster (A4) with QR code** opens a page to print for a notice board or a
+  door: the club's logo and colour, the title, date, place and fee, the start
+  of the description, and **Sign up now** over a large QR code that opens the
+  session, with the link written out below it. **QR code (PNG)** downloads the
+  code alone, for your own flyers.
+
+The link, the WhatsApp text, the poster and the QR code all use the address
+in `SITE_URL`. Check that it is the club's real address before you print or
+share anything: a poster printed with `http://localhost:8000` leads nowhere.
+
+A cancelled session has no panel, only a **Cancellation notice for the door
+(A4)**: the same poster with **Cancelled** in place of the QR code.
+
+Members can pass a session on too. While places are left, its page has a
+**Tell others** button that opens the phone's share menu, or copies the link
+where there is none.
 
 ## Your club's look
 
@@ -101,14 +151,18 @@ In the organiser area, open **Website → Appearance**.
   background, standard, rounded or classic letters, and square, soft or round
   corners.
 - **Logo:** a PNG, JPEG or WebP picture of at most 300 KB. It appears at the top
-  of every page, in the organiser area and in link previews, for example in
-  WhatsApp.
+  of every page, in the organiser area, in emails, on posters and in link
+  previews, for example in WhatsApp. Some mail programs, such as the classic
+  Outlook for Windows, do not show WebP, so PNG or JPEG is safer for emails.
 - **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
 - **Welcome text:** a few words at the top of the home page.
 
 The preview below the form shows a session page in light and dark mode side
 by side and follows your changes as you make them. Once you save, members see
 the new look straight away.
+
+Emails to members carry the club's colours, font and logo too; each one also
+has a plain-text version for mail programs that prefer it.
 
 ## Update
 
@@ -154,13 +208,13 @@ All settings are environment variables in `.env`.
 | Variable | Meaning | Default |
 |---|---|---|
 | `SITE_DOMAIN` | Domain the web server answers on | required |
-| `SITE_URL` | Full address, used in emailed links | required |
+| `SITE_URL` | Full address, used in emails, WhatsApp texts, posters and QR codes | required |
 | `SECRET_KEY` | Long random text; `openssl rand -hex 32` | required |
 | `CLUB_NAME` | Name shown on pages and in emails, unless one is set under **Appearance** | `Verein` |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | Mail server | port `587`, TLS on |
 | `DEFAULT_FROM_EMAIL` | Sender address | `noreply@localhost` |
 | `TIME_ZONE` | Time zone for all dates | `Europe/Zurich` |
-| `LANGUAGE_CODE` | Language of emails and the default for pages (`de` or `en`) | `de` |
+| `LANGUAGE_CODE` | Language of emails, WhatsApp texts, posters and sample sessions, and the default for pages (`de` or `en`) | `de` |
 | `SIGNUP_RETENTION_DAYS` | Days to keep sign-ups after a session | `365` |
 | `PRIVACY_CONTACT` | Address for privacy questions, shown on the privacy page | `DEFAULT_FROM_EMAIL` |
 | `DATABASE_URL` | Database location | SQLite file in `/data` |
@@ -206,7 +260,8 @@ DEBUG=1 python manage.py runserver
 After changing any text, update the German translation:
 
 ```sh
-DEBUG=1 python manage.py makemessages -l de --ignore ".venv/*" --ignore "tests/*" --no-location
+DEBUG=1 python manage.py makemessages -l de --ignore ".venv/*" --ignore "tests/*" \
+  --ignore ".superpowers/*" --ignore "staticfiles/*" --no-location --no-obsolete
 # translate the new entries in locale/de/LC_MESSAGES/django.po, then
 DEBUG=1 python manage.py compilemessages -l de --ignore .venv
 ```

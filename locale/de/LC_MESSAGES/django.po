@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 23:42+0100\n"
+"POT-Creation-Date: 2026-12-16 01:09+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -31,12 +31,6 @@ msgstr "Teilnehmerzahl"
 msgid "%(adults)d adults + %(children)d children = %(total)d"
 msgstr "%(adults)d Erwachsene + %(children)d Kinder = %(total)d"
 
-msgid "link to share"
-msgstr "Link zum Teilen"
-
-msgid "Available after saving."
-msgstr "Nach dem Speichern verfügbar."
-
 msgid "taking place"
 msgstr "findet statt"
 
@@ -54,6 +48,68 @@ msgstr "Markierung «nicht erschienen» entfernen"
 
 msgid "Sign-ups"
 msgstr "Anmeldungen"
+
+msgid "Parent-and-child gym"
+msgstr "Eltern-Kind-Turnen"
+
+msgid "School gym Sonnenberg"
+msgstr "Turnhalle Schulhaus Sonnenberg"
+
+msgid "CHF 5 per family, paid on arrival"
+msgstr "CHF 5 pro Familie, bar vor Ort"
+
+msgid ""
+"Climbing, balancing and running games for children and their parents. Please "
+"bring indoor shoes."
+msgstr ""
+"Klettern, Balancieren und Laufspiele für Kinder und ihre Eltern. Bitte "
+"Hallenschuhe mitnehmen."
+
+msgid "Forest afternoon with campfire"
+msgstr "Waldnachmittag mit Feuerstelle"
+
+msgid "Forest hut at the Weiher"
+msgstr "Waldhütte am Weiher"
+
+msgid "Free"
+msgstr "Gratis"
+
+msgid ""
+"We walk to the forest hut, light a campfire and grill sausages. Dress for "
+"the weather."
+msgstr ""
+"Wir spazieren zur Waldhütte, machen ein Feuer und bräteln Würste. Bitte dem "
+"Wetter entsprechend anziehen."
+
+msgid "Lantern crafting"
+msgstr "Laternen basteln"
+
+msgid "Family centre, craft room"
+msgstr "Familienzentrum, Bastelraum"
+
+msgid "CHF 3 per child for material"
+msgstr "CHF 3 pro Kind für Material"
+
+msgid "We make lanterns from paper and wire for the lantern walk."
+msgstr "Wir basteln Laternen aus Papier und Draht für den Laternenumzug."
+
+msgid "Playground meet-up"
+msgstr "Spielplatztreff"
+
+msgid "Playground Lindenhof"
+msgstr "Spielplatz Lindenhof"
+
+msgid "Free play and a chat for parents."
+msgstr "Freies Spielen für die Kinder und ein Schwatz für die Eltern."
+
+msgid "Children's flea market"
+msgstr "Kinderflohmarkt"
+
+msgid "Schoolyard Sonnenberg"
+msgstr "Pausenplatz Schulhaus Sonnenberg"
+
+msgid "Children sell toys and books they no longer use."
+msgstr "Kinder verkaufen Spielsachen und Bücher, die sie nicht mehr brauchen."
 
 msgid "Fewer adults"
 msgstr "Weniger Erwachsene"
@@ -81,6 +137,10 @@ msgstr "Name"
 
 msgid "Email"
 msgstr "E-Mail"
+
+#, python-format
+msgid "New details: %(when_and_where)s"
+msgstr "Neue Angaben: %(when_and_where)s"
 
 msgid "title"
 msgstr "Titel"
@@ -122,6 +182,9 @@ msgstr ""
 
 msgid "cancelled at"
 msgstr "abgesagt am"
+
+msgid "example"
+msgstr "Beispiel"
 
 msgid "session"
 msgstr "Anlass"
@@ -183,6 +246,9 @@ msgstr "Späte Abmeldungen und Nichterscheinen"
 msgid "Too many attempts. Please try again later."
 msgstr "Zu viele Versuche. Bitte versuchen Sie es später noch einmal."
 
+msgid "Sign up:"
+msgstr "Anmelden:"
+
 msgid "Attendance list"
 msgstr "Anwesenheitsliste"
 
@@ -232,12 +298,8 @@ msgstr "Nicht erschienen"
 msgid "Nobody has cancelled late or missed a session."
 msgstr "Niemand hat sich spät abgemeldet oder einen Anlass verpasst."
 
-msgid "Print attendance list"
-msgstr "Anwesenheitsliste drucken"
-
-#, python-format
-msgid "%(taken)s of %(max)s places taken"
-msgstr "%(taken)s von %(max)s Plätzen belegt"
+msgid "Back to the session"
+msgstr "Zurück zum Anlass"
 
 msgid "When"
 msgstr "Wann"
@@ -247,6 +309,68 @@ msgstr "Wo"
 
 msgid "Admission fee"
 msgstr "Eintritt"
+
+msgid "Sign up now"
+msgstr "Jetzt anmelden"
+
+msgid "QR code: link to sign up"
+msgstr "QR-Code: Link zur Anmeldung"
+
+msgid "Cancelled"
+msgstr "Abgesagt"
+
+msgid "This session has been cancelled."
+msgstr "Dieser Anlass wurde abgesagt."
+
+msgid "This session is cancelled; there is nothing to share."
+msgstr "Dieser Anlass ist abgesagt. Es gibt nichts zu teilen."
+
+msgid "Cancellation notice for the door (A4)"
+msgstr "Absage-Aushang für die Tür (A4)"
+
+msgid "Share"
+msgstr "Teilen"
+
+msgid "Link"
+msgstr "Link"
+
+msgid "Copied"
+msgstr "Kopiert"
+
+msgid "Select the text and copy it"
+msgstr "Bitte markieren Sie den Text und kopieren Sie ihn"
+
+msgid "Copy link"
+msgstr "Link kopieren"
+
+msgid "Message for WhatsApp"
+msgstr "Nachricht für WhatsApp"
+
+msgid "Copy text"
+msgstr "Text kopieren"
+
+msgid "Open in WhatsApp"
+msgstr "In WhatsApp öffnen"
+
+msgid "Poster (A4) with QR code"
+msgstr "Plakat (A4) mit QR-Code"
+
+msgid "QR code (PNG)"
+msgstr "QR-Code (PNG)"
+
+msgid "Print attendance list"
+msgstr "Anwesenheitsliste drucken"
+
+msgid ""
+"This is an example session. Remove all examples with: python manage.py demo "
+"--remove"
+msgstr ""
+"Dies ist ein Beispielanlass. Alle Beispiele entfernen Sie mit: python manage."
+"py demo --remove"
+
+#, python-format
+msgid "%(taken)s of %(max)s places taken"
+msgstr "%(taken)s von %(max)s Plätzen belegt"
 
 msgid "Upcoming sessions"
 msgstr "Kommende Anlässe"
@@ -297,6 +421,17 @@ msgstr ""
 "Dieser Anlass hat bereits begonnen oder wurde abgesagt. Die Anmeldung konnte "
 "deshalb nicht bestätigt werden."
 
+msgid "Your sign-up"
+msgstr "Ihre Anmeldung"
+
+#, python-format
+msgid ""
+"You are receiving this email because this address was used to sign up for "
+"%(title)s."
+msgstr ""
+"Sie erhalten diese E-Mail, weil diese Adresse bei der Anmeldung für "
+"«%(title)s» angegeben wurde."
+
 #, python-format
 msgid "Hello %(name)s,"
 msgstr "Guten Tag %(name)s"
@@ -304,9 +439,8 @@ msgstr "Guten Tag %(name)s"
 msgid "Please confirm your sign-up by opening this link:"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung, indem Sie diesen Link öffnen:"
 
-#, python-format
-msgid "Signed up: %(adults)s adults, %(children)s children"
-msgstr "Angemeldet: %(adults)s Erwachsene, %(children)s Kinder"
+msgid "Confirm sign-up"
+msgstr "Anmeldung bestätigen"
 
 msgid "If your plans change, deregister or change the numbers here:"
 msgstr ""
@@ -335,6 +469,9 @@ msgid ""
 msgstr ""
 "Sie stehen für diesen Anlass bereits auf der Liste. Hier können Sie Ihre "
 "Anmeldung ansehen, ändern oder sich abmelden:"
+
+msgid "Manage my sign-up"
+msgstr "Meine Anmeldung verwalten"
 
 #, python-format
 msgid "Your sign-up: %(title)s"
@@ -366,6 +503,9 @@ msgstr ""
 msgid "Changed: %(title)s"
 msgstr "Geändert: %(title)s"
 
+msgid "Example"
+msgstr "Beispiel"
+
 msgid "Full"
 msgstr "Ausgebucht"
 
@@ -377,9 +517,6 @@ msgstr[1] "Noch %(n)s Plätze frei"
 
 msgid "There are no upcoming sessions at the moment."
 msgstr "Zurzeit sind keine Anlässe geplant."
-
-msgid "Your sign-up"
-msgstr "Ihre Anmeldung"
 
 msgid "Signed up"
 msgstr "Angemeldet"
@@ -404,9 +541,6 @@ msgstr "Abgemeldet"
 msgid "You are deregistered from this session."
 msgstr "Sie sind von diesem Anlass abgemeldet."
 
-msgid "This session has been cancelled."
-msgstr "Dieser Anlass wurde abgesagt."
-
 msgid "Sign up again"
 msgstr "Wieder anmelden"
 
@@ -430,6 +564,10 @@ msgstr ""
 msgid "The session has started, so the sign-up can no longer be changed."
 msgstr ""
 "Der Anlass hat begonnen. Die Anmeldung kann nicht mehr geändert werden."
+
+#, python-format
+msgid "What %(club_name)s stores when you sign up, and for how long."
+msgstr "Was %(club_name)s bei Ihrer Anmeldung speichert und wie lange."
 
 #, python-format
 msgid ""
@@ -521,6 +659,17 @@ msgstr ""
 msgid "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
 msgstr "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
 
+msgid "This is an example. It shows how the page looks; nothing takes place."
+msgstr ""
+"Dies ist ein Beispiel. Es zeigt, wie die Seite aussieht; der Anlass findet "
+"nicht statt."
+
+msgid "Link copied"
+msgstr "Link kopiert"
+
+msgid "Tell others"
+msgstr "Weitersagen"
+
 msgid "Sign-up for this session is closed."
 msgstr "Die Anmeldung für diesen Anlass ist geschlossen."
 
@@ -557,9 +706,6 @@ msgid ""
 msgstr ""
 "Nach ein paar Minuten noch nichts angekommen? Schauen Sie im Spam-Ordner "
 "nach oder melden Sie sich nochmals an."
-
-msgid "Back to the session"
-msgstr "Zurück zum Anlass"
 
 msgid "We could not send the email. Please try again in a moment."
 msgstr ""
