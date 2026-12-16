@@ -205,7 +205,8 @@ def test_no_day_word_in_emails_for_a_session_today(monkeypatch):
     for kind in (messages.REMINDER, messages.MANAGE_LINK, messages.SESSION_CHANGED):
         message = messages.build_message(kind, signup)
         for text in (message.body, message.html):
-            for word in ("Today", "Tomorrow", "Happening now", "Heute", "Morgen", "Jetzt"):
+            assert "18:00" in text, kind  # the facts rendered
+            for word in ("Today", "Tomorrow", "Happening now", "Heute", "Morgen", "Läuft gerade"):
                 assert word not in text, (kind, word)
 
 
