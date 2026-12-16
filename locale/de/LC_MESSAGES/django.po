@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 13:45+0100\n"
+"POT-Creation-Date: 2026-12-16 14:04+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1110,6 +1110,9 @@ msgstr ""
 msgid "Upcoming sessions"
 msgstr "Kommende Anlässe"
 
+msgid "Notice from the club"
+msgstr "Hinweis des Vereins"
+
 msgid "Privacy"
 msgstr "Datenschutz"
 
@@ -1790,12 +1793,20 @@ msgstr ""
 "weggelassen."
 
 #, python-format
+msgid "This notice ended on %(day)s and is no longer shown."
+msgstr ""
+"Dieser Hinweis ist am %(day)s abgelaufen und wird nicht mehr angezeigt."
+
+#, python-format
 msgctxt "earlier look"
 msgid "colour %(hex)s"
 msgstr "Farbe %(hex)s"
 
 msgid "Your club"
 msgstr "Ihr Verein"
+
+msgid "Notice"
+msgstr "Hinweis"
 
 msgid "Colours"
 msgstr "Farben"
@@ -2160,6 +2171,19 @@ msgid ""
 msgstr ""
 "Bis zu drei Adressen, eine pro Zeile: die Website des Vereins, seine "
 "Instagram- oder Facebook-Seite. Sie erscheinen unten auf jeder Seite."
+
+msgid ""
+"One short line shown at the top of every page, for example “Summer break "
+"until 12 August”. Leave empty for none."
+msgstr ""
+"Eine kurze Zeile zuoberst auf jeder Seite, zum Beispiel «Sommerpause bis 12. "
+"August». Leer lassen für keinen Hinweis."
+
+msgid "Show until"
+msgstr "Anzeigen bis"
+
+msgid "Optional. The notice disappears by itself after this day."
+msgstr "Optional. Der Hinweis verschwindet nach diesem Tag von selbst."
 
 msgid "appearance"
 msgstr "Erscheinungsbild"

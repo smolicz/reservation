@@ -175,3 +175,10 @@ round 39's spec, written meanwhile, so this section continues at 506.)
   pattern: the flex item can then shrink below its longest word, and the page's
   `overflow-wrap: break-word` breaks a 160-character word, so it cannot widen the page
   (Ruling 509's aim).
+
+## 7. German
+
+- **Ruling 547 — German words.** «Hinweis» (field and section), «Anzeigen bis», the
+  band's label «Hinweis des Vereins», and «Dieser Hinweis ist am 12. August 2026
+  abgelaufen und wird nicht mehr angezeigt.». The help's example is quoted with «», as
+  Swiss German writes it.
