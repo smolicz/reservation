@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from signups import pictures, services
+from signups.reminders import reminder_opens_at
 from signups.links import session_url
 from signups.models import Session, SessionPicture, Signup, queue_order
 from signups.sharing import share_text, whatsapp_url
@@ -433,6 +434,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         super().save_related(request, form, formsets, change)
         changed = {"starts_at", "place"} & set(form.changed_data)
         failed = 0
+        if change and {"starts_at", "cutoff_hours"} & set(form.changed_data):
+            session = form.instance
+            if timezone.now() < reminder_opens_at(session):
+                # The reminder follows the new time.
+                session.signups.filter(status=Signup.Status.CONFIRMED).update(reminded_at=None)
         if change and changed and not form.instance.is_cancelled:
             failed += services.session_changed(form.instance)
         # Every save can free places: a higher maximum, a deregistered or deleted sign-up.
@@ -460,9 +466,9 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
     search_fields = ["name", "email"]
     fields = [
         "session", "name", "email", "adults", "children", "status", "waiting_since",
-        "late_cancel", "no_show",
+        "reminded_at", "late_cancel", "no_show",
     ]
-    readonly_fields = ["waiting_since"]
+    readonly_fields = ["waiting_since", "reminded_at"]
     actions = ["mark_no_show", "clear_no_show"]
 
     def save_model(self, request, obj, form, change):
@@ -472,6 +478,8 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
         )
         if old_session_id not in (None, obj.session_id) and obj.status == Signup.Status.WAITING:
             obj.waiting_since = timezone.now()  # another session's list: joins it at the end
+        if old_session_id not in (None, obj.session_id):
+            obj.reminded_at = None  # the new session's window decides
         _prepare_for_save(obj, is_new=not change)
         super().save_model(request, obj, form, change)
         # A family put on the waiting list by hand while places are free moves

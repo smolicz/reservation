@@ -121,6 +121,7 @@ class Signup(models.Model):
     waiting_since = models.DateTimeField(
         _("on the waiting list since"), null=True, blank=True, editable=False
     )
+    reminded_at = models.DateTimeField(_("reminder sent"), null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = _("sign-up")

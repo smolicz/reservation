@@ -12,6 +12,7 @@ from modules.loader import get_identity, get_notifier, get_payments
 from modules.notifications import NotificationError
 from signups import messages
 from signups.models import Session, Signup, queue_order
+from signups.reminders import reminder_opens_at
 
 MAX_PARTY = 20
 
@@ -81,8 +82,13 @@ def _give_place(signup: Signup, now) -> None:
     signup.late_cancel = False
     signup.waiting_since = None
     signup.cancelled_at = None
+    # A family just told it has a place needs no reminder on top, once the window is open.
+    signup.reminded_at = now if now >= reminder_opens_at(signup.session) else None
     signup.save(
-        update_fields=["status", "confirmed_at", "late_cancel", "waiting_since", "cancelled_at"]
+        update_fields=[
+            "status", "confirmed_at", "late_cancel", "waiting_since", "cancelled_at",
+            "reminded_at",
+        ]
     )
 
 
