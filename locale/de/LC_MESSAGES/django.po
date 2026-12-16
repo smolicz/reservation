@@ -614,7 +614,7 @@ msgid "Programme"
 msgstr "Programm"
 
 msgid "Back to the start page"
-msgstr "Zurück zur Startseite"
+msgstr "Zurück zur Übersicht"
 
 msgid "Period"
 msgstr "Zeitraum"
