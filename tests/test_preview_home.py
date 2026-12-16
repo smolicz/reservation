@@ -214,3 +214,57 @@ def test_view_only_organiser_still_gets_previews(client):
 
 def test_gunicorn_accepts_long_preview_urls():
     assert "--limit-request-line 8190" in (ROOT / "entrypoint.sh").read_text()
+
+
+# --- Round 7 review follow-ups ------------------------------------------------
+
+def frame_queries(html):
+    sources = [unescape(s) for s in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    return [s for s in sources if "/email/" not in s]
+
+
+def test_change_form_urls_carry_the_cover_focus(admin_client):
+    Appearance.load()
+    Appearance.objects.update(cover_focus="bottom")
+    html = admin_client.get(CHANGE, **EN).content.decode()
+    for source in frame_queries(html):
+        assert parse_qs(urlsplit(source).query)["cover_focus"] == ["bottom"]
+
+
+def test_change_form_leaves_out_a_welcome_text_too_long_for_a_url(admin_client):
+    # 900 CJK characters are 8100 characters once percent-encoded (Ruling 49).
+    Appearance.load()
+    Appearance.objects.update(club_name="Chess Club", welcome_text="漢" * 900)
+    html = admin_client.get(CHANGE, **EN).content.decode()
+    for source in frame_queries(html):
+        assert len(source) <= 8000
+        query = parse_qs(urlsplit(source).query)
+        assert "welcome_text" not in query and query["club_name"] == ["Chess Club"]
+
+
+def test_change_form_keeps_a_welcome_text_that_fits(admin_client):
+    Appearance.load()
+    Appearance.objects.update(welcome_text="w" * 1000)
+    html = admin_client.get(CHANGE, **EN).content.decode()
+    for source in frame_queries(html):
+        assert parse_qs(urlsplit(source).query)["welcome_text"] == ["w" * 1000]
+
+
+def test_live_text_is_trimmed_as_saving_trims_it(admin_client):
+    html = get(admin_client, welcome_text="Willkommen!\r\n\r\n", club_name="  Chess  ")
+    assert "<p>Willkommen!</p>" in html
+    assert "Chess" in html and "  Chess  " not in html
+    Appearance.objects.update(welcome_text="")
+    cache.clear()
+    assert 'class="card welcome' not in get(admin_client, welcome_text=" \n \n ")
+
+
+def test_page_switch_works_for_view_only_organisers_too():
+    # The switch is wired before the script stops for want of look fields.
+    script = (ROOT / "theming/static/theming/appearance-admin.js").read_text()
+    assert script.index("appearance-page-switch") < script.index("form.elements.logo_upload")
+
+
+def test_previews_follow_a_remove_tick_restored_after_a_failed_save():
+    script = (ROOT / "theming/static/theming/appearance-admin.js").read_text()
+    assert re.search(r"if \(remove\?\.checked\) \{?\s*reloadPreviews\(\);", script)

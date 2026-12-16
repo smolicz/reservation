@@ -64,13 +64,23 @@ def preview_appearance(params) -> Appearance:
     for name, allowed in _CHOICES.items():
         if params.get(name) in allowed:
             setattr(preview, name, params[name])
+    # Trimmed as the form trims on saving, so the preview shows what Save keeps.
     if "club_name" in params:
-        preview.club_name = params["club_name"][:100]
+        preview.club_name = params["club_name"].strip()[:100]
     if "welcome_text" in params:
-        preview.welcome_text = params["welcome_text"][:1000]
+        preview.welcome_text = params["welcome_text"].strip()[:1000]
     if params.get("cover_focus") in Appearance.CoverFocus.values:
         preview.cover_focus = params["cover_focus"]
     return preview
+
+
+def _preview_src(base_url: str, params: dict) -> str:
+    """A preview address short enough for the server (Ruling 49, as the script does)."""
+    url = f"{base_url}?{urlencode(params)}"
+    if len(url) > 8000:
+        params = {key: value for key, value in params.items() if key != "welcome_text"}
+        url = f"{base_url}?{urlencode(params)}"
+    return url
 
 
 def _sample_session() -> Session:
@@ -260,14 +270,16 @@ class AppearanceAdmin(admin.ModelAdmin):
         look = _look_of(obj)  # never None: there is no add page
         context["presets"] = PRESETS
         email_url = reverse("admin:theming_appearance_email_preview")
-        text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text}
+        # After a failed save obj carries the typed values, so the first previews match the form.
+        text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text,
+                "cover_focus": obj.cover_focus}
         context["previews"] = [
             {
                 "mode": mode,
                 "label": label,
                 "title": title,
                 "base_url": base_url,
-                "url": f"{base_url}?{urlencode({**look, **extra})}",
+                "url": _preview_src(base_url, {**look, **extra}),
                 "css_class": css_class,
                 "sandbox": sandbox,
             }

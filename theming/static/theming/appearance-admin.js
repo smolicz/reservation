@@ -2,6 +2,33 @@
 // Appearance page extras; the form works without them.
 (function () {
   const script = document.currentScript;
+  const frames = document.querySelectorAll("iframe[data-preview-mode]");
+  let page = "home";
+  // Without the look fields (view only) a page change keeps each preview's own address.
+  let reloadPreviews = function () {
+    for (const frame of frames) {
+      if (!frame.hasAttribute("data-fit-height")) {
+        const url = new URL(frame.src);
+        url.searchParams.set("page", page);
+        frame.src = url;
+      }
+    }
+  };
+
+  // The page switch: two buttons, not form fields, so nothing extra is posted.
+  const pageSwitch = document.getElementById("appearance-page-switch");
+  if (pageSwitch) {
+    const buttons = pageSwitch.querySelectorAll("button[data-page]");
+    for (const button of buttons) {
+      button.addEventListener("click", function () {
+        page = button.dataset.page;
+        buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+        reloadPreviews();
+      });
+    }
+    pageSwitch.hidden = false;
+  }
+
   const form = document.getElementById("appearance_form");
   if (!form) {
     return;
@@ -11,11 +38,9 @@
   if (names.some((name) => !fields[name]) || !form.elements.logo_upload) {
     return;
   }
-  const frames = document.querySelectorAll("iframe[data-preview-mode]");
   const sixDigits = /^#[0-9a-f]{6}$/i;
   const { club_name: clubName, welcome_text: welcome, cover_focus: focus, remove_cover: remove, cover_upload: coverUpload } = form.elements;
   let timer = null;
-  let page = "home";
   let coverUrl = null; // object URL of the chosen cover file; it never leaves the browser
 
   function previewUrl(frame) {
@@ -39,12 +64,12 @@
     return url;
   }
 
-  function reloadPreviews() {
+  reloadPreviews = function () {
     clearTimeout(timer);
     for (const frame of frames) {
       frame.src = previewUrl(frame);
     }
-  }
+  };
 
   function reloadSoon() {
     clearTimeout(timer);
@@ -161,19 +186,9 @@
   upload.onchange = logoChosen;
   logoChosen();
   coverChosen();
-
-  // The page switch: two buttons, not form fields, so nothing extra is posted.
-  const pageSwitch = document.getElementById("appearance-page-switch");
-  if (pageSwitch) {
-    const buttons = pageSwitch.querySelectorAll("button[data-page]");
-    for (const button of buttons) {
-      button.addEventListener("click", function () {
-        page = button.dataset.page;
-        buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
-        reloadPreviews();
-      });
-    }
-    pageSwitch.hidden = false;
+  // A remove tick restored after a failed save: the first previews still show the cover.
+  if (remove?.checked) {
+    reloadPreviews();
   }
 
   // A chosen cover file shows in the previews from an object URL, revoked when the file changes.
