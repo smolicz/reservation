@@ -149,6 +149,114 @@ These amend §2; where they differ, they win.
   small line drawing, never a 300×150 black shape. The sprite's cap stays at 4,000 bytes,
   and a test checks it holds the twelve ids and nothing else.
 
+## 5. What was built (Rulings 2050a–2050q)
+
+**Files.** `signups/models.py` (`SIGN_CHOICES`, `SIGN_KEYS`, `Category.sign`,
+`Category.sign_key`); `signups/migrations/0017_category_sign.py`;
+`signups/static/signups/signs.svg` (new, 1,899 of its 4,000 bytes);
+`signups/static/signups/signs.css` (new, 1,048 of its 1,400 bytes);
+`signups/templatetags/categories.py` (`ink_on`, `sign_svg`, `category_badge`;
+`category_dot` gives the badge); `signups/categories.py` (`any_sign`); `signups/views.py`
+(`has_signs` for the home and session pages); `home.html` and `session_detail.html` (the
+link); `theming/admin.py` (`has_signs` for the editor's home preview); `signups/admin.py`
+(`SignRadios`, `CategoryBoxes`, `CategoryAdmin`); `signups/demo.py`; `README.md`;
+`docs/test-tour.md`; `tests/test_category_signs.py` (new). Re-pinned: three round 35 tests in
+`tests/test_category_colours.py` (the field list, the list's columns, the examples' row, whose
+colours now fill discs) and one in `tests/test_family_question_words.py`, which looked for the
+word "pram" from an example answer and now finds `#sign-pram`; it looks for "a pram for".
+
+**New English strings.** `sign` (the field's name: «Sign:», the list's «Sign»);
+`No sign`; with msgctxt `category sign`: `Ball`, `Brush`, `Music`, `Leaf`, `Book`, `Pram`,
+`Water`, `Cooking`, `Science`, `Games`, `Tent`, `Star`.
+
+- **2050a — the drawings.** Twelve symbols, drawn by hand on the 24×24 grid with paths and
+  circles only, every named point within 2–22: a ball (a circle and two seams bowing
+  inwards); an artist's brush (handle, a ferrule band and a comma-shaped tip); two notes on
+  one beam, their heads small circles that the stroke closes, so they read as solid; a leaf
+  whose stalk runs on into it as the midrib; an open book with curved pages; a pram (a closed
+  hood, a bowl body, a hooked handle, two wheels); two gentle waves; a pot with side handles
+  and two wavy lines of steam; a flask with a liquid line; a jigsaw piece (knobs at the top
+  and right, a hollow on the left); a tent with crossed poles and a door; a five-pointed
+  star. Looked at in Chromium at 16, 24 and 48 px and in all seven discs. Redrawn after that
+  look: the brush many times (it read as a pen, a feather or a spoon at 16 px until the tip
+  became a full comma and the ferrule a band); the jigsaw piece (with two small knobs it read
+  as a mug in a 14 px disc; bigger knobs and the hollow made it a puzzle piece); the pot (now
+  closed, with side handles and taller steam); the waves (half-circle waves were too busy at
+  16 px); the tent (crossed poles and a door added); the notes (solid-looking heads); the
+  pram (moved one unit left to keep within the padding). Each symbol is on a line of its own
+  in the file; no comments.
+- **2050b — the labels' context.** The twelve labels carry msgctxt `category sign`, so
+  «Water» or «Games» can mean something else elsewhere; a Translators comment says what
+  they are. «No sign» and «sign» have none, as the colours' words have none.
+- **2050c — no template swap.** `category_dot` keeps its name and gives the badge when there
+  is a sign (Ruling 2022), so `_category_row.html` and `_category_labels.html` needed no
+  change (Ruling 2023 is met without touching them). One place builds the markup.
+- **2050d — the class names.** The disc is `<i class="sign-disc">`, not `badge`: the admin
+  already has `gl-badge`. The sign is `<svg class="sign">`.
+- **2050e — on the line of the name.** The disc is an `inline-block` with the sign inside as a
+  block (`margin: .1875em`), so its baseline is its bottom edge; `vertical-align: -.25em` puts
+  its centre .375em above the baseline, where the dot's centre is. The bare sign
+  (`vertical-align: -.1875em`) has the same centre. An `inline-grid` disc was tried first:
+  its baseline is the drawing's bottom, and it sat 3.7 px low in the labels.
+- **2050f — forced colours.** The disc is `box-sizing: content-box`, so the 1px ring goes
+  outside and the sign stays centred (22 px instead of 20). The sign in a disc is
+  `CanvasText`; a bare sign keeps `currentColor`, the colour of its name (`LinkText` in the
+  chips), so a sign never differs from its own name.
+- **2050g — no ring outside forced colours.** The dot has a ring in the text's colour, as a
+  yellow dot alone would vanish on white; the disc carries a sign at 4.5:1 or more (Ruling
+  2021), so its shape shows on every page colour. signs.css sets no colour of its own.
+- **2050h — which categories count.** Home: the row's categories (a chosen one keeps the
+  others in the row) and the labels of the listed sessions; not the spotlight's, which
+  shows no categories, and not the month overview's dots. Session page: its own and those
+  of «More sessions», worked out in one line after the context. Round 63's date chips («More
+  dates» on the home page, «Other dates» on a session's page) show no categories, so they
+  bring no sign; a gathered card shows its first date's labels, which the home's line
+  counts.
+- **2050i — the editor's preview.** `home_preview_context` passes `has_signs` too (one line in
+  `theming/admin.py`): the preview shows the labels of the real first three sessions, and
+  without the CSS a disc would be a coloured box. The session preview's sample session has no
+  categories.
+- **2050j — the link's place.** home.html: last in the `scripts` block, after cover.css. On
+  the session page the link has a line of its own between answer.css and the scripts, inside
+  its own `{% if %}`, so a page without signs keeps every byte and the change is whole lines.
+- **2050k — spacing.** `margin-inline-end: .3em` after a sign or disc that sits directly in a
+  `.category-label`, an admin `label` or the list's `.nowrap`; the chips keep their gap, so
+  no double space there.
+- **2050l — the admin grid.** `#id_sign` is a grid with `flex: 1` (as a flex item it otherwise
+  shrinks to its content: one column of thirteen) and `minmax(10rem, 1fr)` columns: 10rem is
+  the admin label's own minimum of 160px, so the columns line up with the colours'. Grid items
+  are centred, so «No sign» sits level with the drawings; each label is an `inline-flex` row:
+  radio, 24 px sign, name.
+- **2050m — one choice field for both.** `CategoryAdmin.radio_widgets` maps `colour` to
+  `ColourRadios` and `sign` to `SignRadios`; `formfield_for_choice_field` gives both the
+  radio_fields class and `LabelWithId`.
+- **2050n — saving.** An unknown stored sign shows as «No sign» (`get_object`), a posted
+  unknown key is refused like an unknown colour, and a post without a sign (a form from before
+  this round) saves «No sign».
+- **2050o — the ink function.** `ink_on` refuses anything that is not a value of COLOUR_HEX,
+  even the same colour in small letters.
+- **2050p — the sprite test.** It checks the twelve ids in order and nothing else, the
+  viewBox, no paint, class, style or transform on any shape, only paths and circles, every
+  named point within the 2–22 padding, and the cap with `<=`.
+- **2050q — the browser numbers** (Chromium, port 8632, one admin login):
+  - Members' pages, home (list and picture cards, all and one category chosen) and two session
+    pages, at 390 and 1280 px, light, dark and forced colours: nothing
+    scrolls sideways (0 px); every badge is on one line with the start of its name, its
+    centre within 0.41 px of the name's (with «Larger text» within 0.45 px); 4.8–5.7 px
+    between a badge and its name. Sizes at 16 px text (chips): disc 20×20 with a 14×14 sign,
+    bare sign 18×18; at 17 px (labels) disc 21.25 with a 14.88 sign, bare sign 19.13; with
+    «Larger text» the chips' disc 22.5 and the labels' 23.91. In forced colours the disc is
+    22×22 with its 1 px ring; ring and sign are CanvasText, a bare sign in a chip LinkText.
+    Every drawing loads through the external `<use>` (its box is not empty). A long name
+    («Camping weekend») may wrap inside its label, with the sign on the first line.
+    axe: no violation on any of these pages, with or without signs.
+  - Admin: the category page's signs at 24×24 in 4 columns × 4 rows at 1280 and 2 × 7 at 390,
+    no overflow; the list's signs 14.6 px (13 px text); the session form's boxes disc 16.25,
+    bare sign 14.6 at 1280. axe: nothing on the category page; the list's 14 order boxes without a
+    label and one empty table header on the session form are the same without signs.
+  - The contact sheet of the twelve, light and dark, plain at 16/24/48 px and in each colour's
+    disc at 16 and 24 px text, was looked at at deviceScaleFactor 2.
+
 ## 4. Sources
 
 - An icon next to a text label is recognised faster and with fewer errors, and a tooltip should
