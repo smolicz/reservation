@@ -99,10 +99,14 @@ def test_the_empty_home_page_still_has_the_card(client):
     assert club_calendar_links().webcal in html
 
 
-def test_the_card_is_absent_in_the_theme_preview(admin_client):
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_card_is_absent_in_the_theme_preview(admin_client, mode):
     make_session()
-    response = admin_client.get("/admin/theming/appearance/preview/", **EN)
+    response = admin_client.get(
+        "/admin/theming/appearance/preview/", {"page": "home", "mode": mode}, **EN
+    )
     html = response.content.decode()
+    assert "<h1>Upcoming sessions</h1>" in html  # the home page did render
     assert "subscribe-heading" not in html
     assert "webcal://" not in html
 
@@ -110,7 +114,8 @@ def test_the_card_is_absent_in_the_theme_preview(admin_client):
 def test_the_card_is_hidden_in_print():
     css = CSS.read_text()
     printed = re.search(r"@media print \{(.*?)\n\}", css, re.S).group(1)
-    assert re.search(r"[^}]*\.subscribe\b[^{]*\{[^}]*display: none", printed)
+    # .subscribe itself, not .subscribe-links, in a rule that hides it
+    assert re.search(r"(?:^|[\s,])\.subscribe(?=\s*[,{])[^{]*\{[^}]*display: none", printed)
 
 
 def test_css_budget_for_this_round():

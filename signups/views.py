@@ -17,9 +17,9 @@ from signups import ratelimit, services
 from signups.forms import NumbersForm, SignupForm
 from signups.calendar import club_ics, session_ics
 from signups.links import club_calendar_links, signup_urls
-from theming.theme import club_name
 from signups.pictures import picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
+from theming.theme import club_name
 
 
 def _session_state(session, now) -> str:
