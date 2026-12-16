@@ -1,5 +1,8 @@
 from django.contrib import admin, messages
+from django.contrib.admin.widgets import AdminSplitDateTime
+from django.forms.models import BaseInlineFormSet
 from django.utils import timezone
+from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
@@ -44,14 +47,46 @@ class ConfirmedByDefaultMixin:
         return super().formfield_for_choice_field(db_field, request, **kwargs)
 
 
-class SignupInline(ConfirmedByDefaultMixin, admin.TabularInline):
+class NamedFieldsMixin:
+    """Names the boxes Django shows without a <label>, so screen readers can say them.
+
+    The date/time widget writes "Date:" and "Time:" as plain text, and a tabular
+    inline has only column headings; each box gets its field's label instead.
+    """
+
+    name_every_field = False
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if field is None:
+            return None
+        label = capfirst(db_field.verbose_name)
+        if isinstance(field.widget, AdminSplitDateTime):
+            date, time = field.widget.widgets
+            date.attrs["aria-label"] = format_lazy(_("{field}, date"), field=label)
+            time.attrs["aria-label"] = format_lazy(_("{field}, time"), field=label)
+        elif self.name_every_field:
+            field.widget.attrs.setdefault("aria-label", label)
+        return field
+
+
+class SignupFormSet(BaseInlineFormSet):
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        if "DELETE" in form.fields:  # the "Delete?" column: a heading, no label
+            form.fields["DELETE"].widget.attrs["aria-label"] = _("Delete")
+
+
+class SignupInline(NamedFieldsMixin, ConfirmedByDefaultMixin, admin.TabularInline):
+    name_every_field = True  # a table row: column headings only, no labels
     model = Signup
+    formset = SignupFormSet
     fields = ["name", "email", "adults", "children", "status", "late_cancel", "no_show"]
     extra = 0
 
 
 @admin.register(Session)
-class SessionAdmin(admin.ModelAdmin):
+class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     list_display = ["title", "starts_at", "place", "headcount_display", "max_people", "is_live"]
     search_fields = ["title", "place"]
     date_hierarchy = "starts_at"

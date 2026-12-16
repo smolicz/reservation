@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 01:41+0100\n"
+"POT-Creation-Date: 2026-12-16 01:45+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -23,6 +23,14 @@ msgstr[0] ""
 msgstr[1] ""
 "%(count)d E-Mails konnten nicht gesendet werden. Bitte informieren Sie diese "
 "Personen selbst."
+
+#, python-brace-format
+msgid "{field}, date"
+msgstr "{field}, Datum"
+
+#, python-brace-format
+msgid "{field}, time"
+msgstr "{field}, Zeit"
 
 msgid "headcount"
 msgstr "Teilnehmerzahl"
