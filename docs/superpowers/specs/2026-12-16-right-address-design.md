@@ -175,3 +175,108 @@ cancelled.", a link leads to the coming sessions.
 - Checking that a domain has mail servers (DNS) — needs the network on every sign-up.
 - Resending the email from the sent page — signing up again already does that.
 - Changing the address of a confirmed sign-up on the manage page.
+
+## 8. Builder check (read-only) and what it settles
+
+A read-only pass against the code found the following. Each point is now part of the
+spec.
+
+1. **CSS budget.** `tests/test_friendly_edges_css.py` caps `site.css` at 17000 bytes,
+   with about 100 bytes left (round 24 raises it to 18000 in four tests). The round
+   raises the cap by the least it needs, in steps of 500, in every test that holds it.
+   New rules use new selectors only; existing selectors are not edited, so the tests
+   that look rules up by exact selector keep passing. Any `font-size` must be one the
+   `font_sizes` check already allows.
+2. **aria-describedby.** The email field has none today, and the help text has no id.
+   The form sets `aria-describedby="email-help mail-hint"` on the email widget in
+   `SignupForm.__init__`. The template gives the help paragraph `id="email-help"` and
+   renders an empty `<p class="mail-hint" id="mail-hint">` holding a permanent
+   `role="status"` span, so the live region exists before it speaks. This changes
+   Ruling 269: the paragraph is not toggled with `hidden`. It is empty (and takes no
+   space) until the script fills the span. `tests/test_first_steps.py:426` asserts no
+   `aria-describedby` on some page, so check that it is not the session page.
+3. **Script tag.** Add `<script src="{% static 'signups/address.js' %}" defer></script>`
+   *after* the steppers tag, in the same open-or-full condition. Leave the steppers tag
+   exactly as it is (`test_design.py:132`). The sent page gets `{% load static %}` and
+   a `scripts` block.
+4. **Strings.** Use `{% translate "Did you mean {address}?" %}` (not blocktranslate),
+   with a `{# Translators: keep {address} #}` comment, in a `data-` attribute. The sent
+   page uses the same `{address}` split for "We sent it to {address}." The fix link
+   text "Sign up again with the right address" and "Not your address?" are plain
+   msgids.
+5. **Sent page context.** `session.public_id` is enough, and no view change is needed
+   for the address part.
+6. **Stale entries.** The entry is written on `submit`, also when the server then
+   rejects the form (429, invalid, closed) or the honeypot path leads to the sent page.
+   Accepted: the next successful submit overwrites it, and the address shown was typed
+   in this tab for this session. The script also removes the entry when the session
+   page is shown with errors in the form (`.errorlist` present, or a non-field error),
+   so a failed attempt never shows on a later sent page.
+7. **Steppers.** Setting `value` fires no event. After filling each number field, the
+   script dispatches `new Event("input", {bubbles: true})`, as `steppers.js` does
+   itself, so the − and + states follow. `steppers.js` is not edited (its size and
+   strings are tested).
+8. **Old people lines.** `tests/test_design.py:121-123` and
+   `tests/test_waiting_member_pages.py:99` assert the old member-page strings, and are
+   rewritten to the word counts. The emails, the admin attendance list and their
+   msgids ("Adults: …") stay. The manage page msgid "%(name)s — Adults: …" goes out of
+   use and is dropped from the .po by `makemessages --no-obsolete`.
+9. **Plural msgids.** Use exactly
+   `{% blocktranslate count n=signup.adults %}{{ n }} adult{% plural %}{{ n }} adults{% endblocktranslate %}`
+   (and child/children, person/people) so the existing German entries are reused.
+10. **0 and 0.** Only reachable through the admin. Test it with
+    `make_signup(adults=0, children=0)`. Also test the one-sided cases ("2 adults" alone,
+    "3 children" alone).
+11. **Map link markup.** `tests/test_map_link.py:171-174` asserts
+    `<span>{PLACE} · <a …>Open map</a></span>` and is rewritten to the new markup. The
+    link text and `rel="noreferrer"` stay (`test_map_link.py:188`,
+    `test_german_round13.py:43`). `.facts dd` and `.party` are flex rows with an icon.
+    The place and the link sit in one `<span>`, and the link is `display: block` with
+    `min-block-size: 1.5rem`. Check at 390 px.
+12. **Browser tests.** There is no Playwright or axe in the test suite, and no browser
+    in the venv. Settled:
+    - The suggestion function is pure, so it lives in `address.js` behind a tiny export
+      guard (`if (typeof module === "object") module.exports = {suggest: …}`). A pytest
+      test runs the typo table through `node` with `subprocess`, and is skipped when
+      `node` is not on PATH.
+    - The fill, focus, sessionStorage and axe checks run by hand with the machine's
+      Chromium, and their results go into the report. No browser test is checked in.
+13. **No external URLs** in `address.js`, comments included
+    (`test_no_external_urls_in_static_or_templates`).
+14. **CSP.** HTML pages have none, so nothing blocks the script.
+15. **Privacy.** The new sentence is its own `<p>` after the cookie paragraph. Check
+    `tests/test_previews_privacy.py` for exact assertions.
+16. **Edge cases.**
+    - No "@", an empty domain, or a domain without a dot gives no hint.
+    - Use `focus()` then `select()`.
+    - `#fix-address` has no target element. The script reads `location.hash` and,
+      after filling, replaces the hash with `history.replaceState`, so a reload does
+      not refill the form.
+    - On a full session the waiting-list form is filled the same way.
+
+**Rulings 277–278 (checked by me against the code).**
+
+- `_session_state` is used only by `session_detail`.
+- `tests/test_member_share.py::test_no_share_button_when_full_closed_or_cancelled`
+  builds an ended session and only asserts that there is no share button, which still
+  holds.
+- No test asserts the "closed" notice text. Add tests:
+  - "over" shows the notice and the home link, with no `cal-link`, no capacity bar and
+    no form;
+  - a session that has started but not ended keeps "Sign-up for this session is
+    closed." and the calendar link;
+  - a cancelled session shows the home link.
+- "See upcoming sessions" exists in the .po ("Kommende Anlässe ansehen").
+- The view needs `"over"` in `_session_state`, a one-line change, so "no view change"
+  in §8.5 applies to the sent page only.
+
+**Addendum from the builder check for 277–278.**
+
+- In the template, the calendar paragraph (line 12) and the capacity include (line 16)
+  change from `state != "cancelled"` to also exclude `"over"`.
+- Before the "closed" branch, add `{% elif state == "over" %}`.
+- Both "cancelled" and "over" end with `<p class="way-on"><a href="{% url 'home' %}">…</a></p>`.
+- The hero's `is-cancelled` class stays for cancelled only.
+- The German for "This session has taken place." is "Dieser Anlass hat stattgefunden."
+- `tests/test_poster.py:194` is a poster page and is not touched.
+- Factories default `ends_at` to `starts_at + 2h`, so tests pass both times.
