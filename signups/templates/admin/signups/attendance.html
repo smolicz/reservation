@@ -37,6 +37,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <p>{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</p>
 <p>{{ session.place }}</p>
 <p>{% blocktranslate with adults=adults children=children total=total %}Adults: {{ adults }} · Children: {{ children }} · Total: {{ total }}{% endblocktranslate %}</p>
+{% if waiting_count %}<p>{% blocktranslate with n=waiting_count %}On the waiting list: {{ n }}{% endblocktranslate %}</p>{% endif %}
 <p><button type="button" class="button" data-print hidden>{% translate "Print" %}</button>
 <span class="attendance-hint">{% translate "You can also use your browser's print command." %}</span></p>
 {% if pending_count %}

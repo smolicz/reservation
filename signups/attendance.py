@@ -36,5 +36,6 @@ def attendance_view(request, pk: int):
         "children": children,
         "total": adults + children,
         "pending_count": sum(1 for s in signups if s.status == Signup.Status.PENDING),
+        "waiting_count": sum(1 for s in signups if s.status == Signup.Status.WAITING),
     }
     return render(request, "admin/signups/attendance.html", context)

@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
+from django.db import transaction
 from django.forms.models import BaseInlineFormSet
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
@@ -25,6 +26,18 @@ def _prepare_for_save(signup: Signup, is_new: bool) -> None:
         signup.cancelled_at = now
     if signup.status != Signup.Status.CANCELLED:
         signup.cancelled_at = None
+    if signup.status == Signup.Status.WAITING:
+        signup.waiting_since = signup.waiting_since or now
+    else:
+        signup.waiting_since = None
+
+
+def _move_up_sessions(session_ids) -> list[Signup]:
+    """Give free places in each of these sessions to the waiting list. Returns who moved up."""
+    moved = []
+    for session in Session.objects.filter(pk__in=set(session_ids)):
+        moved += services.move_up(session)
+    return moved
 
 
 def _warn_failed(request, failed: int) -> None:
@@ -328,8 +341,12 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
         changed = {"starts_at", "place"} & set(form.changed_data)
+        failed = 0
         if change and changed and not form.instance.is_cancelled:
-            _warn_failed(request, services.session_changed(form.instance))
+            failed += services.session_changed(form.instance)
+        # Every save can free places: a higher maximum, a deregistered or deleted sign-up.
+        failed += services.send_moved_up(services.move_up(form.instance))
+        _warn_failed(request, failed)
 
     @admin.action(description=_("Cancel selected sessions"))
     def cancel_sessions(self, request, queryset):
@@ -346,12 +363,36 @@ class SignupAdmin(ConfirmedByDefaultMixin, admin.ModelAdmin):
     ]
     list_filter = ["status", "late_cancel", "no_show", "manual", "session"]
     search_fields = ["name", "email"]
-    fields = ["session", "name", "email", "adults", "children", "status", "late_cancel", "no_show"]
+    fields = [
+        "session", "name", "email", "adults", "children", "status", "waiting_since",
+        "late_cancel", "no_show",
+    ]
+    readonly_fields = ["waiting_since"]
     actions = ["mark_no_show", "clear_no_show"]
 
     def save_model(self, request, obj, form, change):
+        old_session_id = (
+            Signup.objects.filter(pk=obj.pk).values_list("session_id", flat=True).first()
+            if change else None
+        )
         _prepare_for_save(obj, is_new=not change)
         super().save_model(request, obj, form, change)
+        moved = _move_up_sessions([obj.session_id, old_session_id] if old_session_id else [obj.session_id])
+        _warn_failed(request, services.send_moved_up(moved))
+
+    def delete_model(self, request, obj):
+        with transaction.atomic():
+            session_id = obj.session_id
+            super().delete_model(request, obj)
+            moved = _move_up_sessions([session_id])
+        _warn_failed(request, services.send_moved_up(moved))
+
+    def delete_queryset(self, request, queryset):
+        with transaction.atomic():
+            session_ids = list(queryset.values_list("session_id", flat=True))
+            super().delete_queryset(request, queryset)
+            moved = _move_up_sessions(session_ids)
+        _warn_failed(request, services.send_moved_up(moved))
 
     @admin.action(description=_("Mark as no-show"))
     def mark_no_show(self, request, queryset):

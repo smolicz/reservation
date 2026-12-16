@@ -30,6 +30,7 @@ def coming_up(user, limit=5):
                 0,
             ),
             pending=Count("signups", filter=Q(signups__status=Signup.Status.PENDING)),
+            waiting=Count("signups", filter=Q(signups__status=Signup.Status.WAITING)),
         )
         .order_by("starts_at", "pk")[:limit]
     )
