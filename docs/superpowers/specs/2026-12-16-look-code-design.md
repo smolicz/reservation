@@ -258,7 +258,10 @@ A read-only check against the code. Where these rulings differ from §2 and §3,
   - «Noch nicht gespeichert.» is drawn by the script, for editors only.
   - The server's `max_length=400` counts the raw text, which leaves room for any wrapping.
 
-## 5. What was built (Rulings 887–895)
+## 5. What was built (Rulings 887–889, 896–899)
+
+Rulings 892–895 were taken on the main branch while this round was built, so the
+build's four last rulings are numbered 896–899 here.
 
 - **Where it is:**
   - `theming/look_code.py` writes and reads the code (`look_code`, `read_look_code`).
@@ -295,15 +298,15 @@ A read-only check against the code. Where these rulings differ from §2 and §3,
   start, so screen readers follow them:
   - an empty `role="status"` span in the code's row;
   - another after the paste box, from a small widget (`PasteCodeInput`).
-- **Ruling 892 — the script fills on `input` only (refines Ruling 879).** A paste fires
+- **Ruling 896 — the script fills on `input` only (refines Ruling 879).** A paste fires
   `input` once it has landed, and `change` brings nothing that `input` has not seen. A
   readable code fills again each time the box is edited, which changes nothing.
-- **Ruling 893 — the error's colour.** `aria-invalid` on the paste box gives the note
+- **Ruling 897 — the error's colour.** `aria-invalid` on the paste box gives the note
   the error colour. It is set on blur for an unreadable code, and cleared once a code
   reads.
-- **Ruling 894 — «same» is written, not read.** The script's `parse()` leaves a heading
+- **Ruling 898 — «same» is written, not read.** The script's `parse()` leaves a heading
   font that equals the text font as it is. `make()`, `look_code()` and
   `read_look_code()` write or read it as `same`.
-- **Ruling 895 — the 400 characters.** Django checks `max_length` on the text after
+- **Ruling 899 — the 400 characters.** Django checks `max_length` on the text after
   stripping. The form takes over a pasted look only when that same text is at most 400
   characters, so a code the field refuses never reaches the look fields.
