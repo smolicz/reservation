@@ -329,8 +329,8 @@ def test_the_category_form_offers_the_colours_as_radio_buttons_with_dots(admin_c
 
     from signups.admin import CategoryAdmin
 
-    assert CategoryAdmin.fields == ["name", "order", "colour"]
-    assert CategoryAdmin.radio_fields == {"colour": django_admin.HORIZONTAL}
+    assert CategoryAdmin.fields == ["name", "order", "colour", "sign"]  # the sign since round 64
+    assert CategoryAdmin.radio_fields == {"colour": django_admin.HORIZONTAL, "sign": django_admin.HORIZONTAL}
     html = admin_page(admin_client, reverse("admin:signups_category_add"))
     # One group, named by the field's label, like the session's boxes (Ruling 300).
     assert '<label id="id_colour_label">Colour:</label>' in html
@@ -367,7 +367,7 @@ def test_the_category_list_has_a_colour_column_after_the_name(admin_client):
     Category.objects.create(name="Old", order=3, colour="teal")
     html = admin_page(admin_client, reverse("admin:signups_category_changelist"))
     columns = re.findall(r'<th scope="col" class="[^"]*column-(\w+)', html)
-    assert columns == ["name", "colour_column", "order", "coming_sessions"]
+    assert columns == ["name", "sign_column", "colour_column", "order", "coming_sessions"]  # round 64's sign
     assert '<th scope="col" class="column-colour_column">\n   \n   <div class="text"><span>Colour</span></div>' in html
     cells = re.findall(r'<td class="field-colour_column">(.*?)</td>', html)
     # On one line: at 320 px the cell would leave the dot alone (the browser check).
@@ -436,4 +436,5 @@ def test_the_examples_show_their_dots_on_the_home_page(client, settings):
     settings.LANGUAGE_CODE = "en"
     demo.create_examples()
     nav = re.search(r'<nav class="category-row".*?</nav>', home(client), re.S).group(0)
-    assert [m for m in DOTS.findall(nav)] == [dot("orange"), dot("sky"), dot("green")]
+    # Since round 64 they have signs too, in discs of their colours (Ruling 2029).
+    assert re.findall(r'style="background:(#[0-9A-F]{6})', nav) == [PALETTE["orange"], PALETTE["sky"], PALETTE["green"]]

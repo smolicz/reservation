@@ -500,3 +500,153 @@ def test_forced_colours_keep_the_shape():
 def test_site_css_is_not_touched():
     site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
     assert ".sign" not in site and "signs.css" not in site
+
+
+# ---- The organiser area (Rulings 2008, 2026) ----
+
+SIGNS_LINK = '<link href="/static/signups/signs.css" media="all" rel="stylesheet">'
+
+
+def admin_page(admin_client, url):
+    response = admin_client.get(url, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def test_the_category_form_has_the_signs_after_the_colours(admin_client):
+    from django.contrib import admin as django_admin
+    from django.urls import reverse
+
+    from signups.admin import CategoryAdmin
+
+    assert CategoryAdmin.fields == ["name", "order", "colour", "sign"]
+    assert CategoryAdmin.radio_fields == {"colour": django_admin.HORIZONTAL, "sign": django_admin.HORIZONTAL}
+    html = admin_page(admin_client, reverse("admin:signups_category_add"))
+    assert html.index('id="id_colour_label"') < html.index('id="id_sign_label"')
+    assert '<label id="id_sign_label">Sign:</label>' in html
+    group = re.search(r'<div id="id_sign" role="group" aria-labelledby="id_sign_label" '
+                      r'class="radiolist inline">(.*?</label>\n</div>)\n</div>', html, re.S).group(1)
+    assert re.findall(r'name="sign" value="([^"]*)"', group) == ["", *SIGNS]
+    # No sign first, chosen for a new category, without a picture: as Django writes it.
+    assert re.search(r'<label for="id_sign_0"><input type="radio" name="sign" value=""[^>]* checked>\n '
+                     r'No sign</label>', group)
+    for n, (key, name) in enumerate(zip(SIGNS, LABELS), start=1):
+        # The radio, then the sign, then its name.
+        assert re.search(rf'<label for="id_sign_{n}"><input type="radio" name="sign" value="{key}"[^>]*>\n '
+                         rf'{re.escape(sign(key))}{name}</label>', group)
+    assert group.count('<svg class="sign"') == 12 and "sign-disc" not in group
+    # The colours keep their seven dots, and no sign.
+    colours = re.search(r'<div id="id_colour" role="group".*?</div>\n</div>', html, re.S).group(0)
+    assert colours.count('class="dot"') == 7 and "sign" not in colours
+    assert html.count(SIGNS_LINK) == 1
+
+
+def test_the_category_form_saves_a_sign_and_refuses_an_unknown_one(admin_client):
+    from django.urls import reverse
+
+    url = reverse("admin:signups_category_add")
+    response = admin_client.post(url, {"name": "Toddlers", "order": 1, "colour": "", "sign": "pram"}, **EN)
+    assert response.status_code == 302 and Category.objects.get().sign == "pram"
+    response = admin_client.post(url, {"name": "Parents", "order": 2, "colour": "", "sign": "moon"}, **EN)
+    assert response.status_code == 200 and list(response.context["adminform"].form.errors) == ["sign"]
+    # Left out, as a form from before this round posts it: no sign.
+    assert admin_client.post(url, {"name": "Parents", "order": 2, "colour": ""}, **EN).status_code == 302
+    assert Category.objects.get(name="Parents").sign == ""
+
+
+def test_an_unknown_sign_shows_and_saves_as_no_sign(admin_client):
+    """Ruling 2001: a later version's sign shows as «No sign», so a save never stops on it."""
+    from django.urls import reverse
+
+    category = Category.objects.create(name="Toddlers", colour="sky")
+    Category.objects.filter(pk=category.pk).update(sign="moon")
+    change = reverse("admin:signups_category_change", args=[category.pk])
+    html = admin_page(admin_client, change)
+    assert re.search(r'<input type="radio" name="sign" value=""[^>]* checked>', html)
+    assert admin_client.post(change, {"name": "Toddlers", "order": 0, "colour": "sky", "sign": ""}, **EN).status_code == 302
+    category.refresh_from_db()
+    assert category.sign == "" and category.colour == "sky"
+
+
+def test_the_category_list_has_a_sign_column_after_the_name(admin_client):
+    from django.urls import reverse
+
+    Category.objects.create(name="Toddlers", colour="orange", sign="pram", order=1)
+    Category.objects.create(name="Parents", order=2)
+    Category.objects.create(name="Old", order=3, sign="moon")
+    Category.objects.create(name="Forest", order=4, sign="leaf")
+    html = admin_page(admin_client, reverse("admin:signups_category_changelist"))
+    columns = re.findall(r'<th scope="col" class="[^"]*column-(\w+)', html)
+    assert columns == ["name", "sign_column", "colour_column", "order", "coming_sessions"]
+    assert '<th scope="col" class="column-sign_column">\n   \n   <div class="text"><span>Sign</span></div>' in html
+    cells = re.findall(r'<td class="field-sign_column">(.*?)</td>', html)
+    # The bare sign, as the form shows it, and its name on one line; nothing for none.
+    assert cells == [f'<span class="nowrap">{sign("pram")}Pram</span>', "-", "-", f'<span class="nowrap">{sign("leaf")}Leaf</span>']
+    assert 'name="form-0-order"' in html and 'name="form-0-sign"' not in html  # the order alone
+    assert html.count(SIGNS_LINK) == 1
+
+
+def test_the_sessions_category_boxes_show_the_badges(admin_client):
+    from django.urls import reverse
+
+    disc_one = Category.objects.create(name="Toddlers", colour="red", sign="ball", order=1)
+    bare = Category.objects.create(name="Crafts", sign="brush", order=2)
+    dotted = Category.objects.create(name="Parents", colour="blue", order=3)
+    plain = Category.objects.create(name="Grandparents", order=4)
+    html = admin_page(admin_client, reverse("admin:signups_session_add"))
+    group = re.search(r'<div id="id_categories"[^>]*>(.*?</label>\n</div>)\n</div>', html, re.S).group(1)
+    for n, (category, mark) in enumerate([(disc_one, disc("ball", "red")), (bare, sign("brush")),
+                                          (dotted, dot("blue")), (plain, "")]):
+        assert re.search(
+            rf'<label for="id_categories_{n}"><input type="checkbox" name="categories" value="{category.pk}"[^>]*>\n '
+            rf'{re.escape(mark)}{category.name}</label>', group), category.name
+    assert html.count(SIGNS_LINK) == 1
+
+
+def test_the_admin_keeps_one_dot_rule_and_no_sign_rule_inline(admin_client):
+    from django.urls import reverse
+
+    html = admin_page(admin_client, reverse("admin:signups_category_changelist"))
+    assert len(re.findall(r"\.dot\{([^}]*)\}", html)) == 1
+    style = "".join(re.findall(r"<style>(.*?)</style>", html, re.S))
+    assert ".sign" not in style
+
+
+# ---- The examples (Ruling 2029) ----
+
+def test_the_example_categories_have_signs(settings):
+    from signups import demo
+
+    settings.LANGUAGE_CODE = "en"
+    demo.create_examples()
+    assert list(Category.objects.values_list("name", "colour", "sign", "is_example")) == [
+        ("Toddlers", "orange", "pram", True), ("School children", "sky", "book", True),
+        ("Whole family", "green", "star", True),
+    ]
+
+
+@pytest.mark.parametrize("own_sign", ["tent", ""])
+def test_a_clubs_own_category_of_an_examples_name_keeps_its_sign(settings, own_sign):
+    from signups import demo
+
+    settings.LANGUAGE_CODE = "en"
+    own = Category.objects.create(name="toddlers", order=7, colour="", sign=own_sign)
+    demo.create_examples()
+    own.refresh_from_db()
+    assert (own.sign, own.colour, own.is_example) == (own_sign, "", False)
+    assert dict(Category.objects.filter(is_example=True).values_list("name", "sign")) == {
+        "School children": "book", "Whole family": "star",
+    }
+    demo.remove_examples()
+    assert list(Category.objects.all()) == [own] and own.sign == own_sign
+
+
+def test_the_examples_show_their_badges_on_the_home_page(client, settings):
+    from signups import demo
+
+    settings.LANGUAGE_CODE = "en"
+    demo.create_examples()
+    html = home(client)
+    assert [m.group(0) for m in BADGE.finditer(nav(html))] == [
+        disc("pram", "orange"), disc("book", "sky"), disc("star", "green")]
+    assert LINK in html

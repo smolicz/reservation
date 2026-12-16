@@ -208,6 +208,8 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    **Expect:** the list of categories shows each colour; on the home page, the session
    page and the filter row a small dot in that colour stands before the category's
    name. The name always stays, so the colour is never the only sign.
+   Pick a **Sign** for one of them (for example Pram). **Expect:** on the home page its
+   picture stands before the name, in a disc of its colour; the list shows it under **Sign**.
 9. Open a session a few weeks ahead and tick **Show in the spotlight**.
    **Expect:** the home page shows it large under the heading, «Not to be missed», with
    its picture, date, place and a **Sign up** button, and still in its month below.

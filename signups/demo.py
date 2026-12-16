@@ -47,12 +47,12 @@ def _signup(session, name, adults, children, status=Signup.Status.CONFIRMED, *,
     )
 
 
-def _category(name: str, order: int, colour: str) -> Category:
-    """The club's own category of that name (any spelling), with its own colour, else a new
-    one marked as an example (Ruling 435)."""
+def _category(name: str, order: int, colour: str, sign: str) -> Category:
+    """The club's own category of that name (any spelling), with its own colour and sign, else
+    a new one marked as an example (Rulings 435, 2029)."""
     return Category.objects.get_or_create(
         name_key=category_key(name),
-        defaults={"name": name, "order": order, "colour": colour, "is_example": True},
+        defaults={"name": name, "order": order, "colour": colour, "sign": sign, "is_example": True},
     )[0]
 
 
@@ -71,10 +71,10 @@ def create_examples(now: datetime | None = None) -> list[Session]:
         cancelled, pending, waiting = (
             Signup.Status.CANCELLED, Signup.Status.PENDING, Signup.Status.WAITING
         )
-        # Three in use, so the home page shows its row of categories, with their colours.
-        toddlers = _category(_("Toddlers"), 1, "orange")
-        school_children = _category(_("School children"), 2, "sky")
-        whole_family = _category(_("Whole family"), 3, "green")
+        # Three in use, so the home page shows its row of categories, with their colours and signs.
+        toddlers = _category(_("Toddlers"), 1, "orange", "pram")
+        school_children = _category(_("School children"), 2, "sky", "book")
+        whole_family = _category(_("Whole family"), 3, "green", "star")
 
         gym = _session(
             _next_saturday(today), (10, 0), (11, 30), max_people=20, picture="gym",

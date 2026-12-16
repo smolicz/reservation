@@ -34,7 +34,7 @@ from signups.models import COLOUR_HEX, Category, Session, SessionPicture, Signup
 from signups.organiser import fill_percent, people_words, with_numbers
 from signups.reminders import reminder_opens_at
 from signups.sharing import share_text, whatsapp_url
-from signups.templatetags.categories import colour_dot
+from signups.templatetags.categories import category_dot, colour_dot, sign_svg
 from signups.templatetags.daywords import time_range
 
 
@@ -388,15 +388,19 @@ class SpotlightFilter(admin.BooleanFieldListFilter):
 
 class CategoryBoxes(forms.CheckboxSelectMultiple):
     """The session's categories: one group of boxes, named by the field's label (Ruling 300),
-    each with the category's dot before its name, as the members see it (Ruling 433)."""
+    each with the category's dot or sign before its name, as the members see it (Rulings 433,
+    2023)."""
 
     template_name = "signups/widgets/category_boxes.html"
     option_template_name = "signups/widgets/dot_option.html"
 
+    class Media:
+        css = {"all": ["signups/signs.css"]}  # Ruling 2026
+
     def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
         option = super().create_option(name, value, label, selected, index, subindex, attrs)
         category = getattr(value, "instance", None)
-        option["dot"] = colour_dot(category.colour_hex) if isinstance(category, Category) else ""
+        option["dot"] = category_dot(category) if isinstance(category, Category) else ""
         return option
 
 
@@ -410,6 +414,22 @@ class ColourRadios(AdminRadioSelect):
     def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
         option = super().create_option(name, value, label, selected, index, subindex, attrs)
         option["dot"] = colour_dot(COLOUR_HEX.get(value, ""))
+        return option
+
+
+class SignRadios(AdminRadioSelect):
+    """A category's sign: one group named by the field's label, after the colours; each choice
+    the radio, then the sign, then its name; «No sign» first, as Django writes it (Ruling 2026)."""
+
+    template_name = "signups/widgets/category_boxes.html"
+    option_template_name = "signups/widgets/dot_option.html"
+
+    class Media:
+        css = {"all": ["signups/signs.css"]}
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        option["dot"] = sign_svg(value)
         return option
 
 
@@ -1412,17 +1432,22 @@ class SignupAdmin(ConfirmedByDefaultMixin, AnswerBoxMixin, admin.ModelAdmin):
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    """The club's categories: the name and colour on its own page, the order right in the list."""
+    """The club's categories: the name, colour and sign on its own page, the order right in the list."""
 
-    list_display = ["name", "colour_column", "order", "coming_sessions"]
+    list_display = ["name", "sign_column", "colour_column", "order", "coming_sessions"]
     list_editable = ["order"]
-    fields = ["name", "order", "colour"]
-    radio_fields = {"colour": admin.HORIZONTAL}
+    fields = ["name", "order", "colour", "sign"]
+    radio_fields = {"colour": admin.HORIZONTAL, "sign": admin.HORIZONTAL}
+    radio_widgets = {"colour": ColourRadios, "sign": SignRadios}
+
+    class Media:
+        css = {"all": ["signups/signs.css"]}  # for the list's signs (Ruling 2026)
 
     def formfield_for_choice_field(self, db_field, request, **kwargs):
-        if db_field.name != "colour":
+        widget = self.radio_widgets.get(db_field.name)
+        if widget is None:
             return super().formfield_for_choice_field(db_field, request, **kwargs)
-        kwargs["widget"] = ColourRadios(attrs={"class": "radiolist inline"})  # radio_fields' class
+        kwargs["widget"] = widget(attrs={"class": "radiolist inline"})  # radio_fields' class
         field = super().formfield_for_choice_field(db_field, request, **kwargs)
         field.bound_field_class = LabelWithId
         return field
@@ -1433,6 +1458,8 @@ class CategoryAdmin(admin.ModelAdmin):
             # A colour this version does not know (a later version's, say) shows no dot; the
             # form shows it as «No colour», so a save never stops on it (Ruling 526).
             category.colour = ""
+        if category is not None and not category.sign_key:
+            category.sign = ""  # the same for a sign (Rulings 2001, 2026)
         return category
 
     def get_queryset(self, request):
@@ -1452,6 +1479,13 @@ class CategoryAdmin(admin.ModelAdmin):
         if not obj.colour_hex:
             return self.get_empty_value_display()
         return format_html('<span class="nowrap">{}{}</span>', colour_dot(obj.colour_hex), obj.get_colour_display())
+
+    @admin.display(description=Category._meta.get_field("sign").verbose_name)
+    def sign_column(self, obj):
+        """The bare sign and its name on one line, as the form shows them; nothing for none."""
+        if not obj.sign_key:
+            return self.get_empty_value_display()
+        return format_html('<span class="nowrap">{}{}</span>', sign_svg(obj.sign_key), obj.get_sign_display())
 
     def get_deleted_objects(self, objs, request):
         """Django's list without the rows that tie a category to its sessions ("Session-category

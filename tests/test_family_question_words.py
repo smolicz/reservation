@@ -76,4 +76,4 @@ def test_the_examples_session_page_shows_the_box(client):
     gym = Session.objects.get(title="Parent-and-child gym")
     html = client.get(reverse("session_detail", args=[gym.public_id]), **EN).content.decode()
     assert '<label for="id_answer">Allergies, or anything we should know?</label>' in html
-    assert "Lukas" not in html and "pram" not in html
+    assert "Lukas" not in html and "a pram for" not in html  # the answer, not round 64's sign

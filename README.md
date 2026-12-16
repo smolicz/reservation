@@ -170,6 +170,13 @@ before the category's name in the row, on the labels and in the session
 form's boxes; the name always stays, so the colour only helps the eye. Emails,
 the calendar, the poster and the printed programme show no colours.
 
+Under the colour you can also choose a **Sign**: none, or one of twelve small
+pictures drawn for this app, such as a pram, a brush or a tent. It stands
+before the category's name wherever the dot would, inside a disc of the
+category's colour if there is one, so children who cannot read yet find
+"their" sessions at a glance. The name always stays, and screen readers read
+only the name; the month overview keeps its plain dots.
+
 To promote a big event, tick **Show in the spotlight** on its session. The next
 ticked session that has not started yet appears large at the top of the home
 page, «Not to be missed», with its picture, date, place and a **Sign up**
