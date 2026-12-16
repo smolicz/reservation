@@ -58,11 +58,12 @@ examples, each with a link to the right page and ticked off as you go. The
 card goes away by itself once everything is done; **Hide these steps** puts
 it away until you next sign in. **Remove examples** (in the card, or on any
 example session's page) lists the example sessions, says how many sign-ups
-go with them, and after one confirmation deletes them, their sign-ups and the
-sample cover. It never touches any other session or a cover you uploaded
-yourself, so you can also try the examples on your server before the real
-sessions go in. `manage.py demo --remove` does the same from the command
-line.
+go with them, and after one confirmation deletes them, their sign-ups, the
+example categories no other session uses and the sample cover. It never
+touches any other session or a cover you uploaded yourself, so you can also
+try the examples on your server before the real sessions go in; an example
+category one of your sessions uses stays as your own.
+`manage.py demo --remove` does the same from the command line.
 
 Then open <http://localhost:8000/admin/>, log in, and follow
 **Your first session** below. Open the session's link to sign up as a member;
@@ -122,10 +123,13 @@ or ask their parents first. **Remove picture** takes it away again. Changing
 the picture sends no email.
 
 **Categories** (for example "Toddlers", "School children", "Whole family")
-help families find what suits them. Tick one or more on a session; **Edit
-categories** below the boxes leads to the list, where you add, rename and
-order them. As soon as coming sessions use at least two categories, the home
-page shows a row of them under the heading: **All** and one entry per
+help families find what suits them. Tick one or more on a session. To add one
+without leaving the form, type its name under **New category**: it is added
+and ticked when you save (if a category of that name exists, in capitals or
+not, that one is ticked). **Edit categories (opens in a new tab)** below the
+boxes leads to the list, where you rename and order them, while the form waits
+in its own tab. As soon as coming sessions use at least two categories, the
+home page shows a row of them under the heading: **All** and one entry per
 category, so a family can show only, say, the toddler sessions. The chosen
 category is in the page's address, so a link straight to it can be shared.
 Each session shows its categories as small labels, on the home page and on its
@@ -200,7 +204,7 @@ ended; any earlier year can be chosen at the top. **Print** gives a clean page,
 and **Download as CSV** gives one row per session for a spreadsheet.
 
 More organisers can be added under **Users**; tick **Staff status** and give
-them the permissions for sessions and sign-ups.
+them the permissions for sessions, sign-ups and categories.
 
 ## Sharing a session
 
