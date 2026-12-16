@@ -1,14 +1,16 @@
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
 from django.forms.models import BaseInlineFormSet
 from django.utils import timezone
+from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
-from signups import services
+from signups import pictures, services
 from signups.links import session_url
-from signups.models import Session, Signup
+from signups.models import Session, SessionPicture, Signup
 from signups.sharing import share_text, whatsapp_url
 
 
@@ -85,16 +87,80 @@ class SignupInline(NamedFieldsMixin, ConfirmedByDefaultMixin, admin.TabularInlin
     extra = 0
 
 
+def _picture_of(session) -> SessionPicture | None:
+    """The session's picture without its bytes (never `session.picture`, which loads them)."""
+    if session is None or session.pk is None:
+        return None
+    return SessionPicture.objects.defer("large", "small").filter(session_id=session.pk).first()
+
+
+class SessionAdminForm(forms.ModelForm):
+    picture_upload = forms.FileField(
+        label=_("Picture"),
+        required=False,
+        help_text=_(
+            "JPEG, PNG or WebP, up to 10 MB. It is made smaller and its location data is removed. "
+            "Everyone with the link sees it: choose a picture without recognisable children, "
+            "or ask their parents first."
+        ),
+        widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+    )
+    picture_description = forms.CharField(
+        label=_("Description of the picture"),
+        max_length=200,
+        required=False,
+        help_text=_("For people who cannot see the picture. Leave empty if it only decorates."),
+    )
+    picture_focus = forms.ChoiceField(
+        label=_("Focus"),
+        choices=SessionPicture.Focus.choices,
+        required=False,  # empty means unchanged (middle for a new picture)
+        initial=SessionPicture.Focus.MIDDLE,
+        help_text=_("Which part stays visible when the picture is cropped."),
+    )
+    remove_picture = forms.BooleanField(label=_("Remove picture"), required=False)
+
+    class Meta:
+        model = Session
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        picture = _picture_of(self.instance)
+        if picture is not None:
+            self.fields["picture_description"].initial = picture.description
+            self.fields["picture_focus"].initial = picture.focus
+
+    def clean_picture_upload(self) -> pictures.ProcessedPicture | None:
+        upload = self.cleaned_data.get("picture_upload")
+        if not upload:
+            return None
+        if upload.size > pictures.MAX_UPLOAD_BYTES:
+            raise forms.ValidationError(_("The picture can be at most 10 MB."), code="too_big_file")
+        try:
+            return pictures.process(upload.read())
+        except pictures.PictureError as error:
+            raise forms.ValidationError(str(error), code=error.code) from None
+
+
+FRAMES = [
+    ("wide", _("On the session page")),
+    ("strip", _("In the list on phones")),
+    ("square", _("In the list on larger screens")),
+]
+
+
 @admin.register(Session)
 class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     list_display = ["title", "starts_at", "place", "headcount_display", "max_people", "is_live"]
     search_fields = ["title", "place"]
     date_hierarchy = "starts_at"
-    fields = [
+    form = SessionAdminForm
+    session_fields = [
         "title", "description", "place", "starts_at", "ends_at", "fee_text",
         "max_people", "cutoff_hours", "headcount_display", "cancelled_at",
     ]
-    readonly_fields = ["headcount_display", "cancelled_at"]
+    readonly_fields = ["headcount_display", "cancelled_at", "picture_previews"]
     inlines = [SignupInline]
     actions = ["cancel_sessions"]
 
@@ -107,6 +173,33 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             "adults": adults, "children": children, "total": adults + children,
         }
 
+    def get_fieldsets(self, request, obj=None):
+        picture = ["picture_upload", "picture_description", "picture_focus"]
+        if _picture_of(obj) is not None:
+            picture = ["picture_previews", *picture, "remove_picture"]
+        return [(None, {"fields": self.session_fields}), (_("Picture"), {"fields": picture})]
+
+    @admin.display(description=_("Preview"))
+    def picture_previews(self, obj):
+        """The picture as members see it, from the small file; never reads the bytes."""
+        picture = _picture_of(obj)
+        if picture is None:
+            return ""
+        url = pictures.picture_url(obj.public_id, "small", picture.updated_at)
+        return format_html(
+            '<div class="picture-previews">{}</div>',
+            format_html_join(
+                "",
+                '<figure><div class="picture-frame picture-frame-{}">'
+                '<img src="{}" alt="" width="{}" height="{}" style="object-position: {}"></div>'
+                "<figcaption>{}</figcaption></figure>",
+                (
+                    (name, url, picture.small_width, picture.small_height, picture.object_position, caption)
+                    for name, caption in FRAMES
+                ),
+            ),
+        )
+
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
         if obj is not None and obj.pk is not None:
             # After a failed save, obj holds the typed values; share only what members will see.
@@ -117,6 +210,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 context["share_link"] = session_url(saved)
                 context["share_text"] = text
                 context["share_whatsapp"] = whatsapp_url(text)
+        context["has_picture"] = _picture_of(obj) is not None
         return super().render_change_form(request, context, add, change, form_url, obj)
 
     @admin.display(description=_("taking place"), boolean=True)
@@ -154,6 +248,24 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         if obj is not None and obj.signups.exists():
             return False
         return super().has_delete_permission(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        data = form.cleaned_data
+        upload, description, focus = data.get("picture_upload"), data.get("picture_description", ""), data.get("picture_focus")
+        existing = _picture_of(obj)
+        if upload is not None:
+            kept = focus or (existing.focus if existing else SessionPicture.Focus.MIDDLE)
+            pictures.save_picture(obj, upload, description=description, focus=kept)
+        elif data.get("remove_picture"):
+            SessionPicture.objects.filter(session=obj).delete()
+        elif existing is not None and (
+            description != existing.description or (focus and focus != existing.focus)
+        ):
+            # update(), not save(): the bytes are unchanged, so cached copies stay valid.
+            SessionPicture.objects.filter(pk=existing.pk).update(
+                description=description, focus=focus or existing.focus
+            )
 
     def save_formset(self, request, form, formset, change):
         for signup in formset.save(commit=False):
