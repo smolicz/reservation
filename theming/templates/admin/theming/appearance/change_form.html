@@ -71,8 +71,9 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 .look-mix-keep label{display:inline-flex;align-items:center;gap:.375rem;min-block-size:44px;cursor:pointer}
 .look-mix-keep input{margin:0}
 .look-mix-said{margin:0;min-block-size:1.25rem}
-@media (min-width: 1400px){
-.appearance-editor{display:grid;grid-template-columns:minmax(0, 1fr) minmax(26rem, 1fr);gap:2rem;align-items:start}
+#appearance_form{container:appearance / inline-size}
+@container appearance (min-width: 54rem){
+.appearance-editor{display:grid;grid-template-columns:minmax(0, 1fr) minmax(24rem, .8fr);gap:2rem;align-items:start}
 .appearance-previews{position:sticky;top:1rem;max-block-size:calc(100vh - 2rem);overflow:auto;margin:0}
 .appearance-jump{display:none}
 .appearance-fields .field-accent .flex-container,.appearance-fields .field-second_colour .flex-container{display:grid;grid-template-columns:auto auto 1fr;justify-items:start;align-items:center;gap:.5rem 0}

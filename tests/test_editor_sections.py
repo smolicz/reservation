@@ -298,8 +298,10 @@ def test_the_previews_left_after_field_sets():
         < fields.index("{{ block.super }}") < fields.index('<section class="appearance-previews"')
 
 
-WIDE = "@media (min-width: 1400px){"
-GRID = (".appearance-editor{display:grid;grid-template-columns:minmax(0, 1fr) minmax(26rem, 1fr);"
+# Round 70: the editor's room decides, not the window's (Rulings 2601, 2621, 2626, 2629).
+CONTAINER = "#appearance_form{container:appearance / inline-size}"
+WIDE = "@container appearance (min-width: 54rem){"
+GRID = (".appearance-editor{display:grid;grid-template-columns:minmax(0, 1fr) minmax(24rem, .8fr);"
         "gap:2rem;align-items:start}")
 STICKY = ".appearance-previews{position:sticky;top:1rem;max-block-size:calc(100vh - 2rem);overflow:auto"
 
@@ -313,22 +315,53 @@ def wide_rules(template):
     return template[start:i - 1]
 
 
-def test_from_1400_px_a_grid_with_the_previews_sticky():
+def first_style(template):
+    return template[template.index("<style>"):template.index("</style>")]
+
+
+def test_the_form_is_the_container_of_the_wide_layout():
+    """Ruling 2621: one declaration, on the form, beside the block that asks it (2628)."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    assert "@media (min-width: 1400px)" not in template
+    assert template.count(CONTAINER) == 1
+    assert len(re.findall(r"(?<![\w-])container(?:-type|-name)?:", template)) == 1
+    style = first_style(template)
+    assert CONTAINER + "\n" + WIDE in style  # one hunk: the container, then its block
+    assert template.count("@container") == 1
+
+
+def test_the_editors_own_style_block_holds_the_container_and_its_block(admin_client):
+    """The rules reach the page in the editor's first style block (not the cover's), and the
+    form they name is the one holding the editor."""
+    give_a_cover()  # the cover's style block is there too
+    html = editor(admin_client).content.decode()
+    [style] = [css for css in re.findall(r"<style>(.*?)</style>", html, re.S) if ".appearance-editor{" in css]
+    assert ".appearance-presets{" in style and ".cover-frame{" not in style
+    assert style.count(CONTAINER) == 1 and style.count(WIDE) == 1
+    assert re.search(r'<form [^>]*\bid="appearance_form"', html)
+
+
+def test_from_54rem_of_form_a_grid_with_the_previews_sticky():
     template = TEMPLATE.read_text(encoding="utf-8")
     assert template.count(WIDE) == 1
     rules = wide_rules(template)
-    assert GRID in rules
-    assert STICKY in rules
-    assert ".appearance-jump{display:none}" in rules
+    # Each rule on its own line, the block closed by "\n}".
+    assert rules.startswith("\n") and rules.endswith("\n")
+    lines = rules.strip("\n").split("\n")
+    assert all(re.fullmatch(r"[^{}\s][^{}]*\{[^{}]+\}", line) for line in lines), lines
+    assert GRID in lines
+    assert any(line.startswith(STICKY) for line in lines)
+    assert ".appearance-jump{display:none}" in lines
     # In the narrower column the colour rows stack their extras under the box: the suggestions
     # and "No second colour" (the script still puts them after the picker, Ruling 452).
     assert (".appearance-fields .field-accent .flex-container,.appearance-fields .field-second_colour "
             ".flex-container{display:grid;grid-template-columns:auto auto 1fr;justify-items:start;"
-            "align-items:center;gap:.5rem 0}") in rules
+            "align-items:center;gap:.5rem 0}") in lines
     assert (".appearance-fields .appearance-logo-colours,.appearance-fields .appearance-second-none"
-            "{grid-column:2 / -1;margin-inline-start:0}") in rules
-    # Narrower, nothing changes the flow: the previews stay below.
-    outside = template.replace(WIDE + rules, "")
+            "{grid-column:2 / -1;margin-inline-start:0}") in lines
+    # With less room, nothing changes the flow: the previews stay below (Ruling 2606).
+    outside = template.replace(WIDE + rules + "}", "")
+    assert WIDE not in outside
     assert "sticky" not in outside and "display:grid" not in outside
 
 
@@ -346,8 +379,8 @@ def test_the_script_is_unchanged():
 
 
 def test_the_colour_box_is_narrow_beside_the_previews(admin_client):
-    """From 1400px the colour rows share their half with the label and the picker; the box for
-    a colour code is narrow there so the picker is never cut off (Ruling 550)."""
+    """From 54rem of form the colour rows share their column with the label and the picker; the
+    box for a colour code is narrow there so the picker is never cut off (Rulings 550, 2604)."""
     html = editor(admin_client).content.decode()
     wide = html.split(WIDE, 1)[1].split("\n}", 1)[0]
     assert ".appearance-fields .field-accent .vTextField{inline-size:9em}" in wide
