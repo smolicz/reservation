@@ -109,9 +109,10 @@ def app_icon(request, name):
 @require_safe
 def manifest(request):
     """The web app manifest (Ruling 129). The site's language, not the visitor's, so every
-    visitor gets the same file."""
+    visitor gets the same file. An always-dark club's colours are the dark ones (Ruling 541)."""
     theme = current_theme()
     token = icons_version(theme)
+    dark = theme.mode == "dark"
     data = {
         "id": "/",
         "name": theme.club_name,
@@ -120,8 +121,8 @@ def manifest(request):
         "display": "minimal-ui",
         "lang": settings.LANGUAGE_CODE,
         "dir": "ltr",
-        "theme_color": theme.light.accent,
-        "background_color": theme.light.bg,
+        "theme_color": theme.theme_color_dark if dark else theme.light.accent,
+        "background_color": (theme.dark if dark else theme.light).bg,
         "icons": [
             {
                 "src": f"{reverse('app_icon', kwargs={'name': name})}?v={token}",

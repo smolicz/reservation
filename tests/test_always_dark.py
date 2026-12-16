@@ -1,5 +1,6 @@
 """Round 40: always dark, and print is always light (Rulings 528-545; §6 binds)."""
 import importlib
+import json
 import re
 from io import StringIO
 
@@ -9,6 +10,8 @@ from django.core.management import call_command
 from django.utils import translation
 
 from tests.test_appearance_admin import CHANGE_URL, EN, form_data, set_appearance
+from tests.test_dark_mode_choice import METAS, inline_css, pages
+from tests.test_preview_home import get as get_preview
 from theming.models import Appearance
 from theming.theme import Theme, current_theme, theme_from
 
@@ -89,3 +92,134 @@ def test_one_value_never_a_pair_of_flags():
 def test_the_saved_choice_reaches_the_current_theme():
     set_appearance(dark_mode="on")
     assert current_theme().mode == "dark"
+
+
+# --- the members' pages (Rulings 530, 531, 539) ------------------------------------------------
+
+def head_of(html):
+    """The <html> tag, the head's colour metas and the theme's inline CSS."""
+    start = html.index("<html")
+    metas = html[html.index("</title>") + len("</title>"):html.index('<link rel="icon"')]
+    return html[start:html.index("\n", start)], metas, inline_css(html)
+
+
+@pytest.mark.parametrize("name", ["home", "session", "privacy", "manage", "sent", "confirm"])
+def test_always_dark_gives_a_dark_page_on_every_device(client, name):
+    url = pages()[name]
+    set_appearance(dark_mode="on")
+    response = client.get(url, **EN)
+    assert response.status_code == 200
+    html = response.content.decode()
+    theme = current_theme()
+    tag, _metas, css = head_of(html)
+    assert tag == '<html lang="en" data-mode="dark">'
+    # One browser colour, the dark header's, for light and dark devices alike (Ruling 531).
+    assert METAS.findall(html) == [f'<meta name="theme-color" content="{theme.dark.header}">']
+    # "only dark" as always light has "only light" (Ruling 539).
+    assert html.count('<meta name="color-scheme" content="only dark">') == 1
+    assert "only light" not in html
+    assert css == theme.css_for_mode("dark", only=True, text=True)
+    assert "prefers-color-scheme" not in css
+
+
+def test_the_not_found_page_is_dark_too(client):
+    set_appearance(dark_mode="on")
+    response = client.get("/no-such-page/", **EN)
+    assert response.status_code == 404
+    assert '<html lang="en" data-mode="dark">' in response.content.decode()
+
+
+def test_always_dark_keeps_the_larger_text_and_the_fonts(client):
+    set_appearance(dark_mode="on", text_size="larger", font="rounded", heading_font="classic")
+    css = inline_css(client.get("/", **EN).content.decode())
+    assert css.startswith(":root{color-scheme:only dark;--bg:" + current_theme().dark.bg + ";")
+    assert "html{font-size:112.5%}" in css and '@font-face{font-family:"Nunito"' in css
+    assert '@font-face{font-family:"Literata"' in css
+
+
+# Captured before round 40: the default look's head in follow the device and always light.
+BEFORE = {
+    "auto": (
+        '<html lang="en">',
+        '\n  <meta name="theme-color" content="#1f6f5c" media="(prefers-color-scheme: light)">'
+        '\n  <meta name="theme-color" content="#1b2225" media="(prefers-color-scheme: dark)">\n  ',
+        ':root{color-scheme:light dark;--bg:#f7f5f0;--card:#ffffff;--text:#1b2327;--muted:#56636a;'
+        '--border:#7b878c;--accent:#1f6f5c;--on-accent:#ffffff;--accent-edge:#1f6f5c;--link:#1f6f5c;'
+        '--header:#ffffff;--on-header:#1b2327;--pattern:#d7e5e2;'
+        '--font:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;--radius:10px;'
+        '--radius-button:10px;}@media (prefers-color-scheme: dark){:root{--bg:#121719;--card:#1b2225;'
+        '--text:#e7ecea;--muted:#a3b0b3;--border:#7d8a8e;--accent:#599486;--on-accent:#0b0f10;'
+        '--accent-edge:#599486;--link:#599486;--header:#1b2225;--on-header:#e7ecea;--pattern:#263736;}}',
+    ),
+    "off": (
+        '<html lang="en" data-mode="light">',
+        '\n  <meta name="theme-color" content="#1f6f5c">\n  <meta name="color-scheme" content="only light">\n  ',
+        ':root{color-scheme:only light;--bg:#f7f5f0;--card:#ffffff;--text:#1b2327;--muted:#56636a;'
+        '--border:#7b878c;--accent:#1f6f5c;--on-accent:#ffffff;--accent-edge:#1f6f5c;--link:#1f6f5c;'
+        '--header:#ffffff;--on-header:#1b2327;--pattern:#d7e5e2;'
+        '--font:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;--radius:10px;'
+        '--radius-button:10px;}',
+    ),
+}
+
+
+@pytest.mark.parametrize("stored", ["auto", "off"])
+def test_follow_the_device_and_always_light_are_as_before(client, stored):
+    set_appearance(dark_mode=stored)
+    assert head_of(client.get("/", **EN).content.decode()) == BEFORE[stored]
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_preview_still_shows_its_own_mode(admin_client, mode):
+    # The editor's light preview stays light, so the organiser can compare (Rulings 530, 533).
+    set_appearance(dark_mode="on")
+    for page in ("home", "session"):
+        html = get_preview(admin_client, mode=mode, page=page)
+        assert f'<html lang="en" data-mode="{mode}">' in html
+        assert inline_css(html) == current_theme().css_for_mode(mode, text=True)
+        unsaved = get_preview(admin_client, mode=mode, page=page, dark_mode="on")
+        assert f'<html lang="en" data-mode="{mode}">' in unsaved
+
+
+# --- the manifest (Ruling 541) -----------------------------------------------------------------
+
+@pytest.mark.parametrize("stored", ["auto", "off", "on"])
+def test_the_manifest_is_dark_only_for_always_dark(client, stored):
+    set_appearance(accent="#a23b72", dark_mode=stored)
+    theme = current_theme()
+    data = json.loads(client.get("/manifest.webmanifest").content)
+    palette = theme.dark if stored == "on" else theme.light
+    colour = theme.dark.header if stored == "on" else theme.light.accent
+    assert (data["theme_color"], data["background_color"]) == (colour, palette.bg)
+
+
+# --- what stays light (Ruling 532) -------------------------------------------------------------
+
+def test_emails_are_the_same_whatever_the_dark_mode(settings):
+    from signups import messages
+    from tests.test_email_html import DEFAULT_NOTE, KINDS, fixed_signup
+
+    settings.LANGUAGE_CODE = "en"
+    signup = fixed_signup()
+
+    def built():
+        cache.clear()
+        return [(m.subject, m.body, m.html) for m in
+                (messages.build_message(kind, signup, note=DEFAULT_NOTE) for kind in KINDS)]
+
+    following = built()
+    set_appearance(dark_mode="on")
+    assert built() == following
+    assert all('<meta name="color-scheme" content="light">' in html for _s, _b, html in following)
+
+
+def test_the_programme_and_the_poster_stay_light(admin_client):
+    from tests.factories import make_session
+
+    session = make_session()
+    set_appearance(accent="#a23b72", dark_mode="on")
+    theme = current_theme()
+    for path in ("/admin/signups/session/programme/", f"/admin/signups/session/{session.pk}/poster/"):
+        html = admin_client.get(path, **EN).content.decode()
+        assert f"<style>{theme.css_for_mode('light')}</style>" in html, path
+        assert f"--bg:{theme.dark.bg};" not in html and 'data-mode="dark"' not in html, path
