@@ -188,7 +188,9 @@ def cleaned_links(text):
 def test_the_form_has_the_two_fields_last():
     fields = AppearanceForm.Meta.fields
     assert tuple(fields[:len(LOOK)]) == LOOK
-    assert fields[len(LOOK):] == ["logo_alone", "club_name", "welcome_text", "contact_email", "links"]
+    # Round 38 puts the notice's two between the welcome text and them (Ruling 481).
+    assert fields[len(LOOK):] == ["logo_alone", "club_name", "welcome_text", "notice_text", "notice_until",
+                                  "contact_email", "links"]
 
 
 def test_the_links_box_has_three_rows():

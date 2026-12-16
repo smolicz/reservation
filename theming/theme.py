@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 from django.templatetags.static import static
+from django.utils import timezone
 from django.utils.safestring import SafeString
 
 from theming.links import links_of
@@ -169,6 +170,7 @@ class Theme:
     logo_alone: bool = False  # the tick; the header shows the logo alone only with a logo_url
     contact_email: str = ""  # where families write with questions (Ruling 360); "" for none
     links: tuple[tuple[str, str], ...] = ()  # the club's links as (name, address), at most three
+    notice: str = ""  # the club's notice as shown today (Ruling 506); "" for none or after its last day
 
     @property
     def icon_url(self) -> str:
@@ -249,6 +251,17 @@ def second_colour_of(value: str) -> str:
         return ""
 
 
+def notice_of(appearance: Appearance) -> str:
+    """The notice as the pages show it today: the text on one line, or "" when there is none
+    or its last day has passed in the club's time zone (Rulings 483, 506). Decided per call,
+    never cached, so it goes at midnight without a save."""
+    text = " ".join((appearance.notice_text or "").split())
+    until = appearance.notice_until
+    if text and (until is None or until >= timezone.localdate()):
+        return text
+    return ""
+
+
 def theme_from(appearance: Appearance) -> Theme:
     try:
         normalize_hex(appearance.accent)
@@ -315,6 +328,7 @@ def theme_from(appearance: Appearance) -> Theme:
         logo_alone=bool(appearance.logo_alone),
         contact_email=(appearance.contact_email or "").strip(),
         links=links_of(appearance.links),
+        notice=notice_of(appearance),
     )
 
 

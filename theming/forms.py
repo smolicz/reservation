@@ -32,6 +32,14 @@ class SecondColourInput(forms.TextInput):
         )
 
 
+class OneLineField(forms.CharField):
+    """Text on one line: line breaks and runs of spaces folded into one space, before the
+    length is checked, so the 160 count what is kept (Rulings 482, 491)."""
+
+    def to_python(self, value):
+        return " ".join(super().to_python(value).split())
+
+
 class AppearanceForm(forms.ModelForm):
     logo_upload = forms.FileField(
         label=_("Logo"),
@@ -79,8 +87,9 @@ class AppearanceForm(forms.ModelForm):
         fields = [
             "accent", "second_colour", "background", "font", "heading_font", "corners", "header",
             "pattern", "layout", "text_size", "dark_mode", "logo_alone", "club_name", "welcome_text",
-            "contact_email", "links",
+            "notice_text", "notice_until", "contact_email", "links",
         ]
+        field_classes = {"notice_text": OneLineField}
         # The email box as wide as a web address box: the admin's 20em cut a club address off.
         widgets = {"second_colour": SecondColourInput, "links": AdminTextareaWidget(attrs={"rows": 3}),
                    "contact_email": AdminEmailInputWidget(attrs={"class": "vURLField"})}

@@ -132,8 +132,9 @@ def rows(html):
 def test_the_form_has_it_after_the_look_and_before_the_club_name():
     fields = AppearanceForm.Meta.fields
     assert tuple(fields[:len(LOOK)]) == LOOK
-    # Round 32 appends the contact fields (Ruling 360).
-    assert fields[len(LOOK):] == ["logo_alone", "club_name", "welcome_text", "contact_email", "links"]
+    # Round 32 appends the contact fields (Ruling 360), round 38 the notice's before them (Ruling 481).
+    assert fields[len(LOOK):] == ["logo_alone", "club_name", "welcome_text", "notice_text", "notice_until",
+                                  "contact_email", "links"]
 
 
 def test_without_a_logo_it_follows_the_logo_upload(admin_client):

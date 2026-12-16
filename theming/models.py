@@ -217,6 +217,19 @@ class Appearance(models.Model):
             "page. They appear at the foot of every page."
         ),
     )
+    # One short line for every family (Ruling 481): content like the contact, not in LOOK.
+    # Whether it shows is decided per request, from the date (Ruling 506).
+    notice_text = models.CharField(
+        _("Notice"), max_length=160, blank=True, default="",
+        help_text=_(
+            "One short line shown at the top of every page, for example “Summer break until "
+            "12 August”. Leave empty for none."
+        ),
+    )
+    notice_until = models.DateField(
+        _("Show until"), null=True, blank=True,
+        help_text=_("Optional. The notice disappears by itself after this day."),
+    )
     logo = models.BinaryField(null=True, editable=False)
     logo_type = models.CharField(max_length=20, blank=True, editable=False)
     cover_large = models.BinaryField(null=True, editable=False)
