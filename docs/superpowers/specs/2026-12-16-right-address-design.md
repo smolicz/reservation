@@ -1,6 +1,6 @@
 # Round 26: the right address
 
-Status: spec. Rulings 265–276. No questions were asked; every open point is decided
+Status: spec. Rulings 265–278. No questions were asked; every open point is decided
 below as a ruling.
 
 ## 1. Why
@@ -57,6 +57,14 @@ Without JavaScript, or in a new tab, these lines are absent and the page is as t
   the session page, the confirm page and the manage page.
 - The people line uses words: "1 Erwachsener · 1 Kind", "2 Erwachsene", "3 Kinder".
 - On the manage page the name has its own line above the people line.
+
+### 2.4 A session that has taken place
+
+A session that has ended still says "Sign-up for this session is closed.", offers
+"Add to calendar" and shows a full capacity bar. A family that opens an old link wants
+to know it is over, and what comes next. It now says "This session has taken place.",
+without the calendar link and the bar. Below it, and below "This session has been
+cancelled.", a link leads to the coming sessions.
 
 ## 3. Rulings
 
@@ -127,6 +135,16 @@ Without JavaScript, or in a new tab, these lines are absent and the page is as t
   when it takes sign-ups (open or full) and on the sent page. The sent page gets the
   session's `public_id` in a `data-` attribute.
 
+- **Ruling 277 — a fifth state.** `_session_state` returns `"over"` when the session has
+  ended (`ends_at <= now`), checked after "cancelled" and before "closed". "closed"
+  stays for a session that has started but not ended. For "over": the notice
+  "This session has taken place." with the clock icon, no add-to-calendar link, no
+  capacity bar, no form. The picture, the facts and the description stay. A session
+  without an end time does not exist (the field is required), so no fallback is needed.
+- **Ruling 278 — a way on.** On "over" and "cancelled", a link to the home page follows
+  the notice, using the existing msgid "See upcoming sessions" (German "Kommende Anlässe
+  ansehen"). It is a plain link, not a button: the page has nothing else to do.
+
 ## 4. Tests
 
 - **Python:** the session page's field carries the hint data attribute and the script
@@ -136,6 +154,10 @@ Without JavaScript, or in a new tab, these lines are absent and the page is as t
   " · " before it. The confirm and manage pages use word counts, leave out 0 parts,
   have the 0 and 0 fallback, and put the name on its own line. German for each new
   msgid in a German test file.
+- **Session states:** "over" for an ended session (notice, home link, no calendar link,
+  no capacity bar, no form). "closed" unchanged for a started, unfinished one. The
+  cancelled page has the home link. Existing tests that assert "closed" text for an
+  ended session are updated to "over" where that is what they test.
 - **Browser (Playwright, in the test suite style the repo already uses, or a checked-in
   script if the repo has none):**
   - The typo table in the suggestion function: gmial.com, gmai.com, gmail.co,
