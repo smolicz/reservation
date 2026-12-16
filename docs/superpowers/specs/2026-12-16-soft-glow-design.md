@@ -239,3 +239,12 @@ colour, found the following; each is settled here and overrides §2 where they d
   dark block always replaces the light block's glows. Every emitter carries them, the
   poster's and the programme's `css_for_mode` too (1525); only the rule is left out there
   (1528).
+
+## German (Ruling 1541)
+
+- **Ruling 1541 — the words in German.** The choice reads «Sanftes Leuchten» beside
+  «Schlicht» and «Leicht getönt»: a noun phrase like the others' adjectives would read
+  stiffly («Sanft leuchtend»), and «Leuchten» says what the page does without naming a
+  technique. An earlier look's label says «Hintergrund mit sanftem Leuchten», beside
+  «Hintergrund leicht getönt». `tests/test_german_round59.py` pins both, and the model's
+  label, and was red before the catalogue had them.
