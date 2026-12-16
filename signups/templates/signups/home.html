@@ -2,7 +2,7 @@
 {% load i18n static daywords %}
 {% block title %}{% if chosen_category %}{{ chosen_category.name }} – {% endif %}{{ club_name }}{% endblock %}
 {% block cover %}{# Beside puts the picture in the welcome card below (Rulings 1427, 1430). #}{% if theme.cover and theme.cover.style != "beside" %}<div class="cover{% if theme.cover.style == "tall" %} cover-tall{% endif %}">{% if theme.cover.style == "tall" %}{# Drawn wider than the screen when cropped by its height (Ruling 1443). #}{% include "signups/_cover_picture.html" with sizes="max(100vw, min(107vw, 60.5rem), 25rem)" %}{% else %}{% include "signups/_cover_picture.html" with sizes="100vw" %}{% endif %}</div>{% endif %}{% endblock %}
-{% block scripts %}{% if theme.layout == "cards" %}<link rel="stylesheet" href="{% static 'signups/cards.css' %}">{% endif %}{% if spotlight %}<link rel="stylesheet" href="{% static 'signups/spotlight.css' %}">{% endif %}{% if overview %}<link rel="stylesheet" href="{% static 'signups/month.css' %}">{% endif %}{% if theme.cover and theme.cover.style != "band" %}<link rel="stylesheet" href="{% static 'signups/cover.css' %}">{% endif %}{% endblock %}
+{% block scripts %}{% if theme.layout == "cards" %}<link rel="stylesheet" href="{% static 'signups/cards.css' %}">{% endif %}{% if spotlight %}<link rel="stylesheet" href="{% static 'signups/spotlight.css' %}">{% endif %}{% if overview %}<link rel="stylesheet" href="{% static 'signups/month.css' %}">{% endif %}{% if theme.cover and theme.cover.style != "band" %}<link rel="stylesheet" href="{% static 'signups/cover.css' %}">{% endif %}{% if any_more_dates %}<link rel="stylesheet" href="{% static 'signups/dates.css' %}">{% endif %}{% endblock %}
 {% block motion %}{% if theme.motion != "none" and not preview_mode %}<link rel="stylesheet" href="{% static 'signups/motion.css' %}">{% endif %}{% endblock %}
 {% block content %}
 {# A logo with no text and no cover is in the header already (Ruling 438). #}{% if theme.welcome_text or theme.logo_url and theme.cover %}
@@ -23,7 +23,7 @@
   {% for session, places_left in month.list %}
   {% day_word session as word %}
   <li{% if overview %} id="s-{{ session.public_id }}"{% endif %}>
-    {# The partial is told the layout and, for picture cards, whether its picture loads at once: the first three of the first month (Ruling 516). #}{% if theme.layout != "cards" %}{% include "signups/_session_row.html" with cards=False chips="all" picture=True eager=False %}{% elif forloop.parentloop.first and forloop.counter <= 3 %}{% include "signups/_session_row.html" with cards=True chips="all" picture=True eager=True %}{% else %}{% include "signups/_session_row.html" with cards=True chips="all" picture=True eager=False %}{% endif %}
+    {# The partial is told the layout and, for picture cards, whether its picture loads at once: the first three of the first month (Ruling 516). #}{% if theme.layout != "cards" %}{% include "signups/_session_row.html" with cards=False chips="all" picture=True eager=False %}{% elif forloop.parentloop.first and forloop.counter <= 3 %}{% include "signups/_session_row.html" with cards=True chips="all" picture=True eager=True %}{% else %}{% include "signups/_session_row.html" with cards=True chips="all" picture=True eager=False %}{% endif %}{% if session.more_dates %}{% include "signups/_more_dates.html" with rows=session.more_dates %}{% endif %}
   </li>
   {% endfor %}
 </ul>

@@ -568,8 +568,8 @@ def test_the_stylesheet_only_with_an_overview_and_before_the_motion_sheet(client
 
 def test_the_query_count_is_the_same_on_and_off(client, zurich):
     a_programme()
-    for n in range(6):
-        make_session(starts_at=at(5 + n % 3, 1 + n)).categories.add(
+    for n in range(6):  # distinct titles: dates of a kind would share a card (round 63, Ruling 1950m)
+        make_session(title=f"Session {n}", starts_at=at(5 + n % 3, 1 + n)).categories.add(
             Category.objects.get_or_create(name=f"Kat {n % 2}", colour="orange")[0])
 
     def count():

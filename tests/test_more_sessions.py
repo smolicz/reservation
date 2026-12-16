@@ -380,6 +380,11 @@ def test_the_headings_stay_in_order(client):
     soon(days=2, title="Other")
     headings = re.findall(r"<h([1-6])[^>]*>(.*?)</h\1>", main(page(client, own)), re.S)
     assert headings == [("1", "Own"), ("2", "Sign up"), ("2", "More sessions")]
+    # Round 63: «Other dates» comes first, after the facts (Ruling 1905).
+    for weeks in (1, 2):
+        soon(days=1 + 7 * weeks, title="Own")
+    headings = re.findall(r"<h([1-6])[^>]*>(.*?)</h\1>", main(page(client, own)), re.S)
+    assert headings == [("1", "Own"), ("2", "Other dates"), ("2", "Sign up"), ("2", "More sessions")]
 
 
 def test_the_section_ends_main_in_every_state_after_the_form_and_the_contact_line(client):

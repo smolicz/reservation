@@ -1,0 +1,22 @@
+/* Dates on one card (round 63): the chips under a card on the home page and a
+   session page's «Other dates», only where they show; theme properties only. */
+.more-dates { margin-top: .5rem; }
+#other-dates { margin: 0 0 1.25rem; }
+.dates-label { margin: 0 0 .25rem; color: var(--muted); font-family: inherit; font-size: .875rem; font-weight: 600; line-height: 1.4; }
+.dates { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.date-chip {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: .25rem .6rem;
+  color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: min(var(--radius), .75rem);
+  font-size: .9375rem; line-height: 1.3; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.date-chip:hover, .date-chip:focus-visible { border-color: var(--link); }
+.date-state { padding: 0 .4rem; border-radius: .6em; font-size: .8125rem; }
+/* A month overview's day lands 1rem below the top, also after Rise's 1.25rem; the
+   sign-up bar never covers a chip with focus. */
+.date-chip, .dates span { scroll-margin-top: 2.25rem; scroll-margin-bottom: 5.5rem; }
+.date-chip:target, .dates :target ~ a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }
+/* Picture cards: the chips are the <li>'s second row, under the card. */
+.session-cards > li { grid-template-rows: 1fr auto; }
+@media (forced-colors: active) { .date-chip { border-color: LinkText; } }
+@media print { .more-dates { display: none; } }

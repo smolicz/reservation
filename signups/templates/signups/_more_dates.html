@@ -1,0 +1,27 @@
+{% load i18n daywords %}{% comment %}
+Dates on one card (round 63, Rulings 1902, 1903, 1905, 1912): a kind's further dates as chips,
+each a link to its date's page, in a list labelled by its own words. ``rows`` are
+(session, places_left) pairs.
+- On the home page, in the card's <li> right after the card (links cannot nest): the card's
+  ``session.more_dates``, at most eight, then «+N more» to the first date's «Other dates»
+  (the next date's when the first is under way). With the month overview each chip carries
+  the id its <li> would have had, but the spotlight keeps its own; the dates past the eighth
+  land on «+N more».
+- On a session's page (page=True): its «Other dates», chosen in the view, at most twelve;
+  ``cut`` when there are more.
+{% endcomment %}<div class="more-dates"{% if page %} id="other-dates"{% endif %}>
+  {% if page %}{# Translators: the heading above the chips with the other dates of the same session, on its page. #}
+  <h2 class="dates-label" id="dates-{{ session.public_id }}">{% translate "Other dates" %}</h2>{% else %}{# Translators: the label above the chips with the further dates of the same session, under its card on the home page. #}
+  <p class="dates-label" id="dates-{{ session.public_id }}">{% translate "More dates" %}</p>{% endif %}
+  <ul class="dates" role="list" aria-labelledby="dates-{{ session.public_id }}">{% for other, left in rows %}{% if page or forloop.counter <= 8 %}
+    <li><a class="date-chip" href="{% url 'session_detail' other.public_id %}"{% if overview and other != spotlight.0 %} id="s-{{ other.public_id }}"{% endif %}><span>{{ other.starts_at|chip_date }}</span>{% if left == 0 %}
+      <span class="date-state chip-wait">{% translate "Waiting list" %}</span>{% elif left is not None %}{# Translators: on a date chip, the places left on that date, e.g. "15 left". #}
+      <span class="date-state{% if left <= 3 %} chip-wait{% endif %}">{% blocktranslate context "date chip" count count=left %}{{ count }} left{% plural %}{{ count }} left{% endblocktranslate %}</span>{% endif %}<span class="vh">, {{ other.starts_at|date:"l" }}, {{ other.starts_at|date:"DATE_FORMAT" }}{% if left == 0 %},
+        {% translate "Full, waiting list open" %}{% elif left is not None %},
+        {% blocktranslate count n=left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}{% endif %}</span></a></li>{% endif %}{% endfor %}{% if not page and rows|length > 8 %}
+    <li>{% if overview %}{% for other, left in rows|slice:"8:" %}{% if other != spotlight.0 %}<span id="s-{{ other.public_id }}"></span>{% endif %}{% endfor %}{% endif %}{# Translators: the last chip under a session's card on the home page when it has more dates than chips, e.g. "+3 more". #}
+      <a class="date-chip date-more" href="{% if session.has_started %}{% url 'session_detail' rows.0.0.public_id %}{% else %}{% url 'session_detail' session.public_id %}{% endif %}#other-dates">{% blocktranslate context "date chip" count count=rows|length|add:"-8" %}+{{ count }} more{% plural %}+{{ count }} more{% endblocktranslate %}</a></li>{% endif %}
+  </ul>{% if page and cut %}
+  {# Translators: the link after a session page's «Other dates» when it shows only some of them. #}
+  <p class="way-on"><a href="{% url 'home' %}">{% translate "All dates on the home page" %}</a></p>{% endif %}
+</div>

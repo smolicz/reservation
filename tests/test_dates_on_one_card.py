@@ -397,3 +397,385 @@ def test_the_session_page_fetches_the_list_once(client):
     assert len(category_queries) == 2  # the page's own, once, and the list's
     session_lists = [q["sql"] for q in queries.captured_queries if "confirmed_people" in q["sql"]]
     assert len(session_lists) == 1
+
+
+# --- the chips on the home page (Rulings 1902, 1903, 1907, 1912) ----------------------------
+
+import re  # noqa: E402
+from html import unescape  # noqa: E402
+from pathlib import Path  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.template import engines  # noqa: E402
+from django.template.loader import render_to_string  # noqa: E402
+from django.utils import translation  # noqa: E402
+from django.utils.formats import date_format  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+TEMPLATES = ROOT / "signups/templates/signups"
+DATES_CSS = ROOT / "signups/static/signups/dates.css"
+SHEET = '<link rel="stylesheet" href="/static/signups/dates.css">'
+BLOCK = re.compile(r'<div class="more-dates"[^>]*>.*?</ul>.*?</div>', re.S)
+CHIP = re.compile(r'<a class="date-chip[^"]*"[^>]*>.*?</a>', re.S)
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+
+
+def home(client, query=""):
+    response = client.get("/" + query, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def url(session):
+    return reverse("session_detail", args=[session.public_id])
+
+
+def chips(html):
+    return CHIP.findall(html)
+
+
+def visible(chip):
+    """What a chip shows: its text without the hidden words, white space folded."""
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", re.sub(r'<span class="vh">.*?</span>', "", chip, flags=re.S))).split())
+
+
+def name(chip):
+    """What a screen reader hears: all its text."""
+    return " ".join(unescape(re.sub(r"<[^>]+>", "", chip)).split())
+
+
+def full_date(session):
+    local = timezone.localtime(session.starts_at)
+    with translation.override("en"):
+        return f'{date_format(local, "l")}, {date_format(local, "DATE_FORMAT")}'
+
+
+def test_a_kind_is_one_card_with_its_further_dates_as_chips(client):
+    sessions = weekly(4)
+    html = home(client)
+    assert html.count('class="card session-card"') == 1
+    (block,) = BLOCK.findall(html)
+    found = chips(block)
+    assert [re.search(r'href="([^"]+)"', chip).group(1) for chip in found] == [url(s) for s in sessions[1:]]
+    first = sessions[0].public_id
+    # In the card's <li>, right after the card: links cannot nest (Ruling 1902).
+    assert re.search(rf'<li>\s*<a class="card session-card" href="{url(sessions[0])}">.*?</a>'
+                     rf'<div class="more-dates">\s*<p class="dates-label" id="dates-{first}">More dates</p>\s*'
+                     rf'<ul class="dates" role="list" aria-labelledby="dates-{first}">', html, re.S)
+    assert "session-list" not in block and "session-card" not in block
+    assert re.search(r"</div>\s*</li>", html[html.index('<div class="more-dates">'):])
+
+
+def test_each_label_id_is_unique(client):
+    weekly(3)
+    weekly(3, hour=10, title="Singing")
+    html = home(client)
+    labels = re.findall(r'id="(dates-[^"]+)"', html)
+    assert len(labels) == 2 == len(set(labels))
+    assert sorted(re.findall(r'aria-labelledby="(dates-[^"]+)"', html)) == sorted(labels)
+
+
+def test_the_chips_words(client):
+    roomy, few, full, free, one = weekly(5, max_people=10)
+    make_signup(few, adults=3, children=4)
+    make_signup(full, adults=5, children=5)
+    make_signup(one, adults=4, children=5)
+    for session in (free,):
+        session.max_people = None
+        session.save()
+    html = home(client)
+    found = chips(html)
+    assert [visible(chip) for chip in found] == [
+        "Thu 14 Mar 3 left", "Thu 21 Mar Waiting list", "Thu 28 Mar", "Thu 4 Apr 1 left"]
+    assert [name(chip) for chip in found] == [
+        f"Thu 14 Mar 3 left, {full_date(few)}, 3 places left",
+        f"Thu 21 Mar Waiting list, {full_date(full)}, Full, waiting list open",
+        f"Thu 28 Mar, {full_date(free)}",
+        f"Thu 4 Apr 1 left, {full_date(one)}, 1 place left",
+    ]
+    assert '<span class="date-state chip-wait">3 left</span>' in found[0]
+    assert '<span class="date-state chip-wait">Waiting list</span>' in found[1]
+    assert "date-state" not in found[2]
+    assert roomy.title in html
+
+
+def test_more_than_three_left_has_no_colour(client):
+    sessions = weekly(3, max_people=10)
+    html = home(client)
+    assert [visible(chip) for chip in chips(html)] == ["Thu 14 Mar 10 left", "Thu 21 Mar 10 left"]
+    assert '<span class="date-state">10 left</span>' in chips(html)[0]
+    assert sessions
+
+
+def test_a_date_under_way_has_no_state(client):
+    now = timezone.now().replace(microsecond=0)
+    start = now - timedelta(days=7, minutes=30)
+    same = {"title": "Forest afternoon", "place": "Forest hut", "max_people": 10}
+    for n in (1, 2, 3):
+        make_session(**same, starts_at=start + timedelta(weeks=n), ends_at=start + timedelta(weeks=n, hours=2))
+    (card_row,) = home_context(client)["sessions"]
+    assert card_row[1] is None  # the card under way: no places
+    assert all(re.search(r"\d+ left", visible(chip)) for chip in chips(home(client)))
+
+
+def test_ids_only_with_the_month_overview(client):
+    sessions = weekly(4)
+    assert 'id="s-' not in home(client)
+    set_appearance(month_overview=True)
+    html = home(client)
+    assert f'<li id="s-{sessions[0].public_id}">' in html
+    found = chips(html)
+    assert [re.search(r'id="([^"]+)"', chip).group(1) for chip in found] == [f"s-{s.public_id}" for s in sessions[1:]]
+    for anchor in re.findall(r'href="#(s-[^"]+)"', html):
+        assert html.count(f'id="{anchor}"') == 1, anchor
+
+
+def test_the_spotlights_date_keeps_its_id_on_the_spotlight(client):
+    make_session(title="Singing", starts_at=at(3, 6))
+    sessions = weekly(3)
+    sessions[1].spotlight = True
+    sessions[1].save()
+    set_appearance(month_overview=True)
+    html = home(client)
+    spot = sessions[1].public_id
+    assert f'<div class="card spotlight-card" id="s-{spot}">' in html
+    assert html.count(f'id="s-{spot}"') == 1
+    assert [bool(re.search(r' id="', chip)) for chip in chips(html)] == [False, True]
+    for anchor in re.findall(r'href="#(s-[^"]+)"', html):
+        assert html.count(f'id="{anchor}"') == 1, anchor
+
+
+def test_at_most_eight_chips_then_more(client):
+    sessions = weekly(12)
+    html = home(client)
+    found = chips(html)
+    assert len(found) == 9
+    assert [visible(chip) for chip in found[:8]] == [
+        f"Thu {d}" for d in ("14 Mar", "21 Mar", "28 Mar", "4 Apr", "11 Apr", "18 Apr", "25 Apr", "2 May")]
+    assert found[8] == f'<a class="date-chip date-more" href="{url(sessions[0])}#other-dates">+3 more</a>'
+    assert 'id="s-' not in html
+
+
+def test_one_more_is_singular(client):
+    weekly(10)
+    assert visible(chips(home(client))[-1]) == "+1 more"
+
+
+def test_more_dates_land_on_the_more_chip_with_the_overview(client):
+    sessions = weekly(12)
+    set_appearance(month_overview=True)
+    html = home(client)
+    more = re.search(r"<li>((?:<span id=\"[^\"]+\"></span>)*)\s*<a class=\"date-chip date-more\"", html)
+    assert re.findall(r'id="([^"]+)"', more.group(1)) == [f"s-{s.public_id}" for s in sessions[9:]]
+    for anchor in re.findall(r'href="#(s-[^"]+)"', html):
+        assert html.count(f'id="{anchor}"') == 1, anchor
+
+
+def test_with_the_first_under_way_more_leads_to_the_next_date(client):
+    now = timezone.now().replace(microsecond=0)
+    start = now - timedelta(minutes=30)
+    sessions = [make_session(title="Forest afternoon", place="Forest hut", starts_at=start + timedelta(weeks=n),
+                             ends_at=start + timedelta(weeks=n, hours=2)) for n in range(11)]
+    more = chips(home(client))[-1]
+    assert f'href="{url(sessions[1])}#other-dates"' in more
+    # That page has «Other dates».
+    assert 'id="other-dates"' in client.get(url(sessions[1]), **EN).content.decode()
+
+
+def test_month_headings_follow_the_cards_that_remain(client):
+    weekly(9)  # March to May: one card, in March
+    html = home(client)
+    assert '<h2 class="month">' not in html
+    make_session(title="Lantern evening", starts_at=at(5, 2))
+    html = home(client)
+    assert re.findall(r'<h2 class="month">([^<]+)</h2>', html) == ["March 2030", "May 2030"]
+
+
+def test_picture_cards_keep_the_chips_in_the_li(client):
+    set_appearance(layout="cards", pattern="dots")
+    sessions = weekly(3)
+    make_picture(sessions[0])
+    html = home(client)
+    assert re.search(r'<ul class="session-list session-cards[^"]*" role="list">\s*<li>\s*'
+                     r'<a class="card session-card"[^>]*>.*?</a><div class="more-dates">', html, re.S)
+    css = DATES_CSS.read_text()
+    assert ".session-cards > li { grid-template-rows: 1fr auto; }" in css
+
+
+# --- the sheet (Ruling 1907) -----------------------------------------------------------------
+
+def head(html):
+    return html[:html.index("</head>")]
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_the_sheet_is_linked_only_with_chips(client, layout):
+    set_appearance(layout=layout, month_overview=True)
+    weekly(2)
+    assert "dates.css" not in home(client)
+    weekly(3, hour=10, title="Singing")
+    html = home(client)
+    assert head(html).count(SHEET) == 1
+    links = re.findall(r'<link rel="stylesheet" href="([^"]+)">', head(html))
+    assert links[links.index("/static/signups/dates.css") - 1] == "/static/signups/month.css"
+    assert links.index("/static/signups/site.css") < links.index("/static/signups/dates.css")
+
+
+def test_the_sheet_is_small_and_has_its_rules():
+    css = DATES_CSS.read_text()
+    assert len(DATES_CSS.read_bytes()) <= 1800
+    assert re.search(r"@media print \{ \.more-dates \{ display: none; \} \}", css)
+    assert re.search(r"@media \(forced-colors: active\) \{ \.date-chip \{ border-color: LinkText; \} \}", css)
+    assert ".date-chip:target, .dates :target ~ a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }" in css
+    assert "scroll-margin-top: 2.25rem" in css and "scroll-margin-bottom" in css
+    assert "min-width: 44px; min-height: 44px;" in css
+    assert "session-list" not in css.replace(".session-cards > li", "")
+
+
+def test_the_chips_are_never_a_session_list():
+    partial = (TEMPLATES / "_more_dates.html").read_text()
+    assert "session-list" not in partial and 'class="dates" role="list"' in partial
+    motion = (ROOT / "signups/static/signups/motion.css").read_text()
+    assert ".dates" not in motion and ".date-chip" not in motion
+
+
+# --- pages without dates of a kind (Ruling 1908) ----------------------------------------------
+
+NEW_HOME = {
+    "{% if any_more_dates %}<link rel=\"stylesheet\" href=\"{% static 'signups/dates.css' %}\">{% endif %}": "",
+    '{% if session.more_dates %}{% include "signups/_more_dates.html" with rows=session.more_dates %}{% endif %}': "",
+}
+NEW_PAGE = {
+    "{% if other_dates and not preview_mode %}<link rel=\"stylesheet\" href=\"{% static 'signups/dates.css' %}\">\n"
+    "{% endif %}": "",
+    '{% if other_dates and not preview_mode %}\n'
+    '{% include "signups/_more_dates.html" with rows=other_dates page=True cut=other_dates_cut %}{% endif %}': "",
+}
+
+
+def old_source(name, new):
+    source = (TEMPLATES / name).read_text()
+    for added, before in new.items():
+        assert source.count(added) == 1, added
+        source = source.replace(added, before)
+    return source
+
+
+def served_and_before(client, path, name, new):
+    before = {}
+    real = views.render
+
+    def spy(request, template_name, context=None, *args, **kwargs):
+        before["html"] = engines["django"].from_string(old_source(name, new)).render(context, request)
+        return real(request, template_name, context, *args, **kwargs)
+
+    with mock.patch.object(views, "render", spy):
+        response = client.get(path, **EN)
+    assert response.status_code == 200
+    return CSRF.sub("", response.content.decode()), CSRF.sub("", before["html"])
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+@pytest.mark.parametrize("overview", [False, True])
+def test_a_home_page_without_kinds_is_as_before(client, layout, overview):
+    set_appearance(layout=layout, month_overview=overview, pattern="dots")
+    weekly(2, spotlight=True)  # two of a kind stay two cards
+    make_session(title="Singing", starts_at=at(3, 9), max_people=4)
+    make_session(title="Lantern evening", starts_at=at(4, 9))
+    now, before = served_and_before(client, "/", "home.html", NEW_HOME)
+    assert now == before and "more-dates" not in now and now.count('class="card session-card"') == 3
+
+
+def test_a_session_page_without_other_dates_is_as_before(client):
+    sessions = weekly(2, max_people=10)
+    make_session(title="Singing", starts_at=at(3, 9))
+    now, before = served_and_before(client, url(sessions[0]), "session_detail.html", NEW_PAGE)
+    assert now == before and "more-dates" not in now
+
+
+# --- the session page's «Other dates» (Ruling 1905) ------------------------------------------
+
+def page(client, session):
+    response = client.get(url(session), **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def test_other_dates_follow_the_calendar_line_before_the_places(client):
+    sessions = weekly(4, max_people=10, description="Bring boots.")
+    html = page(client, sessions[1])
+    found = re.search(r'<div class="more-dates" id="other-dates">.*?</ul>\s*</div>', html, re.S).group(0)
+    assert re.search(r'</p>\n<div class="more-dates" id="other-dates">', html)
+    assert html.index('class="add-to-calendar"') < html.index('id="other-dates"') \
+        < html.index('class="description"') < html.index('class="capacity"') < html.index('class="button signup-bar"')
+    pid = sessions[1].public_id
+    assert f'<h2 class="dates-label" id="dates-{pid}">Other dates</h2>' in found
+    assert f'<ul class="dates" role="list" aria-labelledby="dates-{pid}">' in found
+    assert [re.search(r'href="([^"]+)"', chip).group(1) for chip in chips(found)] == [
+        url(s) for s in (sessions[0], sessions[2], sessions[3])]
+    assert [visible(chip) for chip in chips(found)] == ["Thu 7 Mar 10 left", "Thu 21 Mar 10 left", "Thu 28 Mar 10 left"]
+    assert 'id="s-' not in found and "date-more" not in found and "All dates" not in found
+    assert head(html).count(SHEET) == 1
+
+
+def test_the_headings_with_other_dates(client):
+    sessions = weekly(3)
+    make_session(title="Singing", starts_at=at(5, 1))
+    main = re.search(r"<main[^>]*>(.*)</main>", page(client, sessions[0]), re.S).group(1)
+    headings = re.findall(r"<h([1-6])[^>]*>(.*?)</h\1>", main, re.S)
+    assert headings == [("1", "Forest afternoon"), ("2", "Other dates"), ("2", "Sign up"), ("2", "More sessions")]
+
+
+def test_twelve_at_most_then_the_way_to_the_home_page(client):
+    sessions = weekly(14)
+    html = page(client, sessions[0])
+    block = re.search(r'<div class="more-dates" id="other-dates">.*?</div>', html, re.S).group(0)
+    assert len(chips(block)) == 12
+    assert block.rstrip("</div>").rstrip().endswith('<p class="way-on"><a href="/">All dates on the home page</a></p>')
+    assert "All dates on the home page" not in page(client, weekly(13, first=(9, 5), title="Singing")[0])
+
+
+@pytest.mark.parametrize("state", ["closed", "cancelled", "over"])
+def test_no_other_dates_without_sign_up(client, state):
+    now = timezone.now().replace(microsecond=0)
+    start = now - timedelta(minutes=30)
+    same = {"title": "Forest afternoon", "place": "Forest hut"}
+    for n in (1, 2, 3):
+        make_session(**same, starts_at=start + timedelta(weeks=n), ends_at=start + timedelta(weeks=n, hours=2))
+    if state == "closed":
+        own = make_session(**same, starts_at=start, ends_at=start + timedelta(hours=2))
+    elif state == "cancelled":
+        own = make_session(**same, starts_at=start + timedelta(days=2), ends_at=start + timedelta(days=2, hours=2),
+                           cancelled_at=now)
+    else:
+        own = make_session(**same, starts_at=start - timedelta(days=1), ends_at=start - timedelta(days=1, hours=-2))
+    html = page(client, own)
+    assert "more-dates" not in html and "dates.css" not in html and "<strong>Forest afternoon</strong>" in html
+
+
+def test_not_in_the_editors_preview(admin_client):
+    from theming.admin import preview_context
+    from theming.theme import current_theme
+
+    sessions = weekly(4)
+    html = admin_client.get("/admin/theming/appearance/preview/", {"page": "session"}, **EN).content.decode()
+    assert "more-dates" not in html and "dates.css" not in html
+    context = preview_context(current_theme(), "light")
+    assert "other_dates" not in context
+    rows = [(s, None) for s in sessions[1:]]
+    html = render_to_string("signups/session_detail.html", {**context, "other_dates": rows})
+    assert "more-dates" not in html and "dates.css" not in html
+    home_html = admin_client.get("/admin/theming/appearance/preview/", **EN).content.decode()
+    assert "more-dates" not in home_html
+
+
+# --- the date chip's format (Ruling 1903) ----------------------------------------------------
+
+def test_the_chip_date_is_translatable(settings):
+    from signups.templatetags.daywords import chip_date
+
+    when = at(12, 24, 15, year=2026)
+    with translation.override("en"):
+        assert chip_date(timezone.localtime(when)) == "Thu 24 Dec"
+    source = (ROOT / "signups/templatetags/daywords.py").read_text()
+    assert 'pgettext("date chip", "D j M")' in source

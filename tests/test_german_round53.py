@@ -27,8 +27,9 @@ def test_the_editors_tick_is_german(admin_client):
 
 def test_the_box_is_german(client, zurich, settings):
     set_appearance(month_overview=True)
-    for month in (3, 4, 5, 6):
-        make_session(title="Kinderturnen", starts_at=at(month, 10))
+    # Distinct titles: dates of a kind would share a card (round 63, Ruling 1950m).
+    for month, title in ((3, "Kinderturnen"), (4, "Singen"), (5, "Basteln"), (6, "Waldtag")):
+        make_session(title=title, starts_at=at(month, 10))
     html = client.get("/", **DE).content.decode()
     found = BOX.search(html).group(0)
     assert '<h2 class="vh" id="month-overview-heading">Monatsübersicht</h2>' in found
