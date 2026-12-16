@@ -1,5 +1,6 @@
 import re
 from collections import Counter
+from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from django import forms
@@ -13,6 +14,7 @@ from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.functional import cached_property
 from django.utils.html import format_html, format_html_join
 from django.utils.text import capfirst, format_lazy
 from django.utils.translation import gettext_lazy as _
@@ -363,6 +365,10 @@ class SessionAdminForm(forms.ModelForm):
         help_text=_("Which part stays visible when the picture is cropped."),
     )
     remove_picture = forms.BooleanField(label=_("Remove picture"), required=False)
+    # In the note above Save, drawn by hand (Rulings 665, 666, 711).
+    just_a_correction = forms.BooleanField(
+        label=_("Only a correction – send no email"), required=False, initial=False
+    )
     new_category = forms.CharField(
         label=_("New category"),
         required=False,
@@ -375,6 +381,8 @@ class SessionAdminForm(forms.ModelForm):
     copy_source = None
     # Whether the user may add categories, which the New category box does (Ruling 292).
     can_add_category = False
+    # Whether the user may change this session, which the correction box needs (Ruling 711).
+    can_correct = False
 
     class Meta:
         model = Session
@@ -385,6 +393,8 @@ class SessionAdminForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if not self.can_add_category:
             del self.fields["new_category"]
+        if self.instance.pk is None or not self.can_correct:
+            del self.fields["just_a_correction"]
         picture = _picture_of(self.instance)
         if picture is not None:
             self.fields["picture_description"].initial = picture.description
@@ -412,6 +422,12 @@ class SessionAdminForm(forms.ModelForm):
         if self.map_link_dropped:
             cleaned["map_link"] = ""
         return cleaned
+
+    @cached_property
+    def changed_data(self):
+        # The correction box changes nothing in the session: it never reaches the history,
+        # and ticked alone it is no change (Ruling 711).
+        return [name for name in super().changed_data if name != "just_a_correction"]
 
     def clean_new_category(self) -> str:
         """The new category's name, its spaces tidied; "" for none (Ruling 292)."""
@@ -489,6 +505,54 @@ def _save_picture_changes(session, form, source=None) -> None:
             # update(), not save(): the bytes are unchanged, so cached copies stay valid.
             SessionPicture.objects.filter(pk=existing.pk).update(**changes)
     del session._picture_facts  # changed above: whoever asks next reads it again
+
+
+@dataclass
+class SessionChange:
+    """What a save that moved the start or the place did, reported after Django's own
+    message (Rulings 666, 667, 712)."""
+
+    families: list  # services.attending(), read once
+    failed: int  # of the emails about the change
+    correction: bool
+    failed_moving_up: int = 0  # counted in the same one warning, as before
+
+    def report(self, request) -> None:
+        if self.families and self.correction:
+            messages.info(request, _("The families were not told (only a correction)."))
+        elif self.families:
+            told = max(sum(1 for signup in self.families if signup.email) - self.failed, 0)
+            if told:
+                messages.success(request, ngettext(
+                    "The new time or place was sent to %(n)d family by email.",
+                    "The new time or place was sent to %(n)d families by email.",
+                    told,
+                ) % {"n": told})
+            _warn_without_email(request, self.families)
+        _warn_failed(request, self.failed + self.failed_moving_up)
+
+
+def _change_note(form, saved: Session, families: list) -> dict:
+    """The note above Save: how many families a new time or place emails, and whom to tell
+    (Ruling 665). The script compares the boxes with the saved session, written as the
+    boxes show it: after a failed save the boxes hold the typed values (Ruling 708)."""
+    widget = form.fields["starts_at"].widget
+    date, time = widget.decompress(saved.starts_at)
+    count = sum(1 for signup in families if signup.email)
+    return {
+        "gets_email": ngettext(
+            "When you save, %(n)d family gets an email about the new time or place.",
+            "When you save, %(n)d families get an email about the new time or place.",
+            count,
+        ) % {"n": count},
+        "without_email": [signup.name for signup in families if not signup.email],
+        "saved_date": widget.widgets[0].format_value(date),
+        "saved_time": widget.widgets[1].format_value(time),
+        "saved_place": saved.place,
+        # Back from a failed save that moved the start or the place: shown at once.
+        "shown": form.is_bound and bool({"starts_at", "place"} & set(form.changed_data)),
+        "box": form["just_a_correction"],
+    }
 
 
 FRAMES = [
@@ -587,6 +651,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         form = super().get_form(request, obj, change=change, **kwargs)
         form.copy_source = self._copy_source(request) if obj is None else None
         form.can_add_category = request.user.has_perm("signups.add_category")
+        form.can_correct = obj is not None and self.has_change_permission(request, obj)
         return form
 
     def get_fieldsets(self, request, obj=None):
@@ -665,6 +730,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             context["can_call_off"] = (
                 change and self.has_change_permission(request, saved) and can_call_off(saved)
             )
+            form = context["adminform"].form
+            if change and "just_a_correction" in form.fields and not saved.is_cancelled:
+                families = list(services.attending(saved))
+                if families:  # someone to tell (Ruling 665)
+                    context["change_note"] = _change_note(form, saved, families)
             if not saved.is_cancelled:
                 from signups.share_picture import share_picture_name
 
@@ -851,20 +921,36 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
         changed = {"starts_at", "place"} & set(form.changed_data)
-        failed = 0
         if change and {"starts_at", "cutoff_hours"} & set(form.changed_data):
             session = form.instance
             if timezone.now() < reminder_opens_at(session):
                 # The reminder follows the new time.
                 session.signups.filter(status=Signup.Status.CONFIRMED).update(reminded_at=None)
         if change and changed and not form.instance.is_cancelled:
-            failed += services.session_changed(form.instance)
+            # Read once: the report counts from the families emailed (Ruling 703). Only a
+            # correction tells nobody and keeps the late marks (Ruling 666). Django adds
+            # its own message after this, so the report waits for response_change (Ruling 712).
+            families = list(services.attending(form.instance))
+            correction = bool(form.cleaned_data.get("just_a_correction"))
+            failed = 0 if correction else services.session_changed(form.instance)
+            request._session_change = SessionChange(families, failed, correction)
         # Every save can free places: a higher maximum, a deregistered or deleted sign-up.
         moved = services.move_up(form.instance)
-        failed += services.send_moved_up(moved)
         _report_moved_up(request, moved)
-        _warn_failed(request, failed)
+        failed_moving_up = services.send_moved_up(moved)
+        outcome = getattr(request, "_session_change", None)
+        if outcome is not None:
+            outcome.failed_moving_up = failed_moving_up  # one warning, after Django's message
+        else:
+            _warn_failed(request, failed_moving_up)
         _warn_too_big_to_move_up(request, form.instance)
+
+    def response_change(self, request, obj):
+        response = super().response_change(request, obj)
+        outcome = getattr(request, "_session_change", None)
+        if outcome is not None:
+            outcome.report(request)
+        return response
 
     @admin.action(description=_("Cancel selected sessions"), permissions=["change"])
     def cancel_sessions(self, request, queryset):

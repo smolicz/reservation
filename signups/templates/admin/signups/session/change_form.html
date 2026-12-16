@@ -1,7 +1,8 @@
 {% extends "admin/change_form.html" %}
 {% load i18n static %}
 {% block extrahead %}{{ block.super }}<script src="{% static 'signups/admin-share.js' %}" defer></script>
-{% if has_picture %}<script src="{% static 'signups/admin-picture.js' %}" defer></script>
+{% if change_note %}<script src="{% static 'signups/admin-change-note.js' %}" defer></script>
+{% endif %}{% if has_picture %}<script src="{% static 'signups/admin-picture.js' %}" defer></script>
 <style>
 .picture-previews { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
 .picture-previews figure { margin: 0; }
@@ -19,7 +20,13 @@
 .share-status { color: var(--body-quiet-color); margin: 0; padding: 0 10px 10px; min-height: 1.4em; }
 .object-tools a.cancel-session:link, .object-tools a.cancel-session:visited { background: var(--delete-button-bg); }
 .object-tools a.cancel-session:focus, .object-tools a.cancel-session:hover { background: var(--delete-button-hover-bg); }
-</style>
+{% if change_note %}.change-note { margin: 0 0 1rem; padding: 10px 12px; border-radius: 4px; background: var(--message-warning-bg); color: var(--body-fg); }
+.change-note[hidden] { display: none !important; }
+.change-note p { margin: 0 0 .5rem; padding: 0; }
+.change-note ul { margin: 0 0 .5rem 1.5em; padding: 0; }
+.change-note .change-note-box { display: flex; align-items: center; gap: 6px; min-block-size: 24px; }
+.change-note .change-note-box label { padding: 0; }
+{% endif %}</style>
 {% endblock %}
 {% block object-tools-items %}
 {% if original and change %}<li><a href="{% url 'admin:signups_session_attendance' original.pk %}">{% translate "Print attendance list" %}</a></li>{% endif %}
@@ -42,3 +49,12 @@
   <h2 id="share-heading">{% translate "Share" %}</h2>
   <p class="share-status">{% translate "The link, the WhatsApp message and the poster are ready once the session is saved." %}</p>
 </fieldset>{% endif %}{% endblock %}
+{% block submit_buttons_bottom %}{% if change_note %}
+{# What Save will do (Rulings 665, 708-711): the live region stays, and the script shows the block inside it while the start or the place differs from the saved session. #}
+<div role="status" class="change-note-region"><div class="change-note" data-saved-date="{{ change_note.saved_date }}" data-saved-time="{{ change_note.saved_time }}" data-saved-place="{{ change_note.saved_place }}"{% if not change_note.shown %} hidden{% endif %}>
+<p>{{ change_note.gets_email }}</p>
+{% if change_note.without_email %}<p>{% translate "No email address – please tell them yourself:" %}</p>
+<ul>{% for name in change_note.without_email %}<li>{{ name }}</li>{% endfor %}</ul>
+{% endif %}<div class="change-note-box">{{ change_note.box }}<label for="{{ change_note.box.id_for_label }}" class="vCheckboxLabel">{{ change_note.box.label }}</label></div>
+</div></div><!-- end of the change note -->
+{% endif %}{{ block.super }}{% endblock %}

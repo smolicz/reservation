@@ -724,3 +724,257 @@ def test_the_door_poster_does_not_carry_the_reason(admin_client):
     s, _signup = called_off("Snow on the paths.")
     html = admin_client.get(reverse("admin:signups_session_poster", args=[s.pk]), **EN).content.decode()
     assert "Snow on the paths." not in html
+
+
+# --- task 4: the change note (Rulings 665-668, 707-712) ------------------------------------
+
+from pathlib import Path  # noqa: E402
+
+from django.contrib.admin.models import LogEntry  # noqa: E402
+
+from tests.test_admin import session_post  # noqa: E402
+
+SCRIPT = Path(__file__).resolve().parent.parent / "signups/static/signups/admin-change-note.js"
+SCRIPT_TAG = '<script src="/static/signups/admin-change-note.js" defer></script>'
+CORRECTION = "on"
+
+
+def save(client, session, **changes):
+    return client.post(change_url(session), session_post(session, **changes), **EN)
+
+
+def note_of(html) -> str:
+    start = html.index('<div role="status" class="change-note-region">')
+    return html[start:html.index("<!-- end of the change note -->", start)]
+
+
+def input_value(html, name) -> str:
+    tag = re.search(rf'<input [^>]*name="{name}"[^>]*>', html).group(0)
+    return unescape(re.search(r'value="([^"]*)"', tag).group(1))
+
+
+def test_unticked_a_new_place_emails_as_today_then_reports_after_djangos_message(admin_client):
+    s = a_session_with_families(place="Hall A")
+    make_signup(s, name="Late Lou", status=CANCELLED, cancelled_at=timezone.now(), late_cancel=True)
+    response = save(admin_client, s, place="Hall B", max_people=2)
+    assert response.status_code == 302
+    assert recipients() == [["anna@example.ch"], ["wim@example.ch"]]
+    assert all("Hall B" in m.body for m in mail.outbox)
+    assert not Signup.objects.filter(late_cancel=True).exists()
+    found = messages_of(response)
+    assert found[0][0] == "success" and "was changed successfully" in found[0][1]
+    assert found[1:] == [
+        ("success", "The new time or place was sent to 2 families by email."),
+        ("warning", "No email address, please tell them yourself: Lina Roth, Marco Keller."),
+    ]
+
+
+def test_one_family_told_and_failed_sends_follow_djangos_message(admin_client):
+    s = make_session(place="Hall A")
+    make_signup(s, name="Anna")
+    make_signup(s, name="Bea")
+    with mock.patch("modules.notifications.send_mail", side_effect=[1, OSError("down")]):
+        response = save(admin_client, s, place="Hall B")
+    found = texts_of(response)
+    assert "was changed successfully" in found[0]
+    assert found[1:] == [
+        "The new time or place was sent to 1 family by email.",
+        "1 email could not be sent. Please tell that person yourself.",
+    ]
+
+
+def test_ticked_nobody_is_told_the_marks_stay_and_moving_up_and_reminders_run(admin_client, english):
+    s = make_session(place="Hall A", max_people=2)
+    anna = make_signup(s, name="Anna", email="anna@example.ch", adults=1, children=1,
+                       reminded_at=timezone.now())
+    make_signup(s, name="Lou", status=CANCELLED, cancelled_at=timezone.now(), late_cancel=True)
+    wim = make_signup(s, name="Wim", email="wim@example.ch", status=WAITING, adults=1, children=0)
+    later = s.starts_at + timedelta(hours=1)
+    response = save(admin_client, s, place="Hall B", max_people=3, just_a_correction=CORRECTION,
+                    starts_at_0=timezone.localtime(later).date(), starts_at_1=timezone.localtime(later).time(),
+                    ends_at_0=timezone.localtime(later + timedelta(hours=2)).date(),
+                    ends_at_1=timezone.localtime(later + timedelta(hours=2)).time())
+    assert response.status_code == 302
+    s.refresh_from_db()
+    assert s.place == "Hall B" and s.starts_at == later
+    # Only Wim's moved-up email: no change email to anyone.
+    assert recipients() == [["wim@example.ch"]] and "Hall A" not in mail.outbox[0].subject
+    assert mail.outbox[0].subject.startswith("You have a place")
+    assert Signup.objects.get(name="Lou").late_cancel
+    assert Signup.objects.get(pk=wim.pk).status == CONFIRMED
+    # The reminder follows the new time, exactly as today.
+    assert Signup.objects.get(pk=anna.pk).reminded_at is None
+    found = messages_of(response)
+    assert found[0] == ("info", "Moved up from the waiting list: Wim.")  # where it was
+    assert found[1][0] == "success" and "was changed successfully" in found[1][1]
+    assert found[2:] == [("info", "The families were not told (only a correction).")]
+
+
+def test_the_box_is_ignored_without_a_change_of_time_or_place(admin_client):
+    s = a_session_with_families()
+    response = save(admin_client, s, description="Bring boots.", max_people=2, just_a_correction=CORRECTION)
+    assert response.status_code == 302 and mail.outbox == []
+    found = texts_of(response)
+    assert len(found) == 1 and "was changed successfully" in found[0]
+
+
+def test_the_box_is_ignored_once_called_off(admin_client):
+    s = a_session_with_families(place="Hall A", cancelled_at=timezone.now())
+    response = save(admin_client, s, place="Hall B", max_people=2, just_a_correction=CORRECTION)
+    assert response.status_code == 302 and mail.outbox == []
+    assert len(texts_of(response)) == 1
+
+
+def test_the_box_never_reaches_the_history(admin_client):
+    s = make_session(place="Hall A")
+    make_signup(s)
+    as_loaded = {"picture_focus": "middle", "just_a_correction": CORRECTION}
+    save(admin_client, s, place="Hall B", **as_loaded)
+    save(admin_client, Session.objects.get(pk=s.pk), **as_loaded)
+    first, second = LogEntry.objects.order_by("pk")
+    with translation_en():
+        assert first.get_change_message() == "Changed Place."
+        assert second.get_change_message() == "No fields changed."
+
+
+def translation_en():
+    from django.utils import translation
+
+    return translation.override("en")
+
+
+def test_the_note_is_there_hidden_with_the_count_the_names_and_the_box(admin_client):
+    s = a_session_with_families(place="Hall <A>")
+    html = admin_client.get(change_url(s), **EN).content.decode()
+    note = note_of(html)
+    block = re.search(r'<div class="change-note"([^>]*)>', note).group(1)
+    assert " hidden" in block
+    assert "<p>When you save, 2 families get an email about the new time or place.</p>" in note
+    assert "<p>No email address – please tell them yourself:</p>" in note
+    assert re.search(r"<li>Lina Roth</li>\s*<li>Marco Keller</li>", note)
+    box = re.search(r'<input [^>]*name="just_a_correction"[^>]*>', note).group(0)
+    assert 'type="checkbox"' in box and 'id="id_just_a_correction"' in box and "checked" not in box
+    assert '<label for="id_just_a_correction" class="vCheckboxLabel">Only a correction – send no email</label>' in note
+    assert note.count('role="status"') == 1  # one live region, the permanent wrapper
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_saved_values_are_written_as_the_boxes_show_them(admin_client, language):
+    s = a_session_with_families(place='Hall "A" & co')
+    html = admin_client.get(change_url(s), HTTP_ACCEPT_LANGUAGE=language).content.decode()
+    attrs = dict(re.findall(r'data-saved-(date|time|place)="([^"]*)"', note_of(html)))
+    assert unescape(attrs["date"]) == input_value(html, "starts_at_0")
+    assert unescape(attrs["time"]) == input_value(html, "starts_at_1")
+    assert unescape(attrs["place"]) == input_value(html, "place") == 'Hall "A" & co'
+
+
+def test_the_note_sits_just_above_the_save_row(admin_client):
+    s = a_session_with_families()
+    html = admin_client.get(change_url(s), **EN).content.decode()
+    note = html.index('<div role="status" class="change-note-region">')
+    assert html.index('id="signups-group"') < note < html.rindex('<div class="submit-row">')
+    assert html.index("<!-- end of the change note -->") < html.rindex('<div class="submit-row">')
+
+
+def test_the_note_style_keeps_hidden_hidden(admin_client):
+    html = admin_client.get(change_url(a_session_with_families()), **EN).content.decode()
+    assert ".change-note[hidden] { display: none !important; }" in html
+
+
+def test_after_a_failed_save_the_note_shows_and_keeps_the_saved_values(admin_client):
+    s = a_session_with_families(place="Hall A")
+    start = timezone.localtime(s.starts_at)
+    response = save(admin_client, s, place="Hall B", max_people=2, just_a_correction=CORRECTION,
+                    ends_at_0=start.date(), ends_at_1=start.time())  # the end before the start
+    assert response.status_code == 200 and mail.outbox == []
+    html = response.content.decode()
+    note = note_of(html)
+    block = re.search(r'<div class="change-note"([^>]*)>', note).group(1)
+    assert " hidden" not in block and 'data-saved-place="Hall A"' in block
+    assert input_value(html, "place") == "Hall B"
+    assert "checked" in re.search(r'<input [^>]*name="just_a_correction"[^>]*>', note).group(0)
+
+
+def test_after_a_failed_save_without_a_new_time_or_place_the_note_stays_hidden(admin_client):
+    s = a_session_with_families()
+    start = timezone.localtime(s.starts_at)
+    response = save(admin_client, s, max_people=2, ends_at_0=start.date(), ends_at_1=start.time())
+    assert response.status_code == 200
+    assert " hidden" in re.search(r'<div class="change-note"([^>]*)>', note_of(response.content.decode())).group(1)
+
+
+def test_no_note_without_families_or_once_called_off_or_on_the_add_page(admin_client):
+    nobody = make_session()
+    make_signup(nobody, status=PENDING)
+    make_signup(nobody, status=CANCELLED, cancelled_at=timezone.now())
+    off = a_session_with_families(cancelled_at=timezone.now())
+    pages = [change_url(nobody), change_url(off), reverse("admin:signups_session_add")]
+    for url in pages:
+        html = admin_client.get(url, **EN).content.decode()
+        assert "change-note" not in html and "just_a_correction" not in html, url
+        assert "admin-change-note.js" not in html, url
+
+
+def test_a_family_without_an_address_alone_still_gets_the_note(admin_client):
+    s = make_session()
+    make_signup(s, name="Lina Roth", email="", manual=True)
+    note = note_of(admin_client.get(change_url(s), **EN).content.decode())
+    assert "<p>When you save, 0 families get an email about the new time or place.</p>" in note
+    assert "<li>Lina Roth</li>" in note
+
+
+def test_a_viewer_gets_no_note_and_no_box(client):
+    s = a_session_with_families()
+    html = staff(client, "view_session").get(change_url(s), **EN).content.decode()
+    assert "change-note" not in html and "just_a_correction" not in html and "admin-change-note.js" not in html
+
+
+def test_the_box_is_not_on_the_add_form():
+    from signups.admin import SessionAdminForm
+
+    form_class = type("Form", (SessionAdminForm,), {"can_correct": True})
+    assert "just_a_correction" not in form_class().fields
+    assert "just_a_correction" in form_class(instance=make_session()).fields
+    viewer_class = type("Form", (SessionAdminForm,), {"can_correct": False})
+    assert "just_a_correction" not in viewer_class(instance=make_session()).fields
+
+
+# --- task 4: the script (Rulings 668, 707) ----------------------------------------------------
+
+def test_the_script_is_small_and_has_no_dependencies():
+    script = SCRIPT.read_text()
+    assert len(SCRIPT.read_bytes()) <= 1500
+    assert "django.jQuery" not in script and "import " not in script and "require(" not in script
+
+
+def test_the_script_watches_the_three_boxes_and_every_way_they_change():
+    script = SCRIPT.read_text()
+    for name in ("id_starts_at_0", "id_starts_at_1", "id_place", "savedDate", "savedTime", "savedPlace"):
+        assert name in script, name
+    for event in ("input", "change", "focusin", "focusout", "click"):
+        assert f'"{event}"' in script, event
+    assert "setTimeout(" in script and "hidden" in script
+
+
+def test_the_script_loads_only_on_the_change_page_with_the_note(admin_client):
+    s = a_session_with_families()
+    html = admin_client.get(change_url(s), **EN).content.decode()
+    assert html.count(SCRIPT_TAG) == 1
+    head = html[:html.index("</head>")]
+    assert SCRIPT_TAG in head
+    for box in ("id_starts_at_0", "id_starts_at_1", "id_place"):
+        assert f'id="{box}"' in html, box
+    for url in (reverse(CHANGELIST), reverse("admin:signups_session_add")):
+        assert "admin-change-note.js" not in admin_client.get(url, **EN).content.decode()
+
+
+def test_a_correction_still_warns_of_a_moved_up_email_that_failed(admin_client):
+    s = make_session(place="Hall A", max_people=2)
+    make_signup(s, adults=1, children=1)
+    make_signup(s, status=WAITING, adults=1, children=0)
+    with mock.patch("modules.notifications.send_mail", side_effect=OSError("down")):
+        response = save(admin_client, s, place="Hall B", max_people=3, just_a_correction=CORRECTION)
+    assert texts_of(response)[-2:] == [
+        "The families were not told (only a correction).",
+        "1 email could not be sent. Please tell that person yourself.",
+    ]
