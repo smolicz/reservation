@@ -376,3 +376,62 @@ def test_the_message_follows_the_language_it_is_shown_in():
         with translation.override(language):
             form = NumbersForm({"adults": "x", "children": "-1"})
             assert form.errors == {"adults": [NUMBER[language]], "children": [NUMBER[language]]}
+
+
+# Rulings 803, 804, 821, 822, 827: help text you can read, top tools you can tap.
+
+BASE_CSS = DJANGO / "contrib/admin/static/admin/css/base.css"
+HELP_RULE = (
+    ".help,p.help,form p.help,div.help,form div.help,div.help li{font-size:.8125rem;line-height:1.4}"
+)
+TOOLS_RULE = (
+    "@media (max-width:767px){"
+    ".object-tools a:link,.object-tools a:visited{padding-block:13px;line-height:18px}"
+    "ul.object-tools{display:flex;flex-wrap:wrap;gap:6px}"
+    "ul.object-tools li,ul.object-tools li+li{float:none;margin:0}}"
+)
+
+
+def site_style(html):
+    """base_site.html's one-line style: the one holding the club name's colour rule."""
+    styles = re.findall(r"<style>(.*?)</style>", html, re.S)
+    return next(s for s in styles if "#site-name a:link" in s)
+
+
+def test_the_new_rules_end_the_admin_style(admin_client):
+    style = site_style(page(admin_client, reverse("admin:signups_session_changelist"), EN))
+    assert style.endswith(HELP_RULE + TOOLS_RULE)
+    for pinned in (  # test_admin_targets.py and test_appearance_admin.py
+        ".toplinks a{display:inline-block;min-block-size:24px;line-height:24px}",
+        ".inline-group{overflow-x:auto}",
+        ".help a{text-decoration:underline}",
+        "--button-fg:#ffffff;--object-tools-fg:#ffffff}",
+    ):
+        assert pinned in style
+
+
+def test_the_help_rule_repeats_djangos_own_selectors():
+    """A shorter list would lose to Django's on specificity (Ruling 821)."""
+    css = BASE_CSS.read_text()
+    djangos = re.search(r"([^{}]*)\{\s*font-size: 0\.6875rem;\s*color: var\(--body-quiet-color\);", css)
+    selectors = [s.strip() for s in djangos.group(1).split(",")]
+    assert selectors == HELP_RULE.split("{")[0].split(",")
+
+
+def test_the_top_tools_keep_their_icon_room():
+    """No padding shorthand: .addlink and .viewsitelink keep 26 px on the right (Ruling 822)."""
+    assert "padding:" not in TOOLS_RULE
+    assert "padding-right: 26px;" in BASE_CSS.read_text()
+    # 13 + 18 + 13 = 44 px tall.
+    assert "padding-block:13px;line-height:18px" in TOOLS_RULE
+
+
+def test_the_rules_are_on_every_admin_page(admin_client):
+    session = make_session()
+    for url in (
+        reverse("admin:index"),
+        reverse("admin:signups_session_change", args=[session.pk]),
+        reverse("admin:signups_signup_changelist"),
+    ):
+        style = site_style(page(admin_client, url))
+        assert HELP_RULE in style and TOOLS_RULE in style
