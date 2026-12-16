@@ -92,6 +92,39 @@ def test_row_lists_all_then_categories_in_order(client):
     ]
 
 
+FOLDED = ["ältere Kinder", "Ausflüge", "basteln", "Zoo"]  # A, A, b, Z as people read them
+
+
+def same_order_categories():
+    """Four categories of one order whose names a database sorts by code: Z, a, b, ä."""
+    return [Category.objects.create(name=name) for name in ("Zoo", "Ausflüge", "basteln", "ältere Kinder")]
+
+
+def test_row_sorts_by_order_then_folded_name(client):
+    """Ruling 296: in Python, by order, then the name without accents and case."""
+    made = same_order_categories()
+    first = Category.objects.create(name="Zwerge", order=-1)
+    for category in [*made, first]:
+        make_session(title=category.name).categories.add(category)
+    assert [label for label, _href, _current in row(home(client))] == ["All", "Zwerge", *FOLDED]
+    # A chosen category no coming session uses takes its place in the same order.
+    Category.objects.create(name="Äpfel")
+    labels = [label for label, _href, _current in row(home(client, "?category=apfel"))]
+    assert labels == ["All", "Zwerge", "ältere Kinder", "Äpfel", "Ausflüge", "basteln", "Zoo"]
+
+
+def test_labels_sort_by_order_then_folded_name(client):
+    session = make_session(title="Many")
+    session.categories.add(*same_order_categories())
+    session.categories.add(Category.objects.create(name="Zwerge", order=-1))
+    html = home(client)
+    assert labels(card(html, "Many")) == ["Zwerge", *FOLDED[:2]]
+    page = client.get(reverse("session_detail", args=[session.public_id]), **EN).content.decode()
+    assert labels(page) == ["Zwerge", *FOLDED]
+    # The organiser's list keeps the database's order.
+    assert [c.name for c in Category.objects.all()] == ["Zwerge", "Ausflüge", "Zoo", "basteln", "ältere Kinder"]
+
+
 def test_row_sits_between_the_heading_and_the_list(client):
     categorised("Toddlers", "Parents")
     html = home(client)

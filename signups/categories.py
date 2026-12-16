@@ -4,6 +4,7 @@ The home page always loads every coming session, with their categories prefetche
 row and the filter are worked out here from those, in Python, so neither costs a query."""
 import re
 
+from signups.attendance import name_key as folded
 from signups.models import Category
 
 # What `slugify` can make: anything else cannot be a category's slug, and is not looked up.
@@ -11,7 +12,16 @@ _SLUG = re.compile(r"[-a-zA-Z0-9_]{1,50}")
 
 
 def _row_order(category) -> tuple:
-    return (category.order, category.name, category.pk)  # the model's ordering
+    # A database sorts names by code ("Zoo" before "basteln" before "ältere"); people read
+    # "ä" as "a" and "B" as "b" (Ruling 296).
+    return (category.order, folded(category.name), category.pk)
+
+
+def in_shown_order(categories) -> list[Category]:
+    """The categories in the order the home page's row and the labels show them.
+
+    Sorted here, so a prefetched list costs no query."""
+    return sorted(categories, key=_row_order)
 
 
 def in_use(sessions) -> list[Category]:
@@ -20,7 +30,7 @@ def in_use(sessions) -> list[Category]:
     for session, _places_left in sessions:
         for category in session.categories.all():
             found.setdefault(category.pk, category)
-    return sorted(found.values(), key=_row_order)
+    return in_shown_order(found.values())
 
 
 def home_filter(sessions, slug: str) -> dict:
@@ -42,5 +52,5 @@ def home_filter(sessions, slug: str) -> dict:
         chosen = Category.objects.filter(slug=slug).first()
         if chosen is not None:
             sessions = []
-            categories = sorted([*categories, chosen], key=_row_order)
+            categories = in_shown_order([*categories, chosen])
     return {"sessions": sessions, "categories": categories, "chosen_category": chosen}
