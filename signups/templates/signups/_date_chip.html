@@ -1,0 +1,10 @@
+{% load i18n daywords %}{% comment %}
+A date chip (round 63, Rulings 1903, 1950j): a link to ``other``'s page with its short date,
+its state from ``left``, its places left, and the full date and state for screen readers.
+Shared by the home page's chips, «Other dates» and «All N dates» (Ruling 1963). Only the home
+page with the month overview gives it an id, and never to the spotlight's date.
+{% endcomment %}<a class="date-chip" href="{% url 'session_detail' other.public_id %}"{% if overview and other != spotlight.0 %} id="s-{{ other.public_id }}"{% endif %}><span>{{ other.starts_at|chip_date }}</span>{% if left == 0 %}
+      <span class="date-state chip-wait">{% translate "Waiting list" %}</span>{% elif left is not None %}{# Translators: on a date chip, the places left on that date, e.g. "15 left". #}
+      <span class="date-state{% if left <= 3 %} chip-wait{% endif %}">{% blocktranslate context "date chip" count count=left %}{{ count }} left{% plural %}{{ count }} left{% endblocktranslate %}</span>{% endif %}<span class="vh">, {{ other.starts_at|date:"l" }}, {{ other.starts_at|date:"DATE_FORMAT" }}{% if left == 0 %},
+        {% translate "Full, waiting list open" %}{% elif left is not None %},
+        {% blocktranslate count n=left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}{% endif %}</span></a>

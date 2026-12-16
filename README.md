@@ -383,9 +383,11 @@ same title, place, fee, times of day and categories, as **Repeat** and **Copy
 session** make them, the home page shows the first as its card and the others
 right under it as small date chips, each with its places left or «Waiting
 list»; after eight chips, «+3 more» leads to the session's page, where
-**Other dates** lists them. Two sessions of the same name stay two cards, and
-a date moved to another time gets a card of its own. The printed programme,
-the calendars, the emails and the organiser's lists keep one entry per date.
+**Other dates** lists twelve of them, and «All 20 dates» opens every one.
+Two sessions of the same name stay two cards, a date moved to another time
+gets a card of its own, and an example never shares a card with real
+sessions. The printed programme, the calendars, the emails and the
+organiser's lists keep one entry per date.
 
 ## Reminders
 

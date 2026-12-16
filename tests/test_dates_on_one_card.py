@@ -277,7 +277,7 @@ def test_other_dates_need_two_others():
 
 def test_other_dates_leave_out_dates_under_way():
     now = timezone.now().replace(microsecond=0)
-    start = now - timedelta(minutes=30)
+    start = timezone.localtime(now - timedelta(minutes=30))  # weeks on the wall clock (Ruling 1965i)
     same = {"title": "Forest afternoon", "place": "Forest hut"}
     under_way = make_session(**same, starts_at=start, ends_at=start + timedelta(hours=2))
     later = [make_session(**same, starts_at=start + timedelta(weeks=n), ends_at=start + timedelta(weeks=n, hours=2))
@@ -291,7 +291,7 @@ def test_other_dates_leave_out_dates_under_way():
 
 def test_no_other_dates_for_a_page_under_way_cancelled_or_over():
     now = timezone.now().replace(microsecond=0)
-    start = now - timedelta(minutes=30)
+    start = timezone.localtime(now - timedelta(minutes=30))
     same = {"title": "Forest afternoon", "place": "Forest hut"}
     under_way = make_session(**same, starts_at=start, ends_at=start + timedelta(hours=2))
     over = make_session(**same, starts_at=start - timedelta(weeks=1), ends_at=start - timedelta(weeks=1, hours=-2))
@@ -511,7 +511,7 @@ def test_more_than_three_left_has_no_colour(client):
 
 def test_a_date_under_way_has_no_state(client):
     now = timezone.now().replace(microsecond=0)
-    start = now - timedelta(days=7, minutes=30)
+    start = timezone.localtime(now - timedelta(days=7, minutes=30))
     same = {"title": "Forest afternoon", "place": "Forest hut", "max_people": 10}
     for n in (1, 2, 3):
         make_session(**same, starts_at=start + timedelta(weeks=n), ends_at=start + timedelta(weeks=n, hours=2))
@@ -575,7 +575,7 @@ def test_more_dates_land_on_the_more_chip_with_the_overview(client):
 
 def test_with_the_first_under_way_more_leads_to_the_next_date(client):
     now = timezone.now().replace(microsecond=0)
-    start = now - timedelta(minutes=30)
+    start = timezone.localtime(now - timedelta(minutes=30))
     sessions = [make_session(title="Forest afternoon", place="Forest hut", starts_at=start + timedelta(weeks=n),
                              ends_at=start + timedelta(weeks=n, hours=2)) for n in range(11)]
     more = chips(home(client))[-1]
@@ -651,7 +651,7 @@ NEW_PAGE = {
     "{% if other_dates and not preview_mode %}<link rel=\"stylesheet\" href=\"{% static 'signups/dates.css' %}\">\n"
     "{% endif %}": "",
     '{% if other_dates and not preview_mode %}\n'
-    '{% include "signups/_more_dates.html" with rows=other_dates page=True cut=other_dates_cut %}{% endif %}': "",
+    '{% include "signups/_more_dates.html" with rows=other_dates page=True every=all_other_dates %}{% endif %}': "",
 }
 
 
@@ -728,19 +728,20 @@ def test_the_headings_with_other_dates(client):
     assert headings == [("1", "Forest afternoon"), ("2", "Other dates"), ("2", "Sign up"), ("2", "More sessions")]
 
 
-def test_twelve_at_most_then_the_way_to_the_home_page(client):
+def test_twelve_at_most_then_all_dates(client):
+    # Ruling 1963: «All N dates» takes the place of the link to the home page.
     sessions = weekly(14)
     html = page(client, sessions[0])
-    block = re.search(r'<div class="more-dates" id="other-dates">.*?</div>', html, re.S).group(0)
-    assert len(chips(block)) == 12
-    assert block.rstrip("</div>").rstrip().endswith('<p class="way-on"><a href="/">All dates on the home page</a></p>')
-    assert "All dates on the home page" not in page(client, weekly(13, first=(9, 5), title="Singing")[0])
+    block = re.search(r'<div class="more-dates" id="other-dates">.*?</details>\s*</div>', html, re.S).group(0)
+    assert len(chips(first_list(block))) == 12 and len(chips(block)) == 12 + 13
+    assert "way-on" not in block and "All dates on the home page" not in html
+    assert "all-dates" not in page(client, weekly(13, first=(9, 5), title="Singing")[0])
 
 
 @pytest.mark.parametrize("state", ["closed", "cancelled", "over"])
 def test_no_other_dates_without_sign_up(client, state):
     now = timezone.now().replace(microsecond=0)
-    start = now - timedelta(minutes=30)
+    start = timezone.localtime(now - timedelta(minutes=30))
     same = {"title": "Forest afternoon", "place": "Forest hut"}
     for n in (1, 2, 3):
         make_session(**same, starts_at=start + timedelta(weeks=n), ends_at=start + timedelta(weeks=n, hours=2))
@@ -859,3 +860,179 @@ def test_more_sessions_elsewhere_keeps_the_real_dates(admin):
     # The gym shares «Whole family» with the forest afternoon, example and copies alike.
     more = Client().get(url(examples["gym"]), **EN).context["more_sessions"]
     assert [s.pk for s in more] == [examples["forest"].pk, copies[0].pk, examples["lantern"].pk]
+
+
+# --- code review: every date can be reached (Ruling 1963) -------------------------------------
+
+ALL_DATES = re.compile(r'<details class="all-dates">.*?</details>', re.S)
+
+
+def first_list(block):
+    """«Other dates»' own list of chips: the twelve."""
+    return re.search(r'<ul class="dates".*?</ul>', block, re.S).group(0)
+
+
+def hrefs(html):
+    return [re.search(r'href="([^"]+)"', chip).group(1) for chip in chips(html)]
+
+
+@pytest.mark.parametrize("count, at", [(14, 0), (30, 15), (30, 29)])
+def test_more_than_twelve_others_open_behind_all_dates(client, count, at):
+    sessions = weekly(count, max_people=10)
+    others = sessions[:at] + sessions[at + 1:]
+    html = page(client, sessions[at])
+    block = re.search(r'<div class="more-dates" id="other-dates">.*?</details>\s*</div>', html, re.S).group(0)
+    twelve = first_list(block)
+    # The twelve stay as they were (Ruling 1950f): the following dates first, in date order.
+    following = sessions[at + 1:at + 13]
+    shown = sessions[at - (12 - len(following)):at] + following
+    assert hrefs(twelve) == [url(s) for s in shown]
+    # Under them, instead of the link to the home page, every other date behind «All N dates».
+    disclosure = ALL_DATES.search(block).group(0)
+    assert block.index(twelve) + len(twelve) < block.index(disclosure)
+    assert "way-on" not in block and "All dates on the home page" not in html
+    pid = sessions[at].public_id
+    assert re.match(
+        rf'<details class="all-dates">\s*<summary class="date-chip" id="all-dates-{pid}">All {count - 1} dates</summary>'
+        rf'\s*<ul class="dates" role="list" aria-labelledby="all-dates-{pid}">', disclosure)
+    assert hrefs(disclosure) == [url(s) for s in others]
+    # The same chips as the twelve's, words and hidden words alike.
+    by_href = dict(zip(hrefs(disclosure), chips(disclosure)))
+    assert [by_href[href] for href in hrefs(twelve)] == chips(twelve)
+
+
+def test_all_dates_counts_the_other_dates_not_started(client):
+    now = timezone.now().replace(microsecond=0)
+    # Weeks added to the local wall time, so a change of the clocks keeps the kind.
+    start = timezone.localtime(now - timedelta(minutes=30))
+    same = {"title": "Forest afternoon", "place": "Forest hut"}
+    under_way = make_session(**same, starts_at=start, ends_at=start + timedelta(hours=2))
+    later = [make_session(**same, starts_at=start + timedelta(weeks=n), ends_at=start + timedelta(weeks=n, hours=2))
+             for n in range(1, 16)]
+    html = page(client, later[0])
+    disclosure = ALL_DATES.search(html).group(0)
+    assert ">All 14 dates</summary>" in disclosure
+    assert hrefs(disclosure) == [url(s) for s in later[1:]] and url(under_way) not in html
+
+
+def test_twelve_others_need_no_disclosure(client):
+    sessions = weekly(13)
+    html = page(client, sessions[6])
+    assert len(chips(html)) == 12 and "all-dates" not in html and "<details" not in html
+
+
+def test_every_date_of_a_year_of_weeks_can_be_reached(client):
+    # A weekly afternoon all year: the card shows eight chips, and «+43 more» leads to the
+    # first date's page, whose «All 51 dates» holds every other date.
+    sessions = weekly(52)
+    home_html = home(client)
+    more = re.search(r'<a class="date-chip date-more" href="([^"]+)">\+43 more</a>', home_html).group(1)
+    assert more == f"{url(sessions[0])}#other-dates"
+    html = client.get(more, **EN).content.decode()
+    assert 'id="other-dates"' in html
+    disclosure = ALL_DATES.search(html).group(0)
+    assert ">All 51 dates</summary>" in disclosure
+    reached = {url(sessions[0])} | set(hrefs(disclosure))
+    assert reached == {url(s) for s in sessions}
+
+
+def test_no_id_twice_on_a_session_page_with_all_dates(client):
+    sessions = weekly(20)
+    set_appearance(month_overview=True)  # chips carry ids on the home page only
+    html = page(client, sessions[3])
+    assert ALL_DATES.search(html)
+    ids = re.findall(r' id="([^"]+)"', html)
+    assert len(ids) == len(set(ids)) and not any(i.startswith("s-") for i in ids)
+    for label in re.findall(r'aria-labelledby="([^"]+)"', html):
+        assert html.count(f'id="{label}"') == 1, label
+
+
+def test_all_dates_words():
+    partial = (TEMPLATES / "_more_dates.html").read_text()
+    # One English form for every count; the context, as the chips' own words (Ruling 1950p).
+    assert ('{% blocktranslate context "date chip" count count=every|length %}All {{ count }} dates'
+            '{% plural %}All {{ count }} dates{% endblocktranslate %}') in partial
+    assert "All dates on the home page" not in partial
+
+
+def test_the_sheet_opens_all_dates_in_place_of_the_twelve():
+    css = DATES_CSS.read_text()
+    # Open, the full list stands in for the twelve; without :has() both show.
+    assert ".more-dates:has(.all-dates[open]) > .dates { display: none; }" in css
+    # The summary keeps the browser's own marker, which turns when open: it stays a list item.
+    assert re.search(r"\.all-dates summary \{ display: list-item;[^}]*\}", css)
+    assert "transition" not in css and "animation" not in css  # nothing moves
+
+
+def test_the_overview_s_hint_stays_and_more_says_how_many(client):
+    # Ruling 1963b: «More months are in the list below» (Ruling 922) stays. A kind's later
+    # dates sit one step away, behind «+N more», which says how many.
+    sessions = weekly(30)
+    set_appearance(month_overview=True)
+    html = home(client)
+    assert "More months are in the list below." in html
+    more = re.search(r'<a class="date-chip date-more" href="([^"]+)">\+21 more</a>', html).group(1)
+    assert more == f"{url(sessions[0])}#other-dates"
+
+
+def test_a_spotlight_first_of_three_with_the_overview_keeps_ids_unique(client):
+    make_session(title="Singing", starts_at=at(3, 6))
+    sessions = weekly(3)
+    sessions[0].spotlight = True
+    sessions[0].save()
+    set_appearance(month_overview=True)
+    html = home(client)
+    ids = re.findall(r' id="(s-[^"]+)"', html)
+    assert len(ids) == len(set(ids))
+    for anchor in re.findall(r'href="#(s-[^"]+)"', html):
+        assert html.count(f'id="{anchor}"') == 1, anchor
+
+
+import random  # noqa: E402
+
+
+def card_block(html, session):
+    found = re.search(rf'<div class="more-dates">\s*<p class="dates-label" id="dates-{session.public_id}">.*?</ul>',
+                      html, re.S)
+    return found.group(0)
+
+
+@pytest.mark.parametrize("seed", range(24))
+def test_ids_stay_unique_and_every_date_of_a_kind_is_reached(client, seed):
+    """Random programmes (the review's fuzz, Rulings 1961-1963): on the home page and the pages
+    «+N more» leads to, no id twice and every anchor found; each kind's every date is the
+    card, one of its chips, or a chip on the page «+N more» leads to."""
+    rnd = random.Random(seed)
+    now = timezone.localtime().replace(second=0, microsecond=0)  # weeks on the wall clock
+    music, crafts = Category.objects.create(name="Music"), Category.objects.create(name="Crafts")
+    for k in range(rnd.randint(1, 4)):
+        count = rnd.choice([1, 2, 3, 4, 9, 10, 14, 20, 30])
+        hours = rnd.choice([0, 1, 2]) * 24 + rnd.randint(1, 20)
+        base = now - timedelta(minutes=30) if rnd.random() < 0.3 else now + timedelta(hours=hours)
+        categories = rnd.choice([[music], [crafts], [music, crafts], []])
+        for n in range(count):
+            start = base + timedelta(weeks=n)
+            session = make_session(title=f"Kind {k}", place="Hall", starts_at=start, ends_at=start + timedelta(hours=2),
+                                   max_people=rnd.choice([None, 3, 10]), spotlight=rnd.random() < 0.1)
+            session.categories.set(categories)
+    set_appearance(month_overview=rnd.random() < 0.8, layout=rnd.choice(["list", "cards"]))
+    for query in ("", "?category=music", "?category=crafts"):
+        response = client.get("/" + query, **EN)
+        html = response.content.decode()
+        ids = re.findall(r' id="([^"]+)"', html)
+        assert len(ids) == len(set(ids)), (seed, query)
+        for anchor in re.findall(r'href="#(s-[^"]+)"', html):
+            assert html.count(f'id="{anchor}"') == 1, (seed, query, anchor)
+        for session, _left in response.context["sessions"]:
+            if not hasattr(session, "more_dates"):
+                continue
+            block = card_block(html, session)
+            reached = {url(session), *hrefs(block)}
+            more = re.search(r'class="date-chip date-more" href="([^"#]+)#other-dates"', block)
+            if more:
+                page_html = client.get(more.group(1), **EN).content.decode()
+                assert 'id="other-dates"' in page_html, (seed, query)
+                page_ids = re.findall(r' id="([^"]+)"', page_html)
+                assert len(page_ids) == len(set(page_ids)), (seed, query)
+                reached |= {more.group(1), *hrefs(page_html)}
+            assert {url(s) for s, _left in session.more_dates} <= reached, (seed, query)

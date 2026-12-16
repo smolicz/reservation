@@ -47,5 +47,4 @@ def test_the_session_page_s_other_dates_are_german(client):
     sessions = weekly(14, max_people=20)
     html = client.get(reverse("session_detail", args=[sessions[0].public_id]), **DE).content.decode()
     assert re.search(r'<h2 class="dates-label"[^>]*>Andere Daten</h2>', html)
-    assert ">Alle Daten auf der Startseite</a>" in html
     assert chips(html)[0].startswith("Do 14.3. 20 frei")

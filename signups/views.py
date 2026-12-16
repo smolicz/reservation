@@ -235,7 +235,8 @@ def session_detail(request, public_id):
         "session": session,
         "session_categories": categories,
         "other_dates": others,
-        "other_dates_cut": len(every) > len(others),
+        # With more than twelve, every one behind «All N dates» (Ruling 1963).
+        "all_other_dates": every if len(every) > len(others) else [],
         # The whole kind, not only the twelve shown (Ruling 1961).
         "more_sessions": more_sessions(session, now, categories=categories, rows=rows,
                                        leave_out=[other for other, _left in every]),

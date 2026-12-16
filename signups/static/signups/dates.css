@@ -16,7 +16,10 @@
    sign-up bar never covers a chip with focus. */
 .date-chip, .dates span { scroll-margin-top: 2.25rem; scroll-margin-bottom: 5.5rem; }
 .date-chip:target, .dates :target ~ a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }
-/* Picture cards: the chips are the <li>'s second row, under the card. */
+/* Picture cards: the chips are the <li>'s second row. */
 .session-cards > li { grid-template-rows: 1fr auto; }
+/* «All N dates» (Ruling 1963) */
+.all-dates summary { display: list-item; width: fit-content; margin: .5rem 0; line-height: 2.3; cursor: pointer; }
+.more-dates:has(.all-dates[open]) > .dates { display: none; }
 @media (forced-colors: active) { .date-chip { border-color: LinkText; } }
 @media print { .more-dates { display: none; } }
