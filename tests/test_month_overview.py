@@ -196,3 +196,180 @@ def test_the_script_sends_the_tick_and_follows_it_at_once():
     # Not a look: styles, earlier looks and ready-made styles leave it.
     assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "layout", "text_size", "dark_mode"];' in script
     assert len(SCRIPT.read_bytes()) <= 15600  # Ruling 915
+
+
+# --- the overview's data (Rulings 901, 902, 912, 914, 918, 919, 922; plan task 2) --------------
+
+from datetime import date, datetime, timedelta  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from signups.models import Category  # noqa: E402
+from signups.month import month_overview  # noqa: E402
+from signups.views import upcoming_sessions  # noqa: E402
+from tests.factories import make_session  # noqa: E402
+
+ZURICH = ZoneInfo("Europe/Zurich")
+TODAY = date(2030, 1, 1)  # before every session below, unless a test says otherwise
+
+
+@pytest.fixture
+def zurich(settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+
+
+def at(month, day, hour=15, minute=0, year=2030):
+    return datetime(year, month, day, hour, minute, tzinfo=ZURICH)
+
+
+def overview(today=TODAY):
+    return month_overview(upcoming_sessions(timezone.now()), today)
+
+
+def days(month):
+    """The month's own days, by date."""
+    return {day.date: day for week in month.weeks for day in week if day.in_month}
+
+
+def day_of(found, when):
+    return next(days(month)[when] for month in found.months if month.first == when.replace(day=1))
+
+
+def test_no_sessions_no_overview():
+    assert month_overview([], TODAY) is None
+    assert overview() is None
+
+
+@pytest.mark.parametrize("count", [1, 2, 3])
+def test_one_calendar_per_month_with_a_session(zurich, count):
+    for month in range(count):
+        make_session(title=f"In {month + 3}", starts_at=at(month + 3, 10))
+        make_session(title=f"Also in {month + 3}", starts_at=at(month + 3, 20))
+    found = overview()
+    assert [month.first for month in found.months] == [date(2030, month + 3, 1) for month in range(count)]
+    assert found.cut is False
+
+
+def test_at_most_three_months_and_the_cut_is_said(zurich):
+    for month in (5, 3, 9, 4):  # made out of order: the months come in date order
+        make_session(starts_at=at(month, 10))
+    found = overview()
+    assert [month.first for month in found.months] == [date(2030, 3, 1), date(2030, 4, 1), date(2030, 5, 1)]
+    assert found.cut is True
+
+
+def test_a_month_without_sessions_between_two_is_left_out(zurich):
+    make_session(starts_at=at(3, 10))
+    make_session(starts_at=at(6, 10))
+    assert [month.first for month in overview().months] == [date(2030, 3, 1), date(2030, 6, 1)]
+
+
+def test_weeks_are_monday_first_with_the_names_of_django(zurich):
+    make_session(starts_at=at(3, 10))
+    with translation.override("de"):
+        found = overview()
+    for week in found.months[0].weeks:
+        assert [day.date.weekday() for day in week] == [0, 1, 2, 3, 4, 5, 6]
+    assert found.weekdays == (("Mo", "Montag"), ("Di", "Dienstag"), ("Mi", "Mittwoch"), ("Do", "Donnerstag"),
+                              ("Fr", "Freitag"), ("Sa", "Samstag"), ("So", "Sonntag"))
+    with translation.override("en"):
+        assert overview().weekdays[0] == ("Mon", "Monday") and overview().weekdays[6] == ("Sun", "Sunday")
+
+
+def test_a_month_that_starts_on_a_sunday_and_ends_on_a_monday(zurich):
+    """September 2030: the first row holds six days of August, the last six of October."""
+    make_session(starts_at=at(9, 1))
+    make_session(starts_at=at(9, 30))
+    (month,) = overview().months
+    first, last = month.weeks[0], month.weeks[-1]
+    assert [day.in_month for day in first] == [False] * 6 + [True]
+    assert first[6].date == date(2030, 9, 1) and first[6].anchor
+    assert [day.in_month for day in last] == [True] + [False] * 6
+    assert last[0].date == date(2030, 9, 30) and last[0].anchor
+    assert len(month.weeks) == 6
+
+
+def test_days_outside_the_month_are_empty_even_with_a_session(zurich):
+    """31 January and 1 February 2030 share a week: each shows only in its own month's calendar."""
+    end = make_session(starts_at=at(1, 31))
+    start = make_session(starts_at=at(2, 1))
+    january, february = overview().months
+    outside = [day for week in january.weeks for day in week if day.date == date(2030, 2, 1)]
+    assert outside and not outside[0].in_month and not outside[0].sessions and not outside[0].anchor
+    outside = [day for week in february.weeks for day in week if day.date == date(2030, 1, 31)]
+    assert outside and not outside[0].in_month and not outside[0].sessions and not outside[0].anchor
+    assert days(january)[date(2030, 1, 31)].anchor == f"s-{end.public_id}"
+    assert days(february)[date(2030, 2, 1)].anchor == f"s-{start.public_id}"
+
+
+def test_a_day_leads_to_its_first_session_and_names_them_all(zurich):
+    evening = make_session(title="Laternen basteln", starts_at=at(12, 17, 18))
+    morning = make_session(title="Waldnachmittag mit Feuerstelle", starts_at=at(12, 17, 10))
+    with translation.override("de"):
+        day = day_of(overview(), date(2030, 12, 17))
+    assert day.sessions == (morning, evening)  # in time order
+    assert day.anchor == f"s-{morning.public_id}"
+    assert day.label == "Dienstag, 17. Dezember: Waldnachmittag mit Feuerstelle; Laternen basteln"
+    with translation.override("en"):
+        day = day_of(overview(), date(2030, 12, 17))
+    assert day.label == "Tuesday, December 17: Waldnachmittag mit Feuerstelle; Laternen basteln"
+
+
+def test_titles_are_joined_by_semicolons_since_a_title_can_hold_a_comma(zurich):
+    make_session(title="Wald, Feuer und Wurst", starts_at=at(12, 17, 10))
+    make_session(title="Singen", starts_at=at(12, 17, 14))
+    assert day_of(overview(), date(2030, 12, 17)).label.endswith(": Wald, Feuer und Wurst; Singen")
+
+
+def test_a_day_without_sessions_has_no_link(zurich):
+    make_session(starts_at=at(12, 17))
+    day = day_of(overview(), date(2030, 12, 18))
+    assert (day.sessions, day.anchor, day.label, day.dots) == ((), "", "", ())
+
+
+@pytest.mark.parametrize("count, shown", [(1, 1), (3, 3), (5, 3)])
+def test_one_dot_per_session_at_most_three(zurich, count, shown):
+    for hour in range(count):
+        make_session(title=f"Session {hour}", starts_at=at(12, 17, 9 + hour))
+    day = day_of(overview(), date(2030, 12, 17))
+    assert len(day.sessions) == count and len(day.dots) == shown
+    assert day.label.count(";") == count - 1  # every title is named, also beyond the third dot
+
+
+def test_a_dot_is_the_first_coloured_category_or_the_club_colour(zurich):
+    plain = Category.objects.create(name="Alle", order=0)
+    orange = Category.objects.create(name="Basteln", order=1, colour="orange")
+    sky = Category.objects.create(name="Draussen", order=2, colour="sky")
+    make_session(title="Coloured", starts_at=at(12, 17, 9)).categories.add(sky, plain, orange)
+    make_session(title="Plain only", starts_at=at(12, 17, 10)).categories.add(plain)
+    make_session(title="None", starts_at=at(12, 17, 11))
+    assert day_of(overview(), date(2030, 12, 17)).dots == ("#E69F00", None, None)
+
+
+def test_today_past_days_and_a_session_under_way_since_yesterday(zurich):
+    today = timezone.localdate()
+    yesterday = today - timedelta(days=1)
+    start = timezone.make_aware(datetime.combine(yesterday, datetime.min.time().replace(hour=10)))
+    running = make_session(title="Lager", starts_at=start, ends_at=start + timedelta(days=3))
+    # Today has one too, so today's month has a calendar even on the first of a month.
+    make_session(title="Heute", starts_at=timezone.make_aware(datetime.combine(today, datetime.min.time())),
+                 ends_at=start + timedelta(days=3))
+    found = month_overview(upcoming_sessions(timezone.now()), today)
+    day = day_of(found, yesterday)
+    assert day.past and not day.today and not day.quiet
+    assert day.anchor == f"s-{running.public_id}"  # the list keeps it, so its day leads to it
+    assert day_of(found, today).today and not day_of(found, today).past
+    earlier = [d for month in found.months for d in days(month).values() if d.date < yesterday]
+    assert all(d.past and d.quiet and not d.anchor for d in earlier)
+    later = [d for month in found.months for d in days(month).values() if d.date > today]
+    assert not any(d.past or d.quiet or d.today for d in later)
+
+
+def test_days_are_local_around_zurich_midnight(zurich):
+    """00:30 on 1 February in Zurich is still 31 January in UTC; 23:30 on 31 January is not."""
+    late = make_session(title="Late", starts_at=at(1, 31, 23, 30))
+    early = make_session(title="Early", starts_at=at(2, 1, 0, 30))
+    assert early.starts_at.astimezone(ZoneInfo("UTC")).day == 31
+    found = overview()
+    assert [month.first for month in found.months] == [date(2030, 1, 1), date(2030, 2, 1)]
+    assert day_of(found, date(2030, 1, 31)).sessions == (late,)
+    assert day_of(found, date(2030, 2, 1)).sessions == (early,)
