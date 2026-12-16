@@ -273,3 +273,92 @@ word "pram" from an example answer and now finds `#sign-pram`; it looks for "a p
   an organiser would use the sign for, where that is clearer than the object, as in English.
   `tests/test_german_round64.py` pins the form, the list's column and the model, and was red
   before the catalogue had them.
+
+## 7. Code review (Rulings 2061–2066)
+
+The review of this round found five things. Each ruling below says what was found and what was
+done; where they differ from §2, §3 or §5, they win.
+
+- **2061 — signs print.** Found: browsers drop backgrounds when they print, so the blue
+  category's white sign printed white on white. Chromium's PDF of a session in all seven
+  colours (`printBackground: false`) showed six signs and a gap where the blue one was. Done:
+  signs.css ends with `@media print{.sign-disc{background:none!important;color:inherit!important}}`;
+  the `!important` beats the inline style that `category_badge` writes. Every sign prints bare,
+  in its name's colour, as Ruling 2006 meant. In the same PDF afterwards all seven show; with print
+  media emulated, each disc's background is transparent and its colour is the label's.
+  signs.css: 1,228 of its 1,400 bytes. Test: `test_a_printed_sign_is_bare_in_the_text_colour`.
+- **2062 — signs.css only when a sign is drawn.** Found: a card or row draws its first three
+  labels, then «+N», but `has_signs` on the session page and in the editor's home preview
+  counted every category of each row. A sign behind the «+1» linked signs.css although no sign
+  was drawn. Done: `CARD_LABELS = 3` and `drawn_labels(categories, card)` in
+  `signups/categories.py` give the labels a session draws. The labels' template takes them
+  through two filters, `drawn` and `left_over` (the count behind «+N»). The views use the same
+  function, with `card=True` for rows. Tests, with the review's case (Aaa, Bbb red, Ccc order
+  0, Zzz order 9 with the puzzle; «Four» has all four, «Plain» only Ccc):
+  - Plain's page shows Four under «More sessions» as «Aaa · Bbb · Ccc · +1» and links no
+    signs.css. So does the editor's home preview.
+  - The home page's row still shows Zzz's puzzle, and the page still links the sheet.
+  - With `CARD_LABELS` patched to 4, the cards and the link both follow it.
+  Checked in Chromium on a copy of the check database with only Zzz's sign: Plain's page had no
+  link and no sign, nor had the preview; the home page had both.
+- **2063 — the query test can see a query per row.** Found: `test_signs_cost_no_query`
+  compared a club with signs against the same club without, so a query per row cost both runs
+  alike and cancelled out. Done: the test also counts the same pages, with the editor's home
+  preview as a fourth, while `any_sign` and `drawn_labels` are stubbed to a constant in
+  `signups.views` and `theming.admin`. The real runs must cost as much. With the review's plugin
+  (`r64break`, which gives `any_sign` a query per group; run with its folder on `PYTHONPATH` and
+  `-p r64break`), the test fails at [7, 5, 9, 7] queries against [2, 2, 5, 4]. Without the
+  plugin it passes.
+- **2064 — two drawings, clearer at 1×.** Found: at 1× in a 14 px disc the brush read as a pen
+  or a syringe, and the tent's door and crossed poles merged. Done: new drawings, which replace
+  2050a's brush and tent; the other ten are unchanged.
+  - The brush: a handle from the top right, an open ferrule band, and a bristle bulb wider than
+    both that tapers to a point at the bottom left. Two bristle lines and a centre line fill the
+    bulb.
+  - The tent: a triangle on a ground line with a door 5 units wide, and no poles.
+
+  Tried and left on the contact sheets:
+  - bulbs drawn only in outline: a spoon, a racket or a guitar at 1×;
+  - an upright flat brush: a bottle;
+  - a diagonal flat brush: a broom or a comb;
+  - a tent with a gap in its base and no ground line: the letter A.
+
+  The contact sheet shows all twelve, bare and in the seven discs, light and dark, before and
+  after, at 1× and 2×; both new drawings read at 1×. The sprite is 1,936 of its 4,000 bytes.
+  Test: `test_the_tent_is_a_triangle_without_crossed_poles` (the apex is the tent's top).
+- **2065 — the admin sign grid's gap.** Found: in the sign grid the drawing was 7.8 px from its
+  word, the label's `gap` and the sign's own `margin-inline-end` added together; a colour dot
+  is 3.9 px from its word. Done: `#id_sign .sign` sets `margin:0`, so the grid's `gap: .3em`
+  (the dot's margin) alone spaces them. Measured: 3.89 px at 1280 (colours 3.89) and 4.8 px at
+  390 (colours 4.8). Test: `test_the_admin_grid_spaces_a_sign_as_a_colour_dot`.
+- **2066 — what was decided on the way.**
+  - **2066a — one count, in one place.** `CARD_LABELS` and `drawn_labels` live in
+    `signups/categories.py`, next to `in_shown_order`. The filters call `drawn_labels` at render
+    time and never copy the number, so a change to the constant moves the cards and the link
+    together.
+  - **2066b — `card` defaults to False.** The labels' template sets it in its own `with`
+    (`card=card|default:False`). In Django a filter argument that does not exist raises
+    `VariableDoesNotExist`, and the facts' include passes no `card`. The markup of every page
+    is unchanged: `test_card_style`'s and `test_motion`'s whole-page hashes stay green.
+  - **2066c — the home page counts the same way.** It takes `drawn_labels` for its listed
+    sessions too, so there is one rule everywhere. Its link does not change: from two
+    categories in use, its row holds every one of them; below two, a session has at most one
+    label.
+  - **2066d — print in the text's colour.** A printed sign takes its name's colour
+    (`inherit`), not black. The names print in that colour, and on a black-and-white printer
+    both come out dark. The forced-colours block is untouched.
+  - **2066e — the query test keeps both comparisons.** With and without signs: a query in the
+    badges' markup would show. Against the stubs: a query in the views' sign work would show.
+    The stubs are set inside `monkeypatch.context()`, so they never undo a patch made
+    elsewhere.
+  - **2066f — solid by stroke.** The brush's bristles look solid because the strokes fill
+    them, as the notes' heads do (2050a). No shape has paint of its own (Ruling 2030), and
+    2050p's sprite test is unchanged. No test pinned the sprite's bytes or hash. The drawings
+    were judged by eye on the contact sheet; the one thing a test can check is that no pole
+    rises above the tent's apex.
+  - **2066g — the grid keeps its gap.** In the admin grid the sign drops its margin, and the
+    label keeps its gap. So the space from radio to sign stays as before (7.89 px; the colour
+    row has 7.66).
+  - **2066h — axe and the width.** On the session pages, the home page and the category form,
+    at 390 and 1280 px, axe found nothing and nothing scrolls sideways. On the category list,
+    axe again reports the 14 order boxes without a label, as 2050q recorded.
