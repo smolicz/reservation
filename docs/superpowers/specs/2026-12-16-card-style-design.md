@@ -254,3 +254,11 @@ Where one of them contradicts a ruling above, this section wins.
   - test_own_styles counts a style button's data attributes: 11 becomes 12;
   - test_own_styles checks that migration 0015 made `SavedStyle` with every look field; it
     now leaves out `card_style`, which 0018 adds.
+- **Ruling 576c — how «byte for byte» is pinned.** (Builder.) The soft theme CSS is pinned
+  as one SHA-256 per look over every CSS the theme writes (the page CSS in each dark-mode
+  choice, `css`, and `css_for_mode` in both modes with and without `only` and `text`), for
+  five looks taken before the change. The soft home page (list, notice and spotlight; and
+  picture cards, always dark) and session page are pinned the same way from a fixed
+  programme in 2030, with the `<style>` contents, the CSRF token, the `?v=` versions and
+  the share picture's version blanked. A later round that changes those pages on purpose
+  re-pins them, as it does the script's hash.

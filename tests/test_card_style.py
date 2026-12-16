@@ -186,3 +186,379 @@ def test_saved_styles_and_earlier_looks_carry_it_and_ready_made_styles_do_not(ad
     assert ready_made.count('class="appearance-preset"') == 9
     assert "data-card_style" not in ready_made
 
+
+# --- the theme's CSS (Rulings 555-557, 567-570) ------------------------------------------------
+
+from datetime import datetime, timedelta  # noqa: E402
+from hashlib import sha256  # noqa: E402
+from pathlib import Path  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from tests.factories import make_session  # noqa: E402
+from tests.test_always_dark import BEFORE, PRINT  # noqa: E402
+from tests.test_dark_mode_choice import inline_css  # noqa: E402
+from theming.palette import contrast, mix  # noqa: E402
+from theming.presets import PRESETS  # noqa: E402
+from theming.theme import Theme, _colours, current_theme, theme_from  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+LIGHT_OUTLINE = "--card-line:1px solid rgb(27 35 39 / .30);--card-shadow:none;"
+DARK_OUTLINE = "--card-line:1px solid rgb(231 236 234 / .28);--card-shadow:none;"
+LIGHT_BOLD = "--card-line:2px solid #1b2327;--card-shadow:4px 4px 0 #1f6f5c;"
+DARK_BOLD = "--card-line:2px solid #e7ecea;--card-shadow:4px 4px 0 #599486;"
+# A few looks that reach every part of the theme's CSS.
+LOOKS = {
+    "default": {},
+    "berry": {"accent": "#a23b72", "background": "tinted", "font": "rounded", "corners": "round",
+              "header": "colour", "pattern": "dots", "layout": "cards"},
+    "alpine": {"accent": "#1f4e8c", "second_colour": "#d52b1e", "font": "modern",
+               "heading_font": "classic", "header": "colour"},
+    "sunny": {"accent": "#ffe066", "background": "tinted", "text_size": "larger", "corners": "square",
+              "font": "legible"},
+    "black": {"accent": "#111111"},
+}
+# sha256 of all_css() for each look, taken before this round: soft writes every byte as before.
+CSS_BEFORE = {
+    "default": "bb14fac9337d2877862f3889fa243c535c6ba601a4de9c685b6791f69062a00f",
+    "berry": "2aca6e05ce9f7d718865f6986c0a9d89a509f62a69b15ffcdfc4c2f26d3906d5",
+    "alpine": "7eda9fa02052de64b286b222349714cf188414f2f5730d6c8ac5ee7faced04d0",
+    "sunny": "84f2660e57c5a61e3355928bd7d2adc3e10dbcbf89e288f815f48899c27846e6",
+    "black": "facd733c80672f5c38290ee894605e9a912f53fd0f5388236c2e741c9de224e6",
+}
+# The nine ready-made colours, a very light and a very dark one (Ruling 569).
+COLOURS = [preset["accent"] for preset in PRESETS] + ["#ffe066", "#111111"]
+
+
+def all_css(look: dict) -> str:
+    """Every CSS the theme writes for ``look``, in each dark mode choice."""
+    out = []
+    for dark_mode in ("auto", "off", "on"):
+        theme = theme_from(Appearance(**look, dark_mode=dark_mode))
+        out += [theme.page_css, theme.css]
+        out += [theme.css_for_mode(mode, only=only, text=text)
+                for mode in ("light", "dark") for only in (False, True) for text in (False, True)]
+    return "\n".join(out)
+
+
+def expected_props(theme: Theme, palette) -> str:
+    """The two properties as Rulings 567-570 word them, worked out here on their own."""
+    if theme.card_style == "outline":
+        red, green, blue = (int(palette.text[i:i + 2], 16) for i in (1, 3, 5))
+        alpha = ".28" if palette == theme.dark else ".30"
+        return f"--card-line:1px solid rgb({red} {green} {blue} / {alpha});--card-shadow:none;"
+    if theme.card_style == "bold":
+        return f"--card-line:2px solid {palette.text};--card-shadow:4px 4px 0 {palette.edge};"
+    return ""
+
+
+def test_the_theme_carries_the_card_style_soft_by_default():
+    assert Theme.__dataclass_fields__["card_style"].default == "soft"
+    set_appearance(card_style="bold")
+    assert current_theme().card_style == "bold"
+
+
+@pytest.mark.parametrize("stored, style", [
+    ("soft", "soft"), ("outline", "outline"), ("bold", "bold"), ("glass", "soft"), ("", "soft"),
+    ("BOLD", "soft"),
+])
+def test_an_unknown_value_is_soft(stored, style):
+    # Ruling 567: like the pattern, only a known value.
+    assert theme_from(Appearance(card_style=stored)).card_style == style
+
+
+@pytest.mark.parametrize("name", LOOKS)
+def test_soft_writes_the_css_byte_for_byte_as_before(name):
+    for stored in ("soft", "glass"):
+        css = all_css({**LOOKS[name], "card_style": stored})
+        assert sha256(css.encode()).hexdigest() == CSS_BEFORE[name], stored
+    assert "--card-" not in all_css(LOOKS[name])
+
+
+def test_soft_writes_nothing_of_its_own():
+    theme = theme_from(Appearance())
+    assert theme._card_props(theme.light) == theme._card_props(theme.dark) == ""
+
+
+def test_outlined_on_the_default_look(client):
+    # Ruling 569: 30 % of the text colour in light, 28 % in dark; no shadow.
+    set_appearance(card_style="outline")
+    css = inline_css(client.get("/", **EN).content.decode())
+    light, dark = "--pattern:#d7e5e2;", "--pattern:#263736;"
+    assert css == (
+        BEFORE["auto"][2].replace(light, light + LIGHT_OUTLINE).replace(dark, dark + DARK_OUTLINE)
+        + PRINT.replace(light, light + LIGHT_OUTLINE)
+    )
+
+
+@pytest.mark.parametrize("stored", ["off", "on"])
+def test_bold_on_the_default_look_light_and_dark(client, stored):
+    # Ruling 570: the outline in the text colour, the shadow in the outline shade, which for
+    # this club colour is the club colour itself.
+    set_appearance(card_style="bold", dark_mode=stored)
+    css = inline_css(client.get("/", **EN).content.decode())
+    light, dark = "--pattern:#d7e5e2;", "--pattern:#263736;"
+    if stored == "off":
+        screen = BEFORE["off"][2].replace(light, light + LIGHT_BOLD)
+    else:
+        screen = current_theme().css_for_mode("dark", only=True, text=True)
+        assert screen.startswith(":root{color-scheme:only dark;--bg:#121719;")
+        assert dark + DARK_BOLD + "--font:" in screen
+    assert css == screen + PRINT.replace(light, light + LIGHT_BOLD)
+
+
+def test_bold_uses_the_darkened_shade_for_a_very_light_club_colour():
+    theme = theme_from(Appearance(accent="#ffe066", card_style="bold"))
+    edge = theme.light.edge
+    assert edge != "#ffe066" and theme.light.accent != edge
+    assert theme._card_props(theme.light) == f"--card-line:2px solid #1b2327;--card-shadow:4px 4px 0 {edge};"
+    assert contrast(edge, theme.light.bg) >= 3 and contrast(edge, theme.light.card) >= 3
+    # The club colour itself would vanish against the page (why Ruling 570 corrects 557).
+    assert contrast("#ffe066", theme.light.bg) < 1.5
+
+
+@pytest.mark.parametrize("dark_mode, light_blocks, dark_blocks", [
+    ("auto", 2, 1), ("off", 2, 0), ("on", 1, 1),
+])
+@pytest.mark.parametrize("style", ["outline", "bold"])
+@pytest.mark.parametrize("name", LOOKS)
+def test_the_two_properties_follow_each_palettes_colours(name, style, dark_mode, light_blocks, dark_blocks):
+    """Ruling 567: in the light root, the device-dark block, the one-mode root and the print
+    fragment; the rest of the CSS is soft's, byte for byte."""
+    look = {**LOOKS[name], "dark_mode": dark_mode}
+    soft, theme = theme_from(Appearance(**look)), theme_from(Appearance(**look, card_style=style))
+    light, dark = expected_props(theme, theme.light), expected_props(theme, theme.dark)
+    assert theme._card_props(theme.light) == light and theme._card_props(theme.dark) == dark
+    page = str(theme.page_css)
+    assert page.count(_colours(theme.light, theme.has_second) + light) == light_blocks
+    assert page.count(_colours(theme.dark, theme.has_second) + dark) == dark_blocks
+    assert page.count("--card-line:") == page.count("--card-shadow:") == light_blocks + dark_blocks
+    assert page.replace(light, "").replace(dark, "") == soft.page_css
+    # On paper the light ones, last (Ruling 567: a dark phone prints the light line).
+    assert page.endswith(light + "}}")
+
+
+@pytest.mark.parametrize("style", ["outline", "bold"])
+@pytest.mark.parametrize("name", LOOKS)
+def test_one_mode_css_carries_them_only_for_members_pages(name, style):
+    """The previews (text=True) follow; the programme and the poster (text=False) write
+    nothing new (Ruling 567)."""
+    soft = theme_from(Appearance(**LOOKS[name]))
+    theme = theme_from(Appearance(**LOOKS[name], card_style=style))
+    for mode, palette in (("light", theme.light), ("dark", theme.dark)):
+        colours = _colours(palette, theme.has_second)
+        for only in (False, True):
+            assert theme.css_for_mode(mode, only=only) == soft.css_for_mode(mode, only=only)
+            members = soft.css_for_mode(mode, only=only, text=True)
+            assert theme.css_for_mode(mode, only=only, text=True) == members.replace(
+                colours, colours + expected_props(theme, palette), 1)
+
+
+def test_the_programme_and_the_poster_are_unchanged(admin_client):
+    session = make_session()
+    set_appearance(card_style="bold", dark_mode="on")
+    theme = current_theme()
+    for path in ("/admin/signups/session/programme/", f"/admin/signups/session/{session.pk}/poster/"):
+        html = admin_client.get(path, **EN).content.decode()
+        assert f"<style>{theme.css_for_mode('light')}</style>" in html, path
+        assert "--card-" not in html, path
+
+
+# --- they show (Ruling 569, 570) ---------------------------------------------------------------
+
+LINE = re.compile(r"--card-line:(\d)px solid (?:rgb\((\d+) (\d+) (\d+) / (\.\d+)\)|(#[0-9a-f]{6}));")
+SHADOW = re.compile(r"--card-shadow:(none|4px 4px 0 (#[0-9a-f]{6}));")
+
+
+def line_colour(props: str, card: str) -> str:
+    """The line as drawn: over the card's own background (border-box), so its colour is the
+    text colour's share over the card."""
+    match = LINE.search(props)
+    if match.group(6):
+        return match.group(6)
+    red, green, blue = (int(match.group(n)) for n in (2, 3, 4))
+    return mix("#%02x%02x%02x" % (red, green, blue), card, float(match.group(5)))
+
+
+@pytest.mark.parametrize("header", ["light", "colour"])
+@pytest.mark.parametrize("background", ["plain", "tinted"])
+@pytest.mark.parametrize("accent", COLOURS)
+def test_an_outlined_card_shows_against_card_and_page(accent, background, header):
+    theme = theme_from(Appearance(accent=accent, background=background, header=header, card_style="outline"))
+    for palette in (theme.light, theme.dark):
+        props = theme._card_props(palette)
+        assert SHADOW.search(props).group(1) == "none"
+        line = line_colour(props, palette.card)
+        assert contrast(line, palette.card) >= 1.5, (accent, palette.bg)
+        assert contrast(line, palette.bg) >= 1.5, (accent, palette.bg)
+
+
+def test_22_percent_would_not_show_on_every_page():
+    """Why Ruling 569 corrects 556: the spec's 22 % falls under 1.5:1 on a tinted page."""
+    lowest = min(
+        contrast(mix(palette.text, palette.card, .22), palette.bg)
+        for accent in COLOURS for background in ("plain", "tinted")
+        for palette in [theme_from(Appearance(accent=accent, background=background)).light]
+    )
+    assert lowest < 1.5
+
+
+@pytest.mark.parametrize("header", ["light", "colour"])
+@pytest.mark.parametrize("background", ["plain", "tinted"])
+@pytest.mark.parametrize("accent", COLOURS)
+def test_a_bold_card_shows_its_line_and_its_shadow(accent, background, header):
+    theme = theme_from(Appearance(accent=accent, background=background, header=header, card_style="bold"))
+    for palette in (theme.light, theme.dark):
+        props = theme._card_props(palette)
+        assert LINE.search(props).group(1) == "2"
+        line, shadow = line_colour(props, palette.card), SHADOW.search(props).group(2)
+        assert contrast(line, palette.card) >= 4.5 and contrast(line, palette.bg) >= 4.5
+        assert contrast(shadow, palette.card) >= 3 and contrast(shadow, palette.bg) >= 3, (accent, shadow)
+
+
+# --- site.css and the other stylesheets (Rulings 555, 559, 561, 564, 571, 572) -----------------
+
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+STYLESHEETS = [ROOT / f"signups/static/signups/{name}.css" for name in ("site", "cards", "spotlight")]
+# The classes that make an element a card, or that only card elements carry (Ruling 572).
+CARD = re.compile(r"\.(?:card|session-card|spotlight-card|welcome|subscribe|steps)(?![\w-])")
+# What draws a card's edge: the shorthands and the width and style (a colour is free, Ruling 571).
+EDGE = re.compile(r"^(?:box-shadow|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?"
+                  r"(?:-(?:width|style))?)$")
+
+
+def rules(css: str):
+    """(at-rules around it, selector, declarations) for every style rule in ``css``."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    found, stack, start = [], [], 0
+    for index, char in enumerate(css):
+        if char == "{":
+            stack.append(css[start:index].strip())
+            start = index + 1
+        elif char == "}":
+            if stack:
+                head = stack.pop()
+                body = css[start:index]
+                if not head.startswith("@") and "{" not in body:
+                    declarations = [part.split(":", 1) for part in body.split(";") if ":" in part]
+                    found.append((tuple(stack), head, [(name.strip(), value.strip())
+                                                       for name, value in declarations]))
+            start = index + 1
+    return found
+
+
+def subjects(selector: str) -> list[str]:
+    """The last compound of each selector in the list, without :has() and :not()."""
+    parts, depth, current = [], 0, ""
+    for char in selector:
+        depth += (char == "(") - (char == ")")
+        if char == "," and depth == 0:
+            parts.append(current)
+            current = ""
+        else:
+            current += char
+    parts.append(current)
+    found = []
+    for part in parts:
+        part = re.sub(r":(?:has|not)\((?:[^()]|\([^()]*\))*\)", "", part.strip())
+        last = re.split(r"\s*[ >+~]\s*(?![^()]*\))", part)[-1]
+        found.append(last)
+    return found
+
+
+def test_the_card_rule_reads_the_two_properties_with_todays_values():
+    css = SITE_CSS.read_text(encoding="utf-8")
+    [(context, _selector, declarations)] = [rule for rule in rules(css) if rule[1] == ".card" and not rule[0]]
+    assert dict(declarations)["border"] == "var(--card-line, 1px solid var(--line))"
+    assert dict(declarations)["box-shadow"] == "var(--card-shadow, var(--shadow))"
+    assert dict(declarations)["border-radius"] == "var(--radius)"  # Ruling 558: the corners stay
+
+
+def test_print_still_drops_the_cards_shadow():
+    # Ruling 561: a bold card prints with its outline and no shadow.
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert [declarations for context, selector, declarations in rules(css)
+            if context == ("@media print",) and selector == ".card"] == [[("box-shadow", "none")]]
+
+
+def test_no_other_rule_draws_a_cards_edge():
+    """Ruling 572: only the .card rule (with the properties) and print's no-shadow set a
+    card's border or shadow; hover and focus change only its colour (Ruling 571)."""
+    found = []
+    for sheet in STYLESHEETS:
+        for context, selector, declarations in rules(sheet.read_text(encoding="utf-8")):
+            if not any(CARD.search(subject) and "::" not in subject for subject in subjects(selector)):
+                continue
+            for name, value in declarations:
+                if EDGE.match(name):
+                    found.append((sheet.name, context, selector, name, value))
+    assert found == [
+        ("site.css", (), ".card", "border", "var(--card-line, 1px solid var(--line))"),
+        ("site.css", (), ".card", "box-shadow", "var(--card-shadow, var(--shadow))"),
+        ("site.css", ("@media print",), ".card", "box-shadow", "none"),
+    ]
+
+
+def test_the_hover_rules_change_only_the_colour():
+    found = {}
+    for sheet in STYLESHEETS:
+        for _context, selector, declarations in rules(sheet.read_text(encoding="utf-8")):
+            if selector in (".session-card:hover, .session-card:focus-visible",
+                            ".spotlight-card:hover, .spotlight-card:focus-within"):
+                found[selector] = declarations
+    assert list(found.values()) == [[("border-color", "var(--link)")]] * 2
+
+
+def test_the_subjects_helper_finds_the_card():
+    assert subjects(".session-cards .session-card") == [".session-card"]
+    assert subjects(".welcome img, .steps li::before") == ["img", "li::before"]
+    assert subjects("body:has(.card) main") == ["main"]
+    assert subjects(":root:not([data-mode]) :is(.session-thumb, .card)") == [":is(.session-thumb, .card)"]
+
+
+def test_site_css_stays_within_the_caps():
+    size = SITE_CSS.stat().st_size
+    assert size <= 20200  # Ruling 564: no cap rises
+    assert size < 20_000  # test_cover_home's own cap
+
+
+# --- the pages, soft (Ruling 555) --------------------------------------------------------------
+
+VARYING = [
+    (re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"'), 'name="csrfmiddlewaretoken" value=""'),
+    (re.compile(r"\?v=[0-9a-f]+"), "?v="),  # the save's time and the icons' version
+    (re.compile(r"/card-[0-9a-f]+\.jpg"), "/card-.jpg"),  # the share picture's version
+    (re.compile(r"<style>.*?</style>", re.S), "<style></style>"),
+]
+# sha256 of each page below as served before this round, with VARYING blanked.
+PAGES_BEFORE = {
+    ("home", "list", "auto"): "d081338c8c46cddb4f6c75d011678f809f0e76a2825d3cdd40ddb1083dd40312",
+    ("home", "cards", "on"): "2b431248f52821bdfb81971ad1d5cb1320444115cf003e5f11eb0ad8c04e74be",
+    ("session", "list", "off"): "dbc622df85a1e4db70383d81d7c38281de9a05877914031b48491d14d87738b0",
+}
+
+
+def a_fixed_programme():
+    """The same sessions on every run: far ahead, fixed ids, one in the spotlight."""
+    starts = datetime(2030, 3, 14, 15, 0, tzinfo=ZoneInfo("Europe/Zurich"))
+    make_session(title="Basteln", place="Raum 1", starts_at=starts, public_id="cardstyle01", max_people=10)
+    make_session(title="Waldtag", place="Wald", starts_at=starts + timedelta(days=2),
+                 public_id="cardstyle02", spotlight=True)
+    make_session(title="Singen", place="Saal", starts_at=starts + timedelta(days=40), public_id="cardstyle03")
+
+
+def masked(html: str) -> str:
+    for pattern, blank in VARYING:
+        html = pattern.sub(blank, html)
+    return html
+
+
+@pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
+def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, layout, dark_mode):
+    settings.TIME_ZONE = "Europe/Zurich"
+    a_fixed_programme()
+    set_appearance(club_name="Spielgruppe", welcome_text="Willkommen!", notice_text="Sommerpause",
+                   layout=layout, dark_mode=dark_mode, card_style="soft")
+    url = "/" if page == "home" else "/s/cardstyle01/"
+    html = masked(client.get(url, **EN).content.decode())
+    assert 'class="card' in html and "Sommerpause" in html
+    assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]

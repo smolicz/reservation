@@ -114,8 +114,8 @@ main { flex: 1; padding-block: .5rem 3rem; }
 /* ---- Components ---- */
 .card {
   margin: 0 0 1rem; padding: 1.25rem;
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  background: var(--card); border: var(--card-line, 1px solid var(--line)); border-radius: var(--radius);
+  box-shadow: var(--card-shadow, var(--shadow));
 }
 .card > :last-child { margin-bottom: 0; }
 .card h2 { margin-top: 0; }

@@ -135,6 +135,12 @@ def _colours(palette: Palette, second: bool = False) -> str:
     return colours
 
 
+def _rgb(colour: str, alpha: str) -> str:
+    """``#rrggbb`` at ``alpha`` opacity, written as site.css writes its own lines."""
+    red, green, blue = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgb({red} {green} {blue} / {alpha})"
+
+
 @dataclass(frozen=True)
 class Cover:
     large_url: str
@@ -175,6 +181,7 @@ class Theme:
     contact_email: str = ""  # where families write with questions (Ruling 360); "" for none
     links: tuple[tuple[str, str], ...] = ()  # the club's links as (name, address), at most three
     notice: str = ""  # the club's notice as shown today (Ruling 506); "" for none or after its last day
+    card_style: str = "soft"  # "soft", "outline" or "bold": how the cards stand out (Ruling 552)
 
     @property
     def icon_url(self) -> str:
@@ -200,6 +207,19 @@ class Theme:
             f"--radius-button:{self.button_radius};"
         )
 
+    def _card_props(self, palette: Palette) -> str:
+        """The cards' line and shadow in ``palette``'s colours (Rulings 555-557, 567-570), read
+        by site.css's .card rule. Nothing for soft: the rule's own values are today's look.
+        Outlined: a thin line of the text colour, 30 % in light and 28 % in dark, so it shows
+        at least 1.5:1 against card and page. Bold: a 2px line in the text colour and a solid
+        offset shadow in the outline shade, which keeps 3:1 against card and page."""
+        if self.card_style == "outline":
+            alpha = ".28" if palette == self.dark else ".30"
+            return f"--card-line:1px solid {_rgb(palette.text, alpha)};--card-shadow:none;"
+        if self.card_style == "bold":
+            return f"--card-line:2px solid {palette.text};--card-shadow:4px 4px 0 {palette.edge};"
+        return ""
+
     @property
     def _text(self) -> str:
         # Nothing for Standard: the CSS stays as before round 30.
@@ -207,10 +227,13 @@ class Theme:
 
     @property
     def css(self) -> SafeString:
+        light, dark = self.light, self.dark
         return SafeString(
-            f":root{{color-scheme:light dark;{_colours(self.light, self.has_second)}{self._shape()}}}"
+            f":root{{color-scheme:light dark;{_colours(light, self.has_second)}{self._card_props(light)}"
+            f"{self._shape()}}}"
             f"{self._text}"
-            f"@media (prefers-color-scheme: dark){{:root{{{_colours(self.dark, self.has_second)}}}}}"
+            f"@media (prefers-color-scheme: dark){{:root{{{_colours(dark, self.has_second)}"
+            f"{self._card_props(dark)}}}}}"
             f"{self.font_faces}"
         )
 
@@ -220,8 +243,10 @@ class Theme:
         dark: one palette, and "only" keeps browsers from changing it, Rulings 529, 539), then in
         every mode the light colours on paper, last so they win there (Ruling 540)."""
         screen = self.css if self.mode == "auto" else self.css_for_mode(self.mode, only=True, text=True)
+        light = self.light
         return SafeString(
-            f"{screen}@media print{{:root{{color-scheme:light;{_colours(self.light, self.has_second)}}}}}"
+            f"{screen}@media print{{:root{{color-scheme:light;{_colours(light, self.has_second)}"
+            f"{self._card_props(light)}}}}}"
         )
 
     @property
@@ -243,13 +268,14 @@ class Theme:
     def css_for_mode(self, mode: str, only: bool = False, text: bool = False) -> SafeString:
         """One mode's variables. `only` also refuses browsers' own darkening of the page
         (Chrome's and Samsung Internet's "dark websites"), for a club that keeps its pages light.
-        `text` adds the text size, for members' pages: the programme and the poster size
-        their text for paper and leave it out (§8.1)."""
+        `text` adds the text size and the cards' style, for members' pages: the programme and
+        the poster size their text for paper and have no cards (§8.1, Ruling 567)."""
         mode = "dark" if mode == "dark" else "light"
         palette = self.dark if mode == "dark" else self.light
         scheme = f"only {mode}" if only else mode
+        cards = self._card_props(palette) if text else ""
         return SafeString(
-            f":root{{color-scheme:{scheme};{_colours(palette, self.has_second)}{self._shape()}}}"
+            f":root{{color-scheme:{scheme};{_colours(palette, self.has_second)}{cards}{self._shape()}}}"
             f"{self._text if text else ''}"
             f"{self.font_faces}"
         )
@@ -343,6 +369,8 @@ def theme_from(appearance: Appearance) -> Theme:
         contact_email=(appearance.contact_email or "").strip(),
         links=links_of(appearance.links),
         notice=notice_of(appearance),
+        # Only a known value, as for the pattern (Ruling 567).
+        card_style=appearance.card_style if appearance.card_style in Appearance.CardStyle.values else "soft",
     )
 
 
