@@ -127,3 +127,88 @@ sits only in the gaps between them, the way paper shows between things pinned on
 
 To be written by the main session after the code lands (Ruling 2360): «Papier»,
 «Papierhintergrund».
+
+## 6. What was built (Rulings 2350a–2350l)
+
+**Files.** `theming/models.py` (`Appearance.Background.PAPER`); `theming/migrations/0027_background_paper.py`
+(new, choices only, after `0026_cover_tint`); `theming/admin.py` (`_DIFFERENCES`);
+`theming/static/theming/textures/paper.svg` (350 bytes) and `paper-dark.svg` (351 bytes), new;
+`theming/palette.py` (`PAPER_ALPHA`, `_with_paper`, `build_palettes(…, paper=False)`);
+`theming/theme.py` (`COMFORT_RULE`, `PAPER_CSS`, `grain_url`, `_colours(…, paper=False)`,
+`Theme.grain`, `Theme._paper`, `theme_from`); `tests/test_paper.py` (new, 328 tests);
+`tests/test_soft_glow.py` and `tests/test_look_mix.py` re-pinned (Ruling 2324). site.css,
+appearance-admin.js, look-mix.js, look-code.js, `look_code.py`, the forms, the templates, the
+emails, the pictures and the locale are unchanged. Two new English msgids: «Paper» and, in the
+context «earlier look», «Paper background», each with a note for translators.
+
+**Tests** (`tests/test_paper.py`). The choice, its label, note and place; the migration; the
+editor's select and saving it; «Paper background» and its note; an earlier look's label; the look
+code round trip. The tiles: exactly two, at most 1,200 bytes, only `svg`, `filter`,
+`feTurbulence`, `feColorMatrix` and `rect`, no style, link, script, entity or opacity; stitched
+fractal noise at 0.85 with three octaves over the whole tile; black or white specks; `s + o`
+read from each file equals `PAPER_ALPHA`, the threshold `-o/s` is 0.45, and the tried numbers;
+WhiteNoise serves them as `image/svg+xml`. The palettes: every 8-bit alpha up to the most lies
+between the page and the extreme; the sweep of round 59's colours (its 216-colour grid, the
+ready-made styles, black, white, yellow, green and 24 pairs with a second colour) and of the
+17-step grid of 4,096, light and dark, with round 59's `short_of_the_box` turned into
+`short_of_the_grain`; the rule each colour follows; the rest of the palette kept, with and
+without the coloured header; `adjusted`; the default colour and Alpine pinned; the counts below;
+plain, tinted and glow palettes as before. The CSS: plain, tinted and glow CSS of
+test_card_style's five looks pinned by hash before the round; `PAPER_CSS`; `Theme.grain`;
+`theme_from`'s palettes and the organiser's; `--grain` only with paper; «Follow the device»,
+«Always light» and «Always dark»; the previews' CSS and the print documents'; the members' pages,
+the editor's previews and a previewed look on a phone; the poster and the programme; the
+organiser area pinned by hash and equal to plain's; emails; no picture, email or manifest code
+names the grain; site.css knows nothing of it.
+
+- **2350a — the tile follows the page's own colour.** `grain_url(palette)` gives `paper-dark.svg`
+  when white stands out more from the palette's page than black does, else `paper.svg`. Paper's
+  pages are the plain ones, so it is the light tile in the light palette's block and on paper
+  (print), the dark tile in the dark palette's, whatever the device says.
+- **2350b — where the variable is declared.** `--grain` comes with `_colours(…, paper=True)` in
+  `css`, `page_css` (its print block too, as the glow's variables are; the comfort rule keeps
+  print plain) and `css_for_mode(text=True)`. Without `text` (the programme and the poster) it is
+  `self.grain and text`, so their pages name neither the rule nor a tile, unlike the glow's
+  variables, which are declared there today and stay so.
+- **2350c — one comfort rule.** `COMFORT_RULE` is a constant in `theming/theme.py`; `GLOW_CSS` is
+  its rule plus `COMFORT_RULE` (byte for byte as before) and `PAPER_CSS` is
+  `html body{background:var(--grain) 0 0/200px 200px,var(--bg)}` plus `COMFORT_RULE`.
+- **2350d — what is stepped from where.** As `_with_glow`: the link from the club colour, the
+  edge from the button colour (the dark palette's link), the second edge from the second colour,
+  the text, the muted text and the border from their constants, all against
+  `[card, bg, mix(towards, bg, α)]`. A colour that already reads keeps its exact value. The
+  buttons, the header and its pattern keep theirs (opaque, above the grain), so in dark the
+  button can differ from the link (the default: button #599486, link #7daba0). `adjusted` keeps
+  its meaning with paper's link, so the editor's «made a little darker for links» note shows for
+  the default colour on paper (light link #1f6f5c → #1b6251). `_with_paper` is cached like
+  `_with_glow` and applied after it; `theme_from` never asks for both.
+- **2350e — the extreme bounds every pixel.** `mix` rounds per channel; a test walks every 8-bit
+  alpha up to `α` and finds each pixel between the page and the extreme.
+- **2350f — how many change (Ruling 2305).** Over round 59's grid of 216 club colours, against
+  plain: light muted text 216 (#56636a → #4d595f), light border 216 (#7b878c → #6a7478), light
+  link 176, light edge and second edge 143 each; dark link 129; the text, and in dark the muted
+  text, the border and the edges, in none (the dark muted keeps 5.31:1 and the border 3.33:1 on
+  the lightest speck, #34383a). Pinned in `test_how_many_grid_colours_change`.
+- **2350g — the grain as tried (Ruling 2303).** Looked at on the real page at 390 px and device
+  scale 2, at 1:1, light and dark: a fine, even grain that reads as paper, neither dirt nor
+  invisible, and no seam where tiles meet. Measured on the page alone: light 2.3 % darker on
+  average, the strongest pixel 14.2 % (35 of 255); dark 2.0 % lighter on average, the strongest
+  12.6 %; 64 % of pixels touched. `s`, `o` and `PAPER_ALPHA` are unchanged.
+- **2350h — emails, pictures, the poster and the programme.** «As for plain» is read as «no
+  grain»: none of them draws it or names a tile. They read the theme's palettes as they do with
+  the glow, so a paper club's emails use paper's (slightly darker) muted text and link; only the
+  organiser area uses the unstepped palettes (`admin_palettes`, built `if glow or paper`).
+- **2350i — one more re-pin.** test_soft_glow's editor test lists the select's options as well as
+  the values and labels Ruling 2324 names, so it was re-pinned with them (four options).
+- **2350j — round 65.** «Point at the preview» is not on this branch yet (only its spec); its
+  background part names the field, not a value, so paper needs nothing there.
+- **2350k — the browser check** (own server, a copy of the demo database, paper, 390 × 844,
+  device scale 2): home and session pages light and dark in English and German, and «Always dark»
+  on a light device, show the right tile (`paper.svg` light, `paper-dark.svg` dark), 200px,
+  scrolling; axe finds no violations on any of the twelve; no sideways scroll. Forced colours
+  and `prefers-contrast: more` show the plain page; print (from dark and from «Always dark»)
+  shows the light page without grain. axe cannot judge contrast over a background picture; the
+  palette sweep does that.
+- **2350l — this section's number.** §4 and §5 were taken, so what was built is §6.
+
+**Full suite** in the worktree: `8494 passed in 596.25s (0:09:56)`.
