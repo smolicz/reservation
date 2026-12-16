@@ -215,3 +215,299 @@ def test_saved_styles_and_earlier_looks_carry_it_and_ready_made_styles_do_not(ad
     ready_made = html[html.index('id="appearance-presets"'):html.index('<h3 id="appearance-styles-heading">')]
     assert ready_made.count('class="appearance-preset"') == 9
     assert "data-motion" not in ready_made
+
+
+# --- the pages: with no motion, byte for byte as before (Rulings 585, 593) ---------------------
+
+from dataclasses import replace  # noqa: E402
+from hashlib import sha256  # noqa: E402
+
+from django.contrib.staticfiles import finders  # noqa: E402
+from django.template.loader import get_template  # noqa: E402
+from django.templatetags.static import static  # noqa: E402
+
+from tests.factories import make_session  # noqa: E402
+from tests.test_card_style import CSS_BEFORE, LOOKS, PAGES_BEFORE, a_fixed_programme, all_css, masked, rules  # noqa: E402
+from tests.test_club_notice import member_pages  # noqa: E402
+
+PREVIEW = "/admin/theming/appearance/preview/"
+LINK = f'<link rel="stylesheet" href="{static("signups/motion.css")}">'
+# sha256 of each page as served before this round, with test_card_style's VARYING blanked:
+# round 41's three and, taken at round 41's last commit, three more.
+PAGES_NONE = {
+    **PAGES_BEFORE,
+    ("session", "cards", "auto"): "be299ea1cd90ac72fe93b7b690da343cf4d3116defe5c677a898d4cc7601e332",
+    ("preview", "list", "auto"): "9f0fd97cd30033b9d507b548a51adf7fdc19c7c8935ca844f7fb1b5154cfefb0",
+    ("preview", "cards", "on"): "029462eeb62b337d41025fd8aa64dc24c4f2f1d0886ee4843969f30ab48af12c",
+}
+
+
+def link_tag(name):
+    return f'<link rel="stylesheet" href="{static(f"signups/{name}")}">'
+
+
+def fixed_page(client, admin_client, page, layout, dark_mode, motion):
+    """One of PAGES_NONE's pages from a_fixed_programme(), with this motion saved."""
+    set_appearance(club_name="Spielgruppe", welcome_text="Willkommen!", notice_text="Sommerpause",
+                   layout=layout, dark_mode=dark_mode, motion=motion)
+    if page == "preview":
+        response = admin_client.get(PREVIEW, {"mode": "light"}, **EN)
+    else:
+        response = client.get("/" if page == "home" else "/s/cardstyle01/", **EN)
+    assert response.status_code == 200
+    return masked(response.content.decode())
+
+
+def with_attribute(html, motion):
+    """``html`` with data-motion last on <html> (Ruling 643)."""
+    tag = re.search(r"<html[^>]*>", html).group(0)
+    return html.replace(tag, f'{tag[:-1]} data-motion="{motion}">', 1)
+
+
+@pytest.mark.parametrize("stored", ["none", "slide"])
+@pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_NONE))
+def test_no_motion_renders_the_pages_byte_for_byte_as_before(client, admin_client, settings, page, layout,
+                                                              dark_mode, stored):
+    settings.TIME_ZONE = "Europe/Zurich"
+    a_fixed_programme()
+    html = fixed_page(client, admin_client, page, layout, dark_mode, stored)
+    assert sha256(html.encode()).hexdigest() == PAGES_NONE[(page, layout, dark_mode)]
+    assert "data-motion" not in html and "motion.css" not in html
+
+
+@pytest.mark.parametrize("motion", ["fade", "rise"])
+@pytest.mark.parametrize("page, layout, dark_mode", [key for key in PAGES_NONE if key[0] != "preview"])
+def test_fade_and_rise_add_exactly_the_attribute_and_the_link(client, admin_client, settings, page, layout,
+                                                              dark_mode, motion):
+    """Ruling 642: the link is the last thing in the head, after site.css and the cards' and the
+    spotlight's sheets; Ruling 643: the attribute comes after data-mode."""
+    settings.TIME_ZONE = "Europe/Zurich"
+    a_fixed_programme()
+    still = fixed_page(client, admin_client, page, layout, dark_mode, "none")
+    moving = fixed_page(client, admin_client, page, layout, dark_mode, motion)
+    assert moving == with_attribute(still, motion).replace("\n</head>", f"{LINK}\n</head>", 1)
+    head = moving.split("</head>", 1)[0]
+    assert head.count(LINK) == 1 and moving.count("motion.css") == 1
+    for sheet in ("site.css", "cards.css", "spotlight.css"):
+        if link_tag(sheet) in head:
+            assert head.index(link_tag(sheet)) < head.index(LINK), sheet
+    assert ("cards.css" in head) == (page == "home" and layout == "cards")
+    assert ("spotlight.css" in head) == (page == "home")
+    if dark_mode == "on":
+        assert '<html lang="en" data-mode="dark" data-motion="' in moving
+    elif dark_mode == "auto":
+        assert f'<html lang="en" data-motion="{motion}">' in moving
+
+
+@pytest.mark.parametrize("motion", ["fade", "rise"])
+def test_the_theme_css_is_the_same_whatever_the_motion(motion):
+    for name, look in LOOKS.items():
+        assert sha256(all_css({**look, "motion": motion}).encode()).hexdigest() == CSS_BEFORE[name], name
+
+
+# --- the other pages: the attribute, never the sheet (Rulings 585, 642, 646, 647) --------------
+
+def test_every_other_members_page_has_the_attribute_and_no_sheet(client):
+    set_appearance(motion="rise")
+    pages = member_pages(client)
+    for name, html in pages.items():
+        assert re.search(r'<html lang="en"[^>]* data-motion="rise">', html), name
+        assert html.count("data-motion") == 1, name
+        if name not in ("home", "session"):
+            assert "motion.css" not in html, name
+    assert LINK in pages["home"] and LINK in pages["session"]
+
+
+def test_without_motion_no_page_has_either(client):
+    for name, html in member_pages(client).items():
+        assert "data-motion" not in html and "motion.css" not in html, name
+
+
+@pytest.mark.parametrize("page", ["home", "session"])
+@pytest.mark.parametrize("motion", ["fade", "rise"])
+def test_a_preview_has_the_attribute_but_never_the_sheet(admin_client, page, motion):
+    """Ruling 646: an inert preview never scrolls, so rows below its fold would stay faint."""
+    make_session(title="Gym", spotlight=True)
+    make_session(title="Swim")
+    set_appearance(motion=motion)
+    html = admin_client.get(PREVIEW, {"mode": "dark", "page": page}, **EN).content.decode()
+    assert f'<html lang="en" data-mode="dark" data-motion="{motion}">' in html
+    assert "motion.css" not in html
+
+
+def test_the_500_page_never_has_it():
+    set_appearance(motion="rise")
+    with translation.override("en"):
+        html = get_template("500.html").render()
+    assert "motion" not in html
+
+
+def test_the_programme_and_the_poster_never_have_it(admin_client):
+    session = make_session()
+    set_appearance(motion="rise")
+    for path in ("/admin/signups/session/programme/", f"/admin/signups/session/{session.pk}/poster/"):
+        response = admin_client.get(path, **EN)
+        assert response.status_code == 200, path
+        html = response.content.decode()
+        assert "data-motion" not in html and "motion.css" not in html, path
+
+
+def test_no_email_has_it(settings):
+    from signups import messages
+    from tests.test_email_html import DEFAULT_NOTE, KINDS, fixed_signup
+
+    settings.LANGUAGE_CODE = "en"
+    set_appearance(motion="rise")
+    signup = fixed_signup()
+    for kind in KINDS:
+        message = messages.build_message(kind, signup, note=DEFAULT_NOTE)
+        assert "data-motion" not in message.html and "motion.css" not in message.html, kind
+
+
+def test_the_share_picture_is_drawn_without_it():
+    from signups import link_card
+    from signups.pictures import card_version
+
+    session = make_session()
+    theme = current_theme()
+    version = card_version(session, theme)
+    rising = replace(theme, motion="rise")
+    assert card_version(session, rising) == version
+    assert link_card.card_bytes(session, rising, version) == link_card.card_bytes(session, theme, version)
+
+
+# --- the sheet (Rulings 586-589, 593, 652) -----------------------------------------------------
+
+MOTION_CSS = ROOT / "signups/static/signups/motion.css"
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+SHEETS = [ROOT / f"signups/static/signups/{name}.css" for name in ("site", "cards", "spotlight", "motion")]
+MOVING = (".session-list > li", ".spotlight", ".subscribe")
+MEDIA = "@media screen and (prefers-reduced-motion: no-preference)"
+SUPPORTS = "@supports (animation-timeline: view())"
+
+
+def sheet() -> str:
+    """The sheet without its comments."""
+    return re.sub(r"/\*.*?\*/", "", MOTION_CSS.read_text(encoding="utf-8"), flags=re.S)
+
+
+def tree(css: str) -> list:
+    """The sheet as nested (prelude, children) for a block and (selector, declarations) for a
+    rule, each declaration a (name, value) pair, in source order."""
+    def parse(index):
+        nodes, text = [], ""
+        while index < len(css):
+            char = css[index]
+            if char == "{":
+                prelude = " ".join(text.split())
+                end = index + 1
+                if prelude.startswith("@"):
+                    children, end = parse(end)
+                    nodes.append((prelude, children))
+                else:
+                    close = css.index("}", end)
+                    declarations = [tuple(part.strip() for part in item.split(":", 1))
+                                    for item in css[end:close].split(";") if item.strip()]
+                    nodes.append((prelude, declarations))
+                    end = close + 1
+                index, text = end, ""
+                continue
+            if char == "}":
+                assert not text.strip(), text
+                return nodes, index + 1
+            text += char
+            index += 1
+        assert not text.strip(), text
+        return nodes, index
+    return parse(0)[0]
+
+
+def inside() -> list:
+    """What the one @supports block in the one @media block holds."""
+    [(media, children)] = tree(sheet())
+    assert media == MEDIA
+    [(supports, inner)] = children
+    assert supports == SUPPORTS
+    return inner
+
+
+def test_the_sheet_is_found_and_within_its_cap():
+    assert finders.find("signups/motion.css") == str(MOTION_CSS)
+    assert len(MOTION_CSS.read_bytes()) <= 1200
+    assert "http://" not in sheet() and "https://" not in sheet()
+
+
+def test_everything_sits_in_one_screen_media_block_and_one_supports_block():
+    # Reduced motion, print and a browser without view timelines: nothing moves, nothing is faint.
+    assert inside()
+    assert sheet().count("@media") == 1 and sheet().count("@supports") == 1
+
+
+def test_the_keyframes_start_faint_and_never_hidden():
+    keyframes = {prelude: frames for prelude, frames in inside() if prelude.startswith("@keyframes")}
+    assert keyframes == {
+        "@keyframes motion-fade": [("from", [("opacity", ".15")]), ("to", [("opacity", "1")])],
+        "@keyframes motion-rise": [("from", [("opacity", ".15"), ("translate", "0 1.25rem")]),
+                                   ("to", [("opacity", "1"), ("translate", "0 0")])],
+    }
+
+
+def test_only_the_listed_elements_move_each_with_the_three_properties_in_order():
+    """Ruling 652: prefixed by the attribute; the shorthand first (it resets the timeline) and
+    with no duration (auto, right for a view timeline)."""
+    moving = [(prelude, declarations) for prelude, declarations in inside()
+              if not prelude.startswith("@")]
+    assert len(moving) == 2
+    for motion, (prelude, declarations) in zip(("fade", "rise"), moving):
+        assert [part.strip() for part in prelude.split(",")] == [
+            f'[data-motion="{motion}"] {element}' for element in MOVING]
+        assert declarations == [
+            ("animation", f"motion-{motion} linear both"),
+            ("animation-timeline", "view()"),
+            ("animation-range", "entry 0% entry 60%"),
+        ]
+
+
+def test_no_transform_no_will_change_and_never_quite_hidden():
+    text = sheet()
+    assert not re.search(r"\btransform\b", text)  # translate only, so no transform is replaced
+    assert "will-change" not in text
+    opacities = re.findall(r"opacity\s*:\s*([^;}]+)", text)
+    assert opacities and all(float(value) >= .15 for value in opacities)
+    # Down at most 1.25rem and back: never sideways, never up past its place.
+    moves = [value.split() for value in re.findall(r"translate\s*:\s*([^;}]+)", text)]
+    assert moves == [["0", "1.25rem"], ["0", "0"]]
+
+
+def test_no_sheet_gives_a_moving_element_a_transform():
+    """Ruling 652: the only transforms are the cards' date tile and a pressed button, so Rise's
+    translate replaces none."""
+    found = []
+    for path in SHEETS:
+        for context, selector, declarations in rules(path.read_text(encoding="utf-8")):
+            if any(at.startswith("@keyframes") for at in context):
+                continue
+            for name, value in declarations:
+                if name in ("transform", "translate", "rotate", "scale"):
+                    found.append((path.name, selector, name, value))
+    assert found == [
+        ("site.css", "button.cal-link:active", "transform", "none"),
+        ("site.css", "button:active, .button:active", "transform", "translateY(1px)"),
+        ("cards.css", ".session-cards .date-tile", "transform", "translateY(50%)"),
+        ("cards.css", ".session-cards .date-tile", "transform", "none"),
+    ]
+
+
+def test_site_css_makes_neither_html_nor_body_a_scroller():
+    """Ruling 649: view() binds to the nearest scrolling ancestor; with overflow on html or body
+    every row would stay faint."""
+    seen = set()
+    for _context, selector, declarations in rules(SITE_CSS.read_text(encoding="utf-8")):
+        for item in (part.strip() for part in selector.split(",")):
+            match = re.fullmatch(r"(html|body|:root)(?:[.:\[][^\s>+~]*)?", item)
+            if match:
+                seen.add(match.group(1))
+                assert not [name for name, _value in declarations
+                            if name in ("overflow", "overflow-x", "overflow-y", "overflow-block",
+                                        "overflow-inline")], selector
+    assert {"html", "body", ":root"} <= seen

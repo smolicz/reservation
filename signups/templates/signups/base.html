@@ -1,6 +1,6 @@
 {% load i18n static %}<!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
-<html lang="{{ LANGUAGE_CODE }}"{% if preview_mode %} data-mode="{{ preview_mode }}"{% elif theme.mode != "auto" %} data-mode="{{ theme.mode }}"{% endif %}>
+<html lang="{{ LANGUAGE_CODE }}"{% if preview_mode %} data-mode="{{ preview_mode }}"{% elif theme.mode != "auto" %} data-mode="{{ theme.mode }}"{% endif %}{% if theme.motion != "none" %} data-motion="{{ theme.motion }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,7 +18,7 @@
   {% endif %}{% if theme.heading_font_preload %}<link rel="preload" href="{{ theme.heading_font_preload }}" as="font" type="font/woff2" crossorigin>
   {% endif %}<style>{{ theme_css }}</style>
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">
-  {% block scripts %}{% endblock %}
+  {% block scripts %}{% endblock %}{% block motion %}{% endblock %}
 </head>
 <body>
   {# The organiser preview is a picture of the page: nothing in it can be used. #}
