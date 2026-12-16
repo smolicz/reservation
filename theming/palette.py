@@ -1,5 +1,6 @@
-"""Accessible colour palettes derived from one club colour (WCAG 2.2 AA), and an
-optional second colour for the date tiles and the chosen category (round 27)."""
+"""Accessible colour palettes derived from one club colour (WCAG 2.2 AA), an optional
+second colour for the date tiles and the chosen category (round 27), and the soft glow's two
+colours (round 59)."""
 
 import re
 from dataclasses import dataclass, replace
@@ -24,6 +25,11 @@ UI_MIN = 3.0
 # from the band at least this much; else no pattern.
 PATTERN_PERCENTS = range(18, 5, -1)
 PATTERN_VISIBILITY = 1.15
+# The soft glow (Rulings 1503, 1522): each colour mixed into the page, from 16 % (light) and
+# 14 % (dark) down to 6 % in 1 % steps, the strongest that the text and the muted text keep
+# 4.5:1 against; else no glow.
+GLOW_LIGHT_PERCENTS = range(16, 5, -1)
+GLOW_DARK_PERCENTS = range(14, 5, -1)
 
 _HEX_RE = re.compile(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 _MAX_STEPS = 50  # 50 steps of 2 % reach pure black/white
@@ -88,6 +94,10 @@ class Palette:
     second: str = ""
     on_second: str = ""
     second_edge: str = ""
+    # The soft glow's two colours (Ruling 1524): the club colour's at the top inline-start
+    # corner, the second colour's (else the club colour's) at the other. Empty without a glow.
+    glow_a: str = ""
+    glow_b: str = ""
 
 
 def step_until(colour: str, towards: str, backgrounds, minimum: float = TEXT_MIN) -> str:
@@ -183,14 +193,51 @@ def _with_second(palette: Palette, second: str | None, edge_towards: str) -> Pal
     )
 
 
+def _with_glow(
+    palette: Palette, accent: str, second: str | None, base: str, towards: str, percents: range
+) -> Palette:
+    """``palette`` with a soft glow (Rulings 1522, 1523): the club colour and the second colour
+    (else the club colour again) mixed into ``base`` at the first of ``percents`` that the text
+    and the muted text keep 4.5:1 against, both glows at one strength. Then the link (4.5:1),
+    the lines and the edges (3:1) are stepped towards ``towards`` against the page, the cards and
+    both glows, by the rule they follow without one. ``palette`` itself when no strength
+    passes. The header, its pattern and the buttons keep their colours: the header is opaque
+    and above the glow."""
+    for percent in percents:
+        glow_a = mix(accent, base, percent / 100)
+        glow_b = mix(second or accent, base, percent / 100)
+        if all(contrast(text, glow) >= TEXT_MIN
+               for text in (palette.text, palette.muted) for glow in (glow_a, glow_b)):
+            break
+    else:
+        return palette
+    backgrounds = [palette.bg, palette.card, glow_a, glow_b]
+    link = step_until(accent, towards, backgrounds)
+    return replace(
+        palette,
+        link=link,
+        border=step_until(palette.border, towards, backgrounds, UI_MIN),
+        edge=step_until(palette.accent, towards, backgrounds, UI_MIN),
+        second_edge=step_until(palette.second, towards, backgrounds, UI_MIN),
+        # Today's meaning with the glow's link (Ruling 1540b): only light is read, by the editor.
+        adjusted=palette.accent != accent or link != accent,
+        glow_a=glow_a,
+        glow_b=glow_b,
+    )
+
+
 def build_palettes(
-    accent: str, tinted: bool = False, coloured_header: bool = False, second: str | None = None
+    accent: str, tinted: bool = False, coloured_header: bool = False, second: str | None = None,
+    glow: bool = False,
 ) -> tuple[Palette, Palette]:
-    """Return the (light, dark) palettes for a club colour and an optional second colour.
-    The backgrounds come from the club colour only."""
+    """Return the (light, dark) palettes for a club colour and an optional second colour,
+    with the soft glow's colours when ``glow``. The backgrounds come from the club colour
+    only."""
     accent = normalize_hex(accent)
     second = normalize_hex(second) if second else None
-    return (
-        _with_second(_light(accent, tinted, coloured_header), second, BLACK),
-        _with_second(_dark(accent, tinted, coloured_header), second, WHITE),
-    )
+    light = _with_second(_light(accent, tinted, coloured_header), second, BLACK)
+    dark = _with_second(_dark(accent, tinted, coloured_header), second, WHITE)
+    if glow:  # applied last, so a palette without a glow is as before (Ruling 1524)
+        light = _with_glow(light, accent, second, light.bg, BLACK, GLOW_LIGHT_PERCENTS)
+        dark = _with_glow(dark, accent, second, dark.bg, WHITE, GLOW_DARK_PERCENTS)
+    return light, dark

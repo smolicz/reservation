@@ -140,3 +140,25 @@ colour, found the following; each is settled here and overrides §2 where they d
   getönt»); the earlier-look label of 1530.
 - **1536 – Order of rounds.** This round is built after round 58 has landed, for the
   migration chain.
+
+## 6. What was built (Rulings 1540a–)
+
+- **Ruling 1540a — glow-b is the second colour as chosen.** The palette nudges a second
+  colour that neither white nor ink reads on (`_with_second`) for the date tiles' text; the
+  glow carries no text, so glow-b mixes the club's own second colour (normalised), not the
+  nudged one. Both glows share one strength, the first that `text` and `muted` keep 4.5:1
+  against on both.
+- **Ruling 1540b — `adjusted` with a glow.** "Today's meaning" (1523) is read as the
+  meaning, not the value: the club colour was changed for the buttons or the links. With a
+  glow it is worked out again with the glow's link, so the editor's note "Your colour was
+  made a little darker for links" also shows when only the glow made the link darker.
+- **Ruling 1540c — every colour has a glow; black's is 10 %.** 1522's measurement holds
+  except for black in light mode: the muted text keeps 4.5:1 only from 10 % down (Forest,
+  Lake, Sunshine, Coral, Meadow, Harbour, white, yellow and green 16 %; Berry 15 %; Slate
+  and Alpine 14 %; dark mode 14 % for all). Black is the darkest mix a light glow can be,
+  and white the lightest a dark one can be, so with today's fixed text colours no colour
+  falls to the 6 % floor; a test shows the floor with a fainter muted colour.
+- **Ruling 1540d — `_with_glow`'s signature.** It takes the strengths to try as a sixth
+  argument (`GLOW_LIGHT_PERCENTS = range(16, 5, -1)`, `GLOW_DARK_PERCENTS = range(14, 5,
+  -1)`, beside `PATTERN_PERCENTS`), and `build_palettes` passes each palette's own `bg` as
+  the base, which for a glow look is the plain page colour.

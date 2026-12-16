@@ -98,7 +98,8 @@ def test_the_migration_follows_the_layout():
 
 def test_the_palette_fields_come_last_with_defaults():
     names = [field.name for field in fields(build_palettes("#1f6f5c")[0])]
-    assert names[-3:] == ["second", "on_second", "second_edge"]
+    # Re-pinned by Ruling 1524 (round 59): the soft glow's two fields come after them.
+    assert names[-5:] == ["second", "on_second", "second_edge", "glow_a", "glow_b"]
 
 
 @pytest.mark.parametrize("tinted,coloured_header", list(product([False, True], repeat=2)))
