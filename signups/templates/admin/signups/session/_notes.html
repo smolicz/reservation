@@ -4,6 +4,7 @@
 .notes-panel .notes-list li { list-style: none; padding: 10px; border-bottom: 1px solid var(--hairline-color); }
 .notes-panel .notes-list p { margin: 0; padding: 0; }
 .notes-panel .notes-meta { color: var(--body-quiet-color); font-size: .8125rem; }
+.notes-panel .notes-not-reached { color: var(--body-fg); font-weight: 600; }
 .notes-panel details { margin: 0; }
 .notes-panel summary { cursor: pointer; }
 .notes-panel details p { margin-block-start: 4px; }
@@ -17,7 +18,7 @@
   <ul class="notes-list">
   {% for note in notes %}
     <li>
-      <p class="notes-meta">{{ note.sent_at|date:"DATE_FORMAT" }}, {{ note.sent_at|date:"H:i" }} · {{ note.families }}{% if note.sent_by %} · {{ note.sent_by }}{% endif %}</p>
+      <p class="notes-meta">{{ note.sent_at|date:"DATE_FORMAT" }}, {{ note.sent_at|date:"H:i" }} · {{ note.families }}{% if note.not_reached %} · <span class="notes-not-reached">{% blocktranslate with names=note.not_reached %}not reached: {{ names }}{% endblocktranslate %}</span>{% endif %}{% if note.include_waiting %} · {% translate "with the waiting list" %}{% endif %}{% if note.sent_by %} · {{ note.sent_by }}{% endif %}</p>
       {% if note.rest %}<details>
         <summary>{{ note.first_line }}</summary>
         <p>{{ note.rest|linebreaksbr }}</p>

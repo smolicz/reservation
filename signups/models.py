@@ -301,15 +301,21 @@ class SessionPicture(models.Model):
 
 
 class SessionNote(models.Model):
-    """A note an organiser emailed to the families of a session (Rulings 199-203).
+    """A note an organiser emailed to the families of a session (Rulings 199-203, 251).
 
-    Kept as the session's record and to refuse sending the same text twice."""
+    Kept as the session's record and so a family gets the same text only once."""
 
     session = models.ForeignKey(Session, on_delete=models.CASCADE, related_name="notes")
     text = models.TextField()  # normalised: "\n" line breaks, no space at either end
     include_waiting = models.BooleanField(default=False)
     recipients = models.PositiveIntegerField()  # the families it was sent to
     failed = models.PositiveIntegerField(default=0)  # of those, the sends that failed
+    # The sign-ups it reached and those it did not, by id. While the emails go out, `reached`
+    # holds every family the note is for, so a second request leaves them out; the outcome
+    # replaces it when the sending ends. Notes from before these fields have both empty.
+    reached = models.JSONField(default=list, blank=True)
+    not_reached = models.JSONField(default=list, blank=True)
+    sending = models.BooleanField(default=False)
     sent_at = models.DateTimeField(default=timezone.now)
     sent_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"

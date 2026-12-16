@@ -1,13 +1,14 @@
 """The rules of signing up. Views and the admin call these; nothing else writes status."""
 import enum
 import logging
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 
 from modules.loader import get_identity, get_notifier, get_payments
 from modules.notifications import NotificationError
@@ -17,6 +18,9 @@ from signups.reminders import reminder_opens_at
 
 MAX_PARTY = 20
 NOTE_REPEAT_WINDOW = timedelta(minutes=10)
+# How long a request refused while the same note's emails still go out (a double click)
+# waits for their outcome, so it can repeat it: the browser shows only the second answer.
+NOTE_OUTCOME_WAIT = 15  # seconds
 
 logger = logging.getLogger("signups")
 
@@ -30,16 +34,31 @@ class NotEnoughPlaces(Exception):
 
 
 class NoteAlreadySent(Exception):
-    """The same note went to this session's families a moment ago (a double click or a reload)."""
+    """Every family the note is for got the same text a moment ago (a double click or a reload).
 
-    def __init__(self, sent_at):
-        super().__init__(sent_at)
-        self.sent_at = sent_at
+    ``note`` is that earlier note; the message repeats its outcome (Ruling 251)."""
+
+    def __init__(self, note: SessionNote):
+        super().__init__(note.pk)
+        self.note = note
+        self.sent_at = note.sent_at
 
     def __str__(self) -> str:
-        return gettext("This note was already sent at %(time)s.") % {
-            "time": f"{timezone.localtime(self.sent_at):%H:%M}",
-        }
+        note = self.note
+        time_sent = f"{timezone.localtime(note.sent_at):%H:%M}"
+        if note.sending:  # still going out after the wait: no outcome to repeat yet
+            return gettext("This note was already sent at %(time)s.") % {"time": time_sent}
+        if note.failed:
+            return ngettext(
+                "This note was already sent at %(time)s to %(reached)d of %(n)d family.",
+                "This note was already sent at %(time)s to %(reached)d of %(n)d families.",
+                note.recipients,
+            ) % {"time": time_sent, "reached": note.recipients - note.failed, "n": note.recipients}
+        return ngettext(
+            "This note was already sent at %(time)s to %(n)d family.",
+            "This note was already sent at %(time)s to %(n)d families.",
+            note.recipients,
+        ) % {"time": time_sent, "n": note.recipients}
 
 
 class NoteCountChanged(Exception):
@@ -345,43 +364,72 @@ def send_note(
 ) -> SessionNote:
     """Email the organiser's note to every family it is for, one email each (Ruling 205).
 
-    The note is stored before the first email goes out, so a second request with the
-    same text (a double click, a reload) is refused for ten minutes with NoteAlreadySent.
+    A family that got the same text from this session in the last ten minutes is left out
+    (Ruling 251): a double click or a reload sends nothing twice, a note that reached
+    nobody can be sent again at once, and ticking the waiting list afterwards reaches the
+    waiting families only. When nobody is left, NoteAlreadySent says what that send did.
+    The note is stored, holding every family it is for, before the first email goes out,
+    and its outcome is stored whatever happens while they go out (Ruling 254).
     With ``expected``, the families are counted again under the lock, and a different
     number raises NoteCountChanged before anything is stored or sent (Ruling 201).
-    Returns the stored note, with ``failed`` counting the sends that failed.
+    Returns the stored note.
     """
     # notes imports this module for its view, so this comes in here.
-    from signups.notes import normalise_note, note_recipients
+    from signups.notes import normalise_note, note_families
 
     now = now or timezone.now()
     text = normalise_note(text)
+    refused_by = None
     with transaction.atomic():
         # The lock keeps a second request out until this one has stored its note. On
         # SQLite select_for_update does nothing: there the guard relies on
         # transaction_mode=IMMEDIATE (config/settings.py), which takes the write lock
         # as the transaction begins.
         locked = Session.objects.select_for_update().get(pk=session.pk)
-        earlier = locked.notes.filter(text=text, sent_at__gte=now - NOTE_REPEAT_WINDOW).first()
-        if earlier is not None:
-            raise NoteAlreadySent(earlier.sent_at)
-        recipients, _without_email = note_recipients(locked, include_waiting)
-        if expected is not None and len(recipients) != expected:
-            raise NoteCountChanged(len(recipients))
-        note = SessionNote.objects.create(
-            session=locked, text=text, include_waiting=include_waiting,
-            recipients=len(recipients), sent_at=now,
-            sent_by=user, sent_by_name=user.get_username() if user else "",
-        )
-    notifier = get_notifier()
-    for signup in recipients:
-        try:
-            notifier.send(signup, messages.build_message(messages.NOTE, signup, note=text))
-        except NotificationError:
-            note.failed += 1
-            logger.warning("Could not send the note for sign-up %s.", signup.pk)
-    if note.failed:
-        note.save(update_fields=["failed"])
+        families = note_families(locked, text, include_waiting, now)
+        if families.earlier is not None and not families.to_send:
+            refused_by = families.earlier
+        else:
+            if expected is not None and len(families.to_send) != expected:
+                raise NoteCountChanged(len(families.to_send))
+            note = SessionNote.objects.create(
+                session=locked, text=text, include_waiting=include_waiting,
+                recipients=len(families.to_send), sent_at=now,
+                sent_by=user, sent_by_name=user.get_username() if user else "",
+                reached=[signup.pk for signup in families.to_send], sending=True,
+            )
+    if refused_by is not None:
+        # Outside the transaction, so the first request can store its outcome meanwhile.
+        raise NoteAlreadySent(_with_outcome(refused_by))
+    reached = []
+    try:
+        notifier = get_notifier()
+        for signup in families.to_send:
+            try:
+                notifier.send(signup, messages.build_message(messages.NOTE, signup, note=text))
+            except NotificationError:
+                logger.warning("Could not send the note for sign-up %s.", signup.pk)
+            except Exception:
+                # Not the sender's usual failure: keep its traceback, and go on with the others.
+                logger.exception("Could not send the note for sign-up %s.", signup.pk)
+            else:
+                reached.append(signup.pk)
+    finally:
+        got_it = set(reached)
+        note.reached = reached
+        note.not_reached = [signup.pk for signup in families.to_send if signup.pk not in got_it]
+        note.failed = len(note.not_reached)
+        note.sending = False
+        note.save(update_fields=["reached", "not_reached", "failed", "sending"])
+    return note
+
+
+def _with_outcome(note: SessionNote) -> SessionNote:
+    """The note once its emails have gone out, or as it stands after NOTE_OUTCOME_WAIT."""
+    deadline = time.monotonic() + NOTE_OUTCOME_WAIT
+    while note.sending and time.monotonic() < deadline:
+        time.sleep(0.1)
+        note.refresh_from_db()
     return note
 
 

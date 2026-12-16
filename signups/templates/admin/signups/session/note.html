@@ -53,6 +53,7 @@
   <h2 id="note-preview-heading">{% translate "Preview" %}</h2>
   {% if count_changed %}<p class="errornote">{% translate "The number of families changed; check and send again." %}</p>{% endif %}
   <p>{{ goes_to }}</p>
+  {% if already_sent %}<p>{{ already_sent }}</p>{% elif left_out %}<p>{{ left_out }}</p>{% endif %}
   <iframe srcdoc="{{ preview_html }}" sandbox="" title="{% translate 'Preview' %}"></iframe>
   {% if count %}<form method="post">{% csrf_token %}
     <input type="hidden" name="text" value="{{ text }}">

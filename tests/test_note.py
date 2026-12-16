@@ -4,6 +4,7 @@ import html as htmllib
 import logging
 import re
 import threading
+import time
 from datetime import timedelta
 from io import StringIO
 
@@ -19,7 +20,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext
 
-from modules.notifications import NotificationError
+from modules.notifications import EmailNotifier, NotificationError
 from signups import messages, services
 from signups.links import signup_urls
 from signups.models import Session, SessionNote, Signup
@@ -46,13 +47,18 @@ def organiser():
 
 
 class Recorder:
-    """A notifier that records each send and fails for the sign-ups named."""
+    """A notifier that records each send and fails for the sign-ups named: with
+    NotificationError for those in ``fail``, with the given error for those in ``raise_for``."""
 
     def __init__(self, fail=()):
-        self.sent, self.fail, self.notes_seen = [], set(fail), []
+        self.sent, self.fail, self.notes_seen, self.raise_for = [], set(fail), [], {}
+        self.outcomes_seen = []
 
     def send(self, signup, message):
         self.notes_seen.append(list(SessionNote.objects.values_list("failed", flat=True)))
+        self.outcomes_seen.append(list(SessionNote.objects.values_list("reached", "sending")))
+        if signup.pk in self.raise_for:
+            raise self.raise_for[signup.pk]
         if signup.pk in self.fail:
             raise NotificationError("down")
         self.sent.append((signup.pk, message))
@@ -283,6 +289,7 @@ def test_a_failing_send_is_counted_warned_and_stored_and_the_others_still_go(
     assert (note.recipients, note.failed) == (3, 1)
     assert SessionNote.objects.get().failed == 1
     assert f"sign-up {b.pk}" in caplog.text
+    assert b.name not in caplog.text and b.email not in caplog.text  # Ruling 252: no names in logs
 
 
 @pytest.mark.parametrize("sent_at", [
@@ -298,7 +305,7 @@ def test_the_same_note_again_within_ten_minutes_is_refused_with_the_local_time(o
         services.send_note(
             s, "Bring shoes\r\nand a snack ", False, organiser, now=sent_at + timedelta(minutes=10)
         )
-    assert str(refused.value) == "This note was already sent at 14:02."
+    assert str(refused.value) == "This note was already sent at 14:02 to 1 family."
     assert len(mail.outbox) == 1
     assert SessionNote.objects.count() == 1
 
@@ -306,21 +313,33 @@ def test_the_same_note_again_within_ten_minutes_is_refused_with_the_local_time(o
 @pytest.mark.django_db(transaction=True)
 def test_two_sends_of_the_same_note_at_once_send_it_once(monkeypatch, organiser):
     """A double click arrives as two requests at the same moment: the session lock makes
-    the second wait until the first has stored its note, and then refuses."""
+    the second wait until the first has stored its note, which holds every family it is
+    for, and then refuses. The first is still sending then: the second waits for its
+    outcome and repeats it, since the browser shows only the second's answer (Ruling 251)."""
     s = make_session()
     make_signup(s, email="anna@example.ch")
-    make_signup(s, email="bruno@example.ch")
+    bruno = make_signup(s, email="bruno@example.ch")
     both_inside = threading.Barrier(2)
     original = notes.note_recipients
 
     def slow_recipients(session, include_waiting):
-        try:  # past the duplicate check: hold the transaction open for the other request
+        try:  # inside the locked transaction: hold it open for the other request
             both_inside.wait(timeout=0.5)
         except threading.BrokenBarrierError:
             pass  # the other request is waiting for the lock, as it should
         return original(session, include_waiting)
 
+    class SlowMailServer(EmailNotifier):
+        """Takes its time, so the second request comes while the first is sending; refuses Bruno."""
+
+        def send(self, signup, message):
+            time.sleep(0.4)
+            if signup.pk == bruno.pk:
+                raise NotificationError("mailbox unavailable")
+            super().send(signup, message)
+
     monkeypatch.setattr(notes, "note_recipients", slow_recipients)
+    monkeypatch.setattr(services, "get_notifier", SlowMailServer)
     results = [None, None]
 
     def run(index):
@@ -339,8 +358,13 @@ def test_two_sends_of_the_same_note_at_once_send_it_once(monkeypatch, organiser)
     for t in threads:
         t.join()
     assert sorted(type(r).__name__ for r in results) == ["NoteAlreadySent", "SessionNote"], results
-    assert SessionNote.objects.count() == 1
-    assert sorted(m.to[0] for m in mail.outbox) == ["anna@example.ch", "bruno@example.ch"]
+    note = SessionNote.objects.get()
+    assert [m.to[0] for m in mail.outbox] == ["anna@example.ch"]  # Bruno once, and refused
+    assert (note.not_reached, note.failed, note.sending) == ([bruno.pk], 1, False)
+    [refused] = [r for r in results if isinstance(r, services.NoteAlreadySent)]
+    assert not refused.note.sending  # it waited for the first request's outcome
+    sent_at = timezone.localtime(note.sent_at)
+    assert str(refused) == f"This note was already sent at {sent_at:%H:%M} to 1 of 2 families."
 
 
 def test_a_count_that_changed_before_the_lock_stores_and_sends_nothing(organiser, recorder):
@@ -389,6 +413,152 @@ def test_the_sender_may_be_gone_later(organiser):
     organiser.delete()
     note = SessionNote.objects.get()
     assert note.sent_by is None and note.sent_by_name == "organiser"
+
+
+# --- each family once, and the outcome kept (Rulings 251, 252, 254) -----------------
+
+def test_the_note_keeps_which_families_it_reached_and_which_not(organiser, recorder):
+    s = make_session()
+    a, b, c = make_signup(s), make_signup(s), make_signup(s)
+    recorder.fail = {b.pk}
+    note = services.send_note(s, "Bring shoes", False, organiser)
+    stored = SessionNote.objects.get()
+    assert (stored.reached, stored.not_reached) == ([a.pk, c.pk], [b.pk])
+    assert (stored.recipients, stored.failed, stored.sending) == (3, 1, False)
+    assert (note.reached, note.not_reached, note.sending) == ([a.pk, c.pk], [b.pk], False)
+
+
+def test_while_the_emails_go_out_the_note_holds_every_family_it_is_for(organiser, recorder):
+    """So a second request meanwhile leaves them all out; the outcome replaces it after."""
+    s = make_session()
+    a, b = make_signup(s), make_signup(s)
+    services.send_note(s, "Bring shoes", False, organiser)
+    assert recorder.outcomes_seen == [[([a.pk, b.pk], True)]] * 2
+
+
+def test_a_family_that_got_the_note_is_left_out_the_next_time(organiser, recorder):
+    s = make_session()
+    a, b = make_signup(s), make_signup(s)
+    recorder.fail = {b.pk}
+    services.send_note(s, "Bring shoes", False, organiser)
+    recorder.fail, recorder.sent = set(), []
+    again = services.send_note(s, "Bring shoes\r\n", False, organiser)
+    assert [pk for pk, _message in recorder.sent] == [b.pk]
+    assert (again.recipients, again.reached, again.not_reached) == (1, [b.pk], [])
+    assert a.pk not in again.reached
+
+
+def test_a_note_that_reached_nobody_can_be_sent_again_at_once(organiser, recorder):
+    s = make_session()
+    a, b = make_signup(s), make_signup(s)
+    recorder.fail = {a.pk, b.pk}
+    first = services.send_note(s, "Bring shoes", False, organiser)
+    assert (first.reached, first.not_reached) == ([], [a.pk, b.pk])
+    recorder.fail = set()
+    again = services.send_note(s, "Bring shoes", False, organiser)
+    assert [pk for pk, _message in recorder.sent] == [a.pk, b.pk]
+    assert again.reached == [a.pk, b.pk] and SessionNote.objects.count() == 2
+
+
+def test_ticking_the_waiting_list_afterwards_reaches_the_waiting_families_only(organiser, recorder):
+    s = make_session()
+    anna = make_signup(s)
+    will = make_signup(s, status=Signup.Status.WAITING)
+    services.send_note(s, "Bring shoes", False, organiser)
+    again = services.send_note(s, "Bring shoes", True, organiser, expected=1)
+    assert [pk for pk, _message in recorder.sent] == [anna.pk, will.pk]
+    assert (again.recipients, again.reached, again.include_waiting) == (1, [will.pk], True)
+
+
+def test_the_expected_count_is_of_the_families_left(organiser, recorder):
+    s = make_session()
+    make_signup(s)
+    make_signup(s, status=Signup.Status.WAITING)
+    services.send_note(s, "Bring shoes", False, organiser)
+    with pytest.raises(services.NoteCountChanged) as changed:
+        services.send_note(s, "Bring shoes", True, organiser, expected=2)
+    assert changed.value.count == 1 and SessionNote.objects.count() == 1
+
+
+def test_with_nobody_left_the_refusal_repeats_that_sends_outcome(organiser, recorder):
+    sent_at = dt.datetime(2027, 1, 15, 13, 2, tzinfo=UTC)
+    s = make_session(starts_at=sent_at + timedelta(days=3))
+    make_signup(s)
+    make_signup(s)
+    gone = make_signup(s)
+    recorder.fail = {gone.pk}
+    services.send_note(s, "Bring shoes", False, organiser, now=sent_at)
+    Signup.objects.filter(pk=gone.pk).update(status=Signup.Status.CANCELLED)  # nobody left to try
+    with pytest.raises(services.NoteAlreadySent) as refused:
+        services.send_note(s, "Bring shoes", False, organiser, now=sent_at + timedelta(minutes=5))
+    assert str(refused.value) == "This note was already sent at 14:02 to 2 of 3 families."
+    assert refused.value.note.failed == 1
+    assert SessionNote.objects.count() == 1
+
+
+def test_the_refusal_names_the_note_that_reached_the_families(organiser, recorder):
+    """A later note that reached none of them (say, to a family since gone) is not the one."""
+    sent_at = dt.datetime(2027, 1, 15, 13, 2, tzinfo=UTC)
+    s = make_session(starts_at=sent_at + timedelta(days=3))
+    make_signup(s)
+    late = make_signup(s)
+    Signup.objects.filter(pk=late.pk).update(status=Signup.Status.PENDING)
+    services.send_note(s, "Bring shoes", False, organiser, now=sent_at)
+    Signup.objects.filter(pk=late.pk).update(status=Signup.Status.CONFIRMED)
+    recorder.fail = {late.pk}
+    services.send_note(s, "Bring shoes", False, organiser, now=sent_at + timedelta(minutes=2))
+    Signup.objects.filter(pk=late.pk).update(status=Signup.Status.CANCELLED)
+    with pytest.raises(services.NoteAlreadySent) as refused:
+        services.send_note(s, "Bring shoes", False, organiser, now=sent_at + timedelta(minutes=5))
+    assert str(refused.value) == "This note was already sent at 14:02 to 1 family."
+
+
+def test_a_refused_request_waits_only_a_while_for_a_note_still_going_out(organiser, monkeypatch):
+    """A note whose sending never ended (its worker was killed) holds its families for ten
+    minutes; a request refused meanwhile waits a little, then says when it went out."""
+    monkeypatch.setattr(services, "NOTE_OUTCOME_WAIT", 0.3)
+    sent_at = dt.datetime(2027, 1, 15, 13, 2, tzinfo=UTC)
+    s = make_session(starts_at=sent_at + timedelta(days=3))
+    anna = make_signup(s)
+    SessionNote.objects.create(
+        session=s, text="Bring shoes", recipients=1, reached=[anna.pk], sending=True, sent_at=sent_at
+    )
+    started = time.monotonic()
+    with pytest.raises(services.NoteAlreadySent) as refused:
+        services.send_note(s, "Bring shoes", False, organiser, now=sent_at + timedelta(minutes=1))
+    assert 0.3 <= time.monotonic() - started < 2
+    assert str(refused.value) == "This note was already sent at 14:02."
+    assert mail.outbox == []
+
+
+def test_an_unexpected_error_is_logged_with_its_traceback_and_the_others_still_go(
+    organiser, recorder, caplog
+):
+    s = make_session()
+    a, b, c = make_signup(s), make_signup(s), make_signup(s)
+    recorder.raise_for = {b.pk: RuntimeError("template broke")}
+    with caplog.at_level(logging.WARNING, logger="signups"):
+        note = services.send_note(s, "Bring shoes", False, organiser)
+    assert [pk for pk, _message in recorder.sent] == [a.pk, c.pk]
+    assert (note.reached, note.not_reached, note.failed) == ([a.pk, c.pk], [b.pk], 1)
+    [record] = [r for r in caplog.records if f"sign-up {b.pk}" in r.getMessage()]
+    assert record.exc_info and record.exc_info[0] is RuntimeError
+    assert b.name not in caplog.text
+
+
+class Interrupted(BaseException):
+    """Stands for what no except clause catches, such as the worker being stopped."""
+
+
+def test_an_interrupted_send_still_stores_its_outcome(organiser, recorder):
+    s = make_session()
+    a, b, c = make_signup(s), make_signup(s), make_signup(s)
+    recorder.raise_for = {b.pk: Interrupted()}
+    with pytest.raises(Interrupted):
+        services.send_note(s, "Bring shoes", False, organiser)
+    stored = SessionNote.objects.get()
+    assert (stored.reached, stored.not_reached) == ([a.pk], [b.pk, c.pk])
+    assert (stored.recipients, stored.failed, stored.sending) == (3, 2, False)
 
 
 # --- the record goes with its session (§8.15) --------------------------------------
@@ -683,8 +853,11 @@ def test_send_needs_the_csrf_token():
 
 
 def send(client, session, text="Bring indoor shoes", expected=None, **extra):
-    if expected is None:
-        expected = len(note_recipients(session, bool(extra.get("include_waiting")))[0])
+    if expected is None:  # the families the preview would count: those the note has not reached
+        families = notes.note_families(
+            session, notes.normalise_note(text), bool(extra.get("include_waiting")), timezone.now()
+        )
+        expected = len(families.to_send)
     return client.post(
         note_url(session), {"text": text, "send": "1", "expected": str(expected), **extra}, **EN
     )
@@ -785,8 +958,102 @@ def test_a_second_send_of_the_same_note_is_refused(admin_client):
     response = send(admin_client, s, text="Bring shoes")
     assert response.status_code == 302 and response["Location"] == change_url(s)
     sent_at = timezone.localtime(SessionNote.objects.get().sent_at)
-    assert messages_of(response) == [f"This note was already sent at {sent_at:%H:%M}."]
+    assert messages_of(response) == [f"This note was already sent at {sent_at:%H:%M} to 1 family."]
     assert len(mail.outbox) == 1 and SessionNote.objects.count() == 1
+
+
+def test_preview_leaves_out_the_families_that_already_got_the_note(admin_client):
+    s = make_session()
+    make_signup(s, name="Anna")
+    make_signup(s, name="Bruno")
+    make_signup(s, name="Will", status=Signup.Status.WAITING)
+    send(admin_client, s, text="Bring shoes")
+    sent_at = timezone.localtime(SessionNote.objects.get().sent_at)
+    html = page(admin_client, s, text="Bring shoes", include_waiting="on")
+    assert f"2 families already got this note at {sent_at:%H:%M} and are left out." in html
+    assert "Goes to 1 family." in html and 'value="Send to 1 family"' in html
+    assert 'name="expected" value="1"' in html
+    email = srcdoc(html)
+    assert "Hello Will," in email  # the first family it goes to: a waiting one, told so
+    assert "You are number 1 on the waiting list." in email
+    assert "already sent" not in html
+
+
+def test_preview_says_so_when_one_family_already_got_it(admin_client):
+    s = make_session()
+    make_signup(s)
+    make_signup(s, status=Signup.Status.WAITING)
+    send(admin_client, s, text="Bring shoes")
+    html = page(admin_client, s, text="Bring shoes", include_waiting="on")
+    assert re.search(r"1 family already got this note at \d\d:\d\d and is left out\.", html)
+
+
+def test_preview_of_another_text_leaves_nobody_out(admin_client):
+    s = make_session()
+    make_signup(s)
+    send(admin_client, s, text="Bring shoes")
+    html = page(admin_client, s, text="Bring a lantern")
+    assert "left out" not in html and 'value="Send to 1 family"' in html
+
+
+def test_preview_with_nobody_left_says_the_note_was_already_sent(admin_client, recorder):
+    s = make_session()
+    make_signup(s)
+    make_signup(s)
+    gone = make_signup(s)
+    recorder.fail = {gone.pk}
+    send(admin_client, s, text="Bring shoes")
+    Signup.objects.filter(pk=gone.pk).update(status=Signup.Status.CANCELLED)
+    sent_at = timezone.localtime(SessionNote.objects.get().sent_at)
+    html = page(admin_client, s, text="Bring shoes")
+    assert f"This note was already sent at {sent_at:%H:%M} to 2 of 3 families." in html
+    assert "Goes to 0 families." in html
+    assert 'name="send"' not in html and "left out" not in html
+
+
+def test_a_second_send_repeats_the_first_sends_outcome(admin_client, recorder):
+    """A double click: the browser shows only the second answer, so it says what the
+    first did, failures included; the names stay on the session page (Ruling 252)."""
+    s = make_session()
+    make_signup(s, name="Anna")
+    meier = make_signup(s, name="Meier")
+    recorder.fail = {meier.pk}
+    first = messages_of(send(admin_client, s, text="Bring shoes"))
+    admin_client.get(change_url(s), **EN)  # shows (and so clears) the first send's messages
+    Signup.objects.filter(pk=meier.pk).update(status=Signup.Status.CANCELLED)
+    sent_at = timezone.localtime(SessionNote.objects.get().sent_at)
+    shown = messages_of(send(admin_client, s, text="Bring shoes", expected=1))
+    assert shown == [
+        f"This note was already sent at {sent_at:%H:%M} to 1 of 2 families.",
+        "1 email could not be sent. Please tell that person yourself.",
+    ]
+    assert all("Meier" not in m for m in first + shown)
+    assert SessionNote.objects.count() == 1 and LogEntry.objects.count() == 1
+
+
+def test_after_every_send_failed_the_same_note_goes_out_at_once(admin_client, recorder):
+    s = make_session()
+    a, b = make_signup(s), make_signup(s)
+    recorder.fail = {a.pk, b.pk}
+    send(admin_client, s, text="Bring shoes")
+    admin_client.get(change_url(s), **EN)  # shows (and so clears) the warning
+    recorder.fail = set()
+    html = page(admin_client, s, text="Bring shoes")
+    assert 'value="Send to 2 families"' in html and "left out" not in html
+    assert messages_of(send(admin_client, s, text="Bring shoes")) == ["Note sent to 2 families."]
+    assert [pk for pk, _message in recorder.sent] == [a.pk, b.pk]
+
+
+def test_ticking_the_waiting_list_afterwards_sends_to_the_waiting_families_only(admin_client, recorder):
+    s = make_session()
+    make_signup(s)
+    will = make_signup(s, status=Signup.Status.WAITING)
+    send(admin_client, s, text="Bring shoes")
+    admin_client.get(change_url(s), **EN)  # shows (and so clears) "Note sent to 1 family."
+    recorder.sent = []
+    shown = messages_of(send(admin_client, s, text="Bring shoes", include_waiting="on"))
+    assert shown == ["Note sent to 1 family."]
+    assert [pk for pk, _message in recorder.sent] == [will.pk]
 
 
 def test_the_email_is_in_the_installations_language_under_an_english_browser(admin_client, settings):
@@ -815,6 +1082,11 @@ def notes_panel(html):
     if 'id="notes-heading"' not in html:
         return None
     return html.split('id="notes-heading"', 1)[1].split("</section>", 1)[0]
+
+
+def words(html):
+    """The text of some HTML, without its tags."""
+    return re.sub(r"<[^>]+>", "", html)
 
 
 def test_session_page_links_to_the_note_page(admin_client):
@@ -871,11 +1143,39 @@ def test_record_lists_each_note_newest_first(admin_client, organiser, settings):
 
 def test_record_counts_the_families_reached(admin_client, organiser, recorder):
     s = make_session()
-    a = make_signup(s)
+    a = make_signup(s, name="Meier")
     make_signup(s)
     recorder.fail = {a.pk}
     services.send_note(s, "Bring shoes", False, organiser)
-    assert "· 1 family ·" in notes_panel(session_page(admin_client, s))
+    assert "· 1 of 2 families · not reached: Meier ·" in words(notes_panel(session_page(admin_client, s)))
+
+
+def test_record_names_the_families_not_reached(admin_client, organiser, recorder):
+    s = make_session()
+    make_signup(s, name="Anna")
+    meier = make_signup(s, name="Meier")
+    rossi = make_signup(s, name="<i>Rossi</i>")
+    make_signup(s, name="Dora")
+    recorder.fail = {meier.pk, rossi.pk}
+    services.send_note(s, "Bring shoes", False, organiser)
+    panel = notes_panel(session_page(admin_client, s))
+    assert "· 2 of 4 families · not reached: Meier, &lt;i&gt;Rossi&lt;/i&gt; · organiser" in words(panel)
+    assert re.search(r'<span class="notes-not-reached">not reached: Meier', panel)  # stands out
+
+
+def test_record_says_when_the_waiting_list_was_included(admin_client, organiser):
+    s = make_session()
+    make_signup(s)
+    make_signup(s, status=Signup.Status.WAITING)
+    services.send_note(s, "Bring shoes", True, organiser)
+    assert "· 2 families · with the waiting list · organiser" in notes_panel(session_page(admin_client, s))
+
+
+def test_record_of_a_note_kept_before_the_families_were(admin_client, organiser):
+    """Notes stored before round 22's fixes have their counts but no families."""
+    s = make_session()
+    SessionNote.objects.create(session=s, text="Bring shoes", recipients=3, failed=1, sent_by_name="organiser")
+    assert "· 2 of 3 families · organiser" in notes_panel(session_page(admin_client, s))
 
 
 def test_record_stays_when_the_session_is_cancelled(admin_client, organiser):
