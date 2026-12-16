@@ -3,6 +3,7 @@ from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.shortcuts import redirect
 from django.utils import timezone
@@ -336,6 +337,13 @@ FRAMES = [
 ]
 
 
+# Addresses at the domains reserved for examples (RFC 2606) cannot belong to real
+# families: the demo's own sign-ups use example.org (Ruling 171).
+_RESERVED_EXAMPLE_ADDRESS = Q()
+for _ending in ("@example.org", "@example.com", "@example.net", ".example", ".test", ".invalid"):
+    _RESERVED_EXAMPLE_ADDRESS |= Q(email__iendswith=_ending)
+
+
 @admin.register(Session)
 class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     list_display = ["title", "starts_at", "place", "headcount_display", "max_people", "is_live"]
@@ -505,7 +513,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
             "titles": list(examples.order_by("starts_at", "pk").values_list("title", flat=True)),
             "sessions": examples.count(),
             "signups": signups.count(),
-            "with_email": signups.exclude(email="").exists(),
+            "with_email": signups.exclude(email="").exclude(_RESERVED_EXAMPLE_ADDRESS).exists(),
             "with_cover": with_cover and Appearance.load().cover_is_sample,
         }
         return TemplateResponse(

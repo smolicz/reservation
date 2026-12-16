@@ -207,8 +207,28 @@ def test_remove_page_shows_counts_titles_and_cover(admin_client):
     assert f"{signups} sign-ups are removed with them." in html
     assert "Parent-and-child gym" in html
     assert "The sample cover picture is removed too." in html
-    assert "have an email address" in html
+    # The demo's sign-ups use example.org, a reserved domain: no warning (Ruling 171).
+    assert "have an email address" not in html
     assert "Yes, remove the examples" in html and "Cancel" in html
+
+
+@pytest.mark.parametrize("email,warned", [
+    ("anna.muster@gmail.com", True),
+    ("person@example.ch", True),  # a real domain, not a reserved one
+    ("eltern@example.org", False),
+    ("eltern@EXAMPLE.com", False),
+    ("eltern@example.net", False),
+    ("eltern@verein.example", False),
+    ("eltern@schule.test", False),
+    ("eltern@nirgends.invalid", False),
+])
+def test_only_addresses_outside_the_reserved_example_domains_warn(admin_client, email, warned):
+    """Ruling 171: sign-ups at the reserved example domains (RFC 2606) cannot come from
+    real families, so the demo's own sign-ups do not raise the warning."""
+    examples_with_signups()
+    make_signup(Session.objects.filter(is_example=True).first(), email=email)
+    html = admin_client.get(reverse(REMOVE), **EN).content.decode()
+    assert ("have an email address" in html) is warned
 
 
 def test_remove_page_singular(admin_client):

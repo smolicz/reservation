@@ -200,3 +200,16 @@ session", "Cancel".)
   `clip`), with `position:relative` on the `li`.
 - **Ruling 157 — breadcrumb.** On the confirmation page "Sessions" is plain
   text, not a link, when the user can neither view nor change sessions.
+
+## 10. After the browser check
+
+**Ruling 171 — example addresses do not warn.** On the untouched demo the
+confirmation page warned that the sign-ups "may come from real families",
+because every demo sign-up has an address at example.org. Addresses at the
+domains reserved for examples (RFC 2606: example.org, example.com,
+example.net and the .example, .test and .invalid top-level domains, any
+letter case) no longer count; any other address still raises the warning.
+The browser check (Chrome, German, axe clean on the start page, the
+confirmation page and the appearance page) removed the five demo sessions
+and their 20 sign-ups and showed "5 Beispielanlässe entfernt."; the card
+then read "2 von 3 erledigt".
