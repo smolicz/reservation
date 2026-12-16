@@ -267,3 +267,17 @@ Research:
   anonymous, 403 without view or change permission, 404 for cancelled.
   The link line strips the scheme and breaks before "/s/" like the
   poster's `link_head` / `link_tail`.
+
+## 9. After the task reports
+
+**Ruling 125 — the poster picture never costs text.** The Task 1 build
+showed that the 30mm minimum in §8.10 clips the fee and the description on
+paper when the title runs to three lines and the description and fee are at
+their longest. The band is therefore a wrapper, `<div class="poster-picture">`,
+with the picture inside at full width and height. On screen it keeps
+`flex: 0 100 50mm; min-height: 30mm`. In print the existing `.sheet > *
+{ flex-shrink: 0 }` would stop it shrinking, so a more specific print rule
+gives it `flex-shrink: 100; min-height: 0`, and the wrapper is a size
+container: `@container (max-height: 25mm)` hides the picture. A band squeezed
+below 25mm leaves white space rather than a sliver. Short and normal posters
+keep a band of 30–50mm.
