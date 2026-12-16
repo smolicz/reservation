@@ -163,12 +163,15 @@ def test_a_two_colour_style_shows_both_colours(admin_client):
     assert all("thumb-dot" not in button and "--thumb-second" not in button for button in buttons[:6])
 
 
-def test_the_swatch_rule_is_unchanged():
-    # The split swatch is the same circle: no new CSS, the border kept for forced colours.
+def test_one_picture_rule_for_one_and_two_colours():
+    # Since round 69 the look's picture in place of the round dot (Ruling 2524): one rule for
+    # every style, its border kept for forced colours; the second colour only adds its dot.
+    from tests.test_look_thumb import rule
+
     template = (ROOT / "theming/templates/admin/theming/appearance/change_form.html").read_text()
-    assert (".appearance-swatch{flex:none;display:inline-block;width:1rem;height:1rem;"
-            "border-radius:50%;border:1px solid var(--body-quiet-color)}") in template
-    assert template.count(".appearance-swatch") == 1
+    assert "appearance-swatch" not in template
+    assert "border:1px solid var(--body-quiet-color)" in rule(".look-thumb").split(";")
+    assert "background:var(--thumb-second)" in rule(".thumb-dot").split(";")
     assert ".appearance-preset-row{display:flex;flex-wrap:wrap;gap:.5rem}" in template
 
 

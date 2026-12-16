@@ -459,3 +459,185 @@ def test_the_buttons_and_their_names_are_unchanged(admin_client):
     assert all(button.count("data-") == 14 for button in found["own"] + found["earlier"])
     assert all("<small>until " in button for button in found["earlier"])
     assert Appearance.load().accent == "#3d4a5c"
+
+
+# --- look-thumb.css (Rulings 2503, 2505, 2523, 2526-2528; plan task 3) ----------------------------
+
+from django.templatetags.static import static  # noqa: E402
+
+from tests.test_club_notice import member_pages  # noqa: E402
+from theming.theme import FONT_FACES, font_faces_css  # noqa: E402
+
+THEMING = ROOT / "theming/static/theming"
+SHEET = THEMING / "look-thumb.css"
+LINK = f'<link rel="stylesheet" href="{static("theming/look-thumb.css")}">'
+
+
+def css() -> str:
+    """The sheet without its comments."""
+    return re.sub(r"/\*.*?\*/", "", SHEET.read_text(encoding="utf-8"), flags=re.S)
+
+
+def rule(selector, text=None) -> str:
+    """The declarations of the one rule for exactly this selector, outside the sheet's @supports
+    and @media blocks unless ``text`` is one of them."""
+    if text is None:
+        text = css().replace(block(SUPPORTS), "").replace(block(FORCED), "")
+    [found] = re.findall(r"(?:^|[}\n])" + re.escape(selector) + r"\{([^{}]*)\}", text)
+    return found
+
+
+def block(at_rule) -> str:
+    """The rules inside the sheet's one ``at_rule`` block."""
+    text = css()
+    start = text.index(at_rule + "{") + len(at_rule) + 1
+    depth, end = 1, start
+    while depth:
+        depth += {"{": 1, "}": -1}.get(text[end], 0)
+        end += 1
+    return text[start:end - 1]
+
+
+SUPPORTS = "@supports ((mask-image:url(x)) or (-webkit-mask-image:url(x)))"
+FORCED = "@media (forced-colors:active)"
+
+
+def test_the_sheet_is_within_its_cap():
+    assert len(SHEET.read_bytes()) <= 3600  # Ruling 2527, the four faces included
+
+
+def test_the_four_fonts_latin_only_with_their_weights():
+    faces = re.findall(r"@font-face\{([^}]*)\}", css())
+    assert len(faces) == 4 == len(FONT_FACES)  # standard is the system font (Ruling 2523)
+    for face, (family, stem, weights) in zip(faces, FONT_FACES.values(), strict=True):
+        assert face.split(";") == [f'font-family:"{family}"', "font-display:swap", f"font-weight:{weights}",
+                                   f'src:url(fonts/{stem}-latin-wght-normal.woff2) format("woff2")']
+    assert "latin-ext" not in css()
+    # The members' pages' rules are as they were (Ruling 2523).
+    assert font_faces_css(*FONT_FACES["rounded"]).startswith(
+        '@font-face{font-family:"Nunito";font-style:normal;font-display:swap;font-weight:200 1000;'
+        f'src:url({static("theming/fonts/nunito-latin-wght-normal.woff2")}) format("woff2");unicode-range:')
+
+
+def test_each_heading_font_has_its_family():
+    for key, (family, _stem, _weights) in FONT_FACES.items():
+        assert rule(f".thumb-{key} .thumb-card::before").startswith(f'font-family:"{family}",')
+    assert "font:700 13px/1 system-ui," in rule(".thumb-card::before")  # standard: the system font
+    assert rule(".thumb-card::before").startswith('content:"Aa";')
+
+
+def test_every_file_it_names_is_on_disk_and_nothing_is_fetched_from_elsewhere():
+    urls = re.findall(r"url\(([^)]*)\)", css())
+    files = [url for url in urls if url != "x"]  # @supports' test
+    assert sorted(files) == sorted([*(f"fonts/{face[1]}-latin-wght-normal.woff2" for face in FONT_FACES.values()),
+                                    "edges/curve.svg", "edges/slant.svg", "edges/wave.svg"])
+    assert all((THEMING / file).is_file() for file in files)
+    assert "http" not in css() and "//" not in css() and "@import" not in css()
+
+
+def test_the_picture():
+    picture_rule = rule(".look-thumb").split(";")
+    assert {"flex:none", "width:64px", "height:44px", "box-sizing:border-box", "overflow:hidden",
+            "border:1px solid var(--body-quiet-color)", "background:var(--thumb-bg)"} <= set(picture_rule)
+    assert "height:12px" in rule(".thumb-band") and "background:var(--thumb-band)" in rule(".thumb-band")
+    assert rule(".thumb-light .thumb-band").startswith("border-top:2px solid var(--thumb-line)")
+    card = rule(".thumb-card").split(";")
+    assert {"width:40px", "height:20px", "bottom:5px", "left:5px", "border-radius:var(--thumb-radius)",
+            "background:var(--thumb-card)"} <= set(card)
+    assert any(part.startswith("box-shadow:") for part in card)  # soft: a small shadow
+    assert {"width:10px", "height:4px", "background:var(--thumb-accent)"} <= set(rule(".thumb-bar").split(";"))
+    assert {"width:4px", "height:4px", "border-radius:50%",
+            "background:var(--thumb-second)"} <= set(rule(".thumb-dot").split(";"))
+
+
+def test_the_card_styles():
+    assert rule(".thumb-outline .thumb-card").startswith("border:1px solid ")
+    assert "box-shadow:none" in rule(".thumb-outline .thumb-card")
+    assert rule(".thumb-bold .thumb-card") == "border:2px solid var(--thumb-text);box-shadow:2px 2px 0 var(--thumb-line)"
+
+
+def test_the_glow():
+    glow = rule(".thumb-glow")
+    assert glow.startswith("background:radial-gradient(") and glow.endswith(",var(--thumb-bg)")
+    assert " at 0 0,var(--thumb-glow-a)," in glow and " at 100% 0,var(--thumb-glow-b)," in glow
+
+
+def test_the_edges_as_the_pages_draw_them():
+    """Ruling 2526: two layers, the solid top and the tile, a 4 px edge, the wave at its 4:1, inside
+    edge.css's @supports."""
+    assert SUPPORTS.replace(" ", "") in (ROOT / "signups/static/signups/edge.css").read_text().replace(" ", "")
+    inside = block(SUPPORTS)
+    assert rule(".thumb-curve", inside) == "--thumb-edge:url(edges/curve.svg) bottom/100% 4px no-repeat"
+    assert rule(".thumb-slant", inside) == "--thumb-edge:url(edges/slant.svg) bottom/100% 4px no-repeat"
+    assert rule(".thumb-wave", inside) == "--thumb-edge:url(edges/wave.svg) bottom/16px 4px repeat-x"
+    mask = "linear-gradient(#000 0 0) top/100% 9px no-repeat,var(--thumb-edge)"
+    assert rule(".thumb-curve .thumb-band,.thumb-slant .thumb-band,.thumb-wave .thumb-band", inside) == (
+        f"-webkit-mask:{mask};mask:{mask}")
+    assert "mask" not in css().replace(inside, "").replace(block(FORCED), "").replace(SUPPORTS, "")
+
+
+def test_forced_colours():
+    """Rulings 2505, 2528: no gradient, no mask; the picture, the band's line, the card, the bar and
+    the dot as outlines."""
+    inside = block(FORCED)
+    assert rule(".look-thumb", inside) == "border-color:CanvasText;background-image:none"
+    assert rule(".look-thumb .thumb-band", inside) == "-webkit-mask:none;mask:none;border-bottom:1px solid CanvasText"
+    assert rule(".thumb-card,.thumb-bar,.thumb-dot", inside) == "border:1px solid CanvasText"
+    assert css().index(SUPPORTS) < css().index(FORCED)  # after the masks, so it wins
+
+
+def test_every_class_and_property_it_draws_is_one_the_picture_carries():
+    drawn = set(re.findall(r"\.(thumb-[a-z]+)", css())) - {"thumb-band", "thumb-card", "thumb-bar", "thumb-dot"}
+    assert drawn == CLASSES
+    used = set(re.findall(r"var\(--thumb-([a-z-]+)\)", css())) - {"edge"}
+    assert used == set(ORDER)
+
+
+def test_the_buttons_own_rules_are_unchanged():
+    template = TEMPLATE.read_text()
+    assert (".appearance-preset{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .8rem;"
+            "border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);"
+            "color:var(--body-fg);font:inherit;cursor:pointer;max-inline-size:100%}") in template
+    assert ".appearance-preset-label{text-align:start;overflow-wrap:anywhere}" in template
+    assert ".appearance-preset-row{display:flex;flex-wrap:wrap;gap:.5rem}" in template
+    assert "appearance-swatch" not in template  # the dot's rule went with it
+
+
+# --- where it is linked (Rulings 2503, 2527) ------------------------------------------------------
+
+def test_the_editor_links_it_once_in_its_head(admin_client):
+    html = editor(admin_client)
+    head = html[:html.index("</head>")]
+    assert html.count("look-thumb.css") == head.count(LINK) == 1
+    source = TEMPLATE.read_text()
+    extrastyle = source[source.index("{% block extrastyle %}"):]
+    extrastyle = extrastyle[:extrastyle.index("{% endblock %}")]
+    assert extrastyle.startswith("{% block extrastyle %}{{ block.super }}\n"
+                                 "<link rel=\"stylesheet\" href=\"{% static 'theming/look-thumb.css' %}\">\n")
+
+
+@pytest.mark.django_db
+def test_a_viewer_gets_it_too(client):
+    html = editor(staff_client(client, "view_appearance"))
+    assert html.count(LINK) == 1
+
+
+def test_no_other_template_names_it():
+    named = [path for path in ROOT.glob("*/templates/**/*.html") if "look-thumb.css" in path.read_text()]
+    assert named == [TEMPLATE]
+
+
+@pytest.mark.django_db
+def test_no_other_admin_page_and_no_members_page_links_it(admin_client, client):
+    from tests.factories import make_session
+
+    session = make_session()
+    pages = ["/admin/", "/admin/signups/session/", f"/admin/signups/session/{session.pk}/change/",
+             "/admin/theming/appearance/phone/?code=x", "/admin/theming/appearance/preview/",
+             "/admin/theming/appearance/preview/email/", "/admin/password_change/"]
+    for url in pages:
+        response = admin_client.get(url, **EN)
+        assert response.status_code in (200, 400), url
+        assert "look-thumb" not in response.content.decode(), url
+    for name, html in member_pages(client).items():
+        assert "look-thumb" not in html, name

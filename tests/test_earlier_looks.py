@@ -404,11 +404,11 @@ def test_script_budget_is_fifteen_kilobytes():
     assert len(SCRIPT.encode()) <= 17000  # Ruling 2365 raised it to 17000; Ruling 1807 (Rulings 915, 1425 and 1347 before)
 
 
-def test_the_swatch_keeps_its_shape_when_the_label_wraps():
-    html = (Path(__file__).resolve().parent.parent
-            / "theming/templates/admin/theming/appearance/change_form.html").read_text()
-    rule = re.search(r"\.appearance-swatch\{([^}]*)\}", html).group(1)
-    assert "flex:none" in rule
+def test_the_picture_keeps_its_shape_when_the_label_wraps():
+    # Round 69: the look's picture in place of the round dot (Ruling 2524).
+    css = (Path(__file__).resolve().parent.parent / "theming/static/theming/look-thumb.css").read_text()
+    rule = re.search(r"\.look-thumb\{([^}]*)\}", css).group(1)
+    assert "flex:none" in rule.split(";")
 
 
 # --- round 23: the pattern ----------------------------------------------------
