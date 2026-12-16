@@ -21,7 +21,7 @@ Round 4. Rounds 1 to 3 gave the club its own look: colour, font, corners, logo, 
 - A new model `SessionPicture` in `signups/models.py`:
   - `session`: `OneToOneField(Session, primary_key=True, related_name="picture", on_delete=CASCADE)`;
   - `large`, `small`: `BinaryField` (JPEG bytes);
-  - `width`, `height`: size of `large` in pixels; `small_width`: width of `small`;
+  - `width`, `height`: size of `large` in pixels; `small_width`, `small_height`: size of `small`;
   - `focus`: `top` / `middle` / `bottom`, default `middle`, which part stays visible when a frame crops the picture;
   - `description`: text for people who cannot see the picture, at most 200 characters, may be empty;
   - `updated_at`: `auto_now`.
