@@ -347,8 +347,8 @@ def test_the_tick_boxes_come_once_there_is_a_style(admin_client):
     assert fieldsets_of(admin_client)[-1] == YOURS_WITH_TICKS
     give_a_cover()
     fieldsets = fieldsets_of(admin_client)
-    assert [name for name, _options in fieldsets] == [  # round 36: the first five sections
-        "Your club", "Colours", "Letters", "Shapes and header", "Home page",
+    assert [name for name, _options in fieldsets] == [  # round 36: the first five sections; round 38 the notice
+        "Your club", "Notice", "Colours", "Letters", "Shapes and header", "Home page",
         "Cover picture", "Contact", "Your styles"]
 
 
@@ -452,7 +452,8 @@ def test_the_page_gets_the_styles_in_order(admin_client):
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
 # appearance-admin.js as it was before this round (commit e381daf): Ruling 400 leaves it alone.
-SCRIPT_SHA256 = "0269e41dadfac6c724eebab30890e93d99d7cb84ef22a218bf785ab803ef0054"
+# Round 38 sends the notice's text to the previews (Ruling 507), so the pin is that file now.
+SCRIPT_SHA256 = "ee7b1062df1ec069e02cd575013bcc2b02b3168c8731cadc447433944b45e6e4"
 
 
 def presets_section(html):
@@ -474,9 +475,9 @@ def test_no_row_without_styles(admin_client):
 
 
 def test_no_row_for_viewers(client):
-    make_styles("Summer")
+    make_styles("Winter")  # not "Summer": round 38's notice help names a summer break
     html = editor(staff_client(client, "view_appearance"))
-    assert "appearance-styles-heading" not in html and "Summer" not in html
+    assert "appearance-styles-heading" not in html and "Winter" not in html
 
 
 def test_the_row_comes_after_the_ready_made_styles_and_before_recently_used(admin_client):
@@ -544,7 +545,7 @@ def test_a_value_this_version_does_not_offer_keeps_its_button(admin_client):
 
 def test_the_script_is_byte_for_byte_as_before_this_round():
     script = (ROOT / "theming/static/theming/appearance-admin.js").read_bytes()
-    assert len(script) == 15241 and hashlib.sha256(script).hexdigest() == SCRIPT_SHA256
+    assert len(script) == 15353 and hashlib.sha256(script).hexdigest() == SCRIPT_SHA256
     # One handler serves every button in the section, the new row's too.
     assert b'presets.querySelectorAll("button[data-accent]")' in script
 

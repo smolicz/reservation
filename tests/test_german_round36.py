@@ -1,6 +1,7 @@
 """German for round 36 (the Appearance editor in sections)."""
 import pytest
 from django.core.cache import cache
+from django.utils import translation
 
 from tests.test_appearance_admin import CHANGE_URL, set_appearance
 from tests.test_editor_sections import HEADING
@@ -24,8 +25,10 @@ def editor_in_german(client):
 
 def test_the_section_headings_in_german(admin_client):
     html = editor_in_german(admin_client)
+    with translation.override("de"):  # round 38's section; its German comes with that round's
+        notice = translation.gettext("Notice")
     assert [title for _label, _id, title in HEADING.findall(html)] == [
-        "Ihr Verein", "Farben", "Schriften", "Formen und Kopfzeile", "Startseite", "Titelbild",
+        "Ihr Verein", notice, "Farben", "Schriften", "Formen und Kopfzeile", "Startseite", "Titelbild",
         "Kontakt", "Eigene Vorlagen",
     ]
 

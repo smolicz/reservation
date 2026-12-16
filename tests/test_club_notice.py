@@ -506,3 +506,229 @@ def test_forced_colours_need_no_rule_of_its_own():
 
 def test_site_css_stays_under_the_raised_cap():
     assert SITE_CSS.stat().st_size < 19800  # Ruling 514
+
+
+# --- the editor (Rulings 490, 507, 513) -------------------------------------------------------
+
+from html import unescape  # noqa: E402
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from django.core.cache import cache  # noqa: E402
+
+from tests.test_appearance_admin import PREVIEW_URL, staff_client  # noqa: E402
+
+SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+ENDED = "This notice ended on {} and is no longer shown."
+
+
+def editor_page(client, **headers):
+    Appearance.load()
+    response = client.get(CHANGE_URL, **(headers or EN))
+    assert response.status_code == 200
+    return response
+
+
+def section_names(response):
+    with translation.override("en"):
+        return [(str(name), list(options["fields"])) for name, options in response.context["adminform"].fieldsets]
+
+
+def help_of(html, field):
+    found = re.search(rf'<div class="help" id="id_{field}_helptext">\s*<div>(.*?)</div>\s*</div>', html, re.S)
+    return found.group(1) if found else None
+
+
+def test_the_notice_section_follows_your_club(admin_client):
+    names = section_names(editor_page(admin_client))
+    assert [name for name, _fields in names][:3] == ["Your club", "Notice", "Colours"]
+    assert names[1] == ("Notice", ["notice_text", "notice_until"])
+
+
+def test_viewers_see_the_section_read_only(client):
+    set_appearance(notice_text=BREAK, notice_until=LAST_DAY)
+    response = editor_page(staff_client(client, "view_appearance"))
+    assert section_names(response)[1] == ("Notice", ["notice_text", "notice_until"])
+    html = response.content.decode()
+    assert 'name="notice_text"' not in html and 'name="notice_until"' not in html
+    assert BREAK in html[html.index("field-notice_text"):]
+
+
+def test_the_editor_shows_both_fields_with_their_labels_and_help(admin_client):
+    html = editor_page(admin_client).content.decode()
+    assert re.search(r'<h2 id="[\w-]+" class="fieldset-heading">Notice</h2>', html)
+    assert re.search(r'<label[^>]*for="id_notice_text"[^>]*>Notice:</label>', html)
+    box = re.search(r'<input type="text" name="notice_text"[^>]*>', html).group(0)
+    assert 'maxlength="160"' in box and 'class="vURLField"' in box  # as wide as the contact's box
+    assert re.search(r'<label[^>]*for="id_notice_until"[^>]*>Show until:</label>', html)
+    assert unescape(help_of(html, "notice_text")) == TEXT_HELP
+    assert unescape(help_of(html, "notice_until")) == UNTIL_HELP
+    order = re.findall(r'<div class="form-row[^"]*\bfield-(\w+)', html)
+    assert order[order.index("welcome_text") + 1:order.index("welcome_text") + 4] == [
+        "notice_text", "notice_until", "accent"]
+
+
+def test_the_date_has_the_admin_calendar(admin_client):
+    html = editor_page(admin_client).content.decode()
+    date_box = re.search(r'<input type="text" name="notice_until"[^>]*>', html).group(0)
+    assert 'class="vDateField"' in date_box
+    assert "admin/js/calendar.js" in html and "admin/js/admin/DateTimeShortcuts.js" in html
+    assert "/admin/jsi18n/" in html
+
+
+def test_the_editor_saves_the_notice_folded(admin_client):
+    Appearance.load()
+    data = form_data(notice_text="  Summer break\r\nuntil 12 August ", notice_until="2026-08-12")
+    assert admin_client.post(CHANGE_URL, data).status_code == 302
+    assert notice_of_the_row() == (BREAK, LAST_DAY)
+    response = admin_client.post(CHANGE_URL, form_data(notice_text="x" * 161), **EN)
+    assert response.status_code == 200
+    assert "Ensure this value has at most 160 characters (it has 161)." in response.content.decode()
+    assert notice_of_the_row() == (BREAK, LAST_DAY)
+
+
+@pytest.mark.parametrize("moment, shown", [
+    ((2026, 8, 12, 23, 59), False),  # the last day: still shown on the pages
+    ((2026, 8, 13, 0, 1), True),     # the next day in Zurich, still 12 August in UTC
+])
+def test_an_ended_notice_says_so_under_the_date(admin_client, admin_user, monkeypatch, moment, shown):
+    set_appearance(notice_text=BREAK, notice_until=LAST_DAY)
+    at_zurich(monkeypatch, *moment)
+    admin_client.force_login(admin_user)  # a session of the frozen day
+    help_text = help_of(editor_page(admin_client).content.decode(), "notice_until")
+    line = f'<p class="appearance-notice-ended">{ENDED.format("Aug. 12, 2026")}</p>'
+    assert help_text == UNTIL_HELP + line if shown else help_text == UNTIL_HELP
+
+
+@pytest.mark.parametrize("text, until", [("", LAST_DAY), ("  ", LAST_DAY), (BREAK, None)])
+def test_no_line_without_a_text_or_a_last_day(admin_client, text, until):
+    set_appearance(notice_text=text, notice_until=until)
+    assert '<p class="appearance-notice-ended">' not in editor_page(admin_client).content.decode()
+
+
+def test_the_line_reads_the_row_fresh_not_the_cache(admin_client):
+    set_appearance(notice_text=BREAK)
+    Appearance.load()  # cached without a date
+    Appearance.objects.update(notice_until=date(2020, 1, 31))
+    html = editor_page(admin_client).content.decode()
+    assert ENDED.format("Jan. 31, 2020") in html
+
+
+def test_saving_a_past_date_shows_the_line_after_the_save(admin_client):
+    Appearance.load()
+    response = admin_client.post(
+        CHANGE_URL, form_data(notice_text=BREAK, notice_until="2020-01-31", _continue="1"), follow=True, **EN)
+    assert response.status_code == 200
+    assert ENDED.format("Jan. 31, 2020") in help_of(response.content.decode(), "notice_until")
+    assert notice_of_the_row() == (BREAK, date(2020, 1, 31))
+
+
+def test_the_line_writes_the_date_in_the_pages_language(admin_client):
+    set_appearance(notice_text=BREAK, notice_until=date(2020, 1, 31))
+    html = editor_page(admin_client, HTTP_ACCEPT_LANGUAGE="de").content.decode()
+    assert "31. Januar 2020" in help_of(html, "notice_until")
+
+
+def test_a_viewer_gets_no_line(client):
+    set_appearance(notice_text=BREAK, notice_until=date(2020, 1, 31))
+    assert '<p class="appearance-notice-ended">' not in editor_page(staff_client(client, "view_appearance")).content.decode()
+
+
+# --- the live preview (Ruling 507) ------------------------------------------------------------
+
+def preview(client, **params):
+    response = client.get(PREVIEW_URL, params, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def preview_bands(client, **params):
+    return bands(preview(client, **params))
+
+
+def test_the_preview_shows_the_typed_text_escaped_and_inert(admin_client):
+    Appearance.load()
+    (band,) = preview_bands(admin_client, notice_text="Hall <b>closed</b>")
+    assert band.startswith('<section class="notice-band" aria-label="Notice from the club" inert>')
+    assert "<span>Hall &lt;b&gt;closed&lt;/b&gt;</span>" in band
+    (band,) = preview_bands(admin_client, notice_text=BREAK, page="session")
+    assert f"<span>{BREAK}</span>" in band
+
+
+def test_the_preview_folds_and_cuts_the_text_as_saving_does(admin_client):
+    Appearance.load()
+    (band,) = preview_bands(admin_client, notice_text="  Summer break\r\nuntil   12 August ")
+    assert f"<span>{BREAK}</span>" in band
+    (band,) = preview_bands(admin_client, notice_text="x" * 200)
+    assert "<span>" + "x" * 160 + "</span>" in band
+
+
+def test_an_empty_text_hides_the_band_in_the_preview(admin_client):
+    set_appearance(notice_text=BREAK)
+    cache.clear()
+    assert len(preview_bands(admin_client)) == 1  # the saved text without the parameter
+    assert preview_bands(admin_client, notice_text="") == []
+    assert preview_bands(admin_client, notice_text=" \r\n ") == []
+
+
+@pytest.mark.parametrize("page", ["home", "session"])
+def test_the_preview_shows_a_notice_whose_last_day_has_passed(admin_client, page):
+    set_appearance(notice_text=BREAK, notice_until=date(2020, 1, 31))
+    assert current_theme().notice == ""  # gone from the pages
+    assert len(preview_bands(admin_client, page=page)) == 1
+    assert len(preview_bands(admin_client, page=page, notice_text="Typed")) == 1
+
+
+def test_the_email_preview_has_no_notice(admin_client, settings):
+    settings.LANGUAGE_CODE = "en"
+    set_appearance(notice_text=BREAK)
+    response = admin_client.get(PREVIEW_URL + "email/", {"notice_text": "Typed"}, **EN)
+    html = response.content.decode()
+    assert response.status_code == 200 and BREAK not in html and "Typed" not in html
+
+
+def frame_queries(html):
+    sources = [unescape(source) for source in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    return ([parse_qs(urlsplit(s).query, keep_blank_values=True) for s in sources if "/email/" not in s],
+            [parse_qs(urlsplit(s).query, keep_blank_values=True) for s in sources if "/email/" in s])
+
+
+def test_the_first_previews_carry_the_saved_text(admin_client):
+    set_appearance(notice_text=BREAK, notice_until=date(2020, 1, 31))
+    pages, (email,) = frame_queries(editor_page(admin_client).content.decode())
+    assert len(pages) == 2 and all(query["notice_text"] == [BREAK] for query in pages)
+    assert "notice_text" not in email and all("notice_until" not in query for query in pages)
+
+
+def test_after_a_failed_save_the_first_previews_carry_the_typed_text(admin_client):
+    Appearance.load()
+    response = admin_client.post(CHANGE_URL, form_data(accent="red", notice_text="Typed"), **EN)
+    assert response.status_code == 200
+    pages, _email = frame_queries(response.content.decode())
+    assert all(query["notice_text"] == ["Typed"] for query in pages)
+
+
+def test_a_text_too_long_for_a_url_leaves_the_notice_out_too(admin_client):
+    set_appearance(welcome_text="漢" * 900, notice_text=BREAK)
+    pages, _email = frame_queries(editor_page(admin_client).content.decode())
+    for query in pages:
+        assert "welcome_text" not in query and "notice_text" not in query
+
+
+def script():
+    return SCRIPT.read_text(encoding="utf-8")
+
+
+def test_the_script_sends_the_text_with_the_page_previews_and_reloads_on_input():
+    text = script()
+    branch = text[text.index('if (!frame.hasAttribute("data-fit-height")) {\n      params.set("page", page);'):]
+    branch = branch[:branch.index("\n    }\n")]
+    assert 'params.set("notice_text", notice.value);' in branch
+    assert "notice_text: notice" in text
+    assert "for (const field of [clubName, welcome, notice]) {\n    field.addEventListener(\"input\", reloadSoon);" in text
+
+
+def test_the_script_drops_the_text_with_the_welcome_text_on_a_long_url():
+    text = script()
+    fallback = text[text.index("if (url.length > 8000) {"):]
+    fallback = fallback[:fallback.index("}")]
+    assert 'params.delete("welcome_text");' in fallback and 'params.delete("notice_text");' in fallback

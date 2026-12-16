@@ -2,7 +2,7 @@ import io
 
 from django import forms
 from django.conf import settings
-from django.contrib.admin.widgets import AdminEmailInputWidget, AdminTextareaWidget
+from django.contrib.admin.widgets import AdminEmailInputWidget, AdminTextareaWidget, AdminTextInputWidget
 from django.core.validators import MaxLengthValidator
 from django.db import connection
 from django.utils.html import format_html
@@ -91,8 +91,10 @@ class AppearanceForm(forms.ModelForm):
         ]
         field_classes = {"notice_text": OneLineField}
         # The email box as wide as a web address box: the admin's 20em cut a club address off.
+        # So is the notice's, for a line of up to 160 characters.
         widgets = {"second_colour": SecondColourInput, "links": AdminTextareaWidget(attrs={"rows": 3}),
-                   "contact_email": AdminEmailInputWidget(attrs={"class": "vURLField"})}
+                   "contact_email": AdminEmailInputWidget(attrs={"class": "vURLField"}),
+                   "notice_text": AdminTextInputWidget(attrs={"class": "vURLField"})}
         help_texts = {
             "font": _(
                 "Standard uses each device's own letters. The others come with the site, "

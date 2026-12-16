@@ -439,8 +439,8 @@ def test_after_a_failed_save_the_previews_open_with_the_typed_tick(admin_client)
 
 
 def test_the_script_sends_the_tick_and_follows_it_at_once():
-    assert ("const { club_name: clubName, welcome_text: welcome, cover_focus: focus, remove_cover: remove, "
-            "cover_upload: coverUpload, logo_alone: alone } = form.elements;") in SCRIPT
+    assert ("const { club_name: clubName, welcome_text: welcome, notice_text: notice, cover_focus: focus, "
+            "remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;") in SCRIPT
     # Always 1 or 0, to the two page previews only: the email preview takes the look and the name.
     pages_only = SCRIPT[SCRIPT.index('if (!frame.hasAttribute("data-fit-height")) {\n      params.set("page"'):]
     pages_only = pages_only[:pages_only.index("\n    }\n")]

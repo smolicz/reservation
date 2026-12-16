@@ -167,6 +167,24 @@ def _note_a_left_out_pattern(form, look: dict) -> None:
         )
 
 
+def _note_an_ended_notice(form) -> None:
+    """The quiet line under "Show until" when the saved notice's last day has passed (Rulings
+    490, 491, 513), so the organiser knows why the pages show none. Read fresh from the row,
+    never the cache, with the date in the page language's DATE_FORMAT."""
+    if "notice_until" not in form.fields:  # no field for a view-only user
+        return
+    stored = Appearance.objects.filter(pk=1).values("notice_text", "notice_until").first()
+    until = stored and stored["notice_until"]
+    if not until or not stored["notice_text"].strip() or until >= timezone.localdate():
+        return
+    field = form["notice_until"]
+    field.help_text = format_html(
+        '{}<p class="appearance-notice-ended">{}</p>',
+        field.help_text,
+        _("This notice ended on %(day)s and is no longer shown.") % {"day": date_format(until)},
+    )
+
+
 def _preset_named(values: dict, swatch: str):
     """The label of the preset this look equals in all but pattern, layout, text size and dark
     mode, if any.
@@ -287,6 +305,9 @@ def preview_appearance(params) -> Appearance:
         # The saved contact: the script does not send the fields (Ruling 375).
         contact_email=saved.contact_email,
         links=saved.links,
+        # Ruling 507: what the text looks like, whatever its date (Ruling 490).
+        notice_text=saved.notice_text,
+        notice_until=None,
         logo_type=saved.logo_type,  # enough for the logo's URL; no bytes needed
         # The cover's facts, never its bytes.
         cover_width=saved.cover_width,
@@ -315,6 +336,8 @@ def preview_appearance(params) -> Appearance:
         preview.club_name = params["club_name"].strip()[:100]
     if "welcome_text" in params:
         preview.welcome_text = params["welcome_text"].strip()[:1000]
+    if "notice_text" in params:  # folded as the form folds it (Ruling 482)
+        preview.notice_text = " ".join(params["notice_text"].split())[:160]
     if params.get("cover_focus") in Appearance.CoverFocus.values:
         preview.cover_focus = params["cover_focus"]
     # Ruling 357: the script sends 1 or 0; without it (the email preview, a direct link) the saved tick.
@@ -327,7 +350,8 @@ def _preview_src(base_url: str, params: dict) -> str:
     """A preview address short enough for the server (Ruling 49, as the script does)."""
     url = f"{base_url}?{urlencode(params)}"
     if len(url) > 8000:
-        params = {key: value for key, value in params.items() if key != "welcome_text"}
+        # The notice goes with the welcome text (Ruling 507).
+        params = {key: value for key, value in params.items() if key not in ("welcome_text", "notice_text")}
         url = f"{base_url}?{urlencode(params)}"
     return url
 
@@ -448,6 +472,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         fieldsets = [
             (_("Your club"), {"fields": ["club_name", *logo, "logo_alone", "home_screen_icons",
                                          "welcome_text"]}),
+            (_("Notice"), {"fields": ["notice_text", "notice_until"]}),  # Ruling 490
             (_("Colours"), {"fields": ["accent", "second_colour", "background", "dark_mode"]}),
             (_("Letters"), {"fields": ["font", "heading_font", "text_size"]}),
             (_("Shapes and header"), {"fields": ["corners", "header", "pattern"]}),
@@ -585,9 +610,10 @@ class AppearanceAdmin(admin.ModelAdmin):
         context["earlier_looks"] = earlier_looks_for_row(saved, styles)
         context["saved_styles"] = saved_styles_for_row(styles)
         _note_a_left_out_pattern(context["adminform"].form, saved)
+        _note_an_ended_notice(context["adminform"].form)
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
-        text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text,
+        text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,
                 "cover_focus": obj.cover_focus, "logo_alone": "1" if obj.logo_alone else "0"}
         context["previews"] = [
             {

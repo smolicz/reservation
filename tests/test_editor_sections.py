@@ -22,6 +22,7 @@ LETTERS = ("Letters", ["font", "heading_font", "text_size"])
 SHAPES = ("Shapes and header", ["corners", "header", "pattern"])
 HOME = ("Home page", ["layout"])
 CONTACT = ("Contact", ["contact_email", "links"])
+NOTICE = ("Notice", ["notice_text", "notice_until"])  # round 38, after "Your club" (Ruling 490)
 
 
 def editor(client):
@@ -49,7 +50,7 @@ def with_a_logo():
 def test_an_editor_without_logo_cover_or_styles(admin_client):
     assert sections(editor(admin_client)) == [
         ("Your club", ["club_name", "logo_upload", "logo_alone", "home_screen_icons", "welcome_text"]),
-        COLOURS, LETTERS, SHAPES, HOME,
+        NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_upload", "cover_focus"]),
         CONTACT,
         ("Your styles", ["save_style_as"]),
@@ -63,7 +64,7 @@ def test_an_editor_with_logo_cover_and_styles(admin_client):
     assert sections(editor(admin_client)) == [
         ("Your club", ["club_name", "current_logo", "logo_upload", "remove_logo", "logo_alone",
                        "home_screen_icons", "welcome_text"]),
-        COLOURS, LETTERS, SHAPES, HOME,
+        NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_previews", "cover_upload", "cover_focus", "remove_cover"]),
         CONTACT,
         ("Your styles", ["save_style_as", "remove_styles"]),
@@ -75,7 +76,7 @@ def test_a_viewer_without_logo_or_cover(client):
     response = editor(staff_client(client, "view_appearance"))
     assert sections(response) == [
         ("Your club", ["club_name", "logo_alone", "home_screen_icons", "welcome_text"]),
-        COLOURS, LETTERS, SHAPES, HOME, CONTACT,
+        NOTICE, COLOURS, LETTERS, SHAPES, HOME, CONTACT,
     ]
 
 
@@ -86,7 +87,7 @@ def test_a_viewer_with_logo_and_cover(client):
     response = editor(staff_client(client, "view_appearance"))
     assert sections(response) == [
         ("Your club", ["club_name", "current_logo", "logo_alone", "home_screen_icons", "welcome_text"]),
-        COLOURS, LETTERS, SHAPES, HOME,
+        NOTICE, COLOURS, LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_previews"]),
         CONTACT,
     ]
@@ -142,6 +143,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
     fields = [name for name in names if name not in ("csrfmiddlewaretoken", "_save", "_continue")]
     assert fields == [
         "club_name", "logo_upload", "logo_alone", "welcome_text",
+        "notice_text", "notice_until",
         "accent", "second_colour", "background", "dark_mode",
         "font", "heading_font", "text_size",
         "corners", "header", "pattern",
@@ -162,7 +164,7 @@ def test_each_section_is_a_labelled_fieldset_with_a_heading(admin_client):
     html = editor(admin_client).content.decode()
     found = HEADING.findall(html)
     assert [title for _label, _id, title in found] == [
-        "Your club", "Colours", "Letters", "Shapes and header", "Home page", "Cover picture",
+        "Your club", "Notice", "Colours", "Letters", "Shapes and header", "Home page", "Cover picture",
         "Contact", "Your styles",
     ]
     assert all(label == heading for label, heading, _title in found)
@@ -181,7 +183,7 @@ def test_no_section_has_a_description(admin_client):
 def test_a_viewer_sees_the_same_headings_less_the_empty_ones(client):
     html = editor(staff_client(client, "view_appearance")).content.decode()
     assert [title for _label, _id, title in HEADING.findall(html)] == [
-        "Your club", "Colours", "Letters", "Shapes and header", "Home page", "Contact",
+        "Your club", "Notice", "Colours", "Letters", "Shapes and header", "Home page", "Contact",
     ]
 
 
@@ -195,7 +197,8 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
 # appearance-admin.js as round 34 left it: this round does not change it (Rulings 427, 452).
-SCRIPT_SHA256 = "0269e41dadfac6c724eebab30890e93d99d7cb84ef22a218bf785ab803ef0054"
+# Round 38 sends the notice's text to the previews (Ruling 507), so the pin is that file now.
+SCRIPT_SHA256 = "ee7b1062df1ec069e02cd575013bcc2b02b3168c8731cadc447433944b45e6e4"
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 
@@ -246,7 +249,7 @@ def test_the_wrapper_holds_the_fieldsets_then_the_previews(admin_client):
     assert previews[0] == "section" and previews_at[-1] == wrapper  # the wrapper's other child
     assert fields_index < previews_index
     fieldsets = find(elements, lambda node: node[0] == "fieldset")
-    assert len(fieldsets) == 8 and all(ancestors[-1] == fields for _i, _node, ancestors in fieldsets)
+    assert len(fieldsets) == 9 and all(ancestors[-1] == fields for _i, _node, ancestors in fieldsets)
     # The ready-made styles open the left column, so a click shows its preview beside it.
     [(_p, _presets, presets_at)] = find(elements, lambda node: node[1] == "appearance-presets")
     assert presets_at[-1] == fields
@@ -265,7 +268,7 @@ def test_a_viewer_gets_the_same_wrapper(client):
     [(_p, _previews, previews_at)] = find(elements, has_class("appearance-previews"))
     assert fields_at[-1] == wrapper and previews_at[-1] == wrapper
     fieldsets = find(elements, lambda node: node[0] == "fieldset")
-    assert len(fieldsets) == 6 and all(ancestors[-1] == fields for _i, _node, ancestors in fieldsets)
+    assert len(fieldsets) == 7 and all(ancestors[-1] == fields for _i, _node, ancestors in fieldsets)
 
 
 def block(template, name):

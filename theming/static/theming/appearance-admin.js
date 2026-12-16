@@ -98,7 +98,7 @@
     return;
   }
   const sixDigits = /^#[0-9a-f]{6}$/i;
-  const { club_name: clubName, welcome_text: welcome, cover_focus: focus, remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;
+  const { club_name: clubName, welcome_text: welcome, notice_text: notice, cover_focus: focus, remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;
   let timer = null;
   let coverUrl = null; // object URL of the chosen cover file; it never leaves the browser
 
@@ -111,6 +111,7 @@
     if (!frame.hasAttribute("data-fit-height")) {
       params.set("page", page);
       params.set("welcome_text", welcome.value);
+      params.set("notice_text", notice.value);
       params.set("cover_focus", focus.value);
       params.set("logo_alone", alone.checked ? "1" : "0");
       if (coverUrl || remove?.checked) {
@@ -120,6 +121,7 @@
     let url = frame.dataset.previewUrl + "?" + params;
     if (url.length > 8000) {
       params.delete("welcome_text"); // Ruling 49: the preview then shows the saved text
+      params.delete("notice_text");
       url = frame.dataset.previewUrl + "?" + params;
     }
     return url;
@@ -304,7 +306,7 @@
     field?.addEventListener("change", reloadPreviews);
   }
   remove?.addEventListener("change", coverChosen);
-  for (const field of [clubName, welcome]) {
+  for (const field of [clubName, welcome, notice]) {
     field.addEventListener("input", reloadSoon);
   }
 
