@@ -218,6 +218,15 @@ button, .button {
 .session-card:hover, .session-card:focus-visible { border-color: var(--link); }
 .session-text { flex: 1 1 10rem; display: grid; gap: .2rem; min-width: 0; }
 .session-text strong { font-size: 1.125rem; line-height: 1.3; margin-bottom: .1rem; }
+.session-thumb { order: -1; flex: 1 0 100%; width: 100%; height: auto; aspect-ratio: 3 / 1; object-fit: cover; border-radius: var(--radius); }
+@media (min-width: 26rem) {
+  .session-card:has(.session-thumb) { flex-wrap: nowrap; }
+  .session-card:has(.session-thumb) .session-text { flex-basis: 0; }
+  .session-thumb { order: 0; flex: none; width: 5.5rem; aspect-ratio: 1; margin-inline-start: auto; }
+}
+@media (min-width: 40rem) { .session-thumb { width: 7rem; } }
+.session-hero { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); margin-block: 1rem .25rem; }
+.session-hero.is-cancelled { filter: grayscale(1); }
 .meta { color: var(--muted); font-variant-numeric: tabular-nums; }
 .session-text .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
 
@@ -241,10 +250,11 @@ button, .button {
   ::view-transition-group(*), ::view-transition-old(root), ::view-transition-new(root) {
     animation-duration: .25s;
   }
+  ::view-transition-old(*.session-picture), ::view-transition-new(*.session-picture) { width: 100%; height: 100%; object-fit: cover; }
 }
 
 /* ---- Print ---- */
 @media print {
-  .site-footer, form, .bar { display: none; }
+  .site-footer, form, .bar, .session-thumb { display: none; }
   .card { box-shadow: none; }
 }

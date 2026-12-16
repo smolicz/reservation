@@ -16,6 +16,7 @@ from signups import ratelimit, services
 from signups.forms import NumbersForm, SignupForm
 from signups.calendar import session_ics
 from signups.links import signup_urls
+from signups.pictures import picture_url
 from signups.models import Session, SessionPicture, Signup
 from theming.models import version_of
 
@@ -45,6 +46,10 @@ def _capacity(session) -> dict:
     }
 
 
+def _focus_position(focus) -> str:
+    return {"top": "center top", "bottom": "center bottom"}.get(focus, "center")
+
+
 @require_safe
 def home(request):
     now = timezone.now()
@@ -58,10 +63,18 @@ def home(request):
                     filter=Q(signups__status=Signup.Status.CONFIRMED),
                 ),
                 0,
-            )
+            ),
+            # Picture facts only, never the bytes.
+            pic_at=F("picture__updated_at"),
+            pic_w=F("picture__small_width"),
+            pic_focus=F("picture__focus"),
         )
         .order_by("starts_at")
     )
+    for session in sessions:
+        if session.pic_at:
+            session.pic_url = picture_url(session.public_id, "small", session.pic_at)
+            session.pic_position = _focus_position(session.pic_focus)
     # Places left only while sign-up is open: none for a session under way.
     listed = [
         (
@@ -123,7 +136,17 @@ def session_detail(request, public_id):
             else:
                 return redirect(sent_url)
 
+    picture = SessionPicture.objects.filter(session=session).defer("large", "small").first()
+    if picture:
+        context_picture = {
+            "picture": picture,
+            "picture_small_url": picture_url(session.public_id, "small", picture.updated_at),
+            "picture_large_url": picture_url(session.public_id, "large", picture.updated_at),
+        }
+    else:
+        context_picture = {}
     context = {
+        **context_picture,
         "session": session,
         "state": _session_state(session, timezone.now()),
         "places_left": session.places_left(),

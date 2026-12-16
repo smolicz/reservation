@@ -1,10 +1,11 @@
 {% extends "signups/base.html" %}
 {% load i18n static %}
 {% block title %}{{ session.title }} – {{ club_name }}{% endblock %}
-{% block meta %}{% blocktranslate asvar description with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" start=session.starts_at|date:"H:i" end=session.ends_at|date:"H:i" place=session.place %}{{ weekday }}, {{ day }} · {{ start }}–{{ end }} · {{ place }}{% endblocktranslate %}{% include "signups/_meta.html" with title=session.title description=description path=request.path %}{% endblock %}
+{% block meta %}{% blocktranslate asvar description with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" start=session.starts_at|date:"H:i" end=session.ends_at|date:"H:i" place=session.place %}{{ weekday }}, {{ day }} · {{ start }}–{{ end }} · {{ place }}{% endblocktranslate %}{% if picture %}{% with image=site_url|add:picture_small_url %}{% include "signups/_meta.html" with title=session.title description=description path=request.path image=image image_width=picture.small_width image_height=picture.small_height image_alt=picture.description %}{% endwith %}{% else %}{% include "signups/_meta.html" with title=session.title description=description path=request.path %}{% endif %}{% endblock %}
 {% block scripts %}{% if state == "open" %}<script src="{% static 'signups/steppers.js' %}" defer></script>
 <script src="{% static 'signups/share.js' %}" defer></script>{% endif %}{% endblock %}
 {% block content %}
+{% if picture %}<img class="session-hero{% if state == "cancelled" %} is-cancelled{% endif %}" src="{{ picture_large_url }}" srcset="{{ picture_small_url }} {{ picture.small_width }}w, {{ picture_large_url }} {{ picture.width }}w" sizes="(min-width: 36rem) 34rem, calc(100vw - 2rem)" width="{{ picture.width }}" height="{{ picture.height }}" alt="{{ picture.description }}" fetchpriority="high" decoding="async" style="object-position:{{ picture.object_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}
 <h1>{{ session.title }}</h1>
 {% if session.is_example %}<p class="notice" data-example>{% include "signups/icons/info.svg" %}<span>{% translate "This is an example. It shows how the page looks; nothing takes place." %}</span></p>{% endif %}
 {% include "signups/_session_facts.html" %}
