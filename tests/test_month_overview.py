@@ -742,3 +742,86 @@ def test_site_css_is_unchanged():
 
     assert SITE_CSS.stat().st_size == 20190
     assert sha256(SITE_CSS.read_bytes()).hexdigest() == SITE_CSS_SHA256
+
+
+# --- months side by side on a phone (round 66, Rulings 2201-2210, 2221-2228) -------------------
+
+ICONS = ROOT / "signups/templates/signups/icons"
+NAV = re.compile(r'<div class="month-nav" hidden>.*?</div>', re.S)
+ROW = re.compile(r'<div class="months">(.*?)</div>', re.S)
+
+
+def icon(name):
+    return (ICONS / f"{name}.svg").read_text(encoding="utf-8")
+
+
+def months_of(count):
+    """A session in each of ``count`` months, from March 2030."""
+    for month in range(3, 3 + count):
+        make_session(title=f"In {month}", starts_at=at(month, 14), public_id=f"row0{month}")
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 4])
+def test_the_tables_sit_in_a_row_inside_the_box(client, zurich, count):
+    """Ruling 2202: one wrapper for the tables, after the heading (and the buttons) and before
+    the hint; with one month too, since the wide grid is on it (Ruling 2223)."""
+    months_of(count)
+    set_appearance(month_overview=True)
+    overview = box(home(client))
+    row = ROW.findall(overview)
+    assert len(row) == 1
+    assert row[0].count('<table class="month-grid">') == min(count, 3) == overview.count("<table")
+    assert overview.index("</h2>") < overview.index('<div class="months">')
+    if count > 3:
+        assert overview.index(row[0]) + len(row[0]) < overview.index('<p class="hint">')
+
+
+@pytest.mark.parametrize("count", [2, 3])
+def test_previous_and_next_with_two_or_three_months(client, zurich, count):
+    """Rulings 2204, 2225, 2228: a hidden nav above the row, two stepper buttons, the words for
+    screen readers and a chevron hidden from them."""
+    months_of(count)
+    set_appearance(month_overview=True)
+    overview = box(home(client))
+    assert NAV.findall(overview) == [
+        '<div class="month-nav" hidden>'
+        f'<button type="button" class="step">{icon("chevron-left")}<span class="vh">Previous month</span></button>'
+        f'<button type="button" class="step">{icon("chevron-right")}<span class="vh">Next month</span></button>'
+        '</div>'
+    ]
+    assert overview.index("</h2>") < overview.index("month-nav") < overview.index('<div class="months">')
+    assert overview.startswith('<section class="card month-box" aria-labelledby="month-overview-heading">')
+
+
+def test_the_chevrons_are_hidden_from_screen_readers():
+    for name in ("chevron-left", "chevron-right"):
+        svg = icon(name)
+        assert svg.startswith('<svg class="icon" ') and 'aria-hidden="true"' in svg and 'focusable="false"' in svg
+
+
+def test_one_month_has_no_buttons(client, zurich):
+    months_of(1)
+    set_appearance(month_overview=True)
+    overview = box(home(client))
+    assert "month-nav" not in overview and "<button" not in overview
+
+
+def test_no_carousel_words_for_screen_readers(client, zurich):
+    """Ruling 2206: no roledescription, no live region, nothing hidden but the chevrons and the
+    weekdays' short names."""
+    months_of(3)
+    set_appearance(month_overview=True)
+    overview = box(home(client))
+    for word in ("aria-roledescription", "aria-live", "role=", "aria-hidden=\"false\""):
+        assert word not in overview, word
+    hidden = re.findall(r'<(\w+)[^>]*aria-hidden="true"', overview)
+    assert set(hidden) == {"span", "i", "svg"} and hidden.count("svg") == 2
+
+
+def test_the_preview_has_no_buttons(admin_client, zurich):
+    """Ruling 2227: the preview's page is inert, so the buttons are left out on the server."""
+    months_of(3)
+    html = admin_client.get(PREVIEW_URL, {"month_overview": "1"}, **EN).content.decode()
+    overview = box(html)
+    assert overview.count('<table class="month-grid">') == 3 and ROW.search(overview)
+    assert "month-nav" not in overview and "<button" not in overview
