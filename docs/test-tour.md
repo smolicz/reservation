@@ -76,6 +76,8 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    **Expect:** in both home previews two faint glows come from the top corners, the club
    colour on the left and the second colour on the right; the boxes, the header and the
    notice stay solid, and all text stays readable, in light and dark mode.
+   Then **Paper**: the page gets a fine grain like drawing paper (darker specks on a light
+   page, lighter ones on a dark page); the cards stay smooth. Printed, the grain is gone.
 6. **Font** and **Font for headings:** choose Modern text and Classic headings.
    **Expect:** the club name, page titles and session names change; the rest does not.
 7. **Header pattern** (dots, waves, confetti) and **Layout of the home page** (list or

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 00:13+0100\n"
+"POT-Creation-Date: 2026-12-17 00:19+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2536,6 +2536,11 @@ msgctxt "earlier look"
 msgid "Background with a soft glow"
 msgstr "Hintergrund mit sanftem Leuchten"
 
+#. Translators: an earlier look's page background is the plain page colour with a fine grain, like paper.
+msgctxt "earlier look"
+msgid "Paper background"
+msgstr "Papierhintergrund"
+
 msgctxt "earlier look"
 msgid "Square corners"
 msgstr "Ecken eckig"
@@ -3011,6 +3016,10 @@ msgstr "Leicht getönt"
 #. Translators: a choice of page background: two soft glows of the club's colours from the top corners.
 msgid "Soft glow"
 msgstr "Sanftes Leuchten"
+
+#. Translators: a choice of page background: the plain page colour with a fine grain, like paper.
+msgid "Paper"
+msgstr "Papier"
 
 msgid "Standard"
 msgstr "Standard"

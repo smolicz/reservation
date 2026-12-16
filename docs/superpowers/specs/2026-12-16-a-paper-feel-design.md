@@ -125,8 +125,11 @@ sits only in the gaps between them, the way paper shows between things pinned on
 
 ## 5. German
 
-To be written by the main session after the code lands (Ruling 2360): «Papier»,
-«Papierhintergrund».
+Ruling 2360: the background's fourth choice «Paper» → «Papier», and an earlier look's label
+«Paper background» (context «earlier look») → «Papierhintergrund», as «Hintergrund mit
+sanftem Leuchten» before it. Proven red first in `tests/test_german_round67.py` (the select,
+the model's word and an earlier look's label read English on a German page before the
+catalogue had them).
 
 ## 6. What was built (Rulings 2350a–2350l)
 
