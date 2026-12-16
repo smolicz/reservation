@@ -241,8 +241,13 @@ In the organiser area, open **Website → Appearance**.
   appear the same way under **From your cover picture** (only mid-tones: pale
   skies and dark shadows make poor club colours).
 - **Background**, **Font** and **Corners:** a plain or lightly tinted
-  background, standard, rounded or classic letters, and square, soft or round
-  corners.
+  background; square, soft or round corners; and one of five fonts:
+  **Standard** (each device's own letters), **Rounded** (Nunito),
+  **Classic** (Literata), **Modern** (Figtree) or **Easy to read**
+  (Atkinson Hyperlegible Next, made for readers with low vision). The four
+  named fonts come with the app, so every family sees the same letters and
+  nothing loads from other servers. Emails use similar fonts that mail
+  programs already have.
 - **Header:** the band at the top of every page is either light, or in the
   club colour with the club name in white or dark letters, whichever reads
   better. In dark mode the band is a deep shade of the club colour. A logo
@@ -390,3 +395,7 @@ DEBUG=1 python manage.py compilemessages -l de --ignore .venv
 ## Licence
 
 MIT, see [LICENSE](LICENSE).
+
+The fonts Nunito, Literata, Figtree and Atkinson Hyperlegible Next are
+licensed under the SIL Open Font License 1.1; each licence sits next to its
+font files in `theming/static/theming/fonts/`.

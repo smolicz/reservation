@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils import translation
 
 from signups import messages
 from signups.messages import EMAIL_FONTS
@@ -74,11 +75,12 @@ def test_the_form_offers_five_choices_with_help():
     assert [v for v, _label in Appearance.Font.choices] == [
         "standard", "rounded", "classic", "modern", "legible"]
     labels = dict(Appearance.Font.choices)
-    assert str(labels["modern"]) == "Modern" and str(labels["legible"]) == "Easy to read"
     help_text = AppearanceForm.Meta.help_texts["font"]
-    assert str(help_text) == (
-        "Standard uses each device's own letters. The others come with the site, "
-        "so every family sees the same letters.")
+    with translation.override("en"):  # German is the default language
+        assert str(labels["modern"]) == "Modern" and str(labels["legible"]) == "Easy to read"
+        assert str(help_text) == (
+            "Standard uses each device's own letters. The others come with the site, "
+            "so every family sees the same letters.")
     assert not Appearance._meta.get_field("font").help_text
 
 
