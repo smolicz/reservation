@@ -277,9 +277,10 @@ def give_a_cover():
     appearance.save()
 
 
-def test_the_contact_fieldset_comes_last_for_editors(admin_client):
+def test_the_contact_fieldset_follows_the_cover_picture_for_editors(admin_client):
     fieldsets = fieldsets_of(admin_client)
-    assert len(fieldsets) == 3 and fieldsets[2] == CONTACT
+    # Round 34 appends "Your styles" after it for editors (Ruling 401).
+    assert len(fieldsets) == 4 and fieldsets[2] == CONTACT and fieldsets[3][0] == "Your styles"
     assert fieldsets[1][0] == "Cover picture"
 
 
@@ -304,7 +305,8 @@ def test_the_editor_shows_the_labels_and_help(admin_client):
     Appearance.load()
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     order = re.findall(r'<div class="form-row[^"]*\bfield-(\w+)', html)
-    assert order[order.index("cover_focus") + 1:] == ["contact_email", "links"]
+    # Round 34's "Your styles" comes after them (Ruling 401).
+    assert order[order.index("cover_focus") + 1:] == ["contact_email", "links", "save_style_as"]
     assert re.search(r'<h2[^>]*>Contact</h2>', html)
     assert re.search(r'<label[^>]*for="id_contact_email"[^>]*>Email for questions:</label>', html)
     assert re.search(r'<input type="email" name="contact_email"[^>]*>', html)

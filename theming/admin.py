@@ -25,7 +25,7 @@ from signups.views import upcoming_sessions
 from theming.forms import AppearanceForm
 from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
-from theming.models import BLOB_FIELDS, Appearance, EarlierLook, normalise_heading
+from theming.models import BLOB_FIELDS, Appearance, EarlierLook, SavedStyle, normalise_heading
 from theming.palette import normalize_hex
 from theming.presets import PRESETS
 from theming.theme import COVER_POSITIONS, Cover, second_colour_of, theme_from
@@ -238,6 +238,11 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
     return rows
 
 
+def saved_styles_for_row(styles) -> list[dict]:
+    """The club's own styles as buttons, oldest first (Rulings 392, 400)."""
+    return [{"name": style.name} for style in styles]
+
+
 def preview_appearance(params) -> Appearance:
     """An unsaved copy of the saved appearance with the valid ``params`` applied."""
     saved = Appearance.load()
@@ -393,10 +398,13 @@ class AppearanceAdmin(admin.ModelAdmin):
             cover = ["cover_upload", "cover_focus"]
             if has_cover:
                 cover = ["cover_previews", *cover, "remove_cover"]
+            # Ruling 401: the tick boxes only when there is a style to remove.
+            styles = ["save_style_as", *(["remove_styles"] if SavedStyle.objects.exists() else [])]
         else:
             # Viewing only: what members see, not a form's empty fields.
             logo = ["current_logo"] if has_logo else []
             cover = ["cover_previews"] if has_cover else []
+            styles = []  # neither is a field of the appearance: a read-only page cannot show them
         fieldsets = [
             # The tick right after the logo's own fields (Ruling 351), with or without a logo.
             (None, {"fields": [*LOOK, *logo, "logo_alone", "club_name", "home_screen_icons",
@@ -406,6 +414,8 @@ class AppearanceAdmin(admin.ModelAdmin):
             fieldsets.append((_("Cover picture"), {"fields": cover}))
         # After the cover's (Ruling 377), for editors and, read only, for viewers.
         fieldsets.append((_("Contact"), {"fields": ["contact_email", "links"]}))
+        if styles:
+            fieldsets.append((_("Your styles"), {"fields": styles}))
         return fieldsets
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
@@ -529,6 +539,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         # can put the replaced look back in the cache, which would hide it here (Ruling 153).
         saved = _stored_look() or _look_of(Appearance.load())
         context["earlier_looks"] = earlier_looks_for_row(saved)
+        context["saved_styles"] = saved_styles_for_row(SavedStyle.objects.all())
         _note_a_left_out_pattern(context["adminform"].form, saved)
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
@@ -568,6 +579,12 @@ class AppearanceAdmin(admin.ModelAdmin):
         super().save_model(request, obj, form, change)
         if outgoing:
             record_earlier_look(stored, new, timezone.now())
+        # From the saved look, in the same transaction; not a change of look (Rulings 394, 399).
+        saved_name, removed = form.save_styles(obj)
+        for name in removed:
+            messages.success(request, _("Style “%(name)s” removed.") % {"name": name})
+        if saved_name:
+            messages.success(request, _("Style “%(name)s” saved.") % {"name": saved_name})
         look_changed = {"accent", "background"} & set(form.changed_data)
         if look_changed and theme_from(obj).light.adjusted:
             messages.info(

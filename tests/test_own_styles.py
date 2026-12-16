@@ -26,6 +26,12 @@ def _english():
         yield
 
 
+@pytest.fixture(autouse=True)
+def _appearance():
+    """The one row the editor edits."""
+    theming_models.Appearance.load()
+
+
 def look_of(row) -> dict:
     return {name: getattr(row, name) for name in LOOK}
 
@@ -297,3 +303,141 @@ def test_a_refused_form_saves_and_removes_nothing():
     form = bound(remove_styles=pks("Summer"), save_style_as="New", accent="nonsense")
     assert not form.is_valid() and "accent" in form.errors
     assert names() == SIX
+
+
+# --- the admin (Rulings 394, 401, 405, 406; plan task 3) ------------------------------------
+
+import re  # noqa: E402
+from html import unescape  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, EN, set_appearance, staff_client  # noqa: E402
+from tests.test_reach_the_club import CONTACT, give_a_cover  # noqa: E402
+
+YOURS = ("Your styles", {"fields": ["save_style_as"]})
+YOURS_WITH_TICKS = ("Your styles", {"fields": ["save_style_as", "remove_styles"]})
+
+
+def fieldsets_of(client):
+    Appearance.load()
+    response = client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200
+    return [(str(name) if name else None, options) for name, options in response.context["adminform"].fieldsets]
+
+
+def editor(client):
+    Appearance.load()
+    response = client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def saved_messages(response):
+    return [unescape(text) for text in re.findall(r'<li class="success">(.*?)</li>', response.content.decode())]
+
+
+def test_the_section_comes_last_for_editors_with_the_name_alone(admin_client):
+    fieldsets = fieldsets_of(admin_client)
+    assert fieldsets[-2:] == [CONTACT, YOURS]
+
+
+def test_the_tick_boxes_come_once_there_is_a_style(admin_client):
+    make_styles("Summer")
+    assert fieldsets_of(admin_client)[-1] == YOURS_WITH_TICKS
+    give_a_cover()
+    fieldsets = fieldsets_of(admin_client)
+    assert [name for name, _options in fieldsets] == [None, "Cover picture", "Contact", "Your styles"]
+
+
+def test_viewers_see_neither_field_nor_a_style_name(client):
+    make_styles("Summer", "Hidden name")
+    viewer = staff_client(client, "view_appearance")
+    fieldsets = fieldsets_of(viewer)
+    assert fieldsets[-1] == CONTACT
+    fields = [name for _title, options in fieldsets for name in options["fields"]]
+    assert "save_style_as" not in fields and "remove_styles" not in fields
+    html = editor(viewer)
+    assert "Your styles" not in html and "Hidden name" not in html and "save_style_as" not in html
+    assert viewer.post(CHANGE_URL, form_data(save_style_as="Mine")).status_code == 403
+    assert names() == ["Summer", "Hidden name"]
+
+
+def test_the_editor_shows_the_field_its_help_and_a_tick_box_per_style(admin_client):
+    make_styles("Summer", '<b>"&')
+    html = editor(admin_client)
+    assert re.search(r"<h2[^>]*>Your styles</h2>", html)
+    assert re.search(r'<label[^>]*for="id_save_style_as"[^>]*>Save this look as a style:</label>', html)
+    found = re.search(r'<div class="help" id="id_save_style_as_helptext">\s*<div>(.*?)</div>', html, re.S)
+    assert unescape(found.group(1)) == HELP
+    boxes = re.findall(r'<input type="checkbox" name="remove_styles" value="(\d+)"[^>]*>\s*([^<]*)</label>',
+                       html)
+    assert boxes == list(zip(pks("Summer", '<b>"&'), ["Summer", "&lt;b&gt;&quot;&amp;"]))
+    assert '<b>"&' not in html
+
+
+def test_saving_a_style_through_the_editor(admin_client):
+    Appearance.load()
+    response = admin_client.post(
+        CHANGE_URL, form_data(accent="#ABC", font="modern", heading_font="modern",
+                              save_style_as="  Summer   look ", _continue="1"), follow=True, **EN)
+    assert response.status_code == 200
+    style = SavedStyle.objects.get()
+    assert style.name == "Summer look"
+    assert look_of(style) == {**BASE, "accent": "#aabbcc", "font": "modern"}
+    assert "Style “Summer look” saved." in saved_messages(response)
+    # The field is empty again (Ruling 389).
+    box = re.search(r'<input type="text" name="save_style_as"[^>]*>', response.content.decode()).group(0)
+    assert "value=" not in box
+
+
+def test_one_message_per_style_removed_and_saved(admin_client):
+    make_styles("Summer", "Winter", '<b>"&')
+    response = admin_client.post(
+        CHANGE_URL, form_data(remove_styles=pks("Winter", '<b>"&'), save_style_as="Summer"),
+        follow=True, **EN)
+    found = saved_messages(response)
+    assert found[:3] == ["Style “Winter” removed.", 'Style “<b>"&” removed.', "Style “Summer” saved."]
+    assert "&lt;b&gt;&quot;&amp;" in response.content.decode()
+    assert names() == ["Summer"]
+
+
+def test_no_style_message_without_a_style(admin_client):
+    response = admin_client.post(CHANGE_URL, form_data(save_style_as="   "), follow=True, **EN)
+    assert not any(text.startswith("Style ") for text in saved_messages(response))
+    assert SavedStyle.objects.count() == 0
+
+
+def test_the_limit_message_shows_on_the_field(admin_client):
+    make_styles(*SIX)
+    response = admin_client.post(CHANGE_URL, form_data(accent="#445566", save_style_as="Seventh"), **EN)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert html.count(FULL) == 1
+    assert re.search(r'<ul class="errorlist"[^>]*id="id_save_style_as_error"[^>]*>\s*<li>' + re.escape(FULL), html)
+    assert Appearance.objects.get().accent == "#1f6f5c" and names() == SIX
+
+
+def test_a_style_alone_is_not_a_change_of_look(admin_client):
+    Appearance.load()
+    admin_client.post(CHANGE_URL, form_data(save_style_as="Summer"))
+    admin_client.post(CHANGE_URL, form_data(remove_styles=pks("Summer")))
+    assert SavedStyle.objects.count() == 0
+    assert EarlierLook.objects.count() == 0
+
+
+def test_saving_a_style_with_a_new_look_records_the_old_look_once(admin_client):
+    Appearance.load()
+    admin_client.post(CHANGE_URL, form_data(accent="#a23b72", save_style_as="Berryish"))
+    assert list(EarlierLook.objects.values_list("accent", flat=True)) == ["#1f6f5c"]
+    assert SavedStyle.objects.get().accent == "#a23b72"
+
+
+def test_a_style_does_not_count_for_the_first_steps(admin_client):
+    make_styles("Loud", accent="#cc00ff")
+    html = admin_client.get("/admin/", **EN).content.decode()
+    assert re.search(r"(\d+) of (\d+) done", html).groups() == ("0", "3")
+
+
+def test_the_page_gets_the_styles_in_order(admin_client):
+    make_styles("Summer", "Winter")
+    response = admin_client.get(CHANGE_URL, **EN)
+    assert [style["name"] for style in response.context["saved_styles"]] == ["Summer", "Winter"]
