@@ -81,6 +81,11 @@ narrower one they are below it, and **See the previews** at the top jumps there.
 7. **Header pattern** (dots, waves, confetti) and **Layout of the home page** (list or
    picture cards).
    **Expect:** the home preview changes; the pattern sits at the right end of the band.
+   Choose **Club colour** under **Header**, then **Edge of the header**: **Curve**, **Slant**
+   and **Wave**.
+   **Expect:** the band's lower edge takes the shape in every preview, and a notice or a
+   cover right under it tucks in beneath the shape. With a **Light** header the edge stays
+   straight, whatever is chosen (the help says so). Printing shows a straight band.
    Then **Cards** (after **Corners**): try **Outlined**, then **Bold**.
    **Expect:** every box in both previews (the welcome, each session, the spotlight, the
    sign-up form) gets a thin line, then a thick outline in the text colour with a solid shadow in the
@@ -200,7 +205,9 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    «+2 more», which opens the first date's page at **Other dates**. A month with no card
    left has no heading of its own. On a date's page, **Other dates** comes right after
    **Add to calendar**, and **More sessions** at the end leaves that afternoon out.
-   Printed, the home page shows no chips.
+   With more than twelve further dates (make a weekly series up to a year ahead), a date's
+   page shows twelve chips, then **All 51 dates**; open it: every further date, each a chip,
+   in date order. Printed, the home page shows no chips.
 7. **Print programme** (on the start page).
    **Expect:** an A4 page with the coming sessions grouped by month and a QR code.
 8. **Categories**: open one and pick a **Colour** (for example Sky blue), then another
