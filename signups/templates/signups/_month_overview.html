@@ -5,7 +5,8 @@ the words a screen reader hears; the dots are hidden from them (Rulings 902, 914
 The tables sit in a row: a grid on a wide box, one month at a time on a narrow one. With two
 months or more, Previous and Next above it, shown by month.js only while the months overflow;
 never in the editor's preview, whose page is inert (round 66, Rulings 2202, 2204, 2227, 2228).
-{% endcomment %}<section class="card month-box" aria-labelledby="month-overview-heading">
+In the preview the box is a card: pointing at it leads to the cards' style (Ruling 2161).
+{% endcomment %}<section class="card month-box" aria-labelledby="month-overview-heading"{% if preview_mode %} data-pick="cards" data-pick-label="{% translate 'Cards' %}"{% endif %}>
   <h2 class="vh" id="month-overview-heading">{% translate "Month overview" %}</h2>
   {% if overview.months|length > 1 and not preview_mode %}<div class="month-nav" hidden><button type="button" class="step">{% include "signups/icons/chevron-left.svg" %}<span class="vh">{% translate "Previous month" %}</span></button><button type="button" class="step">{% include "signups/icons/chevron-right.svg" %}<span class="vh">{% translate "Next month" %}</span></button></div>
   {% endif %}<div class="months">{% for month in overview.months %}<table class="month-grid">

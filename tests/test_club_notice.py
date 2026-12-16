@@ -380,7 +380,8 @@ def test_in_the_preview_the_band_is_inert_like_the_header(rf):
         html = render_to_string("404.html", {"theme": theme, "preview_mode": "light"}, request=rf.get("/"))
     assert re.search(r'<header class="site-header"[^>]*\binert>', html)
     (band,) = bands(html)
-    assert band.startswith('<section class="notice-band" aria-label="Notice from the club" inert>')
+    # Between the label and inert, the mark for pointing at the preview (Ruling 2161).
+    assert re.match(r'<section class="notice-band" aria-label="Notice from the club"[^>]* inert>', band)
 
 
 # --- not in the organiser area, emails, feeds, programme, poster or share picture (Ruling 484) --
@@ -648,7 +649,7 @@ def preview_bands(client, **params):
 def test_the_preview_shows_the_typed_text_escaped_and_inert(admin_client):
     Appearance.load()
     (band,) = preview_bands(admin_client, notice_text="Hall <b>closed</b>")
-    assert band.startswith('<section class="notice-band" aria-label="Notice from the club" inert>')
+    assert re.match(r'<section class="notice-band" aria-label="Notice from the club"[^>]* inert>', band)
     assert "<span>Hall &lt;b&gt;closed&lt;/b&gt;</span>" in band
     (band,) = preview_bands(admin_client, notice_text=BREAK, page="session")
     assert f"<span>{BREAK}</span>" in band

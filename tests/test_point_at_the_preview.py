@@ -58,20 +58,26 @@ def two_months():
     make_session(title="Singen", starts_at=starts + timedelta(days=40))
 
 
+# The home preview's marks in page order with two_months(): the spotlight's heading and card
+# (the review, Rulings 2161, 2163), then a month's heading and its session in each month.
 HOME = [("body", "background"), ("header", "header"), ("span", "club"), ("section", "welcome"),
-        ("h1", "heading"), ("h2", "heading"), ("li", "cards"), ("h2", "heading"), ("li", "cards")]
+        ("h1", "heading"), ("h2", "heading"), ("div", "cards"), ("h2", "heading"), ("li", "cards"),
+        ("h2", "heading"), ("li", "cards")]
+# With the notice under the header and the overview after the spotlight too (Ruling 2161).
+HOME_ALL = HOME[:3] + [("section", "accent")] + HOME[3:7] + [("section", "cards")] + HOME[7:]
 
 
 # --- the marks (Rulings 2102, 2123; plan task 1) --------------------------------------------------
 
 @pytest.mark.parametrize("layout", ["list", "cards"])
 def test_the_home_preview_marks_its_parts_in_both_layouts(admin_client, layout):
-    """Not the spotlight, the overview, the notice or the categories (Ruling 2123)."""
+    """The notice, the spotlight and the overview too (the review, Ruling 2161, replacing 2123's
+    «not the spotlight, overview, notice»); the categories are not in the preview."""
     two_months()
     set_appearance(welcome_text="Willkommen!", notice_text="Sommerpause", month_overview=True, layout=layout)
     html = preview(admin_client)
     assert "Sommerpause" in html and "Waldtag" in html  # the notice and the spotlight are there
-    assert marks(html) == HOME
+    assert marks(html) == HOME_ALL
 
 
 def test_the_session_preview_marks_its_parts(admin_client):
@@ -139,6 +145,45 @@ def test_the_labels_are_the_fields_german_names(admin_client):
     with translation.override("de"):
         assert labels == {key: translation.gettext(LABELS[key]) for key in labels}
     assert labels["header"] == "Kopfzeile" and labels["cover"] == "Titelbild"
+
+
+# --- no part falls through to the background (the review, Rulings 2161, 2163) ----------------------
+
+NOTICE = ('<section class="notice-band" aria-label="Notice from the club" data-pick="accent" '
+          'data-pick-label="Club colour" inert>')
+OVERVIEW = ('<section class="card month-box" aria-labelledby="month-overview-heading" data-pick="cards" '
+            'data-pick-label="Cards">')
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_the_notice_the_spotlight_and_the_overview_lead_to_their_own_settings(admin_client, layout):
+    """Ruling 2161: unmarked, they were the body's, so pointing at them outlined the whole page as
+    «Background». The notice's tint is the club colour's; the spotlight's card and the overview
+    are cards, which «Cards» changes. The spotlight's heading is drawn in the headings' font
+    (Ruling 2163). The footer sits on the page's background and stays the body's."""
+    two_months()
+    set_appearance(notice_text="Sommerpause", month_overview=True, layout=layout)
+    html = preview(admin_client)
+    assert html.count(NOTICE) == html.count(OVERVIEW) == 1
+    assert len(re.findall(r'<h2 id="spotlight-heading" data-pick="heading" data-pick-label="Font for headings">',
+                          html)) == 1
+    assert len(re.findall(r'<div class="card spotlight-card"(?: id="s-[\w-]+")? data-pick="cards" '
+                          r'data-pick-label="Cards">', html)) == 1
+    assert '<footer class="site-footer" inert>' in html
+
+
+def test_the_session_preview_marks_the_notice_too(admin_client):
+    set_appearance(notice_text="Sommerpause")
+    html = preview(admin_client, page="session")
+    assert html.count(NOTICE) == 1 and ("section", "accent") in marks(html)
+
+
+def test_the_real_home_page_with_the_notice_the_spotlight_and_the_overview_carries_none(client):
+    two_months()
+    set_appearance(notice_text="Sommerpause", month_overview=True)
+    html = client.get("/", **EN).content.decode()
+    assert "notice-band" in html and "spotlight-card" in html and "month-box" in html
+    assert "data-pick" not in html and "pick." not in html
 
 
 # --- real pages are as they were (Rulings 2102, 2135) ---------------------------------------------
@@ -597,6 +642,44 @@ def test_a_part_counts_only_if_its_field_is_in_the_editor():
         move(50, 30); click(50, 30);
         return [seen(), sent];
     """) == ["Header", [[{"pick": "header"}, "http://club.test"]]]
+
+
+# The home preview's regions the review found falling through to the body (Ruling 2161), as the
+# stand-in draws them in its 400 by 300 frame: the opening tag that starts each, and its rectangle.
+REGIONS = [('<section class="notice-band"', [0, 60, 400, 30]), ('<h2 id="spotlight-heading"', [20, 100, 360, 20]),
+           ('<div class="card spotlight-card"', [20, 125, 360, 60]),
+           ('<section class="card month-box"', [20, 195, 360, 60]), ('<footer class="site-footer"', [0, 265, 400, 35])]
+
+
+def mark_on(html, start):
+    """[key, label] of the mark on the element whose opening tag starts with ``start``, or None."""
+    found = MARK.match(html, html.index(start))
+    return [found.group(3), found.group(4)] if found else None
+
+
+@needs_node
+def test_pointing_at_the_notice_the_spotlight_and_the_overview_names_their_own_settings(admin_client):
+    """Ruling 2161 in the script: each region carries the mark the preview gives it, over the body.
+    Before, the notice, the spotlight and the overview had none: «Background» round the whole page,
+    and a click led to its field. The footer still has none (Ruling 2161), nor needs one."""
+    two_months()
+    set_appearance(notice_text="Sommerpause", month_overview=True)
+    html = preview(admin_client)
+    regions = json.dumps([[mark_on(html, start), rect] for start, rect in REGIONS])
+    assert in_page("""
+        const page = part(...BODY, [0, 0, 400, 300]), parts = [page];
+        for (const [mark, rect] of REGIONS) if (mark) parts.push(part(...mark, rect, page));
+        preview(parts);
+        const labels = [];
+        for (const [, [left, top, width, height]] of REGIONS) {
+          move(left + width / 2, top + height / 2); settle();
+          labels.push(seen());
+          click(left + width / 2, top + height / 2);
+        }
+        return [labels, sent.map(([data]) => data.pick)];
+    """.replace("BODY", json.dumps(mark_on(html, "<body"))).replace("REGIONS", regions)) == [
+        ["Club colour", "Font for headings", "Cards", "Cards", "Background"],
+        ["accent", "heading", "cards", "cards", "background"]]
 
 
 @needs_node

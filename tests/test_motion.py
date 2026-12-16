@@ -245,8 +245,10 @@ PAGES_NONE = {
     # the round shows only pick.css and pick.js after site.css, and the data-pick and
     # data-pick-label of the body, the header, the club name, the welcome card, the headings and
     # the session rows. The real pages above are unchanged.
-    ("preview", "list", "auto"): "0866c0d33342ef42829eb9522e5a14731bff03089e07b19942949000ae166029",
-    ("preview", "cards", "on"): "8fc99bb010bda236c0ce25fe3cc2ddd171a4736010b2c3c0072de18f86264074",
+    # Re-taken for round 65's review (Rulings 2161, 2163): a diff against each page before shows
+    # only the marks on the notice band, the spotlight's heading and the spotlight's card.
+    ("preview", "list", "auto"): "e13255d14f5c26d068f3c40fa7854b4db8aa9689f99cb95465c615da6e26e610",
+    ("preview", "cards", "on"): "9f27ba3e2721a6a3a296938a2da5e6fed6c6320d446e9bfc60b00d3f654ba562",
 }
 
 

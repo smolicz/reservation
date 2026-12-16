@@ -667,20 +667,30 @@ def test_cut_months_are_said_after_the_last_calendar(client, zurich):
 
 # --- the editor's preview (Rulings 907, 912) ---------------------------------------------------
 
+def preview_page(client, **params):
+    """The editor's home preview without round 65's marks, which are tested there: the box's is
+    Ruling 2161's, and the BOX pattern is the real page's opening tag (Ruling 2228)."""
+    from tests.test_point_at_the_preview import unmarked
+
+    response = client.get(PREVIEW_URL, params, **EN)
+    assert response.status_code == 200
+    return unmarked(response.content.decode())
+
+
 def test_the_preview_shows_the_overview_when_ticked(admin_client, zurich):
     for n in range(5):
         make_session(title=f"Abend {n}", starts_at=at(3, 10 + n), public_id=f"prev0{n}")
-    html = admin_client.get(PREVIEW_URL, {"month_overview": "1"}, **EN).content.decode()
+    html = preview_page(admin_client, month_overview="1")
     overview = box(html)
     # The same first three as the list.
     assert [f'href="#s-prev0{n}"' in overview for n in range(5)] == [True, True, True, False, False]
     assert SHEET.search(html)
-    html = admin_client.get(PREVIEW_URL, {"month_overview": "0"}, **EN).content.decode()
+    html = preview_page(admin_client, month_overview="0")
     assert box(html) is None and not SHEET.search(html) and 'id="s-' not in html
 
 
 def test_the_preview_without_sessions_has_no_overview(admin_client):
-    html = admin_client.get(PREVIEW_URL, {"month_overview": "1"}, **EN).content.decode()
+    html = preview_page(admin_client, month_overview="1")
     assert box(html) is None and "There are no upcoming sessions at the moment." in html
 
 
@@ -825,7 +835,7 @@ def test_no_carousel_words_for_screen_readers(client, zurich):
 def test_the_preview_has_no_buttons(admin_client, zurich):
     """Ruling 2227: the preview's page is inert, so the buttons are left out on the server."""
     months_of(3)
-    html = admin_client.get(PREVIEW_URL, {"month_overview": "1"}, **EN).content.decode()
+    html = preview_page(admin_client, month_overview="1")
     overview = box(html)
     assert overview.count('<table class="month-grid">') == 3 and ROW.search(overview)
     assert "month-nav" not in overview and "<button" not in overview
@@ -853,7 +863,7 @@ def test_no_script_without_the_overview(client, zurich):
 def test_the_preview_has_no_script(admin_client, zurich):
     """Ruling 2227: left out on the server, as motion.css is; the row's sheet stays."""
     months_of(3)
-    html = admin_client.get(PREVIEW_URL, {"month_overview": "1"}, **EN).content.decode()
+    html = preview_page(admin_client, month_overview="1")
     assert box(html) and SHEET.search(html) and "month.js" not in html
 
 
