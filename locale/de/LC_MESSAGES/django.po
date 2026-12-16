@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 23:27+0100\n"
+"POT-Creation-Date: 2026-12-16 23:54+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2841,6 +2841,17 @@ msgid "On a phone, “Beside the welcome text” puts the picture above the text
 msgstr ""
 "Auf dem Handy steht das Bild bei ‹Neben dem Begrüssungstext› über dem Text."
 
+#. Translators: the editor's choice of how the cover picture is coloured on the home page.
+msgid "Colours of the picture"
+msgstr "Farben des Bildes"
+
+msgid ""
+"Drawn by the browser: the file stays as it is, and link previews show it as "
+"taken."
+msgstr ""
+"Vom Browser gezeichnet: Die Datei bleibt, wie sie ist, und Linkvorschauen "
+"zeigen das Bild wie aufgenommen."
+
 msgid "Remove cover picture"
 msgstr "Titelbild entfernen"
 
@@ -3001,6 +3012,18 @@ msgstr "Grosses Bild"
 #. Translators: a choice of how the cover picture sits: in the welcome text's box, beside the text.
 msgid "Beside the welcome text"
 msgstr "Neben dem Begrüssungstext"
+
+#. Translators: a choice of colours for the cover picture: the photo unchanged.
+msgid "As taken"
+msgstr "Wie aufgenommen"
+
+#. Translators: a choice of colours for the cover picture: the photo's colours lean towards the club colour.
+msgid "Soft tint"
+msgstr "Sanft getönt"
+
+#. Translators: a choice of colours for the cover picture: a duotone in the club's two colours.
+msgid "Club colours"
+msgstr "In den Vereinsfarben"
 
 msgid "Square"
 msgstr "Eckig"

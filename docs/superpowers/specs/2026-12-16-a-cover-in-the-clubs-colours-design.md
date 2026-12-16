@@ -280,3 +280,12 @@ model and the form.
   plan does not ask for a step. The browser check used port 8642, the brief's, not the
   plan's 8612. No real photos were at hand, so the three photos were made with Pillow to
   stand in for them.
+
+## 5. The German (Ruling 1860)
+
+- **Ruling 1860 — the words in German.** The field reads «Farben des Bildes», its help «Vom
+  Browser gezeichnet: Die Datei bleibt, wie sie ist, und Linkvorschauen zeigen das Bild wie
+  aufgenommen.» The choices say what happens to the picture, as an organiser would put it:
+  «Wie aufgenommen», «Sanft getönt», «In den Vereinsfarben» (the club colour is
+  «Vereinsfarbe» everywhere else). `tests/test_german_round62.py` pins them on the model, the
+  form and the editor, and was red before the catalogue had them.
