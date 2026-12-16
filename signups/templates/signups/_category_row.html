@@ -1,8 +1,8 @@
-{% load i18n %}{% if categories and not preview_mode %}
+{% load i18n categories %}{% if categories and not preview_mode %}
 <nav class="category-row" aria-label="{% translate 'Categories' %}">
   <ul role="list">
     <li><a class="category-chip" href="{% url 'home' %}"{% if not chosen_category %} aria-current="page"{% endif %}><span>{% if not chosen_category %}{% include "signups/icons/check.svg" %}{% endif %}{% translate "All" context "category filter" %}</span></a></li>
-    {% for category in categories %}<li><a class="category-chip" href="{% url 'home' %}?category={{ category.slug }}"{% if category == chosen_category %} aria-current="page"{% endif %}><span>{% if category == chosen_category %}{% include "signups/icons/check.svg" %}{% endif %}{{ category.name }}</span></a></li>
+    {% for category in categories %}<li><a class="category-chip" href="{% url 'home' %}?category={{ category.slug }}"{% if category == chosen_category %} aria-current="page"{% endif %}><span>{% if category == chosen_category %}{% include "signups/icons/check.svg" %}{% endif %}{% category_dot category %}{{ category.name }}</span></a></li>
     {% endfor %}
   </ul>
 </nav>
