@@ -162,3 +162,20 @@ The template auto-escapes the title, and the `date` filter converts to local tim
 **8.10 Tests that may break.** Only ones pinning row-link or object-tools markup; none found beyond the row-link test in 8.9. Any German test counting untranslated msgids is red until the `.po` is updated.
 
 **8.11 Spec corrections.** (a) Ruling 174 vs section 5: see 8.4. (b) "Sign-up cutoff" is `cutoff_hours`; Session has no "reminders sent". (c) "Remove picture" needs 8.5. (d) "View or change permission" is `has_view_permission`. (e) The note's date follows the active language. (f) A cancelled source copies normally; `cancelled_at` is never initialised.
+
+## 9. Final review fixes (binding)
+
+- **Ruling 235 — no duplicate by accident.** The proposed start skips any
+  week in which a session with the same title (not cancelled) already starts
+  at that moment; one query. The note then says the date was moved on
+  because the earlier one is taken ("«…» gibt es am … schon; vorgeschlagen
+  ist deshalb …"), so the organiser sees why.
+- **Ruling 236 — the note stands out.** The copy note is an info box in the
+  style of Django's message list, above the form, not grey help text.
+- **Ruling 237 — "Copy session".** The object tools on the session page say
+  "Copy session" ("Anlass kopieren"), which cannot be read as copying to the
+  clipboard next to "Share". The short "Copy" stays in the coming-up rows,
+  where it sits after the session's title and is described by it.
+- **Ruling 238 — the end follows the clock.** The copy's end is worked out
+  from the wall-clock end of the source, as the start is, so a stay over a
+  clock change keeps its end time.

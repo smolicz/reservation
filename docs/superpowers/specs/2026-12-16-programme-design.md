@@ -173,3 +173,32 @@ sessions; sharing the programme as an image (a later round may).
 - Ruling 164's "local start date" vs "running now": resolved in 8.2; the spec's Ruling 165 "Sun 11:00" is `date:"D H:i"` (German "So 11:00").
 - Month names: `F Y` is language-dependent, so the view must render inside the language override (8.1); tests under `HTTP_ACCEPT_LANGUAGE="en"` with `LANGUAGE_CODE="de"` must still see "Januar".
 - Test escaping with `<b>` in title, place, fee and club name.
+
+## 9. Final review fixes (binding)
+
+The final review at 972cd1d found that long titles push the details off the
+line. These rulings settle it and the smaller points.
+
+- **Ruling 229 — the time is never cut.** In every density the time (and in
+  tight rows the place) stays readable whatever the title's length. In tight
+  rows the title shrinks with its own ellipsis and keeps at least about
+  45 % of the line; the time is never shortened; the place is cut last, with
+  its own ellipsis. The test that pinned the old behaviour is rewritten.
+- **Ruling 230 — a stay over several days shows its end day.** When a
+  session ends on another day than it starts, the end shows weekday and day
+  number ("Sa 2. · 14:00 – Sa 9. 11:00" style; German short weekday, day
+  number with a full stop).
+- **Ruling 231 — running sessions under the first month.** A session that
+  started before the period and is still running is listed under the
+  period's first month; its date badge then shows day and month (e.g.
+  "28.11.") so it does not read as a date in that month.
+- **Ruling 232 — long titles count.** The density rule counts a title over
+  70 characters as one and a half rows and each month heading after the
+  first as half a row, so a sheet that would spill a lone row or the foot
+  onto page 2 steps down a density instead. Measured in Chrome.
+- **Ruling 233 — the fee stays.** In roomy and compact rows the place and the
+  fee are each cut to one line on their own (Ruling 165); a long place no
+  longer hides the fee.
+- **Ruling 234 — the back link.** German "Zurück zur Übersicht" (the admin
+  start page), so "Startseite" means only the public home page.
+- Deferred: printing a chosen calendar month ("January only").
