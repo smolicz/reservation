@@ -26,7 +26,7 @@
         {% if word or session.is_example or places_left is not None %}
         <span class="chips">
         {% if word %}
-        <span class="chip chip-soon">{% include "signups/icons/calendar.svg" %}{{ word }}</span>
+        <span class="chip chip-soon">{% if session.has_started %}{% include "signups/icons/clock.svg" %}{% else %}{% include "signups/icons/calendar.svg" %}{% endif %}{{ word }}</span>
         {% endif %}
         {% if session.is_example %}
         <span class="chip chip-neutral">{% include "signups/icons/info.svg" %}<span>{% translate "Example" %}</span></span>

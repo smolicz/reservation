@@ -276,6 +276,19 @@ class SessionAdminForm(forms.ModelForm):
             self.fields["picture_description"].initial = picture.description
             self.fields["picture_focus"].initial = picture.focus
 
+    def clean(self):
+        cleaned = super().clean()
+        # Ruling 135: a pin for the old meeting point would send families to the wrong
+        # place (and the "session changed" email would carry it). A new place without a
+        # new link drops the old one; "Open map" then searches for the new place.
+        self.map_link_dropped = bool(
+            "map_link" in self.fields and self.instance.pk and self.instance.map_link
+            and "place" in self.changed_data and "map_link" not in self.changed_data
+        )
+        if self.map_link_dropped:
+            cleaned["map_link"] = ""
+        return cleaned
+
     def clean_picture_upload(self) -> pictures.ProcessedPicture | None:
         upload = self.cleaned_data.get("picture_upload")
         if not upload:
@@ -444,6 +457,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         _save_picture_changes(obj, form)
+        if getattr(form, "map_link_dropped", False):
+            messages.warning(request, _(
+                "The place changed, so the map link to the old meeting point was removed. "
+                "Add a link to the new one if you like."
+            ))
 
     def save_formset(self, request, form, formset, change):
         for signup in formset.save(commit=False):

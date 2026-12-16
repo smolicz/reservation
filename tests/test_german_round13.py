@@ -57,3 +57,28 @@ def test_privacy_sentence_in_german(client):
         "Die Links zu Google Maps und Google Kalender führen zu Google; Google erfährt erst "
         "davon, wenn Sie einen davon öffnen."
     ) in html
+
+
+def test_organiser_start_page_in_german(admin_client, monkeypatch):
+    monkeypatch.setattr(timezone, "now", lambda: local(2026, 12, 16, 0, 30))
+    make_session(starts_at=local(2026, 12, 15, 22, 0), ends_at=local(2026, 12, 16, 1, 0))
+    make_session(starts_at=local(2026, 12, 16, 18, 0), ends_at=local(2026, 12, 16, 20, 0))
+    make_session(starts_at=local(2026, 12, 17, 18, 0), ends_at=local(2026, 12, 17, 20, 0))
+    html = re.sub(r"\s+", " ", admin_client.get("/admin/", **DE).content.decode())
+    assert "Läuft gerade, 15. Dezember 2026, 22:00" in html
+    assert "Heute, 16. Dezember 2026, 18:00" in html
+    assert "Morgen, 17. Dezember 2026, 18:00" in html
+
+
+def test_dropped_map_link_warning_in_german(admin_client):
+    from tests.test_admin import change_url, session_post
+    session = make_session(map_link="https://maps.app.goo.gl/abc")
+    r = admin_client.post(
+        change_url(session),
+        session_post(session, place="Turnhalle", map_link="https://maps.app.goo.gl/abc"),
+        follow=True, **DE,
+    )
+    assert (
+        "Der Ort hat sich geändert, deshalb wurde der Kartenlink zum alten Treffpunkt entfernt. "
+        "Fügen Sie bei Bedarf einen Link zum neuen Treffpunkt hinzu."
+    ) in r.content.decode()

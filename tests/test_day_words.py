@@ -1,6 +1,7 @@
 """Today / Tomorrow / Happening now (Rulings 103-105, 112)."""
 import re
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -17,6 +18,7 @@ from tests.factories import make_session, make_signup
 pytestmark = pytest.mark.django_db
 ZH = ZoneInfo("Europe/Zurich")
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+ICONS = Path(__file__).resolve().parent.parent / "signups/templates/signups/icons"
 
 
 def local(y, m, d, hh, mm):
@@ -121,6 +123,34 @@ def test_home_card_shows_the_word_as_first_chip(client, monkeypatch, starts, hou
         assert "chip chip-ok" in chips and chips.index("chip chip-ok") > 0
 
 
+def test_word_comes_before_the_example_chip(client, monkeypatch):
+    freeze(monkeypatch, local(2026, 12, 16, 9, 0))
+    sess(local(2026, 12, 16, 18, 0), max_people=10, is_example=True)
+    chips = re.findall(r'<span class="(chip [^"]*)">', home(client))
+    assert chips == ["chip chip-soon", "chip chip-neutral", "chip chip-ok"]
+
+
+@pytest.mark.parametrize("starts, icon", [
+    (local(2026, 12, 16, 8, 0), "clock"),  # happening now
+    (local(2026, 12, 16, 18, 0), "calendar"),
+    (local(2026, 12, 17, 18, 0), "calendar"),
+])
+def test_running_chip_shows_a_clock(client, monkeypatch, starts, icon):
+    freeze(monkeypatch, local(2026, 12, 16, 9, 0))
+    sess(starts, hours=3)
+    chip = re.search(r'<span class="chip chip-soon">(<svg.*?</svg>)', home(client), re.S).group(1)
+    expected = (ICONS / f"{icon}.svg").read_text(encoding="utf-8").strip()
+    assert chip == expected
+
+
+def test_session_from_yesterday_evening_still_running(client, monkeypatch):
+    freeze(monkeypatch, local(2026, 12, 16, 0, 30))
+    s = sess(local(2026, 12, 15, 22, 0), hours=3)
+    assert ">Happening now</span>" in home(client)
+    page = get(client, "session_detail", s.public_id)
+    assert "<strong>Happening now</strong> · 22:00–01:00" in page
+
+
 def test_word_alone_opens_the_chips_row(client, monkeypatch):
     freeze(monkeypatch, local(2026, 12, 16, 9, 0))
     sess(local(2026, 12, 16, 18, 0))  # no maximum, not an example
@@ -136,10 +166,6 @@ def test_no_chip_two_days_ahead(client, monkeypatch):
 
 
 # ---- facts block ----
-
-def facts_time(html):
-    return re.search(r'<dd>(?:<svg.*?</svg>)<span>([^<]*(?:<strong>.*?</strong>[^<]*)?)</span></dd>', html, re.S).group(1)
-
 
 def get(client, name, arg):
     response = client.get(reverse(name, args=[arg]), **EN)
@@ -215,4 +241,8 @@ def test_no_day_word_in_emails_for_a_session_today(monkeypatch):
 def test_chip_soon_rule():
     from pathlib import Path
     css = (Path(__file__).resolve().parent.parent / "signups/static/signups/site.css").read_text(encoding="utf-8")
-    assert ".chip-soon { color: var(--on-accent); background: var(--accent); }" in css
+    # The club-colour edge keeps a light club colour's chip visible on the white card.
+    assert (
+        ".chip-soon { color: var(--on-accent); background: var(--accent); "
+        "box-shadow: inset 0 0 0 1.5px var(--accent-edge); }"
+    ) in css

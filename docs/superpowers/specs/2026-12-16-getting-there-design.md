@@ -261,3 +261,27 @@ Research:
   https://. A value written past the form (a shell, a fixture, `.update()`)
   falls back to the search, so no other scheme reaches a public href.
 - The email link is tested in all five session emails.
+
+## 10. After the final review
+
+- **Ruling 135 — a new place drops the old pin.** When an organiser
+  changes the place of a saved session and leaves the map link as it was,
+  the link is removed in the same save (the admin form's `clean`), so
+  neither the page nor the "session changed" email sends families to the
+  old meeting point; "Open map" then searches for the new place. A warning
+  says so: "The place changed, so the map link to the old meeting point was
+  removed. Add a link to the new one if you like." A new link typed in the
+  same save is kept.
+- **Ruling 136 — the day chip, finished.** The chip carries the club-colour
+  edge (`box-shadow: inset 0 0 0 1.5px var(--accent-edge)`) like buttons
+  and step numbers, so a light club colour (yellow, white) still shows a
+  chip on the white card. "Happening now" shows a clock instead of the
+  calendar. site.css: 14992 bytes; the fourth budget test
+  (test_member_pictures) now uses the shared 15100 as well.
+- Tests added: chip order with the Example chip, the running clock, a
+  session running since yesterday evening, the organiser start page in
+  German; the always-true assertion and an unused helper are gone; the two
+  "only our own site" tests let only the Maps `<a href>` through.
+- Accepted as is: in the editor's email preview, "Open map" is a real link
+  (§8.10); clicking it inside the small preview frame shows Google's refusal
+  to be framed until the preview reloads.

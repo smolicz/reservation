@@ -242,9 +242,9 @@ def test_every_table_is_presentational(english, kind):
 @pytest.mark.parametrize("kind", KINDS)
 def test_links_point_only_at_the_site(english, kind):
     tags = Tags(html_of(kind))
-    urls = [a["href"] for a in tags.all("a")] + [i["src"] for i in tags.all("img")]
     # The "Open map" link is the one way out: it leads to Google Maps and loads nothing.
-    urls = [u for u in urls if not u.startswith(MAPS_SEARCH)]
+    links = [a["href"] for a in tags.all("a") if not a["href"].startswith(MAPS_SEARCH)]
+    urls = links + [i["src"] for i in tags.all("img")]
     assert all(url.startswith("https://club.example/") for url in urls)
 
 

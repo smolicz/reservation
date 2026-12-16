@@ -117,14 +117,61 @@ def test_changing_only_the_map_link_sends_no_email(admin_client):
     assert r.status_code == 302 and mail.outbox == []
 
 
+DROPPED = "The place changed, so the map link to the old meeting point was removed."
+
+
+def test_a_new_place_drops_the_old_pin(admin_client):
+    # Ruling 135: rain moves the session to the gym; the forest pin must not survive.
+    s = make_session(map_link=PIN)
+    make_signup(s)
+    r = admin_client.post(
+        change_url(s), session_post(s, place="Turnhalle", map_link=PIN), follow=True, **EN
+    )
+    s.refresh_from_db()
+    assert s.map_link == ""
+    assert DROPPED in r.content.decode()
+    [email] = mail.outbox
+    assert "maps.app.goo.gl" not in email.body
+    assert "query=Turnhalle" in email.body
+
+
+def test_a_new_place_with_a_new_pin_keeps_the_new_pin(admin_client):
+    s = make_session(map_link=PIN)
+    new = "https://maps.app.goo.gl/new"
+    r = admin_client.post(
+        change_url(s), session_post(s, place="Turnhalle", map_link=new), follow=True, **EN
+    )
+    s.refresh_from_db()
+    assert s.map_link == new and DROPPED not in r.content.decode()
+
+
+def test_the_same_place_keeps_the_pin(admin_client):
+    s = make_session(map_link=PIN)
+    r = admin_client.post(
+        change_url(s), session_post(s, title="Other title", map_link=PIN), follow=True, **EN
+    )
+    s.refresh_from_db()
+    assert s.map_link == PIN and DROPPED not in r.content.decode()
+
+
+def test_a_new_place_without_a_pin_says_nothing(admin_client):
+    s = make_session()
+    r = admin_client.post(
+        change_url(s), session_post(s, place="Turnhalle"), follow=True, **EN
+    )
+    assert r.status_code == 200 and DROPPED not in r.content.decode()
+
+
 # --- pages ------------------------------------------------------------------------
 
 def test_session_page_shows_the_link_with_escaped_ampersand(client):
     s = make_session(place=PLACE)
     body = client.get(reverse("session_detail", args=[s.public_id]), **EN).content.decode()
     href = SEARCH.replace("&", "&amp;")
-    assert f'<a href="{href}" rel="noreferrer">Open map</a>' in body
-    assert f"{PLACE.replace('&', '&amp;')}</span>" not in body or " · <a" in body
+    assert (
+        f"<span>{PLACE.replace('&', '&amp;')} · "
+        f'<a href="{href}" rel="noreferrer">Open map</a></span>'
+    ) in body
 
 
 def test_session_page_uses_the_organisers_link(client):

@@ -81,5 +81,8 @@ def test_page_loads_nothing_from_other_servers(client, settings):
     urls = re.findall(r"https?://[^\s\"'<>]+", html)
     assert urls
     # The "Open map" link leads to Google Maps; the page itself loads nothing from there.
-    urls = [u for u in urls if not u.startswith("https://www.google.com/maps/search/")]
+    # Only that link is let through: a picture or script from Google would still fail.
+    maps = set(re.findall(r'<a href="(https://www\.google\.com/maps/search/[^"]+)"', html))
+    assert maps
+    urls = [u for u in urls if u not in maps]
     assert [u for u in urls if not u.startswith("https://club.example")] == []
