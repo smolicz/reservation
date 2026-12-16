@@ -10,8 +10,11 @@
 {% endif %}
 <h1>{% translate "Upcoming sessions" %}</h1>
 {% if sessions %}
+{% regroup sessions by 0.month as months %}
+{% for month in months %}
+{% if months|length > 1 %}<h2 class="month">{{ month.grouper|date:"F Y" }}</h2>{% endif %}
 <ul class="session-list" role="list">
-  {% for session, places_left in sessions %}
+  {% for session, places_left in month.list %}
   <li>
     <a class="card session-card" href="{% url 'session_detail' session.public_id %}">
       {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}
@@ -37,7 +40,15 @@
   </li>
   {% endfor %}
 </ul>
+{% endfor %}
 {% else %}
 <p class="notice">{% include "signups/icons/calendar.svg" %}<span>{% translate "There are no upcoming sessions at the moment." %}</span></p>
+{% endif %}
+{% if not preview_mode %}
+<section class="card subscribe" aria-labelledby="subscribe-heading">
+  <h2 id="subscribe-heading">{% translate "Always up to date" %}</h2>
+  <p>{% translate "Subscribe to the club calendar: new sessions and changes appear in your calendar by themselves." %}</p>
+  <p class="subscribe-links"><a class="cal-link" href="{{ calendar_links.webcal }}">{% include "signups/icons/calendar.svg" %}{% translate "Subscribe in your calendar app" %}</a><a class="cal-link" href="{{ calendar_links.google }}">{% translate "Add to Google Calendar" %}</a></p>
+</section>
 {% endif %}
 {% endblock %}

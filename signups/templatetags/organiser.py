@@ -4,6 +4,7 @@ from django.db.models import Count, F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from signups.links import club_calendar_links
 from signups.models import Session, Signup
 
 register = template.Library()
@@ -39,3 +40,9 @@ def coming_up(user, limit=5):
             min(100, session.taken * 100 // session.max_people) if session.max_people else 0
         )
     return list(sessions)
+
+
+@register.simple_tag
+def club_calendar_feed():
+    """The address of the public club calendar, for organisers to share."""
+    return club_calendar_links().feed

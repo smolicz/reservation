@@ -16,7 +16,7 @@ from modules.notifications import NotificationError
 from signups import ratelimit, services
 from signups.forms import NumbersForm, SignupForm
 from signups.calendar import club_ics, session_ics
-from signups.links import signup_urls
+from signups.links import club_calendar_links, signup_urls
 from theming.theme import club_name
 from signups.pictures import picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
@@ -73,6 +73,7 @@ def upcoming_sessions(now, limit=None):
     if limit is not None:
         sessions = sessions[:limit]
     for session in sessions:
+        session.month = timezone.localtime(session.starts_at).date().replace(day=1)
         if session.pic_at:
             session.pic_url = picture_url(session.public_id, "small", session.pic_at)
             session.pic_position = SessionPicture.position_of(session.pic_focus)
@@ -90,7 +91,11 @@ def upcoming_sessions(now, limit=None):
 
 @require_safe
 def home(request):
-    return render(request, "signups/home.html", {"sessions": upcoming_sessions(timezone.now())})
+    return render(
+        request,
+        "signups/home.html",
+        {"sessions": upcoming_sessions(timezone.now()), "calendar_links": club_calendar_links()},
+    )
 
 
 @require_safe

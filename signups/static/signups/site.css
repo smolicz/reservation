@@ -221,6 +221,10 @@ button, .button {
 .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .welcome-over-cover { position: relative; margin-top: -3rem; }
 
+.month { font-size: 1.05rem; color: var(--muted); }
+.subscribe { margin-top: 1.5rem; }
+.subscribe p { margin: 0 0 .5rem; }
+.subscribe-links { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
 .session-list { display: grid; gap: .875rem; margin: 0; padding: 0; list-style: none; }
 .session-card { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; margin: 0; color: var(--text); text-decoration: none; }
 .session-card:hover, .session-card:focus-visible { border-color: var(--link); }
@@ -264,7 +268,7 @@ button, .button {
 /* ---- Print ---- */
 @media print {
   :root { --header: #fff; --on-header: #000; }
-  .site-footer, form, .bar, .session-thumb { display: none; }
+  .site-footer, form, .bar, .session-thumb, .subscribe { display: none; }
   .card { box-shadow: none; }
   .cover { display: none; }
   .welcome-over-cover { margin-top: 0; }

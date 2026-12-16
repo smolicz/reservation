@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n organiser %}
 <section class="module coming-up" aria-labelledby="coming-up-heading">
   <h2 id="coming-up-heading">{% translate "Coming up" %}</h2>
   {% if upcoming %}
@@ -23,4 +23,5 @@
   {% else %}
   <p class="cu-empty">{% translate "No sessions coming up." %}{% if perms.signups.add_session %} <a href="{% url 'admin:signups_session_add' %}">{% translate "Add session" %}</a>{% endif %}</p>
   {% endif %}
+  <p class="cu-feed">{% translate "Families can subscribe to the club calendar:" %} <code>{% club_calendar_feed %}</code></p>
 </section>
