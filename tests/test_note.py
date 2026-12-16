@@ -1,14 +1,21 @@
 """A note to the families of a session (round 22, Rulings 198-205, spec §8)."""
 import datetime as dt
+import html as htmllib
 import logging
+import re
 from datetime import timedelta
 from io import StringIO
 
 import pytest
-from django.contrib.auth.models import User
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.auth.models import Permission, User
+from django.contrib.messages import get_messages
 from django.core import mail
 from django.core.management import call_command
-from django.utils import timezone
+from django.test import Client
+from django.urls import reverse
+from django.utils import timezone, translation
+from django.utils.translation import gettext
 
 from modules.notifications import NotificationError
 from signups import messages, services
@@ -19,6 +26,7 @@ from tests.factories import make_session, make_signup
 
 pytestmark = pytest.mark.django_db
 UTC = dt.UTC
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 
 
 @pytest.fixture(autouse=True)
@@ -289,3 +297,431 @@ def test_newest_note_first(organiser):
 def test_no_migration_is_missing():
     out = StringIO()
     call_command("makemigrations", "--check", "--dry-run", stdout=out)
+
+
+# --- the page (Rulings 198, 201, 204, §8.5, §8.10, §8.11, §8.17) --------------------
+
+def note_url(session):
+    return reverse("admin:signups_session_note", args=[session.pk])
+
+
+def change_url(session):
+    return reverse("admin:signups_session_change", args=[session.pk])
+
+
+def staff_client(client, *codenames):
+    user = User.objects.create_user("helper", password="unused", is_staff=True)
+    user.user_permissions.add(
+        *Permission.objects.filter(content_type__app_label="signups", codename__in=codenames)
+    )
+    client.force_login(user)
+    return client
+
+
+def page(client, session, **data):
+    """GET the note page, or POST ``data`` to it; the response's text."""
+    if data:
+        response = client.post(note_url(session), data, **EN)
+    else:
+        response = client.get(note_url(session), **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def srcdoc(html):
+    return htmllib.unescape(re.search(r'<iframe[^>]*srcdoc="([^"]*)"', html).group(1))
+
+
+def messages_of(response):
+    return [str(m) for m in get_messages(response.wsgi_request)]
+
+
+def test_page_for_a_session_ahead_running_or_an_example(admin_client):
+    ahead = make_session()
+    running = make_session(starts_at=timezone.now() - timedelta(minutes=30))
+    example = make_session(is_example=True)
+    for session in (ahead, running, example):
+        assert admin_client.get(note_url(session), **EN).status_code == 200
+
+
+def test_no_page_for_a_cancelled_or_ended_or_unknown_session(admin_client):
+    cancelled = make_session(cancelled_at=timezone.now())
+    ended = make_session(starts_at=timezone.now() - timedelta(hours=3))
+    for session in (cancelled, ended):
+        assert admin_client.get(note_url(session)).status_code == 404
+        assert admin_client.post(note_url(session), {"text": "Hi", "send": "1", "expected": "0"}).status_code == 404
+    assert admin_client.get(reverse("admin:signups_session_note", args=[99999])).status_code == 404
+
+
+def test_page_needs_the_change_permission(client):
+    s = make_session()
+    make_signup(s)
+    staff_client(client, "view_session")
+    assert client.get(note_url(s)).status_code == 403
+    assert client.post(note_url(s), {"text": "Hi", "send": "1", "expected": "1"}).status_code == 403
+    assert mail.outbox == []
+
+
+def test_page_needs_login(client):
+    response = client.get(note_url(make_session()))
+    assert response.status_code == 302 and "login" in response["Location"]
+
+
+def test_page_for_an_organiser_who_may_change_sessions(client):
+    s = make_session()
+    staff_client(client, "change_session")
+    assert client.get(note_url(s), **EN).status_code == 200
+
+
+def test_empty_form_says_who_it_goes_to(admin_client):
+    s = make_session(title="Play afternoon")
+    make_signup(s)
+    make_signup(s)
+    make_signup(s, status=Signup.Status.WAITING)
+    make_signup(s, name="Meier", email="")
+    make_signup(s, name="Rossi", email="")
+    make_signup(s, name="Pending Pete", email="", status=Signup.Status.PENDING)
+    html = page(admin_client, s)
+    assert "<h1>Write to the families</h1>" in html
+    assert "Play afternoon" in html
+    assert "Goes to 2 families." in html
+    assert "No email address, please tell them yourself: Meier, Rossi" in html
+    assert "Pending Pete" not in html
+    assert re.search(r'<label[^>]*for="id_text"[^>]*>Note', html)
+    assert re.search(r'<textarea[^>]*maxlength="1000"', html)
+    assert re.search(r'<label[^>]*for="id_include_waiting"[^>]*>Also the waiting list', html)
+    assert 'value="Preview"' in html
+    assert "<iframe" not in html and 'name="send"' not in html
+
+
+def test_one_family(admin_client):
+    s = make_session()
+    make_signup(s)
+    assert "Goes to 1 family." in page(admin_client, s)
+
+
+def test_names_without_email_are_escaped_and_at_most_twenty(admin_client):
+    s = make_session()
+    make_signup(s, name="<b>Bold</b>", email="")
+    for n in range(24):
+        make_signup(s, name=f"Family {n:02d}", email="")
+    html = page(admin_client, s)
+    assert "&lt;b&gt;Bold&lt;/b&gt;, Family 00" in html and "<b>Bold</b>" not in html
+    assert "Family 18 and 5 more" in html
+    assert "Family 19" not in html
+
+
+def test_waiting_families_without_email_are_named_when_ticked(admin_client):
+    s = make_session()
+    make_signup(s, name="Rossi", email="", status=Signup.Status.WAITING)
+    make_signup(s, status=Signup.Status.WAITING)
+    assert "Rossi" not in page(admin_client, s)
+    html = page(admin_client, s, text="Hi", include_waiting="on")
+    assert "No email address, please tell them yourself: Rossi" in html
+    assert "Goes to 1 family." in html
+
+
+@pytest.mark.parametrize("text", ["", "   \r\n  ", "x" * 1001])
+def test_empty_or_too_long_notes_are_refused(admin_client, text):
+    s = make_session()
+    make_signup(s)
+    html = page(admin_client, s, text=text)
+    assert 'class="errorlist"' in html
+    assert "<iframe" not in html and 'name="send"' not in html
+
+
+def test_a_thousand_characters_are_accepted_and_a_line_break_counts_once(admin_client):
+    s = make_session()
+    make_signup(s)
+    assert "<iframe" in page(admin_client, s, text="x" * 1000)
+    html = page(admin_client, s, text="x" * 500 + "\r\n" + "y" * 499)  # 1001 as sent, 1000 kept
+    assert 'class="errorlist"' not in html and "<iframe" in html
+
+
+def test_preview_shows_the_email_the_count_and_the_send_button(admin_client):
+    s = make_session(title="Play afternoon")
+    first = make_signup(s, name="Anna")
+    second = make_signup(s, name="Bruno")
+    html = page(admin_client, s, text="Bring <shoes>\r\nand a snack")
+    frame = re.search(r"<iframe[^>]*>", html).group(0)
+    assert 'sandbox=""' in frame and "title=" in frame
+    email = srcdoc(html)
+    assert "Hello Anna," in email  # the first family, as it will get it
+    assert "Bring &lt;shoes&gt;<br>and a snack" in email
+    assert "A note from" in email and "Play afternoon" in email
+    for signup in (first, second):  # no family's link in the organiser's page
+        assert signup.token not in html
+    assert 'href="#"' in email
+    assert html.count("Goes to 2 families.") == 2  # above the form and with the preview
+    assert re.search(r'<input type="submit" name="send" value="Send to 2 families"', html)
+    assert 'name="expected" value="2"' in html
+    assert re.search(r'<input type="hidden" name="text" value="Bring &lt;shoes&gt;\nand a snack"', html)
+    assert 'name="include_waiting"' not in html.split("<iframe", 1)[1]  # not ticked
+    assert mail.outbox == [] and SessionNote.objects.count() == 0
+
+
+def test_preview_keeps_the_text_in_the_box(admin_client):
+    s = make_session()
+    make_signup(s)
+    html = page(admin_client, s, text="Bring shoes", include_waiting="on")
+    assert re.search(r"<textarea[^>]*>\s*Bring shoes</textarea>", html)
+    assert re.search(r'<input type="checkbox" name="include_waiting"[^>]*checked', html)
+    send_form = html.split("<iframe", 1)[1]
+    assert '<input type="hidden" name="include_waiting" value="on">' in send_form
+
+
+def test_preview_send_singular(admin_client):
+    s = make_session()
+    make_signup(s)
+    html = page(admin_client, s, text="Hi")
+    assert 'value="Send to 1 family"' in html
+
+
+def test_nobody_to_write_to_shows_the_count_and_no_send_button(admin_client):
+    s = make_session()
+    make_signup(s, name="Meier", email="")
+    html = page(admin_client, s)
+    assert "Goes to 0 families." in html
+    html = page(admin_client, s, text="Bring shoes")
+    assert "Goes to 0 families." in html
+    assert "<iframe" in html and "Hello Anna," in srcdoc(html)  # a placeholder family
+    assert 'name="send"' not in html
+    response = admin_client.post(note_url(s), {"text": "Bring shoes", "send": "1", "expected": "0"}, **EN)
+    assert response.status_code == 200 and mail.outbox == [] and SessionNote.objects.count() == 0
+
+
+def test_a_changed_count_shows_the_preview_again_and_sends_nothing(admin_client):
+    s = make_session()
+    make_signup(s)
+    make_signup(s)
+    response = admin_client.post(
+        note_url(s), {"text": "Bring shoes", "send": "1", "expected": "1"}, **EN
+    )
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "The number of families changed; check and send again." in html
+    assert "Goes to 2 families." in html and 'value="Send to 2 families"' in html
+    assert "<iframe" in html
+    assert mail.outbox == [] and SessionNote.objects.count() == 0
+
+
+@pytest.mark.parametrize("expected", ["", "two", "-1"])
+def test_a_missing_or_odd_count_sends_nothing(admin_client, expected):
+    s = make_session()
+    make_signup(s)
+    admin_client.post(note_url(s), {"text": "Bring shoes", "send": "1", "expected": expected}, **EN)
+    assert mail.outbox == [] and SessionNote.objects.count() == 0
+
+
+def test_send_rechecks_the_text(admin_client):
+    s = make_session()
+    make_signup(s)
+    response = admin_client.post(note_url(s), {"text": "x" * 1001, "send": "1", "expected": "1"}, **EN)
+    assert response.status_code == 200 and 'class="errorlist"' in response.content.decode()
+    assert mail.outbox == [] and SessionNote.objects.count() == 0
+
+
+def test_get_never_sends(admin_client):
+    s = make_session()
+    make_signup(s)
+    admin_client.get(note_url(s), {"text": "Hi", "send": "1", "expected": "1"}, **EN)
+    assert mail.outbox == [] and SessionNote.objects.count() == 0
+
+
+def test_send_needs_the_csrf_token():
+    s = make_session()
+    make_signup(s)
+    user = User.objects.create_superuser("boss", password="unused")
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    response = client.post(note_url(s), {"text": "Hi", "send": "1", "expected": "1"})
+    assert response.status_code == 403 and mail.outbox == []
+
+
+def send(client, session, text="Bring indoor shoes", expected=None, **extra):
+    if expected is None:
+        expected = len(note_recipients(session, bool(extra.get("include_waiting")))[0])
+    return client.post(
+        note_url(session), {"text": text, "send": "1", "expected": str(expected), **extra}, **EN
+    )
+
+
+def test_send_emails_each_family_and_lands_on_the_session_page(admin_client):
+    s = make_session(title="Play afternoon")
+    make_signup(s, email="anna@example.ch")
+    make_signup(s, email="bruno@example.ch")
+    make_signup(s, email="will@example.ch", status=Signup.Status.WAITING)
+    response = send(admin_client, s)
+    assert response.status_code == 302 and response["Location"] == change_url(s)
+    assert sorted(m.to[0] for m in mail.outbox) == ["anna@example.ch", "bruno@example.ch"]
+    assert all(m.subject == "Note about «Play afternoon»" for m in mail.outbox)
+    assert messages_of(response) == ["Note sent to 2 families."]
+    note = SessionNote.objects.get()
+    assert (note.recipients, note.failed, note.include_waiting) == (2, 0, False)
+    assert note.sent_by_name == "admin"
+
+
+def test_send_with_the_waiting_list(admin_client):
+    s = make_session()
+    make_signup(s, email="anna@example.ch")
+    make_signup(s, email="will@example.ch", status=Signup.Status.WAITING)
+    response = send(admin_client, s, include_waiting="on")
+    assert sorted(m.to[0] for m in mail.outbox) == ["anna@example.ch", "will@example.ch"]
+    assert messages_of(response) == ["Note sent to 2 families."]
+    assert SessionNote.objects.get().include_waiting
+
+
+def test_send_singular_message(admin_client):
+    s = make_session()
+    make_signup(s)
+    assert messages_of(send(admin_client, s)) == ["Note sent to 1 family."]
+
+
+def test_send_writes_the_history(admin_client):
+    s = make_session()
+    make_signup(s)
+    make_signup(s)
+    send(admin_client, s)
+    entry = LogEntry.objects.get()
+    assert (entry.action_flag, entry.object_id) == (CHANGE, str(s.pk))
+    assert entry.get_change_message() == "Note sent to 2 families."
+    history = admin_client.get(reverse("admin:signups_session_history", args=[s.pk]), **EN)
+    assert "Note sent to 2 families." in history.content.decode()
+
+
+def test_failed_sends_are_warned_and_the_note_kept(admin_client, recorder):
+    s = make_session()
+    a = make_signup(s)
+    b = make_signup(s)
+    make_signup(s)
+    recorder.fail = {a.pk, b.pk}
+    shown = messages_of(send(admin_client, s))
+    assert shown == [
+        "Note sent to 1 family.",
+        "2 emails could not be sent. Please tell those people yourself.",
+    ]
+    assert SessionNote.objects.get().failed == 2
+
+
+def test_when_every_send_fails_only_the_warning_shows(admin_client, recorder):
+    s = make_session()
+    a = make_signup(s)
+    recorder.fail = {a.pk}
+    shown = messages_of(send(admin_client, s))
+    assert shown == ["1 email could not be sent. Please tell that person yourself."]
+    assert SessionNote.objects.get().failed == 1
+
+
+def test_a_second_send_of_the_same_note_is_refused(admin_client):
+    s = make_session()
+    make_signup(s)
+    send(admin_client, s, text="Bring shoes")
+    admin_client.get(change_url(s), **EN)  # shows (and so clears) "Note sent to 1 family."
+    response = send(admin_client, s, text="Bring shoes")
+    assert response.status_code == 302 and response["Location"] == change_url(s)
+    sent_at = timezone.localtime(SessionNote.objects.get().sent_at)
+    assert messages_of(response) == [f"This note was already sent at {sent_at:%H:%M}."]
+    assert len(mail.outbox) == 1 and SessionNote.objects.count() == 1
+
+
+def test_the_email_is_in_the_installations_language_under_an_english_browser(admin_client, settings):
+    settings.LANGUAGE_CODE = "de"
+    s = make_session(title="Spielnachmittag")
+    make_signup(s, name="Anna")
+    response = send(admin_client, s)
+    [sent] = mail.outbox
+    with translation.override("de"):
+        assert sent.subject == gettext("Note about «%(title)s»") % {"title": "Spielnachmittag"}
+        assert gettext("Hello %(name)s,") % {"name": "Anna"} in sent.body
+    assert "Guten Tag Anna" in sent.body and "Meine Anmeldung verwalten" in sent.alternatives[0][0]
+    assert "Hello Anna" not in sent.body
+    assert messages_of(response) == ["Note sent to 1 family."]  # the organiser's own language
+
+
+# --- the session page (Ruling 203, §8.18) ---------------------------------------
+
+def session_page(client, session):
+    response = client.get(change_url(session), **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def notes_panel(html):
+    if 'id="notes-heading"' not in html:
+        return None
+    return html.split('id="notes-heading"', 1)[1].split("</section>", 1)[0]
+
+
+def test_session_page_links_to_the_note_page(admin_client):
+    s = make_session()
+    panel = notes_panel(session_page(admin_client, s))
+    assert f'href="{note_url(s)}"' in panel and "Write to the families" in panel
+    assert "No notes sent yet." in panel
+
+
+def test_session_page_panel_follows_the_share_panel(admin_client):
+    html = session_page(admin_client, make_session())
+    assert html.index('id="share-heading"') < html.index('id="notes-heading"')
+
+
+@pytest.mark.parametrize("kind", ["cancelled", "ended"])
+def test_no_link_when_a_note_is_not_allowed(admin_client, kind):
+    if kind == "cancelled":
+        s = make_session(cancelled_at=timezone.now())
+    else:
+        s = make_session(starts_at=timezone.now() - timedelta(hours=3))
+    html = session_page(admin_client, s)
+    assert note_url(s) not in html
+    assert notes_panel(html) is None  # nothing sent, nothing to write
+
+
+def test_no_link_for_view_only_organisers_but_the_record(client, organiser):
+    s = make_session()
+    make_signup(s)
+    services.send_note(s, "Bring shoes", False, organiser)
+    staff_client(client, "view_session")
+    html = session_page(client, s)
+    assert note_url(s) not in html
+    panel = notes_panel(html)
+    assert "Notes sent" in html and "Bring shoes" in panel
+
+
+def test_record_lists_each_note_newest_first(admin_client, organiser, settings):
+    s = make_session()
+    make_signup(s)
+    make_signup(s)
+    sent_at = dt.datetime(2027, 7, 15, 12, 2, tzinfo=UTC)
+    services.send_note(s, "First line\nSecond <line>", False, organiser, now=sent_at)
+    make_signup(s, email="")
+    services.send_note(s, "One line only", False, organiser, now=sent_at + timedelta(hours=2))
+    panel = notes_panel(session_page(admin_client, s))
+    assert "Notes sent" in session_page(admin_client, s)
+    assert panel.index("One line only") < panel.index("First line")
+    assert "July 15, 2027, 14:02 · 2 families · organiser" in panel
+    assert "July 15, 2027, 16:02 · 2 families · organiser" in panel
+    assert re.search(r"<details>\s*<summary>First line</summary>\s*<p>Second &lt;line&gt;</p>\s*</details>", panel)
+    assert "<details><summary>One line only" not in panel and "One line only" in panel
+    assert "No notes sent yet." not in panel
+
+
+def test_record_counts_the_families_reached(admin_client, organiser, recorder):
+    s = make_session()
+    a = make_signup(s)
+    make_signup(s)
+    recorder.fail = {a.pk}
+    services.send_note(s, "Bring shoes", False, organiser)
+    assert "· 1 family ·" in notes_panel(session_page(admin_client, s))
+
+
+def test_record_stays_when_the_session_is_cancelled(admin_client, organiser):
+    s = make_session()
+    make_signup(s)
+    services.send_note(s, "Bring shoes", False, organiser)
+    Session.objects.filter(pk=s.pk).update(cancelled_at=timezone.now())
+    panel = notes_panel(session_page(admin_client, s))
+    assert "Bring shoes" in panel and note_url(s) not in panel
+
+
+def test_add_page_has_no_notes_panel(admin_client):
+    html = admin_client.get(reverse("admin:signups_session_add"), **EN).content.decode()
+    assert 'id="notes-heading"' not in html

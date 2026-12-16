@@ -518,6 +518,9 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         if obj is not None and obj.pk is not None:
             # After a failed save, obj holds the typed values; share only what members will see.
             saved = Session.objects.get(pk=obj.pk) if request.method == "POST" else obj
+            from signups.notes import notes_context
+
+            context.update(notes_context(request, saved))
             context["share_cancelled"] = saved.is_cancelled
             if not saved.is_cancelled:
                 from signups.share_picture import share_picture_name
@@ -546,6 +549,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         from django.urls import path
 
         from signups.attendance import attendance_view
+        from signups.notes import note_view
         from signups.penalties import penalties_view
         from signups.poster import poster_view, qr_view
         from signups.programme import programme_view
@@ -584,6 +588,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 self.admin_site.admin_view(share_picture_view),
                 name="signups_session_share_picture",
             ),
+            path("<int:pk>/note/", self.admin_site.admin_view(note_view), name="signups_session_note"),
         ] + super().get_urls()
 
     def hide_first_steps_view(self, request):

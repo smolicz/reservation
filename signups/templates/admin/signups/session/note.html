@@ -1,0 +1,68 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+.note-page .note-who p { margin: 0 0 .5rem; }
+.note-page .note-form textarea { inline-size: 100%; max-inline-size: 40rem; box-sizing: border-box; }
+.note-page .note-preview { margin-block-start: 2rem; }
+.note-page .note-preview iframe { display: block; inline-size: 100%; max-inline-size: 680px; block-size: 900px; margin: 0 0 1rem; border: 1px solid var(--border-color); border-radius: 4px; background: #fff; }
+.note-page .note-preview h2 { margin: 0 0 .5rem; font-size: 1rem; }
+</style>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }} note-page{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'change' session.pk|admin_urlquote %}">{{ session|truncatewords:"18" }}</a>
+&rsaquo; {{ title }}
+</div>
+{% endblock %}
+
+{% block content %}
+<div id="content-main">
+<div class="note-who">
+  <p>{{ goes_to }}</p>
+  {% if without_email %}<p>{% blocktranslate with names=without_email %}No email address, please tell them yourself: {{ names }}{% endblocktranslate %}</p>{% endif %}
+</div>
+<form method="post" class="note-form">{% csrf_token %}
+  <fieldset class="module aligned">
+    <div class="form-row">
+      {{ form.text.errors }}
+      <div class="flex-container">
+        <label for="{{ form.text.id_for_label }}" class="required">{{ form.text.label }}</label>
+        {{ form.text }}
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="flex-container checkbox-row">
+        {{ form.include_waiting }}
+        <label for="{{ form.include_waiting.id_for_label }}" class="vCheckboxLabel">{{ form.include_waiting.label }}</label>
+      </div>
+    </div>
+  </fieldset>
+  <div class="submit-row">
+    <input type="submit" value="{% translate 'Preview' %}"{% if not preview_html %} class="default"{% endif %}>
+  </div>
+</form>
+{% if preview_html %}
+<section class="note-preview" aria-labelledby="note-preview-heading">
+  <h2 id="note-preview-heading">{% translate "Preview" %}</h2>
+  {% if count_changed %}<p class="errornote">{% translate "The number of families changed; check and send again." %}</p>{% endif %}
+  <p>{{ goes_to }}</p>
+  <iframe srcdoc="{{ preview_html }}" sandbox="" title="{% translate 'Preview' %}"></iframe>
+  {% if count %}<form method="post">{% csrf_token %}
+    <input type="hidden" name="text" value="{{ text }}">
+    {% if include_waiting %}<input type="hidden" name="include_waiting" value="on">{% endif %}
+    <input type="hidden" name="expected" value="{{ count }}">
+    <div class="submit-row">
+      <input type="submit" name="send" value="{{ send_label }}" class="default">
+    </div>
+  </form>{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% load i18n %}{% if note_url or notes %}
+<style>
+.notes-panel .notes-list { margin: 0; padding: 0; list-style: none; }
+.notes-panel .notes-list li { list-style: none; padding: 10px; border-bottom: 1px solid var(--hairline-color); }
+.notes-panel .notes-list p { margin: 0; padding: 0; }
+.notes-panel .notes-meta { color: var(--body-quiet-color); font-size: .8125rem; }
+.notes-panel details { margin: 0; }
+.notes-panel summary { cursor: pointer; }
+.notes-panel details p { margin-block-start: 4px; }
+.notes-panel .notes-actions .button { display: inline-block; padding: 8px 14px; font-size: .8125rem; line-height: 1.2; }
+.notes-panel .notes-empty { padding: 10px; color: var(--body-quiet-color); }
+</style>
+<section class="module aligned notes-panel" aria-labelledby="notes-heading">
+  <h2 id="notes-heading">{% translate "Notes sent" %}</h2>
+  {% if note_url %}<div class="form-row notes-actions"><a class="button" href="{{ note_url }}">{% translate "Write to the families" %}</a></div>{% endif %}
+  {% if notes %}
+  <ul class="notes-list">
+  {% for note in notes %}
+    <li>
+      <p class="notes-meta">{{ note.sent_at|date:"DATE_FORMAT" }}, {{ note.sent_at|date:"H:i" }} · {{ note.families }}{% if note.sent_by %} · {{ note.sent_by }}{% endif %}</p>
+      {% if note.rest %}<details>
+        <summary>{{ note.first_line }}</summary>
+        <p>{{ note.rest|linebreaksbr }}</p>
+      </details>{% else %}<p>{{ note.first_line }}</p>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% else %}<p class="notes-empty">{% translate "No notes sent yet." %}</p>{% endif %}
+</section>
+{% endif %}
