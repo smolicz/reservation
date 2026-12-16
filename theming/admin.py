@@ -35,6 +35,7 @@ BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
 _CHOICES = {
     "background": Appearance.Background.values,
     "font": Appearance.Font.values,
+    "heading_font": ["same", *Appearance.Font.values],
     "corners": Appearance.Corners.values,
     "header": Appearance.Header.values,
     "pattern": Appearance.Pattern.values,
@@ -66,6 +67,15 @@ _DIFFERENCES = {
         "auto": pgettext_lazy("earlier look", "Dark mode follows the device"),
         "off": pgettext_lazy("earlier look", "Always light"),
     },
+}
+# Ruling 320, §8.10: an earlier look's heading font, named where the rows differ in it.
+_HEADING_FONT_LABELS = {
+    "same": pgettext_lazy("earlier look", "Same font for headings"),
+    "standard": pgettext_lazy("earlier look", "Headings: Standard"),
+    "rounded": pgettext_lazy("earlier look", "Headings: Rounded"),
+    "classic": pgettext_lazy("earlier look", "Headings: Classic"),
+    "modern": pgettext_lazy("earlier look", "Headings: Modern"),
+    "legible": pgettext_lazy("earlier look", "Headings: Easy to read"),
 }
 # Ruling 195: the header's choice says it is the header.
 _HEADER_LABELS = {
@@ -151,8 +161,8 @@ def _note_a_left_out_pattern(form, look: dict) -> None:
 
 def _preset_named(values: dict, swatch: str):
     """The label of the preset this look equals in all but pattern, layout and dark mode, if any.
-    A preset has no second colour (Ruling 286)."""
-    if values["second_colour"]:
+    A preset has no second colour (Ruling 286) and the same font for headings (§8.10)."""
+    if values["second_colour"] or values["heading_font"] != "same":
         return None
     for preset in PRESETS:
         if swatch == normalize_hex(preset["accent"]) and all(
@@ -167,16 +177,20 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
 
     Each label names the preset the look equals, else its font and header, then each of
     second colour, background, corners, pattern, layout and dark mode whose value differs
-    among the current look and the looks shown (Rulings 152, 285)."""
+    among the current look and the looks shown (Rulings 152, 285); the heading font, where
+    it differs, comes right after the font or the preset (Ruling 320, §8.10)."""
     fonts = dict(Appearance.Font.choices)
     shown = []
     for entry in EarlierLook.objects.all():
         values = {name: getattr(entry, name) for name in LOOK}
         if _look_changed(current, values):
-            # The second colour as the pages showed it: that is what the button restores.
-            shown.append((entry, {**values, "second_colour": second_colour_of(entry.second_colour)}))
+            # The second colour as the pages showed it and the heading font in its one
+            # spelling: that is what the button restores.
+            shown.append((entry, {**values, "second_colour": second_colour_of(entry.second_colour),
+                                  "heading_font": _heading_of(values)}))
     seconds = {second_colour_of(current["second_colour"]),
                *(values["second_colour"] for _entry, values in shown)}
+    headings = {_heading_of(current), *(values["heading_font"] for _entry, values in shown)}
     differing = [
         name for name in _DIFFERENCES
         if len({current[name], *(values[name] for _entry, values in shown)}) > 1
@@ -190,6 +204,9 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
         preset = _preset_named(values, swatch) if swatch else None
         parts = [preset] if preset else [fonts.get(entry.font, entry.font),
                                          _HEADER_LABELS.get(entry.header, entry.header)]
+        if len(headings) > 1:
+            heading = values["heading_font"]
+            parts.insert(1, _HEADING_FONT_LABELS.get(heading, heading))
         if len(seconds) > 1:
             parts.append(_second_label(values["second_colour"]))
         parts += [_DIFFERENCES[name].get(values[name], values[name]) for name in differing]

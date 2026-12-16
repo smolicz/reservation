@@ -615,3 +615,214 @@ def test_a_saved_heading_font_gives_new_icon_and_card_addresses():
     after = save_look(font="modern", heading_font="classic")
     assert icons_version(after) != icons_version(before)
     assert card_version(session, after) != card_version(session, before)
+
+
+# --- the editor (Rulings 319-321, §8.9-8.11) ---------------------------------------------
+
+from datetime import timedelta  # noqa: E402
+from html import unescape as html_unescape  # noqa: E402
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, PREVIEW_URL, form_data  # noqa: E402
+from tests.test_earlier_looks import MODERN, entries, labels, row_buttons  # noqa: E402
+from tests.test_earlier_looks import BASE as LOOK_BASE  # noqa: E402
+from tests.test_earlier_looks import page as editor_page  # noqa: E402
+from tests.test_first_steps import card, progress, save_appearance  # noqa: E402
+from theming.presets import PRESETS  # noqa: E402
+
+SCRIPT = (ROOT / "theming/static/theming/appearance-admin.js").read_text(encoding="utf-8")
+OPTIONS = [("same", "Same as the text"), ("standard", "Standard"), ("rounded", "Rounded"),
+           ("classic", "Classic"), ("modern", "Modern"), ("legible", "Easy to read")]
+
+
+def editor(client):
+    return client.get(CHANGE_URL, **EN).content.decode()
+
+
+def test_the_editor_shows_the_field_right_after_the_font(admin_client):
+    html = editor(admin_client)
+    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    start = names.index("font")
+    assert names[start:start + 3] == ["font", "heading_font", "corners"]
+    assert re.search(r'<label[^>]*for="id_heading_font"[^>]*>Font for headings:</label>', html)
+    select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S)
+    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == OPTIONS
+    assert '<option value="same" selected>' in select.group(1)
+    assert 'aria-describedby="id_heading_font_helptext"' in select.group(0)
+    assert HELP in html
+
+
+def test_the_font_select_offers_the_same_names_in_the_same_order(admin_client):
+    html = editor(admin_client)
+    font = re.search(r'<select name="font"[^>]*>(.*?)</select>', html, re.S).group(1)
+    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', font) == OPTIONS[1:]
+
+
+def test_save_reload_and_one_spelling(admin_client):
+    assert admin_client.post(CHANGE_URL, form_data(font="modern", heading_font="classic")).status_code == 302
+    assert Appearance.objects.values_list("font", "heading_font").get() == ("modern", "classic")
+    assert '<option value="classic" selected>' in re.search(
+        r'<select name="heading_font"[^>]*>(.*?)</select>', editor(admin_client), re.S).group(1)
+    assert admin_client.post(CHANGE_URL, form_data(font="classic", heading_font="classic")).status_code == 302
+    assert Appearance.objects.values_list("font", "heading_font").get() == ("classic", "same")
+
+
+def test_an_unknown_heading_font_is_refused(admin_client):
+    set_appearance(heading_font="classic", font="modern")
+    response = admin_client.post(CHANGE_URL, form_data(font="modern", heading_font="comic"), **EN)
+    assert response.status_code == 200 and "Select a valid choice." in response.content.decode()
+    assert Appearance.objects.get().heading_font == "classic"
+
+
+def preview(client, **params):
+    return client.get(PREVIEW_URL, params).content.decode()
+
+
+def test_the_preview_follows_the_unsaved_heading_font(admin_client):
+    from theming.admin import _CHOICES
+
+    assert _CHOICES["heading_font"] == ["same", *Appearance.Font.values]
+    set_appearance(font="modern", heading_font="same")
+    html = preview(admin_client, font="modern", heading_font="classic")
+    assert f"--heading-font:{FONT_STACKS['classic']};" in inline_css(html)
+    assert preloads(html) == [latin("modern"), latin("classic")]
+    # The text font as heading font, "same", an unknown value or none: no heading font of its own.
+    for params in ({"heading_font": "modern"}, {"heading_font": "same"}, {"heading_font": "</style>"}, {}):
+        html = preview(admin_client, font="modern", **params)
+        assert "--heading-font" not in inline_css(html) and preloads(html) == [latin("modern")]
+    # Classic text with Classic headings in the form is "same": a later font follows it.
+    html = preview(admin_client, font="rounded", heading_font="rounded", mode="dark")
+    assert "--heading-font" not in inline_css(html)
+    assert Appearance.objects.get().heading_font == "same"  # nothing saved
+
+
+def test_an_unknown_value_keeps_the_saved_heading_font_in_the_preview(admin_client):
+    set_appearance(font="modern", heading_font="classic")
+    assert f"--heading-font:{FONT_STACKS['classic']};" in inline_css(preview(admin_client, heading_font="x"))
+
+
+def test_the_previews_open_with_the_saved_heading_font(admin_client):
+    set_appearance(font="modern", heading_font="classic")
+    sources = [html_unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', editor(admin_client))]
+    assert len(sources) == 3
+    assert all(parse_qs(urlsplit(src).query)["heading_font"] == ["classic"] for src in sources)
+
+
+def test_the_script_sends_it_and_styles_set_it():
+    assert 'const names = ["accent", "background", "font", "corners", "header"];' in SCRIPT
+    assert 'const looks = [...names, "heading_font", "pattern", "layout", "dark_mode"];' in SCRIPT
+    # The looks drive the preview's parameters, the listeners and the buttons' loop.
+    assert "new URLSearchParams(looks.map((name) => [name, fields[name].value]))" in SCRIPT
+    assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
+    assert "for (const name of looks) {\n          const value = button.dataset[name];" in SCRIPT
+
+
+def test_ready_made_styles_set_the_same_font_for_headings(admin_client):
+    assert all("heading_font" not in preset for preset in PRESETS)
+    set_appearance(font="modern", heading_font="classic")
+    html = editor(admin_client)
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    buttons = re.findall(r'<button type="button" class="appearance-preset"[^>]*>', ready_made)
+    assert len(buttons) == len(PRESETS)
+    assert all('data-font="' in button and 'data-heading_font="same"' in button for button in buttons)
+    # Right after the font, as in the form.
+    assert all(button.index("data-font=") < button.index("data-heading_font=") < button.index("data-corners=")
+               for button in buttons)
+
+
+# earlier looks (Ruling 320, §8.10)
+
+def test_a_heading_font_change_alone_records_the_old_look(admin_client):
+    admin_client.post(CHANGE_URL, form_data(heading_font="classic"))
+    assert entries() == [LOOK_BASE]
+    admin_client.post(CHANGE_URL, form_data())  # back to "same": the Classic headings are kept
+    assert entries() == [{**LOOK_BASE, "heading_font": "classic"}]
+
+
+def test_the_other_spelling_records_nothing(admin_client):
+    set_appearance(font="classic")
+    admin_client.post(CHANGE_URL, form_data(font="classic", heading_font="classic"))
+    admin_client.post(CHANGE_URL, form_data(font="classic", heading_font="same"))
+    assert EarlierLook.objects.count() == 0
+
+
+def test_an_earlier_look_button_carries_and_names_its_heading_font(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "heading_font": "classic"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=now - timedelta(hours=1))
+    first, second = row_buttons(editor_page(admin_client))
+    assert 'data-heading_font="classic"' in first and 'data-heading_font="same"' in second
+    assert first.index("data-font=") < first.index("data-heading_font=") < first.index("data-corners=")
+    # Named where it differs, right after the font, before the header and the other differences.
+    assert labels(admin_client) == [
+        "Modern · Headings: Classic · Club-colour header · Soft corners",
+        "Modern · Same font for headings · Club-colour header · Round corners",
+    ]
+
+
+def test_the_heading_font_is_named_only_where_it_differs(admin_client):
+    set_appearance(**{**MODERN, "heading_font": "classic"})
+    EarlierLook.objects.create(**{**MODERN, "heading_font": "classic", "corners": "round"},
+                               used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+
+
+def test_it_comes_before_the_second_colour(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "heading_font": "rounded", "second_colour": "#e07a2e"},
+                               used_until=timezone.now())
+    assert labels(admin_client) == [
+        "Modern · Headings: Rounded · Club-colour header · second colour #E07A2E"]
+
+
+@pytest.mark.parametrize("heading,label", [
+    ("standard", "Headings: Standard"), ("rounded", "Headings: Rounded"), ("classic", "Headings: Classic"),
+    ("legible", "Headings: Easy to read"), ("comic", "comic"),  # a value from a newer version, as stored
+])
+def test_each_heading_font_has_its_label(admin_client, heading, label):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "heading_font": heading}, used_until=timezone.now())
+    assert labels(admin_client) == [f"Modern · {label} · Club-colour header"]
+
+
+def test_six_labels_in_the_context_of_earlier_looks():
+    from theming.admin import _HEADING_FONT_LABELS
+
+    with translation.override("en"):
+        assert {key: str(label) for key, label in _HEADING_FONT_LABELS.items()} == {
+            "same": "Same font for headings", "standard": "Headings: Standard",
+            "rounded": "Headings: Rounded", "classic": "Headings: Classic",
+            "modern": "Headings: Modern", "legible": "Headings: Easy to read",
+        }
+
+
+def test_an_entry_in_the_other_spelling_reads_as_same(admin_client):
+    set_appearance(**MODERN)
+    entry = EarlierLook.objects.create(**{**MODERN, "font": "classic", "corners": "round"},
+                                       used_until=timezone.now())
+    EarlierLook.objects.filter(pk=entry.pk).update(heading_font="classic")  # written outside save()
+    assert labels(admin_client) == ["Classic · Club-colour header · Round corners"]
+    (button,) = row_buttons(editor_page(admin_client))
+    assert 'data-heading_font="same"' in button
+
+
+def test_a_ready_made_look_with_a_heading_font_is_not_the_style(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**LOOK_BASE, used_until=now)  # Forest exactly
+    EarlierLook.objects.create(**{**LOOK_BASE, "heading_font": "classic"}, used_until=now - timedelta(hours=1))
+    # In a row named after a style, the heading part comes right after the style's name.
+    assert labels(admin_client) == [
+        "Forest · Same font for headings",
+        "Standard · Headings: Classic · Light header",
+    ]
+
+
+# first steps (§8.11)
+
+def test_the_first_steps_look_step_does_not_count_it(admin_client):
+    save_appearance(heading_font="classic")
+    assert progress(card(admin_client)) == ("0", "3")
+    save_appearance(heading_font="classic", corners="round")
+    assert progress(card(admin_client)) == ("1", "3")

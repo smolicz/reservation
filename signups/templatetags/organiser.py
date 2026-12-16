@@ -81,9 +81,10 @@ def first_steps(user, request):
     named = bool(appearance.club_name.strip()) or settings.CLUB_NAME != settings.DEFAULT_CLUB_NAME
     look_done = (
         bool(appearance.logo_type)
-        # The optional second colour alone does not make a look (Ruling 288, §8.7).
+        # The optional second colour alone does not make a look (Ruling 288, §8.7), nor
+        # the heading font (Ruling 319, §8.11).
         or any(not _same_look(name, getattr(appearance, name)) for name in LOOK
-               if name != "second_colour")
+               if name not in ("second_colour", "heading_font"))
         or EarlierLook.objects.exists()
         or bool(appearance.cover_width and not appearance.cover_is_sample)
         or LogEntry.objects.filter(

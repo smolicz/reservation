@@ -91,7 +91,8 @@
     return;
   }
   const names = ["accent", "background", "font", "corners", "header"];
-  const looks = [...names, "pattern", "layout", "dark_mode"]; // ready-made styles carry none of these
+  // Ready-made styles set the heading font to "same" and carry none of the other three.
+  const looks = [...names, "heading_font", "pattern", "layout", "dark_mode"];
   const fields = Object.fromEntries(looks.map((name) => [name, form.elements.namedItem(name)]));
   const second = form.elements.namedItem("second_colour"); // apart: ready-made styles clear it
   if (looks.some((name) => !fields[name]) || !second || !form.elements.logo_upload) {
