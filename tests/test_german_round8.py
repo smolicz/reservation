@@ -42,7 +42,7 @@ def test_the_organiser_line_in_german(admin_client):
 def test_the_reminder_in_german():
     message = messages.build_message(messages.REMINDER, fixed_signup())
     assert message.subject == "Erinnerung: Play afternoon"
-    assert "Zur Erinnerung: Sie haben einen Platz in diesem Anlass." in message.body
+    assert "Zur Erinnerung: Sie haben einen Platz für diesen Anlass." in message.body
     sentence = (
         "Falls Sie nicht kommen können, melden Sie sich bitte bis Freitag, 5. März 2027, "
         "14:00 ab, damit die nächste Familie den Platz bekommt:"
