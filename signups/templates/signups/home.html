@@ -4,7 +4,7 @@
 {% block cover %}{% if theme.cover %}<div class="cover"><img src="{{ theme.cover.small_url }}"{% if theme.cover.width > theme.cover.small_width %} srcset="{{ theme.cover.small_url }} {{ theme.cover.small_width }}w, {{ theme.cover.large_url }} {{ theme.cover.width }}w"{% endif %} sizes="100vw" width="{{ theme.cover.width }}" height="{{ theme.cover.height }}" alt="" fetchpriority="high" decoding="async" style="object-position: {{ theme.cover.position }}"></div>{% endif %}{% endblock %}
 {% block scripts %}{% if theme.layout == "cards" %}<link rel="stylesheet" href="{% static 'signups/cards.css' %}">{% endif %}{% endblock %}
 {% block content %}
-{% if theme.logo_url or theme.welcome_text %}
+{# A logo with no text and no cover is in the header already (Ruling 438). #}{% if theme.welcome_text or theme.logo_url and theme.cover %}
 <section class="card welcome{% if theme.cover %} welcome-over-cover{% endif %}">
   {% if theme.logo_url %}<img src="{{ theme.logo_url }}" alt="">{% endif %}
   {% if theme.welcome_text %}<p>{{ theme.welcome_text|linebreaksbr }}</p>{% endif %}

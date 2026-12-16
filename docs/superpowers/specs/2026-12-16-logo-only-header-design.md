@@ -129,3 +129,16 @@ A read-only check against the code after round 28; rounds 29 and 30 taken into a
   page (the admin's change log), so ticking the box and saving counts too, like saving
   the club name. Ruling 352 holds for the look fields themselves: the tick alone, set
   without the admin, does not count. The test sets it through the model.
+
+## 8. After the build
+
+The builder's browser check found two older problems, fixed with this round:
+
+- **Ruling 438 — the logo once.** A logo with no welcome text and no cover picture is in
+  the header already; the home page no longer repeats it in a card of its own. With
+  welcome text, or over a cover (where it marks the club like a badge), the card stays.
+- **Ruling 439 — a wide logo beside the name.** `.brand img` takes at most half the
+  header's width (`max-width: 50%; object-fit: contain`): an 11:1 wordmark beside the
+  name pushed the page 104 px sideways at 390 px. The logo alone (`.brand-alone img`)
+  keeps the whole width. Checked at 320, 390 and 1280 px, light and dark: no sideways
+  scroll.

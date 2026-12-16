@@ -295,8 +295,9 @@ def test_the_500_page_has_no_header():
 def test_site_css_sizes_the_logo_alone_after_the_brand_image():
     css = SITE_CSS.read_text(encoding="utf-8")
     assert css.count(RULE) == 1
-    # Equal specificity, later wins; width: auto carries over from the rule before it.
-    assert "\n.brand img { height: 40px; width: auto; }\n" + RULE + "\n" in css
+    # Equal specificity, later wins: width: auto carries over from the rule before it, and the
+    # logo alone may take the whole width where the logo beside the name takes half (Ruling 439).
+    assert "\n.brand img { height: 40px; width: auto; max-width: 50%; object-fit: contain; }\n" + RULE + "\n" in css
     assert css.count("brand-alone") == 1
     assert len(css.encode()) <= 19000
 
