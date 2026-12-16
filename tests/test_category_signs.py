@@ -579,6 +579,18 @@ def test_the_sizes_and_the_spacing():
     assert "display:inline-block" in rules[".category-label:has(.sign)"]
 
 
+def test_the_admin_grid_spaces_a_sign_as_a_colour_dot():
+    """Ruling 2065: in the sign grid the drawing and its word were 7.8 px apart, the label's gap
+    and the sign's own margin together, against 3.9 px after a colour dot. The gap alone now
+    spaces them, as wide as the dot's margin."""
+    css = re.sub(r"/\*.*?\*/", "", signs_css(), flags=re.S)
+    rules = {selector.strip(): body for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css[:css.index("@media")])}
+    base = (ROOT / "theming/templates/admin/base_site.html").read_text(encoding="utf-8")
+    dot_margin = re.search(r"\.dot\{[^}]*margin-inline-end:([^;}]+)", base).group(1)
+    assert re.search(r"(?:^|;)gap:([^;}]+)", rules["#id_sign label"]).group(1) == dot_margin == ".3em"
+    assert re.search(r"(?:^|;)margin:0(?:;|$)", rules["#id_sign .sign"])
+
+
 def test_forced_colours_keep_the_shape():
     css = signs_css()
     block = re.search(r"@media \(forced-colors: ?active\) ?\{(.*)\}\s*$", css, re.S).group(1)

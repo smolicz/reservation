@@ -7,7 +7,7 @@
 /* The organiser's choice: a wrapping grid of 24px signs */
 #id_sign{display:grid;flex:1;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));align-items:center}
 #id_sign label{display:inline-flex;align-items:center;gap:.3em}
-#id_sign .sign{inline-size:24px;block-size:24px}
+#id_sign .sign{inline-size:24px;block-size:24px;margin:0}
 /* The shape stays: a ring for the disc */
 @media (forced-colors:active){.sign-disc{border:1px solid CanvasText}.sign-disc .sign{color:CanvasText}}
 /* Print drops backgrounds: the sign prints bare, in the text's colour (Rulings 2006, 2061) */
