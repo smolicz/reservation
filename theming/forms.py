@@ -2,11 +2,13 @@ import io
 
 from django import forms
 from django.conf import settings
+from django.contrib.admin.widgets import AdminTextareaWidget
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
 
 from signups.pictures import PictureError, ProcessedPicture, process_upload
+from theming.links import MAX_LENGTH, MAX_LINKS, is_web_address
 from theming.logo import MAX_LOGO_BYTES, sniff_image_type
 from theming.models import Appearance, normalise_heading
 
@@ -57,8 +59,9 @@ class AppearanceForm(forms.ModelForm):
         fields = [
             "accent", "second_colour", "background", "font", "heading_font", "corners", "header",
             "pattern", "layout", "text_size", "dark_mode", "logo_alone", "club_name", "welcome_text",
+            "contact_email", "links",
         ]
-        widgets = {"second_colour": SecondColourInput}
+        widgets = {"second_colour": SecondColourInput, "links": AdminTextareaWidget(attrs={"rows": 3})}
         help_texts = {
             "font": _(
                 "Standard uses each device's own letters. The others come with the site, "
@@ -77,6 +80,9 @@ class AppearanceForm(forms.ModelForm):
         # The name in use while the field is blank.
         if "club_name" in self.fields:  # a view-only user's form has no editable fields
             self.fields["club_name"].widget.attrs["placeholder"] = settings.CLUB_NAME
+        if "links" in self.fields:
+            # The lines as typed, so an error names the line the organiser sees (§7.8).
+            self.fields["links"].strip = False
 
     def clean_logo_upload(self) -> tuple[bytes, str] | None:
         """Return the new logo as (bytes, MIME type), checked by its first bytes."""
@@ -107,6 +113,33 @@ class AppearanceForm(forms.ModelForm):
                 code="too_many_pixels",
             )
         return data, content_type
+
+    def clean_links(self) -> str:
+        """At most three http or https addresses, one per line, blank lines dropped and each
+        line stripped (Rulings 361, 376). An error names the line, counted as typed."""
+        kept, errors = [], []
+        for number, line in enumerate(self.cleaned_data.get("links", "").splitlines(), start=1):
+            line = line.strip()
+            if not line:
+                continue
+            kept.append(line)
+            if len(line) > MAX_LENGTH:
+                errors.append(forms.ValidationError(
+                    _("Line %(number)s is too long: at most 200 characters."),
+                    code="too_long", params={"number": number},
+                ))
+            elif not is_web_address(line):
+                errors.append(forms.ValidationError(
+                    _("Line %(number)s is not a web address."),
+                    code="not_a_web_address", params={"number": number},
+                ))
+        if len(kept) > MAX_LINKS:
+            errors.insert(0, forms.ValidationError(
+                _("At most three links, one per line."), code="too_many"
+            ))
+        if errors:
+            raise forms.ValidationError(errors)
+        return "\n".join(kept)
 
     def clean_cover_upload(self) -> ProcessedPicture | None:
         upload = self.cleaned_data.get("cover_upload")

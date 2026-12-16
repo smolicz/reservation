@@ -158,3 +158,169 @@ def test_known_sites_get_their_name(address, name):
 ])
 def test_other_addresses_show_their_host_without_www(address, name):
     assert link_name(address) == name
+
+
+# --- the form (Rulings 361, 376, §7.8) --------------------------------------------------------
+
+import re  # noqa: E402
+from html import unescape  # noqa: E402
+
+from django.contrib.admin.widgets import AdminTextareaWidget  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, form_data, staff_client  # noqa: E402
+from theming.forms import AppearanceForm  # noqa: E402
+
+
+def links_errors(text):
+    """The links' errors after a save, in English."""
+    form = AppearanceForm(data=form_data(links=text), instance=Appearance.load())
+    with translation.override("en"):
+        form.is_valid()
+        return [str(message) for message in form.errors.get("links", [])]
+
+
+def cleaned_links(text):
+    form = AppearanceForm(data=form_data(links=text), instance=Appearance.load())
+    assert form.is_valid(), form.errors
+    return form.cleaned_data["links"]
+
+
+def test_the_form_has_the_two_fields_last():
+    fields = AppearanceForm.Meta.fields
+    assert tuple(fields[:len(LOOK)]) == LOOK
+    assert fields[len(LOOK):] == ["logo_alone", "club_name", "welcome_text", "contact_email", "links"]
+
+
+def test_the_links_box_has_three_rows():
+    widget = AppearanceForm().fields["links"].widget
+    assert isinstance(widget, AdminTextareaWidget) and widget.attrs["rows"] == 3
+
+
+def test_three_links_are_kept_one_per_line_stripped():
+    text = "  https://verein.example  \r\n\r\nhttps://instagram.com/verein\r\n   \r\nhttps://wa.me/41790000000\r\n"
+    assert cleaned_links(text) == "https://verein.example\nhttps://instagram.com/verein\nhttps://wa.me/41790000000"
+    assert cleaned_links("") == "" and cleaned_links("\n  \n") == ""
+
+
+def test_a_fourth_link_is_refused():
+    text = "https://a.example\nhttps://b.example\nhttps://c.example\nhttps://d.example"
+    assert links_errors(text) == ["At most three links, one per line."]
+    assert links_errors("\n".join(text.splitlines()[:3]) + "\n\n\n") == []
+
+
+@pytest.mark.parametrize("line", [
+    "ftp://files.example/club",
+    "javascript:alert(1)",
+    "JavaScript://example.com/%0Aalert(1)",
+    "mailto:info@verein.example",
+    "www.verein.example",
+    "verein.example",
+    "https://",
+    "https://verein example",
+    "https://instagram.com@evil.example",
+    "https://user:secret@verein.example",
+    "data:text/html,hi",
+])
+def test_an_address_that_is_not_a_web_address_is_refused(line):
+    assert links_errors(f"https://verein.example\n{line}") == ["Line 2 is not a web address."]
+
+
+def test_http_and_https_are_accepted_in_any_case():
+    assert links_errors("http://verein.example\nHTTPS://Verein.Example/Start?a=1#b") == []
+
+
+def test_line_numbers_count_the_lines_as_typed():
+    """Blank lines included (§7.8), so the number is the line the organiser sees."""
+    assert links_errors("\n\nhttps://ok.example\n\nftp://bad.example\n") == ["Line 5 is not a web address."]
+    assert links_errors("ftp://a.example\nhttps://ok.example\ngopher://b.example") == [
+        "Line 1 is not a web address.", "Line 3 is not a web address."]
+
+
+def test_an_address_longer_than_200_characters_is_refused():
+    long = "https://verein.example/" + "a" * (200 - len("https://verein.example/"))
+    assert len(long) == 200 and links_errors(long) == []
+    assert links_errors(f"https://ok.example\n{long}b") == [
+        "Line 2 is too long: at most 200 characters."]
+
+
+def test_too_many_and_a_bad_line_are_both_named():
+    text = "https://a.example\nftp://b.example\nhttps://c.example\nhttps://d.example"
+    assert links_errors(text) == ["At most three links, one per line.", "Line 2 is not a web address."]
+
+
+def test_the_email_is_stripped_and_checked():
+    form = AppearanceForm(data=form_data(contact_email="  fragen@verein.example "), instance=Appearance.load())
+    assert form.is_valid() and form.cleaned_data["contact_email"] == "fragen@verein.example"
+    form = AppearanceForm(data=form_data(contact_email="fragen at verein"), instance=Appearance.load())
+    assert not form.is_valid() and "contact_email" in form.errors
+
+
+# --- the fieldset (Ruling 377, §7.7) ---------------------------------------------------------
+
+CONTACT = ("Contact", {"fields": ["contact_email", "links"]})
+
+
+def fieldsets_of(client):
+    Appearance.load()
+    response = client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200
+    with translation.override("en"):
+        return [(str(name) if name else None, options) for name, options in response.context["adminform"].fieldsets]
+
+
+def give_a_cover():
+    from signups.pictures import process
+    from tests.factories import jpeg_bytes
+
+    appearance = Appearance.load()
+    appearance.set_cover(process(jpeg_bytes((1600, 600))))
+    appearance.save()
+
+
+def test_the_contact_fieldset_comes_last_for_editors(admin_client):
+    fieldsets = fieldsets_of(admin_client)
+    assert len(fieldsets) == 3 and fieldsets[2] == CONTACT
+    assert fieldsets[1][0] == "Cover picture"
+
+
+def test_it_comes_after_the_cover_picture_with_a_cover(admin_client):
+    give_a_cover()
+    fieldsets = fieldsets_of(admin_client)
+    assert fieldsets[1][0] == "Cover picture" and fieldsets[1][1]["fields"][0] == "cover_previews"
+    assert fieldsets[2] == CONTACT
+
+
+def test_viewers_see_it_read_only(client):
+    set_appearance(contact_email=ADDRESS, links="https://verein.example\nhttps://wa.me/4179")
+    viewer = staff_client(client, "view_appearance")
+    assert fieldsets_of(viewer)[-1] == CONTACT
+    html = viewer.get(CHANGE_URL, **EN).content.decode()
+    assert 'name="contact_email"' not in html and 'name="links"' not in html
+    row = html[html.index("field-contact_email"):]
+    assert ADDRESS in row and "https://verein.example<br>https://wa.me/4179" in row
+
+
+def test_the_editor_shows_the_labels_and_help(admin_client):
+    Appearance.load()
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    order = re.findall(r'<div class="form-row[^"]*\bfield-(\w+)', html)
+    assert order[order.index("cover_focus") + 1:] == ["contact_email", "links"]
+    assert re.search(r'<h2[^>]*>Contact</h2>', html)
+    assert re.search(r'<label[^>]*for="id_contact_email"[^>]*>Email for questions:</label>', html)
+    assert re.search(r'<input type="email" name="contact_email"[^>]*>', html)
+    assert re.search(r'<label[^>]*for="id_links"[^>]*>Links:</label>', html)
+    assert re.search(r'<textarea name="links" cols="40" rows="3" class="vLargeTextField"', html)
+    for field, text in (("contact_email", EMAIL_HELP), ("links", LINKS_HELP)):
+        found = re.search(rf'<div class="help" id="id_{field}_helptext">\s*<div>(.*?)</div>', html, re.S)
+        assert unescape(found.group(1)) == text
+
+
+def test_the_editor_saves_both_and_refuses_a_bad_line(admin_client):
+    Appearance.load()
+    data = form_data(contact_email=ADDRESS, links="https://verein.example\r\n\r\nhttps://fb.com/verein\r\n")
+    assert admin_client.post(CHANGE_URL, data).status_code == 302
+    saved = Appearance.objects.get()
+    assert (saved.contact_email, saved.links) == (ADDRESS, "https://verein.example\nhttps://fb.com/verein")
+    response = admin_client.post(CHANGE_URL, form_data(contact_email=ADDRESS, links="javascript:alert(1)"), **EN)
+    assert response.status_code == 200 and "Line 1 is not a web address." in response.content.decode()
+    assert Appearance.objects.get().links == "https://verein.example\nhttps://fb.com/verein"

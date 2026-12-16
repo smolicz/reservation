@@ -401,6 +401,8 @@ class AppearanceAdmin(admin.ModelAdmin):
         ]
         if cover:
             fieldsets.append((_("Cover picture"), {"fields": cover}))
+        # After the cover's (Ruling 377), for editors and, read only, for viewers.
+        fieldsets.append((_("Contact"), {"fields": ["contact_email", "links"]}))
         return fieldsets
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
