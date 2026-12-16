@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 09:25+0100\n"
+"POT-Creation-Date: 2026-12-16 09:42+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -85,6 +85,19 @@ msgstr "Welcher Teil sichtbar bleibt, wenn das Bild zugeschnitten wird."
 msgid "Remove picture"
 msgstr "Bild entfernen"
 
+msgid "New category"
+msgstr "Neue Kategorie"
+
+msgid ""
+"Added and ticked when you save. If a category of that name exists, that one "
+"is ticked."
+msgstr ""
+"Wird beim Speichern hinzugefügt und angekreuzt. Gibt es schon eine Kategorie "
+"mit diesem Namen, wird diese angekreuzt."
+
+msgid "Enter a name, or leave this box empty."
+msgstr "Geben Sie einen Namen ein, oder lassen Sie dieses Feld leer."
+
 msgid "On the session page"
 msgstr "Auf der Seite des Anlasses"
 
@@ -101,8 +114,8 @@ msgstr "Teilnehmerzahl"
 msgid "%(adults)d adults + %(children)d children = %(total)d"
 msgstr "%(adults)d Erwachsene + %(children)d Kinder = %(total)d"
 
-msgid "Edit categories"
-msgstr "Kategorien bearbeiten"
+msgid "Edit categories (opens in a new tab)"
+msgstr "Kategorien bearbeiten (öffnet in einem neuen Tab)"
 
 msgid "Preview"
 msgstr "Vorschau"
@@ -147,6 +160,12 @@ msgstr "Markierung «nicht erschienen» entfernen"
 
 msgid "Coming sessions"
 msgstr "Kommende Anlässe"
+
+#, python-format
+msgid "It is removed from %(n)s session; the session stays."
+msgid_plural "It is removed from %(n)s sessions; the sessions stay."
+msgstr[0] "Sie wird von %(n)s Anlass entfernt; der Anlass bleibt."
+msgstr[1] "Sie wird von %(n)s Anlässen entfernt; die Anlässe bleiben."
 
 msgid "Sign-ups"
 msgstr "Anmeldungen"
@@ -883,6 +902,10 @@ msgid "%(n)s sign-up is removed too."
 msgid_plural "%(n)s sign-ups are removed too."
 msgstr[0] "Dabei wird %(n)s Anmeldung entfernt."
 msgstr[1] "Dabei werden %(n)s Anmeldungen entfernt."
+
+msgid "Example categories no session uses go too."
+msgstr ""
+"Beispiel-Kategorien, die kein Anlass verwendet, werden ebenfalls entfernt."
 
 msgid "The sample cover picture is removed too."
 msgstr "Das Titelbild der Beispiele wird ebenfalls entfernt."

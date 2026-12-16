@@ -57,8 +57,11 @@ def test_more_labels_in_german(client):
 
 def test_admin_in_german(admin_client):
     form = admin_client.get(reverse("admin:signups_session_add"), **DE).content.decode()
-    # The link's words changed with Ruling 292; their German comes with the next translations.
-    assert f'<a href="{reverse("admin:signups_category_changelist")}" target="_blank" rel="noopener">' in form
+    assert (f'<a href="{reverse("admin:signups_category_changelist")}" target="_blank" rel="noopener">'
+            "Kategorien bearbeiten (öffnet in einem neuen Tab)</a>") in form
+    assert '<label for="id_new_category">Neue Kategorie:</label>' in form
+    assert ("Wird beim Speichern hinzugefügt und angekreuzt. Gibt es schon eine Kategorie mit diesem "
+            "Namen, wird diese angekreuzt.") in form
     Category.objects.create(name="Kleinkinder")
     listing = admin_client.get(reverse("admin:signups_category_changelist"), **DE).content.decode()
     assert "Kommende Anlässe" in listing and "Reihenfolge" in listing
@@ -73,3 +76,20 @@ def test_demo_categories_in_german():
         demo.create_examples()
     names = list(Category.objects.order_by("order").values_list("name", flat=True))
     assert names == ["Kleinkinder", "Schulkinder", "Ganze Familie"]
+
+
+def test_delete_page_in_german(admin_client):
+    small, school = Category.objects.create(name="Kleinkinder"), Category.objects.create(name="Schulkinder")
+    make_session(title="Turnen").categories.add(small, school)
+    make_session(title="Laternen").categories.add(school)
+    page = admin_client.get(reverse("admin:signups_category_delete", args=[small.pk]), **DE).content.decode()
+    assert "Sie wird von 1 Anlass entfernt; der Anlass bleibt." in page
+    page = admin_client.get(reverse("admin:signups_category_delete", args=[school.pk]), **DE).content.decode()
+    assert "Sie wird von 2 Anlässen entfernt; die Anlässe bleiben." in page
+
+
+def test_remove_examples_in_german(admin_client):
+    with translation.override("de"):
+        demo.create_examples()
+    page = admin_client.get(reverse("admin:signups_session_remove_examples"), **DE).content.decode()
+    assert "Beispiel-Kategorien, die kein Anlass verwendet, werden ebenfalls entfernt." in page
