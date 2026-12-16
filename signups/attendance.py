@@ -33,6 +33,11 @@ class Arrivals:
     people: int
     of_people: int
 
+    @property
+    def absent(self) -> int:
+        """The families without a tick: the no-show step's count (Ruling 694)."""
+        return self.of_families - self.families
+
     def line(self) -> str:
         """The live line, «Da: 5 von 8 Familien · 12 von 19 Personen». Each plural follows
         its own total (Ruling 696); the script only ever shows this finished text."""
@@ -76,9 +81,14 @@ def attendance_view(request, pk: int):
     )
     adults = sum(s.adults for s in rows)
     children = sum(s.children for s in rows)
+    # Without change_signup, or on a called-off session, the page stays the printable
+    # list it was (Rulings 672, 699).
+    ticking = user.has_perm("signups.change_signup") and not session.is_cancelled
     context = {
         **admin.site.each_context(request),
-        "title": session.title,
+        "opts": Session._meta,
+        "title": _("Attendance"),
+        "subtitle": session.title,
         "session": session,
         "rows": rows,
         "adults": adults,
@@ -86,7 +96,18 @@ def attendance_view(request, pk: int):
         "total": adults + children,
         "pending_count": sum(1 for s in signups if s.status == Signup.Status.PENDING),
         "waiting_count": sum(1 for s in signups if s.status == Signup.Status.WAITING),
+        "ticking": ticking,
     }
+    if ticking:
+        counts = arrivals(session)
+        context["arrivals"] = counts
+        # Not before the start: nobody is marked absent while families still arrive.
+        context["no_show_step"] = session.has_started()
+        context["no_show_label"] = ngettext(
+            "Mark everyone without “Here” as did not turn up (%(n)d family)",
+            "Mark everyone without “Here” as did not turn up (%(n)d families)",
+            counts.absent,
+        ) % {"n": counts.absent} if counts.absent else _("Everyone is here – nothing to mark")
     return render(request, "admin/signups/attendance.html", context)
 
 

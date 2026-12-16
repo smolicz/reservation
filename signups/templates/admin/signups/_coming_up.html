@@ -16,7 +16,7 @@
       <span class="cu-links">
         <a href="{% url 'admin:signups_session_change' s.pk %}#share-heading" aria-describedby="cu-title-{{ s.pk }}">{% translate "Share" %}</a>
         <a href="{% url 'admin:signups_session_poster' s.pk %}" aria-describedby="cu-title-{{ s.pk }}">{% translate "Poster" %}</a>
-        <a href="{% url 'admin:signups_session_attendance' s.pk %}" aria-describedby="cu-title-{{ s.pk }}">{% translate "Attendance list" %}</a>
+        <a href="{% url 'admin:signups_session_attendance' s.pk %}" aria-describedby="cu-title-{{ s.pk }}">{% if s.at_the_door %}{% translate "Record attendance" %}{% else %}{% translate "Attendance list" %}{% endif %}</a>
         {% if perms.signups.add_session %}<a href="{% url 'admin:signups_session_add' %}?copy_from={{ s.pk }}" aria-describedby="cu-title-{{ s.pk }}">{% translate "Copy" %}</a>{% endif %}
       </span>
     </li>

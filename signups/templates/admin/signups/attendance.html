@@ -1,13 +1,25 @@
 {% extends "admin/base_site.html" %}
-{% load i18n %}
+{% load i18n l10n static admin_urls %}
 {% block extrastyle %}{{ block.super }}
 <style>
 .attendance-hint{color:var(--body-quiet-color)}
-.attendance-table .tick{display:inline-block;width:18px;height:18px;border:1px solid currentColor;vertical-align:middle}
+.attendance-table .tick{display:inline-block;width:18px;height:18px;border:1px solid currentColor;vertical-align:middle;text-align:center;line-height:18px}
 .attendance-table .num{text-align:right}
+.attendance-table .name{overflow-wrap:anywhere}
 .attendance-table tfoot th,.attendance-table tfoot td{padding:8px;font-size:.8125rem;font-weight:600;color:var(--body-fg)}
+.can-tick .tick{display:none}
+.can-tick td{vertical-align:middle}
+.can-tick td.door{padding:4px 8px}
+.attendance-table form{margin:0}
+.arrive{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-inline-size:44px;min-block-size:44px;margin:0;padding:6px 12px;border:2px solid var(--button-bg);border-radius:22px;background:var(--body-bg);color:var(--body-fg);font:inherit;font-size:1rem;font-weight:600;cursor:pointer}
+.arrive[aria-pressed="true"]{background:var(--button-bg);color:var(--button-fg)}
+.arrive svg{flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.arrive[aria-pressed="true"] circle{fill:currentColor}
+.arrive[aria-pressed="true"] path{stroke:var(--button-bg)}
+.arrive:disabled{cursor:progress}
+.attendance-no-shows .button{box-sizing:border-box;min-block-size:44px;max-inline-size:100%;height:auto;line-height:1.25;white-space:normal}
 @media print{
-#header,nav,#nav-sidebar,#toggle-nav-sidebar,.breadcrumbs,#footer,[data-print],.attendance-hint,.messagelist,.theme-toggle{display:none !important}
+#header,nav,#nav-sidebar,#toggle-nav-sidebar,.breadcrumbs,#footer,[data-print],.attendance-hint,.messagelist,.theme-toggle,.attendance-live,.attendance-table form,.attendance-no-shows{display:none !important}
 .main{display:block}
 .main.shifted > #nav-sidebar + .content,.main > #nav-sidebar + .content{max-width:none}
 body,#container,#content{background:#fff;color:#000}
@@ -17,6 +29,7 @@ body,#container,#content{background:#fff;color:#000}
 .attendance-table th,.attendance-table td{padding:6px 8px}
 .attendance-table tr{break-inside:avoid;page-break-inside:avoid}
 .attendance-table .tick{border:1px solid #000}
+.attendance-table.can-tick .tick{display:inline-block}
 .attendance-table tfoot th,.attendance-table tfoot td{color:#000}
 }
 </style>
@@ -30,10 +43,21 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 </script>
+{% if ticking %}<script src="{% static 'signups/attendance.js' %}" defer></script>{% endif %}
+{% endblock %}
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }}{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'change' session.pk|admin_urlquote %}">{{ session.title|truncatewords:"18" }}</a>
+&rsaquo; {{ title }}
+</div>
 {% endblock %}
 {% block content %}
 <div id="content-main">
 <h2>{% translate "Attendance list" %}</h2>
+{% if session.is_cancelled %}<p><strong>{% translate "This session is called off." %}</strong></p>{% endif %}
 <p>{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</p>
 <p>{{ session.place }}</p>
 <p>{% blocktranslate with adults=adults children=children total=total %}Adults: {{ adults }} · Children: {{ children }} · Total: {{ total }}{% endblocktranslate %}</p>
@@ -44,7 +68,8 @@ document.addEventListener("DOMContentLoaded", function () {
 <p>{% blocktranslate count n=pending_count %}{{ n }} sign-up is still waiting for confirmation.{% plural %}{{ n }} sign-ups are still waiting for confirmation.{% endblocktranslate %}</p>
 {% endif %}
 {% if rows %}
-<table class="attendance-table">
+{% if ticking %}<p class="attendance-live" role="status" aria-live="polite" data-error="{% translate 'Not saved – please tap again.' %}">{{ arrivals.line }}</p>
+{% endif %}<table class="attendance-table{% if ticking %} can-tick{% endif %}">
   <thead><tr>
     <th scope="col">{% translate "Name" %}</th>
     <th scope="col" class="num">{% translate "Adults" %}</th>
@@ -53,11 +78,16 @@ document.addEventListener("DOMContentLoaded", function () {
   </tr></thead>
   <tbody>
   {% for row in rows %}
-    <tr>
-      <td>{{ row.name }}</td>
+    <tr id="signup-{{ row.pk|unlocalize }}">
+      <td class="name">{{ row.name }}</td>
       <td class="num">{{ row.adults }}</td>
       <td class="num">{{ row.children }}</td>
-      <td><span class="tick" aria-hidden="true"></span></td>
+      <td class="door">{% if row.arrived_at %}<span class="tick" role="img" aria-label="{% translate 'Arrived' %}">✓</span>{% else %}<span class="tick" aria-hidden="true"></span>{% endif %}
+      {% if ticking %}<form method="post" action="{% url 'admin:signups_session_attendance' session.pk %}">{% csrf_token %}
+        <input type="hidden" name="signup" value="{{ row.pk|unlocalize }}">
+        <input type="hidden" name="arrived" value="{{ row.arrived_at|yesno:'0,1' }}">
+        <button type="submit" name="arrived" value="{{ row.arrived_at|yesno:'0,1' }}" class="arrive" aria-pressed="{{ row.arrived_at|yesno:'true,false' }}" aria-label="{% blocktranslate with name=row.name %}Arrived: {{ name }}{% endblocktranslate %}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8"/><path d="M6.5 10.5l2.5 2.5 4.5-5"/></svg>{% translate "Here" context "attendance button" %}</button>
+      </form>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>
@@ -68,6 +98,10 @@ document.addEventListener("DOMContentLoaded", function () {
     <td></td>
   </tr></tfoot>
 </table>
+{% if no_show_step %}<form method="post" class="attendance-no-shows" action="{% url 'admin:signups_session_attendance' session.pk %}">{% csrf_token %}
+  <input type="hidden" name="action" value="no_shows">
+  <p><button type="submit" class="button"{% if not arrivals.absent %} disabled{% endif %}>{{ no_show_label }}</button></p>
+</form>{% endif %}
 {% else %}
 <p>{% translate "Nobody has signed up yet." %}</p>
 {% endif %}

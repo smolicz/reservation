@@ -3,8 +3,11 @@
 Rulings 671-684 (§3) and 685-700 (§5) of docs/superpowers/specs/2026-12-16-at-the-door-design.md.
 """
 import importlib
-from datetime import timedelta
+import re
+from datetime import datetime, timedelta
 from io import StringIO
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth.models import Permission, User
@@ -344,3 +347,233 @@ def test_the_step_on_a_session_that_is_over_still_works(admin_client):
     a = make_signup(s)
     assert no_shows(admin_client, s).status_code == 302
     assert fresh(a).no_show is True
+
+
+# ---- task 3: the page (Rulings 672, 673, 677-681, 690, 693, 697-700) ----
+
+SCRIPT = Path(__file__).resolve().parent.parent / "signups/static/signups/attendance.js"
+ZH = ZoneInfo("Europe/Zurich")
+
+
+def page(client, s) -> str:
+    r = client.get(url(s), **EN)
+    assert r.status_code == 200
+    return r.content.decode()
+
+
+def page_css(html) -> tuple[str, str]:
+    """(screen, print): the attendance page's own style block, split at its print rules."""
+    [css] = [c for c in re.findall(r"<style>(.*?)</style>", html, re.S) if ".attendance-table" in c]
+    screen, printed = css.split("@media print{", 1)
+    return screen, printed
+
+
+def toggles(html) -> list[str]:
+    return re.findall(r'<button type="submit" name="arrived"[^>]*>', html)
+
+
+def test_a_ticking_organiser_gets_a_toggle_in_each_confirmed_row(admin_client):
+    s = make_session()
+    lina = make_signup(s, name="Lina Roth", adults=1, children=2)
+    came = make_signup(s, name="Bert Came", adults=2, children=0, arrived_at=TICK)
+    make_signup(s, name="Pending Pete", status=PENDING)
+    html = page(admin_client, s)
+    assert '<table class="attendance-table can-tick">' in html
+    assert f'<tr id="signup-{lina.pk}">' in html and f'<tr id="signup-{came.pk}">' in html
+    assert toggles(html) == [
+        f'<button type="submit" name="arrived" value="0" class="arrive" aria-pressed="true" '
+        f'aria-label="Arrived: Bert Came">',
+        f'<button type="submit" name="arrived" value="1" class="arrive" aria-pressed="false" '
+        f'aria-label="Arrived: Lina Roth">',
+    ]
+    form = html[html.index(f'<tr id="signup-{lina.pk}">'):]
+    form = form[form.index("<form"):form.index("</form>")]
+    assert f'action="{url(s)}"' in form and 'method="post"' in form
+    assert 'name="csrfmiddlewaretoken"' in form
+    assert f'<input type="hidden" name="signup" value="{lina.pk}">' in form
+    assert '<input type="hidden" name="arrived" value="1">' in form
+    assert '<svg' in form and 'aria-hidden="true"' in form and ">Here</button>" in form
+    assert (
+        '<p class="attendance-live" role="status" aria-live="polite" '
+        'data-error="Not saved – please tap again.">Here: 1 of 2 families · 2 of 5 people</p>'
+    ) in html
+    assert html.index('class="attendance-live"') < html.index('<table class="attendance-table')
+    # The plan stays, for print (Ruling 677).
+    assert "Adults: 3 · Children: 2 · Total: 5" in html
+
+
+def test_a_name_with_quotes_stays_inside_the_label(admin_client):
+    s = make_session()
+    make_signup(s, name='Anna "Nini" <Roth>')
+    [button] = toggles(page(admin_client, s))
+    assert 'aria-label="Arrived: Anna &quot;Nini&quot; &lt;Roth&gt;"' in button
+
+
+@pytest.mark.parametrize("codenames", [("view_session",), ("change_session",), ("view_session", "view_signup")])
+def test_without_change_signup_the_list_is_as_before(client, codenames):
+    s = started()
+    make_signup(s, name="Lina Roth")
+    make_signup(s, name="Bert Came", arrived_at=TICK)
+    html = page(staff(client, *codenames), s)
+    assert '<table class="attendance-table">' in html
+    assert toggles(html) == [] and "<form" not in html.split('id="content-main"', 1)[1]
+    assert "attendance-live" not in html.replace(".attendance-live", "")
+    assert "attendance.js" not in html
+    assert "did not turn up" not in html
+    # The square, with a tick for a family already marked as arrived.
+    assert html.count('<span class="tick" aria-hidden="true"></span>') == 1
+    assert '<span class="tick" role="img" aria-label="Arrived">✓</span>' in html
+
+
+def test_a_called_off_session_is_read_only_and_says_so(admin_client):
+    s = started(cancelled_at=timezone.now())
+    make_signup(s, name="Lina Roth")
+    html = page(admin_client, s)
+    assert "<p><strong>This session is called off.</strong></p>" in html
+    assert html.index("This session is called off.") < html.index('<table class="attendance-table">')
+    assert toggles(html) == [] and "attendance.js" not in html
+    assert 'name="action"' not in html and "did not turn up" not in html
+
+
+def test_a_session_that_is_not_called_off_has_no_such_line(admin_client):
+    s = make_session()
+    make_signup(s)
+    assert "This session is called off." not in page(admin_client, s)
+
+
+def test_nobody_signed_up_shows_no_line_and_no_step(admin_client):
+    html = page(admin_client, started())
+    assert "Nobody has signed up yet." in html
+    assert "attendance-live" not in html.replace(".attendance-live", "")
+    assert 'name="action"' not in html
+
+
+def no_show_form(html) -> str:
+    start = html.index('<form method="post" class="attendance-no-shows"')
+    return html[start:html.index("</form>", start)]
+
+
+def test_before_the_start_there_is_no_no_show_step(admin_client):
+    s = make_session()
+    make_signup(s)
+    assert "attendance-no-shows" not in page(admin_client, s).replace(".attendance-no-shows", "")
+
+
+def test_once_started_the_step_is_under_the_table_with_its_count(admin_client):
+    s = started()
+    make_signup(s)
+    make_signup(s)
+    make_signup(s, arrived_at=TICK)
+    make_signup(s, status=PENDING)
+    html = page(admin_client, s)
+    form = no_show_form(html)
+    assert html.index("</table>") < html.index('class="attendance-no-shows"')
+    assert f'action="{url(s)}"' in form and 'name="csrfmiddlewaretoken"' in form
+    assert '<input type="hidden" name="action" value="no_shows">' in form
+    assert (
+        '<button type="submit" class="button">'
+        "Mark everyone without “Here” as did not turn up (2 families)</button>"
+    ) in form
+
+
+def test_the_step_counts_one_family_in_the_singular(admin_client):
+    s = started()
+    make_signup(s)
+    make_signup(s, arrived_at=TICK)
+    assert "Mark everyone without “Here” as did not turn up (1 family)</button>" in no_show_form(
+        page(admin_client, s)
+    )
+
+
+def test_when_everyone_is_here_the_step_is_disabled(admin_client):
+    s = started()
+    make_signup(s, arrived_at=TICK)
+    form = no_show_form(page(admin_client, s))
+    assert '<button type="submit" class="button" disabled>Everyone is here – nothing to mark</button>' in form
+
+
+def test_the_breadcrumb_leads_back_to_the_session_and_the_title_says_attendance(admin_client):
+    s = make_session(title="Forest afternoon")
+    html = page(admin_client, s)
+    crumbs = re.search(r'<div class="breadcrumbs">(.*?)</div>', html, re.S).group(1)
+    crumbs = " ".join(crumbs.split())
+    assert crumbs == (
+        f'<a href="{reverse("admin:index")}">Home</a> '
+        f'&rsaquo; <a href="{reverse("admin:signups_session_changelist")}">Sessions</a> '
+        f'&rsaquo; <a href="{change_url(s)}">Forest afternoon</a> &rsaquo; Attendance'
+    )
+    assert "<h1>Attendance</h1>" in html and "<h2>Forest afternoon</h2>" in html
+    assert "<h2>Attendance list</h2>" in html
+    assert re.search(r"<title>Forest afternoon \| Attendance \| ", html)
+
+
+# ---- the styles ----
+
+def test_the_toggle_is_44px_and_centred_in_a_middle_aligned_cell(admin_client):
+    screen, _ = page_css(page(admin_client, make_session()))
+    assert ".arrive{display:inline-flex;align-items:center;justify-content:center;" in screen
+    assert "min-inline-size:44px;min-block-size:44px;" in screen
+    assert ".can-tick td{vertical-align:middle}" in screen
+    assert ".can-tick td.door{padding:4px 8px}" in screen
+    # Pressed and not pressed differ by more than colour: the icon is filled or an outline.
+    assert '.arrive[aria-pressed="true"] circle{fill:currentColor}' in screen
+    assert ".arrive svg{flex:none;fill:none;stroke:currentColor;" in screen
+    # On screen the toggle takes the square's place.
+    assert ".can-tick .tick{display:none}" in screen
+
+
+def test_printing_hides_the_forms_and_the_line_and_shows_the_square(admin_client):
+    s = started()
+    make_signup(s, arrived_at=TICK)
+    html = page(admin_client, s)
+    _, printed = page_css(html)
+    hidden = printed.split("{display:none !important}", 1)[0]
+    for selector in (".attendance-live", ".attendance-table form", ".attendance-no-shows"):
+        assert selector in hidden.split(",")
+    assert ".attendance-table.can-tick .tick{display:inline-block}" in printed
+    # The square of a family already ticked holds a ✓, centred.
+    assert '<span class="tick" role="img" aria-label="Arrived">✓</span>' in html
+    assert "text-align:center;line-height:18px" in page_css(html)[0]
+    # The pins of the earlier rounds hold.
+    assert "#toggle-nav-sidebar" in printed and "#nav-sidebar" in printed
+    assert ".main.shifted > #nav-sidebar + .content" in printed and "max-width:none" in printed
+    assert ".attendance-table tfoot th,.attendance-table tfoot td{color:#000}" in printed
+
+
+# ---- the script ----
+
+def test_the_script_is_small_plain_and_loaded_only_on_this_page(admin_client):
+    assert 0 < SCRIPT.stat().st_size <= 1800
+    text = SCRIPT.read_text()
+    assert '"X-Requested-With": "fetch"' in text and 'credentials: "same-origin"' in text
+    assert 'fd.set("arrived", button.value)' in text
+    assert "textContent" in text and "innerHTML" not in text
+    assert "dataset.error" in text and "aria-pressed" in text
+    s = make_session()
+    make_signup(s)
+    tag = '<script src="/static/signups/attendance.js" defer></script>'
+    assert page(admin_client, s).count(tag) == 1
+    for other in ("/admin/", change_url(s), reverse("admin:signups_signup_changelist")):
+        assert "attendance.js" not in admin_client.get(other, **EN).content.decode()
+
+
+# ---- «Demnächst» (Rulings 681, 693) ----
+
+def local(y, m, d, hh, mm):
+    return datetime(y, m, d, hh, mm, tzinfo=ZH)
+
+
+@pytest.mark.parametrize("now, starts, label", [
+    (local(2026, 12, 16, 23, 59), local(2026, 12, 17, 0, 30), "Attendance list"),  # tomorrow
+    (local(2026, 12, 17, 0, 1), local(2026, 12, 17, 0, 30), "Record attendance"),  # today
+    (local(2026, 12, 17, 0, 1), local(2026, 12, 17, 23, 30), "Record attendance"),  # tonight
+    (local(2026, 12, 17, 0, 40), local(2026, 12, 16, 23, 30), "Record attendance"),  # under way
+    (local(2026, 12, 17, 0, 1), local(2026, 12, 18, 0, 0), "Attendance list"),  # tomorrow
+    (local(2026, 12, 17, 0, 1), local(2026, 12, 20, 18, 0), "Attendance list"),  # another day
+])
+def test_coming_up_says_record_attendance_today_and_while_under_way(admin_client, monkeypatch, now, starts, label):
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    s = make_session(starts_at=starts, ends_at=starts + timedelta(hours=2))
+    html = admin_client.get("/admin/", **EN).content.decode()
+    [found] = re.findall(rf'<a href="{re.escape(url(s))}"[^>]*>([^<]*)</a>', html)
+    assert found == label

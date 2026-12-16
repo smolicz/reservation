@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from signups.daywords import day_word
 from signups.links import club_calendar_links
 from signups.models import Session, Signup
 from theming.history import LOOK
@@ -28,8 +29,9 @@ def coming_up(user, limit=5):
     # Change includes view, as everywhere in the organiser area.
     if not (user.has_perm("signups.view_session") or user.has_perm("signups.change_session")):
         return None
+    now = timezone.now()
     sessions = (
-        Session.objects.filter(cancelled_at__isnull=True, ends_at__gte=timezone.now())
+        Session.objects.filter(cancelled_at__isnull=True, ends_at__gte=now)
         .annotate(
             taken=Coalesce(
                 Sum(
@@ -47,6 +49,8 @@ def coming_up(user, limit=5):
         session.percent = (
             min(100, session.taken * 100 // session.max_people) if session.max_people else 0
         )
+        # Today's or a running session's list is for ticking at the door (Ruling 693).
+        session.at_the_door = day_word(session, now) in ("today", "now")
     return list(sessions)
 
 
