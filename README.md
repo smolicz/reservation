@@ -42,9 +42,10 @@ one cancelled and one in the past with a late cancellation and a no-show. The co
 docker exec -it reservation python manage.py demo
 ```
 
-It only fills an installation that has no sessions yet. Adding `--remove` to
-the same command deletes the examples and their sign-ups again and never
-touches any other session, so you can also try the examples on your server
+It only fills an installation that has no sessions yet. If the club has no
+cover picture yet, it also adds a drawn sample cover. Adding `--remove` to
+the same command deletes the examples, their sign-ups and the sample cover
+again and never touches any other session or a cover you uploaded yourself, so you can also try the examples on your server
 before the real sessions go in.
 
 Then open <http://localhost:8000/admin/>, log in, and follow
@@ -184,6 +185,14 @@ In the organiser area, open **Website → Appearance**.
   of every page, in the organiser area, in emails, on posters and in link
   previews, for example in WhatsApp. Some mail programs, such as the classic
   Outlook for Windows, do not show WebP, so PNG or JPEG is safer for emails.
+- **Cover picture:** a wide photo of your club, shown across the top of the
+  home page, with the welcome text on a card just below it. A JPEG, PNG or
+  WebP file of up to 20 MB, straight from a phone; the site makes it smaller
+  and removes its location and camera data. **Focus** chooses which part stays
+  visible on wide screens and on phones, and the two frames next to it show
+  both. Pages without a picture of their own also use it in link previews,
+  for example in WhatsApp. Choose a picture without recognisable children,
+  or ask their parents first. **Remove cover picture** takes it away again.
 - **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
 - **Welcome text:** a few words at the top of the home page.
 

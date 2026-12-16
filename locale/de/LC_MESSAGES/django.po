@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 03:04+0100\n"
+"POT-Creation-Date: 2026-12-16 03:14+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -971,6 +971,18 @@ msgstr "Für so viele Personen sind nicht mehr genügend Plätze frei."
 msgid "This session can no longer be changed."
 msgstr "Dieser Anlass kann nicht mehr geändert werden."
 
+msgid "Cover picture"
+msgstr "Titelbild"
+
+msgid "On wide screens"
+msgstr "Auf breiten Bildschirmen"
+
+msgid "On phones"
+msgstr "Auf dem Handy"
+
+msgid "Open the home page"
+msgstr "Startseite öffnen"
+
 msgid "Current logo"
 msgstr "Aktuelles Logo"
 
@@ -1008,6 +1020,20 @@ msgid "Remove logo"
 msgstr "Logo entfernen"
 
 msgid ""
+"JPEG, PNG or WebP, up to 20 MB. It is shown across the top of the home page. "
+"It is made smaller and its location data is removed. Everyone with the link "
+"sees it: choose a picture without recognisable children, or ask their "
+"parents first."
+msgstr ""
+"JPEG, PNG oder WebP, bis 20 MB. Das Bild erscheint zuoberst auf der "
+"Startseite. Es wird verkleinert und seine Standortdaten werden entfernt. "
+"Alle mit dem Link sehen es: Wählen Sie ein Bild ohne erkennbare Kinder oder "
+"fragen Sie zuerst die Eltern."
+
+msgid "Remove cover picture"
+msgstr "Titelbild entfernen"
+
+msgid ""
 "Pages in dark mode use a lighter shade of this colour where needed, so that "
 "text stays readable."
 msgstr ""
@@ -1019,6 +1045,9 @@ msgstr "Das Logo darf höchstens 300 KB gross sein."
 
 msgid "Please choose a PNG, JPEG or WebP picture."
 msgstr "Bitte wählen Sie ein Bild im Format PNG, JPEG oder WebP."
+
+msgid "Choose a new cover picture or remove it, not both."
+msgstr "Wählen Sie ein neues Titelbild oder entfernen Sie es, nicht beides."
 
 msgid "Enter a colour as six hex digits, for example #1f6f5c."
 msgstr ""
