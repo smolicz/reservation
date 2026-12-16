@@ -2,25 +2,28 @@
 // Compare with the saved look (round 68). The words are in the page.
 (() => {
 const q = s => document.querySelector(s), btn = q(".appearance-compare"), said = q(".appearance-compare-said");
-const row = q(".appearance-preview-row"), frames = [...(row?.querySelectorAll("iframe[data-preview-url]") || [])];
-if (!btn || !said || !frames[0]) return;
-// Per frame: the src set here, noted before it is set (at first its own); the src before a press.
-const src = f => f.getAttribute("src"), mine = new Map(frames.map(f => [f, src(f)])), kept = new Map();
-const show = on => (btn.setAttribute("aria-pressed", on), (said.hidden = !on));
-// A failed save or the remove tick: a change already (Ruling 2450a).
-if (q(".errornote,#id_remove_cover:checked")) btn.hidden = false;
-// Any other src is a change, which ends a press.
+const frames = document.querySelectorAll("iframe[data-preview-url]"), row = q(".appearance-preview-row");
+if (!btn || !said || !row || !frames[0]) return;
+const mine = new Map(), kept = new Map();
+// The first frame: its query, any order, \r\n as \n (2450d).
+const look = () => [...new URL(frames[0].src).searchParams].sort().join().replace(/\r/g, "");
+const start = look(), show = on => (btn.setAttribute("aria-pressed", on), (said.hidden = !on));
+btn.hidden = !q(".errornote,#id_remove_cover:checked"); // 2450a
+// Set elsewhere: ends a press, unless it is the one kept (2450e).
 new MutationObserver(list => {
-  for (const { target: f } of list) if (mine.get(f) != src(f)) show(false), (btn.hidden = false);
+  for (const { target: f } of list) {
+    if (f.src == mine.get(f)) continue;
+    if (!said.hidden && f.src == kept.get(f)) f.src = mine.get(f);
+    else show(false), (btn.hidden &&= look() == start);
+  }
 }).observe(row, { attributeFilter: ["src"], subtree: true });
 btn.onclick = () => {
   const on = said.hidden, page = q("#appearance-page-switch [aria-pressed=true]")?.dataset.page || "home";
   for (const f of frames) {
-    const url = new URL(f.dataset.previewUrl, location.href);
-    url.searchParams.set("mode", f.dataset.previewMode);
-    if (!f.hasAttribute("data-fit-height")) url.searchParams.set("page", page);
-    if (on) kept.set(f, src(f));
-    f.src = mine.set(f, on ? url.href : kept.get(f)).get(f);
+    if (on) kept.set(f, f.src);
+    // Mode and page only (2450f).
+    f.src = on ? f.dataset.previewUrl + "?mode=" + f.dataset.previewMode + ("fitHeight" in f.dataset ? "" : "&page=" + page) : kept.get(f);
+    mine.set(f, f.src);
   }
   show(on);
 };

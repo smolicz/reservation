@@ -187,17 +187,20 @@ def test_the_script_holds_no_words_of_its_own():
 
 
 def name_or_selector(literal):
-    """A name («src», «aria-pressed»), or a selector whose every part starts with #, . or [."""
+    """A name («fitHeight», «aria-pressed»), a query's «?mode=» or «&page=», or a selector whose
+    every part starts with #, . or [."""
     parts = literal.split(" ")
     if len(parts) == 1:
-        return re.fullmatch(r"[\w\[\]().:=#,-]+", literal)
+        return re.fullmatch(r"[\w\[\]().:=#,-]+|[?&][a-z]+=", literal)
     return all(re.fullmatch(r"[#.\[][\w\[\]().:=#,-]*", part) for part in parts)
 
 
 def test_the_word_check_tells_selectors_from_words():
     assert name_or_selector("#appearance-page-switch [aria-pressed=true]")
     assert name_or_selector(".errornote,#id_remove_cover:checked") and name_or_selector("src")
+    assert name_or_selector("?mode=") and name_or_selector("&page=")
     assert not name_or_selector("Show the saved look") and not name_or_selector("Press again")
+    assert not name_or_selector("Again?") and not name_or_selector("&Changes")
 
 
 def test_the_script_watches_the_frames_src_and_never_submits():
@@ -212,11 +215,12 @@ def test_the_script_watches_the_frames_src_and_never_submits():
 
 
 def test_the_saved_address_keeps_only_mode_and_page():
-    """Ruling 2403: the base address and its mode; the page only for the two page previews."""
+    """Ruling 2403: the base address and its mode; the page only for the two page previews, not
+    for the email's (data-fit-height, Ruling 2421). Both are words of the page (Ruling 2450f)."""
     text = SCRIPT.read_text(encoding="utf-8")
-    assert "new URL(" in text and "location.href" in text  # Ruling 2426
-    assert re.findall(r'searchParams\.set\("(\w+)"', text) == ["mode", "page"]
-    assert '"data-fit-height"' in text  # the email preview gets no page (Ruling 2421)
+    assert ('f.dataset.previewUrl + "?mode=" + f.dataset.previewMode + ("fitHeight" in f.dataset ? "" : '
+            '"&page=" + page)') in text
+    assert text.count("?mode=") == 1 and text.count("&page=") == 1 and "searchParams.set" not in text
     assert '"#appearance-page-switch [aria-pressed=true]"' in text  # Ruling 2426
 
 
@@ -270,7 +274,7 @@ const BASE = "/admin/theming/appearance/preview/", EMAIL = BASE + "email/";
 const at = (base, query) => base + "?" + new URLSearchParams(query);
 function frame(base, mode, query, fit) {
   const f = element({ dataset: { previewUrl: base, previewMode: mode } });
-  if (fit) f.setAttribute("data-fit-height", "");
+  if (fit) f.setAttribute("data-fit-height", ""), (f.dataset.fitHeight = "");
   f.setAttribute("src", at(base, query));
   Object.defineProperty(f, "src", {
     get: () => new URL(f.getAttribute("src"), location.href).href,
@@ -278,9 +282,10 @@ function frame(base, mode, query, fit) {
   });
   return f;
 }
-const LOOK = { accent: "#1f6f5c", club_name: "Chess" };
+let LOOK = { accent: "#1f6f5c", club_name: "Chess" };
 let button, said, row, frames, light, dark, email, home, session, errornote = null, removeTick = null;
-function theEditor({ parts = ["button", "said", "row"], page = "home" } = {}) {
+function theEditor({ parts = ["button", "said", "row"], page = "home", look = LOOK } = {}) {
+  LOOK = look;
   button = element({ hidden: true });
   button.setAttribute("aria-pressed", "false");
   said = element({ hidden: true });
@@ -301,6 +306,7 @@ function theEditor({ parts = ["button", "said", "row"], page = "home" } = {}) {
     querySelector: s => s === ".errornote,#id_remove_cover:checked" ? errornote || (removeTick?.checked ? removeTick : null)
       : s === "#appearance-page-switch [aria-pressed=true]" ? pressed()
       : found[s] && parts.includes(found[s]) ? { button, said, row }[found[s]] : null,
+    querySelectorAll: s => s === "iframe[data-preview-url]" ? frames : [],
   };
   require(COMPARE_JS);
 }
@@ -312,10 +318,21 @@ function admin(changes = {}) {
     f.src = at(f.dataset.previewUrl, query);
   }
 }
+// The same look as appearance-admin.js writes it: other parameters first, every frame with its
+// mode, and line breaks as a text box gives them.
+function echo(values = LOOK) {
+  for (const f of frames) {
+    const query = { mode: f.dataset.previewMode };
+    if (f !== email) query.page = "home";
+    for (const [name, value] of Object.entries(values).reverse()) query[name] = value.replace(/\r/g, "");
+    f.src = at(f.dataset.previewUrl, query);
+  }
+}
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const press = async () => { button.fire("click"); await flush(); };
 const state = () => ({ shown: !button.hidden, pressed: button.getAttribute("aria-pressed"), said: !said.hidden });
-const sources = () => frames.map(f => f.getAttribute("src"));
+// Each frame's address, resolved as the page resolves it.
+const sources = () => frames.map(f => f.src);
 (async function () { const result = await (async function () { SCENARIO })(); console.log(JSON.stringify(result)); })();
 """
 
@@ -333,18 +350,22 @@ def in_page(scenario):
 
 @needs_node
 def test_the_button_waits_for_a_change_to_compare():
-    """Ruling 2402, 2422: hidden at first; a reload to the address the page loaded with is no change."""
+    """Ruling 2402, 2422: hidden at first. What counts is what a preview shows: the same address
+    again, or the same look written in another order, with the email's mode, or with a text box's
+    line breaks, is no change (Ruling 2450d)."""
     assert in_page("""
-        theEditor();
+        theEditor({ look: { accent: "#1f6f5c", club_name: "Chess", welcome_text: "Hi\\r\\nthere" } });
         const before = state();
         const first = sources();
         for (const f of frames) f.src = f.getAttribute("src");  // the same address again
         await flush();
         const same = state();
-        admin({ accent: "#aa3355" }); await flush();
-        return [before, same, state(), sources().every((s, i) => s !== first[i])];
+        echo(); await flush();
+        const echoed = [state(), sources().every((s, i) => s !== first[i])];
+        echo({ ...LOOK, accent: "#aa3355" }); await flush();
+        return [before, same, echoed, state()];
     """) == [{"shown": False, "pressed": "false", "said": False}, {"shown": False, "pressed": "false", "said": False},
-             {"shown": True, "pressed": "false", "said": False}, True]
+             [{"shown": False, "pressed": "false", "said": False}, True], {"shown": True, "pressed": "false", "said": False}]
 
 
 @needs_node
@@ -395,16 +416,30 @@ def test_any_other_reload_ends_the_comparison_and_keeps_what_it_loaded():
 
 
 @needs_node
-def test_a_foreign_reload_to_the_remembered_address_still_ends_it():
-    """Ruling 2421: what tells its own writes apart is the address it set, not the address the
-    frame had: the page switch pressed on the page it shows reloads the same changes."""
+def test_a_reload_of_the_remembered_addresses_keeps_the_comparison():
+    """Ruling 2450e: a click on the button takes the focus from a text box just typed in, whose
+    change event makes appearance-admin.js load the same changes again 300 ms later. That echo
+    brings nothing new: the frames get the saved look back and the button stays pressed. Once
+    unpressed, an echo is left as it is; while pressed, new values still end it (Ruling 2426)."""
     assert in_page("""
         theEditor();
         admin({ accent: "#aa3355" }); await flush();
+        const changed = sources();
         await press();
         admin({ accent: "#aa3355" }); await flush();
-        return [state(), sources().every(s => s.includes("aa3355"))];
-    """) == [{"shown": True, "pressed": "false", "said": False}, True]
+        const pressed = [state(), sources()];
+        await press();
+        admin({ accent: "#aa3355" }); await flush();
+        const unpressed = [state(), sources().every((s, i) => s === changed[i])];
+        await press();
+        admin({ accent: "#aa3356" }); await flush();
+        const ended = [state(), sources().every(s => s.includes("aa3356"))];
+        admin({ accent: "#aa3355" }); await flush();  // undone by hand, once the press has ended
+        return [pressed, unpressed, ended, state(), sources().every((s, i) => s === changed[i])];
+    """) == [[{"shown": True, "pressed": "true", "said": True}, SAVED],
+             [{"shown": True, "pressed": "false", "said": False}, True],
+             [{"shown": True, "pressed": "false", "said": False}, True],
+             {"shown": True, "pressed": "false", "said": False}, True]
 
 
 @needs_node
