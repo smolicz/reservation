@@ -111,4 +111,52 @@ contrast and the same content for everyone (WCAG AA; TBH Creative on alert banne
 
 ## 6. Builder check
 
-(Filled in after the read-only builder check.)
+A read-only builder check compared the spec with the code. Its findings are decided here;
+where a ruling below differs from §3, this section wins. (Rulings 495–505 belong to
+round 39's spec, written meanwhile, so this section continues at 506.)
+
+- **Ruling 506 — where the check runs.** In `theming.theme.theme_from()`: the `Theme`
+  gets `notice: str`, the stripped text when `notice_until` is empty or not before
+  `timezone.localdate()`, else `""`. `Theme` is rebuilt per request from the cached row,
+  so the band goes at midnight without a save and without a query. `LOOK` is untouched.
+- **Ruling 507 — the preview.** The previews are iframes reloaded from a GET query.
+  `appearance-admin.js` sends `notice_text` with the other content fields and reloads on
+  its input like the welcome text; `preview_appearance` reads it (folded and cut to 160)
+  and always sets `notice_until = None`, so the preview shows the text whatever the date
+  (Ruling 490). When the preview URL would pass 8000 characters, `notice_text` is dropped
+  along with the welcome text (Ruling 49's fallback). The JS pin in
+  `tests/test_own_styles.py` (length and SHA-256) is updated to the new file, with this
+  ruling as the reason.
+- **Ruling 508 — which pages.** The band shows on every page that extends
+  `signups/base.html`: home, session, sent, confirm result, manage, privacy,
+  `csrf_failure.html` and `404.html`. `500.html` is standalone and rendered without
+  context, so it has no band, on purpose. In preview mode the band is `inert` like the
+  header, main and footer.
+- **Ruling 509 — the band's box.** Inline padding as the page column
+  (`max(1rem, (100% - var(--col)) / 2)`, the `.site-header, main, .site-footer` rule),
+  block padding `.6rem`; logical properties throughout (`padding-inline`,
+  `border-block-end`); `overflow-wrap: anywhere` so a 160-character word cannot widen
+  the page; the icon keeps `.icon`'s `flex: none`.
+- **Ruling 510 — its colours.** `background: var(--card); background: color-mix(in srgb,
+  var(--accent) 12%, var(--card));` (the `cards.css` pattern with a plain fallback first).
+  The bottom line is `1px solid var(--border)`, not the faint `--line`, so the band is
+  set off under a light header. Ruling 486's fallback clause is dropped: the builder
+  computed every ready-made style plus `#ffe066`, `#1f1f1f`, white, black, red and blue,
+  plain and tinted background, light and dark, and the lowest text ratio is 9.27:1. The
+  icon in `--link` is held to 3:1 (a non-text element), not 4.5:1.
+- **Ruling 511 — forced colours and print.** Forced colours: `background: none;
+  border-block-end: 1px solid CanvasText`. Print: `.notice-band` joins the existing
+  `display: none` list in `site.css`'s print block.
+- **Ruling 512 — the contrast test.** Uses `theming.palette.mix` and `contrast` with
+  `build_palettes` over `PRESETS` plus the extreme colours, plain and tinted, light and
+  dark; text ≥ 4.5, icon ≥ 3.
+- **Ruling 513 — the date widget.** The `DateField` gets Django's admin date widget
+  through `ModelAdmin`; a test checks the editor page carries `vDateField` and the
+  calendar script. The ended line (Ruling 490) is computed in `AppearanceAdmin` from a
+  fresh read of the row (not the cached one), with the date in the active language's
+  `DATE_FORMAT`.
+- **Ruling 514 — the caps.** The 19400 cap is raised to 19800 in every test that pins
+  it (re-grep after rounds 36 and 37 land), and `site.css` is re-measured then.
+- **Ruling 515 — more tests.** **Add examples** and **Remove examples** leave the notice
+  untouched; 404 and csrf failure pages show the band; 500 does not; the `aria-label` is
+  translated.
