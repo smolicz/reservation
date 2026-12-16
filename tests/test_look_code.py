@@ -87,7 +87,7 @@ def test_a_stored_row_with_an_unknown_pattern_has_no_code():
 
 # --- reading a code (Rulings 861, 872, 873) ---------------------------------------------------
 
-@pytest.mark.parametrize("text", [
+ACCEPTED = [
     DEFAULT_CODE,
     f"  {DEFAULT_CODE}  ",
     DEFAULT_CODE.replace("/", " / "),
@@ -106,9 +106,12 @@ def test_a_stored_row_with_an_unknown_pattern_has_no_code():
     f"{DEFAULT_CODE},",
     f"{DEFAULT_CODE};",
     f"«{DEFAULT_CODE}».",
-    "﻿" + DEFAULT_CODE.replace("/", "/​"),  # a messenger's invisible characters
-    DEFAULT_CODE.replace("/", "/ "),
-])
+    "\ufeff" + DEFAULT_CODE.replace("/", "/\u200b"),  # a messenger's invisible characters
+    DEFAULT_CODE.replace("/", "/\u00a0"),
+]
+
+
+@pytest.mark.parametrize("text", ACCEPTED)
 def test_each_accepted_wrapping(text):
     assert read_look_code(text) == DEFAULT
 
@@ -133,7 +136,7 @@ def test_a_hand_written_heading_font_equal_to_the_text_font_reads_as_same():
 TWELVE = DEFAULT_CODE.rsplit("/", 1)[0]
 
 
-@pytest.mark.parametrize("text", [
+REFUSED = [
     "",
     "   ",
     DEFAULT_CODE.removeprefix("look1/"),  # no prefix
@@ -159,7 +162,10 @@ TWELVE = DEFAULT_CODE.rsplit("/", 1)[0]
     DEFAULT_CODE.replace("/plain/", "/Plain background/"),  # a label is not a value
     "look1/" + "/".join(["-"] * 13),
     "https://example.org/look1/1f6f5c",
-])
+]
+
+
+@pytest.mark.parametrize("text", REFUSED)
 def test_each_refusal(text):
     with pytest.raises(ValueError):
         read_look_code(text)
@@ -237,6 +243,11 @@ def shown_code(client) -> str:
     return field["value"]
 
 
+def look_code_row(html) -> str:
+    start = html.index('<div class="form-row field-look_code">')
+    return html[start:html.index('<div class="form-row', start + 1)]
+
+
 def stored() -> dict:
     return Appearance.objects.filter(pk=1).values(*LOOK).get()
 
@@ -263,8 +274,7 @@ def test_the_editor_shows_the_code_of_the_saved_look(admin_client):
 
 @pytest.mark.django_db
 def test_the_label_and_the_help(admin_client):
-    html = page(admin_client)
-    row = html[html.index("field-look_code"):html.index("field-apply_code")]
+    row = look_code_row(page(admin_client))
     assert re.search(r"<label>Code of this look:</label>", row)
     found = re.search(r'<p class="help look-code-help" id="look-code-help">(.*?)</p>', row, re.S)
     assert unescape(found.group(1)) == HELP
@@ -321,7 +331,7 @@ def test_a_saved_look_without_a_code_shows_a_dash(admin_client, change):
     Appearance.objects.filter(pk=1).update(**change)
     html = page(admin_client)
     assert code_inputs(html) == []
-    row = html[html.index("field-look_code"):html.index("field-apply_code")]
+    row = look_code_row(html)
     assert re.search(r'<div class="readonly">\s*–\s*</div>', row)
 
 
@@ -371,7 +381,7 @@ def test_a_bad_posted_colour_gives_way_to_the_codes(admin_client):
     OTHER_CODE.replace("e4572e", "abc"),
     OTHER_CODE.replace("/confetti/", "/stripes/"),
     "Hello",
-    "​",
+    "\u200b",
 ])
 def test_an_unreadable_code_is_refused_and_nothing_is_saved(admin_client, text):
     set_appearance(club_name="Sonnenberg")
@@ -545,3 +555,162 @@ def test_an_unbound_form_has_an_empty_paste_field():
     form = AppearanceForm(instance=Appearance.load())
     assert form["apply_code"].value() is None
     assert form.fields["apply_code"].required is False and form.fields["apply_code"].max_length == 400
+
+
+# --- the script (Rulings 864, 865, 874, 878, 879; plan task 3) ---------------------------------
+
+import json  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from theming import look_code as module  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "theming/static/theming/look-code.js"
+TAG = '<script src="/static/theming/look-code.js" defer></script>'
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+
+
+def test_the_script_is_small():
+    assert 0 < SCRIPT.stat().st_size <= 3500  # Ruling 878
+
+
+@pytest.mark.django_db
+def test_the_tag_is_on_the_appearance_editor_for_editors_and_viewers(admin_client, client):
+    html = page(admin_client)
+    assert html.count(TAG) == 1
+    assert TAG in html[:html.index("</head>")]  # extrahead, deferred
+    assert page(staff_client(client, "view_appearance")).count(TAG) == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url", ["/admin/", "/admin/signups/session/add/", "/admin/signups/session/",
+                                 "/admin/auth/user/"])
+def test_the_tag_is_nowhere_else(admin_client, url):
+    response = admin_client.get(url, **EN)
+    assert response.status_code == 200
+    assert "look-code.js" not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_first_tag_naming_the_editors_script_is_still_its_own(admin_client):
+    """Ruling 878: three tests pick the first tag that contains appearance-admin.js."""
+    tags = re.findall(r"<script[^>]*>", page(admin_client))
+    [mine] = [tag for tag in tags if "look-code.js" in tag]
+    assert "appearance-admin.js" not in mine
+    first = next(tag for tag in tags if "appearance-admin.js" in tag)
+    assert "data-picker-label" in first
+    assert tags.index(first) < tags.index(mine)
+
+
+def literals(text):
+    return re.findall(r'"((?:[^"\\]|\\.)*)"', text)
+
+
+def test_the_script_holds_no_words_of_its_own():
+    """Its words come from the page (§3). Every string is a name (a tag, an event, a class, an
+    attribute, a field) or holds no letter; there are no single-quoted or template strings."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "'" not in text and "`" not in text
+    found = literals(text)
+    assert found
+    for literal in found:
+        assert literal == "use strict" or re.fullmatch(r"[A-Za-z][\w./-]*", literal) \
+            or not re.search(r"[A-Za-z]", literal), literal
+
+
+def test_the_script_reads_the_words_the_page_gives_it():
+    text = SCRIPT.read_text(encoding="utf-8")
+    for key in ("lookFields", "copy", "copied", "select", "unsaved", "taken", "error"):
+        assert f"words.{key}" in text, key
+    assert "innerHTML" not in text and "outerHTML" not in text and "insertAdjacentHTML" not in text
+    assert "textContent" in text
+    assert "navigator.clipboard?.writeText(input.value)" in text  # no clipboard: the fallback
+
+
+def test_the_script_fills_beside_the_page_script_and_finds_fields_by_name():
+    """Ruling 874: it never clicks or makes a style button; Ruling 878: it finds the fields by
+    name, never by the page script's order."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert ".click()" not in text and "appearance-preset" not in text
+    assert "form.elements[name]" in text
+    assert "dispatchEvent(new Event(" in text
+
+
+def in_node(calls):
+    """The script's make() and parse(), run by node: ("make", names, look, None) or
+    ("parse", names, text, choices) each."""
+    code = (
+        "const {make, parse} = require(process.argv[1]);"
+        "console.log(JSON.stringify(JSON.parse(process.argv[2]).map(([kind, names, value, choices]) =>"
+        " kind === 'make' ? make(names, (name) => value[name])"
+        " : parse(names, value, (name, part) => choices[name].includes(part)))));"
+    )
+    out = subprocess.run(["node", "-e", code, str(SCRIPT), json.dumps(calls)],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+NAMES = list(LOOK)
+CHOICE_LISTS = {name: list(values) for name, values in module.CHOICES.items()}
+
+
+@needs_node
+def test_the_script_reads_what_python_reads():
+    """The same looks, up to the heading font's spelling: the script fills the select with the
+    code's own value, and both make() and the server write it as "same"."""
+    texts = [*ACCEPTED, *REFUSED, OTHER_CODE, DEFAULT_CODE.replace("/standard/same/", "/classic/classic/")]
+    got = in_node([("parse", NAMES, text, CHOICE_LISTS) for text in texts])
+    for text, look in zip(texts, got):
+        try:
+            expected = read_look_code(text)
+        except ValueError:
+            expected = None
+        assert (normalise_look(look) if look else look) == expected, text
+        assert look is None or list(look) == NAMES
+
+
+@needs_node
+def test_the_script_checks_the_choices_it_is_given():
+    """In the page, has() asks the select for the option (Ruling 874)."""
+    without_confetti = {**CHOICE_LISTS, "pattern": ["none", "dots", "waves"]}
+    assert in_node([("parse", NAMES, OTHER_CODE, without_confetti)]) == [None]
+
+
+@needs_node
+def test_the_script_writes_what_python_writes():
+    looks = [DEFAULT, OTHER, {**DEFAULT, "font": "classic", "heading_font": "classic"},
+             {**DEFAULT, "accent": " #ABCDEF ", "second_colour": "#F2B705"},
+             {**DEFAULT, "accent": "red"}, {**DEFAULT, "accent": "#1f6f5"}, {**DEFAULT, "accent": ""},
+             {**DEFAULT, "accent": "-"}, {**DEFAULT, "second_colour": "nope"}, {**DEFAULT, "second_colour": " "},
+             {**DEFAULT, "pattern": ""}]
+    looks += [{**DEFAULT, name: value} for name, values in CHOICE_LISTS.items() for value in values]
+    got = in_node([("make", NAMES, look, None) for look in looks])
+    assert got == [look_code(look) for look in looks]
+
+
+@needs_node
+def test_the_script_writes_no_code_for_a_three_digit_colour_while_it_is_typed():
+    """A code's colour is six digits (Ruling 872). The server keeps #abc as #aabbcc on Save, and
+    the code then shows; while the box holds three, the script shows «–» (Ruling 888)."""
+    look = {**DEFAULT, "accent": "#abc"}
+    assert in_node([("make", NAMES, look, None)]) == [""]
+    assert look_code(look).startswith("look1/aabbcc/")
+
+
+@pytest.mark.django_db
+def test_the_live_regions_are_there_from_the_start(admin_client):
+    """Ruling 889: the Copy status beside the code and the paste field's note, empty until the
+    script says something; the script adds the button before the first and finds the second
+    right after the paste box."""
+    html = page(admin_client)
+    assert re.search(r'<input type="text" class="look-code"[^>]*><span role="status"></span></div>', html)
+    assert re.search(r'<input type="text" name="apply_code"[^>]*>'
+                     r'<span class="help look-code-note" role="status"></span>', html)
+
+
+@pytest.mark.django_db
+def test_a_viewer_gets_the_copy_status_and_no_note(client):
+    html = page(staff_client(client, "view_appearance"))
+    assert '<span role="status"></span>' in html and 'class="help look-code-note"' not in html

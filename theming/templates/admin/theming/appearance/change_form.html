@@ -3,6 +3,7 @@
 
 {% block extrahead %}{{ block.super }}
 <script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}"{% if logo_url %} data-logo-url="{{ logo_url }}"{% endif %} data-swatch-label="{% translate 'Use colour %s' %}" data-swatches-label="{% translate 'From your logo:' %}"{% if cover_small_url %} data-cover-url="{{ cover_small_url }}"{% endif %} data-cover-swatches-label="{% translate 'From your cover picture:' %}" data-second-picker-label="{% translate 'Pick the second colour' %}" data-second-swatch-label="{% translate 'Use %s as the second colour' %}" data-second-swatches-label="{% translate 'Suggestions:' %}" defer></script>
+<script src="{% static 'theming/look-code.js' %}" defer></script>
 {% if has_cover %}<script src="{% static 'signups/admin-picture.js' %}" data-focus="id_cover_focus" data-frames=".cover-frame img" defer></script>{% endif %}
 {% endblock %}
 
@@ -45,7 +46,13 @@
 .field-look_code div.readonly{flex:1 1 auto;min-inline-size:0}
 .look-code-row{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 .look-code{flex:1 1 16rem;min-inline-size:0;box-sizing:border-box;font-family:var(--font-family-monospace)}
-form .aligned p.look-code-help{margin:.5rem 0 0;padding:0}
+.look-code-row .button{min-block-size:44px}
+form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
+.field-apply_code .flex-container{flex-wrap:wrap}
+.look-code-note{flex:1 0 100%;box-sizing:border-box;padding-inline-start:170px}
+.look-code-note:not(:empty){margin-top:4px}
+[aria-invalid=true]+.look-code-note{color:var(--error-fg)}
+@media (max-width: 767px){.look-code-note{padding-inline-start:0}}
 @media (min-width: 1400px){
 .appearance-editor{display:grid;grid-template-columns:minmax(0, 1fr) minmax(26rem, 1fr);gap:2rem;align-items:start}
 .appearance-previews{position:sticky;top:1rem;max-block-size:calc(100vh - 2rem);overflow:auto;margin:0}

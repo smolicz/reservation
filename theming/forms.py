@@ -41,6 +41,15 @@ class SecondColourInput(forms.TextInput):
         )
 
 
+class PasteCodeInput(AdminTextInputWidget):
+    """The paste box and, right after it, an empty live region where look-code.js says what a
+    pasted code did (Ruling 866): there from the start, so screen readers follow it."""
+
+    def render(self, name, value, attrs=None, renderer=None):
+        return format_html('{}<span class="help look-code-note" role="status"></span>',
+                           super().render(name, value, attrs, renderer))
+
+
 class OneLineField(forms.CharField):
     """Text on one line: line breaks and runs of spaces folded into one space, before the
     length is checked, so the 160 count what is kept (Rulings 482, 491)."""
@@ -89,7 +98,7 @@ class AppearanceForm(forms.ModelForm):
         required=False,
         max_length=400,  # the raw text, with room for any wrapping (Ruling 879)
         help_text=_("Paste a code to take over its look. It is kept only when you save."),
-        widget=AdminTextInputWidget(attrs={"class": "vURLField", "autocomplete": "off", "spellcheck": "false"}),
+        widget=PasteCodeInput(attrs={"class": "vURLField", "autocomplete": "off", "spellcheck": "false"}),
     )
     # Not part of the appearance: save_styles() keeps them apart (Rulings 389-391, 398, 399).
     save_style_as = forms.CharField(

@@ -588,9 +588,9 @@ class AppearanceAdmin(admin.ModelAdmin):
     def look_code(self, obj):
         """The saved look as a code to pass on (Rulings 863, 872, 875), read fresh from the row:
         never from ``obj``, which after a failed save carries the typed values. An input with no
-        name, so nothing is posted; look-code.js adds the Copy button and, for editors, follows
-        the fields, in the words it finds here. A stored look this version cannot write has no
-        code: a dash, and nothing to copy."""
+        name, so nothing is posted, and an empty live region; look-code.js adds the Copy button
+        before it and, for editors, follows the fields, in the words it finds here. A stored
+        look this version cannot write has no code: a dash, and nothing to copy."""
         code = code_of(_stored_look() or _look_of(Appearance.load()))
         if not code:
             return "–"
@@ -599,7 +599,7 @@ class AppearanceAdmin(admin.ModelAdmin):
             '<div class="look-code-row"><input type="text" class="look-code" value="{}" readonly '
             'autocomplete="off" spellcheck="false" aria-label="{}" aria-describedby="look-code-help" '
             'data-look-fields="{}" data-copy="{}" data-copied="{}" data-select="{}" data-unsaved="{}" '
-            'data-taken="{}" data-error="{}"></div>'
+            'data-taken="{}" data-error="{}"><span role="status"></span></div>'
             '<p class="help look-code-help" id="look-code-help">{}</p>',
             code,
             _("Code of this look"),
