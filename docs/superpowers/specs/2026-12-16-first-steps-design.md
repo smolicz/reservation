@@ -124,3 +124,63 @@ session", "Cancel".)
   GET without examples redirects with the info message.
 - German: heading, progress, one step, the confirmation question; RED
   with the old catalogue.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+1. **Where.** A simple tag `first_steps(user, request)` in
+   `signups/templatetags/organiser.py` (signups may import theming, not
+   the reverse), markup in `signups/templates/admin/signups/_first_steps.html`,
+   included in `theming/templates/admin/index.html` inside `#content-main`
+   before the coming-up include. The tag returns None without both
+   permissions (`user.has_perms([...])`), when
+   `request.session.get("first_steps_hidden")`, or when every listed step
+   is done; else `{"steps": [...], "done": n, "total": m}`.
+2. **Look default.** Compare each of `theming.history.LOOK` with
+   `Appearance._meta.get_field(name).default`, the accent with
+   `normalize_hex` on both sides (a local helper; do not import
+   theming.admin). A logo counts when `appearance.logo_type` is truthy
+   (the cached appearance defers the blobs). The sample cover does not
+   count as "looks like your club".
+3. **Cost (Ruling 150 amended): at most two queries.** The appearance comes
+   from the cache the theme context already filled; one query
+   `set(Session.objects.values_list("is_example", flat=True).distinct())`
+   answers steps 3 and 4; `EarlierLook.objects.exists()` only when the logo
+   and the six fields did not decide step 2.
+4. **Hide view.** In `SessionAdmin.get_urls`, before `super().get_urls()`:
+   `first-steps/hide/` → `admin_view(require_POST(...))`, name
+   `signups_first_steps_hide`, sets the flag, redirects to `admin:index`.
+   The flag lasts until logout or session expiry (that is what "browser
+   session" means here). Staff is enough to hide.
+5. **Remove view.** `SessionAdmin.remove_examples_view` at
+   `remove-examples/` (name `signups_session_remove_examples`), wrapped in
+   `admin_view`; 403 (`PermissionDenied`) unless
+   `self.has_delete_permission(request)` (obj None). Context from
+   `self.admin_site.each_context(request)` plus `opts` and `title`;
+   template `signups/templates/admin/signups/session/remove_examples.html`
+   with an explicit breadcrumbs block (Home › Sessions › Remove examples).
+   Messages with `ngettext` ("Removed %(n)d example session." / "…
+   sessions.") and `messages.info("There are no example sessions.")`.
+6. **Cover permission.** `remove_all_examples(*, cover: bool = True)`:
+   the sample-cover branch runs only when `cover` is true (returns False
+   otherwise). The view passes
+   `cover=request.user.has_perm("theming.change_appearance")`; the page
+   mentions the cover only when that is true and the saved appearance's
+   `cover_is_sample` is set. The CLI keeps the default.
+7. **Real sign-ups on examples.** Families can sign up on an example
+   (only a notice warns them). The page therefore says "…and their
+   %(signups)s sign-ups" (not "sample"), counted with one
+   `Signup.objects.filter(session__is_example=True).count()`, lists the
+   example sessions' titles, and adds a warning when any of those sign-ups
+   has a non-empty email: "Some of these sign-ups have an email address and
+   may come from real families. They are removed without an email."
+8. **The stale hint.** `signups/templates/admin/signups/session/change_form.html`
+   tells organisers to run `manage.py demo --remove`; replace it with a
+   link to the remove view (for users with delete permission; others get
+   no hint), and update `tests/test_demo.py::test_admin_change_form_hint`.
+9. **Styles** use the admin variables the coming-up card uses
+   (`--hairline-color`, `--border-color`, `--darkened-bg`,
+   `--body-quiet-color`, `--primary`), scoped under `.first-steps`.
+10. **Tests** follow tests/test_coming_up.py (`CaptureQueriesContext`,
+    warm the permission cache with one request first; the card adds at
+    most two queries over the hidden case), `staff_client` extended with
+    `theming.change_appearance`, `make_session(is_example=True)`.
