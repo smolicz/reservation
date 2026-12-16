@@ -314,3 +314,15 @@ A read-only check against the code. Where this section and §2 disagree, this se
   - **Accessibility:** «End preview» is a 44 px target. The band is not a landmark and
     makes nothing `inert`. `theme-color`, `data-mode` and `data-motion` follow the
     preview, as they should.
+
+## 5. Built (Rulings 1040a–)
+
+Where the build differs from or adds to §2 and §4, these record what was done.
+
+- **Ruling 1040a — the token is `signing.dumps({"c": code, "u": until}, salt=SALT)`.**
+  Django 5.2's `signing.dumps` has no `compact` argument (Ruling 1024 names one); its JSON
+  serializer already writes without spaces. A token is about 200 characters.
+- **Ruling 1040b — an ended link has ended, whatever its code.** `read_token` checks the
+  signature and the payload's shape, then the end, then the code. A link whose 48 hours are
+  over answers 410 even when a later version can no longer read its code, so it says what
+  happened rather than «not found».
