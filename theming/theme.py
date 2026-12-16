@@ -234,6 +234,23 @@ class Theme:
     # The organiser area's (light, dark) palettes when they are not light and dark: without the
     # glow or the grain, which step the families' colours (Rulings 1508, 1540e, 2322).
     admin_palettes: tuple[Palette, Palette] | None = None
+    welcome_style: str = "plain"  # "plain" or "headline": how the home page shows the welcome text (Ruling 2723)
+
+    @property
+    def welcome_words(self) -> tuple[str, str, bool] | None:
+        """The welcome text as a headline (Rulings 2703, 2723): (the first line, the rest, whether
+        the first line is long), each part stripped and the rest keeping its own line breaks; a
+        first line of more than 90 characters is long (Ruling 2705). None with the plain style,
+        without a text, or when the text starts with a blank line: the text then shows plain.
+        (The form strips the text, so only a row written elsewhere starts with one.)"""
+        if self.welcome_style != "headline" or not self.welcome_text:
+            return None
+        text = self.welcome_text.replace("\r\n", "\n").replace("\r", "\n")
+        lead, _break, rest = text.partition("\n")
+        lead = lead.strip()
+        if not lead:
+            return None
+        return lead, rest.strip(), len(lead) > 90
 
     @property
     def icon_url(self) -> str:
@@ -386,6 +403,13 @@ def cover_tint_of(appearance: Appearance) -> str:
     return str(tint) if tint in Appearance.CoverTint.values else "none"
 
 
+def welcome_style_of(appearance: Appearance) -> str:
+    """How the home page shows the welcome text (Ruling 2723): the stored style if this version
+    knows it, else plain. Only a known value: the page's markup follows it."""
+    style = appearance.welcome_style
+    return str(style) if style in Appearance.WelcomeStyle.values else "plain"
+
+
 def edge_of(appearance: Appearance) -> str:
     """The edge the pages draw, decided once (Ruling 1702): the stored shape with the header in
     the club colour, if this version knows it; straight with the light header, whose band is
@@ -453,6 +477,7 @@ def theme_from(appearance: Appearance) -> Theme:
     return Theme(
         club_name=club_name_of(appearance),
         welcome_text=appearance.welcome_text,
+        welcome_style=welcome_style_of(appearance),
         light=light,
         dark=dark,
         font_stack=FONT_STACKS.get(appearance.font, FONT_STACKS["standard"]),

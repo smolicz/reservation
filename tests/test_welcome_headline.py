@@ -67,3 +67,76 @@ def test_the_look_scripts_do_not_name_it():
     for name in ("look-mix.js", "look-code.js"):  # «Try a new look» and the look code
         script = (ROOT / "theming/static/theming" / name).read_text(encoding="utf-8")
         assert "welcome" not in script, name
+
+
+# --- the theme and the split (Rulings 2703, 2723; plan task 2) -----------------------------------
+
+from django.utils import timezone  # noqa: E402
+
+from tests.test_appearance_admin import set_appearance  # noqa: E402
+from theming.theme import Theme, current_theme, preview_theme, theme_from, welcome_style_of  # noqa: E402
+
+LONG = "x" * 91  # one more than the 90 a headline keeps its large size for (Ruling 2705)
+
+
+def words(text, style="headline"):
+    return theme_from(Appearance(welcome_text=text, welcome_style=style)).welcome_words
+
+
+@pytest.mark.parametrize("stored, effective", [
+    ("plain", "plain"), ("headline", "headline"),
+    ("", "plain"), ("HEADLINE", "plain"), (" headline", "plain"), ("big", "plain"),  # written outside the form
+])
+def test_the_style_the_page_shows(stored, effective):
+    assert welcome_style_of(Appearance(welcome_style=stored)) == effective
+    assert theme_from(Appearance(welcome_style=stored, welcome_text="Hello")).welcome_style == effective
+
+
+def test_the_theme_carries_it_plain_by_default():
+    assert Theme.__dataclass_fields__["welcome_style"].default == "plain"
+    assert theme_from(Appearance()).welcome_style == "plain"
+    assert current_theme().welcome_style == "plain"
+    set_appearance(welcome_style="headline")
+    assert current_theme().welcome_style == "headline"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("Willkommen!", ("Willkommen!", "", False)),  # no break: all first line
+    ("Willkommen!\nWir basteln jeden Mittwoch.", ("Willkommen!", "Wir basteln jeden Mittwoch.", False)),
+    ("Willkommen!\r\nWir basteln jeden Mittwoch.", ("Willkommen!", "Wir basteln jeden Mittwoch.", False)),
+    ("Willkommen!\rWir basteln.", ("Willkommen!", "Wir basteln.", False)),  # an old Mac's line end
+    # The rest keeps its own breaks, a blank line included; both parts are stripped.
+    ("  Hallo  \n\nZeile eins\nZeile zwei\n\nZeile vier  \n", ("Hallo", "Zeile eins\nZeile zwei\n\nZeile vier", False)),
+    ("Hallo\r\nZeile eins\r\nZeile zwei", ("Hallo", "Zeile eins\nZeile zwei", False)),
+    ("Hallo\n   \n", ("Hallo", "", False)),  # a rest of blanks is none
+    ("x" * 90 + "\nrest", ("x" * 90, "rest", False)),
+    (LONG + "\nrest", (LONG, "rest", True)),
+    (LONG, (LONG, "", True)),
+    (" " + "x" * 90 + " \nrest", ("x" * 90, "rest", False)),  # counted once stripped
+])
+def test_the_split(text, expected):
+    assert words(text) == expected
+
+
+@pytest.mark.parametrize("text", ["\nHallo", "   \nHallo", "\r\nHallo\nmehr", "", "   "])
+def test_no_first_line_no_headline(text):
+    """Ruling 2703: a text that starts with a blank line shows plain (the form strips it, so only
+    a row written elsewhere); no text, nothing."""
+    assert words(text) is None
+
+
+@pytest.mark.parametrize("text", ["Willkommen!", "Willkommen!\nmehr", LONG])
+def test_plain_or_unknown_never_splits(text):
+    assert words(text, "plain") is None
+    assert words(text, "big") is None
+
+
+def test_a_planned_look_and_a_previewed_look_keep_the_saved_style():
+    """Ruling 2702: not a look, so neither a plan nor a look code's preview sets it aside."""
+    set_appearance(welcome_style="headline", welcome_text="Hallo\nmehr")
+    today = timezone.localdate()
+    PlannedLook.objects.create(name="Winter", starts_on=today, ends_on=today, layout="cards", accent="#aa3300")
+    theme = current_theme()
+    assert theme.layout == "cards" and theme.welcome_words == ("Hallo", "mehr", False)
+    look = {name: getattr(Appearance.load(), name) for name in LOOK} | {"layout": "list"}
+    assert preview_theme(look).welcome_style == "headline"
