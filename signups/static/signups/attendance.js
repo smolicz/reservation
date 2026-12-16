@@ -27,6 +27,9 @@
       button.setAttribute("aria-pressed", String(!!data.arrived));
       button.value = next;
       form.querySelector("input[name=arrived]").value = next;
+      // Paper says what the button says (Ruling 975).
+      var square = form.parentNode.querySelector(".tick");
+      if (square) square.textContent = data.arrived ? "\u2713" : "";
       live.textContent = data.line;
       var step = document.querySelector(".attendance-no-shows button");
       if (step) { step.textContent = data.step; step.disabled = !data.absent; }

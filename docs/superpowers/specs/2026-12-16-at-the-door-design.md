@@ -333,3 +333,19 @@ Where the build differs from or adds to §3 and §5, these record what was done.
   - `attendance.js` is 1777 bytes, under its 1800 cap.
   - The tests are in `tests/test_door_count.py`, and the JSON test's expected answer
     gained the two keys.
+
+## The code review (Ruling 975)
+
+- **Ruling 975 — the printed square follows a tick made without a reload.**
+  - The script changed the button, the hidden input, the live line and the no-show step,
+    but not the row's square. On paper, that square holds ✓ for every family that
+    arrived (Rulings 680, 699).
+  - So a list printed after ticks at the door, without a reload, showed empty squares for
+    the families just ticked, and ✓ for a family just unticked.
+  - After a saved tick, the script now writes ✓ into the row's `.tick`, or empties it.
+  - On a page where the organiser can tick, the square is shown only on paper. Its
+    `role="img"` and label from the page load stay as they were: hidden on screen,
+    nothing reads them.
+  - `attendance.js` is 1960 bytes. Its cap goes from 1800 to 2000.
+  - Tests: two node tests in `tests/test_at_the_door.py` run the script against a
+    stand-in page. Both failed before the fix.

@@ -3,6 +3,9 @@
 Rulings 671-684 (§3) and 685-700 (§5) of docs/superpowers/specs/2026-12-16-at-the-door-design.md.
 """
 import importlib
+import json
+import shutil
+import subprocess
 import re
 from datetime import datetime, timedelta
 from io import StringIO
@@ -547,7 +550,7 @@ def test_printing_hides_the_forms_and_the_line_and_shows_the_square(admin_client
 # ---- the script ----
 
 def test_the_script_is_small_plain_and_loaded_only_on_this_page(admin_client):
-    assert 0 < SCRIPT.stat().st_size <= 1800
+    assert 0 < SCRIPT.stat().st_size <= 2000  # Ruling 975
     text = SCRIPT.read_text()
     assert '"X-Requested-With": "fetch"' in text and 'credentials: "same-origin"' in text
     assert 'fd.set("arrived", button.value)' in text
@@ -581,3 +584,51 @@ def test_coming_up_says_record_attendance_today_and_while_under_way(admin_client
     html = admin_client.get("/admin/", **EN).content.decode()
     [found] = re.findall(rf'<a href="{re.escape(url(s))}"[^>]*>([^<]*)</a>', html)
     assert found == label
+
+
+# ---- Ruling 975: the printed square follows the script's ticks ----
+
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+
+# The page, as far as the script sees it: one row's form, the square before it, the live line.
+TICK_PAGE = r"""
+const [script, answer, before] = process.argv.slice(1);
+const square = { textContent: before };
+const attrs = {};
+const button = { value: before ? "0" : "1", disabled: false, setAttribute: (k, v) => (attrs[k] = v) };
+const hidden = { value: button.value };
+const form = {
+  action: "/tick", parentNode: { querySelector: (s) => (s === ".tick" ? square : null) },
+  querySelector: (s) => (s === "button.arrive" ? button : s === "input[name=arrived]" ? hidden : null),
+};
+let submit;
+const live = { textContent: "", dataset: { error: "E" } };
+globalThis.document = {
+  activeElement: null, body: {},
+  querySelector: (s) => (s === ".attendance-live" ? live : null),
+  addEventListener: (type, fn) => (submit = fn),
+};
+globalThis.FormData = class { set() {} };
+globalThis.fetch = () => Promise.resolve({ ok: true, json: () => JSON.parse(answer) });
+require(script);
+submit({ target: form, preventDefault() {} });
+setTimeout(() => console.log(JSON.stringify({ square: square.textContent, pressed: attrs["aria-pressed"], line: live.textContent })), 50);
+"""
+
+
+def tick_in_node(answer, before=""):
+    out = subprocess.run(["node", "-e", TICK_PAGE, str(SCRIPT), json.dumps(answer), before],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+@needs_node
+def test_a_tick_without_a_reload_prints_its_square():
+    seen = tick_in_node({"line": "1 of 2 here", "arrived": True, "step": "S", "absent": 1})
+    assert seen == {"square": "✓", "pressed": "true", "line": "1 of 2 here"}
+
+
+@needs_node
+def test_an_untick_without_a_reload_prints_an_empty_square():
+    seen = tick_in_node({"line": "0 of 2 here", "arrived": False, "step": "S", "absent": 2}, before="✓")
+    assert seen == {"square": "", "pressed": "false", "line": "0 of 2 here"}

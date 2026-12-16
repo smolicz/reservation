@@ -469,3 +469,15 @@ edges in this round. Each gets a ruling and a test that fails first.
 - **Ruling 886 — not changed.** The review's other checks hold. A row lock for every
   Save was considered and refused: `update_fields` closes the gap without holding a lock
   while emails go out.
+
+## The code review (Ruling 976)
+
+- **Ruling 976 — in English, a month-first date could hide the note. Round 49 settles it.**
+  - The note's script reads a date whose first number isn't four digits as day first
+    (Ruling 883). Django's English formats also take `06/05/2027` as month first. Typing
+    that on the English page changed the date on Save while the note stayed hidden, with
+    its "Only a correction" box inside it.
+  - The German page was never affected: its formats are day first.
+  - Round 49 replaces the date box with the browser's own date field. Its value is always
+    `YYYY-MM-DD` in every language, and the script reads that as it is. So the fix is round
+    49's, and its test is written when round 49 lands.
