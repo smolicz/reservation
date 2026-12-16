@@ -345,6 +345,10 @@ def send_note(session, text: str, include_waiting: bool, user, now=None) -> Sess
     now = now or timezone.now()
     text = normalise_note(text)
     with transaction.atomic():
+        # The lock keeps a second request out until this one has stored its note. On
+        # SQLite select_for_update does nothing: there the guard relies on
+        # transaction_mode=IMMEDIATE (config/settings.py), which takes the write lock
+        # as the transaction begins.
         locked = Session.objects.select_for_update().get(pk=session.pk)
         earlier = locked.notes.filter(text=text, sent_at__gte=now - NOTE_REPEAT_WINDOW).first()
         if earlier is not None:

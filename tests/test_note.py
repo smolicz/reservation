@@ -3,6 +3,7 @@ import datetime as dt
 import html as htmllib
 import logging
 import re
+import threading
 from datetime import timedelta
 from io import StringIO
 
@@ -12,6 +13,7 @@ from django.contrib.auth.models import Permission, User
 from django.contrib.messages import get_messages
 from django.core import mail
 from django.core.management import call_command
+from django.db import connection
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone, translation
@@ -21,6 +23,7 @@ from modules.notifications import NotificationError
 from signups import messages, services
 from signups.links import signup_urls
 from signups.models import Session, SessionNote, Signup
+from signups import notes
 from signups.notes import note_allowed, note_recipients
 from tests.factories import make_session, make_signup
 
@@ -243,6 +246,46 @@ def test_the_same_note_again_within_ten_minutes_is_refused_with_the_local_time(o
     assert str(refused.value) == "This note was already sent at 14:02."
     assert len(mail.outbox) == 1
     assert SessionNote.objects.count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_sends_of_the_same_note_at_once_send_it_once(monkeypatch, organiser):
+    """A double click arrives as two requests at the same moment: the session lock makes
+    the second wait until the first has stored its note, and then refuses."""
+    s = make_session()
+    make_signup(s, email="anna@example.ch")
+    make_signup(s, email="bruno@example.ch")
+    both_inside = threading.Barrier(2)
+    original = notes.note_recipients
+
+    def slow_recipients(session, include_waiting):
+        try:  # past the duplicate check: hold the transaction open for the other request
+            both_inside.wait(timeout=0.5)
+        except threading.BrokenBarrierError:
+            pass  # the other request is waiting for the lock, as it should
+        return original(session, include_waiting)
+
+    monkeypatch.setattr(notes, "note_recipients", slow_recipients)
+    results = [None, None]
+
+    def run(index):
+        try:
+            results[index] = services.send_note(
+                Session.objects.get(pk=s.pk), "Bring shoes", False, organiser
+            )
+        except Exception as exc:  # the outcome this test checks
+            results[index] = exc
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=run, args=(i,)) for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(type(r).__name__ for r in results) == ["NoteAlreadySent", "SessionNote"], results
+    assert SessionNote.objects.count() == 1
+    assert sorted(m.to[0] for m in mail.outbox) == ["anna@example.ch", "bruno@example.ch"]
 
 
 def test_the_same_note_after_ten_minutes_or_another_text_is_sent(organiser):
