@@ -1,4 +1,4 @@
-"""German for round 16 (earlier looks): the row heading and the date line."""
+"""German for round 16 (earlier looks): the row heading, the date line and what differs."""
 from datetime import datetime, timedelta, timezone as dt_timezone
 
 import pytest
@@ -28,5 +28,17 @@ def test_recently_used_in_german(admin_client):
     EarlierLook.objects.create(**{**OLD, "font": "classic"}, used_until=datetime(2025, 3, 2, 17, 0, tzinfo=dt_timezone.utc))
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
     assert ">Zuletzt verwendet</h3>" in html
-    assert "<small>bis 16. Dez, 06:12</small>" in html
-    assert "<small>bis 2. Mär 2025, 18:00</small>" in html
+    # German abbreviations take a full stop; March is not shortened.
+    assert "<small>bis 16. Dez., 06:12</small>" in html
+    assert "<small>bis 2. März 2025, 18:00</small>" in html
+
+
+def test_what_differs_in_german(admin_client):
+    """Ruling 152 in German: the fields that differ and the colour for screen readers."""
+    set_appearance(accent="#a23b72", font="rounded", corners="soft", dark_mode="auto")
+    EarlierLook.objects.create(**OLD, used_until=NOW - timedelta(hours=1))
+    EarlierLook.objects.create(**{**OLD, "corners": "round", "dark_mode": "off"}, used_until=NOW - timedelta(hours=2))
+    html = admin_client.get(CHANGE_URL, **DE).content.decode()
+    assert "Modern · Vereinsfarbe · Leicht gerundet · Wie das Gerät" in html
+    assert "Modern · Vereinsfarbe · Stark gerundet · Immer hell" in html
+    assert '<span class="visually-hidden">Farbe #1F6F5C</span>' in html
