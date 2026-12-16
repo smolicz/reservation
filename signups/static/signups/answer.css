@@ -1,0 +1,9 @@
+/* The box for a session's question (Rulings 1614, 1630), after site.css, which has no room:
+   the text inputs' look, and 17 px text, so a phone does not zoom in on it. */
+.answer textarea {
+  display: block; width: 100%; min-height: 3rem; padding: .5rem .75rem;
+  font: inherit; font-size: 1.0625rem; line-height: 1.4; color: var(--text);
+  background: var(--card); border: 1.5px solid var(--border); border-radius: calc(var(--radius) * .8);
+  resize: vertical;
+}
+.answer textarea[aria-invalid="true"] { border-color: var(--bad); }

@@ -164,3 +164,20 @@ these bind.
   «Deleted N sign-ups.» has none (management commands speak English only). It clears the
   sessions whose end is 24 hours ago or more, the same moment `answers_expired` turns
   true, so no answer is kept a moment after the pages stopped showing it.
+- **1650d – The length error.** The answer's only error is the club's own sentence, like
+  the form's others (Ruling 601): «Please shorten your answer to 500 characters (it has
+  520).», on the sign-up form and the manage page (the admin keeps Django's words). In the
+  error summary it comes last, after the people error, as the box comes after the numbers.
+- **1650e – Sent again without the box.** `request_signup(..., answer=None)`: None means
+  the form had no box. A pending sign-up sent again then keeps its answer (the question was
+  removed meanwhile, Ruling 1634); a string, even an empty one, replaces it. A new sign-up
+  without a box has none.
+- **1650f – The browser keeps nothing.** The box carries `autocomplete="off"`, so the
+  browser keeps no form history of it and does not fill it back in from the session
+  history, and `spellcheck="false"`, so a browser's spelling service that sends text to a
+  server never gets it. Its help line is the form field's `help_text`, shown under the box
+  as `<p class="hint" id="answer-help">`.
+- **1650g – No cache keeps a page with an answer.** A family page that holds an answer is
+  sent with `Cache-Control: private, no-store`, as the admin's pages are: the sign-up form
+  sent back with an answer in its box (an error, too many attempts), and the manage page
+  that shows one. A page with an empty box is cached as before.

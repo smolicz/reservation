@@ -162,8 +162,13 @@ def _join_waiting_list(signup: Signup, now) -> None:
     signup.save(update_fields=["status", "waiting_since", "cancelled_at"])
 
 
-def request_signup(session, *, name, email, adults, children, now=None):
+def request_signup(session, *, name, email, adults, children, answer=None, now=None):
     """Start a sign-up, or re-send the right link if this email is already known.
+
+    ``answer`` is the answer to the session's question; None when the form had no box. A
+    pending sign-up sent again takes the new name, numbers and answer; without a box it
+    keeps its answer. A confirmed or waiting one only gets its link: nothing of it changes
+    (Rulings 1624, 1650e).
 
     Returns (signup, created). NotificationError from the sender propagates.
     """
@@ -176,7 +181,8 @@ def request_signup(session, *, name, email, adults, children, now=None):
         try:
             with transaction.atomic():
                 signup = Signup.objects.create(
-                    session=session, name=name, email=email, adults=adults, children=children
+                    session=session, name=name, email=email, adults=adults, children=children,
+                    answer=answer or "",
                 )
             created = True
         except IntegrityError:  # the same email arrived twice at the same moment
@@ -185,7 +191,11 @@ def request_signup(session, *, name, email, adults, children, now=None):
     if signup.status == Signup.Status.PENDING:
         if not created:
             signup.name, signup.adults, signup.children = name, adults, children
-            signup.save(update_fields=["name", "adults", "children"])
+            fields = ["name", "adults", "children"]
+            if answer is not None:
+                signup.answer = answer
+                fields.append("answer")
+            signup.save(update_fields=fields)
         get_identity().start(signup)
     else:
         get_notifier().send(signup, messages.build_message(messages.MANAGE_LINK, signup))

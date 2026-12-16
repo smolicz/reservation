@@ -9,6 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.cache import patch_cache_control
 from django.utils.formats import date_format
 from django.utils.http import parse_etags, url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _, pgettext
@@ -168,12 +169,12 @@ def privacy(request):
 def session_detail(request, public_id):
     session = get_object_or_404(Session, public_id=public_id)
     now = timezone.now()
-    form = SignupForm()
+    form = SignupForm(session=session)
     send_error = None
     status = 200
 
     if request.method == "POST" and session.is_open(now):  # open or full: both take sign-ups
-        form = SignupForm(request.POST)
+        form = SignupForm(request.POST, session=session)
         if not ratelimit.allow(request):
             form.add_error(None, _("Too many attempts. Please try again later."))
             status = 429
@@ -188,6 +189,7 @@ def session_detail(request, public_id):
                     email=form.cleaned_data["email"],
                     adults=form.cleaned_data["adults"],
                     children=form.cleaned_data["children"],
+                    answer=form.cleaned_data.get("answer"),  # None without a question
                 )
             except NotificationError:
                 send_error = _("We could not send the email. Please try again in a moment.")
@@ -225,7 +227,16 @@ def session_detail(request, public_id):
         "form": form,
         "send_error": send_error,
     }
-    return render(request, "signups/session_detail.html", context, status=status)
+    response = render(request, "signups/session_detail.html", context, status=status)
+    if form.is_bound and "answer" in form.fields and (form.data.get("answer") or "").strip():
+        keep_answer_from_caches(response)  # sent back with the answer in its box
+    return response
+
+
+def keep_answer_from_caches(response) -> None:
+    """A family page that holds an answer is kept by no cache, the browser's own included,
+    as the organisers' pages are (Ruling 1650g)."""
+    patch_cache_control(response, private=True, no_store=True)
 
 
 def _card_meta(session) -> dict:

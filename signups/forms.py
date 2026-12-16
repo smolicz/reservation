@@ -28,6 +28,14 @@ NUMBER_ERRORS = {"min_value": NUMBER_RANGE, "max_value": NUMBER_RANGE, "invalid"
 
 # The longest answer kept (Ruling 1603); Signup.answer's max_length.
 MAX_ANSWER = 500
+# The answer's help line, under its box on the sign-up form and on the manage page (Ruling 1603).
+ANSWER_HELP = _(
+    "Optional. Only the club's organising team sees your answer, and it is deleted the day after the session."
+)
+# The help line's id, which the box names as its description (Ruling 1614).
+ANSWER_HELP_ID = "answer-help"
+# Translators: under the answer to a session's question, on the sign-up form and on the page to change a sign-up, when it is too long. %(limit_value)d is the most characters allowed, %(show_value)d how many were typed.
+ANSWER_TOO_LONG = _("Please shorten your answer to %(limit_value)d characters (it has %(show_value)d).")
 
 
 class AnswerField(forms.CharField):
@@ -42,6 +50,27 @@ class AnswerField(forms.CharField):
 
     def to_python(self, value):
         return normalise_note(super().to_python(value))
+
+
+def add_answer(form, session) -> None:
+    """Give a family's form the box for the session's question, if it asks one (Rulings 1601,
+    1622): labelled with the question, three rows, its help line as its description.
+
+    The browser keeps no form history of it, does not fill it back in from the history
+    and sends it to no spelling service (Ruling 1650f)."""
+    if session is None or not session.question:
+        return
+    form.fields["answer"] = AnswerField(
+        label=session.question, help_text=ANSWER_HELP, error_messages={"max_length": ANSWER_TOO_LONG},
+        widget=forms.Textarea(attrs={"rows": 3, "autocomplete": "off", "spellcheck": "false"}),
+    )
+    form.fields["answer"].widget.attrs["aria-describedby"] = ANSWER_HELP_ID
+
+
+def describe_answer_error(form) -> None:
+    """Name the answer's error first in its description, as for the email field (Ruling 1622)."""
+    if "answer" in form.fields and form.has_error("answer"):
+        form.fields["answer"].widget.attrs["aria-describedby"] = f"{form['answer'].auto_id}_error {ANSWER_HELP_ID}"
 
 
 class NumbersForm(forms.Form):
@@ -110,14 +139,19 @@ class SignupForm(NumbersForm):
 
     field_order = ["name", "email", "adults", "children"]
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, session=None, **kwargs):
+        """With a ``session`` that asks a question, the form has its box, last; else the form
+        is as before and a posted answer is ignored (Ruling 1622). The editor's preview
+        passes none."""
         super().__init__(*args, **kwargs)
         self.fields["name"].widget.attrs["autocomplete"] = "name"
         _address_attributes(self)
+        add_answer(self, session)
 
     def full_clean(self):
         super().full_clean()
         _describe_email_error(self)
+        describe_answer_error(self)
         # The people error sits under the numbers, in #people-error (Ruling 615).
         if self.people_errors():
             self.fields["adults"].widget.attrs["aria-describedby"] = "people-error"
@@ -137,13 +171,15 @@ class SignupForm(NumbersForm):
     def summary(self):
         """The error summary's entries (Rulings 598, 615): (field id, message) for each error,
         in the form's order, the people error pointing at the adults. The honeypot and
-        the errors that belong to no field (too many attempts) are not listed."""
+        the errors that belong to no field (too many attempts) are not listed. The answer's
+        only error, its length, comes last, under the numbers as on the page (Ruling 1650d)."""
         entries = [
             (self[name].auto_id, message)
             for name in ("name", "email", "adults", "children")
             for message in self.errors.get(name, [])
         ]
-        return entries + [(self["adults"].auto_id, message) for message in self.people_errors()]
+        entries += [(self["adults"].auto_id, message) for message in self.people_errors()]
+        return entries + [(self["answer"].auto_id, message) for message in self.errors.get("answer", [])]
 
 
 class MySignupsForm(forms.Form):

@@ -3,6 +3,7 @@
 {% block title %}{% if form.errors or send_error %}{% translate "Error:" %} {% endif %}{% if state == "cancelled" %}{% blocktranslate with title=session.title %}Cancelled: {{ title }}{% endblocktranslate %}{% else %}{{ session.title }}{% endif %} – {{ club_name }}{% endblock %}
 {% block meta %}{% blocktranslate asvar description with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" start=session.starts_at|date:"H:i" end=session.ends_at|date:"H:i" place=session.place %}{{ weekday }}, {{ day }} · {{ start }}–{{ end }} · {{ place }}{% endblocktranslate %}{% if picture %}{% with image=site_url|add:picture_small_url %}{% include "signups/_meta.html" with title=session.title description=description path=request.path image=image image_width=picture.small_width image_height=picture.small_height image_alt=picture.description %}{% endwith %}{% elif card_url %}{% with image=site_url|add:card_url %}{% include "signups/_meta.html" with title=session.title description=description path=request.path image=image image_width=1200 image_height=630 image_type="image/jpeg" image_alt=card_alt %}{% endwith %}{% else %}{% include "signups/_meta.html" with title=session.title description=description path=request.path %}{% endif %}{% endblock %}
 {% block scripts %}{% if show_signup_bar %}<link rel="stylesheet" href="{% static 'signups/signup-bar.css' %}">
+{% endif %}{% if show_signup_bar and "answer" in form.fields %}<link rel="stylesheet" href="{% static 'signups/answer.css' %}">
 {% endif %}{% if state == "open" or state == "full" %}<script src="{% static 'signups/steppers.js' %}" defer></script>
 <script src="{% static 'signups/address.js' %}" defer></script>{% endif %}{% if state == "open" %}
 <script src="{% static 'signups/share.js' %}" defer></script>{% endif %}{% endblock %}
@@ -48,7 +49,9 @@
         <div class="field number">{{ form.adults.label_tag }}{{ form.adults }}{{ form.adults.errors }}</div>
         <div class="field number">{{ form.children.label_tag }}{{ form.children }}{{ form.children.errors }}</div>
         {% with people=form.people_errors %}{% if people %}<div id="people-error">{{ people }}</div>{% endif %}{% endwith %}
-      </div>
+      </div>{% if "answer" in form.fields %}{# The session's question, under the numbers (Rulings 1601, 1614). #}
+      <div class="field answer">{{ form.answer.label_tag }}{{ form.answer }}{{ form.answer.errors }}
+        <p class="hint" id="answer-help">{{ form.answer.help_text }}</p></div>{% endif %}
       <div class="hp" aria-hidden="true"><label for="{{ form.website.id_for_label }}">Website</label>{{ form.website }}</div>
       <button type="submit">{% if state == "full" %}{% translate "Join the waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</button>
     </form>
