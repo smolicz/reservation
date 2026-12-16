@@ -145,32 +145,38 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    Choose a category in the filter row.
    **Expect:** only its sessions, and the card now offers that category's calendar,
    with a smaller line for the whole club calendar.
-2. Open your new session and sign up with a mistyped address such as
+2. On a phone, open a session that takes sign-ups and scroll slowly down.
+   **Expect:** a **Sign up · … places left** bar (**Join the waiting list** when full)
+   at the bottom of the screen; when the form comes up, the bar stops just above it and
+   scrolls away with the page. Tapping the bar jumps to the form. There is no bar on a
+   wide screen, nor on a session that is cancelled or has taken place. In the home list
+   a session with a fee shows it under the place.
+3. Open your new session and sign up with a mistyped address such as
    `anna@gmial.com`.
    **Expect:** "Did you mean anna@gmail.com?"; one tap corrects it.
-3. Leave the name empty and tap **Sign up**.
+4. Leave the name empty and tap **Sign up**.
    **Expect:** the page comes back at the form with «Please check your details» at its
    top, focused, and the tab title starts with «Error:». Its link «Please enter your
    name.» moves you to the name field.
-4. Sign up for real.
+5. Sign up for real.
    **Expect:** the next page names the address the email went to. The email is in the
    server's terminal; open its confirmation link.
-5. Use the link in the email to change the number of people.
+6. Use the link in the email to change the number of people.
    **Expect:** «Saved: …» with the new numbers at the top of the page.
    Then tap **Deregister**.
    **Expect:** the question «Deregister from “…”?», focused, saying what happens to
    your places. **Keep my sign-up** changes nothing; **Yes, deregister** deregisters.
-6. Sign up so that three places or fewer are left.
+7. Sign up so that three places or fewer are left.
    **Expect:** on the home page the session's «places left» chip turns amber.
    Fill the session (maximum 4), then sign up once more.
    **Expect:** the form is now headed **Waiting list** and gives a number on the list.
    Deregister one of the families: the first waiting family moves up and gets an email.
-7. **Add to calendar** and **Tell others** on the session page.
+8. **Add to calendar** and **Tell others** on the session page.
    **Expect:** at the end of the page, **More sessions**: up to three other coming
    sessions, those in the same category first, and a link **All sessions**.
-8. Switch the phone to dark mode.
+9. Switch the phone to dark mode.
    **Expect:** the pages follow (unless the look says always light).
-9. Choose **Deutsch** / **English** at the bottom of the page.
+10. Choose **Deutsch** / **English** at the bottom of the page.
 
 ## 5. Back as organiser
 

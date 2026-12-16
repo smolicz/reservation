@@ -241,3 +241,49 @@ Where they differ from §2 and §3, these win.
   rounds edit the head of session_detail.html, and round 42's "None renders as today"
   goldens may need re-taking after this round lands. That merge belongs to the main
   session, not the builder.
+
+## 5. Built (Rulings 732a–)
+
+What the build decided where §2 and §4 left room or did not fit as written.
+
+- **Ruling 732a — round 41's page hashes are re-taken.** test_card_style pins the
+  served home pages and session page by their sha256. They are not in Ruling 730's
+  list, but the joiners change the home pages and the wrapper, the bar and its sheet
+  change the session page. Each was re-taken after a diff of the page before and after
+  showed only those changes. Nothing else in the test moves.
+- **Ruling 732b — the bar's top corners, capped at the card's radius.** The bar takes
+  `--r: min(var(--radius-button), var(--radius))` for its top corners. Square and soft
+  are as Ruling 628 says (4px, 10px). With round corners the button radius is 999px:
+  a 320px bar would become a dome whose edges cut under its label (seen in the browser
+  check), so it takes the card's 18px there.
+- **Ruling 732c — the safe area adds to the button's padding.** Ruling 628's
+  `padding-bottom: env(safe-area-inset-bottom)` would replace `.button`'s own .625rem
+  and set the label low. The bar has `calc(.625rem + env(safe-area-inset-bottom))`,
+  which is .625rem while the viewport stays as it is (Ruling 727).
+- **Ruling 732d — the sheet's media queries.** The sticking rules, the wrapper's
+  padding and the scroll padding sit in `@media (max-width: 47.99rem)`, as cards.css
+  writes its one-column query, so wide screens keep their gap to the form. One rule,
+  `@media (min-width: 48rem), print`, hides the bar on wide screens and on paper. The
+  sheet also has the forced-colours rule of Ruling 628, which Ruling 722's list leaves
+  out. It is 858 bytes against its 900 cap.
+- **Ruling 732e — the end time is converted by the filter.** Django's
+  `expects_localtime` converts only the filter's value, not its argument, so
+  `time_range` converts the end time with `template_localtime` itself. Both times are
+  in Zurich time, as Ruling 729 asks.
+- **Ruling 732f — the header comment keeps its list of variables.** test_pattern_band
+  pins `--pattern` in site.css's first comment, so the list stays and the prose around
+  it is shorter, with the long-words comment in the body rule. That frees 172 bytes;
+  the round's rules and the way-on's ruling pointer take 184, so site.css goes from
+  20102 to 20114 bytes, under its 20200 cap.
+- **Ruling 732g — what the browser check found.** Nothing to fix. At 320, 390 and
+  767px, light and dark, German and English, the bar is at the bottom on load, settles
+  1rem above the form, leaves the wrapper's last line above it, and a tap lands the form
+  at the top; it is gone at 768 and 1280px, on paper, and after a failed sign-up it is
+  above the screen. Where the form already starts on the first screen (767px, and the
+  unlimited session at 390px in English), the bar shows in its place above the form.
+  In forced colours it has its 2px edge. Chromium centres a focused element when it
+  scrolls to it, so focus never reached the bar there; with nearest-edge scrolling, as
+  other browsers do, the 5rem scroll padding keeps a link 28px clear of it, where
+  without it the link would end under the bar. At 320px with 150% text, the chips
+  wrap only at spaces, no time range splits, and a category's dot ends its line.
+  axe-core found no violations on any of the 62 loads.

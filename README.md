@@ -14,7 +14,9 @@ page as a list or as picture cards (see **Your club's look**).
 The pages are in German and English; members can switch at the bottom of
 every page. Emails, posters and WhatsApp texts are in the club's language
 (`LANGUAGE_CODE`). Members can add a session to the phone's calendar with
-**Add to calendar** and pass it on with **Tell others**.
+**Add to calendar** and pass it on with **Tell others**. On a phone, a
+**Sign up** bar with the places left stays at the bottom of a session's page
+until the form comes up, and one tap takes the family to the form.
 
 A mistyped address is the most common reason a sign-up never counts, so the
 form helps: for "anna@gmial.com" it asks "Did you mean anna@gmail.com?" (real
