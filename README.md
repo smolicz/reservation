@@ -44,11 +44,19 @@ docker exec -it reservation python manage.py demo
 ```
 
 It only fills an installation that has no sessions yet. If the club has no
-cover picture yet, it also adds a drawn sample cover. Adding `--remove` to
-the same command deletes the examples, their sign-ups and the sample cover
-again and never touches any other session or a cover you uploaded
+cover picture yet, it also adds a drawn sample cover.
+
+The organiser area's start page then shows **First steps**: give the club
+its name, make it look like your club, add your first session and remove the
+examples, each with a link to the right page and ticked off as you go. The
+card goes away by itself once everything is done; **Hide these steps** puts
+it away until you next sign in. **Remove examples** (in the card, or on any
+example session's page) lists the example sessions, says how many sign-ups
+go with them, and after one confirmation deletes them, their sign-ups and the
+sample cover. It never touches any other session or a cover you uploaded
 yourself, so you can also try the examples on your server before the real
-sessions go in.
+sessions go in. `manage.py demo --remove` does the same from the command
+line.
 
 Then open <http://localhost:8000/admin/>, log in, and follow
 **Your first session** below. Open the session's link to sign up as a member;
@@ -150,8 +158,16 @@ A saved session's page in the organiser area has a **Share** panel:
 - **Poster (A4) with QR code** opens a page to print for a notice board or a
   door: the club's logo and colour, the title, date, place and fee, the start
   of the description, and **Sign up now** over a large QR code that opens the
-  session, with the link written out below it. **QR code (PNG)** downloads the
-  code alone, for your own flyers.
+  session, with the link written out below it. When the session has its own
+  picture, the poster shows it as a band below the title, and the text never
+  gives way to it: on a full poster the picture gets smaller or is left out.
+  **Print without picture** leaves it out on purpose, for example to save
+  ink. **QR code (PNG)** downloads the code alone, for your own flyers.
+- **Share picture:** a picture in the club's look for WhatsApp status,
+  Instagram or a chat (1080 × 1350, the shape these apps show whole): the
+  session's picture or the club's cover, a date tile, the title, the day,
+  time and place, and a QR code. **Share picture** opens the phone's share
+  menu with the picture and the WhatsApp text; **Download picture** saves it.
 
 The link, the WhatsApp text, the poster and the QR code all use the address
 in `SITE_URL`. Check that it is the club's real address before you print or
@@ -273,6 +289,11 @@ In the organiser area, open **Website → Appearance**.
   for example in WhatsApp. Choose a picture without recognisable children,
   or ask their parents first. **Remove cover picture** takes it away again.
 - **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
+- **On the home screen:** members can add the site to their phone's home
+  screen, where it opens like an app. The icon is drawn from the saved look:
+  the logo on a white tile, or the club name's first letter in the club's
+  font on the club colour. The row shows how it looks on an iPhone and on
+  Android.
 - **Welcome text:** a few words at the top of the home page.
 
 The preview below the form shows the home page in light and dark mode side
@@ -282,6 +303,11 @@ changes as you make them, including the club name, the welcome text, the
 cover's focus and a new cover picture you have chosen but not yet saved
 (nothing is uploaded before **Save**). Once you save, members see the new look
 straight away.
+
+**Recently used**, below the ready-made styles, keeps the last six looks you
+replaced, with the date each was in use until. One click puts an earlier look
+back into the form (and the preview), to compare or to undo; nothing changes
+for members until you save.
 
 Emails to members carry the club's colours, a matching font and the logo too; each one also
 has a plain-text version for mail programs that prefer it.
