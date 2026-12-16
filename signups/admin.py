@@ -12,6 +12,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.validators import MaxLengthValidator
 from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.db.models.constants import LOOKUP_SEP
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
@@ -1281,6 +1282,14 @@ class SignupAdmin(ConfirmedByDefaultMixin, AnswerBoxMixin, admin.ModelAdmin):
         if session is None or session.answers_expired() or not (session.question or obj.answer):
             fields = [name for name in fields if name != "answer"]
         return fields
+
+    def lookup_allowed(self, lookup, value, request=None):
+        """Never a filter on the answer, such as ``?answer__icontains=``: the list's search
+        looks in the name and the email only, and a health word stays out of addresses and
+        logs (Rulings 1650n, 1662). Refused, the list answers 400."""
+        if lookup.split(LOOKUP_SEP, 1)[0] == "answer":
+            return False
+        return super().lookup_allowed(lookup, value, request)
 
     def get_queryset(self, request):
         queryset = super().get_queryset(request)
