@@ -22,6 +22,7 @@ from signups.categories import category_for_feed, home_filter
 from signups.links import club_calendar_links, signup_urls
 from signups.pictures import card_url, card_version, picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
+from signups.spotlight import pick_spotlight
 from theming.theme import club_name, current_theme
 
 
@@ -74,6 +75,7 @@ def upcoming_sessions(now, limit=None):
             pic_h=F("picture__small_height"),
             pic_focus=F("picture__focus"),
             pic_large_w=F("picture__width"),  # for picture cards' srcset
+            pic_large_h=F("picture__height"),  # the spotlight's large picture (Ruling 475)
         )
         .order_by("starts_at")
         .prefetch_related("categories")  # runs after the slice below
@@ -100,13 +102,16 @@ def upcoming_sessions(now, limit=None):
 
 @require_safe
 def home(request):
-    shown = home_filter(upcoming_sessions(timezone.now()), request.GET.get("category", ""))
+    now = timezone.now()
+    shown = home_filter(upcoming_sessions(now), request.GET.get("category", ""))
+    spotlight, shown["sessions"] = pick_spotlight(shown["sessions"], now)
     chosen = shown["chosen_category"]
     return render(
         request,
         "signups/home.html",
         {
             **shown,
+            "spotlight": spotlight,
             "calendar_links": club_calendar_links(),
             "category_calendar_links": club_calendar_links(chosen) if chosen else None,
         },

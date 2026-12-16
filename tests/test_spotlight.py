@@ -1,16 +1,23 @@
 """Round 37: a session in the spotlight (Rulings 454-480)."""
 import importlib
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 
 import pytest
 from django.contrib.auth.models import Permission, User
 from django.core.management import call_command
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 
 from signups.models import Category, Session
-from tests.factories import make_session
+from signups.spotlight import pick_spotlight
+from signups.views import upcoming_sessions
+from tests.factories import make_picture, make_session
 from tests.test_admin import change_url, session_post
+from theming.admin import home_preview_context
+from theming.theme import current_theme
 
 pytestmark = pytest.mark.django_db
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
@@ -114,3 +121,143 @@ def test_a_copy_starts_with_the_tick_off(admin_client):
     body = response.content.decode()
     box = body[body.index(BOX) - 80: body.index(BOX) + 80]
     assert "checked" not in box
+
+
+# --- choosing the session (Rulings 455, 457, 468, 469) -----------------------------------
+
+NOW = datetime(2026, 12, 16, 12, 0, tzinfo=UTC)
+
+
+def row(title, days, *, spotlight=False, cancelled=False, hours=2):
+    """An unsaved session `days` from NOW as a home-page row; nothing is read from the database."""
+    starts_at = NOW + timedelta(days=days)
+    session = Session(
+        title=title, place="Hall", starts_at=starts_at, ends_at=starts_at + timedelta(hours=hours),
+        spotlight=spotlight, cancelled_at=NOW - timedelta(days=1) if cancelled else None,
+    )
+    return (session, None)
+
+
+def titles(rows):
+    return [session.title for session, _places_left in rows]
+
+
+def test_none_ticked_gives_no_spotlight_and_the_list_unchanged():
+    rows = [row("A", 1), row("B", 2)]
+    spot, rest = pick_spotlight(rows, NOW)
+    assert spot is None and rest == rows
+    assert pick_spotlight([], NOW) == (None, [])
+
+
+def test_the_earliest_ticked_session_wins_and_a_later_one_stays_in_the_list():
+    rows = [row("A", 1), row("B", 2, spotlight=True), row("C", 3, spotlight=True)]
+    spot, rest = pick_spotlight(rows, NOW)
+    assert spot is rows[1]
+    assert titles(rest) == ["A", "B", "C"]  # the list is the full programme (Ruling 457)
+
+
+def test_the_first_session_of_the_list_is_left_out_of_it():
+    rows = [row("A", 1, spotlight=True), row("B", 2), row("C", 3, spotlight=True)]
+    spot, rest = pick_spotlight(rows, NOW)
+    assert spot is rows[0]
+    assert titles(rest) == ["B", "C"]
+
+
+@pytest.mark.parametrize("first", [
+    row("Under way", -1 / 24, spotlight=True),  # started an hour ago, two hours long
+    row("Starts now", 0, spotlight=True),
+    row("Over", -1, spotlight=True),
+    row("Cancelled", 1, spotlight=True, cancelled=True),
+], ids=["under-way", "starts-now", "over", "cancelled"])
+def test_a_started_ended_or_cancelled_session_never_has_it(first):
+    rows = [first, row("Next", 2, spotlight=True)]
+    spot, rest = pick_spotlight(rows, NOW)
+    assert spot is rows[1]
+    assert titles(rest) == [first[0].title, "Next"]  # not the first row: the list stays whole
+    spot, rest = pick_spotlight([first], NOW)
+    assert spot is None and titles(rest) == [first[0].title]
+
+
+def test_several_ticked_take_turns():
+    rows = [row("Summer party", 1, spotlight=True), row("Lantern walk", 30, spotlight=True)]
+    assert pick_spotlight(rows, NOW)[0] is rows[0]
+    started = NOW + timedelta(days=1, minutes=1)  # the party has begun: the walk takes over
+    spot, rest = pick_spotlight(rows, started)
+    assert spot is rows[1] and titles(rest) == ["Summer party", "Lantern walk"]
+
+
+def test_the_home_view_passes_the_spotlight_and_the_rest(client):
+    party = make_session(title="Summer party", spotlight=True, starts_at=timezone.now() + timedelta(days=3))
+    make_session(title="Gym", starts_at=timezone.now() + timedelta(days=5))
+    context = client.get("/", **EN).context
+    assert context["spotlight"][0] == party
+    assert titles(context["sessions"]) == ["Gym"]
+    Session.objects.filter(pk=party.pk).update(spotlight=False)
+    context = client.get("/", **EN).context
+    assert context["spotlight"] is None
+    assert titles(context["sessions"]) == ["Summer party", "Gym"]
+
+
+def two_categories():
+    """Toddlers' gym first, then the crafts party (ticked); two categories, so the row shows."""
+    toddlers, crafts = Category.objects.create(name="Toddlers"), Category.objects.create(name="Crafts")
+    gym = make_session(title="Toddler gym", starts_at=timezone.now() + timedelta(days=2))
+    gym.categories.add(toddlers)
+    party = make_session(title="Craft party", spotlight=True, starts_at=timezone.now() + timedelta(days=4))
+    party.categories.add(crafts)
+    return toddlers, crafts, gym, party
+
+
+def test_with_a_category_chosen_the_spotlight_must_be_in_it(client):
+    toddlers, crafts, gym, party = two_categories()
+    context = client.get("/", {"category": crafts.slug}, **EN).context
+    assert context["spotlight"][0] == party and context["sessions"] == []
+    context = client.get("/", {"category": toddlers.slug}, **EN).context
+    assert context["spotlight"] is None and titles(context["sessions"]) == ["Toddler gym"]
+    context = client.get("/", **EN).context
+    assert context["spotlight"][0] == party and titles(context["sessions"]) == ["Toddler gym", "Craft party"]
+
+
+def test_with_a_category_chosen_the_next_ticked_session_in_it_takes_over(client):
+    toddlers, crafts, gym, party = two_categories()
+    later = make_session(title="Toddler party", spotlight=True, starts_at=timezone.now() + timedelta(days=9))
+    later.categories.add(toddlers)
+    context = client.get("/", {"category": toddlers.slug}, **EN).context
+    assert context["spotlight"][0] == later
+    assert titles(context["sessions"]) == ["Toddler gym", "Toddler party"]
+
+
+def test_the_spotlight_costs_no_query(client):
+    make_session(title="Gym", starts_at=timezone.now() + timedelta(days=2))
+    party = make_session(title="Party", starts_at=timezone.now() + timedelta(days=4))
+    client.get("/", **EN)  # warm up
+    with CaptureQueriesContext(connection) as without:
+        client.get("/", **EN)
+    Session.objects.filter(pk=party.pk).update(spotlight=True)
+    with CaptureQueriesContext(connection) as with_it:
+        client.get("/", **EN)
+    assert len(with_it.captured_queries) == len(without.captured_queries)
+
+
+def test_the_large_picture_has_its_height():
+    session = make_session()
+    picture = make_picture(session, size=(1600, 1200))
+    (listed, _places_left), = upcoming_sessions(timezone.now())
+    assert (listed.pic_large_w, listed.pic_large_h) == (picture.width, picture.height)
+
+
+def test_the_preview_shows_the_spotlight_only_among_its_three_sessions(admin_client):
+    sessions = [
+        make_session(title=f"Evening {n}", starts_at=timezone.now() + timedelta(days=n + 1)) for n in range(4)
+    ]
+    Session.objects.filter(pk=sessions[3].pk).update(spotlight=True)
+    context = home_preview_context(current_theme(), "light")
+    assert context["spotlight"] is None and len(context["sessions"]) == 3
+    Session.objects.filter(pk=sessions[1].pk).update(spotlight=True)
+    context = home_preview_context(current_theme(), "light")
+    assert context["spotlight"][0] == sessions[1]
+    assert titles(context["sessions"]) == ["Evening 0", "Evening 1", "Evening 2"]
+    Session.objects.filter(pk=sessions[0].pk).update(spotlight=True)
+    context = home_preview_context(current_theme(), "light")
+    assert context["spotlight"][0] == sessions[0]
+    assert titles(context["sessions"]) == ["Evening 1", "Evening 2"]

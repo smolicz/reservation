@@ -21,6 +21,7 @@ from signups.links import SignupUrls
 from signups.messages import CONFIRM, render_html_email
 from signups.models import Session, Signup
 from signups.pictures import process_upload
+from signups.spotlight import pick_spotlight
 from signups.views import upcoming_sessions
 from theming.forms import AppearanceForm
 from theming.icons import icons_version
@@ -364,9 +365,13 @@ def preview_context(theme, mode: str) -> dict:
 
 
 def home_preview_context(theme, mode: str) -> dict:
-    """What ``signups/home.html`` needs: the real first three upcoming sessions."""
+    """What ``signups/home.html`` needs: the real first three upcoming sessions, and the
+    spotlight when the ticked session is one of them (Ruling 470)."""
+    now = timezone.now()
+    spotlight, sessions = pick_spotlight(upcoming_sessions(now, limit=3), now)
     return {
-        "sessions": upcoming_sessions(timezone.now(), limit=3),
+        "spotlight": spotlight,
+        "sessions": sessions,
         "theme": theme,
         "theme_css": theme.css_for_mode(mode, text=True),
         "preview_mode": mode,
