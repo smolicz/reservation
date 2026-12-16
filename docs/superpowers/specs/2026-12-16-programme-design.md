@@ -202,3 +202,19 @@ line. These rulings settle it and the smaller points.
 - **Ruling 234 — the back link.** German "Zurück zur Übersicht" (the admin
   start page), so "Startseite" means only the public home page.
 - Deferred: printing a chosen calendar month ("January only").
+
+## 10. After the fixes (binding)
+
+The fixes left two cases where the last page is poor: about 25–33 tight
+rows put the QR foot alone on page 2, and titles in capitals wrap although
+they count as short.
+
+- **Ruling 246 — the QR code goes first on long sheets.** When the rows do
+  not fit one page in tight rows, the QR block (code, "All sessions and
+  sign-up", the address, the club name) moves to the top, below the period
+  line, a little smaller. The rows then simply continue on page 2, and no
+  page holds the foot alone. Sheets that fit on one page keep the foot at
+  the bottom.
+- **Ruling 247 — width, not letters.** The long-title rule estimates a
+  title's width: capitals and wide letters count more than narrow ones, so
+  "FAMILIEN-WALDTAG MIT ZNÜNI" counts as long as it prints.
