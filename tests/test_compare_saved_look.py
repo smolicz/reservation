@@ -482,3 +482,42 @@ def test_the_pinned_scripts_are_not_named_or_changed():
     text = SCRIPT.read_text(encoding="utf-8")
     for name in PINNED:
         assert name not in text, name
+
+
+# --- what «saved» shows: the preview view without the look's parameters (Rulings 2403, 2423) -------
+
+from tests.test_appearance_admin import PREVIEW_URL, set_appearance  # noqa: E402
+from tests.test_preview_home import get  # noqa: E402
+from theming.palette import build_palettes  # noqa: E402
+
+SAVED_ACCENT, TYPED_ACCENT = "#1d5fa8", "#aa3355"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", ["home", "session"])
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_only_mode_and_page_show_the_saved_look(admin_client, page, mode):
+    """The address compare.js builds: the saved row's colour and name, not a changed one."""
+    set_appearance(accent=SAVED_ACCENT, club_name="Chess Club", font="modern")
+    saved = dict(zip(["light", "dark"], build_palettes(SAVED_ACCENT)))[mode]
+    typed = dict(zip(["light", "dark"], build_palettes(TYPED_ACCENT)))[mode]
+    assert saved.accent != typed.accent
+    html = get(admin_client, mode=mode, page=page)
+    assert f"--accent:{saved.accent};" in html and f"--accent:{typed.accent};" not in html
+    assert "Chess Club" in html and "Draughts" not in html
+    changed = get(admin_client, mode=mode, page=page, accent=TYPED_ACCENT, club_name="Draughts", font="standard")
+    assert f"--accent:{typed.accent};" in changed and f"--accent:{saved.accent};" not in changed
+    assert "Draughts" in changed and "Chess Club" not in changed
+    assert changed != html
+
+
+@pytest.mark.django_db
+def test_only_mode_shows_the_saved_look_in_the_email(admin_client):
+    set_appearance(accent=SAVED_ACCENT, club_name="Chess Club")
+    response = admin_client.get(PREVIEW_URL + "email/", {"mode": "light"}, **EN)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert "Chess Club" in html and SAVED_ACCENT in html.lower()
+    typed = admin_client.get(PREVIEW_URL + "email/", {"mode": "light", "accent": TYPED_ACCENT,
+                                                       "club_name": "Draughts"}, **EN).content.decode()
+    assert "Draughts" in typed and TYPED_ACCENT in typed.lower() and SAVED_ACCENT not in typed.lower()

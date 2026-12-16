@@ -674,6 +674,15 @@ as the header, the cover or a session, and the page jumps to its setting and
 outlines it for a moment. Once you save, members see the new look straight
 away.
 
+**Show the saved look**, beside **Show**, appears once you have changed
+something. Press it and the three previews show the club's look as last
+saved, with a line that says so; press it again and your changes are back,
+exactly as before. Nothing is saved or lost by pressing it, and the form
+stays as it is. Any other change (typing, a style, **Try a new look**, the
+page switch) ends the comparison, and the previews show that change. One
+limit: a new cover picture chosen but not saved yet still shows in the page
+previews while you compare, on the saved look.
+
 **Recently used**, below the ready-made styles, keeps the last six looks you
 replaced, with the date each was in use until. One click puts an earlier look
 back into the form (and the preview), to compare or to undo; nothing changes
