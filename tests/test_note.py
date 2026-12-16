@@ -746,7 +746,9 @@ def test_preview_shows_the_email_the_count_and_the_send_button(admin_client):
     second = make_signup(s, name="Bruno")
     html = page(admin_client, s, text="Bring <shoes>\r\nand a snack")
     frame = re.search(r"<iframe[^>]*>", html).group(0)
-    assert 'sandbox=""' in frame and "title=" in frame
+    # Same origin, so the page can fit the frame to the email; never scripts inside it.
+    assert 'sandbox="allow-same-origin"' in frame and "allow-scripts" not in frame and "title=" in frame
+    assert "data-fit-height" in frame
     email = srcdoc(html)
     assert "Hello Anna," in email  # the first family, as it will get it
     assert "Bring &lt;shoes&gt;<br>and a snack" in email

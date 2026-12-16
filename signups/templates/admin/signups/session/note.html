@@ -42,6 +42,21 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 });
+// The preview frame takes the email's own height, so no empty space hangs below it.
+// The fixed height in the CSS stays for a browser without this script.
+document.addEventListener("DOMContentLoaded", function () {
+  var frame = document.querySelector(".note-preview iframe[data-fit-height]");
+  if (!frame) return;
+  function fit() {
+    try {
+      frame.style.blockSize = Math.ceil(frame.contentDocument.documentElement.getBoundingClientRect().height) + "px";
+    } catch (e) {}
+  }
+  frame.addEventListener("load", fit);
+  window.addEventListener("load", fit);
+  window.addEventListener("resize", fit);
+  if (frame.contentDocument && frame.contentDocument.readyState === "complete") fit();
+});
 </script>
 {% endblock %}
 
@@ -90,7 +105,7 @@ document.addEventListener("DOMContentLoaded", function () {
   <p>{{ goes_to }}</p>
   {% if already_sent %}<p>{{ already_sent }}</p>{% elif left_out %}<p>{{ left_out }}</p>{% endif %}
   <p class="note-subject">{% blocktranslate with subject=subject %}Subject: {{ subject }}{% endblocktranslate %}</p>
-  <iframe srcdoc="{{ preview_html }}" sandbox="" title="{% translate 'Preview' %}"></iframe>
+  <iframe srcdoc="{{ preview_html }}" sandbox="allow-same-origin" data-fit-height title="{% translate 'Preview' %}"></iframe>
   {% if count %}
     <input type="hidden" name="previewed_text" value="{{ text }}">
     <input type="hidden" name="previewed_waiting" value="{{ include_waiting|yesno:'1,0' }}">
