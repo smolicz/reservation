@@ -538,7 +538,8 @@ def test_the_cover_classes_keep_the_dark_dimming_and_the_print_rule():
     assert ".cover { display: none; }" in css.split("@media print", 1)[1]
     source = HOME.read_text(encoding="utf-8")
     assert source.count('<div class="cover') == 2
-    assert '<div class="cover{% if' in source and '<div class="cover cover-beside">' in source
+    # Round 62 appends the tint's class inside both (re-pinned by Ruling 1812).
+    assert '<div class="cover{% if' in source and '<div class="cover cover-beside{% if theme.cover.tint' in source
 
 
 def test_site_css_is_unchanged():

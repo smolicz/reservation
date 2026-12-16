@@ -1,0 +1,14 @@
+/* The cover in club colours (round 62). */
+@media screen {
+@supports (color: color-mix(in oklab, red, red)) {
+.cover-soft, .cover-duo { position: relative; isolation: isolate; }
+.cover-soft::after, .cover-duo::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.cover-soft::after { background: var(--accent); mix-blend-mode: color; opacity: .35; }
+.cover-duo { background: color-mix(in oklab, var(--second, var(--accent)) 25%, #fff); }
+.cover-duo img { --grey: grayscale(1) contrast(1.1); filter: var(--grey); mix-blend-mode: multiply; }
+.cover-duo::after { background: color-mix(in oklab, var(--accent) 65%, #000); mix-blend-mode: screen; }
+:root[data-mode="dark"] .cover-duo img { filter: var(--grey) brightness(.85); }
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) .cover-duo img { filter: var(--grey) brightness(.85); } }
+@media (forced-colors: active) { .cover::after { content: none; } .cover-duo img { --grey: ; mix-blend-mode: normal; } }
+}
+}

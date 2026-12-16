@@ -331,3 +331,314 @@ def test_after_a_failed_save_the_previews_open_with_the_typed_tint(admin_client)
     pages, _email = preview_sources(response.content.decode())
     assert all(query["cover_tint"] == ["duo"] for query in pages)
     assert stored().cover_tint == "none"
+
+
+# --- the home page (Rulings 1803, 1804, 1806, 1812; plan task 2) ---------------------------------
+
+from datetime import timedelta  # noqa: E402
+from pathlib import Path  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.template import engines  # noqa: E402
+from django.templatetags.static import static  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from signups import views  # noqa: E402
+from tests.factories import make_session, make_signup  # noqa: E402
+from tests.test_appearance_admin import PNG  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+HOME = ROOT / "signups/templates/signups/home.html"
+TINT_CSS = ROOT / "signups/static/signups/tint.css"
+SHEET = f'<link rel="stylesheet" href="{static("signups/tint.css")}">'
+# What this round adds to home.html: twice the classes, once the sheet (Ruling 1812).
+CLASSES = '{% if theme.cover.tint == "soft" %} cover-soft{% elif theme.cover.tint == "duo" %} cover-duo{% endif %}'
+LINK = ('{% if theme.cover and theme.cover.tint != "none" %}'
+        "<link rel=\"stylesheet\" href=\"{% static 'signups/tint.css' %}\">{% endif %}")
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+WRAPPER = {"band": "cover", "tall": "cover cover-tall", "beside": "cover cover-beside"}
+TINT_CLASS = {"none": "", "soft": " cover-soft", "duo": " cover-duo"}
+
+
+def home(client, path="/"):
+    response = client.get(path, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def head(html):
+    return html[:html.index("</head>")]
+
+
+def cover_div(html, classes):
+    match = re.search(r'<div class="%s"><img [^>]*></div>' % re.escape(classes), html)
+    return match.group(0) if match else None
+
+
+def test_home_html_has_the_additions_once_each():
+    source = HOME.read_text(encoding="utf-8")
+    assert source.count(CLASSES) == 2 and source.count(LINK) == 1
+    assert source.count("cover-soft") == 2 and source.count("cover-duo") == 2 and source.count("tint.css") == 1
+    # Inside the two wrappers' class attributes.
+    assert '<div class="cover{% if theme.cover.style == "tall" %} cover-tall{% endif %}' + CLASSES + '">' in source
+    assert '<div class="cover cover-beside' + CLASSES + '">' in source
+    # The last sheet of the scripts block, after cover.css (Ruling 1804).
+    scripts = source[source.index("{% block scripts %}"):]
+    scripts = scripts[:scripts.index("{% endblock %}")]
+    assert scripts.endswith(LINK) and scripts.index("signups/cover.css") < scripts.index(LINK)
+
+
+def without_this_round():
+    """Today's home.html less this round's additions."""
+    return HOME.read_text(encoding="utf-8").replace(CLASSES, "").replace(LINK, "")
+
+
+def home_now_and_before(client, path="/"):
+    before = {}
+    real = views.render
+
+    def spy(request, template_name, context=None, *args, **kwargs):
+        before["html"] = engines["django"].from_string(without_this_round()).render(context, request)
+        return real(request, template_name, context, *args, **kwargs)
+
+    with mock.patch.object(views, "render", spy):
+        now = home(client, path)
+    return CSRF.sub("", now), CSRF.sub("", before["html"])
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+@pytest.mark.parametrize("fields", [
+    {}, {"cover_style": "band"}, {"cover_style": "tall", "welcome_text": "Hello"}, {"cover_style": "tall"},
+    {"cover_style": "beside", "welcome_text": "Hello"},
+    {"cover_style": "beside", "logo": PNG, "logo_type": "image/png"},
+    {"cover_style": "tall", "notice_text": "Summer break", "welcome_text": "Hello"},
+    {"cover_style": "band", "notice_text": "Summer break", "header": "colour", "edge": "wave"},
+])
+def test_as_taken_the_page_is_byte_for_byte_as_before(client, layout, fields):
+    """Ruling 1806: with «As taken» every addition renders empty."""
+    with_cover(layout=layout, cover_tint="none", **fields)
+    make_session(title="Soon")
+    now, before = home_now_and_before(client)
+    assert now == before
+    assert "cover-soft" not in now and "cover-duo" not in now and "tint.css" not in now
+
+
+@pytest.mark.parametrize("tint", ["soft", "duo"])
+def test_without_a_cover_a_stored_tint_does_nothing(client, tint):
+    set_appearance(cover_tint=tint, welcome_text="Hello")
+    now, before = home_now_and_before(client)
+    assert now == before
+    assert "cover-" not in now and "tint.css" not in now
+
+
+@pytest.mark.parametrize("style", ["band", "tall", "beside"])
+@pytest.mark.parametrize("tint", ["none", "soft", "duo"])
+def test_the_wrapper_wears_the_tint_in_every_style(client, style, tint):
+    with_cover(cover_style=style, cover_tint=tint, welcome_text="Hello")
+    html = home(client)
+    div = cover_div(html, WRAPPER[style] + TINT_CLASS[tint])
+    assert div and html.count('<div class="cover') == 1
+    assert ('alt=""' in div) and html.count("<img ") == 1  # the one picture, decoration (Ruling 1808)
+    assert (SHEET in head(html)) is (tint != "none")
+    assert html.count("tint.css") == (tint != "none")
+
+
+def test_the_sheet_is_linked_last_in_the_scripts_block(client):
+    """Ruling 1804: after cover.css (and every other sheet of the block); motion.css is its own block."""
+    with_cover(cover_style="tall", cover_tint="duo", layout="cards", month_overview=True, motion="fade",
+               welcome_text="Hi", header="colour", edge="curve")
+    make_session(title="Soon", spotlight=True)
+    make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
+    html = head(home(client))
+    sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', html)
+    assert sheets == ["site", "cards", "spotlight", "month", "cover", "tint", "edge", "motion"]
+    set_appearance(cover_style="band")
+    sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(home(client)))
+    assert sheets == ["site", "cards", "spotlight", "month", "tint", "edge", "motion"]
+
+
+@pytest.mark.parametrize("tint", ["soft", "duo"])
+def test_other_pages_never_show_the_tint(client, tint):
+    """Ruling 1803: only the home page draws the cover."""
+    with_cover(cover_style="tall", cover_tint=tint, welcome_text="Hello")
+    session = make_session()
+    signup = make_signup(session)
+    for path in (reverse("session_detail", args=[session.public_id]), "/privacy/", "/my/",
+                 reverse("manage", args=[signup.token])):
+        html = home(client, path)
+        assert "cover-soft" not in html and "cover-duo" not in html and "tint.css" not in html, path
+
+
+def test_the_poster_and_the_programme_ignore_the_tint(admin_client):
+    with_cover(cover_tint="duo")
+    session = make_session()
+    for url in (f"/admin/signups/session/{session.pk}/poster/", "/admin/signups/session/programme/"):
+        html = home(admin_client, url)
+        assert "tint.css" not in html and "cover-duo" not in html, url
+
+
+def test_emails_the_manifest_the_pictures_and_the_files_ignore_the_tint(client, settings):
+    """Rulings 1803, 1828: the same bytes with and without it; link previews show it as taken."""
+    from signups import link_card, messages
+    from signups.share_picture import cover_bytes, share_picture_png
+    from tests.test_email_html import DEFAULT_NOTE, fixed_signup
+
+    settings.LANGUAGE_CODE = "en"
+    with_cover(welcome_text="Hello")
+    session = make_session(title="Basteln")
+    signup = fixed_signup()
+
+    def made():
+        theme = current_theme()
+        return (messages.build_message(messages.CONFIRM, signup, note=DEFAULT_NOTE).html,
+                client.get("/manifest.webmanifest").content,
+                share_picture_png(session), link_card.draw(session, theme, cover_bytes()),
+                client.get(theme.cover.large_url).content, client.get(theme.cover.small_url).content,
+                CSRF.sub("", home(client, reverse("session_detail", args=[session.public_id]))))
+
+    taken = made()
+    for tint in ("soft", "duo"):
+        # Not saved through the model: the same updated_at, so the same versions in the URLs.
+        Appearance.objects.filter(pk=1).update(cover_tint=tint)
+        cache.clear()
+        assert current_theme().cover.tint == tint
+        assert made() == taken, tint
+
+
+# --- tint.css (Rulings 1804, 1805, 1821-1825) ----------------------------------------------------
+
+from tests.test_card_style import rules  # noqa: E402
+
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+SCREEN = "@media screen"
+GUARD = "@supports (color: color-mix(in oklab, red, red))"
+DEEP = "color-mix(in oklab, var(--accent) 65%, #000)"
+PALE = "color-mix(in oklab, var(--second, var(--accent)) 25%, #fff)"
+GREY = "grayscale(1) contrast(1.1)"
+DARK_ROOTS = (':root:not([data-mode="light"])', ':root[data-mode="dark"]')
+
+
+def tint_css():
+    return TINT_CSS.read_text(encoding="utf-8")
+
+
+def declared(*inner):
+    """{selector: declarations} of the rules in exactly ``@media screen``, the guard and ``inner``."""
+    found = {}
+    for context, selector, declarations in rules(tint_css()):
+        if context == (SCREEN, GUARD, *inner):
+            found.setdefault(selector, []).extend(declarations)
+    return found
+
+
+def test_the_sheet_stays_within_its_cap_and_its_name():
+    assert 0 < TINT_CSS.stat().st_size <= 1000
+    assert "cover.css" not in TINT_CSS.name  # tests assert that this name is absent from pages
+
+
+def test_every_rule_is_on_screen_and_behind_the_guard():
+    """Ruling 1804: without colour mixes the picture shows as taken; on paper it is hidden."""
+    found = rules(tint_css())
+    assert found and all(context[:2] == (SCREEN, GUARD) for context, _s, _d in found)
+    css = re.sub(r"/\*.*?\*/", "", tint_css(), flags=re.S)
+    assert "!important" not in css and "print" not in css
+    assert "z-index" not in css  # the welcome card resting on the cover stays above it (Ruling 1822)
+    assert "forced-colors: none" not in css  # Ruling 1824
+    assert not re.search(r"\b(?:left|right)\b", css)
+
+
+def test_the_wrapper_and_its_layer():
+    screen = declared()
+    assert screen[".cover-soft, .cover-duo"] == [("position", "relative"), ("isolation", "isolate")]
+    assert screen[".cover-soft::after, .cover-duo::after"] == [
+        ("content", '""'), ("position", "absolute"), ("inset", "0"), ("pointer-events", "none")]
+
+
+def test_the_duotone():
+    screen = declared()
+    assert screen[".cover-duo"] == [("background", PALE)]  # over site.css's placeholder var(--border)
+    # The grey is named once, so the dark rules and forced colours can reuse or empty it (Ruling 1850).
+    assert screen[".cover-duo img"] == [("--grey", GREY), ("filter", "var(--grey)"), ("mix-blend-mode", "multiply")]
+    # Screen, not lighten: the shadows ramp from the deep colour up (Ruling 1823).
+    assert screen[".cover-duo::after"] == [("background", DEEP), ("mix-blend-mode", "screen")]
+
+
+def test_the_soft_tint():
+    soft = dict(declared()[".cover-soft::after"])
+    assert (soft["background"], soft["mix-blend-mode"]) == ("var(--accent)", "color")
+    assert 0.3 <= float(soft["opacity"]) <= 0.4  # about a third
+    assert ".cover-soft img" not in tint_css()  # site.css's dimming stays (Ruling 1805)
+
+
+def test_site_css_dims_the_picture_as_the_spec_says():
+    """Ruling 1821: the two rules tint.css repeats, specificity (0,3,1)."""
+    css = SITE_CSS.read_text(encoding="utf-8")
+    dark = css[css.index("@media screen and (prefers-color-scheme: dark) {"):]
+    assert ':root:not([data-mode="light"]) .cover img { filter: brightness(.85); }' in dark[:dark.index("\n}\n")]
+    screen = css[css.index("@media screen {"):]
+    assert ':root[data-mode="dark"] .cover img { filter: brightness(.85); }' in screen[:screen.index("\n}\n")]
+
+
+def test_the_duotone_keeps_site_css_dimming_in_dark_mode():
+    """Ruling 1805: both rules, .cover-duo for .cover, in the same media, the grey kept."""
+    dimmed = [("filter", "var(--grey) brightness(.85)")]
+    assert declared()[':root[data-mode="dark"] .cover-duo img'] == dimmed
+    assert declared("@media (prefers-color-scheme: dark)") == {':root:not([data-mode="light"]) .cover-duo img': dimmed}
+    selectors = [selector for _c, selector, _d in rules(tint_css()) if selector.endswith(".cover-duo img")]
+    assert sorted(selector for selector in selectors if selector.startswith(":root")) == sorted(
+        f"{root} .cover-duo img" for root in DARK_ROOTS)
+
+
+def test_forced_colours_show_the_picture_as_taken():
+    """Ruling 1804: no layer, no grey and no blend. The empty --grey leaves site.css's own
+    filter: none in light mode, brightness(.85) in dark (Ruling 1850). The system colours
+    replace the wrapper's background either way (Ruling 1850)."""
+    forced = declared("@media (forced-colors: active)")
+    assert forced == {".cover::after": [("content", "none")],
+                      ".cover-duo img": [("--grey", ""), ("mix-blend-mode", "normal")]}
+    # After the rules it undoes, so it wins at the same specificity.
+    css = tint_css()
+    assert css.index("@media (forced-colors: active)") > css.index("@media (prefers-color-scheme: dark)")
+    assert re.search(r"--grey: ;", css)  # empty, not "initial": the dark rules keep brightness(.85)
+
+
+# --- the editor's home previews draw it (Rulings 1803, 1807) -------------------------------------
+
+def preview(client, url=PREVIEW_URL, **params):
+    response = client.get(url, params, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+@pytest.mark.parametrize("style", ["band", "tall", "beside"])
+def test_the_home_previews_draw_the_chosen_tint(admin_client, style, mode):
+    with_cover(welcome_text="Hello")  # saved as taken
+    html = preview(admin_client, cover_style=style, mode=mode)
+    assert cover_div(html, WRAPPER[style]) and "tint.css" not in html
+    for tint in ("soft", "duo"):
+        html = preview(admin_client, cover_style=style, cover_tint=tint, mode=mode)
+        assert cover_div(html, WRAPPER[style] + TINT_CLASS[tint]) and SHEET in head(html), tint
+        assert f'<html lang="en" data-mode="{mode}"' in html
+
+
+def test_a_new_file_shows_in_the_chosen_tint(admin_client):
+    """Ruling 1807, as 1440e: the placeholder for a file chosen but not saved gets the tint."""
+    set_appearance(welcome_text="Hello")  # no saved cover: the first one
+    div = cover_div(preview(admin_client, cover="new", cover_tint="duo"), "cover cover-duo")
+    assert div and f'src="{BLANK}"' in div
+    html = preview(admin_client, cover="new", cover_tint="soft", cover_style="beside")
+    assert f'src="{BLANK}"' in cover_div(html, "cover cover-beside cover-soft") and SHEET in head(html)
+
+
+def test_a_removed_cover_in_the_preview_links_nothing(admin_client):
+    with_cover(cover_tint="duo", welcome_text="Hello")
+    html = preview(admin_client, cover="none")
+    assert "cover-duo" not in html and "tint.css" not in html
+
+
+def test_the_email_preview_ignores_the_tint(admin_client):
+    with_cover(cover_tint="none")
+    plain = preview(admin_client, EMAIL_PREVIEW_URL)
+    assert preview(admin_client, EMAIL_PREVIEW_URL, cover_tint="duo") == plain
+    assert "tint" not in plain
