@@ -210,3 +210,138 @@ preview link, and «Try a new look» can draw it.
   found that a browser without the `forced-colors` feature makes `(forced-colors: none)`
   false. The rules therefore sit in `@media screen`, and a `forced-colors: active` block
   removes the mask. The test in 1743 checks that block instead of the gate.
+
+## 4. What was built (Rulings 1750a–1750p)
+
+**Files.** `theming/models.py` (`Appearance.Edge`, `Appearance.edge`, `StoredLook.edge`,
+`LOOK` with the edge fourteenth); `theming/migrations/0025_edge.py` (new); `theming/forms.py`;
+`theming/theme.py` (`Theme.edge`, `edge_of`); `theming/look_code.py`, `look_preview.py` and
+`static/theming/look-code.js` (look2); `theming/admin.py` (fieldset, `_CHOICES`,
+`_DIFFERENCES`, `_NOT_IN_A_STYLE`); the editor's `change_form.html` (`data-edge`);
+`static/theming/appearance-admin.js` and `look-mix.js`; `signups/templates/signups/base.html`
+(the class and the link); `signups/static/signups/edge.css` (new, 1,526 of its 1,600 bytes);
+`theming/static/theming/edges/curve.svg`, `slant.svg` and `wave.svg` (new); `README.md`;
+`tests/test_header_edge.py` (new) and the re-pinned tests named below. site.css, cover.css,
+the ready-made styles, `Theme.css` and the emails are unchanged.
+
+**Tests** (`tests/test_header_edge.py`, 93). The field, its four choices, label and pinned
+help; its place in the model, in `LOOK` and in the form; the stored looks without choices;
+the migration's four `AddField`s, no missing migration, and a real migration from 0024 that
+reads old rows as straight. The effective edge: light is straight, the club colour wears the
+stored value, an unknown value or header is straight, the stored value survives the light
+header, a plan and a preview wear their own. The editor saves it and a style keeps it, an
+unknown value is refused, a plan copies it, an earlier look keeps it, an unknown stored
+value loads. look2 written with the edge last and the stored value, no code for an unknown
+edge, round trips, look1 read as straight and written back as look2, wrong counts and
+look0/look3 refused, a look1 preview link opens straight. The page: with the straight edge
+the home page, a session page, privacy, «My sign-ups», a manage page, a 404 and the editor's
+previews are byte for byte what the round-60 base.html renders, for four straight looks;
+the class and the sheet only with a shape and the club-colour header, the sheet after
+cover.css and before the motion sheet; the editor's previews (all three frames) and a phone
+preview wear the edge; the 500 page, the poster and the programme stay straight; emails,
+the manifest, the share picture and the link card are the same bytes with and without it;
+the look's CSS is unchanged. edge.css: the cap, every rule inside `@media screen` and the
+mask guard, no print, `!important`, animation or left/right word, the depth, the band's
+padding and stacking, the pull-ups, the two-layer mask (prefixed first), each shape's tile,
+the URLs found by the static finders, the forced-colours block. The tiles: three files, each
+under 300 bytes, one path, no script or link, stretched or four depths wide, served as SVG.
+The editor: the earlier-look labels and their context, a row that differs in the edge, the
+edge after a ready-made style's name, an unknown stored edge, ready-made buttons without
+`data-edge` and a saved style's with it, the script's `looks` line, length and hash,
+look-mix.js's group and cap. `tests/test_look_mix.py`: five new tests (a light header draws
+straight; a coloured one every shape, straight about half the time and a sixth each for the
+shapes; an edge under a light header is no new look; a kept «Shapes and header» keeps the
+edge; Back undoes the edge, its own `change` event included).
+
+**English msgids.** Without context: "Edge of the header"; "Seen with the header in the
+club colour."; "Straight"; "Curve"; "Slant"; "Wave". With msgctxt "earlier look":
+"Straight edge"; "Curved edge"; "Slanted edge"; "Wavy edge". Each has a Translators comment.
+
+- **1750a – The look code came into task 1.** `LOOK`'s fourteenth value changes the look
+  code, the editor's post and the buttons at once: `look_code` reads every `LOOK` value, the
+  admin form takes its fields from the fieldsets (without «Shapes and header» naming the
+  edge a post would drop it), and the button tests are built from `LOOK`. So plan task 3.1,
+  the fieldset entry and `data-edge` on the saved-style and earlier-look buttons landed with
+  the field, and the tests that pinned thirteen values were re-pinned there: the `LOOK`
+  tuples, the look dicts (Ruling 1723), the «Shapes and header» lists, the field orders, the
+  `data-` count (14), the migration field lists of 0015 and 0021, and the codes in
+  test_look_code, test_look_on_a_phone, test_cover_style, test_month_overview and
+  test_soft_glow.
+- **1750b – `edge_of`.** The effective edge is one function in theme.py, beside
+  `cover_style_of`; `theme_from` calls it, so the pages, the plans and the previews share it.
+- **1750c – The migration** is `0025_edge`, after `0024_background_glow`: the field with its
+  choices, label and help on `Appearance`, and `default="straight", max_length=10` on the
+  three stored looks.
+- **1750d – Reading look1.** Python and JS append "straight" to a `look1/` code's values and
+  then check the count, so a look1 code with twelve or fourteen values is refused like any
+  wrong count; `look0/` and `look3/` get the version message. look-code.js is 3,679 of its
+  3,700 bytes, its cap unchanged. test_cover_style and test_month_overview keep their look1
+  paste codes, which still read; the codes they expect to be written are look2.
+- **1750e – The choices' words** are plain `_()` with Translators comments, like the
+  pattern's; only the earlier-look labels have a context (1725).
+- **1750f – `_CHOICES`** got the edge with the page (task 2), since the editor's previews
+  are the first place it shows; an unknown value in a preview keeps the saved edge, like
+  the other fields.
+- **1750g – The mask.** The solid layer is written once, on `.site-header`; each shape sets
+  only `--edge-shape` (its tile, place and size). The tiles sit at `bottom`, centred, so the
+  sheet has no left or right word (1730). The curve is one quadratic arc, its lowest point
+  the full depth in the middle; the slant is a triangle, the full depth at the right and
+  none at the left; the wave is one soft wave per tile (crest at the top, trough at the
+  full depth), repeated with `repeat-x` from the middle. The files are 162, 155 and 139
+  bytes, black on the root `svg`.
+- **1750h – Forced colours.** Besides taking the mask off (1746), the block puts the band's
+  1px bottom line back (`border-bottom: 1px solid`), so the band ends as it does without an
+  edge. The padding and the pull-ups stay (1706).
+- **1750i – The condition in base.html** is `theme.edge and theme.edge != "straight"`, for
+  the class and for the link; `Theme.edge` is already the effective edge, so it needs no
+  look at the header.
+- **1750j – appearance-admin.js** is 16,614 of its 16,700 bytes: "edge" after "pattern" in
+  `looks` and "the other six" made "the other seven" in the comment above it. Nothing else
+  was shortened. Its length and hash are re-pinned in test_own_styles, test_card_style,
+  test_motion and test_editor_sections, and the `looks` line in ten more test files.
+- **1750k – look-mix.js** is 5,491 of its new 5,500 bytes. The pattern's draw became a
+  helper, `half(name, off, on)`: one of the values other than `off` half the time, always
+  one when the select lacks `off`, and `off` when `on` is false or nothing else is offered.
+  The pattern calls it as before, with the same random numbers and the same results; the
+  edge calls it with `look.header == "colour"` after the header is drawn. The «new as seen»
+  check reads an edge under a light header as straight. Back needed nothing: a press keeps
+  every field of its free groups. In test_look_mix `NINE` is now `TEN`, `CURRENT` has the
+  straight edge and the cap test says 5,500.
+- **1750l – Earlier looks compare the stored edge,** like every stored field: a row that
+  differs from the others only in an edge under a light header is named by its edge,
+  though the pages look alike. One rule for all stored values (1702, 1737).
+- **1750m – The README** has an **Edge of the header** item after **Pattern**; the lists
+  of what a style and a code keep name the edge; the code example is look2, and look1 codes
+  are said to still work, straight.
+- **1750n – The browser check** (Chromium, port 8626, the demo data; the home page at
+  390×844 and 1280×900, light and dark; straight and each shape with neither, a notice, the
+  cover band and the large cover: 64 runs; plus a session page with confetti and a notice,
+  the light header with a stored slant, and the editor):
+  - `.brand` y is 16 px in every run with the club-colour header, straight or shaped (20 px
+    with the light header, unchanged by the edge).
+  - The band is 77 px straight (76 + its 1px line); with a shape 92 px on the phone
+    (padding 32 = 16 + 16) and 104 px wide (padding 44 = 16 + 28).
+  - With a notice it starts at 76 instead of 77 and its text is at 101.6 (phone) and 113.6
+    (wide) instead of 86.6: the same distance below the shape's lowest point as it was
+    below the straight band.
+  - A cover starts at 76 instead of 77 with its height unchanged (band 128 and 320, large
+    234 and 544), so the shape covers at most its top 16 or 28 px; what follows it is 1 px
+    higher than with the straight edge.
+  - With neither, main starts at 92 or 104 instead of 77.
+  - Nothing scrolls sideways: `scrollWidth` equals `innerWidth` in every run.
+  - The first Tab focuses the brand; its ring (3px, offset 2px) ends 11 px above the shape
+    with every shape (12 px above the line when straight), so it is never clipped.
+  - axe-core (WCAG 2.0/2.1 A and AA, best practice): no violation in any run, nor on the
+    editor's edge row.
+  - Print and emulated forced colours: no mask; forced colours draw the 1px line.
+  - The editor: the label, the help and the four options in «Shapes and header» after the
+    pattern; each choice reloads the three previews with it (the class and the sheet in the
+    light and dark ones), straight drops both. «Try a new look» with colours and letters
+    kept, twelve presses: no shape under a light header, straight, curve and slant under the
+    club colour; twelve Backs brought the start look back exactly.
+- **1750o – Rebased** onto the main line after rounds 63, 60's review and the reviews of
+  rounds 49 and 53, without conflicts; round 63's `dates.css` and this round's sheet do not
+  meet.
+- **1750p – Not done here.** The German (1714) is the main session's; no `makemessages` or
+  `compilemessages` was run and `locale/` is untouched. `docs/test-tour.md` is unchanged:
+  the plan does not ask for a step.
