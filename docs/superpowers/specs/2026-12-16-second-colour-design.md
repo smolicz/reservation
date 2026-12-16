@@ -222,3 +222,30 @@ Each point below binds over the sections above where they differ.
     the branch.
 13. **German.** New msgids go into a German test file on the working branch
     (`tests/test_german_round27.py`). The builder lists them.
+
+## 9. Final review and what it settles
+
+The final review (palette sweep of 8 club colours × 15 second colours in every
+background, header and mode; axe on 48 combinations; keyboard; German) found the
+member-facing part correct. Its findings are settled here.
+
+- **Ruling 345 — real suggestions for any club colour (amends 283).** The computed
+  suggestions keep the club colour's lightness only between 0.45 and 0.8 and take its
+  chroma, but at least 0.1; for a grey, black or white club colour (chroma under 0.04)
+  they use fixed hues 50°, 150° and 250° (orange, green, blue) instead of turns from a
+  meaningless hue. Duplicates and the club colour itself are dropped. Before this, a
+  black club got black, black and black, and a navy club three near-blacks.
+- **Ruling 346 — capitals in the earlier-look label.** "Second colour #E07A2E" and "No
+  second colour", like the other parts ("Tinted background"). German "Zweite Farbe …" and
+  "Keine zweite Farbe".
+- **Ruling 347 — German wording.** The app already says "Optional." for optional fields:
+  "Zweite Farbe (optional)", and the help "Optional. Wird sparsam eingesetzt: für das
+  Datum jedes Anlasses und die gewählte Kategorie. Schaltflächen und Links bleiben in der
+  Vereinsfarbe."
+- **Ruling 348 — the CSS budget comment** says what happened: round 27 used the room under
+  the existing 19000 bytes; it did not raise the cap.
+- **Ruling 349 — accepted as designed.** A very dark second colour in dark mode reads as a
+  dark tile with its edge ring, because §8.10 does not lighten it; the chosen chip is
+  told apart by its check mark and weight. On a long list with a light header the
+  second colour is seen more than the club colour; for two places that is acceptable.
+  The builder's other nine decisions stand.

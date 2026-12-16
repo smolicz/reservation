@@ -26,8 +26,8 @@ def editor(client):
 def test_second_colour_field_in_german(admin_client):
     set_appearance()
     html = editor(admin_client)
-    assert ">Zweite Farbe (freiwillig)" in html
-    assert ("Freiwillig. Sparsam eingesetzt: für das Datum jedes Anlasses und die gewählte Kategorie. "
+    assert ">Zweite Farbe (optional)" in html  # Ruling 347
+    assert ("Optional. Wird sparsam eingesetzt: für das Datum jedes Anlasses und die gewählte Kategorie. "
             "Schaltflächen und Links bleiben in der Vereinsfarbe.") in html
     assert ">Keine zweite Farbe</button>" in html
     assert 'data-second-picker-label="Zweite Farbe auswählen"' in html
@@ -41,4 +41,4 @@ def test_earlier_look_second_colour_in_german(admin_client):
     EarlierLook.objects.create(**{**MODERN, "second_colour": "#e07a2e"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=now - timedelta(hours=1))
     first, second = row_buttons(editor(admin_client).replace("Zuletzt verwendet", "Recently used"))
-    assert "zweite Farbe #E07A2E" in first and "keine zweite Farbe" in second
+    assert "Zweite Farbe #E07A2E" in first and "Keine zweite Farbe" in second  # Ruling 346

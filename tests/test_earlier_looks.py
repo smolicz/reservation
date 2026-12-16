@@ -326,9 +326,9 @@ def test_every_button_names_each_field_that_differs_in_order(admin_client):
                                used_until=now - timedelta(hours=1))
     # Round 27: the second colour comes right after the colour, in the field order.
     assert labels(admin_client) == [
-        "Modern · Club-colour header · no second colour · Tinted background · Round corners · "
+        "Modern · Club-colour header · No second colour · Tinted background · Round corners · "
         "Dark mode follows the device",
-        "Modern · Club-colour header · second colour #E07A2E · Plain background · Soft corners · "
+        "Modern · Club-colour header · Second colour #E07A2E · Plain background · Soft corners · "
         "Always light",
     ]
 

@@ -472,8 +472,8 @@ def test_an_earlier_look_button_carries_its_second_colour(admin_client):
     assert 'data-second_colour=""' in second
     # Named where it differs, right after the font and header, before the other differences.
     assert labels(admin_client) == [
-        "Modern · Club-colour header · second colour #E07A2E · Soft corners",
-        "Modern · Club-colour header · no second colour · Round corners",
+        "Modern · Club-colour header · Second colour #E07A2E · Soft corners",
+        "Modern · Club-colour header · No second colour · Round corners",
     ]
 
 
@@ -487,7 +487,7 @@ def test_the_second_colour_is_named_only_where_it_differs(admin_client):
 def test_a_second_colour_that_is_not_one_counts_as_none_in_the_row(admin_client):
     set_appearance(**{**MODERN, "second_colour": "#e07a2e"})
     EarlierLook.objects.create(**{**MODERN, "second_colour": "red;x"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · no second colour"]
+    assert labels(admin_client) == ["Modern · Club-colour header · No second colour"]
     (button,) = row_buttons(editor_page(admin_client))
     assert 'data-second_colour=""' in button
 
@@ -498,8 +498,8 @@ def test_a_preset_look_with_a_second_colour_is_not_the_preset(admin_client):
     EarlierLook.objects.create(**BASE, used_until=now)  # Forest exactly
     EarlierLook.objects.create(**{**BASE, "second_colour": "#e07a2e"}, used_until=now - timedelta(hours=1))
     assert labels(admin_client) == [
-        "Forest · no second colour",
-        "Standard · Light header · second colour #E07A2E",
+        "Forest · No second colour",
+        "Standard · Light header · Second colour #E07A2E",
     ]
 
 
@@ -590,13 +590,26 @@ def test_a_grey_club_colour_gets_coloured_suggestions(grey):
 
 
 @needs_node
-def test_out_of_gamut_suggestions_keep_lightness_and_hue():
-    """Near white or black little chroma fits sRGB: it is lowered, never the lightness."""
-    for club in ("#f0f0f0", "#101010", "#f2b705"):
-        (made,) = suggest_in_node([club, []])
-        assert len(made) == 3 and all(HEX.fullmatch(colour) for colour in made)
-        club_l = oklch(club)[0]
-        assert all(abs(oklch(colour)[0] - club_l) <= 0.02 for colour in made), club
+@pytest.mark.parametrize("club", ["#000000", "#ffffff", "#0b1a33", "#101010", "#f0f0f0", "#ffd400", "#f2b705"])
+def test_dark_and_light_club_colours_get_real_colours(club):
+    """Ruling 345: the lightness is kept between 0.45 and 0.8 and the chroma is at least 0.1,
+    so a black, navy, white or yellow club gets three distinct colours, none of them its own."""
+    (made,) = suggest_in_node([club, []])
+    assert len(made) == len(set(made)) == 3 and all(HEX.fullmatch(colour) for colour in made)
+    assert club not in made
+    for colour in made:
+        lightness, chroma, _hue = oklch(colour)
+        assert 0.44 <= lightness <= 0.81 and chroma >= 0.04, (club, colour, oklch(colour))
+    # Three different families, not three shades of one: at least 60 degrees between any two.
+    hues = sorted(oklch(colour)[2] for colour in made)
+    assert min(b - a for a, b in zip(hues, hues[1:] + [hues[0] + 360])) >= 60 or oklch(club)[1] >= 0.04
+
+
+@needs_node
+def test_a_suggestion_equal_to_the_club_colour_is_left_out():
+    club = "#1f6f5c"
+    (made,) = suggest_in_node([club, ["#1F6F5C", "#e07a2e"]])
+    assert club not in made and "#1F6F5C" not in made
 
 
 @needs_node

@@ -109,8 +109,8 @@ def _look_changed(stored: dict, new: dict) -> bool:
 def _second_label(second: str):
     """What an earlier look's button says about its second colour (Ruling 285, §8.6)."""
     if second:
-        return pgettext_lazy("earlier look", "second colour %(colour)s") % {"colour": second.upper()}
-    return pgettext_lazy("earlier look", "no second colour")
+        return pgettext_lazy("earlier look", "Second colour %(colour)s") % {"colour": second.upper()}
+    return pgettext_lazy("earlier look", "No second colour")
 
 
 def _until(moment) -> str:

@@ -40,19 +40,19 @@
   const apart = (a, b) => 180 - Math.abs((Math.abs(a - b) % 360) - 180); // degrees round the circle
 
   // Up to three picture colours that are not grey and differ from the club colour by 30 degrees
-  // of hue (from a grey any colour does), then the complement and the split complement at the
-  // club colour's lightness and chroma (a grey's 0.12), each skipped within 20 degrees of one shown.
+  // of hue (from a grey any colour does), then the complement and split complement (for a grey:
+  // orange, green, blue), each skipped within 20 degrees of one shown. Lightness kept in 0.45-0.8,
+  // chroma at least 0.1, so black, navy or white get colours; never the club colour (Ruling 345).
   function suggestions(club, found) {
     const [L, C, h] = oklch(club);
     const own = [...new Set(found)].filter((colour) => {
       const [, c, hue] = oklch(colour);
       return c >= 0.04 && (C < 0.04 || apart(hue, h) >= 30);
     }).slice(0, 3);
-    const made = [180, 150, 210]
-      .map((turn) => (h + turn) % 360)
+    const made = (C < 0.04 ? [50, 150, 250] : [180, 150, 210].map((turn) => (h + turn) % 360))
       .filter((hue) => own.every((colour) => apart(hue, oklch(colour)[2]) >= 20))
-      .map((hue) => fromOklch(L, C < 0.04 ? 0.12 : C, hue));
-    return [...own, ...made];
+      .map((hue) => fromOklch(Math.min(Math.max(L, 0.45), 0.8), C < 0.04 ? 0.12 : Math.max(C, 0.1), hue));
+    return [...new Set([...own, ...made])].filter((colour) => colour !== club.toLowerCase());
   }
 
   if (typeof module === "object") module.exports = { oklch, suggestions };
