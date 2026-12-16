@@ -1,6 +1,7 @@
 {% extends "signups/base.html" %}
 {% load i18n %}
 {% block title %}{% translate "Privacy" %} – {{ club_name }}{% endblock %}
+{% block meta %}{% translate "Privacy" as title %}{% blocktranslate asvar description %}What {{ club_name }} stores when you sign up, and for how long.{% endblocktranslate %}{% include "signups/_meta.html" with title=title|add:" – "|add:club_name description=description path=request.path %}{% endblock %}
 {% block content %}
 <h1>{% translate "Privacy" %}</h1>
 <p>{% blocktranslate %}We keep as little about you as we can. Here is what {{ club_name }} stores and why.{% endblocktranslate %}</p>

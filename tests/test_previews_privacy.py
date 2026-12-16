@@ -111,6 +111,16 @@ def test_privacy_page(client, settings):
     assert "Familienzentrum" in page
 
 
+def test_privacy_page_has_its_own_preview(client):
+    set_appearance(club_name="Elan", welcome_text="Welcome to the club")
+    page = get(client, "/privacy/")
+    description = "What Elan stores when you sign up, and for how long."
+    assert meta(page, "og:title") == "Privacy – Elan"
+    assert meta(page, "og:description") == description
+    assert meta(page, "description") == description
+    assert meta(page, "og:url").endswith("/privacy/")
+
+
 def privacy_contact_with(**env):
     """PRIVACY_CONTACT as the settings module computes it from ``env``."""
     environ = {k: v for k, v in os.environ.items() if k not in ("PRIVACY_CONTACT", "DEFAULT_FROM_EMAIL")}

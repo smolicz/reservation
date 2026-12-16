@@ -146,6 +146,11 @@ def test_favicon_is_escaped_letter_on_club_colour(client):
     assert ">É<" in client.get("/favicon.svg").content.decode()
 
 
+def test_favicon_letter_is_one_character_for_sharp_s(client):
+    set_appearance(club_name="ßeta")
+    assert ">S<" in client.get("/favicon.svg").content.decode()
+
+
 def test_favicon_ico_redirects(client):
     response = client.get("/favicon.ico")
     assert response.status_code == 302

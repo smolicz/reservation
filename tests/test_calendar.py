@@ -137,3 +137,25 @@ def test_no_calendar_link_after_deregistering(client):
     url = reverse("session_calendar", args=[s.public_id])
     su = make_signup(s, status="cancelled")
     assert url not in client.get(reverse("manage", args=[su.token])).content.decode()
+
+
+def test_long_ascii_title_folds_at_75_octets():
+    s = make_session(title="A" * 200)
+    ics = session_ics(s, now=NOW)
+    physical = ics.split("\r\n")[:-1]
+    assert all(len(line.encode()) <= 75 for line in physical)
+    start = next(i for i, line in enumerate(physical) if line.startswith("SUMMARY:"))
+    assert physical[start + 1].startswith(" ")
+    assert unfold(ics).count("A" * 200) == 1
+
+
+def test_location_escapes_separators_and_newline():
+    s = make_session(place="Hall; north, door \\ 2\nsecond floor")
+    ics = unfold(session_ics(s, now=NOW))
+    assert "LOCATION:Hall\\; north\\, door \\\\ 2\\nsecond floor\r\n" in ics
+
+
+def test_dtstamp_is_utc_basic_format():
+    ics = session_ics(make_session(), now=NOW)
+    assert "DTSTAMP:20261201T083015Z\r\n" in ics
+    assert re.search(r"^DTSTAMP:\d{8}T\d{6}Z\r$", ics, re.M)

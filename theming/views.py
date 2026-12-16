@@ -10,7 +10,7 @@ from theming.theme import current_theme
 def favicon_svg(request):
     theme = current_theme()
     name = theme.club_name.strip()
-    letter = name[0].upper() if name else "?"
+    letter = name[0].upper()[0] if name else "?"
     response = render(
         request,
         "theming/favicon.svg",

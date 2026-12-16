@@ -148,6 +148,20 @@ def test_club_colour_shapes_have_a_visible_edge():
     assert "inset 0 0 0 1.5px var(--accent-edge)" in css_rule(css, ".steps li::before")
 
 
+def test_bar_fill_and_header_stripe_use_the_edge_colour():
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert "var(--accent-edge)" in css_rule(css, ".site-header").split("border-top:")[1].split(";")[0]
+    assert "background: var(--accent-edge)" in css_rule(css, ".bar::before")
+
+
+def test_stepper_row_can_shrink_and_wrap_on_narrow_large_text():
+    css = SITE_CSS.read_text(encoding="utf-8")
+    assert "grid-template-columns: minmax(0, 1fr)" in css_rule(css, ".numbers")
+    assert "min-width: 0" in css_rule(css, ".number input")
+    assert "max-width: 100%" in css_rule(css, ".stepper")
+    assert "flex-wrap: wrap" in css_rule(css, ".lang")
+
+
 def font_sizes(css):
     """(selector, size in px at a 16 px root) for every font-size in ``css``."""
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
@@ -240,8 +254,11 @@ def test_no_external_urls_in_static_or_templates():
         *(ROOT / "signups/templates/signups").rglob("*.*"),
     ]
     assert files
+    binary = {".png", ".ico", ".woff2", ".jpg", ".webp"}
     offenders = []
     for path in files:
+        if path.suffix.lower() in binary:
+            continue
         text = re.sub(r"\{\{.*?\}\}", "", path.read_text(encoding="utf-8"))
         if "http://" in text or "https://" in text:
             offenders.append(path.relative_to(ROOT))
@@ -296,3 +313,12 @@ def test_preview_sets_the_mode_for_fixed_colours(admin_client):
     light = admin_client.get(preview, {"mode": "light"}).content.decode()
     assert 'data-mode="light"' in light
     assert "data-mode" not in page(admin_client, "/")
+
+
+def test_every_icon_is_hidden_from_screen_readers():
+    icons = sorted((ROOT / "signups/templates/signups/icons").glob("*.svg"))
+    assert icons
+    for path in icons:
+        svg = path.read_text(encoding="utf-8")
+        assert 'aria-hidden="true"' in svg, path.name
+        assert 'focusable="false"' in svg, path.name
