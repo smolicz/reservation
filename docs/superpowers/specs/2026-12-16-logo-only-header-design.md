@@ -88,3 +88,44 @@ tall instead of 40 px.
 
 At 390 px the header's inner width is about 358 px. A 56 px tall logo fits whole up to an
 aspect ratio of about 6.4:1; a wider one shrinks with `max-width: 100%`.
+
+## 7. Builder check (folded in before planning)
+
+A read-only check against the code after round 28; rounds 29 and 30 taken into account.
+
+1. **One template.** The member header is only in `signups/templates/signups/base.html`;
+   every member page and the 404 and CSRF pages extend it. `500.html` has no header.
+   Wrap the whole brand link in `{% if theme.logo_url and theme.logo_alone %}…{% else %}`
+   with the old line unchanged inside the `else`, so tests that pin the old markup hold.
+2. **No logo** is `theme.logo_url is None`; removing the logo in the same save clears
+   `logo_type`, so the next page shows the name (Ruling 353) with no extra code.
+3. **CSS.** `.brand-alone img { height: 56px; max-width: 100%; object-fit: contain; }`
+   after `.brand img`; equal specificity, later wins; `width: auto` carries over. A
+   percentage `max-width` clamps a flex item's minimum size, so no `min-width: 0` is
+   needed. In the coloured header the white plate's 4 px padding is inside the 56 px
+   (`box-sizing: border-box`), so the logo itself is 48 px tall there. A very wide logo
+   can reach the header pattern's strip, which sits behind it: harmless.
+4. **Form and fieldsets.** In `Meta.fields` the field goes after the look fields (tests
+   pin `Meta.fields[:len(LOOK)] == LOOK`), before `club_name`; its place on the page
+   comes from `get_fieldsets`: `[*LOOK, *logo, "logo_alone", "club_name", …]`. The model
+   field goes after `club_name`. A view-only user sees Django's yes/no icon, not text.
+5. **Theme.** `Theme.logo_alone: bool = False`, set in `theme_from`. The cached
+   appearance carries the new field; saving clears the cache.
+6. **Script.** The tick joins the fields read at the top of the preview code and the
+   change listeners of the cover focus and remove box (a checkbox fires `change`). The
+   script has about 176 bytes left under its cap and round 30 adds to it: raise the cap to
+   16384 bytes in the three tests that pin it if needed (round 30 §8 allows 1024-byte
+   steps), with the reason in the tests' comments.
+7. **`site.css`** has about 214 bytes left before round 30; the rule is about 73 bytes.
+
+### Rulings from the check
+
+- **Ruling 357 (amended) — the previews.** The script always sends `logo_alone=1` or
+  `logo_alone=0`; the preview view changes the saved value only when the parameter is
+  present, so a preview address without it (the email preview, a direct link) shows the
+  saved choice. The page's first preview addresses (built on the server) carry the saved
+  value the same way.
+- **Ruling 359 — first steps.** The look step already counts any save of the Appearance
+  page (the admin's change log), so ticking the box and saving counts too, like saving
+  the club name. Ruling 352 holds for the look fields themselves: the tick alone, set
+  without the admin, does not count. The test sets it through the model.
