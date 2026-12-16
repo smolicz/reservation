@@ -197,7 +197,7 @@ def test_the_script_sends_the_tick_and_follows_it_at_once():
     assert '\n  month.addEventListener("change", reloadPreviews);\n' in script
     # Not a look: styles, earlier looks and ready-made styles leave it.
     assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in script
-    assert len(SCRIPT.read_bytes()) <= 16700  # Ruling 1347 (Rulings 915 and 1425 before)
+    assert len(SCRIPT.read_bytes()) <= 16800  # Ruling 1807 (Rulings 915, 1425 and 1347 before)
 
 
 # --- the overview's data (Rulings 901, 902, 912, 914, 918, 919, 922; plan task 2) --------------

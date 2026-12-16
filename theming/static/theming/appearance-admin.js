@@ -100,7 +100,7 @@
   const sixDigits = /^#[0-9a-f]{6}$/i;
   const { club_name: clubName, welcome_text: welcome, notice_text: notice, cover_focus: focus, remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;
   const month = form.elements.month_overview; // not a look (Ruling 900)
-  const style = form.elements.cover_style; // not a look (Ruling 1402)
+  const covers = ["cover_style", "cover_tint"].map((name) => form.elements[name]).filter(Boolean); // not looks (Rulings 1402, 1802)
   let timer = null;
   let coverUrl = null; // object URL of the chosen cover file; it never leaves the browser
 
@@ -115,7 +115,9 @@
       params.set("welcome_text", welcome.value);
       params.set("notice_text", notice.value);
       params.set("cover_focus", focus.value);
-      style && params.set("cover_style", style.value);
+      for (const field of covers) {
+        params.set(field.name, field.value);
+      }
       params.set("logo_alone", alone.checked ? "1" : "0");
       params.set("month_overview", month.checked ? "1" : "0");
       if (coverUrl || remove?.checked) {
@@ -310,7 +312,9 @@
     field?.addEventListener("change", reloadPreviews);
   }
   month.addEventListener("change", reloadPreviews);
-  style?.addEventListener("change", reloadPreviews);
+  for (const field of covers) {
+    field.addEventListener("change", reloadPreviews);
+  }
   remove?.addEventListener("change", coverChosen);
   for (const field of [clubName, welcome, notice]) {
     field.addEventListener("input", reloadSoon);

@@ -628,15 +628,17 @@ def test_after_a_failed_save_the_previews_open_with_the_typed_style(admin_client
 
 
 def test_the_script_sends_the_style_and_follows_it_at_once():
-    """Ruling 1424: three additions, guarded for a page without the field."""
+    """Ruling 1424: sent to the page previews, followed at once, guarded for a page without the
+    field. Re-pinned by Ruling 1807: one list of the cover's fields, with its colours."""
     script = SCRIPT.read_text(encoding="utf-8")
-    assert "\n  const style = form.elements.cover_style; // not a look (Ruling 1402)\n" in script
+    assert ('\n  const covers = ["cover_style", "cover_tint"].map((name) => form.elements[name]).filter(Boolean);'
+            " // not looks (Rulings 1402, 1802)\n") in script
     pages_only = script[script.index('if (!frame.hasAttribute("data-fit-height")) {\n      params.set("page"'):]
     pages_only = pages_only[:pages_only.index("\n    }\n")]
     assert ('\n      params.set("cover_focus", focus.value);\n'
-            '      style && params.set("cover_style", style.value);\n') in pages_only
-    assert '\n  style?.addEventListener("change", reloadPreviews);\n' in script
-    assert script.count('"cover_style"') == 1 and script.count("cover_style") == 2
+            '      for (const field of covers) {\n        params.set(field.name, field.value);\n      }\n') in pages_only
+    assert '\n  for (const field of covers) {\n    field.addEventListener("change", reloadPreviews);\n  }\n' in script
+    assert script.count('"cover_style"') == 1 and script.count("cover_style") == 1
     # The pinned lines stay as they were (tests/test_logo_alone.py).
     assert ("const { club_name: clubName, welcome_text: welcome, notice_text: notice, cover_focus: focus, "
             "remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;") in script
@@ -646,4 +648,4 @@ def test_the_script_sends_the_style_and_follows_it_at_once():
 
 
 def test_the_script_stays_within_its_new_cap():
-    assert len(SCRIPT.read_bytes()) <= 16700  # Ruling 1347 (Ruling 1425 before)
+    assert len(SCRIPT.read_bytes()) <= 16800  # Ruling 1807 (Rulings 1425 and 1347 before)

@@ -642,3 +642,50 @@ def test_the_email_preview_ignores_the_tint(admin_client):
     plain = preview(admin_client, EMAIL_PREVIEW_URL)
     assert preview(admin_client, EMAIL_PREVIEW_URL, cover_tint="duo") == plain
     assert "tint" not in plain
+
+
+# --- the editor's script (Ruling 1807, builder check 1827; plan task 3) --------------------------
+
+from hashlib import sha256  # noqa: E402
+
+SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+COVERS = ('\n  const covers = ["cover_style", "cover_tint"].map((name) => form.elements[name]).filter(Boolean);'
+          " // not looks (Rulings 1402, 1802)\n")
+
+
+def test_the_script_handles_the_cover_fields_as_one_list():
+    script = SCRIPT.read_text(encoding="utf-8")
+    assert COVERS in script  # filtered: a page without one of them still works (Ruling 1424)
+    assert script.count('"cover_style"') == script.count('"cover_tint"') == 1
+    assert script.count("cover_tint") == 1 and script.count("cover_style") == 1
+    # Sent to the two page previews only, after the focus; the email preview has no cover.
+    pages_only = script[script.index('if (!frame.hasAttribute("data-fit-height")) {\n      params.set("page"'):]
+    pages_only = pages_only[:pages_only.index("\n    }\n")]
+    assert ('\n      params.set("cover_focus", focus.value);\n'
+            '      for (const field of covers) {\n'
+            '        params.set(field.name, field.value);\n'
+            '      }\n') in pages_only
+    # A choice reloads the previews at once, like the focus and how the picture sits did.
+    assert ('\n  month.addEventListener("change", reloadPreviews);\n'
+            '  for (const field of covers) {\n'
+            '    field.addEventListener("change", reloadPreviews);\n'
+            '  }\n') in script
+    assert "const style =" not in script and "style?.addEventListener" not in script
+
+
+def test_the_lines_other_rounds_pin_stay():
+    script = SCRIPT.read_text(encoding="utf-8")
+    assert ("const { club_name: clubName, welcome_text: welcome, notice_text: notice, cover_focus: focus, "
+            "remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;") in script
+    assert 'for (const field of [focus, remove, alone]) {\n    field?.addEventListener("change", reloadPreviews);' in script
+    assert "const month = form.elements.month_overview; // not a look (Ruling 900)" in script
+    # Not a look: styles, earlier looks, ready-made styles and look codes leave it (Ruling 1802).
+    assert ('const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", '
+            '"text_size", "dark_mode"];') in script
+    for other in ("look-mix.js", "look-code.js"):  # «Try a new look» does not draw it
+        assert "cover" not in (ROOT / "theming/static/theming" / other).read_text(encoding="utf-8")
+
+
+def test_the_script_within_its_new_cap():
+    data = SCRIPT.read_bytes()
+    assert len(data) <= 16800  # Ruling 1807 (Ruling 1347 before)
