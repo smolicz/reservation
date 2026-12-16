@@ -128,7 +128,22 @@ online, families are not moved up automatically; see `docs/modules.md`.
 
 The organiser area's start page shows what is **coming up**: the next five
 sessions, how full each one is, sign-ups not yet confirmed, and links to
-**Share**, the **Poster** and the **Attendance list**.
+**Share**, the **Poster**, the **Attendance list** and **Copy**.
+
+**Copy** (also at the top of a session's page) opens a new session already
+filled in from that one: title, description, place, map link, fee, maximum
+and picture. The date moves on by whole weeks to the next one still ahead, at
+the same time of day, so a weekly playgroup lands on next week's slot. A note
+at the top says what was copied; check the date and details, then save.
+Nothing is saved, and no family sees anything, until you do. Sign-ups are
+never copied.
+
+**Print programme** (below **coming up**, and at the top of the session list)
+opens an A4 page for the notice board: the club's name and logo, the sessions
+of the next one, three or six months grouped by month, each with its day,
+time, place and fee, and a QR code that opens the club's home page. With
+many sessions the rows get more compact, so a typical quarter fits on one
+page.
 
 On the session's page you see the headcount and everyone who signed up. People
 who answer some other way can be added by hand in the same table. Before the
