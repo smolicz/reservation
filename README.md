@@ -138,7 +138,12 @@ home page shows a row of them under the heading: **All** and one entry per
 category, so a family can show only, say, the toddler sessions. The chosen
 category is in the page's address, so a link straight to it can be shared.
 Each session shows its categories as small labels, on the home page and on its
-own page. Copying a session copies its categories too.
+own page. Copying a session copies its categories too. On a category's own
+page you can choose a **Colour**: none, or one of seven that stay apart for
+people who see colours differently. A small dot in that colour then stands
+before the category's name in the row, on the labels and in the session
+form's boxes; the name always stays, so the colour only helps the eye. Emails,
+the calendar, the poster and the printed programme show no colours.
 
 When a session with a maximum is full, its page keeps the same sign-up form
 under the heading **Waiting list**, and families who sign up there join the
