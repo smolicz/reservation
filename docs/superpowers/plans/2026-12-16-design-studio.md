@@ -98,9 +98,9 @@
 
 ### Task 3: Colours from the cover picture
 
-**Files:** `theming/static/theming/appearance-admin.js`, `theming/templates/admin/theming/appearance/change_form.html`, tests in `tests/test_theming.py` (or a new `tests/test_cover_colours.py`).
+**Files:** `theming/static/theming/appearance-admin.js`, `theming/templates/admin/theming/appearance/change_form.html`, `theming/admin.py` (`render_change_form` only), tests in `tests/test_theming.py` (or a new `tests/test_cover_colours.py`); the script cap test becomes `test_appearance_script_stays_under_ten_kilobytes`, `< 10240` (Ruling 56, spec §8.15).
 
-- [ ] **Script** (§5.4, Ruling 46): `logoColours` becomes `mainColours` (same algorithm; keep the smoothing-off line and comments the existing tests look for). Two swatch rows, logo first, cover second, each with its own token and its own label; a row with no colours is removed. The cover row reads the saved cover's small URL (`data-cover-url`) or the chosen `cover_upload` file. Choosing a cover swatch sets the club colour, syncs the picker and reloads the previews, like the logo swatches.
+- [ ] **Script** (§5.4, Ruling 46): `logoColours` becomes `mainColours` (same algorithm; keep the smoothing-off line and comments the existing tests look for). Two swatch rows, logo first, cover second, built by one shared function (no copy of the logo row code), each with its own token and its own label; a row with no colours is removed. The cover row reads the saved cover's small URL (`data-cover-url`) or the chosen `cover_upload` file. Choosing a cover swatch sets the club colour, syncs the picker and reloads the previews, like the logo swatches.
 - [ ] **Template:** the script tag gains `data-cover-url="{{ cover_small_url }}"` (only when there is a cover; `render_change_form` passes `cover_small_url` from `theme_from(obj).cover.small_url`) and `data-cover-swatches-label="{% translate 'From your cover picture:' %}"`.
 - [ ] **Tests:** the script tag carries `data-cover-url` with a cover and not without; the label attribute; the script defines `mainColours` and no longer `logoColours`; existing logo-colour tests still pass (update their function name only if they assert it).
 - [ ] Full suite, commit `feat: colour suggestions from the cover picture`.

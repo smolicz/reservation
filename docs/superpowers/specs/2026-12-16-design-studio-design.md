@@ -309,3 +309,8 @@ in. Each is settled here.
 14. **Empty club.** With no upcoming sessions the home preview shows the real
     empty notice; the session-page preview shows the cards' colours. Accepted
     as it is (Ruling 42).
+15. **Ruling 56 — script budget after Task 2.** The home preview left the
+    editor script at 7868 bytes, too little room for the cover swatches.
+    `appearance-admin.js` may be under 10240 bytes; the cap test becomes
+    `test_appearance_script_stays_under_ten_kilobytes`. Task 3 builds both
+    swatch rows with one shared function, not a copy of the logo row code.
