@@ -76,6 +76,10 @@ class Appearance(models.Model):
         WAVES = "waves", _("Waves")
         CONFETTI = "confetti", _("Confetti")
 
+    class Layout(models.TextChoices):
+        LIST = "list", _("List")
+        CARDS = "cards", _("Picture cards")
+
     class DarkMode(models.TextChoices):
         AUTO = "auto", _("Follow the device")
         OFF = "off", _("Always light")
@@ -101,6 +105,13 @@ class Appearance(models.Model):
         help_text=_(
             "A quiet pattern at the end of the header band, in a tone of its own colour. "
             "It fades out towards the club name."
+        ),
+    )
+    layout = models.CharField(
+        _("Layout of the home page"), max_length=10, choices=Layout, default=Layout.LIST,
+        help_text=_(
+            "Picture cards show each session's picture large, in up to three columns on wide "
+            "screens. Best when most sessions have a picture."
         ),
     )
     dark_mode = models.CharField(
@@ -178,6 +189,7 @@ class EarlierLook(models.Model):
     corners = models.CharField(max_length=10, default=Appearance.Corners.SOFT)
     header = models.CharField(max_length=10, default=Appearance.Header.LIGHT)
     pattern = models.CharField(max_length=10, default=Appearance.Pattern.NONE)
+    layout = models.CharField(max_length=10, default=Appearance.Layout.LIST)
     dark_mode = models.CharField(max_length=4, default=Appearance.DarkMode.AUTO)
     used_until = models.DateTimeField(db_index=True)
 

@@ -30,7 +30,8 @@ def test_the_select_comes_after_header_and_pattern_with_its_help(admin_client):
     html = change_page(admin_client)
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("header")
-    assert names[start:start + 3] == ["header", "pattern", "dark_mode"]  # round 23 added pattern
+    # Round 23 added the pattern, round 25 the layout.
+    assert names[start:start + 4] == ["header", "pattern", "layout", "dark_mode"]
     assert "Choose “Always light” if your logo or cover picture does not suit a dark page." in html
     assert '<option value="auto" selected>' in html and "Always light" in html
 
@@ -104,7 +105,7 @@ def test_the_first_preview_addresses_carry_the_choice(admin_client, saved):
 
 def test_the_script_watches_the_choice_but_presets_leave_it_alone():
     assert 'const names = ["accent", "background", "font", "corners", "header"];' in SCRIPT
-    assert 'const looks = [...names, "pattern", "dark_mode"];' in SCRIPT
+    assert 'const looks = [...names, "pattern", "layout", "dark_mode"];' in SCRIPT
     assert "looks.map(" in SCRIPT and "looks.some(" in SCRIPT
     assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
     # One handler for presets and earlier looks: a button without a value (presets

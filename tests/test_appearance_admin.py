@@ -38,7 +38,7 @@ def form_data(**changes):
     data = {
         "accent": "#1f6f5c", "background": "plain", "font": "standard",
         "corners": "soft", "header": "light", "dark_mode": "auto", "club_name": "", "welcome_text": "",
-        "pattern": "none",
+        "pattern": "none", "layout": "list",
     }
     data.update(changes)
     return data
@@ -456,7 +456,7 @@ def test_the_pattern_select_follows_the_header_with_its_help(admin_client):
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("header")
-    assert names[start:start + 3] == ["header", "pattern", "dark_mode"]
+    assert names[start:start + 4] == ["header", "pattern", "layout", "dark_mode"]  # round 25: layout
     select = re.search(r'<select name="pattern"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
         ("none", "No pattern"), ("dots", "Dots"), ("waves", "Waves"), ("confetti", "Confetti"),
@@ -509,7 +509,7 @@ def test_the_script_sends_the_pattern_and_presets_leave_it(admin_client):
     script = (Path(__file__).resolve().parent.parent
               / "theming/static/theming/appearance-admin.js").read_text()
     assert 'const names = ["accent", "background", "font", "corners", "header"];' in script
-    assert 'const looks = [...names, "pattern", "dark_mode"];' in script
+    assert 'const looks = [...names, "pattern", "layout", "dark_mode"];' in script
     # Ready-made styles carry no pattern, so a click keeps the chosen one (as with dark mode).
     assert all("pattern" not in preset for preset in PRESETS)
     set_appearance(pattern="dots")

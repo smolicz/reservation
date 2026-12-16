@@ -143,6 +143,7 @@ class Theme:
     cover: Cover | None = None
     header: str = "light"  # the style: "light" or "colour"
     pattern: str = "none"  # the header band's pattern: "none", "dots", "waves" or "confetti"
+    layout: str = "list"  # the home page's sessions: "list" or "cards" (picture cards)
     dark_mode: bool = True  # False: always light, whatever the device says
     font_faces: str = ""  # the @font-face rules of the chosen family; empty for standard
     font_preload: str | None = None  # URL of the latin file, for <link rel="preload">
@@ -244,6 +245,7 @@ def theme_from(appearance: Appearance) -> Theme:
         header=appearance.header,
         # Only a known value: it becomes a class name on every page.
         pattern=appearance.pattern if appearance.pattern in Appearance.Pattern.values else "none",
+        layout=appearance.layout if appearance.layout in Appearance.Layout.values else "list",
         dark_mode=appearance.dark_mode != Appearance.DarkMode.OFF,
         font_faces=font_faces_css(*face) if face else "",
         font_preload=font_url(face[1], "latin") if face else None,

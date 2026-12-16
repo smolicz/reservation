@@ -16,7 +16,8 @@ from theming.models import CACHE_KEY, CACHE_SECONDS, Appearance, EarlierLook
 pytestmark = pytest.mark.django_db
 SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appearance-admin.js").read_text()
 BASE = {"accent": "#1f6f5c", "background": "plain", "font": "standard",
-        "corners": "soft", "header": "light", "dark_mode": "auto", "pattern": "none"}
+        "corners": "soft", "header": "light", "dark_mode": "auto", "pattern": "none",
+        "layout": "list"}
 BERRY = {**BASE, "accent": "#a23b72", "font": "rounded", "header": "colour"}
 MODERN = {**BASE, "accent": "#a23b72", "font": "modern", "header": "colour"}  # no preset
 LAKE = {**BASE, "accent": "#1d5fa8", "font": "modern", "header": "colour"}  # the Lake preset

@@ -38,6 +38,7 @@ _CHOICES = {
     "corners": Appearance.Corners.values,
     "header": Appearance.Header.values,
     "pattern": Appearance.Pattern.values,
+    "layout": Appearance.Layout.values,
     "dark_mode": Appearance.DarkMode.values,
 }
 # Ruling 152: what an earlier look's button adds for a field whose value differs in the row.
@@ -56,6 +57,10 @@ _DIFFERENCES = {
         "dots": pgettext_lazy("earlier look", "Dots"),
         "waves": pgettext_lazy("earlier look", "Waves"),
         "confetti": pgettext_lazy("earlier look", "Confetti"),
+    },
+    "layout": {
+        "list": pgettext_lazy("earlier look", "List"),
+        "cards": pgettext_lazy("earlier look", "Picture cards"),
     },
     "dark_mode": {
         "auto": pgettext_lazy("earlier look", "Dark mode follows the device"),
@@ -122,7 +127,7 @@ def _note_a_left_out_pattern(form, look: dict) -> None:
 
 
 def _preset_named(values: dict, swatch: str):
-    """The label of the preset this look equals in all but pattern and dark mode, if any."""
+    """The label of the preset this look equals in all but pattern, layout and dark mode, if any."""
     for preset in PRESETS:
         if swatch == normalize_hex(preset["accent"]) and all(
             values[name] == preset[name] for name in ("background", "font", "corners", "header")
@@ -135,8 +140,8 @@ def earlier_looks_for_row(current: dict) -> list[dict]:
     """The earlier looks to offer: every entry but the ``current`` look, newest first.
 
     Each label names the preset the look equals, else its font and header, then each of
-    background, corners, pattern and dark mode whose value differs among the current look
-    and the looks shown (Ruling 152)."""
+    background, corners, pattern, layout and dark mode whose value differs among the current
+    look and the looks shown (Ruling 152)."""
     fonts = dict(Appearance.Font.choices)
     shown = []
     for entry in EarlierLook.objects.all():
