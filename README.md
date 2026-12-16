@@ -196,7 +196,7 @@ A saved session's page in the organiser area has a **Share** panel:
   time and place, and a QR code. **Share picture** opens the phone's share
   menu with the picture and the WhatsApp text; **Download picture** saves it.
 
-When a session's link is pasted into WhatsApp, Signal, Threema, Teams or a
+When a session's link is pasted into WhatsApp, Telegram, iMessage or a
 similar app, the preview shows the session's own picture. A session without
 one gets a **link card** drawn in the club's look instead: the date tile,
 the title, the time and place, the club name and the cover picture at the
