@@ -360,3 +360,100 @@ def test_the_organiser_area_keeps_its_own_look(admin_client):
     for url in ("/admin/", reverse("admin:signups_session_changelist")):
         html = admin_client.get(url, **EN).content.decode()
         assert "--heading-font" not in html and "literata" not in html
+
+
+# --- emails (Ruling 318, §8.7) ---------------------------------------------------------
+
+import hashlib  # noqa: E402
+from html import unescape  # noqa: E402
+
+from signups import messages  # noqa: E402
+from signups.messages import EMAIL_FONTS  # noqa: E402
+from tests.test_email_html import DEFAULT_NOTE, KINDS, fixed_signup  # noqa: E402
+
+# Each email's HTML before round 28 (sha256, the first 16 digits), taken before the change:
+# with "same" every email stays byte for byte as it was.
+EMAIL_SNAPSHOTS = {
+    "standard": {"confirm": "e468234e1ff19249", "manage_link": "3e4aa1a7a1e89603",
+                 "session_changed": "b4be827253e830e5", "session_cancelled": "ce6053687f8675f1",
+                 "moved_up": "329a15fd7728e6df", "reminder": "491d4e75056e2c50", "note": "afc7b12f500a36be"},
+    "classic": {"confirm": "8fd0a294a35f4482", "manage_link": "982bd0863858662d",
+                "session_changed": "8bf0c2bf858a7353", "session_cancelled": "dcff9fd99df27a01",
+                "moved_up": "3bdcd03d89860a2a", "reminder": "953a1b78375270b2", "note": "1bfc72f48cb6568d"},
+    "legible": {"confirm": "2b434ee4e983199a", "manage_link": "b2375910d4ff3a87",
+                "session_changed": "d5b30b96eadbe15a", "session_cancelled": "cb9697d65f69553b",
+                "moved_up": "16e38f95c14e275a", "reminder": "138c82616749b13c", "note": "22a261d836e8b835"},
+}
+
+
+@pytest.fixture
+def mail_settings(settings):
+    settings.LANGUAGE_CODE = "en"
+    settings.TIME_ZONE = "Europe/Zurich"
+    settings.SITE_URL = "https://club.example"
+    settings.CLUB_NAME = "Family Club"
+    return settings
+
+
+def email_html(kind, signup=None):
+    return messages.build_message(kind, signup or fixed_signup(), note=DEFAULT_NOTE).html
+
+
+@pytest.mark.parametrize("font", ["standard", "classic", "legible"])
+def test_with_same_every_email_is_byte_for_byte_as_before(mail_settings, font):
+    set_appearance(font=font, heading_font="same")
+    signup = fixed_signup()
+    found = {kind: hashlib.sha256(email_html(kind, signup).encode()).hexdigest()[:16] for kind in KINDS}
+    assert found == EMAIL_SNAPSHOTS[font]
+
+
+def test_with_same_the_logo_is_as_before(mail_settings):
+    set_appearance(font="classic", heading_font="same", logo=b"\x89PNG\r\n\x1a\n" + b"0" * 10,
+                   logo_type="image/png")
+    img = re.search(r"<img [^>]*>", email_html(messages.CONFIRM)).group(0)
+    assert img.endswith(' alt="Family Club" height="48" style="height:48px;width:auto;max-width:100%;'
+                        'border:0;display:block;font-size:18px;font-weight:700;color:#1b2327;">')
+
+
+def club_and_title(html):
+    """The club name's and the session name's inline styles."""
+    club = re.search(r'<p style="([^"]*)">Family Club</p>', html).group(1)
+    title = re.search(r'<p style="([^"]*)">Play afternoon</p>', html).group(1)
+    return unescape(club), unescape(title)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_classic_headings_name_their_mail_stack_on_the_club_and_the_title(mail_settings, kind):
+    set_appearance(font="modern", heading_font="classic")
+    html = email_html(kind)
+    club, title = club_and_title(html)
+    heading = EMAIL_FONTS[FONT_STACKS["classic"]]
+    assert heading.startswith("Georgia,")
+    assert club == f"margin:0;font-family:{heading};font-size:18px;font-weight:700;color:#1b2327;"
+    assert title.startswith(f"margin:0 0 8px;font-family:{heading};")
+    # The rest stays in the text font's mail stack.
+    text = EMAIL_FONTS[FONT_STACKS["modern"]]
+    assert unescape(html).count(f"font-family:{heading};") == 2
+    assert f"font-family:{text};" in unescape(html)
+
+
+def test_the_logo_names_the_heading_stack_for_its_alt_text(mail_settings):
+    set_appearance(font="modern", heading_font="classic", logo=b"\x89PNG\r\n\x1a\n" + b"0" * 10,
+                   logo_type="image/png")
+    img = unescape(re.search(r"<img [^>]*>", email_html(messages.CONFIRM)).group(0))
+    assert f"display:block;font-family:{EMAIL_FONTS[FONT_STACKS['classic']]};font-size:18px;" in img
+
+
+def test_a_heading_font_with_the_same_mail_stack_adds_nothing(mail_settings):
+    """Modern and Standard share a mail stack: Modern headings over Standard text change no email."""
+    set_appearance(font="standard", heading_font="same")
+    signup = fixed_signup()
+    before = email_html(messages.CONFIRM, signup)
+    set_appearance(font="standard", heading_font="modern")
+    assert email_html(messages.CONFIRM, signup) == before
+
+
+def test_the_email_preview_follows_the_heading_font(admin_client):
+    set_appearance(font="modern", heading_font="classic", club_name="Family Club")
+    html = admin_client.get(reverse("admin:theming_appearance_email_preview")).content.decode()
+    assert f"font-family:{EMAIL_FONTS[FONT_STACKS['classic']]};" in unescape(html)

@@ -64,6 +64,8 @@ def render_html_email(kind: str, context: dict, theme, logo_url: str | None) -> 
         "preheader": preheader(kind, context),
         "palette": theme.light,
         "font_stack": EMAIL_FONTS[theme.font_stack],
+        # The club name and the session's name (Ruling 318, §8.7); named only where it differs.
+        "heading_font_stack": EMAIL_FONTS[theme.heading_stack],
         "button_radius": theme.button_radius,
         "logo_url": logo_url,
         "lang": settings.LANGUAGE_CODE,
