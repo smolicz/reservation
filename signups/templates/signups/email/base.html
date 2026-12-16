@@ -7,10 +7,12 @@
 </head>
 <body style="margin:0;padding:0;background:{{ palette.bg }};">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">{{ preheader }}</div>
+{# Invisible filler, so mail apps do not continue the preview with the body text. #}
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:{{ palette.bg }};">
 <tr><td align="center" style="padding:24px 12px;">
   <!--[if mso]><table role="presentation" width="600" align="center" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:{{ palette.card }};border-top:4px solid {{ palette.accent }};">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:{{ palette.card }};border-top:4px solid {{ palette.edge }};">
     <tr><td style="padding:24px 28px 8px;font-family:{{ font_stack }};">
       {% if logo_url %}<img src="{{ logo_url }}" alt="{{ club_name }}" height="48" style="height:48px;width:auto;max-width:100%;border:0;display:block;font-size:18px;font-weight:700;color:{{ palette.text }};">
       {% else %}<p style="margin:0;font-size:18px;font-weight:700;color:{{ palette.text }};">{{ club_name }}</p>{% endif %}

@@ -73,11 +73,13 @@ class SessionAdmin(admin.ModelAdmin):
         }
 
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
-        if obj is not None:
-            context["share_cancelled"] = obj.is_cancelled
-            if not obj.is_cancelled:
-                text = share_text(obj)
-                context["share_link"] = session_url(obj)
+        if obj is not None and obj.pk is not None:
+            # After a failed save, obj holds the typed values; share only what members will see.
+            saved = Session.objects.get(pk=obj.pk) if request.method == "POST" else obj
+            context["share_cancelled"] = saved.is_cancelled
+            if not saved.is_cancelled:
+                text = share_text(saved)
+                context["share_link"] = session_url(saved)
                 context["share_text"] = text
                 context["share_whatsapp"] = whatsapp_url(text)
         return super().render_change_form(request, context, add, change, form_url, obj)

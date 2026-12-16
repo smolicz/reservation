@@ -57,6 +57,11 @@ h1 {
   letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance;
 }
 h1.long { font-size: clamp(1.75rem, 5vw, 2.5rem); }
+/* Framed in ink, so it still reads on a black-and-white printer. */
+.example {
+  align-self: flex-start; margin: 4mm 0 0; padding: 1.5mm 3.5mm; border: 2px solid var(--text);
+  border-radius: var(--radius); font-size: 1.25rem; font-weight: 700; line-height: 1.3;
+}
 .info {
   display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: 4mm 9mm; align-items: start;
   margin-top: 6mm;
@@ -156,15 +161,16 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 </head>
 <body>
-<div class="toolbar">
+<nav class="toolbar" aria-label="{% translate 'Poster' %}">
   <a href="{% url 'admin:signups_session_change' session.pk %}">{% translate "Back to the session" %}</a>
   <button type="button" data-print hidden>{% translate "Print" %}</button>
-</div>
+</nav>
 <main class="sheet">
   <header class="bar">
     {% if theme.logo_url %}<span class="logo"><img src="{{ theme.logo_url }}" alt="{{ theme.club_name }}"></span>{% else %}<span class="club">{{ theme.club_name }}</span>{% endif %}
   </header>
   <h1{% if session.title|length > 60 %} class="long"{% endif %}>{{ session.title }}</h1>
+  {% if session.is_example %}<p class="example">{% translate "Example: this session does not take place." %}</p>{% endif %}
   <div class="info">
     <div class="facts">
       {% include "signups/_date_tile.html" with when=session.starts_at %}
