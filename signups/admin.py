@@ -334,11 +334,6 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     inlines = [SignupInline]
     actions = ["cancel_sessions"]
 
-    def formfield_for_dbfield(self, db_field, request, **kwargs):
-        if db_field.name == "map_link":
-            kwargs["assume_scheme"] = "https"  # a pasted "maps.app.goo.gl/x" is https
-        return super().formfield_for_dbfield(db_field, request, **kwargs)
-
     @admin.display(description=_("headcount"))
     def headcount_display(self, obj):
         if obj is None or obj.pk is None:

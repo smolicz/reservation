@@ -1,6 +1,7 @@
 """The optional map link and the "Open map" link on pages and in emails."""
 import re
 import warnings
+from html import escape
 
 import pytest
 from django.core import mail
@@ -40,6 +41,18 @@ def test_organiser_link_wins():
 def test_example_without_link_has_none_and_with_link_keeps_it():
     assert make_session(is_example=True).map_href == ""
     assert make_session(is_example=True, map_link=PIN).map_href == PIN
+
+
+@pytest.mark.parametrize("stored", ["javascript:alert(1)", "data:text/html,x", " https://x.example/"])
+def test_a_stored_link_with_another_scheme_is_never_used(client, stored):
+    # Written past the form's validation, as a shell or a fixture could.
+    session = make_session(place=PLACE)
+    Session.objects.filter(pk=session.pk).update(map_link=stored)
+    session.refresh_from_db()
+    assert session.map_href == SEARCH
+    html = client.get(f"/s/{session.public_id}/", **EN).content.decode()
+    assert f'href="{escape(stored)}"' not in html
+    assert f'href="{escape(SEARCH)}" rel="noreferrer"' in html
 
 
 def test_cancelled_session_has_none_even_with_a_link():
@@ -142,7 +155,11 @@ def test_example_session_without_link_has_none(client):
 
 # --- emails -----------------------------------------------------------------------
 
-@pytest.mark.parametrize("kind", [messages.CONFIRM, messages.REMINDER])
+@pytest.mark.parametrize(
+    "kind",
+    [messages.CONFIRM, messages.REMINDER, messages.MOVED_UP, messages.MANAGE_LINK,
+     messages.SESSION_CHANGED],
+)
 def test_emails_carry_the_link_in_both_parts(english, kind):
     signup = fixed_signup()
     Session.objects.filter(pk=signup.session.pk).update(place=PLACE)

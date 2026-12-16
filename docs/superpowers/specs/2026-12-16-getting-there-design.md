@@ -250,3 +250,14 @@ Research:
   `%20`; the test pins the exact URL for "Turnhalle Schulhaus & Café
   Müller". `map_link` goes after `place` in `session_fields`; the change
   email trigger (`{"starts_at", "place"}`) is unchanged.
+
+## 9. After the task reviews
+
+- §8.1 is met by `SessionAdminForm.Meta.field_classes = {"map_link":
+  HttpsURLField}` alone: the admin's `get_form` rebuilds the form class from
+  `Meta` and never passed `formfield_for_dbfield`'s `assume_scheme` through,
+  so that override was dropped as redundant.
+- `map_href` uses the organiser's link only when it starts with http:// or
+  https://. A value written past the form (a shell, a fixture, `.update()`)
+  falls back to the search, so no other scheme reaches a public href.
+- The email link is tested in all five session emails.

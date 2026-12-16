@@ -84,7 +84,9 @@ class Session(models.Model):
         """Where "Open map" goes: the organiser's link, else a Google Maps search; "" for none."""
         if self.is_cancelled:
             return ""
-        if self.map_link:
+        # Only links the admin would accept; a value written another way (a shell, a
+        # fixture, .update()) never reaches an href with another scheme.
+        if self.map_link.lower().startswith(("https://", "http://")):
             return self.map_link
         if self.is_example:
             return ""

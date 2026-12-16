@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 05:13+0100\n"
+"POT-Creation-Date: 2026-12-16 05:40+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -232,6 +232,18 @@ msgstr "Beschreibung"
 
 msgid "place"
 msgstr "Ort"
+
+msgid "map link"
+msgstr "Kartenlink"
+
+msgid ""
+"Optional. A link to the exact meeting point, for example a pin you shared "
+"from your map app. Without it, “Open map” searches for the place on Google "
+"Maps."
+msgstr ""
+"Optional. Ein Link zum genauen Treffpunkt, zum Beispiel eine Stecknadel, die "
+"Sie aus Ihrer Karten-App geteilt haben. Ohne Link sucht «Karte öffnen» den "
+"Ort auf Google Maps."
 
 msgid "starts at"
 msgstr "Beginn"
@@ -596,6 +608,9 @@ msgstr ""
 "Link, WhatsApp-Nachricht und Plakat stehen bereit, sobald der Anlass "
 "gespeichert ist."
 
+msgid "Open map"
+msgstr "Karte öffnen"
+
 #, python-format
 msgid ""
 "You are number %(position)s on the waiting list. If a place becomes free, "
@@ -684,6 +699,9 @@ msgstr "Seite nochmals öffnen"
 
 msgid "Your sign-up"
 msgstr "Ihre Anmeldung"
+
+msgid "Map"
+msgstr "Karte"
 
 #, python-format
 msgid ""
@@ -986,6 +1004,13 @@ msgstr ""
 "Das andere schützt die Formulare vor Missbrauch. Wir verwenden weder "
 "Tracking noch Werbung. Diese Seiten laden nichts von anderen Servern."
 
+msgid ""
+"The links to Google Maps and Google Calendar lead to Google; Google only "
+"learns of your visit when you open one."
+msgstr ""
+"Die Links zu Google Maps und Google Kalender führen zu Google; Google "
+"erfährt erst davon, wenn Sie einen davon öffnen."
+
 msgid "The emails we send you go out through the email provider of the club."
 msgstr ""
 "Die E-Mails, die wir Ihnen schicken, werden über den E-Mail-Anbieter des "
@@ -1072,6 +1097,18 @@ msgid ""
 msgstr ""
 "Nach ein paar Minuten noch nichts angekommen? Schauen Sie im Spam-Ordner "
 "nach oder melden Sie sich nochmals an."
+
+msgctxt "day word"
+msgid "Happening now"
+msgstr "Läuft gerade"
+
+msgctxt "day word"
+msgid "Today"
+msgstr "Heute"
+
+msgctxt "day word"
+msgid "Tomorrow"
+msgstr "Morgen"
 
 msgid "We could not send the email. Please try again in a moment."
 msgstr ""
