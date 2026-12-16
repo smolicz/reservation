@@ -350,3 +350,22 @@ The final review said "ship after fixes". Decided:
 - **Not changed.** The session list's filter sidebar (review M7) stays: it is Django's
   standard and folds away on narrow screens. The CSS budget is handled by the rounds
   that add CSS.
+
+## 10. Ruling 297 settled: the labels as a fact line
+
+Round 25's cards and the review of the categories show the outlined label pills next to
+the outlined "Example" chip and the status chips: three kinds of rounded boxes under one
+name. The labels are facts about a session, like its time and place, so they now look
+like those lines.
+
+- In the list and the cards, the labels are one line after the place: a tag icon (in the
+  icon column, muted, like the clock and the pin), then the names separated by a middle
+  dot, in the muted text colour, without border or fill. The line wraps like any text.
+- On the session page the line is a row of the facts list (`<dt class="vh">` "Categories"
+  and a `<dd>` with the tag icon), after the place and the fee, so it lines up with the
+  clock and the pin next to the date tile. The confirm and manage pages, which share the
+  facts, show no categories, as before.
+- The names keep `role="list"` / `role="listitem"`, so screen readers still count them;
+  the dot is CSS generated content with empty alternative text (`content: "·" / ""`).
+- The cards' "+2" stays the last item, after a dot.
+- The filter row's chips above the list do not change: they are controls, not facts.
