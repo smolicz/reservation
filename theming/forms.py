@@ -34,7 +34,7 @@ class AppearanceForm(forms.ModelForm):
 
     class Meta:
         model = Appearance
-        fields = ["accent", "background", "font", "corners", "club_name", "welcome_text"]
+        fields = ["accent", "background", "font", "corners", "header", "club_name", "welcome_text"]
         help_texts = {
             "accent": _(
                 "Pages in dark mode use a lighter shade of this colour where needed, "

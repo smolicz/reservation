@@ -6,7 +6,7 @@
   if (!form) {
     return;
   }
-  const names = ["accent", "background", "font", "corners"];
+  const names = ["accent", "background", "font", "corners", "header"];
   const fields = Object.fromEntries(names.map((name) => [name, form.elements.namedItem(name)]));
   if (names.some((name) => !fields[name]) || !form.elements.logo_upload) {
     return;

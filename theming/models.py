@@ -64,6 +64,10 @@ class Appearance(models.Model):
         SOFT = "soft", _("Soft")
         ROUND = "round", _("Round")
 
+    class Header(models.TextChoices):
+        LIGHT = "light", _("Light")
+        COLOUR = "colour", _("Club colour")
+
     accent = models.CharField(
         _("Club colour"), max_length=7, default="#1f6f5c", validators=[validate_colour]
     )
@@ -75,6 +79,10 @@ class Appearance(models.Model):
     )
     corners = models.CharField(
         _("Corners"), max_length=10, choices=Corners, default=Corners.SOFT
+    )
+    header = models.CharField(
+        _("Header"), max_length=10, choices=Header, default=Header.LIGHT,
+        help_text=_("The band at the top of every page."),
     )
     club_name = models.CharField(_("Club name"), max_length=100, blank=True)
     welcome_text = models.TextField(_("Welcome text"), max_length=1000, blank=True)

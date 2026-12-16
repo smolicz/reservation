@@ -73,6 +73,8 @@ class Palette:
     on_accent: str
     link: str
     edge: str  # outline for buttons and date tiles: at least 3:1 on page and cards
+    header: str  # band at the top of member pages
+    on_header: str
     adjusted: bool
 
 
@@ -90,7 +92,7 @@ def _better_text(background: str) -> str:
     return WHITE if contrast(WHITE, background) >= contrast(INK, background) else INK
 
 
-def _light(accent: str, tinted: bool) -> Palette:
+def _light(accent: str, tinted: bool, coloured_header: bool) -> Palette:
     bg = mix(accent, WHITE, 0.06) if tinted else LIGHT_BG
     if max(contrast(WHITE, accent), contrast(INK, accent)) >= TEXT_MIN:
         button, on_accent = accent, _better_text(accent)
@@ -102,22 +104,32 @@ def _light(accent: str, tinted: bool) -> Palette:
         bg=bg, card=LIGHT_CARD, text=LIGHT_TEXT, muted=LIGHT_MUTED,
         border=LIGHT_BORDER, accent=button, on_accent=on_accent, link=link,
         edge=step_until(button, BLACK, [LIGHT_CARD, bg], UI_MIN),
+        header=button if coloured_header else LIGHT_CARD,
+        on_header=on_accent if coloured_header else LIGHT_TEXT,
         adjusted=button != accent or link != accent,
     )
 
 
-def _dark(accent: str, tinted: bool) -> Palette:
+def _dark(accent: str, tinted: bool, coloured_header: bool) -> Palette:
     bg = mix(accent, DARK_BG, 0.08) if tinted else DARK_BG
     link = step_until(accent, WHITE, [bg, DARK_CARD])
+    header, on_header = DARK_CARD, DARK_TEXT
+    if coloured_header:
+        # A deep tinted band, lifted until it stands out from the page.
+        header = step_until(mix(accent, bg, 0.3), WHITE, [bg], 1.2)
+        on_header = step_until(DARK_TEXT, WHITE, [header])
     return Palette(
         bg=bg, card=DARK_CARD, text=DARK_TEXT, muted=DARK_MUTED,
         border=DARK_BORDER, accent=link, on_accent=_better_text(link), link=link,
         edge=step_until(link, WHITE, [DARK_CARD, bg], UI_MIN),
+        header=header, on_header=on_header,
         adjusted=link != accent,
     )
 
 
-def build_palettes(accent: str, tinted: bool = False) -> tuple[Palette, Palette]:
+def build_palettes(
+    accent: str, tinted: bool = False, coloured_header: bool = False
+) -> tuple[Palette, Palette]:
     """Return the (light, dark) palettes for a club colour."""
     accent = normalize_hex(accent)
-    return _light(accent, tinted), _dark(accent, tinted)
+    return _light(accent, tinted, coloured_header), _dark(accent, tinted, coloured_header)

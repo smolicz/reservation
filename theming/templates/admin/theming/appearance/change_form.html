@@ -43,7 +43,7 @@
   <h2 id="appearance-presets-heading">{% translate "Ready-made styles" %}</h2>
   <div class="appearance-preset-row">
   {% for preset in presets %}
-    <button type="button" class="appearance-preset" data-accent="{{ preset.accent }}" data-background="{{ preset.background }}" data-font="{{ preset.font }}" data-corners="{{ preset.corners }}">
+    <button type="button" class="appearance-preset" data-accent="{{ preset.accent }}" data-background="{{ preset.background }}" data-font="{{ preset.font }}" data-corners="{{ preset.corners }}" data-header="{{ preset.header }}">
       <span class="appearance-swatch" style="background:{{ preset.accent }}" aria-hidden="true"></span>{{ preset.label }}
     </button>
   {% endfor %}

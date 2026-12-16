@@ -1,7 +1,7 @@
 /* Member pages.
    Theme colours come only from the variables each page sets in its <style>
    block (theming.theme): --bg --card --text --muted --border --accent
-   --on-accent --accent-edge --link --font --radius --radius-button.
+   --on-accent --accent-edge --link --header --on-header --font --radius --radius-button.
    --accent-edge outlines club-colour shapes (3:1 on page and cards, so light
    colours keep a visible edge). This file adds fixed
    status colours and neutral lines and shadows. The organiser preview sets
@@ -68,13 +68,16 @@ img { max-width: 100%; }
 /* ---- Layout ---- */
 .site-header, main, .site-footer { padding-inline: max(1rem, (100% - var(--col)) / 2); }
 .site-header {
-  padding-block: 1rem; background: var(--card);
+  padding-block: 1rem; background: var(--header);
   border-top: 4px solid var(--accent-edge); border-bottom: 1px solid var(--line);
 }
+.site-header-colour { border-top: 0; }
 .brand {
   display: flex; align-items: center; gap: .75rem; min-height: 44px;
-  color: var(--text); font-size: 1.125rem; font-weight: 700; line-height: 1.25; text-decoration: none;
+  color: var(--on-header); font-size: 1.125rem; font-weight: 700; line-height: 1.25; text-decoration: none;
 }
+.site-header-colour .brand img { background: #fff; padding: 4px; border-radius: min(var(--radius), 8px); }
+.site-header-colour .brand:focus-visible { outline-color: var(--on-header); }
 .brand img { height: 40px; width: auto; }
 main { flex: 1; padding-block: .5rem 3rem; }
 .site-footer {
@@ -259,6 +262,7 @@ button, .button {
 
 /* ---- Print ---- */
 @media print {
+  :root { --header: #fff; --on-header: #000; }
   .site-footer, form, .bar, .session-thumb { display: none; }
   .card { box-shadow: none; }
   .cover { display: none; }

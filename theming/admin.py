@@ -24,11 +24,12 @@ from theming.palette import normalize_hex
 from theming.presets import PRESETS
 from theming.theme import theme_from
 
-LOOK = ("accent", "background", "font", "corners")
+LOOK = ("accent", "background", "font", "corners", "header")
 _CHOICES = {
     "background": Appearance.Background.values,
     "font": Appearance.Font.values,
     "corners": Appearance.Corners.values,
+    "header": Appearance.Header.values,
 }
 
 

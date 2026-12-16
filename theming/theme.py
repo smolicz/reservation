@@ -77,6 +77,7 @@ def _colours(palette: Palette) -> str:
         f"--muted:{palette.muted};--border:{palette.border};"
         f"--accent:{palette.accent};--on-accent:{palette.on_accent};"
         f"--accent-edge:{palette.edge};--link:{palette.link};"
+        f"--header:{palette.header};--on-header:{palette.on_header};"
     )
 
 
@@ -103,6 +104,7 @@ class Theme:
     logo_url: str | None
     version: int = 0  # changes on every save; keeps browsers from old icons
     cover: Cover | None = None
+    header: str = "light"  # the style: "light" or "colour"
 
     @property
     def icon_url(self) -> str:
@@ -114,7 +116,7 @@ class Theme:
 
     @property
     def theme_color_dark(self) -> str:
-        return self.dark.card
+        return self.dark.header
 
     def _shape(self) -> str:
         return (
@@ -160,7 +162,9 @@ def theme_from(appearance: Appearance) -> Theme:
     except ValueError:
         accent = DEFAULT_ACCENT  # a row written outside save()
     light, dark = build_palettes(
-        accent, tinted=appearance.background == Appearance.Background.TINTED
+        accent,
+        tinted=appearance.background == Appearance.Background.TINTED,
+        coloured_header=appearance.header == Appearance.Header.COLOUR,
     )
     radius, button_radius = RADII.get(appearance.corners, RADII["soft"])
     version = version_of(appearance.updated_at)
@@ -188,6 +192,7 @@ def theme_from(appearance: Appearance) -> Theme:
         logo_url=logo_url,
         version=version,
         cover=cover,
+        header=appearance.header,
     )
 
 
