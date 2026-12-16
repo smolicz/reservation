@@ -153,11 +153,13 @@ class Theme:
     pattern: str = "none"  # the header band's pattern: "none", "dots", "waves" or "confetti"
     layout: str = "list"  # the home page's sessions: "list" or "cards" (picture cards)
     dark_mode: bool = True  # False: always light, whatever the device says
-    font_faces: str = ""  # the @font-face rules of the chosen family; empty for standard
-    font_preload: str | None = None  # URL of the latin file, for <link rel="preload">
+    font_faces: str = ""  # the @font-face rules of the text and heading families; empty for standard
+    font_preload: str | None = None  # URL of the text font's latin file, for <link rel="preload">
     font: str = "standard"  # the saved font choice; the icons and the link card draw with it
     second_colour: str = ""  # the chosen second colour as "#rrggbb", or "" for none
     heading_font: str = "standard"  # the headings' font choice, resolved: never "same"
+    heading_stack: str = FONT_STACKS["standard"]  # --heading-font, only when it differs from font_stack
+    heading_font_preload: str | None = None  # the heading family's latin file, if not the text font's
 
     @property
     def icon_url(self) -> str:
@@ -176,8 +178,10 @@ class Theme:
         return bool(self.second_colour)
 
     def _shape(self) -> str:
+        # Only a heading font of its own: without it the CSS is as before round 28 (Ruling 314).
+        heading = f"--heading-font:{self.heading_stack};" if self.heading_stack != self.font_stack else ""
         return (
-            f"--font:{self.font_stack};--radius:{self.radius};"
+            f"--font:{self.font_stack};{heading}--radius:{self.radius};"
             f"--radius-button:{self.button_radius};"
         )
 
@@ -261,6 +265,10 @@ def theme_from(appearance: Appearance) -> Theme:
     # not know counts as "same".
     heading = normalise_heading(appearance.font, appearance.heading_font)
     heading_font = heading if heading in FONT_STACKS else appearance.font
+    # The heading family's files, unless they are the text font's (Ruling 315).
+    heading_face = FONT_FACES.get(heading_font)
+    if heading_face == face:
+        heading_face = None
     return Theme(
         club_name=club_name_of(appearance),
         welcome_text=appearance.welcome_text,
@@ -277,11 +285,14 @@ def theme_from(appearance: Appearance) -> Theme:
         pattern=appearance.pattern if appearance.pattern in Appearance.Pattern.values else "none",
         layout=appearance.layout if appearance.layout in Appearance.Layout.values else "list",
         dark_mode=appearance.dark_mode != Appearance.DarkMode.OFF,
-        font_faces=font_faces_css(*face) if face else "",
+        font_faces=(font_faces_css(*face) if face else "")
+        + (font_faces_css(*heading_face) if heading_face else ""),
         font_preload=font_url(face[1], "latin") if face else None,
         font=appearance.font,
         second_colour=second,
         heading_font=heading_font,
+        heading_stack=FONT_STACKS.get(heading_font, FONT_STACKS["standard"]),
+        heading_font_preload=font_url(heading_face[1], "latin") if heading_face else None,
     )
 
 

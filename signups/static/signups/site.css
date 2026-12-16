@@ -57,6 +57,7 @@ body {
 h1, h2 { line-height: 1.2; text-wrap: balance; }
 h1 { font-size: clamp(1.6rem, 5vw, 2.1rem); font-weight: 750; letter-spacing: -.01em; margin: .75rem 0 1rem; }
 h2 { font-size: 1.25rem; font-weight: 700; margin: 2rem 0 .75rem; }
+h1, h2, .brand span, .session-text strong, .title { font-family: var(--heading-font, var(--font)); }
 p { margin: 0 0 1rem; text-wrap: pretty; }
 a { color: var(--link); text-underline-offset: .15em; }
 img { max-width: 100%; }

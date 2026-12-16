@@ -15,6 +15,7 @@
   <link rel="apple-touch-icon" href="{% url 'apple_touch_icon' %}?v={{ icons_version }}">
   <meta name="apple-mobile-web-app-title" content="{{ club_name }}">
   {% if theme.font_preload %}<link rel="preload" href="{{ theme.font_preload }}" as="font" type="font/woff2" crossorigin>
+  {% endif %}{% if theme.heading_font_preload %}<link rel="preload" href="{{ theme.heading_font_preload }}" as="font" type="font/woff2" crossorigin>
   {% endif %}<style>{{ theme_css }}</style>
   <link rel="stylesheet" href="{% static 'signups/site.css' %}">
   {% block scripts %}{% endblock %}

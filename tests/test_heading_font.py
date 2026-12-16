@@ -161,3 +161,202 @@ def test_the_heading_font_is_part_of_the_look_right_after_the_font():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
                     "header", "pattern", "layout", "dark_mode")
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
+
+
+# --- the theme, the CSS and the files (Rulings 313-315, 317, §8.1-8.4, 8.6) -------------
+
+import re  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.templatetags.static import static  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from tests.factories import make_session  # noqa: E402
+from tests.test_second_colour import DEFAULT_CSS, SUNNY, SUNNY_LIGHT_ONLY  # noqa: E402
+from theming.theme import FONT_FACES, FONT_STACKS, current_theme, font_faces_css  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+CARDS_CSS = ROOT / "signups/static/signups/cards.css"
+PRELOAD = '<link rel="preload" href="{}" as="font" type="font/woff2" crossorigin>'
+USE = "font-family: var(--heading-font, var(--font));"
+
+
+def latin(font):
+    return static(f"theming/fonts/{FONT_FACES[font][1]}-latin-wght-normal.woff2")
+
+
+def inline_css(html):
+    return re.search(r"<style>(.*?)</style>", html, re.S).group(1)
+
+
+def faces(css):
+    return re.findall(r'@font-face\{font-family:"([^"]+)"', css)
+
+
+def member_pages(client):
+    session = make_session()
+    return [client.get(path, **EN).content.decode()
+            for path in ("/", reverse("session_detail", args=[session.public_id]))]
+
+
+def test_with_same_the_css_is_byte_for_byte_as_before(client):
+    set_appearance(heading_font="same")
+    theme = current_theme()
+    assert (theme.heading_stack, theme.heading_font_preload) == (theme.font_stack, None)
+    assert str(theme.css) == DEFAULT_CSS
+    assert all(inline_css(html) == DEFAULT_CSS for html in member_pages(client))
+    set_appearance(**SUNNY)
+    assert all(inline_css(html) == SUNNY_LIGHT_ONLY for html in member_pages(client))
+    assert "--heading-font" not in current_theme().css_for_mode("dark")
+
+
+@pytest.mark.parametrize("font", FONTS)
+def test_the_text_font_as_heading_font_changes_nothing(font):
+    set_appearance(font=font, heading_font="same")
+    before = current_theme()
+    Appearance.objects.update(heading_font=font)  # the other spelling, written outside save()
+    after = current_theme()
+    assert after.heading_font == font
+    assert (str(after.css), str(after.css_for_mode("dark")), after.font_faces, after.heading_font_preload) == (
+        str(before.css), str(before.css_for_mode("dark")), before.font_faces, None)
+
+
+def test_classic_over_modern_declares_the_stack_once_in_the_base_block(client):
+    set_appearance(font="modern", heading_font="classic")
+    theme = current_theme()
+    assert (theme.heading_font, theme.heading_stack) == ("classic", FONT_STACKS["classic"])
+    declared = f"--font:{FONT_STACKS['modern']};--heading-font:{FONT_STACKS['classic']};--radius:"
+    light, dark = str(theme.css).split("@media", 1)
+    assert declared in light and "--heading-font" not in dark and "--font" not in dark
+    assert str(theme.css).count("--heading-font") == 1
+    for css in (theme.css_for_mode("light"), theme.css_for_mode("dark"),
+                theme.css_for_mode("light", only=True)):
+        assert declared in css and css.count("--heading-font") == 1
+    # Everything else is as with Modern alone.
+    set_appearance(font="modern", heading_font="same")
+    alone = current_theme()
+    extra = font_faces_css(*FONT_FACES["classic"])
+    assert str(theme.css) == str(alone.css).replace(
+        f"--font:{FONT_STACKS['modern']};", f"--font:{FONT_STACKS['modern']};--heading-font:{FONT_STACKS['classic']};"
+    ) + extra
+
+
+def test_the_heading_family_adds_its_two_faces_after_the_text_font():
+    set_appearance(font="modern", heading_font="classic")
+    theme = current_theme()
+    assert faces(theme.font_faces) == ["Figtree", "Figtree", "Literata", "Literata"]
+    assert theme.font_faces == font_faces_css(*FONT_FACES["modern"]) + font_faces_css(*FONT_FACES["classic"])
+    for css in (theme.css, theme.css_for_mode("dark"), theme.css_for_mode("light", only=True)):
+        assert faces(css) == ["Figtree", "Figtree", "Literata", "Literata"]
+    assert (theme.font_preload, theme.heading_font_preload) == (latin("modern"), latin("classic"))
+
+
+def test_carried_headings_over_standard_text_load_only_the_heading_files():
+    set_appearance(font="standard", heading_font="rounded")
+    theme = current_theme()
+    assert faces(theme.font_faces) == ["Nunito", "Nunito"]
+    assert (theme.font_preload, theme.heading_font_preload) == (None, latin("rounded"))
+    assert f"--heading-font:{FONT_STACKS['rounded']};" in theme.css
+
+
+def test_standard_headings_over_modern_text_load_nothing_new(client):
+    set_appearance(font="modern", heading_font="standard")
+    theme = current_theme()
+    assert theme.heading_stack == FONT_STACKS["standard"]
+    assert f"--heading-font:{FONT_STACKS['standard']};" in theme.css
+    assert faces(theme.font_faces) == ["Figtree", "Figtree"] and theme.heading_font_preload is None
+    html = client.get("/").content.decode()
+    assert html.count('rel="preload"') == 1 and PRELOAD.format(latin("modern")) in html
+
+
+@pytest.mark.parametrize("stored", ["comic", "", "</style>"])
+def test_a_heading_font_this_version_does_not_know_counts_as_same(stored):
+    set_appearance(font="classic")
+    Appearance.objects.update(heading_font=stored)  # written outside save()
+    theme = current_theme()
+    assert (theme.heading_font, theme.heading_stack, theme.heading_font_preload) == (
+        "classic", FONT_STACKS["classic"], None)
+    assert "--heading-font" not in theme.css
+    assert theme.font_faces == font_faces_css(*FONT_FACES["classic"])
+
+
+def preloads(html):
+    return re.findall(r'<link rel="preload" href="([^"]+)" as="font" type="font/woff2" crossorigin>', html)
+
+
+def test_the_member_pages_preload_the_text_file_then_the_heading_file(client):
+    set_appearance(font="modern", heading_font="classic")
+    for html in member_pages(client):
+        assert preloads(html) == [latin("modern"), latin("classic")]
+        assert html.index(PRELOAD.format(latin("classic"))) < html.index("<style>")
+        assert latin("classic") in inline_css(html)  # the same URL byte for byte
+    set_appearance(font="standard", heading_font="legible")
+    assert preloads(client.get("/").content.decode()) == [latin("legible")]
+
+
+def test_the_head_is_as_before_without_a_heading_file(client):
+    set_appearance(font="modern")
+    html = client.get("/").content.decode()
+    assert PRELOAD.format(latin("modern")) + "\n  <style>" in html
+
+
+def test_site_css_gives_the_headings_the_heading_font():
+    css = SITE_CSS.read_text(encoding="utf-8")
+    rule = "h1, h2, .brand span, .session-text strong, .title { " + USE + " }"
+    assert rule in css
+    # Right after the h1 and h2 rules, and nowhere else.
+    assert css.index("h2 { font-size: 1.25rem;") < css.index(rule) < css.index("p { margin: 0 0 1rem;")
+    assert css.count("--heading-font") == 1
+    assert "--heading-font" not in CARDS_CSS.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_the_home_page_and_the_session_page_carry_the_property(client, layout):
+    set_appearance(font="modern", heading_font="classic", layout=layout)
+    for html in member_pages(client):
+        assert f"--heading-font:{FONT_STACKS['classic']};" in inline_css(html)
+        assert '<a class="brand" href="/"><span>' in html
+    html = client.get("/", **EN).content.decode()
+    assert '<span class="session-text">\n        <strong>' in html
+
+
+def style_blocks(html):
+    return re.findall(r"<style>(.*?)</style>", html, re.S)
+
+
+def css_rule(css, selector):
+    match = re.search(r"(?:^|\n)" + re.escape(selector) + r" \{([^{}]*)\}", css)
+    assert match, selector
+    return match.group(1)
+
+
+def test_the_programme_uses_the_heading_font_for_its_headings(admin_client):
+    set_appearance(font="modern", heading_font="classic")
+    make_session()
+    html = admin_client.get(reverse("admin:signups_session_programme"), **EN).content.decode()
+    theme_css, own = style_blocks(html)[:2]
+    assert f"--heading-font:{FONT_STACKS['classic']};" in theme_css
+    assert preloads(html) == [latin("modern"), latin("classic")]
+    assert html.index(PRELOAD.format(latin("classic"))) < html.index("<style>")
+    for selector in (".bar", "h1", "h2", "h3"):
+        assert USE in css_rule(own, selector), selector
+    assert own.count("--heading-font") == 4
+
+
+def test_the_poster_uses_the_heading_font_for_its_headings(admin_client):
+    set_appearance(font="modern", heading_font="classic")
+    html = admin_client.get(reverse("admin:signups_session_poster", args=[make_session().pk]), **EN).content.decode()
+    theme_css, own = style_blocks(html)[:2]
+    assert f"--heading-font:{FONT_STACKS['classic']};" in theme_css
+    assert preloads(html) == [latin("modern"), latin("classic")]
+    for selector in (".bar", "h1", ".signup h2"):
+        assert USE in css_rule(own, selector), selector
+    assert own.count("--heading-font") == 3
+
+
+def test_the_organiser_area_keeps_its_own_look(admin_client):
+    set_appearance(font="modern", heading_font="classic")
+    for url in ("/admin/", reverse("admin:signups_session_changelist")):
+        html = admin_client.get(url, **EN).content.decode()
+        assert "--heading-font" not in html and "literata" not in html

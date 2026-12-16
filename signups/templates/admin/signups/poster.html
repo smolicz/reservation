@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex">
 <title>{{ session.title }} – {{ theme.club_name }}</title>
 {% if theme.font_preload %}<link rel="preload" href="{{ theme.font_preload }}" as="font" type="font/woff2" crossorigin>
+{% endif %}{% if theme.heading_font_preload %}<link rel="preload" href="{{ theme.heading_font_preload }}" as="font" type="font/woff2" crossorigin>
 {% endif %}<style>{{ theme_css }}</style>
 {# Stand-alone on purpose: site.css's page layout, hyphenation and dark colours would fight print. #}
 <style>
@@ -48,6 +49,7 @@ body {
 .bar {
   display: flex; align-items: center; min-height: 16mm; padding: 3mm 6mm;
   border-radius: var(--radius); background: var(--accent); color: var(--on-accent);
+  font-family: var(--heading-font, var(--font));
   font-size: 1.625rem; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
@@ -60,7 +62,8 @@ body {
   object-fit: cover; border-radius: var(--radius);
 }
 h1 {
-  margin: 7mm 0 0; font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 800; line-height: 1.08;
+  margin: 7mm 0 0; font-family: var(--heading-font, var(--font));
+  font-size: clamp(2rem, 7vw, 3.4rem); font-weight: 800; line-height: 1.08;
   letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance;
 }
 h1.long { font-size: clamp(1.75rem, 5vw, 2.5rem); }
@@ -97,7 +100,7 @@ h1.long { font-size: clamp(1.75rem, 5vw, 2.5rem); }
   margin-top: 6mm; text-align: center;
 }
 .signup { container-type: inline-size; gap: 3mm; }
-.signup h2 { margin: 0; font-size: 2.25rem; font-weight: 800; line-height: 1.1; }
+.signup h2 { margin: 0; font-family: var(--heading-font, var(--font)); font-size: 2.25rem; font-weight: 800; line-height: 1.1; }
 h1.long ~ .signup h2 { font-size: 1.75rem; }
 /* Takes the free height. --qr-ratio (whole symbol / visible code) comes from the view, so the
    limits are for the visible code: 8 cm at most, 5 cm at least. */
