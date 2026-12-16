@@ -176,3 +176,25 @@ def test_manage_is_read_only_after_start(client):
 def test_names_are_escaped(client):
     s = make_session(title="<script>alert(1)</script>")
     assert "<script>alert(1)" not in client.get(url(s)).content.decode()
+
+
+@pytest.mark.parametrize("count", [1, 10])
+def test_home_uses_a_fixed_number_of_queries(client, django_assert_max_num_queries, count):
+    for n in range(count):
+        s = make_session(max_people=10, starts_at=timezone.now() + timedelta(days=1 + n))
+        make_signup(s, adults=1, children=1)
+    with django_assert_max_num_queries(6):
+        assert client.get("/").status_code == 200
+
+
+def test_home_places_left_counts_confirmed_only(client, settings):
+    settings.LANGUAGE_CODE = "en"
+    s = make_session(title="Counted", max_people=10)
+    make_signup(s, adults=2, children=1)
+    make_signup(s, adults=3, children=0, status=Signup.Status.PENDING)
+    make_signup(s, adults=4, children=0, status=Signup.Status.CANCELLED)
+    make_session(title="Unlimited", max_people=None,
+                 starts_at=timezone.now() + timedelta(days=9))
+    page = client.get("/").content.decode()
+    assert "7 places left" in page
+    assert page.count("places left") == 1

@@ -1,6 +1,8 @@
 from email.utils import parseaddr
 
 from django.conf import settings
+from django.db.models import F, Q, Sum
+from django.db.models.functions import Coalesce
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -45,12 +47,28 @@ def _capacity(session) -> dict:
 @require_safe
 def home(request):
     now = timezone.now()
-    sessions = Session.objects.filter(
-        ends_at__gte=now, cancelled_at__isnull=True
-    ).order_by("starts_at")
+    # One query: the confirmed headcount is summed in the database.
+    sessions = (
+        Session.objects.filter(ends_at__gte=now, cancelled_at__isnull=True)
+        .annotate(
+            confirmed_people=Coalesce(
+                Sum(
+                    F("signups__adults") + F("signups__children"),
+                    filter=Q(signups__status=Signup.Status.CONFIRMED),
+                ),
+                0,
+            )
+        )
+        .order_by("starts_at")
+    )
     # Places left only while sign-up is open: none for a session under way.
     listed = [
-        (session, None if session.has_started(now) else session.places_left())
+        (
+            session,
+            None
+            if session.has_started(now) or session.max_people is None
+            else max(session.max_people - session.confirmed_people, 0),
+        )
         for session in sessions
     ]
     return render(request, "signups/home.html", {"sessions": listed})
