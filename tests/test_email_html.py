@@ -18,6 +18,7 @@ KINDS = (
 @pytest.fixture
 def english(settings):
     settings.LANGUAGE_CODE = "en"
+    settings.TIME_ZONE = "Europe/Zurich"  # the golden texts are in Swiss time
     settings.SITE_URL = "https://club.example"
     settings.CLUB_NAME = "Family Club"
     return settings

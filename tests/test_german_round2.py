@@ -18,6 +18,7 @@ MONDAY = datetime(2027, 1, 4, 8, 0)  # the gym example is then on Saturday, 9 Ja
 @pytest.fixture(autouse=True)
 def _german(settings):
     settings.LANGUAGE_CODE = "de"  # the default, stated so these tests do not depend on it
+    settings.TIME_ZONE = "Europe/Zurich"  # the golden dates and times are Swiss
     settings.SITE_URL = "https://club.example"
 
 
@@ -80,7 +81,9 @@ def test_poster_in_german(admin_client):
 
 
 def test_member_page_example_notice_and_share_button_in_german(client):
-    gym = examples()["Eltern-Kind-Turnen"]
+    # Built from the real clock: the share button shows only while sign-up is open.
+    demo.create_examples()
+    gym = Session.objects.get(title="Eltern-Kind-Turnen")
     page = client.get(reverse("session_detail", args=[gym.public_id]), **DE).content.decode()
     assert "Dies ist ein Beispiel." in page
     assert "Weitersagen" in page and 'data-done="Link kopiert"' in page
