@@ -366,7 +366,10 @@ Where the build differs from or adds to §2–§4, these record what was done.
   - Django's `.aligned label` gives every label in a form row 160 px, the checkbox
     labels inside `#id_remove_plans` too. So «Winterabend, 16. Dezember 2026 – 17.
     Dezember 2026 (läuft jetzt)» ran over five narrow lines.
-  - The editor's style now has
-    `#id_remove_styles label,#id_remove_plans label{width:auto;min-width:0}`. The label
-    is two lines at 390 px and one at 1280 px.
+  - The editor's style now has `.aligned [role=group] label{width:auto;min-width:0}`.
+    Only the two tick-box lists (the `NamedBoxes` widget) carry `role=group` inside the
+    form. The label is two lines at 390 px and one at 1280 px.
+  - The first version named the two fields' ids in the rule. That put the word
+    `remove_plans` into a viewer's page, and the test that a viewer sees no planning
+    field caught it. The rule names no field now.
   - The test is `tests/test_plan_labels.py`.

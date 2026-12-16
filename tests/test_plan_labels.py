@@ -9,7 +9,7 @@ from tests.test_appearance_admin import CHANGE_URL, set_appearance
 from tests.test_look_for_a_season import a_style, day, on_the_13th, plan  # noqa: F401
 
 pytestmark = pytest.mark.django_db
-RULE = "#id_remove_styles label,#id_remove_plans label{width:auto;min-width:0}"
+RULE = ".aligned [role=group] label{width:auto;min-width:0}"
 
 
 def test_the_editor_lets_the_box_labels_take_their_width(admin_client, on_the_13th):
