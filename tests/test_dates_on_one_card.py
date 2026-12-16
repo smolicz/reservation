@@ -1036,3 +1036,83 @@ def test_ids_stay_unique_and_every_date_of_a_kind_is_reached(client, seed):
                 assert len(page_ids) == len(set(page_ids)), (seed, query)
                 reached |= {more.group(1), *hrefs(page_html)}
             assert {url(s) for s, _left in session.more_dates} <= reached, (seed, query)
+
+
+# --- code review: the pages as before, seen through the view (Ruling 1964) --------------------
+#
+# The tests above that compare pages without kinds render the templates' old lines with this
+# round's view, so a change in the view's context would pass unseen. These hashes are of whole
+# pages served by the code before round 63: a checkout of 7e793c6 (`git archive 7e793c6`, the
+# commit before round 63) ran the very programme, clock and masks below and printed the sha256
+# of each page; run here, the code of this round must serve the same bytes.
+
+from hashlib import sha256  # noqa: E402
+
+PAGES_BEFORE_ROUND_63 = {
+    "home, list, overview": "1dd755eb369f89f63f0dd0d861fd067bceda6e282ebf09ac5c9900788475e526",
+    "home, cards": "0e67db85977cd716fec148d78aec9f46785fb7ccb005e4c9de77b6c72ced2468",
+    "session page": "cf15cd28cfd2bf3a331e02bd68e467ad7d65a3519e4d29c87ffd3b339b4df136",
+}
+NOW_1964 = datetime(2030, 3, 4, 9, 30, tzinfo=ZURICH)  # a Monday morning
+VARYING_1964 = [
+    (re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"'), 'name="csrfmiddlewaretoken" value=""'),
+    (re.compile(r"\?v=[0-9a-f]+"), "?v="),  # the save's time and the icons' version
+    (re.compile(r"/card-[0-9a-f]+\.jpg"), "/card-.jpg"),  # the share picture's version
+]
+PAGES_1964 = {
+    "home, list, overview": ("/", {"layout": "list", "month_overview": True}),
+    "home, cards": ("/", {"layout": "cards", "month_overview": False}),
+    "session page": ("/s/r1964forest1/", {"layout": "list", "month_overview": True}),
+}
+
+
+def a_programme_without_kinds_1964():
+    """Fixed sessions around NOW_1964, no three of a kind: one under way, one later today and
+    full, two dates of one afternoon (the first in the spotlight, the list's third), one
+    without a limit, one in April with two categories, and one cancelled."""
+    def at(month, day, hour, minute=0):
+        return datetime(2030, month, day, hour, minute, tzinfo=ZURICH)
+
+    music = Category.objects.create(name="Music", colour="green", order=1)
+    crafts = Category.objects.create(name="Crafts", colour="sky", order=2)
+    make_session(title="Morning gym", place="School gym", public_id="r1964gym",
+                 starts_at=at(3, 4, 9), ends_at=at(3, 4, 11), max_people=20)
+    singing = make_session(title="Singing", place="Music room", public_id="r1964singing",
+                           starts_at=at(3, 4, 16), ends_at=at(3, 4, 17), max_people=4)
+    singing.categories.set([music])
+    make_signup(singing, adults=2, children=2)
+    for n in range(2):
+        forest = make_session(title="Forest afternoon", place="Forest hut", public_id=f"r1964forest{n}",
+                              starts_at=at(3, 7 + 7 * n, 14), ends_at=at(3, 7 + 7 * n, 17), max_people=12,
+                              fee_text="Free", spotlight=n == 0, description="Dress for the weather.")
+        forest.categories.set([music])
+        make_signup(forest, adults=1, children=2 + n)
+    make_session(title="Lantern evening", place="Family centre", public_id="r1964lantern",
+                 starts_at=at(3, 9, 18), ends_at=at(3, 9, 20), fee_text="CHF 3")
+    crafting = make_session(title="Craft morning", place="Craft room", public_id="r1964craft",
+                            starts_at=at(4, 12, 10), ends_at=at(4, 12, 12), max_people=8)
+    crafting.categories.set([music, crafts])
+    make_session(title="Flea market", place="Schoolyard", public_id="r1964market",
+                 starts_at=at(3, 16, 10), ends_at=at(3, 16, 14), cancelled_at=NOW_1964 - timedelta(days=1))
+
+
+def page_1964(client, monkeypatch, page):
+    """The page as served at NOW_1964, the varying parts blanked, and its sha256."""
+    monkeypatch.setattr(timezone, "now", lambda: NOW_1964)
+    path, appearance = PAGES_1964[page]
+    a_programme_without_kinds_1964()
+    set_appearance(club_name="Spielgruppe", welcome_text="Willkommen!", pattern="dots", **appearance)
+    response = client.get(path, **EN)
+    assert response.status_code == 200
+    html = response.content.decode()
+    for pattern, blank in VARYING_1964:
+        html = pattern.sub(blank, html)
+    return html, sha256(html.encode()).hexdigest()
+
+
+@pytest.mark.parametrize("page", list(PAGES_BEFORE_ROUND_63))
+def test_the_pages_without_kinds_are_served_as_before_round_63(client, monkeypatch, page):
+    html, digest = page_1964(client, monkeypatch, page)
+    assert "more-dates" not in html and "dates.css" not in html
+    assert html.count('class="card session-card"') == (3 if page == "session page" else 6)
+    assert digest == PAGES_BEFORE_ROUND_63[page]
