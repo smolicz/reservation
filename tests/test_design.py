@@ -146,7 +146,8 @@ def test_club_colour_shapes_have_a_visible_edge():
     """Light club colours (pastels, white, Sunshine) keep a 3:1 outline."""
     css = SITE_CSS.read_text(encoding="utf-8")
     assert "border: 1.5px solid var(--accent-edge)" in css_rule(css, "button, .button")
-    assert "inset 0 0 0 1.5px var(--accent-edge)" in css_rule(css, ".date-tile")
+    # Round 27: the date tile takes the second colour's edge when there is one.
+    assert "inset 0 0 0 1.5px var(--second-edge, var(--accent-edge))" in css_rule(css, ".date-tile")
     assert "inset 0 0 0 1.5px var(--accent-edge)" in css_rule(css, ".steps li::before")
 
 

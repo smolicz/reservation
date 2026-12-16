@@ -106,8 +106,10 @@ def _admin_dark(palette: Palette, link: str) -> str:
     ])
 
 
-def _colours(palette: Palette) -> str:
-    return (
+def _colours(palette: Palette, second: bool = False) -> str:
+    """The palette's custom properties. The second colour's only when the club chose one
+    (§8.2): without them site.css falls back to the club colour's."""
+    colours = (
         f"--bg:{palette.bg};--card:{palette.card};--text:{palette.text};"
         f"--muted:{palette.muted};--border:{palette.border};"
         f"--accent:{palette.accent};--on-accent:{palette.on_accent};"
@@ -115,6 +117,12 @@ def _colours(palette: Palette) -> str:
         f"--header:{palette.header};--on-header:{palette.on_header};"
         f"--pattern:{palette.pattern};"
     )
+    if second:
+        colours += (
+            f"--second:{palette.second};--on-second:{palette.on_second};"
+            f"--second-edge:{palette.second_edge};"
+        )
+    return colours
 
 
 @dataclass(frozen=True)
@@ -148,6 +156,7 @@ class Theme:
     font_faces: str = ""  # the @font-face rules of the chosen family; empty for standard
     font_preload: str | None = None  # URL of the latin file, for <link rel="preload">
     font: str = "standard"  # the saved font choice; the icons and the link card draw with it
+    second_colour: str = ""  # the chosen second colour as "#rrggbb", or "" for none
 
     @property
     def icon_url(self) -> str:
@@ -161,6 +170,10 @@ class Theme:
     def theme_color_dark(self) -> str:
         return self.dark.header
 
+    @property
+    def has_second(self) -> bool:
+        return bool(self.second_colour)
+
     def _shape(self) -> str:
         return (
             f"--font:{self.font_stack};--radius:{self.radius};"
@@ -170,8 +183,8 @@ class Theme:
     @property
     def css(self) -> SafeString:
         return SafeString(
-            f":root{{color-scheme:light dark;{_colours(self.light)}{self._shape()}}}"
-            f"@media (prefers-color-scheme: dark){{:root{{{_colours(self.dark)}}}}}"
+            f":root{{color-scheme:light dark;{_colours(self.light, self.has_second)}{self._shape()}}}"
+            f"@media (prefers-color-scheme: dark){{:root{{{_colours(self.dark, self.has_second)}}}}}"
             f"{self.font_faces}"
         )
 
@@ -198,7 +211,7 @@ class Theme:
         palette = self.dark if mode == "dark" else self.light
         scheme = f"only {mode}" if only else mode
         return SafeString(
-            f":root{{color-scheme:{scheme};{_colours(palette)}{self._shape()}}}"
+            f":root{{color-scheme:{scheme};{_colours(palette, self.has_second)}{self._shape()}}}"
             f"{self.font_faces}"
         )
 
@@ -209,10 +222,16 @@ def theme_from(appearance: Appearance) -> Theme:
         accent = appearance.accent
     except ValueError:
         accent = DEFAULT_ACCENT  # a row written outside save()
+    second = (appearance.second_colour or "").strip()
+    try:
+        second = normalize_hex(second) if second else ""
+    except ValueError:
+        second = ""  # a row written outside save(): no second colour
     light, dark = build_palettes(
         accent,
         tinted=appearance.background == Appearance.Background.TINTED,
         coloured_header=appearance.header == Appearance.Header.COLOUR,
+        second=second or None,
     )
     radius, button_radius = RADII.get(appearance.corners, RADII["soft"])
     version = version_of(appearance.updated_at)
@@ -250,6 +269,7 @@ def theme_from(appearance: Appearance) -> Theme:
         font_faces=font_faces_css(*face) if face else "",
         font_preload=font_url(face[1], "latin") if face else None,
         font=appearance.font,
+        second_colour=second,
     )
 
 

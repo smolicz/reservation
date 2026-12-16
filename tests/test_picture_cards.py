@@ -459,7 +459,8 @@ def test_card_picture_panel_and_date_tile_share_the_top():
     tile = rule(".session-cards .date-tile")
     for part in ("grid-area: 1 / 1;", "align-self: end;", "justify-self: start;",
                  "transform: translateY(50%);", "position: relative;", "z-index: 1;",
-                 "box-shadow: inset 0 0 0 1.5px var(--accent-edge), 0 0 0 "):
+                 # Round 27: the ring takes the second colour's edge when there is one.
+                 "box-shadow: inset 0 0 0 1.5px var(--second-edge, var(--accent-edge)), 0 0 0 "):
         assert part in tile, part
     assert "var(--card);" in tile.split("box-shadow:", 1)[1]
     card = rule(".session-cards .session-card")
