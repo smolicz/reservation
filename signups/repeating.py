@@ -7,11 +7,13 @@ from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.models import ADDITION, LogEntry
 from django.db import transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext
 
@@ -41,7 +43,7 @@ class RuleForm(forms.Form):
     def __init__(self, data, *, session: Session, now):
         super().__init__(data)
         self.session, self.now = session, now
-        self.latest, proposed = until_bounds(session.starts_at, timezone.localdate(now))
+        self.latest, proposed = until_bounds(session.starts_at, timezone.localdate(now), now)
         self.fields["until"].initial = proposed
         # The picker greys out the days after it (Ruling 1140c).
         self.fields["until"].widget.attrs["max"] = self.latest.isoformat()
@@ -86,16 +88,25 @@ def make_label(count: int) -> str:
     return ngettext("Make %(n)d session", "Make %(n)d sessions", count) % {"n": count}
 
 
-def _page(request, session: Session, form: RuleForm, *, warning: str = ""):
-    """Step 1, the rule; with a rule that holds, step 2: the dates under it (Ruling 1104)."""
+def _page(request, session: Session, form: RuleForm, *, warning: str = "", ticked=None):
+    """Step 1, the rule; with a rule that holds, step 2: the dates under it (Ruling 1104).
+
+    Shown first, every free date is ticked. Shown again after Make, only the steps that
+    were posted and are still free: the ones left unticked stay so (Ruling 1142)."""
     dates = []
     if form.is_bound and form.is_valid():
         taken = taken_starts(session, (start for _k, start, _end in form.dates))
         dates = [
-            {"k": k, "label": date_label(start, end), "taken": start in taken}
+            {
+                "k": k, "label": date_label(start, end), "taken": start in taken,
+                "ticked": start not in taken and (ticked is None or k in ticked),
+            }
             for k, start, end in form.dates
         ]
     free = sum(not date["taken"] for date in dates)
+    if dates and not free and not warning:
+        # Nothing left to make: no Make button, and the reason where it was (Ruling 1143).
+        warning = _("These dates are already there.")
     context = {
         **admin.site.each_context(request),
         "opts": Session._meta,
@@ -106,6 +117,9 @@ def _page(request, session: Session, form: RuleForm, *, warning: str = ""):
         "dates": dates,
         "every": form.cleaned_data.get("every") if dates else None,
         "until": form.cleaned_data.get("until") if dates else None,
+        # The source's start as the dates were worked out from it (Ruling 1145).
+        "starts": session.starts_at.isoformat(),
+        "free": free,
         # The button's words for each number of ticked dates, for its script (Ruling 1140d).
         "make_labels": [make_label(count) for count in range(free + 1)],
         "warning": warning,
@@ -135,10 +149,19 @@ def _make(request, pk: int):
     from signups.admin import COPIED_FIELDS, _copy_picture, _day_and_date
 
     with transaction.atomic():
-        source = Session.objects.select_for_update().filter(pk=pk).first()  # as services._lock does
-        if source is None:
+        title = Session.objects.filter(pk=pk).values_list("title", flat=True).first()
+        # Every session of the title is locked, in one order, as services._lock locks one:
+        # two people repeating the original and a copy of it wait for each other (Ruling 1147).
+        locked = Session.objects.select_for_update().filter(Q(pk=pk) | Q(title=title)).order_by("pk")
+        if title is None or pk not in set(locked.values_list("pk", flat=True)):
             raise Http404
+        source = Session.objects.get(pk=pk)
         form = RuleForm(request.POST, session=source, now=timezone.now())
+        if _moved_meanwhile(request.POST.get("starts"), source):
+            # The steps the page ticked were counted from another start (Ruling 1145).
+            return _page(request, source, form, ticked=set(), warning=_(
+                "This session was changed in the meantime. Check the dates again.",
+            ))
         if not form.is_valid():
             return HttpResponseBadRequest()
         steps = {str(k): (k, start, end) for k, start, end in form.dates}
@@ -166,10 +189,11 @@ def _make(request, pk: int):
             with translation.override(settings.LANGUAGE_CODE):
                 history = _("Repeated from “%(title)s”") % {"title": source.title}
             LogEntry.objects.log_actions(request.user.pk, sessions, ADDITION, change_message=history)
+    posted = {k for k, _start, _end in chosen}
     if not ticked:
-        return _page(request, source, form, warning=_("Tick at least one date."))
+        return _page(request, source, form, ticked=posted, warning=_("Tick at least one date."))
     if not sessions:
-        return _page(request, source, form, warning=_("These dates are already there."))
+        return _page(request, source, form, ticked=posted, warning=_("These dates are already there."))
     count = len(sessions)
     messages.success(request, ngettext(
         "%(n)d session made, on %(first)s.", "%(n)d sessions made, from %(first)s to %(last)s.", count,
@@ -177,3 +201,15 @@ def _make(request, pk: int):
     response = redirect(f'{reverse("admin:signups_session_changelist")}?{urlencode({"q": source.title})}')
     response.status_code = 303  # after a POST: the list is fetched with GET (Ruling 1119)
     return response
+
+
+def _moved_meanwhile(posted: str | None, source: Session) -> bool:
+    """Whether the start the page was shown with differs from the source's now. A post
+    without one (not from the page) is not checked."""
+    if posted is None:
+        return False
+    try:
+        shown = parse_datetime(posted)
+    except ValueError:
+        shown = None
+    return shown is None or shown != source.starts_at

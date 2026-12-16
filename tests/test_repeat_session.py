@@ -175,10 +175,28 @@ def test_an_old_session_never_reaches_a_53rd_date(days_ago, hour):
     # Its first date still to come is today, tomorrow or later in the week: a year from
     # today would hold 53 Wednesdays when the first is today (Ruling 1140a).
     start = zurich(2026, 12, 16, hour, 0) - timedelta(days=days_ago)
-    latest, _default = until_bounds(start, TODAY)
+    latest, _default = until_bounds(start, TODAY, NOW)
     assert TODAY + timedelta(days=362) <= latest <= TODAY + timedelta(days=365)
     dates = series_dates(start, start + timedelta(hours=1), 1, latest, NOW)
-    assert len(dates) in (51, 52)
+    assert len(dates) == 52  # given now, a date whose time today is gone by counts from next week (Ruling 1144)
+
+
+def test_an_old_session_whose_time_today_is_gone_by_still_gets_52():
+    # Last Wednesday at 09:30; now is Wednesday at 12:00, so the first date is next week.
+    start = zurich(2026, 12, 9, 9, 30)
+    latest, _default = until_bounds(start, TODAY, NOW)
+    assert latest == TODAY + timedelta(days=365)
+    dates = series_dates(start, start + timedelta(hours=1), 1, latest, NOW)
+    assert len(dates) == 52 and starts(dates)[0] == "2026-12-23 09:30" and starts(dates)[-1] == "2027-12-15 09:30"
+    # Without now, as before: today counts as its first weekly day.
+    assert until_bounds(start, TODAY)[0] == TODAY + timedelta(days=363)
+
+
+def test_later_in_the_day_the_latest_only_moves_later():
+    start = zurich(2026, 12, 9, 15, 0)
+    morning = until_bounds(start, TODAY, zurich(2026, 12, 16, 8, 0))[0]
+    evening = until_bounds(start, TODAY, zurich(2026, 12, 16, 16, 0))[0]
+    assert morning == TODAY + timedelta(days=363) and evening == TODAY + timedelta(days=365)
 
 
 def test_a_year_from_today_would_hold_53_wednesdays():
@@ -210,7 +228,7 @@ def page(client, session, **rule) -> str:
 
 def make_form(body) -> str:
     """The POST form of step 2, or ""."""
-    found = re.search(r'<form method="post" class="repeat-make">.*?</form>', body, re.S)
+    found = re.search(r'<form method="post" class="repeat-make"[^>]*>.*?</form>', body, re.S)
     return found.group(0) if found else ""
 
 
@@ -324,7 +342,7 @@ def test_step_one_asks_how_often_and_until_when(admin):
     assert radios == [("1", " checked", "Every week"), ("2", "", "Every two weeks"), ("4", "", "Every four weeks")]
     # Twelve weeks after today for an old session; a year after today at most (Ruling 1140a).
     assert '<label for="id_until">Until</label>' in rule
-    assert re.search(r'<input type="date" name="until" value="2027-03-10" [^>]*max="2027-12-14"', rule)
+    assert re.search(r'<input type="date" name="until" value="2027-03-10" [^>]*max="2027-12-16"', rule)
     assert '<input type="submit" value="Show the dates" class="default">' in rule
     assert "csrfmiddlewaretoken" not in rule  # a GET: the browser's Back works (Ruling 1122)
     assert make_form(body) == "" and boxes(body) == []
@@ -442,7 +460,7 @@ def test_the_dates_taken_cost_one_query_however_many(admin):
         playgroup_on(*day)
     with CaptureQueriesContext(connection) as all_taken:
         body = page(admin, source, **THREE_WEEKS)
-    assert body.count("already there") == 3
+    assert body.count("(already there)") == 3
     assert len(all_taken.captured_queries) == len(none_taken.captured_queries)
 
 
@@ -644,10 +662,11 @@ def test_a_second_make_makes_no_doubles(admin):
     body = again.content.decode()
     assert '<p class="errornote">These dates are already there.</p>' in body
     assert body.count("(already there)") == 2
+    # Step 4 was left unticked, maybe on purpose: it stays so (Ruling 1142).
     assert boxes(make_form(body)) == [
         '<input type="checkbox" name="step" value="2" disabled>',
         '<input type="checkbox" name="step" value="3" disabled>',
-        '<input type="checkbox" name="step" value="4" checked>',
+        '<input type="checkbox" name="step" value="4">',
     ]
     assert LogEntry.objects.count() == 2
 
@@ -686,7 +705,7 @@ def test_a_step_that_is_not_one_of_the_rules_dates_is_refused_as_a_whole(admin, 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "rule",
-    [{"every": 3}, {"every": ""}, {"until": "2027-12-15"}, {"until": "2026-12-20"}, {"until": "6.1.2027"}],
+    [{"every": 3}, {"every": ""}, {"until": "2027-12-17"}, {"until": "2026-12-20"}, {"until": "6.1.2027"}],
     ids=["three", "no-every", "too-late", "no-date-fits", "not-iso"],
 )
 def test_a_rule_that_does_not_hold_is_refused(admin, rule):
@@ -809,3 +828,166 @@ def test_the_search_after_make_finds_the_new_sessions(admin):
     body = admin.get(response.url, **EN).content.decode()
     for copy in made(source):
         assert reverse("admin:signups_session_change", args=[copy.pk]) in body
+
+
+# --- after the code review (Rulings 1142-1147) ------------------------------------------
+
+@pytest.mark.django_db
+def test_after_already_there_only_the_posted_steps_still_free_are_ticked(admin):
+    # Steps 2 and 4 made, 3 left unticked for a holiday; a double click posts 2 and 4 again.
+    source = source_session()
+    assert make(admin, source, 2, 4).status_code == 303
+    again = make(admin, source, 2, 4)
+    assert boxes(make_form(again.content.decode())) == [
+        '<input type="checkbox" name="step" value="2" disabled>',
+        '<input type="checkbox" name="step" value="3">',
+        '<input type="checkbox" name="step" value="4" disabled>',
+    ]
+
+
+@pytest.mark.django_db
+def test_a_date_taken_meanwhile_keeps_the_other_posted_ticks(admin):
+    # Ruling 1142: the page shown again after Make ticks what was posted, not every free date.
+    source = source_session()
+    playgroup_on(2026, 12, 30)
+    playgroup_on(2027, 1, 6)
+    again = make(admin, source, 3, 4)  # both taken meanwhile: nothing made
+    assert boxes(make_form(again.content.decode())) == [
+        '<input type="checkbox" name="step" value="2">',
+        '<input type="checkbox" name="step" value="3" disabled>',
+        '<input type="checkbox" name="step" value="4" disabled>',
+    ]
+
+
+@pytest.mark.django_db
+def test_when_every_date_is_there_the_page_offers_no_make(admin):
+    # Ruling 1143: the dates stay listed, each disabled, and the reason stands in for the button.
+    source = source_session()
+    for day in (23, 30):
+        playgroup_on(2026, 12, day)
+    playgroup_on(2027, 1, 6)
+    body = page(admin, source, **THREE_WEEKS)
+    form = make_form(body)
+    assert boxes(form) == [f'<input type="checkbox" name="step" value="{k}" disabled>' for k in (2, 3, 4)]
+    assert '<p class="errornote">These dates are already there.</p>' in form
+    assert 'type="submit"' not in form
+    assert "repeat-make-labels" not in body and "<script>" not in body[body.index('class="repeat-make"'):]
+    # Step 1 still works, for a later until day.
+    assert '<input type="submit" value="Show the dates">' in body
+
+
+@pytest.mark.django_db
+def test_with_a_free_date_the_page_says_nothing_of_the_kind(admin):
+    source = source_session()
+    playgroup_on(2026, 12, 30)
+    body = page(admin, source, **THREE_WEEKS)
+    assert "These dates are already there." not in body and "errornote" not in body
+
+
+@pytest.mark.django_db
+def test_the_page_posts_the_start_it_was_shown_with(admin):
+    source = source_session()
+    form = make_form(page(admin, source, **THREE_WEEKS))
+    assert f'<input type="hidden" name="starts" value="{source.starts_at.isoformat()}">' in form
+    assert 'autocomplete="off"' in form  # Ruling 1146
+
+
+def make_from(client, source, shown, *steps):
+    data = {**THREE_WEEKS, "starts": shown, "step": [str(step) for step in steps]}
+    return client.post(repeat_url(source), data, **EN)
+
+
+@pytest.mark.django_db
+def test_make_with_the_start_shown_makes_as_before(admin):
+    source = source_session()
+    assert make_from(admin, source, source.starts_at.isoformat(), 2, 4).status_code == 303
+    assert starts([(0, session.starts_at, None) for session in made(source)]) == ["2026-12-23 09:30", "2027-01-06 09:30"]
+
+
+@pytest.mark.django_db
+def test_a_start_changed_meanwhile_makes_nothing_and_shows_the_dates_again(admin):
+    # Ruling 1145: step 3 left unticked meant 30 December; a colleague moves the session a
+    # week on, so the same steps would mean other days.
+    source = source_session()
+    shown = source.starts_at.isoformat()
+    Session.objects.filter(pk=source.pk).update(starts_at=source.starts_at + timedelta(weeks=1), ends_at=source.ends_at + timedelta(weeks=1))
+    response = make_from(admin, source, shown, 2, 4)
+    assert response.status_code == 200 and made(source) == [] and LogEntry.objects.count() == 0
+    body = response.content.decode()
+    assert '<p class="errornote">This session was changed in the meantime. Check the dates again.</p>' in body
+    form = make_form(body)
+    # The dates as they are now, none ticked, and the new start to post with them.
+    # Now from 16 December, whose 09:30 is gone by: 23 and 30 December and 6 January are steps 1 to 3.
+    assert re.findall(r'name="step" value="(\d+)"', form) == ["1", "2", "3"]
+    assert not re.search(r'name="step" value="\d+" checked', form)
+    moved = Session.objects.get(pk=source.pk).starts_at.isoformat()
+    assert f'<input type="hidden" name="starts" value="{moved}">' in form
+    assert make_from(admin, source, moved, *re.findall(r'name="step" value="(\d+)"', form)[:1]).status_code == 303
+
+
+@pytest.mark.django_db
+def test_a_change_meanwhile_that_breaks_the_rule_shows_step_one_with_the_warning(admin):
+    source = source_session()
+    shown = source.starts_at.isoformat()
+    # Moved well into next year: 6 January is before its first date.
+    later = zurich(2027, 3, 3, 9, 30)
+    Session.objects.filter(pk=source.pk).update(starts_at=later, ends_at=later + timedelta(minutes=90))
+    response = make_from(admin, source, shown, 2)
+    assert response.status_code == 200 and made(source) == []
+    body = response.content.decode()
+    assert '<p class="errornote">This session was changed in the meantime. Check the dates again.</p>' in body
+    assert 'class="repeat-make"' not in body and "No date fits." in body
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("shown", ["", "yesterday", "2026-12-09T09:30:00", "2026-13-09T08:30:00+00:00"])
+def test_a_start_that_is_not_the_sources_counts_as_changed(admin, shown):
+    source = source_session()
+    response = make_from(admin, source, shown, 2)
+    assert response.status_code == 200 and made(source) == []
+    assert "This session was changed in the meantime." in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_start_in_another_zone_is_the_same_moment(admin):
+    source = source_session()
+    assert make_from(admin, source, source.starts_at.astimezone(ZURICH).isoformat(), 2).status_code == 303
+
+
+@pytest.mark.django_db
+def test_the_count_leaves_out_disabled_boxes_and_never_reads_past_its_words(admin):
+    # Ruling 1146: a box the browser restored as ticked after Back is not posted.
+    source = source_session()
+    playgroup_on(2026, 12, 30)
+    code = script_of(page(admin, source, **THREE_WEEKS))
+    assert 'input[name=step]:checked:not(:disabled)' in code
+    assert "Math.min(chosen, labels.length - 1)" in code
+
+
+@pytest.mark.django_db
+def test_make_locks_every_session_of_the_title_in_one_order(admin, monkeypatch):
+    # Ruling 1147: on a database with row locks, repeating the original and a copy of it
+    # at once would otherwise make doubles. SQLite takes the whole database instead.
+    source = source_session()
+    playgroup_on(2026, 12, 2)  # an earlier one of the same title
+    make_session(title="Waldnachmittag")
+    seen = []
+    real = Session.objects.select_for_update
+
+    def watched(*args, **kwargs):
+        queryset = real(*args, **kwargs)
+        seen.append(queryset)
+        return queryset
+
+    monkeypatch.setattr(Session.objects, "select_for_update", watched)
+    with CaptureQueriesContext(connection) as ctx:
+        assert make(admin, source, 2).status_code == 303
+    assert len(seen) == 1
+    # SQLite leaves FOR UPDATE out, so the lock's query is known by its shape: the source or
+    # its title, in the order of the keys.
+    (locking,) = [
+        query["sql"] for query in ctx.captured_queries
+        if ' OR "signups_session"."title" = ' in query["sql"] and query["sql"].endswith("ORDER BY 1 ASC")
+    ]
+    assert f'"signups_session"."id" = {source.pk}' in locking
+    assert Session.objects.filter(title="Spielgruppe Sonnenberg").count() == 3

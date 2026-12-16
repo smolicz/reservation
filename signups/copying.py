@@ -66,16 +66,22 @@ def series_dates(
     return dates
 
 
-def until_bounds(source_start: datetime, today: date) -> tuple[date, date]:
+def until_bounds(source_start: datetime, today: date, now: datetime | None = None) -> tuple[date, date]:
     """The latest until day a series may have, and the one the page proposes.
 
     Both count from the session's day, or from today for an old session: twelve weeks
     for the proposal (a school term), 365 days at most (no `replace(year=…)`, which
     fails on 29 February). For an old session the latest also stays before the 53rd
-    weekly day from today on, so that a year never holds more than 52 dates (Ruling 1140a)."""
+    weekly day from today on, so that a year never holds more than 52 dates (Ruling 1140a).
+    Given `now`, a first date whose time today is gone by counts from next week, so that
+    such a session still gets its 52 (Ruling 1144). The latest only moves later as the day
+    goes on: a day a page offered in the morning still holds for Make in the afternoon."""
     day = timezone.localdate(source_start)
     base = max(day, today)
-    first = day + timedelta(weeks=max(1, -(-(today - day).days // 7)))  # its weekday, from today on
+    weeks = max(1, -(-(today - day).days // 7))  # its weekday, from today on
+    if now is not None and _moved(source_start, weeks) <= now:
+        weeks += 1
+    first = day + timedelta(weeks=weeks)
     latest = min(base + timedelta(days=365), first + timedelta(weeks=MAX_DATES, days=-1))
     return latest, base + timedelta(weeks=12)
 

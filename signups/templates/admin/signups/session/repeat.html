@@ -34,7 +34,8 @@
 
 {% block content %}
 <div id="content-main">
-{# Step 1, the rule: a GET, so the browser's Back works (Rulings 1104, 1122). #}
+{% if warning and not dates %}<p class="errornote">{{ warning }}</p>
+{% endif %}{# Step 1, the rule: a GET, so the browser's Back works (Rulings 1104, 1122). #}
 <form method="get" class="repeat-rule" novalidate>
 <fieldset class="repeat-every">
 <legend>{{ form.every.label }}</legend>
@@ -47,18 +48,20 @@
 <div class="repeat-actions"><input type="submit" value="{% translate 'Show the dates' %}"{% if not dates %} class="default"{% endif %}></div>
 </form>
 {% if dates %}
-{# Step 2, the dates: the rule goes with them, and each tick is its step's number (Ruling 1116). #}
-<form method="post" class="repeat-make">{% csrf_token %}
+{# Step 2, the dates: the rule goes with them, and each tick is its step's number (Ruling 1116); the
+   source's start too, so that a change meanwhile is seen (Ruling 1145). No restored ticks (Ruling 1146). #}
+<form method="post" class="repeat-make" autocomplete="off">{% csrf_token %}
 <input type="hidden" name="every" value="{{ every }}">
 <input type="hidden" name="until" value="{{ until|date:'Y-m-d' }}">
+<input type="hidden" name="starts" value="{{ starts }}">
 {% if warning %}<p class="errornote">{{ warning }}</p>
 {% endif %}<fieldset class="repeat-dates">
 <legend>{% translate "Dates" %}</legend>
-{% for date in dates %}<label class="repeat-date"><input type="checkbox" name="step" value="{{ date.k }}"{% if date.taken %} disabled{% else %} checked{% endif %}> <span>{{ date.label }}{% if date.taken %} ({% translate "already there" %}){% endif %}</span></label>
+{% for date in dates %}<label class="repeat-date"><input type="checkbox" name="step" value="{{ date.k }}"{% if date.taken %} disabled{% elif date.ticked %} checked{% endif %}> <span>{{ date.label }}{% if date.taken %} ({% translate "already there" %}){% endif %}</span></label>
 {% endfor %}</fieldset>
-<div class="repeat-actions"><input type="submit" value="{% translate 'Make the ticked sessions' %}" class="default"></div>
-</form>
-{{ make_labels|json_script:"repeat-make-labels" }}
+{% if free %}<div class="repeat-actions"><input type="submit" value="{% translate 'Make the ticked sessions' %}" class="default"></div>
+{% endif %}</form>
+{% if free %}{{ make_labels|json_script:"repeat-make-labels" }}
 <script>
 // The button says how many sessions Make makes, in the page's own words for each count
 // (Rulings 1123, 1140d). Pressed once, as on the note page (Ruling 253): a second click
@@ -69,7 +72,9 @@
   var labels = JSON.parse(document.getElementById("repeat-make-labels").textContent);
   var busy = false;
   function count() {
-    button.value = labels[form.querySelectorAll("input[name=step]:checked").length];
+    // A box the server disabled is never posted, even if the browser restored its tick (Ruling 1146).
+    var chosen = form.querySelectorAll("input[name=step]:checked:not(:disabled)").length;
+    button.value = labels[Math.min(chosen, labels.length - 1)];
   }
   form.addEventListener("change", count);
   form.addEventListener("submit", function (event) {
@@ -89,6 +94,6 @@
   count();
 })();
 </script>
-{% endif %}
+{% endif %}{% endif %}
 </div>
 {% endblock %}

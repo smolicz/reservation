@@ -333,3 +333,37 @@ Where the build settles what §3 leaves open, these record what was done.
   / «%(n)d Anlässe erstellen», «%(n)d Anlass erstellt, am %(first)s.» / «%(n)d Anlässe
   erstellt, vom %(first)s bis %(last)s.», «Diese Daten gibt es schon.», and «Bis» with a
   capital for the field's label.
+
+## 6. After the code review (Rulings 1142–1147)
+
+The review read the round's diff and ran three of its findings in a scratch test. It found
+no wrong date in the rule itself: spring forward, fall back, a session over midnight, a
+start exactly now and old sessions up to two weeks back all gave at most 52 dates and none
+gone by. Six things around the rule were settled.
+
+- **1142 – Shown again, the page ticks what was posted.** After «These dates are already
+  there.» or «Tick at least one date.», the page used to tick every free date again. The
+  free dates left are then mostly the ones the organiser unticked on purpose, a holiday
+  say, and one more press would have made them. Now only the posted steps still free are
+  ticked; shown first, every free date is ticked as before.
+- **1143 – Nothing left to make, no Make button.** When every date of the rule is already
+  there, the list stays, each box disabled, and «These dates are already there.» stands
+  where the warning goes. There is no button that could only say «Tick at least one date.».
+  Step 1 stays, for a later until day.
+- **1144 – An old session gets its 52.** Today counted as an old session's first weekly
+  day even when its time today was gone by, so the latest until day came a week early and
+  the series held 51. `until_bounds` takes `now`: a first date already gone by counts
+  from next week. The latest day only moves later as the day goes on, so a day offered in
+  the morning still holds for Make in the afternoon.
+- **1145 – A start changed meanwhile.** Each tick names a step, counted from the source's
+  start. The page posts that start too; when the source's start differs under the lock,
+  nothing is made and the page shows the dates as they are now, none ticked, under «This
+  session was changed in the meantime. Check the dates again.». A post without the field
+  (not from the page) is not checked.
+- **1146 – Restored ticks.** After Back, the browser may tick a box the server has since
+  disabled. The count leaves disabled boxes out and never reads past its words, and the
+  form has `autocomplete="off"`.
+- **1147 – One lock for the title.** Make locks every session of the source's title, in
+  the order of their keys, not the source alone: on a database with row locks, two people
+  repeating the original and a copy of it at once wait for each other instead of making
+  doubles. SQLite already takes the whole database for the transaction.
