@@ -2,17 +2,21 @@
 
 Pictures are re-encoded from pixels, so no metadata (GPS, camera, date,
 comments, colour profile) of the original file survives."""
+import hashlib
 import io
 import math
 import warnings
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.urls import reverse
+from django.utils.timezone import localtime
 from django.utils.translation import gettext as _
 from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 
 from signups.models import Session, SessionPicture
 from theming.models import version_of
+from theming.theme import Theme
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_PIXELS = 40_000_000  # PNG and WebP are decoded in full
@@ -256,3 +260,31 @@ def large_picture_bytes(session: Session) -> bytes | None:
     """Only the large rendition's bytes, read on their own."""
     data = SessionPicture.objects.filter(session_id=session.pk).values_list("large", flat=True).first()
     return bytes(data) if data else None
+
+
+# ---- The link card's address (Ruling 181) ----
+
+# Raised whenever signups/link_card.py draws differently, so chat apps fetch the new card.
+CARD_RENDERER = 1
+
+
+def card_version(session: Session, theme: Theme) -> str:
+    """Changes with everything the link card shows (§8.6): the session's title, times,
+    place and example flag, the look (`theme.version` changes on every appearance save:
+    colour, font, corners, cover and its focus, club name), the language and the
+    renderer. Not with the description, capacity, fee or sign-ups."""
+    parts = (
+        session.title,
+        localtime(session.starts_at).isoformat(),
+        localtime(session.ends_at).isoformat(),
+        session.place,
+        str(session.is_example),
+        str(theme.version),
+        settings.LANGUAGE_CODE,
+        str(CARD_RENDERER),
+    )
+    return hashlib.sha256("\0".join(parts).encode()).hexdigest()[:12]
+
+
+def card_url(session: Session, theme: Theme) -> str:
+    return reverse("session_card", args=[session.public_id, card_version(session, theme)])

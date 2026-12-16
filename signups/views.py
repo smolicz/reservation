@@ -1,26 +1,28 @@
+import threading
 from datetime import timedelta
 from email.utils import parseaddr
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db.models import F, Q, Sum
 from django.db.models.functions import Coalesce
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseNotModified
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone, translation
-from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.http import parse_etags, url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
 
 from modules.loader import get_identity, get_payments
 from modules.notifications import NotificationError
-from signups import ratelimit, services
+from signups import link_card, ratelimit, services
 from signups.forms import NumbersForm, SignupForm
 from signups.calendar import club_ics, session_ics
 from signups.links import club_calendar_links, signup_urls
-from signups.pictures import picture_url, picture_version
+from signups.pictures import card_version, picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
-from theming.theme import club_name
+from theming.theme import club_name, current_theme
 
 
 def _session_state(session, now) -> str:
@@ -306,6 +308,52 @@ def session_picture(request, public_id, size):
         response["Cache-Control"] = "no-cache"
     response["X-Content-Type-Options"] = "nosniff"
     response["Content-Security-Policy"] = "default-src 'none'"
+    return response
+
+
+CARD_CACHE_SECONDS = 24 * 60 * 60
+# One draw at a time (gunicorn runs four threads): a burst of preview fetches draws a
+# new card once, and no two threads use a font object at the same moment (§8.11).
+_card_lock = threading.Lock()
+
+
+def _card_bytes(session, version: str) -> bytes:
+    key = f"link-card:{session.public_id}:{version}"
+    data = cache.get(key)
+    if data is None:
+        with _card_lock:
+            data = cache.get(key)  # drawn by another thread while this one waited
+            if data is None:
+                data = link_card.draw(session)
+                cache.set(key, data, CARD_CACHE_SECONDS)
+    return data
+
+
+def _etag_matches(request, etag: str) -> bool:
+    tags = parse_etags(request.headers.get("If-None-Match", ""))
+    return "*" in tags or any(tag.removeprefix("W/") == etag for tag in tags)
+
+
+@require_safe
+def session_card(request, public_id, version):
+    """The link card (Rulings 178–183): always the current card. Its own version is kept
+    for good; any other only briefly, so a chat app that kept an old address catches up."""
+    session = get_object_or_404(Session, public_id=public_id, cancelled_at__isnull=True)
+    current = card_version(session, current_theme())
+    etag = f'"{current}"'
+    if version == current and _etag_matches(request, etag):
+        response = HttpResponseNotModified()
+    else:
+        response = HttpResponse(_card_bytes(session, current), content_type="image/jpeg")
+    if version == current:
+        response["Cache-Control"] = "public, max-age=31536000, immutable"
+        response["ETag"] = etag
+    else:
+        response["Cache-Control"] = "public, max-age=300"
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Content-Security-Policy"] = "default-src 'none'"
+    response["Content-Language"] = settings.LANGUAGE_CODE
+    response.drop_vary = True  # the installation's language, whatever the browser asks for
     return response
 
 
