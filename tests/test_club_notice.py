@@ -252,3 +252,257 @@ def test_examples_never_set_a_notice(settings):
     Appearance.load()
     demo.create_examples()
     assert notice_of_the_row() == ("", None)
+
+
+# --- the band on the members' pages (Rulings 484, 485, 508) -----------------------------------
+
+import re  # noqa: E402
+from dataclasses import replace  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.template.loader import get_template, render_to_string  # noqa: E402
+from django.test import Client  # noqa: E402
+from django.urls import reverse  # noqa: E402
+from django.utils.translation import gettext  # noqa: E402
+
+from signups.models import Signup  # noqa: E402
+from tests.factories import make_session, make_signup  # noqa: E402
+from theming.palette import build_palettes, contrast, mix  # noqa: E402
+from theming.presets import PRESETS  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+BASE_TEMPLATE = ROOT / "signups/templates/signups/base.html"
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+INFO_ICON = (ROOT / "signups/templates/signups/icons/info.svg").read_text(encoding="utf-8").strip()
+BAND = f'<section class="notice-band" aria-label="Notice from the club"><p>{INFO_ICON}<span>{BREAK}</span></p></section>'
+
+
+def bands(html):
+    return re.findall(r'<section class="notice-band".*?</section>', html, re.S)
+
+
+def member_pages(client):
+    """Every kind of members' page that extends the base, in English."""
+    session = make_session()
+    signup = make_signup(session)
+    pending = make_signup(session, status=Signup.Status.PENDING)
+    csrf_client = Client(enforce_csrf_checks=True)
+    expired = csrf_client.post(
+        reverse("session_detail", args=[session.public_id]),
+        {"name": "Anna", "email": "anna@example.ch", "adults": "1", "children": "0"}, **EN)
+    pages = {
+        "home": client.get("/", **EN),
+        "session": client.get(reverse("session_detail", args=[session.public_id]), **EN),
+        "sent": client.get(reverse("signup_sent", args=[session.public_id]), **EN),
+        "confirm result": client.get(reverse("confirm", args=[pending.token]), **EN),
+        "manage": client.get(reverse("manage", args=[signup.token]), **EN),
+        "privacy": client.get(reverse("privacy"), **EN),
+        "not found": client.get("/s/nope/", **EN),
+        "expired form": expired,
+    }
+    statuses = {name: response.status_code for name, response in pages.items()}
+    assert statuses == {**{name: 200 for name in pages}, "not found": 404, "expired form": 403}
+    assert "This page does not exist" in pages["not found"].content.decode()
+    assert "The form has expired" in pages["expired form"].content.decode()
+    return {name: response.content.decode() for name, response in pages.items()}
+
+
+def test_every_members_page_shows_the_band_right_after_the_header(client):
+    set_appearance(notice_text=BREAK)
+    for name, html in member_pages(client).items():
+        assert bands(html) == [BAND], name
+        after_header = html[html.index("</header>") + len("</header>"):]
+        assert after_header.lstrip().startswith(BAND), name
+        assert html.index(BAND) < html.index("<main"), name
+
+
+def test_without_a_notice_no_page_has_a_band_and_the_header_is_followed_as_before(client):
+    for name, html in member_pages(client).items():
+        assert "notice-band" not in html and "Notice from the club" not in html, name
+        # Nothing but the cover block's empty line between them, as before this round.
+        assert html[html.index("</header>") + len("</header>"):html.index("<main")] == "\n  \n  ", name
+
+
+def test_a_notice_after_its_last_day_shows_on_no_page(client, monkeypatch):
+    set_appearance(notice_text=BREAK, notice_until=LAST_DAY)
+    at_zurich(monkeypatch, 2026, 8, 13, 0, 1)
+    for name, html in member_pages(client).items():
+        assert "notice-band" not in html and BREAK not in html, name
+
+
+def test_the_band_comes_before_the_cover(client):
+    from tests.test_reach_the_club import give_a_cover
+
+    give_a_cover()
+    set_appearance(notice_text=BREAK)
+    html = client.get("/", **EN).content.decode()
+    assert html.index("</header>") < html.index(BAND) < html.index('<div class="cover">')
+
+
+def test_the_text_is_escaped_on_one_paragraph(client):
+    set_appearance(notice_text='<b>Hall closed</b> & "gym" moved')
+    html = client.get("/", **EN).content.decode()
+    (band,) = bands(html)
+    assert "<b>" not in band
+    assert "<span>&lt;b&gt;Hall closed&lt;/b&gt; &amp; &quot;gym&quot; moved</span>" in band
+    assert band.count("<p>") == 1 and "<br" not in band and "<a " not in band
+
+
+def test_the_region_is_labelled_and_never_announced(client):
+    set_appearance(notice_text=BREAK)
+    (band,) = bands(client.get("/", **EN).content.decode())
+    assert band.startswith('<section class="notice-band" aria-label="Notice from the club">')
+    assert "aria-live" not in band and "role=" not in band
+    # The icon only decorates.
+    assert 'aria-hidden="true"' in INFO_ICON and 'class="icon"' in INFO_ICON
+
+
+def test_the_label_is_translated():
+    source = BASE_TEMPLATE.read_text(encoding="utf-8")
+    assert "aria-label=\"{% translate 'Notice from the club' %}\"" in source
+    set_appearance(notice_text=BREAK)
+    with translation.override("de"):
+        expected = gettext("Notice from the club")
+    html = Client().get("/", HTTP_ACCEPT_LANGUAGE="de").content.decode()
+    assert f'<section class="notice-band" aria-label="{expected}">' in html
+
+
+def test_the_500_page_has_no_band():
+    set_appearance(notice_text=BREAK)
+    with translation.override("en"):
+        html = get_template("500.html").render()
+    assert "notice-band" not in html and BREAK not in html
+
+
+def test_in_the_preview_the_band_is_inert_like_the_header(rf):
+    theme = replace(current_theme(), notice=BREAK)
+    with translation.override("en"):
+        html = render_to_string("404.html", {"theme": theme, "preview_mode": "light"}, request=rf.get("/"))
+    assert re.search(r'<header class="site-header"[^>]*\binert>', html)
+    (band,) = bands(html)
+    assert band.startswith('<section class="notice-band" aria-label="Notice from the club" inert>')
+
+
+# --- not in the organiser area, emails, feeds, programme, poster or share picture (Ruling 484) --
+
+def test_the_organiser_area_has_no_band(admin_client):
+    set_appearance(notice_text=BREAK)
+    session = make_session()
+    for path in ("/admin/", "/admin/signups/session/", f"/admin/signups/session/{session.pk}/change/",
+                 "/admin/signups/session/programme/", f"/admin/signups/session/{session.pk}/poster/"):
+        response = admin_client.get(path, **EN)
+        assert response.status_code == 200, path
+        html = response.content.decode()
+        assert "notice-band" not in html and BREAK not in html, path
+
+
+def test_the_calendar_feeds_have_no_notice(client):
+    set_appearance(notice_text=BREAK)
+    session = make_session()
+    for path in (reverse("club_calendar"), reverse("session_calendar", args=[session.public_id])):
+        response = client.get(path, **EN)
+        assert response.status_code == 200 and BREAK not in response.content.decode(), path
+
+
+def test_no_email_carries_the_notice(settings):
+    from signups import messages
+    from tests.test_email_html import DEFAULT_NOTE, KINDS, fixed_signup
+
+    settings.LANGUAGE_CODE = "en"
+    set_appearance(notice_text=BREAK)
+    signup = fixed_signup()
+    for kind in KINDS:
+        message = messages.build_message(kind, signup, note=DEFAULT_NOTE)
+        assert BREAK not in message.subject + message.body + message.html, kind
+        assert "notice-band" not in message.html, kind
+
+
+def test_the_share_picture_is_drawn_without_the_notice():
+    from signups import link_card
+    from signups.pictures import card_version
+
+    session = make_session()
+    theme = current_theme()
+    version = card_version(session, theme)
+    with_notice = replace(theme, notice=BREAK)
+    assert card_version(session, with_notice) == version
+    assert link_card.card_bytes(session, with_notice, version) == link_card.card_bytes(session, theme, version)
+
+
+# --- its look (Rulings 486, 509-512) ----------------------------------------------------------
+
+EXTREMES = ("#ffe066", "#1f1f1f", "#ffffff", "#000000", "#ff0000", "#0000ff")
+
+
+def every_palette():
+    for accent in [preset["accent"] for preset in PRESETS] + list(EXTREMES):
+        for tinted in (False, True):
+            for coloured_header in (False, True):
+                light, dark = build_palettes(accent, tinted=tinted, coloured_header=coloured_header)
+                yield (accent, tinted, coloured_header, "light"), light
+                yield (accent, tinted, coloured_header, "dark"), dark
+
+
+def test_the_text_reads_on_the_band_in_every_style_light_and_dark():
+    lowest = 21.0
+    for case, palette in every_palette():
+        band = mix(palette.accent, palette.card, 0.12)  # color-mix(in srgb, --accent 12%, --card)
+        assert contrast(palette.text, band) >= 4.5, case
+        assert contrast(palette.link, band) >= 3, case  # the icon, a non-text element
+        lowest = min(lowest, contrast(palette.text, band))
+    assert lowest >= 9  # Ruling 510: the builder found 9.27:1 at the lowest
+
+
+def css():
+    return SITE_CSS.read_text(encoding="utf-8")
+
+
+def rule(selector, text):
+    found = re.search(r"(?:^|\n)" + re.escape(selector) + r" \{([^}]*)\}", text)
+    assert found, selector
+    return " ".join(found.group(1).split())
+
+
+def test_the_band_lines_up_with_the_page_column():
+    assert rule(".site-header, .notice-band, main, .site-footer", css()) == \
+        "padding-inline: max(1rem, (100% - var(--col)) / 2);"
+
+
+def test_the_band_rules():
+    band = rule(".notice-band", css())
+    assert "padding-block: .6rem;" in band
+    assert "border-block-end: 1px solid var(--border);" in band
+    # Ruling 515b: 16 px, a step below the page's 17 px, as small as running text goes here.
+    assert "font-size: 1rem;" in band
+    # The plain card first, for browsers without color-mix (the cards.css pattern).
+    assert "background: var(--card); background: color-mix(in srgb, var(--accent) 12%, var(--card));" in band
+    assert "padding" not in band.replace("padding-block: .6rem;", "")  # the column's rule gives the inline
+    assert rule(".notice-band p", css()) == "display: flex; gap: .5rem; margin: 0;"
+    assert rule(".notice-band .icon", css()) == "margin-top: .2em; color: var(--link);"
+
+
+def test_a_long_word_cannot_widen_the_page():
+    """Ruling 515c: the text may shrink below its longest word, and the page's break-word then
+    breaks it; anywhere stays for addresses, which have no words (test_design)."""
+    assert rule(".notice-band span", css()) == "min-width: 0;"
+    assert "overflow-wrap: break-word" in rule("body", css())
+    assert "overflow-wrap" not in rule(".notice-band", css())
+
+
+def test_print_hides_it():
+    print_block = css()[css().index("@media print {"):]
+    hidden = re.search(r"\n  ([^{]*) \{ display: none; \}", print_block).group(1)
+    assert ".notice-band" in [name.strip() for name in hidden.split(",")]
+
+
+def test_forced_colours_need_no_rule_of_its_own():
+    """Ruling 515a: forced colours draw the band on Canvas with a CanvasText line by themselves
+    (its tint is a background colour and its line a border colour, both of which they replace),
+    so the 19800 cap keeps no bytes for a rule that would say the same."""
+    band = rule(".notice-band", css())
+    assert "background-image" not in band and "gradient" not in band and "forced-color-adjust" not in band
+    assert "notice-band" not in "".join(re.findall(r"@media \(forced-colors: active\)[^\n]*", css()))
+
+
+def test_site_css_stays_under_the_raised_cap():
+    assert SITE_CSS.stat().st_size < 19800  # Ruling 514

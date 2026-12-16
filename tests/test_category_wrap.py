@@ -66,4 +66,4 @@ def test_the_separator_keeps_its_spacing_after_the_space():
 def test_fact_lines_may_shrink_below_their_longest_word():
     assert "grid-template-columns: minmax(0, 1fr)" in css_rule(CSS, ".facts dl")
     assert "min-width: 0" in css_rule(CSS, ".facts dd > span, .meta > span")
-    assert len(CSS.encode()) <= 19400  # the shared budget (see test_member_pictures)
+    assert len(CSS.encode()) <= 19800  # the shared budget (see test_member_pictures)

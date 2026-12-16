@@ -75,7 +75,7 @@ img { max-width: 100%; }
 .centred { text-align: center; }
 
 /* ---- Layout ---- */
-.site-header, main, .site-footer { padding-inline: max(1rem, (100% - var(--col)) / 2); }
+.site-header, .notice-band, main, .site-footer { padding-inline: max(1rem, (100% - var(--col)) / 2); }
 .site-header {
   padding-block: 1rem; background: var(--header);
   border-top: 4px solid var(--accent-edge); border-bottom: 1px solid var(--line);
@@ -99,6 +99,14 @@ main { flex: 1; padding-block: .5rem 3rem; }
 .site-footer a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .25rem; overflow-wrap: anywhere; }
 /* A wrapped link lines up with the club name above it. */
 .site-footer p a { margin-inline-start: -.25rem; }
+/* Notice (round 38) */
+.notice-band {
+  padding-block: .6rem; border-block-end: 1px solid var(--border); font-size: 1rem;
+  background: var(--card); background: color-mix(in srgb, var(--accent) 12%, var(--card));
+}
+.notice-band p { display: flex; gap: .5rem; margin: 0; }
+.notice-band span { min-width: 0; }
+.notice-band .icon { margin-top: .2em; color: var(--link); }
 
 /* ---- Components ---- */
 .card {
@@ -350,7 +358,7 @@ button, .button {
 /* ---- Print ---- */
 @media print {
   :root { --header: #fff; --on-header: #000; }
-  .site-footer, form, .bar, .session-thumb, .subscribe { display: none; }
+  .site-footer, form, .bar, .session-thumb, .subscribe, .notice-band { display: none; }
   .card { box-shadow: none; }
   .cover { display: none; }
   .welcome-over-cover { margin-top: 0; }

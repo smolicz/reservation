@@ -312,7 +312,7 @@ def test_the_dot_keeps_its_colour_in_forced_colours_after_the_chips_block():
 
 
 def test_site_css_stays_in_its_budget():
-    assert len(site_css().encode()) <= 19400  # Ruling 437
+    assert len(site_css().encode()) <= 19800  # Ruling 437; Ruling 514 (the notice)
 
 
 # ---- The organiser area (Ruling 433) ----

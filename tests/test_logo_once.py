@@ -51,4 +51,4 @@ def test_over_a_cover_the_logo_keeps_its_card(client):
 def test_the_header_logo_beside_the_name_takes_at_most_half_the_width():
     rule = css_rule(CSS, ".brand img")
     assert "max-width: 50%" in rule and "object-fit: contain" in rule
-    assert len(CSS.encode()) <= 19400  # the shared budget (see test_member_pictures)
+    assert len(CSS.encode()) <= 19800  # the shared budget (see test_member_pictures)

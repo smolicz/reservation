@@ -160,3 +160,18 @@ round 39's spec, written meanwhile, so this section continues at 506.)
 - **Ruling 515 — more tests.** **Add examples** and **Remove examples** leave the notice
   untouched; 404 and csrf failure pages show the band; 500 does not; the `aria-label` is
   translated.
+- **Ruling 515a — no forced-colours rule of its own (builder, task 2).** Ruling 511's
+  forced-colours rule is left out. The band's tint is a background colour and its line a
+  border colour, and forced colours replace both by themselves: the band shows on `Canvas`
+  with a `CanvasText` bottom line (checked in Chromium with forced colours emulated). With
+  the band's other rules, the 110 bytes of a rule that says the same did not fit under the
+  19800 cap. Print still hides the band (Ruling 511's second half).
+- **Ruling 515b — 16 px, not .95rem (builder, task 2).** Running text on the members' pages
+  is never below 16 px (a design test, `test_design.py`); `.95rem` is 15.2 px. The band's text is
+  `1rem`: a step below the page's 17 px, as Ruling 486 meant, and still 16 px.
+- **Ruling 515c — the text may shrink instead of `anywhere` (builder, task 2).** The site
+  keeps `overflow-wrap: anywhere` for addresses, which have no words to wrap at (Ruling 303,
+  a design test). In the band the text's `<span>` gets `min-width: 0`, the `.meta > span`
+  pattern: the flex item can then shrink below its longest word, and the page's
+  `overflow-wrap: break-word` breaks a 160-character word, so it cannot widen the page
+  (Ruling 509's aim).
