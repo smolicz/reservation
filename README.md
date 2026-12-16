@@ -420,7 +420,12 @@ previews** at the top.
   computers set to dark mode a dark version of the pages. **Always light**
   keeps the members' pages light, for a logo or cover picture that does not
   suit a dark page, and also asks browsers that darken websites on their own
-  to leave them alone; a note above the previews then says so. The
+  to leave them alone; a note above the previews then says so. **Always
+  dark** makes them dark on every device, the same dark version, for a club
+  whose look is dark; with the light header your logo then sits on a dark
+  band, so it must read on dark. Both previews stay, so you can compare: the
+  one families never get is headed "(not shown)". Printed pages are always
+  light, and so are emails, the printed programme and the poster. The
   organiser area keeps its own light and dark switch. The ready-made styles
   leave this choice as it is.
 - **Logo:** a PNG, JPEG or WebP picture of at most 300 KB. It appears at the top
