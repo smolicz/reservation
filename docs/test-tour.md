@@ -136,8 +136,11 @@ narrower one they are below it, and **See the previews** at the top jumps there.
 ## 3. Sessions
 
 1. **Sessions → Add**: title, place, start and end, a fee, a maximum of 4 people, a
-   picture, and two categories (type a new one under **New category**).
-   **Expect:** the session appears on the home page with its picture and its
+   picture, and two categories (type a new one under **New category**). Pick the start's
+   date and a time of 23:00 with the device's own pickers, then tap **2 h** under **Duration:**.
+   **Expect:** under **When**, «All times are local time in Zurich.»; the end's date follows
+   the start's, and after the tap the end is 01:00 the next day, said under the buttons.
+   The session appears on the home page with its picture and its
    categories; with two categories in use, a filter row appears on the home page.
 2. Try an end before the start.
    **Expect:** "The end must be after the start."

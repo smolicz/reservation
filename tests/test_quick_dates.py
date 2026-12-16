@@ -418,9 +418,13 @@ def test_a_cancelled_sessions_page_still_edits_its_dates_and_has_the_script(admi
 
 # The script in node, on a stand-in for the few parts of the page it touches. Each event sets a
 # box's value, then calls what the script listens for; a click on the group names the minutes.
+# The events come one straight after the other; a "pause" (and the end) lets waiting timers run.
 DATES_PAGE = r"""
 const [lang, values, events] = process.argv.slice(2).map(JSON.parse);
-const listeners = {}, sent = [], said = [];
+const listeners = {}, sent = [], said = [], timers = [];
+global.setTimeout = (fn, ms) => timers.push(ms === 500 ? fn : () => { throw new Error("delay " + ms); });
+global.clearTimeout = id => { if (id) timers[id - 1] = null; };
+const pause = () => timers.splice(0).forEach(fn => fn && fn());
 const on = name => (type, fn) => (listeners[name + type] = listeners[name + type] || []).push(fn);
 const boxes = {};
 for (const id of ["id_starts_at_0", "id_starts_at_1", "id_ends_at_0", "id_ends_at_1"]) {
@@ -437,13 +441,16 @@ global.document = {
 };
 require(process.argv[1]);
 for (const [type, target, value] of events) {
-  if (target === "group") {
+  if (type === "pause") {
+    pause();
+  } else if (target === "group") {
     (listeners.groupclick || []).forEach(fn => fn({ type, target: { dataset: value ? { minutes: value } : {} } }));
   } else {
     boxes[target].value = value;
     (listeners[target + type] || []).forEach(fn => fn({ type, target: boxes[target] }));
   }
 }
+pause();
 const shown = Object.fromEntries(Object.values(boxes).map(box => [box.id.slice(3), box.value]));
 console.log(JSON.stringify({ hidden: group.hidden, boxes: shown, said, sent }));
 """
@@ -505,12 +512,20 @@ def test_an_empty_end_follows_the_first_start():
 
 
 @needs_node
-def test_the_end_follows_by_the_last_value_while_a_day_is_typed():
-    """Ruling 787: «2», then «25»: each a valid date, and the end follows both."""
+def test_the_end_follows_by_the_last_value_while_a_day_is_typed_and_only_the_last_is_said():
+    """Ruling 787: «2», then «25»: each a valid date, and the end follows both. The live region
+    waits until the typing pauses, so a screen reader says the end once."""
     page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"), typed("2026-12-02", "2026-12-25"))
     assert ends(page)[0] == "2026-12-25"
-    assert page["said"] == ["Moved to 2. Dezember 2026.", "Moved to 25. Dezember 2026."]
+    assert page["said"] == ["Moved to 25. Dezember 2026."]
     assert page["sent"] == SENT_DATE * 2
+
+
+@needs_node
+def test_after_a_pause_each_change_is_said():
+    events = [*typed("2026-12-22"), ("pause", None, None), ("click", "group", "60"), ("click", "group", "90")]
+    page = dates_in_node(("2026-12-21", "09:30"), ("2026-12-21", "11:00"), events)
+    assert page["said"] == ["Moved to 22. Dezember 2026.", "End: 22. Dezember 2026, 11:00"]
 
 
 @needs_node
@@ -595,7 +610,8 @@ def test_the_boxes_have_djangos_text_box_look_at_44_px(admin_client, url):
                         "max-width:100%"):
         assert declaration in both, declaration
     assert rule(css, ".datetime input[type=date]") == "width:11rem"
-    assert rule(css, ".datetime input[type=time]") == "width:8.5rem"
+    # At least 8.5rem; wider where the browser needs it for seconds and «PM» beside its clock.
+    assert rule(css, ".datetime input[type=time]") == "width:auto;min-width:8.5rem"
     assert "font-size:1rem" in css[css.index("@media (max-width:1024px)"):]  # as Django's boxes on a phone
 
 

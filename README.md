@@ -120,7 +120,11 @@ The site is now reachable at your domain, with HTTPS set up automatically.
 
 1. Log in at `https://<your domain>/admin/`.
 2. Under **Sessions**, add a session: title, place, start, end and, if you
-   like, the admission fee as text and a maximum number of people.
+   like, the admission fee as text and a maximum number of people. The start
+   and end use the device's own date and time pickers, in the club's local
+   time. A one-day session's end moves with the start's date, and **Duration:**
+   sets the end with one tap (**1 h**, **1½ h**, **2 h** or **3 h** after the
+   start).
 3. Save, open the session again and, under **Share**, copy the link or the
    ready **Message for WhatsApp** into your group (see **Sharing a session**
    below).

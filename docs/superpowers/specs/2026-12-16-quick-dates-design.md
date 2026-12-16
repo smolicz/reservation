@@ -369,3 +369,94 @@ times of Ruling 785). Must pass unchanged: `tests/test_admin_labels.py`,
 `tests/test_club_notice.py`, `tests/test_look_for_a_season.py`, round 45's note tests in
 `tests/test_tell_families.py`, `tests/test_session_at_a_glance.py`, and the field-order
 tests of categories, spotlight and the map link.
+
+## 6. Built (Rulings 960a–960m)
+
+Where the build differs from or adds to §2, §4 and §5, these record what was done.
+
+- **Ruling 960a — «9.30» never saved.** The plan's German example «9.30» is not one of
+  Django's time input formats in any language, before this round or after. The test posts
+  «21.12.2026» and «9:30» in German and sees them saved; no input format is added, because
+  this round changes no saving.
+- **Ruling 960b — the time box.** `NativeTimeInput(forms.TimeInput)`, `input_type = "time"`.
+  - `format_value` writes `%H:%M:%S` or `%H:%M` only for a `datetime.time`, by its
+    `second`, so a value with microseconds alone shows `HH:MM`, as `_change_note`'s
+    baseline does. Typed text, after a failed save, comes back as it was typed.
+  - `get_context` sets `step="1"` whenever the shown value has seconds (two colons), the
+    typed one too, so the box the browser gets back can always be saved; else `"60"`.
+  - `NativeSplitDateTime` builds its two boxes as instances; the date is
+    `DateInput(attrs={"type": "date"}, format="%Y-%m-%d")`.
+- **Ruling 960c — unchanged saves, tested as the browser sends them.** The tests read the
+  four boxes' values from the rendered page and post them back, for whole minutes,
+  seconds, microseconds, and seconds with microseconds. `changed_data` is read through a
+  missing title (it is exactly `["title"]`); the full save sends no email and logs «No
+  fields changed.». The stored value loses only its microseconds, as before this round.
+  The same holds on a copy's add page.
+- **Ruling 960d — the end's template and its words.**
+  - The ids come from `widget.attrs.id`: `id_ends_at_duration_label`. The buttons are
+    `<button type="button" class="button" data-minutes="…">`. The box ends with
+    `<!-- end of the when box -->` for the tests.
+  - The words are module-level lazy strings in `signups/admin.py`: `DURATION_WORDS`
+    (`moved`, `set`, `first`) and `DURATIONS` (60, 90, 120, 180 with «1 h», «1½ h», «2 h»,
+    «3 h»), and «Duration:» in `get_context`. None is in an f-string.
+  - New msgids, all English: "Duration:", "1 h", "1½ h", "2 h", "3 h", "The end is now on
+    {date}.", "End: {date}, {time}", "Enter the start first.", "All times are local time in
+    %(place)s.", and "Zurich" with msgctxt "time zone".
+- **Ruling 960e — the time-zone line.** `zone_place(zone)` names the place: `ZONE_PLACES`
+  («Zurich», translated with the context "time zone"), else the zone's last part with
+  underscores as spaces; a zone without a slash («UTC») is said as it is. `get_fieldsets`
+  puts the line on whichever fieldset holds `starts_at`, built for each request with
+  `format_html("{}", …)`, which escapes the sentence and the place together.
+- **Ruling 960f — where the script and its style are.** `render_change_form` sets
+  `quick_dates` when `ends_at` is among the form's fields, which is Ruling 951's «an
+  editable `ends_at`». The tag comes right after the picture block, so it is the last
+  script in the head on every page that has it. A called-off session's page still edits
+  its dates, so it has the script too. The style rules are behind the same flag, so a
+  viewer's page has none.
+- **Ruling 960g — a year being typed is not yet a date.** The script reads a date only with
+  a four-digit year from 1000 (`[1-9]\d{3}`). While a year is typed (0002, 0020, 0202 on
+  the way to 2026) the end neither follows nor is said, and a duration asks for the start
+  first. Ruling 787's `last` then moves only between real dates, and the end still ends up
+  on the start's date. A start equal to `last` does nothing, so the `change` after an
+  `input` sends no second pair of events.
+- **Ruling 960h — the live region waits for the typing to pause.** Chromium sends `input`
+  and `change` for every date on the way while a date is typed (seen in the browser
+  check), and the end follows each of them. The script writes the live region 500 ms after
+  the last change, so a screen reader hears the end once. A tap's sentence comes after the
+  same half second.
+- **Ruling 960i — the arithmetic.** Ruling 790's `Date.UTC(…)`, then `toISOString()`, cut
+  into the end's ISO date and `HH:MM`: the clock's own numbers, in fewer bytes than the
+  `getUTC*` calls. The live region's date uses `timeZone: "UTC"`, so it is the clock's day
+  on any device. The script is 2727 of its 2800 bytes. Node plays it on a stand-in page in
+  `tests/test_quick_dates.py`, with the device's zone set to Zurich, New York and Auckland
+  on their clock-change nights.
+- **Ruling 960j — the time box grows when it must.** At `width:8.5rem` a time stored with
+  seconds in a 12-hour browser («11:59:30 PM») ran under the clock icon. The time box is
+  `width:auto;min-width:8.5rem`: 8.5rem as Ruling 959 says, and the browser's own width
+  where that is more (147 px at 390 with seconds). Both boxes get `max-width:100%`, which
+  beats Django's 120 px cap for `.datetime input` on narrow screens, and `font-size:1rem`
+  at 1024 px and below, as Django gives its own boxes there. «Duration:» is bold in the
+  quiet colour, like Django's «Datum:» and «Zeit:».
+- **Ruling 960k — re-pinned tests.** Only `tests/test_copy_session.py`'s three times, in
+  literals (Ruling 785): `09:30`, `11:00` and `15:00`. The tests §5 names pass unchanged.
+- **Ruling 960l — what the browser shows.** Headless Chromium draws the date and time boxes
+  as mm/dd/yyyy and 12-hour whatever the page's language; a German phone draws its own.
+  The buttons' words and sentences are English until the main session adds the German;
+  the live region's date is already German («20. Dezember 2026»), from the page's `lang`.
+  Firefox is not in the container (Ruling 764), so it was not checked.
+- **Ruling 960m — the browser check, measured.** Chromium at 390 and 1440, light and dark,
+  German, on the add page, a copy's add page and a saved session's change page.
+  - No page scrolls sideways. At 390 every box and button is 44 px tall: the date box
+    176 px wide, the time box 136 px (147 px with seconds), the buttons 47–58 px.
+  - Typing a start date moves a same-day end and says «The end is now on 20. Dezember
+    2026.» once; an end on another day stays. An empty end on the add page and a copy's
+    same-day end follow.
+  - «1 h», «1½ h», «2 h» and «3 h» from 09:30 end at 10:30, 11:00, 11:30 and 12:30; «2 h»
+    from 23:00 ends at 01:00 the next day. With no start, a tap says «Enter the start
+    first.». Tab reaches the buttons, and Enter taps one.
+  - Round 45's note: a duration tap alone leaves it hidden; a new start date shows it. An
+    unchanged save and a save after a duration tap send no email; a new start time emails
+    the four families with an address.
+  - Axe finds one thing on every page, before this round as after: `empty-table-header`
+    on the sign-up table's empty first heading, Django's tabular inline. Nothing is new,
+    with the live region empty or holding a sentence.
