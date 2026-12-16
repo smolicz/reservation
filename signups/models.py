@@ -185,7 +185,8 @@ class Category(models.Model):
             kwargs["update_fields"] = {*kwargs["update_fields"], "name_key"}
         if self.slug:
             return super().save(*args, **kwargs)
-        base = slugify(self.name) or "category"
+        # slugify drops "ß", which German writes "ss" where it cannot be used (Ruling 295).
+        base = slugify(self.name.replace("ß", "ss").replace("ẞ", "SS")) or "category"
         for number in range(1, 1000):
             suffix = f"-{number}" if number > 1 else ""
             self.slug = base[: 50 - len(suffix)].rstrip("-") + suffix

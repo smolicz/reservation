@@ -19,6 +19,14 @@ def test_slug_from_name_and_clash_suffixes():
     assert Category.objects.create(name="!!!").slug == "category-2"
 
 
+def test_slug_spells_sharp_s_as_ss():
+    """Ruling 295: German writes "ss" for "ß" where it cannot be used."""
+    assert Category.objects.create(name="Spaß am Basteln").slug == "spass-am-basteln"
+    assert Category.objects.create(name="GROẞ UND KLEIN").slug == "gross-und-klein"
+    assert Category.objects.create(name="Spass am Basteln!").slug == "spass-am-basteln-2"
+    assert Category.objects.create(name="Über Mütter").slug == "uber-mutter"  # the rest as before
+
+
 def test_slug_is_cut_so_the_suffix_fits():
     # "㎒" spells out as "MHz": forty of them give a slug longer than the field.
     first = Category.objects.create(name="㎒" * 40)
