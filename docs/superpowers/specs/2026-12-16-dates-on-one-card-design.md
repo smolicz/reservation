@@ -177,3 +177,147 @@ page says «More dates» / «Other dates».
 - **1933 – Performance.** O(n), no queries. → 1909.
 - **1934 – Accessibility details.** The size of a chip, a unique label id, the forced-colours
   and print rules. → 1903, 1907, 1912.
+
+## 4. What was built (Rulings 1950a–1950p)
+
+**Files.** `signups/dates.py` (new: `kind_key`, `gather`, `firsts`, `other_dates`);
+`signups/views.py` (`home`, `more_sessions`, `session_detail`);
+`signups/templatetags/daywords.py` (the `chip_date` filter);
+`signups/templates/signups/_more_dates.html` (new); `home.html` and `session_detail.html`
+(one include and one stylesheet link each); `signups/static/signups/dates.css` (new, 1,594
+of its 1,800 bytes); `tests/test_dates_on_one_card.py` (new); `tests/test_more_sessions.py`,
+`tests/test_month_overview.py`, `tests/test_german_round53.py` (Ruling 1950m); `README.md`
+(a paragraph after the month headings); `docs/test-tour.md` (step 6 of Sessions, after
+**Repeat**). `_session_row.html`, the `<li>` line, site.css, month.css, motion.css,
+cards.css, the models and `locale/` are unchanged; no migration.
+
+**Tests** (`tests/test_dates_on_one_card.py`). The key: case and trimming of the title and
+the place, the fee trimmed, local times across the change to summer time, start and end,
+the set of categories, what may differ, no query. `gather`: three share a card, two stay
+two, the order of cards and of dates, places stay with their date, no query. The home
+page: one card, the flag, the spotlight first (the rest counts) and not first (a date in
+the list), a category filter, the overview still counts every date, the same number of
+queries with and without kinds. «Other dates»: the kind's others, two needed, none under
+way, none for a page under way, cancelled or over, twelve with the following ones first,
+twelve not cut. «More sessions»: the signature, `leave_out`, one date of another kind, two
+of another afternoon both stay, the page's own kind left out, a kind of two kept, a
+cancelled page shows its kind's next date, one fetch with at most eight queries. The
+markup: the chips in the card's `<li>` after the card, unique label ids, the words and the
+accessible names, the colours, no state under way, ids only with the overview, the
+spotlight's id, eight then «+3 more» and «+1 more», the dates past the eighth with the
+overview, «+N more» when the first is under way, month headings, picture cards, the
+sheet's link and its rules, no `session-list`. Pages without kinds byte for byte as
+before (home in both layouts with the overview on and off, with a kind of two and the
+spotlight; a session page), compared with the templates' old lines. The session page's
+placement, its headings, twelve and «All dates on the home page», no «Other dates»
+without sign-up, none in the editor's preview, the chip date's format.
+
+**English msgids.**
+- "More dates" and "Other dates" (no context);
+- "All dates on the home page" (no context);
+- msgctxt "date chip": "%(count)s left", plural "%(count)s left";
+- msgctxt "date chip": "+%(count)s more", plural "+%(count)s more";
+- msgctxt "date chip": "D j M" (the date format; German «D j.n.»).
+
+Reused: "Waiting list", "Full, waiting list open", "%(n)s place left" / "%(n)s places
+left", and the date tile's `l` and `DATE_FORMAT`. Each new string has a translator
+comment. The German is the main session's (Ruling 1911): «Weitere Daten», «Andere Daten»,
+«Alle Daten auf der Startseite», «%(count)s frei», «+%(count)s weitere», «D j.n.».
+
+- **1950a – The module.** `signups/dates.py`: `kind_key(session)`; `gather(rows,
+  least=3)` sets `more_dates` and returns the rows that keep a card; `firsts(rows,
+  least=3)` does the same without setting anything, for «More sessions»;
+  `other_dates(session, rows, now)` returns `(rows, cut)`. `LEAST = 3`, `PAGE_DATES = 12`.
+  The home card's eight is in `_more_dates.html`, the one place that shows it.
+- **1950b – The key.** `(title.strip().casefold(), place.strip().casefold(),
+  fee_text.strip(), local start time, local end time, frozenset of category ids)`.
+  `casefold`, so «Strasse» and «STRASSE» match and so do «ß» and «ss»; the fee keeps its
+  case, as Ruling 1901 trims it only. The times are `timezone.localtime(…).time()` in the
+  current time zone. On the session page the key is taken from the list's own copy of the
+  page's session, whose categories are prefetched, so it asks nothing.
+- **1950c – The spotlight's id.** When the spotlight's date is a chip, the chip has no id
+  and the spotlight card keeps `id="s-<public_id>"`, as `_spotlight.html` gives it when its
+  row is not a card in the list. Ids stay unique, and the overview's day leads to the
+  spotlight, which shows that date large. `_spotlight.html` is unchanged.
+- **1950d – Dates past the eighth chip.** With the overview on, the dates that have no
+  chip of their own have an empty `<span id="s-<public_id>">` each, inside the «+N more»
+  `<li>` before its link: the overview's day lands there, and `.dates :target ~ a`
+  outlines «+N more». The spotlight's date is left out there too (1950c).
+- **1950e – Where «+N more» leads.** To the first date's page at `#other-dates`; when the
+  first date is under way its page has no «Other dates», so then to the first chip's
+  page.
+- **1950f – Which twelve.** «Other dates» takes the dates that follow the page's date
+  first, then the nearest before it, up to twelve, and shows them in date order. So the
+  first date's page (where «+N more» leads) adds the dates the card leaves out, and
+  stepping from date to date reaches every date of a long run. With more than twelve
+  others, «All dates on the home page» links to `/`.
+- **1950g – «Other dates» on the page.** A `<div class="more-dates" id="other-dates">`
+  right after the «Add to calendar» paragraph, so before the description, the places and
+  the sign-up bar, inside `.before-signup`. Its label is an `<h2 class="dates-label">`,
+  drawn as the home page's small label: the page's headings become «Other dates», «Sign
+  up», «More sessions» after the title, and `test_the_headings_stay_in_order` checks both.
+  It is not a labelled `<section>`: the list is labelled by the heading already, and a
+  region would say the words a third time.
+- **1950h – «More sessions».** The page's own kind is left out only when «Other dates»
+  shows it. A kind of two keeps its other date there, and a page that is cancelled, over
+  or under way shows its kind's first coming date like any other kind's. Another kind
+  shows only its first date from three dates on, as the home page groups; two dates of
+  another afternoon both stay. `more_sessions(session, now, limit=3, categories=None,
+  rows=None, leave_out=())`: the old calls work unchanged.
+- **1950i – The context.** Home: `any_more_dates`. Session page: `other_dates` (rows) and
+  `other_dates_cut`, with `upcoming_sessions` fetched once for both sections. The
+  partial takes `rows`, `page` and `cut`. On the session page the section and the
+  stylesheet link are held off with `not preview_mode`, as «More sessions» is, though the
+  editor's context has no `other_dates`.
+- **1950j – A chip.** `<a class="date-chip">` with `<span>Do 24.12.</span>`, then the
+  state `<span class="date-state">` (`chip-wait` added for three or fewer and for full),
+  then `<span class="vh">, Donnerstag, 24. Dezember 2026, Noch 3 Plätze frei</span>`.
+  The name begins with the visible words: "Thu 14 Mar 3 left, Thursday, March 14, 2030,
+  3 places left"; without a state, "Thu 28 Mar, Thursday, March 28, 2030". A state without
+  a colour is in the chip's text colour. «+N more» is `date-chip date-more`.
+- **1950k – The look.** The label in `--muted`, .875rem, weight 600, the body font. Chips
+  wrap with a .5rem gap; each is at least 44 × 44 px, `--card` with a 1px `--border`,
+  corners `min(var(--radius), .75rem)`, the date at .9375rem and the state at .8125rem,
+  never wrapping inside. Hover and focus give the border `--link`, as the cards. The row
+  starts .5rem under its card; on the session page the block keeps 1.25rem below it.
+  Forced colours: a `LinkText` border. Print: `.more-dates { display: none; }`.
+- **1950l – Picture cards.** `.session-cards > li { grid-template-rows: 1fr auto; }`: the
+  card and then its chips. Cards beside it in the same grid row stretch to the card and
+  its chips together, as a taller card makes them do today. Lining up only the cards
+  with `subgrid` was left out: it changes the gaps between rows on every card and the
+  printed list, and does not fit the size cap.
+- **1950m – Tests that group (Ruling 1913).** The full suite, run with a watch on the
+  kinds, found two tests outside this round that now group default sessions, both about
+  something else and both still passing: `test_month_overview.py::
+  test_the_query_count_is_the_same_on_and_off` (six «Play afternoon» in two categories)
+  and `test_german_round53.py::test_the_box_is_german` (four «Kinderturnen»). Their
+  sessions got distinct titles, with a note. `test_more_sessions.py::
+  test_the_headings_stay_in_order` gained «Other dates». No other test changed. After the
+  rebase onto rounds 59 and 60, the full suite passes: 7,675 tests.
+- **1950n – Scroll margins.** Chips and the anchors of 1950d have `scroll-margin-top:
+  2.25rem`, as month.css's rows (1rem below the top, also after Rise's 1.25rem). The
+  chips have `scroll-margin-bottom: 5.5rem`, which by itself clears the bar (3.25rem and
+  an iPhone's 34px home-indicator area); `signup-bar.css`'s `scroll-padding-bottom: 5rem`
+  adds to it below 48rem. Measured at 390 × 844 and 390 × 600: a chip reached with Tab is
+  at least 116 px above the bar. Without either rule (at 390 × 700) the first chips were
+  52 px under it.
+- **1950o – In the browser** (port 8616, the demo plus a weekly run of twelve «Waldnachmittag
+  mit Feuerstelle», made from the demo's by the shell as Repeat makes them). The demo
+  alone: the home page, a category's page and two session pages, German and English,
+  byte for byte as before (Ruling 1908). With the run: the home page at 390 from 7,260 to
+  3,093 px in the list and from 8,161 to 3,195 px with picture cards; at 1280 from 5,264
+  to 2,634 px and from 4,515 to 2,603 px; 14 cards became 3 with 9 chips (eight and «+3
+  more»). No sideways scroll at 390 or 1280, light or dark, either layout, or on a
+  session page. Chips are at least 81 px wide and 44 px tall («+3 more»; a date chip
+  with its state is 46.4 px), on the session page at least 82.9 × 46.4 px. axe: nothing, light and dark, 390
+  and 1280, both layouts and a session page with «Other dates». With Rise and motion
+  allowed, axe reports colour contrast only on rows still fading in (51 nodes, 128 on the
+  same data before this round); with reduced motion, nothing before or after. Rise moves
+  the `<li>` with its chips as one. With the overview, a tap on 16 Jan lands on its chip,
+  outlined in `--accent-edge`, 36 px from the top (16 px with Rise, as month.css's rows),
+  and a tap on 27 Feb lands on «+3 more», outlined, 36 px from the top. A chip's focus
+  ring shows whole in both layouts; in forced colours the chips keep a 1px `LinkText`
+  border. Printed, no chip shows on the home page or a session page.
+- **1950p – Words.** «More dates», «Other dates», «All dates on the home page», «%(count)s
+  left» and «+%(count)s more» as listed above; the two chip words and the date format
+  have the context «date chip», since «left» and «more» are short and stand alone.

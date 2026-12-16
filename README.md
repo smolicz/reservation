@@ -370,6 +370,15 @@ the calendar is added.
 When the sessions on the home page span more than one month, the list has a
 heading for each month.
 
+Dates of a kind share one card. When three or more coming sessions have the
+same title, place, fee, times of day and categories, as **Repeat** and **Copy
+session** make them, the home page shows the first as its card and the others
+right under it as small date chips, each with its places left or «Waiting
+list»; after eight chips, «+3 more» leads to the session's page, where
+**Other dates** lists them. Two sessions of the same name stay two cards, and
+a date moved to another time gets a card of its own. The printed programme,
+the calendars, the emails and the organiser's lists keep one entry per date.
+
 ## Reminders
 
 A day before the deadline for deregistering (the session's **cancellation

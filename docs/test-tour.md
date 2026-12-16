@@ -194,19 +194,26 @@ narrower one they are below it, and **See the previews** at the top jumps there.
    recent actions list them. **Repeat** again and **Show the dates**: the ten made dates
    are greyed out, «(already there)», and cannot be ticked. A day more than a year on
    under **Until**: «Up to one year after the session.»
-6. **Print programme** (on the start page).
+6. Open the home page.
+   **Expect:** the session and the dates **Repeat** made are one card; under it «More
+   dates» and a chip for each further date with its places left, eight at most, then
+   «+2 more», which opens the first date's page at **Other dates**. A month with no card
+   left has no heading of its own. On a date's page, **Other dates** comes right after
+   **Add to calendar**, and **More sessions** at the end leaves that afternoon out.
+   Printed, the home page shows no chips.
+7. **Print programme** (on the start page).
    **Expect:** an A4 page with the coming sessions grouped by month and a QR code.
-7. **Categories**: open one and pick a **Colour** (for example Sky blue), then another
+8. **Categories**: open one and pick a **Colour** (for example Sky blue), then another
    with a different colour.
    **Expect:** the list of categories shows each colour; on the home page, the session
    page and the filter row a small dot in that colour stands before the category's
    name. The name always stays, so the colour is never the only sign.
-8. Open a session a few weeks ahead and tick **Show in the spotlight**.
+9. Open a session a few weeks ahead and tick **Show in the spotlight**.
    **Expect:** the home page shows it large under the heading, «Not to be missed», with
    its picture, date, place and a **Sign up** button, and still in its month below.
    Tick the very next session instead: it moves up into the spotlight and is not shown
    twice. A family who chose a category sees the spotlight only if it is in it.
-9. Choose **Deutsch** at the bottom of a member page, then open a session in the
+10. Choose **Deutsch** at the bottom of a member page, then open a session in the
    organiser area.
    **Expect:** all three buttons at the bottom say «Speichern» («Speichern»,
    «Speichern und neu hinzufügen», «Speichern und weiter bearbeiten»), the tool at the
