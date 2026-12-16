@@ -139,3 +139,84 @@ frame and plain-text part).
   (the field is not a form field).
 - Privacy page shows the sentence (German too).
 - Query count of `due_reminders` is constant (2) for 3 and for 30 sign-ups.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+The builder check (sonnet, read-only) found three blockers and eight points
+to fold in. All are settled here.
+
+1. **Silent when idle (Ruling 73 amended).** Cron mails any output, and the
+   command runs hourly. It prints nothing when nothing was sent and nothing
+   failed; "Sent N reminders." only when N > 0; failures as "N could not be
+   sent." on stderr, then exit status 1 (`CommandError`). `--dry-run` always
+   prints "N reminders would be sent." and claims nothing.
+2. **"Just notified" is recorded, not guessed (Ruling 70 replaced).** The
+   confirm link sends no email (the confirmation email goes out at sign-up),
+   an organiser's sign-up sends none, and a rejoin after a late cancellation
+   keeps the old `confirmed_at`. So `confirmed_at` says nothing about the
+   last email. New rule: `services._give_place` (confirm, move up, rejoin)
+   sets `reminded_at = now` when the reminder window is already open
+   (`now ≥ reminder_opens_at(session)`), else `None`. A family that just
+   acted, or just got the moved-up email, gets no reminder on top; one that
+   gets its place before the window gets the reminder later. Organiser paths
+   in the admin never set it, so a family an organiser entered with an
+   email inside the window gets the reminder (its only email).
+   `due_reminders` has no `confirmed_at` condition at all (this also removes
+   the crash on `confirmed_at = None`).
+3. **The window ends at the deadline (Ruling 69 amended).** Reminders go
+   out in `[cutoff_at − 24 h, cutoff_at)`. After the deadline a reminder
+   would ask for a deregistration that is recorded as late. There is one
+   deadline sentence only; `before_cutoff` and the late variant are dropped;
+   `build_message` does not change apart from the new kind. A run that
+   misses the whole window (server down for a day) sends nothing for it.
+4. **A moved time or deadline (Ruling 72 replaced).** `session_changed` is
+   called only when the start or the place changed
+   (`SessionAdmin.save_related`), and not for a change of `cutoff_hours`.
+   New rule, in `SessionAdmin.save_related`: when `starts_at` or
+   `cutoff_hours` changed and the new window has not opened yet, the
+   session's `CONFIRMED` sign-ups get `reminded_at = None` (one `UPDATE`):
+   the reminder follows the new time. When the window is already open,
+   nothing changes: a family already reminded got the change email; one not
+   yet reminded gets its reminder at the next run, with the new details and
+   the deadline (useful right after a change). A change of place alone does
+   not touch `reminded_at`. `_notify_attending` is unchanged.
+5. **A sign-up moved to another session** (`SignupAdmin.save_model`, where
+   `old_session_id != obj.session_id`): `reminded_at = None`; the new
+   session's window decides. The family hears nothing else about the move,
+   so a reminder for the new session is welcome.
+6. **Claim and release (Ruling 71 detailed).** Claim:
+   `filter(pk=…, reminded_at__isnull=True, status=CONFIRMED).update(reminded_at=now)`
+   → send only when it returns 1. Release:
+   `filter(pk=…, reminded_at=now).update(reminded_at=None)`, so a reset by
+   rule 4 or 5 is never undone. `NotificationError` releases and counts a
+   failure; any other exception releases and re-raises. A family that
+   deregisters in the second between selection and claim may still get the
+   reminder (accepted; the claim checks the status).
+7. **Queries.** `due_reminders` makes exactly 2 queries (sessions, then
+   their sign-ups with the session attached in Python or by
+   `select_related`), pinned for 3 and 30 sign-ups. The send loop creates
+   the notifier once (as `send_moved_up` does); its query count is not
+   pinned.
+8. **Email details (Ruling 74 amended).** Subject
+   `{% blocktranslate with title=session.title %}Reminder: {{ title }}{% endblocktranslate %}`;
+   the default preheader (when and where). Deadline sentence:
+   `{% blocktranslate with day=session.cutoff_at|date:"l" date=session.cutoff_at|date:"DATE_FORMAT" time=session.cutoff_at|date:"H:i" %}If you cannot come, please deregister by {{ day }}, {{ date }}, {{ time }}, so the next family can have the place:{% endblocktranslate %}`
+   (aware datetime, shown in the club's time zone). Opening line: "A
+   reminder: you have a place in this session." Facts with `party=True`,
+   the existing "Change or deregister" button and the existing late note.
+   The English example in §2 reads "Friday, December 18, 2026, 10:00".
+   The window is absolute time; across a daylight-saving change it shifts
+   by an hour on the clock (harmless).
+9. **Admin (Ruling 75 detailed).** `reminded_at` goes into
+   `SignupAdmin.fields` and `readonly_fields` next to `waiting_since`, on
+   the sign-up's own page only; the inline on the session page is
+   unchanged. It is not a form field, so the stale-page check ignores it.
+10. **Translations and tests.** Every new string gets German in the `.po`
+    (no fuzzy, no "ß"), the `.mo` recompiled. `tests/test_email_html.py`'s
+    pattern (sentences in order, one button) covers the reminder.
+11. **README.** The hourly line, copied from the purge line:
+    `0 * * * * cd /path/to/reservation && docker compose exec -T app python manage.py send_reminders`.
+    The first run after turning it on reminds every sign-up already inside a
+    window. The app runs one gunicorn worker with threads, so "several
+    workers" in Ruling 73 reads "restarts and threads"; the reason for cron
+    stands.
