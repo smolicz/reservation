@@ -389,6 +389,21 @@ previews** at the top.
   the style as it was when you planned it. While one runs, a note at the top
   of the page says until when; the organiser area and the previews keep the
   club's own look.
+- **Pass a look on:** under **Your styles**, **Code of this look** shows the
+  saved look as one line of text, such as
+  `look1/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto`,
+  and **Copy** puts it on the clipboard (where the browser does not allow
+  that, the text is selected for you to copy). Like a style, the code holds
+  the colours, fonts, background, corners, cards, motion, header, pattern,
+  layout, text size and dark mode, and nothing else: no club name, no texts,
+  no logo and no pictures. Another club, or you on a second site, pastes it
+  into **Paste a code**: the fields and the previews take the look at once,
+  and it is kept only when you save (**Recently used** then keeps the look it
+  replaced). While the fields differ from the saved look, "Not saved yet."
+  shows below the code. Quotes, spaces and line breaks picked up from a chat
+  or an email do not matter; a code that cannot be read, such as one cut
+  short, is refused with a message and changes nothing. Organisers who may
+  only view the appearance see the code and can copy it.
 - **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
   the colour picker. Text always stays readable, in light and in dark mode.
   Where your colour would be hard to read as a link, the site uses a slightly

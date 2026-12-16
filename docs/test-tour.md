@@ -116,6 +116,15 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     shows the style, while the editor's previews keep the club's own look. The home page
     and a session page wear the style, the club's name and notice unchanged. Tick the
     plan under **Remove plans** and save: the home page is the club's own again.
+15. Under **Your styles**, click **Copy** next to **Code of this look**; then click a
+    ready-made style and save.
+    **Expect:** «Copied»; while the style is not saved, «Not saved yet.» shows under the
+    code, and after saving the code is the style's. Paste the copied code into **Paste a
+    code**.
+    **Expect:** the fields and the previews go back to the first look at once, with
+    «Look taken over. Save to keep it.»; save, and the home page has its first look
+    again. Paste only half a code and leave the field: «The site cannot read this code.
+    Please paste the whole code.», and nothing changes.
 
 ## 3. Sessions
 

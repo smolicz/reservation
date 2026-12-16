@@ -257,3 +257,53 @@ A read-only check against the code. Where these rulings differ from §2 and §3,
     until it is complete.
   - «Noch nicht gespeichert.» is drawn by the script, for editors only.
   - The server's `max_length=400` counts the raw text, which leaves room for any wrapping.
+
+## 5. What was built (Rulings 887–895)
+
+- **Where it is:**
+  - `theming/look_code.py` writes and reads the code (`look_code`, `read_look_code`).
+  - `AppearanceForm` has `apply_code`, and `AppearanceAdmin` has the read-only
+    `look_code`, first under «Eigene Vorlagen».
+  - `theming/static/theming/look-code.js` is 3389 of 3500 bytes. Its `make()` and
+    `parse()` are run in node by pytest against the Python.
+- **The browser check (Ruling 871)** passed on the check server at 1280 and 390 px:
+  - «Kopieren» put the code on the clipboard and the live region said «Kopiert» for 3 s.
+  - A ready-made style changed the code and showed «Not saved yet.»; saving it changed
+    the home page.
+  - Pasting the first code (a real paste) filled the fields, reloaded the three
+    previews and said «Look taken over. Save to keep it.». Saved, the home page was
+    the first look again.
+  - Half a code filled nothing and said the error on blur, in the error colour.
+    Posted, an unreadable code («Hello») got the same message from the server, and
+    nothing was saved.
+  - Axe found nothing in the section (fresh, with either error, at 390 px, for a
+    viewer).
+  - At 390 px the input fits (it scrolls inside), the button is 44 px high, and the
+    page does not scroll sideways.
+  - A viewer sees the code and can copy it. Without a clipboard, the code is selected
+    and the live region asks to copy it.
+- **Ruling 887 — two more pinned tests change.** As well as Ruling 875's list, these
+  changed their literals only, because the section now shows for viewers:
+  - in `tests/test_editor_sections.py`, the viewer's headings gain «Your styles» and
+    the viewer has 8 fieldsets instead of 7;
+  - in `tests/test_look_for_a_season.py`, the editor's lists start with `look_code`,
+    `apply_code`, and the viewer's planning check expects `[["look_code"]]`.
+- **Ruling 888 — a colour being typed.** While a colour is not six digits (half typed,
+  or three digits), the script shows «–» and disables «Kopieren». The server saves six
+  digits, and the code follows.
+- **Ruling 889 — the live regions come from the server.** Both are in the page from the
+  start, so screen readers follow them:
+  - an empty `role="status"` span in the code's row;
+  - another after the paste box, from a small widget (`PasteCodeInput`).
+- **Ruling 892 — the script fills on `input` only (refines Ruling 879).** A paste fires
+  `input` once it has landed, and `change` brings nothing that `input` has not seen. A
+  readable code fills again each time the box is edited, which changes nothing.
+- **Ruling 893 — the error's colour.** `aria-invalid` on the paste box gives the note
+  the error colour. It is set on blur for an unreadable code, and cleared once a code
+  reads.
+- **Ruling 894 — «same» is written, not read.** The script's `parse()` leaves a heading
+  font that equals the text font as it is. `make()`, `look_code()` and
+  `read_look_code()` write or read it as `same`.
+- **Ruling 895 — the 400 characters.** Django checks `max_length` on the text after
+  stripping. The form takes over a pasted look only when that same text is at most 400
+  characters, so a code the field refuses never reaches the look fields.
