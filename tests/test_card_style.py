@@ -133,7 +133,8 @@ def test_the_select_follows_the_corners_in_shapes_and_header(admin_client):
         sections = {str(name): list(options["fields"])
                     for name, options in response.context["adminform"].fieldsets}
     # Round 61 added the edge after the pattern (Ruling 1701).
-    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "header", "pattern", "edge"]
+    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "celebrate", "header", "pattern",
+                                             "edge"]  # round 72 (Ruling 2827)
     html = response.content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     assert names[names.index("corners"):names.index("corners") + 3] == ["corners", "card_style", "motion"]

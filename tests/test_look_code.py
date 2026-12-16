@@ -501,7 +501,7 @@ def test_nothing_outside_the_look_changes(admin_client):
         return row, list(SavedStyle.objects.values()), list(PlannedLook.objects.values())
 
     before = others()
-    data = form_data(apply_code=OTHER_CODE, **{**rest, "logo_alone": "on"})
+    data = form_data(apply_code=OTHER_CODE, **{**rest, "logo_alone": "on", "celebrate": "on"})  # as the page sends them
     assert admin_client.post(CHANGE_URL, data).status_code == 302
     assert stored() == OTHER
     assert others() == before

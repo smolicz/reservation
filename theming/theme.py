@@ -224,6 +224,7 @@ class Theme:
     card_style: str = "soft"  # "soft", "outline" or "bold": how the cards stand out (Ruling 552)
     motion: str = "none"  # "none", "fade" or "rise": how the sessions appear when scrolling (Ruling 641)
     month_overview: bool = False  # a small calendar above the home page's list (Ruling 900)
+    celebrate: bool = True  # the confirmation page's small celebration (Rulings 2806, 2822)
     glow: bool = False  # the soft glow behind the members' pages (Ruling 1505)
     # Paper's grain behind the members' pages (Rulings 2304, 2321). Not "paper": the glow's
     # comments and tests use that word for print.
@@ -509,6 +510,7 @@ def theme_from(appearance: Appearance) -> Theme:
         # Only a known value: it becomes an attribute on every page (Ruling 641).
         motion=appearance.motion if appearance.motion in Appearance.Motion.values else "none",
         month_overview=bool(appearance.month_overview),
+        celebrate=bool(appearance.celebrate),
         glow=glow,
         grain=paper,
         admin_palettes=build_palettes(accent, **colours) if glow or paper else None,

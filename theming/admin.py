@@ -549,7 +549,7 @@ class AppearanceAdmin(admin.ModelAdmin):
             (_("Colours"), {"fields": ["accent", "second_colour", "background", "dark_mode"]}),
             (_("Letters"), {"fields": ["font", "heading_font", "text_size"]}),
             # The edge right after the pattern (Ruling 1701).
-            (_("Shapes and header"), {"fields": ["corners", "card_style", "motion", "header", "pattern", "edge"]}),
+            (_("Shapes and header"), {"fields": ["corners", "card_style", "motion", "celebrate", "header", "pattern", "edge"]}),  # Ruling 2827
             (_("Home page"), {"fields": ["layout", "month_overview"]}),  # Rulings 423, 900
         ]
         if cover:

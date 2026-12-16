@@ -284,6 +284,18 @@ class Appearance(models.Model):
             "leads to it."
         ),
     )
+    # A page setting too (Rulings 2806, 2829): not in LOOK, so no look, code, style or plan
+    # keeps it. On by default: the confirmation page is glad unless the organiser says no.
+    celebrate = models.BooleanField(
+        # Translators: a tick box in the appearance editor. The celebration is a short
+        # animation on the page a family sees when it confirms its sign-up.
+        _("A small celebration when a sign-up is confirmed"), default=True,
+        help_text=_(
+            "When a family confirms their sign-up, the tick draws itself and a few pieces of "
+            "confetti in the club's colours fly out, once. Never for visitors whose device asks "
+            "for less motion."
+        ),
+    )
     club_name = models.CharField(_("Club name"), max_length=100, blank=True)
     # Part of the club's identity, not its look (Ruling 352): not in LOOK.
     logo_alone = models.BooleanField(

@@ -163,10 +163,11 @@ def test_the_select_follows_the_card_style_in_shapes_and_header(admin_client):
         sections = {str(name): list(options["fields"])
                     for name, options in response.context["adminform"].fieldsets}
     # Round 61 added the edge after the pattern (Ruling 1701).
-    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "header", "pattern", "edge"]
+    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "celebrate", "header", "pattern",
+                                             "edge"]  # round 72 (Ruling 2827)
     html = response.content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
-    assert names[names.index("card_style"):names.index("card_style") + 3] == ["card_style", "motion", "header"]
+    assert names[names.index("card_style"):names.index("card_style") + 3] == ["card_style", "motion", "celebrate"]
     # A plain select like Corners and Cards, not radios.
     select = re.search(r'<select name="motion"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
