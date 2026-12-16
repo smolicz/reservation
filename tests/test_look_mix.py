@@ -584,6 +584,14 @@ def test_the_buttons_and_the_ticks_are_big_enough_to_hit():
     assert "display:inline-flex" in keep and "min-block-size:44px" in keep
 
 
+@pytest.mark.parametrize("selector", [".look-mix .button", ".look-code-row .button"])
+def test_the_buttons_have_room_at_their_sides(selector):
+    """Round 70 (Rulings 2607, 2627): base.css squeezes every form .button to 2px 3px; the one
+    rule for each (0,2,0) gives Django's own button padding back, beside the 44 px height."""
+    declarations = rule(selector).split(";")
+    assert "padding:10px 15px" in declarations and "min-block-size:44px" in declarations
+
+
 def test_an_aria_disabled_button_looks_dimmed_and_keeps_its_focus_ring():
     dimmed = set(rule(".look-mix .button[aria-disabled=true]").split(";"))
     assert {"opacity:.55", "cursor:not-allowed"} <= dimmed

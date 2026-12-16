@@ -632,3 +632,14 @@ def test_a_tick_without_a_reload_prints_its_square():
 def test_an_untick_without_a_reload_prints_an_empty_square():
     seen = tick_in_node({"line": "0 of 2 here", "arrived": False, "step": "S", "absent": 2}, before="✓")
     assert seen == {"square": "", "pressed": "false", "line": "0 of 2 here"}
+
+
+# ---- round 70: the no-show button has room at its sides (Rulings 2607, 2627) ----
+
+def test_the_no_show_button_has_room_at_its_sides(admin_client):
+    """base.css squeezes every form .button to 2px 3px; the page's one rule for the button
+    (0,2,0) gives Django's own button padding back, beside the 44 px height it had."""
+    screen, _ = page_css(page(admin_client, started()))
+    [body] = re.findall(r"(?:^|[}\n])\.attendance-no-shows \.button\{([^}]*)\}", screen)
+    declarations = body.split(";")
+    assert "padding:10px 15px" in declarations and "min-block-size:44px" in declarations
