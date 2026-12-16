@@ -153,3 +153,130 @@ the club's two colours.
 - **1833 – Existing rulings.** No conflict. 1805 is a stated exception to 1408. Colours
   suggested from the cover (design studio, Rulings 46 and 57) are read from the file and are
   unchanged.
+
+## 4. What was built (Rulings 1850a–1850n)
+
+**Files.** `theming/models.py` (`Appearance.CoverTint`, `Appearance.cover_tint`);
+`theming/migrations/0026_cover_tint.py` (new); `theming/forms.py`; `theming/theme.py`
+(`Cover.tint`, `cover_tint_of`); `theming/admin.py` (fieldset, `_CHOICES`, the preview, the
+placeholder cover, the `text` dict); `signups/templates/signups/home.html` (the two wrappers
+and the link); `signups/static/signups/tint.css` (new, 999 of its 1,000 bytes);
+`theming/static/theming/appearance-admin.js`; `README.md`; `tests/test_cover_tint.py` (new)
+and the re-pinned tests named below. site.css, cover.css, `_meta.html`, the cover views,
+`Theme.css`, `LOOK`, the look codes, look-mix.js, look-code.js and the emails are unchanged.
+
+**Tests** (`tests/test_cover_tint.py`, 98). The field, its three choices, label and help,
+its place after `cover_style`; the migration and no missing migration. The form: the select
+after «How the picture sits», saved, empty kept, an unknown value refused, kept when the
+cover is replaced or removed, the sample flag untouched, no earlier look recorded. Not a
+look: not in `LOOK`, the codes, the saved and ready-made styles or a plan; a preview look
+keeps it. `Cover.tint`, `cover_tint_of` for each value and an unknown one, every cover style
+keeping its tint. The editor: `_CHOICES`, the preview's `Appearance`, the iframe sources (the
+email frame without it), the refill after a failed save, the placeholder for a new file. The
+page: home.html has each addition once; with «As taken» the home page is byte for byte what
+home.html renders with this round's additions taken out, for eight sets of fields in two
+layouts (each cover style, with and without welcome text, a logo, a notice, the coloured
+header with an edge); without a cover a stored tint does nothing; the wrapper's class for
+every style and tint; the sheet order (… cover, tint, edge, motion); a session page, privacy,
+«My sign-ups», a manage page, the poster and the programme never show it; emails, the
+manifest, the share picture, the link card, the cover files and the session page are the same
+bytes with and without a tint. tint.css: the cap, the name, every rule inside `@media screen`
+and the `@supports` guard, no `!important`, print, `z-index`, `forced-colors: none` or
+left/right word, the wrapper and layer, the duotone, the soft tint's strength, site.css's two
+dark rules as 1805 quotes them and their `.cover-duo` copies, the forced-colours block after
+the rules it undoes. The previews draw the tint in each style and mode. The script: the cover
+list, its two loops, the pinned lines of earlier rounds, its cap and size.
+
+**English msgids** (all without context, each with a Translators comment): "Colours of the
+picture"; "Drawn by the browser: the file stays as it is, and link previews show it as
+taken."; "As taken"; "Soft tint"; "Club colours". The label and the help are shared by the
+model and the form.
+
+- **1850a – The migration** is `0026_cover_tint`, after round 61's `0025_edge`: one
+  `AddField` on `Appearance`, with its choices, label, help, `default="none"` and
+  `max_length=10`. The stored looks get no column, since the tint is not a look (1802).
+- **1850b – The words** are plain `_()` with Translators comments, like the cover style's.
+  None needs a msgctxt: no other msgid in the code is spelt the same.
+- **1850c – The form field** is declared on the form, like `cover_style`'s, and saved by
+  `_apply_cover` from `_cover_tint_before` when the post is empty. In admin.py the tint is
+  last in `_CHOICES` with a note that it is the picture's, not a look's; an unknown value in
+  a preview keeps the saved tint, like every other choice.
+- **1850d – The markup.** Both wrappers in home.html append the classes of 1812. The link
+  is the scripts block's last tag, under `theme.cover and theme.cover.tint != "none"`, so a
+  page without a cover links nothing even when a tint is stored. With «As taken» every page
+  renders the same bytes as before.
+- **1850e – The duotone's grey is a custom property.** Written out as 1804 and 1805 give it,
+  tint.css came to 1,633 bytes; this, 1850f and 1850g bring it to 999. `.cover-duo img` sets
+  `--grey: grayscale(1) contrast(1.1)` and `filter: var(--grey)`, and the two dark rules say
+  `filter: var(--grey) brightness(.85)`. The selectors, media and computed filters are
+  exactly 1805's: Chromium computes `grayscale(1) contrast(1.1)` in light and
+  `grayscale(1) contrast(1.1) brightness(0.85)` in both dark cases.
+- **1850f – Forced colours.** The block is
+  `.cover::after { content: none; } .cover-duo img { --grey: ; mix-blend-mode: normal; }`.
+  `.cover::after` takes both layers off with one selector. The empty `--grey` makes
+  `var(--grey)` invalid at computed-value time, so the picture's filter is `none` in light
+  and site.css's own `brightness(.85)` in dark: the picture is exactly as taken in both modes,
+  which a plain `filter: none` would not give in dark. The placeholder background is not
+  reset: measured in Chromium, forced colours paint the wrapper's background with the
+  system's canvas colour (white or black) with and without a reset, so the reset only cost
+  bytes.
+- **1850g – The size and strength.** tint.css is 999 of 1,000 bytes: rules one to a line,
+  no indentation, a one-line comment. The soft layer's opacity is .35.
+- **1850h – appearance-admin.js** is 16,747 of its new 16,800 bytes (+133, not about 80):
+  `const covers = ["cover_style", "cover_tint"].map(…).filter(Boolean)` replaces the
+  `style` constant, `previewUrl` sets each as a parameter, and each reloads the previews on
+  `change`. Nothing else was shortened. Its length and hash are re-pinned in test_own_styles,
+  test_card_style, test_motion and test_header_edge, the hash in test_editor_sections; the
+  cap is 16,800 in eleven test files; test_cover_style's script test now reads the list.
+  test_editor_sections and test_reach_the_club list `cover_tint` after `cover_style`.
+- **1850i – The browser matrix** (Chromium, port 8642, a scratch database; the home page with
+  a landscape photo; band, large and beside × as taken, soft and duo × 390 and 1280 wide ×
+  light, dark and `data-mode="dark"`: 54 views):
+  - The class, `position: relative`, `isolation: isolate` and `z-index: auto` with a tint,
+    none of them without; the layer's `content: ""`, with blend `color` at 0.35 in soft and
+    `screen` in duo; the picture's blend `multiply` in duo.
+  - The cover's size is the same with every tint: band 390×128 and 1280×320, large 390×234
+    and 1280×544, beside 356×200 and 261×196. The welcome card paints above the picture in
+    every view; beside, whose picture sits inside the card, was probed at the welcome text
+    instead, at 390, 767, 768 and 1280 wide, with every tint.
+  - Nothing scrolls sideways; tint.css is linked only with a tint, and last.
+  - axe-core (WCAG 2.0/2.1 A and AA, best practice): no violation in any view.
+- **1850j – The colours, sampled** (a calibration chart as the cover, the editor's light and
+  dark band previews at 1280, all nine ready-made styles; OKLab ΔE × 100):
+  - The duotone's darkest area (black) is the deep colour, ΔE 0.0 in all 18 cases, e.g.
+    forest (12, 59, 48) in light and (46, 81, 72) in dark. Its lightest area (white) is the
+    pale colour screened with the deep one (in dark, the pale colour times .85 first), ΔE
+    0.0; against the pale colour itself that is ΔE 1.4–2.4 in light and 4.6–6.5 in dark.
+  - The soft tint turns mid grey to the accent's hue, 0.1° to 10.1° away (most under 5°),
+    chroma 0.8 to 6.7, exactly the `color` blend (ΔE 0.0); e.g. forest's grey (128, 128, 128)
+    becomes (109, 137, 130). A red patch's hue comes closer to the accent's (the gap goes
+    from 137.0° to 114.7° in lake, 40.7° to 31.3° in berry, 113.0° to 93.8° in meadow);
+    harbour's accent is the red's complement, so there the red only loses colour.
+  - Forced colours (forest and alpine, light and dark, soft and duo): the cover is pixel for
+    pixel the as-taken cover, largest difference 0; the chart's white is 255 in light and 217
+    in dark, site.css's dimming kept.
+  - The editor: the three options in order; each choice reloads both home previews with
+    `cover_tint` (class and sheet present, gone with «As taken»); the email frame's source
+    never has `cover_tint`; a new, unsaved file shows tinted; a ready-made style, five
+    presses of «Try a new look» and Back all leave the tint.
+- **1850k – The look.** The contact sheet (the demo cover and three photos of very different
+  tones: a landscape with sky, a warm, dark portrait and a car park with bright T-shirts;
+  each style, light and dark, as taken, soft and duo, at twice the pixel density) was looked
+  at. The duotone calms the busy car park and suits the landscape and the portrait.
+  The demo cover is a light picture, so its duotone is pale and quiet. In dark mode the
+  duotones are lighter and a little hazier, because the dark palette's accent is lighter;
+  that follows from 1804's mixes and was left as specified. Sunshine's duotone is golden
+  rather than yellow. The soft tint is gentle, as 1801 asks.
+- **1850l – The README** has one paragraph on **Colours of the picture** in the cover
+  picture's item, and the previews' paragraph names how the cover sits and its colours.
+- **1850m – Rebased** onto the main line after round 64. home.html met round 64's
+  `signs.css` link in the scripts block; both were kept, round 64's first, so tint.css is
+  still the block's last tag. Checked again after the rebase, the large cover in duo with a
+  category sign, light and dark, 390 and 1280 wide: the sheets are site, spotlight, cover,
+  signs and tint; the filters as in 1850e; no axe violation and no console error.
+  The whole suite, run once after the rebase: 8163 passed.
+- **1850n – Not done here.** The German (1810) is the main session's; no `makemessages` or
+  `compilemessages` was run and `locale/` is untouched. `docs/test-tour.md` is unchanged: the
+  plan does not ask for a step. The browser check used port 8642, the brief's, not the
+  plan's 8612. No real photos were at hand, so the three photos were made with Pillow to
+  stand in for them.

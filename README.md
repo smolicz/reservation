@@ -667,7 +667,8 @@ upcoming sessions, and the confirmation email members receive; **Show**
 switches the two pages to a session page. It follows your changes as you
 make them, including the club name, the welcome text, the cover's focus, how
 it sits and its colours, and a new cover picture you have chosen but not yet
-saved (nothing is uploaded before **Save**). Once you save, members see the new look straight away.
+saved (nothing is uploaded before **Save**). Once you save, members see the
+new look straight away.
 
 **Recently used**, below the ready-made styles, keeps the last six looks you
 replaced, with the date each was in use until. One click puts an earlier look

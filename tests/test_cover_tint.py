@@ -557,7 +557,7 @@ def test_the_wrapper_and_its_layer():
 def test_the_duotone():
     screen = declared()
     assert screen[".cover-duo"] == [("background", PALE)]  # over site.css's placeholder var(--border)
-    # The grey is named once, so the dark rules and forced colours can reuse or empty it (Ruling 1850).
+    # The grey is named once, so the dark rules and forced colours can reuse or empty it (Ruling 1850e).
     assert screen[".cover-duo img"] == [("--grey", GREY), ("filter", "var(--grey)"), ("mix-blend-mode", "multiply")]
     # Screen, not lighten: the shadows ramp from the deep colour up (Ruling 1823).
     assert screen[".cover-duo::after"] == [("background", DEEP), ("mix-blend-mode", "screen")]
@@ -591,8 +591,8 @@ def test_the_duotone_keeps_site_css_dimming_in_dark_mode():
 
 def test_forced_colours_show_the_picture_as_taken():
     """Ruling 1804: no layer, no grey and no blend. The empty --grey leaves site.css's own
-    filter: none in light mode, brightness(.85) in dark (Ruling 1850). The system colours
-    replace the wrapper's background either way (Ruling 1850)."""
+    filter: none in light mode, brightness(.85) in dark (Ruling 1850f). The system colours
+    replace the wrapper's background either way (Ruling 1850f)."""
     forced = declared("@media (forced-colors: active)")
     assert forced == {".cover::after": [("content", "none")],
                       ".cover-duo img": [("--grey", ""), ("mix-blend-mode", "normal")]}
