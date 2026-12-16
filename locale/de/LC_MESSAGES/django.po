@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 11:59+0100\n"
+"POT-Creation-Date: 2026-12-16 12:23+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -679,6 +679,10 @@ msgid "All sessions and sign-up"
 msgstr "Alle Anlässe und Anmeldung"
 
 #, python-format
+msgid "Questions: %(address)s"
+msgstr "Fragen: %(address)s"
+
+#, python-format
 msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
 msgstr "Erwachsene: %(adults)s · Kinder: %(children)s · Total: %(total)s"
 
@@ -1113,6 +1117,9 @@ msgstr "Ihre Anmeldung"
 msgid "Adults: %(adults)s · Children: %(children)s"
 msgstr "Erwachsene: %(adults)s · Kinder: %(children)s"
 
+msgid "Questions? Just reply to this email."
+msgstr "Fragen? Antworten Sie einfach auf diese E-Mail."
+
 msgid "Map"
 msgstr "Karte"
 
@@ -1533,6 +1540,9 @@ msgstr ""
 msgid "You can deregister at any time before the start."
 msgstr "Sie können sich bis zum Beginn jederzeit abmelden."
 
+msgid "Questions? Write to the club:"
+msgstr "Fragen? Schreiben Sie dem Verein:"
+
 msgid "Check your email"
 msgstr "Bitte prüfen Sie Ihre E-Mails"
 
@@ -1739,6 +1749,9 @@ msgstr "Farbe %(hex)s"
 msgid "Cover picture"
 msgstr "Titelbild"
 
+msgid "Contact"
+msgstr "Kontakt"
+
 msgid "On wide screens"
 msgstr "Auf breiten Bildschirmen"
 
@@ -1842,6 +1855,17 @@ msgid ""
 msgstr ""
 "Dieses Logo ist zu gross: höchstens 4096 × 4096 Pixel. Bitte speichern Sie "
 "es kleiner."
+
+#, python-format
+msgid "Line %(number)s is too long: at most 200 characters."
+msgstr "Zeile %(number)s ist zu lang: höchstens 200 Zeichen."
+
+#, python-format
+msgid "Line %(number)s is not a web address."
+msgstr "Zeile %(number)s ist keine Webadresse."
+
+msgid "At most three links, one per line."
+msgstr "Höchstens drei Links, einer pro Zeile."
 
 msgid "Choose a new cover picture or remove it, not both."
 msgstr "Wählen Sie ein neues Titelbild oder entfernen Sie es, nicht beides."
@@ -2011,6 +2035,28 @@ msgstr ""
 
 msgid "Welcome text"
 msgstr "Begrüssungstext"
+
+msgid "Email for questions"
+msgstr "E-Mail für Fragen"
+
+msgid ""
+"Families see it at the foot of every page and below the sign-up form, and "
+"their replies to the club's emails go there. Use a club address rather than "
+"a private one: it is shown publicly."
+msgstr ""
+"Familien sehen sie unten auf jeder Seite und unter dem Anmeldeformular, und "
+"ihre Antworten auf die E-Mails des Vereins gehen dorthin. Nehmen Sie eine "
+"Adresse des Vereins, keine private: Sie ist öffentlich sichtbar."
+
+msgid "Links"
+msgstr "Links"
+
+msgid ""
+"Up to three addresses, one per line: the club's website, Instagram or "
+"Facebook page. They appear at the foot of every page."
+msgstr ""
+"Bis zu drei Adressen, eine pro Zeile: die Website des Vereins, seine "
+"Instagram- oder Facebook-Seite. Sie erscheinen unten auf jeder Seite."
 
 msgid "appearance"
 msgstr "Erscheinungsbild"
