@@ -82,6 +82,11 @@ Open **Website → Appearance**. The previews on the right follow every change a
     it back into the form.
 11. Add a **cover picture** and choose its focus.
     **Expect:** it shows across the top of the home page.
+12. Under **Contact**, type a club email address and a link to your website or
+    Instagram page, and save.
+    **Expect:** the foot of every page shows the address and the link by name
+    («Instagram»); the session page ends with «Questions? Write to the club»; a reply to
+    any of the club's emails goes to that address.
 
 ## 3. Sessions
 
