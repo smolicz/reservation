@@ -341,3 +341,14 @@ in either scheme and width.
 touched), so the German pages show «My sign-ups» and the other new words in English until
 then; `tests/test_my_signups_email.py` checks the German subject through the catalogue, so it
 holds before and after. §2's line in the other emails stays dropped (Ruling 1218).
+
+## 5. The German (Ruling 1241)
+
+- **1241 – The German.** §3's table, with the page's sentence ending «zum Ändern oder
+  Abmelden» (the English now says "change or deregister"). "Hello," is «Guten Tag», as the
+  other emails greet without a name and without a comma. The privacy sentence says the
+  address is kept in a «codierte Form» — coded, not encrypted: it is a keyed hash that
+  cannot be turned back. The why line: «Sie erhalten diese E-Mail, weil jemand auf der
+  Website von %(club)s die Anmeldungen dieser Adresse angefordert hat.» The line for the
+  rest: «%(n)d weitere Anmeldung ist hier nicht aufgeführt.» / «%(n)d weitere Anmeldungen
+  sind hier nicht aufgeführt.»

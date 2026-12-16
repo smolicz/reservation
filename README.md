@@ -453,9 +453,8 @@ previews** at the top.
   page's link can be sent to the board as it is; it works for whoever opens
   it, so send it only to the people meant to see the look. Nothing is
   stored: the link carries the look, signed by the site so it can't be
-  changed, and can't be
-  taken back before its two days are over; after that it says the preview has
-  ended. The link is built from `SITE_URL`, so the phone must reach that
+  changed, and can't be taken back before its two days are over; after that
+  it says the preview has ended. The link is built from `SITE_URL`, so the phone must reach that
   address.
 - **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
   the colour picker. Text always stays readable, in light and in dark mode.

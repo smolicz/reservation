@@ -250,3 +250,9 @@ without this script.
 **Not done here.** The German (§3 and Ruling 1327) is the main session's; so is a German
 look at the box on a 390 px phone, where «Neues Erscheinungsbild ausprobieren» is the
 longest button (it may wrap inside the button, which the CSS allows).
+
+## 7. The German (Ruling 1341)
+
+- **1341 – The German** is §3 as amended by Ruling 1327, with "Back" a new msgid of its
+  own («Zurück»), which leaves "Back to the session" and "Back to the start page" their
+  own longer German.

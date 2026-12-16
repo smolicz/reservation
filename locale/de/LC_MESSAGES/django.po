@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 20:31+0100\n"
+"POT-Creation-Date: 2026-12-16 20:45+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -698,6 +698,11 @@ msgstr "Kinder"
 msgid "Please enter at least one person."
 msgstr "Bitte geben Sie mindestens eine Person an."
 
+#. Translators: under the email field when its domain looks mistyped. Keep {address}: the suggested address goes there, as a button.
+#, python-brace-format
+msgid "Did you mean {address}?"
+msgstr "Meinten Sie {address}?"
+
 msgid "Name"
 msgstr "Name"
 
@@ -710,14 +715,35 @@ msgstr "E-Mail"
 msgid "Please enter your email address."
 msgstr "Bitte geben Sie Ihre E-Mail-Adresse ein."
 
-#. Translators: under the email field when its domain looks mistyped. Keep {address}: the suggested address goes there, as a button.
-#, python-brace-format
-msgid "Did you mean {address}?"
-msgstr "Meinten Sie {address}?"
-
 #, python-format
 msgid "New details: %(when_and_where)s"
 msgstr "Neue Angaben: %(when_and_where)s"
+
+#, python-format
+msgid "Your sign-ups at %(club)s"
+msgstr "Ihre Anmeldungen bei %(club)s"
+
+msgid "Confirm sign-up"
+msgstr "Anmeldung bestätigen"
+
+msgid "Not confirmed yet"
+msgstr "Noch nicht bestätigt"
+
+msgid "Change or leave the waiting list"
+msgstr "Ändern oder von der Warteliste abmelden"
+
+#, python-format
+msgid "On the waiting list: %(n)s"
+msgstr "Auf der Warteliste: %(n)s"
+
+msgid "Change or deregister"
+msgstr "Ändern oder abmelden"
+
+#, python-format
+msgid "%(n)d more sign-up is not listed here."
+msgid_plural "%(n)d more sign-ups are not listed here."
+msgstr[0] "%(n)d weitere Anmeldung ist hier nicht aufgeführt."
+msgstr[1] "%(n)d weitere Anmeldungen sind hier nicht aufgeführt."
 
 msgid "title"
 msgstr "Titel"
@@ -1215,10 +1241,6 @@ msgstr "Dieser Anlass ist abgesagt."
 msgid "Adults: %(adults)s · Children: %(children)s · Total: %(total)s"
 msgstr "Erwachsene: %(adults)s · Kinder: %(children)s · Total: %(total)s"
 
-#, python-format
-msgid "On the waiting list: %(n)s"
-msgstr "Auf der Warteliste: %(n)s"
-
 msgid "Print"
 msgstr "Drucken"
 
@@ -1638,6 +1660,9 @@ msgstr "Vorschau beenden"
 msgid "Notice from the club"
 msgstr "Hinweis des Vereins"
 
+msgid "My sign-ups"
+msgstr "Meine Anmeldungen"
+
 msgid "Privacy"
 msgstr "Datenschutz"
 
@@ -1659,15 +1684,9 @@ msgstr "Die Anmeldung ist geschlossen"
 msgid "Add to calendar"
 msgstr "Zum Kalender hinzufügen"
 
-msgid "Change or deregister"
-msgstr "Ändern oder abmelden"
-
 msgid "The same link is in the email we sent you."
 msgstr ""
 "Denselben Link finden Sie in der E-Mail, die wir Ihnen geschickt haben."
-
-msgid "Change or leave the waiting list"
-msgstr "Ändern oder von der Warteliste abmelden"
 
 msgid ""
 "Unfortunately there are not enough places left for your sign-up, so it was "
@@ -1728,9 +1747,6 @@ msgstr "Guten Tag %(name)s"
 
 msgid "Please confirm your sign-up by opening this link:"
 msgstr "Bitte bestätigen Sie Ihre Anmeldung, indem Sie diesen Link öffnen:"
-
-msgid "Confirm sign-up"
-msgstr "Anmeldung bestätigen"
 
 msgid ""
 "The session is full at the moment. When you confirm, you are put on the "
@@ -1798,6 +1814,17 @@ msgstr ""
 #, python-format
 msgid "You have a place: %(title)s"
 msgstr "Sie haben einen Platz: %(title)s"
+
+msgid "Hello,"
+msgstr "Guten Tag"
+
+#, python-format
+msgid ""
+"You are receiving this because someone asked for the sign-ups of this "
+"address on %(club)s's site."
+msgstr ""
+"Sie erhalten diese E-Mail, weil jemand auf der Website von %(club)s die "
+"Anmeldungen dieser Adresse angefordert hat."
 
 #, python-format
 msgid "A note from %(club)s about «%(title)s»:"
@@ -2010,6 +2037,29 @@ msgid "The session has started, so the sign-up can no longer be changed."
 msgstr ""
 "Der Anlass hat begonnen. Die Anmeldung kann nicht mehr geändert werden."
 
+msgid "Check your email"
+msgstr "Bitte prüfen Sie Ihre E-Mails"
+
+msgid ""
+"If this address has sign-ups for sessions still to come, the email is on its "
+"way. It can take a few minutes; look in the spam folder too."
+msgstr ""
+"Wenn es für diese Adresse Anmeldungen für kommende Anlässe gibt, ist die E-"
+"Mail unterwegs. Das kann einige Minuten dauern – schauen Sie auch im Spam-"
+"Ordner nach."
+
+msgid ""
+"Type the email address you signed up with. We send you one email with all "
+"your sign-ups for sessions still to come, each with its link to change or "
+"deregister it."
+msgstr ""
+"Geben Sie die E-Mail-Adresse ein, mit der Sie sich angemeldet haben. Wir "
+"schicken Ihnen eine E-Mail mit allen Anmeldungen für kommende Anlässe, jede "
+"mit ihrem Link zum Ändern oder Abmelden."
+
+msgid "Send me my sign-ups"
+msgstr "Anmeldungen zuschicken"
+
 #, python-format
 msgid "What %(club_name)s stores when you sign up, and for how long."
 msgstr "Was %(club_name)s bei Ihrer Anmeldung speichert und wie lange."
@@ -2042,6 +2092,16 @@ msgstr ""
 "Wenn Sie das Anmeldeformular senden, bewahren wir die Adresse Ihres Geräts "
 "(IP-Adresse) bis zu einer Stunde auf, um Missbrauch des Formulars zu "
 "begrenzen. Danach wird sie gelöscht."
+
+msgid ""
+"On “My sign-ups” we also keep the device address, and a coded form of the "
+"email address typed, for up to an hour, to limit misuse. The email with the "
+"sign-ups goes only to the address typed, and only if it has sign-ups."
+msgstr ""
+"Bei «Meine Anmeldungen» bewahren wir ebenfalls die Adresse des Geräts und "
+"eine codierte Form der eingegebenen E-Mail-Adresse bis zu einer Stunde auf, "
+"um Missbrauch zu begrenzen. Die E-Mail mit den Anmeldungen geht nur an die "
+"eingegebene Adresse, und nur, wenn es Anmeldungen gibt."
 
 msgid "Why we store it"
 msgstr "Wozu wir das speichern"
@@ -2193,9 +2253,6 @@ msgstr "Weitere Anlässe"
 #. Translators: the link from the end of a session page to the home page's list of sessions.
 msgid "All sessions"
 msgstr "Alle Anlässe"
-
-msgid "Check your email"
-msgstr "Bitte prüfen Sie Ihre E-Mails"
 
 #. Translators: on the "Check your email" page. Keep {address}: the address the email went to goes there, in bold.
 #, python-brace-format
@@ -3071,6 +3128,34 @@ msgstr "Zuletzt verwendet"
 #, python-format
 msgid "until %(date)s"
 msgstr "bis %(date)s"
+
+msgid "A new look is in the previews. Save to keep it."
+msgstr ""
+"Ein neues Erscheinungsbild ist in der Vorschau. Mit «Speichern» behalten."
+
+msgid "The look before is back."
+msgstr "Das vorherige Erscheinungsbild ist zurück."
+
+msgid "Nothing left to mix: untick a box."
+msgstr "Nichts mehr zu mischen: Entfernen Sie ein Häkchen."
+
+msgid "Try a new look"
+msgstr "Neues Erscheinungsbild ausprobieren"
+
+msgid ""
+"Mixes the colours, the letters, the shapes and the header. Text size, dark "
+"mode, motion when scrolling and the home page stay as they are. Nothing is "
+"kept until you save."
+msgstr ""
+"Mischt Farben, Schriften, Formen und Kopfzeile neu. Schriftgrösse, dunkler "
+"Modus, Bewegung beim Scrollen und Startseite bleiben, wie sie sind. "
+"Gespeichert wird erst mit «Speichern»."
+
+msgid "Back"
+msgstr "Zurück"
+
+msgid "Keep:"
+msgstr "Behalten:"
 
 msgid "See the previews"
 msgstr "Vorschau ansehen"
