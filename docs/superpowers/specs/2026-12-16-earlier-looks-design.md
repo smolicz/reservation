@@ -105,3 +105,60 @@ look. The row is absent when there is no earlier look.
 - A view-only user sees the row too (buttons are harmless without a save
   button) — or not: follow how the presets behave for view-only users.
 - German: heading and the date line, RED with the old catalogue.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+1. **Script budget.** appearance-admin.js is 9878 bytes against a 10240
+   cap in two tests (test_dark_mode_editor, test_theming). Raise both caps
+   to 12288 with a comment naming this round; do not golf the script.
+2. **One click handler for both rows.** Generalise the preset handler: for
+   every `#appearance-presets button[data-accent]` and every name in
+   `looks` (the six), take `button.dataset[name]`; skip it when undefined
+   (presets carry no dark_mode, so they still leave dark mode alone); apply
+   the accent only when it matches the script's six-digit test; apply a
+   select's value only when one of its options has that value (Ruling 143).
+   Then `syncPicker()`, `syncNote()`, `reloadPreviews()`. Keep the `names`
+   line unchanged; update the tests that pin the old handler text. Buttons
+   stay server-rendered (a test counts `createElement("button")`).
+3. **Model.** `EarlierLook` in theming/models.py, migration
+   `0006_earlierlook`: accent CharField(7), background/font/corners/header
+   CharField(10), dark_mode CharField(4), `used_until` DateTimeField; no
+   `choices` (stale values must load; no AlterField churn); defaults as
+   `Appearance`; `ordering = ["-used_until", "-id"]`, an index on
+   `used_until`; `save()` normalises the accent with `normalize_hex`.
+4. **Recording.** A helper `theming/history.py::record_earlier_look(old,
+   new, now)` taking two dicts of the six values. `save_model` reads the
+   stored look fresh, `Appearance.objects.filter(pk=1).values(*LOOK).first()`
+   (never the 60 s cache), before `super().save_model()`, and compares with
+   the form's values with the accent normalised (`normalize_hex`; a
+   ValueError counts as changed). Not `form.changed_data`: "#1F6F5C" vs
+   "#1f6f5c" or "#abc" vs "#aabbcc" must record nothing. After recording:
+   delete entries equal to the *new* current look too (a restored look
+   must not hold a hidden slot), then keep the six newest
+   (`values_list("pk")[6:]` then `filter(pk__in=…).delete()`). The admin's
+   atomic save is enough; two organisers saving at once may leave a rare
+   duplicate, accepted.
+5. **Context.** In `render_change_form`, the row comes from the saved
+   appearance (`Appearance.load()`), not `obj` (a failed POST carries typed
+   values): `context["earlier_looks"]`, a list of dicts with the six
+   values, `font_label` and `header_label` from
+   `dict(Appearance.Font.choices).get(v, v)` (and Header), and `until`.
+6. **Date.** `pgettext("date format", "j M, H:i")` (German "j. M, H:i")
+   for a date in the current year, `pgettext("date format", "j M Y, H:i")`
+   (German "j. M Y, H:i") otherwise; rendered with
+   `date_format(localtime(used_until), fmt)`.
+7. **Template.** Inside the existing `<section id="appearance-presets">`,
+   after the presets row: `{% if earlier_looks and has_change_permission %}`
+   an `<h3>` "Recently used" and a second `.appearance-preset-row`. The
+   section's single `hidden` and the script's `presets.hidden = false`
+   cover both rows. Button: swatch, a `<span>` with "{font} · {header}" and
+   `<small>` "until {date}" on its own line
+   (`.appearance-preset small{display:block;color:var(--body-quiet-color)}`).
+8. **View-only users** see neither row (the presets already never show for
+   them: they have no form fields). Test with the `staff_client` helper.
+9. **Tests** follow the existing style: script text assertions, HTML
+   string checks with `**EN`. Freeze time by monkeypatching
+   `django.utils.timezone.now`; create entries directly for ordering, ties
+   (id breaks them) and the cap. Include "#ABC" posted against a stored
+   "#aabbcc" (records nothing) and a code save (records nothing). Run
+   `makemigrations --check`.
