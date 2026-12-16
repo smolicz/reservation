@@ -62,11 +62,13 @@ if (!apply || !names.every((name) => form.elements[name])) return; // a viewer
 const note = apply.nextElementSibling;
 const unsaved = add("p", input.parentNode, words.unsaved);
 unsaved.className = "help";
+const link = document.querySelector("a.look-phone");
 const update = () => {
   const now = make(names, (n) => form.elements[n].value);
   input.value = now || "–";
   copy.disabled = !now;
   unsaved.hidden = now === input.defaultValue;
+  now && link && (link.href = link.dataset.base + encodeURIComponent(now));
 };
 // After the page script; its buttons fire no field events.
 form.oninput = form.onchange = form.onclick = () => setTimeout(update);

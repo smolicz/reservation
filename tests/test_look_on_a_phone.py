@@ -650,3 +650,261 @@ def test_the_links_address_is_the_same_in_every_language(client):
     path, _until = link_path()
     assert client.get(path, HTTP_ACCEPT_LANGUAGE="de").status_code == 303
     assert client.get(path, HTTP_ACCEPT_LANGUAGE="en").status_code == 303
+
+
+# --- the phone page and the editor's link (Rulings 1010-1012, 1025, 1026; plan task 4) ----------
+
+import json  # noqa: E402
+import subprocess  # noqa: E402
+from urllib.parse import quote, unquote  # noqa: E402
+
+from signups.qr import qr_svg  # noqa: E402
+from tests.test_appearance_admin import CHANGE_URL, staff_client  # noqa: E402
+from tests.test_look_code import SCRIPT, look_code_row, needs_node  # noqa: E402
+
+PHONE_URL = "/admin/theming/appearance/phone/"
+SCAN = ("Scan the code with your phone's camera. The site opens in this look, in that browser only, "
+        "until Fri, Dec. 18, 2026, 14:30. Everyone else keeps seeing the saved look.")
+SAVED_ONES = "The name, the welcome text, the notice, the logo and the cover picture are the saved ones."
+UNREADABLE = "The site cannot read this code. Please paste the whole code."
+
+
+def phone(client, code=SEEN_CODE, **extra):
+    query = "" if code is None else "?code=" + quote(code, safe="")
+    return client.get(PHONE_URL + query, **EN, **extra)
+
+
+def link_on(html) -> str:
+    return unescape(re.search(r'<a class="look-phone-link" href="([^"]+)">', html).group(1))
+
+
+def test_the_phone_page_has_its_own_address():
+    assert reverse("admin:theming_appearance_phone") == PHONE_URL
+
+
+@pytest.mark.django_db
+def test_anonymous_users_go_to_the_login(client):
+    response = phone(client)
+    assert response.status_code == 302
+    assert response["Location"].startswith("/admin/login/")
+
+
+@pytest.mark.django_db
+def test_staff_without_the_appearance_may_not(client):
+    assert phone(staff_client(client)).status_code == 403
+
+
+@pytest.mark.django_db
+def test_a_viewer_may_and_so_may_an_editor(client, admin_client):
+    assert phone(staff_client(client, "view_appearance")).status_code == 200
+    assert phone(admin_client).status_code == 200
+
+
+@pytest.mark.django_db
+def test_the_page_shows_the_qr_of_the_whole_link(admin_client, settings):
+    settings.SITE_URL = "https://club.example.ch"
+    html = phone(admin_client).content.decode()
+    link = link_on(html)
+    assert link.startswith("https://club.example.ch/look/") and link.endswith("/")
+    assert read_token(link.split("/")[4]).code == SEEN_CODE
+    found = re.search(r'<div class="qr-box" role="img" aria-label="([^"]+)">(<svg [^>]*class="qr".*?</svg>)</div>',
+                      html, re.S)
+    assert found.group(1) == "QR code: link to the preview"
+    assert found.group(2) == str(qr_svg(link))  # black on white, with its quiet zone
+    assert f'<p><a class="look-phone-link" href="{link}">{link}</a></p>' in html
+
+
+@pytest.mark.django_db
+def test_the_link_never_uses_the_host_the_organiser_came_by(admin_client, settings):
+    settings.SITE_URL = "https://club.example.ch"
+    html = phone(admin_client, HTTP_HOST="intern.example.net").content.decode()
+    assert link_on(html).startswith("https://club.example.ch/look/")
+    assert "intern.example.net" not in html
+
+
+@pytest.mark.django_db
+def test_the_page_says_until_when_and_what_stays_saved(admin_client, monkeypatch):
+    at(monkeypatch, MADE)
+    response = phone(admin_client)
+    html = response.content.decode()
+    assert re.search(r"<h1>See it on a phone</h1>", html)
+    assert f"<p>{SCAN}</p>" in unescape(html)
+    assert f"<p>{SAVED_ONES}</p>" in html
+    assert read_token(link_on(html).split("/")[4]).until == int(MADE.timestamp()) + 48 * 60 * 60
+    back = re.search(r'<a href="([^"]+)">Back to the appearance</a>', html)
+    assert back.group(1) == CHANGE_URL
+
+
+@pytest.mark.django_db
+def test_the_code_is_read_forgivingly_and_written_again(admin_client):
+    wrapped = f"  «{SEEN_CODE.upper()}».​ "
+    html = phone(admin_client, wrapped).content.decode()
+    assert read_token(link_on(html).split("/")[4]).code == SEEN_CODE
+    same = look_code({**SEEN, "font": "classic", "heading_font": "classic"})
+    hand_written = same.replace("/classic/same/", "/classic/classic/")
+    assert read_token(link_on(phone(admin_client, hand_written).content.decode()).split("/")[4]).code == same
+
+
+@pytest.mark.django_db
+def test_the_breadcrumbs(admin_client):
+    html = phone(admin_client).content.decode()
+    crumbs = re.search(r'<div class="breadcrumbs">(.*?)</div>', html, re.S).group(1)
+    assert text(crumbs) == "Home › Website › Appearance › See it on a phone"
+    assert '<a href="/admin/theming/appearance/">Appearance</a>' in crumbs
+
+
+@pytest.mark.django_db
+def test_no_cache_keeps_the_page(admin_client):
+    cache_control = set(phone(admin_client)["Cache-Control"].split(", "))
+    assert {"private", "no-store"} <= cache_control
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("code", [None, "", "look2/" + SEEN_CODE[6:], SEEN_CODE[:-5], "hello"])
+def test_a_code_it_cannot_read_is_a_400_with_round_52s_sentence(admin_client, code):
+    response = phone(admin_client, code)
+    assert response.status_code == 400
+    html = response.content.decode()
+    assert f'<p class="errornote">{UNREADABLE}</p>' in html
+    assert "<h1>See it on a phone</h1>" in html
+    assert 'class="qr-box"' not in html and 'class="look-phone-link"' not in html and "/look/" not in html
+    assert "Back to the appearance" in html
+    assert "no-store" in response["Cache-Control"]
+
+
+@pytest.mark.django_db
+def test_the_page_makes_no_cookie_and_stores_nothing(admin_client):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    Appearance.load()  # the row, as every site has it
+    with CaptureQueriesContext(connection) as queries:
+        response = phone(admin_client)
+    assert COOKIE not in response.cookies
+    writes = [q["sql"] for q in queries.captured_queries
+              if q["sql"].split()[0].upper() in ("INSERT", "UPDATE", "DELETE")]
+    assert [sql for sql in writes if "django_session" not in sql] == []
+
+
+# The editor's link (Rulings 1011, 1026).
+
+def editor(client) -> str:
+    Appearance.load()
+    response = client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+PHONE_LINK = re.compile(
+    r'<a class="look-phone" href="([^"]+)" data-base="([^"]+)" target="_blank" rel="noopener" '
+    r'aria-describedby="look-phone-new-tab">See it on a phone</a>'
+    r'<span id="look-phone-new-tab" class="visually-hidden">\(opens in a new tab\)</span>')
+
+
+@pytest.mark.django_db
+def test_the_editor_links_to_the_phone_page_with_the_saved_code(admin_client):
+    set_appearance(**OTHER)
+    row = look_code_row(editor(admin_client))
+    found = PHONE_LINK.search(row)
+    href, base = unescape(found.group(1)), unescape(found.group(2))
+    assert base == PHONE_URL + "?code="
+    assert href == base + quote(OTHER_CODE, safe="")
+    assert unquote(href.split("?code=")[1]) == OTHER_CODE
+    # After the row's </div> and before the help, so round 52's patterns still match.
+    assert row.index('<span role="status"></span></div>') < found.start() < row.index('<p class="help look-code-help"')
+
+
+@pytest.mark.django_db
+def test_a_viewer_gets_the_link_too(client):
+    set_appearance(**OTHER)
+    found = PHONE_LINK.search(editor(staff_client(client, "view_appearance")))  # the code's row is the last
+    assert unquote(unescape(found.group(1)).split("?code=")[1]) == OTHER_CODE
+
+
+@pytest.mark.django_db
+def test_no_link_without_a_code(admin_client):
+    Appearance.load()
+    Appearance.objects.filter(pk=1).update(pattern="stripes")
+    row = look_code_row(editor(admin_client))
+    assert "look-phone" not in row and "See it on a phone" not in row
+
+
+@pytest.mark.django_db
+def test_the_editors_link_opens_the_phone_page_for_its_code(admin_client):
+    set_appearance(**OTHER)
+    href = unescape(PHONE_LINK.search(editor(admin_client)).group(1))
+    html = admin_client.get(href, **EN).content.decode()
+    assert read_token(link_on(html).split("/")[4]).code == OTHER_CODE
+
+
+def test_the_scripts_cap_is_3700_bytes():
+    assert 0 < SCRIPT.stat().st_size <= 3700  # Ruling 1012
+
+
+FAKE_DOM = r"""
+const vm = require("vm"), fs = require("fs");
+const [script, start, steps] = process.argv.slice(1).map((a, i) => i ? JSON.parse(a) : a);
+const timers = [];
+const flush = () => { while (timers.length) timers.shift()(); };
+// A node and the siblings after it, as far as the script looks.
+const node = (extra = {}) => ({
+  textContent: "", dataset: {}, next: null, setAttribute() {}, dispatchEvent() {},
+  after(other) { other.next = this.next; this.next = other; other.parentNode = this.parentNode; },
+  get nextElementSibling() { return this.next; }, ...extra,
+});
+const elements = {};
+for (const [name, value] of Object.entries(start.look)) {
+  elements[name] = node({ value, options: start.choices[name]?.map((v) => ({ value: v })) });
+}
+elements.apply_code = node({ value: "" });
+elements.apply_code.after(node());
+const form = { elements };
+const row = node();
+const input = node({ form, value: start.code, defaultValue: start.code, parentNode: row, select() {},
+  dataset: { lookFields: Object.keys(start.look).join(" "), copy: "C", copied: "D", select: "S",
+             unsaved: "U", taken: "T", error: "E" } });
+input.after(node());
+const link = node({ href: start.base + encodeURIComponent(start.code), dataset: { base: start.base } });
+const document = {
+  querySelector: (s) => ({ "input.look-code": input, "a.look-phone": link })[s] || null,
+  createElement: () => node(),
+};
+vm.runInNewContext(fs.readFileSync(script, "utf8"), {
+  document, setTimeout: (f, _ms, ...a) => timers.push(() => f(...a)), Event: class {}, navigator: {},
+});
+flush();
+const seen = [[link.href, input.value]];
+for (const [name, value] of steps) {
+  elements[name].value = value;
+  form.oninput();
+  flush();
+  seen.push([link.href, input.value]);
+}
+console.log(JSON.stringify(seen));
+"""
+
+
+def follow_in_node(look, steps):
+    """look-code.js in node with a small fake page: the code's field, the fields, the link. The
+    link's address and the shown code at the start and after each change."""
+    from theming import look_code as module
+
+    start = {"look": look, "code": look_code(look), "base": PHONE_URL + "?code=",
+             "choices": {name: list(values) for name, values in module.CHOICES.items()}}
+    out = subprocess.run(["node", "-e", FAKE_DOM, str(SCRIPT), json.dumps(start), json.dumps(steps)],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return [(unquote(href.split("?code=")[1]), shown) for href, shown in json.loads(out.stdout)]
+
+
+@needs_node
+def test_the_editors_link_follows_the_fields():
+    """Ruling 1026: after a change the link carries the code shown; a code the script cannot
+    write leaves it at the last good one (Ruling 1011)."""
+    seen = follow_in_node(DEFAULT, [("accent", "#E4572E"), ("font", "classic"), ("accent", "#e45"),
+                                    ("accent", "red"), ("accent", "#2e86ab")])
+    first = DEFAULT_CODE
+    orange = look_code({**DEFAULT, "accent": "#e4572e"})
+    classic = look_code({**DEFAULT, "accent": "#e4572e", "font": "classic"})
+    blue = look_code({**DEFAULT, "accent": "#2e86ab", "font": "classic"})
+    assert seen == [(first, first), (orange, orange), (classic, classic), (classic, "–"), (classic, "–"),
+                    (blue, blue)]

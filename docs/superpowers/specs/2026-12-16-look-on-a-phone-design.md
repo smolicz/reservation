@@ -348,3 +348,15 @@ Where the build differs from or adds to §2 and §4, these record what was done.
   deletes the cookie only when the browser sends one, so a phone that never had a preview gets
   no `Set-Cookie`. The cookie's `max_age` is what the link has left, rounded up to a whole
   second, so a link opened in its last second still sets a cookie that ends with it.
+- **Ruling 1040f — the phone page and the editor's link, in detail.**
+  - The QR's name is a new msgid, «QR code: link to the preview», built like round 14's
+    «QR code: link to the home page».
+  - The code is 280 px wide (at most the column's width), black on white with its quiet zone.
+    The link below it is a plain link in the admin's monospace font that wraps anywhere; it
+    opens in the same tab, since this page was already opened in a new one.
+  - «Back to the appearance» leads to the editor's own page, not the list that redirects there.
+  - A code it can't read shows round 52's sentence as the admin's `errornote`, under the same
+    heading, with the link back; no QR and no link.
+  - In the editor the link and its hidden «(opens in a new tab)» are one paragraph,
+    `<p class="look-phone-row">`, between the code's row and its help. look-code.js finds it
+    with `document.querySelector("a.look-phone")`, once, beside the other nodes it keeps.

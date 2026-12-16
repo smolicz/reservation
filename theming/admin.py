@@ -1,6 +1,6 @@
 from dataclasses import replace
 from datetime import timedelta
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from django.conf import settings
 from django.contrib import admin, messages
@@ -10,6 +10,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone, translation
+from django.utils.cache import patch_cache_control
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
@@ -23,12 +24,15 @@ from signups.messages import CONFIRM, render_html_email
 from signups.models import Session, Signup
 from signups.month import month_overview
 from signups.pictures import process_upload
+from signups.qr import qr_svg
 from signups.spotlight import pick_spotlight
 from signups.views import upcoming_sessions
 from theming.forms import OPTIONAL_FIELDS, AppearanceForm
 from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
 from theming.look_code import look_code as code_of
+from theming.look_code import read_look_code
+from theming.look_preview import make_token, preview_link, when_words
 from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, SavedStyle, normalise_heading
 from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
@@ -611,12 +615,18 @@ class AppearanceAdmin(admin.ModelAdmin):
         code = code_of(_stored_look() or _look_of(Appearance.load()))
         if not code:
             return "–"
+        # «See it on a phone» (Rulings 1011, 1026): the saved code, which look-code.js keeps in
+        # step with the fields from data-base; a new tab, so the edits stay.
+        phone = reverse("admin:theming_appearance_phone") + "?code="
         # The admin indents help beside a field; this one is inside the field, as the icons' is.
         return format_html(
             '<div class="look-code-row"><input type="text" class="look-code" value="{}" readonly '
             'autocomplete="off" spellcheck="false" aria-label="{}" aria-describedby="look-code-help" '
             'data-look-fields="{}" data-copy="{}" data-copied="{}" data-select="{}" data-unsaved="{}" '
             'data-taken="{}" data-error="{}"><span role="status"></span></div>'
+            '<p class="look-phone-row"><a class="look-phone" href="{}{}" data-base="{}" target="_blank" '
+            'rel="noopener" aria-describedby="look-phone-new-tab">{}</a>'
+            '<span id="look-phone-new-tab" class="visually-hidden">{}</span></p>'
             '<p class="help look-code-help" id="look-code-help">{}</p>',
             code,
             _("Code of this look"),
@@ -627,6 +637,11 @@ class AppearanceAdmin(admin.ModelAdmin):
             _("Not saved yet."),
             _("Look taken over. Save to keep it."),
             _("The site cannot read this code. Please paste the whole code."),
+            phone,
+            quote(code, safe=""),
+            phone,
+            _("See it on a phone"),
+            _("(opens in a new tab)"),
             _("With this code another club – or you on another site – can take over this look. "
               "It holds only colours and shapes, no names and no pictures."),
         )
@@ -639,6 +654,11 @@ class AppearanceAdmin(admin.ModelAdmin):
 
     def get_urls(self):
         return [
+            path(
+                "phone/",
+                self.admin_site.admin_view(self.phone),
+                name="theming_appearance_phone",
+            ),
             path(
                 "preview/",
                 self.admin_site.admin_view(self.preview),
@@ -662,6 +682,30 @@ class AppearanceAdmin(admin.ModelAdmin):
     def email_preview(self, request):
         self._require_view_or_change(request)
         return email_preview_view(request)
+
+    def phone(self, request):
+        """«See it on a phone» (Rulings 1010, 1025): the QR code of a signed link to the look in
+        ``?code=``, read forgivingly and written again, for anyone who may see the appearance. A
+        code it cannot read is a 400 with round 52's sentence. Nothing is stored, and no cache
+        keeps the page, since a link is in it."""
+        self._require_view_or_change(request)
+        try:
+            code = code_of(read_look_code(request.GET.get("code", "")))
+        except ValueError:
+            code = ""
+        context = {
+            **self.admin_site.each_context(request),
+            "title": _("See it on a phone"),
+            "opts": Appearance._meta,
+            "editor_url": reverse("admin:theming_appearance_change", args=[Appearance.load().pk]),
+        }
+        if code:
+            token, until = make_token(code)
+            link = preview_link(token)
+            context.update(link=link, qr=qr_svg(link), when=when_words(until))
+        response = render(request, "admin/theming/appearance/phone.html", context, status=200 if code else 400)
+        patch_cache_control(response, private=True, no_store=True)
+        return response
 
     def has_add_permission(self, request):
         return False
