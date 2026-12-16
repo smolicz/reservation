@@ -1,0 +1,149 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block extrastyle %}{{ block.super }}
+{# The bar colours come from the view (signups/year.py, chart_colours): two tones of the club colour with 3:1 on the card and the track, in Django's light and dark admin. #}
+<style id="yin-css">
+.yin{--yin-a:{{ colours.light_adults }};--yin-c:{{ colours.light_children }};}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .yin{--yin-a:{{ colours.dark_adults }};--yin-c:{{ colours.dark_children }};}}
+html[data-theme="dark"] .yin{--yin-a:{{ colours.dark_adults }};--yin-c:{{ colours.dark_children }};}
+.yin { max-width: 50rem; }
+.yin [hidden] { display: none !important; }
+.yin h2 { margin: 1.75rem 0 .5rem; font-size: 1rem; }
+.yin-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: 0 0 1.25rem; }
+.yin-nav label { font-weight: bold; }
+/* One height for the year list and both kinds of button (Django pads a button in a form, a link and a button differently). */
+.yin-nav select, .yin .button {
+  box-sizing: border-box; min-height: 2.25rem; margin: 0; font-size: .8125rem; line-height: 1.2;
+}
+.yin .button { display: inline-flex; align-items: center; padding: .375rem .9rem; }
+.yin-club { display: none; margin: -.75rem 0 1rem; font-size: 1.125rem; font-weight: bold; }
+
+/* Four figures, side by side when there is room. */
+.yin-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin: 0; padding: 0; }
+.yin-figures div { padding: .75rem 1rem; border: 1px solid var(--border-color); border-radius: 4px; }
+.yin-figures dt { margin: 0; color: var(--body-quiet-color); font-weight: normal; }
+.yin-figures dd { margin: .25rem 0 0; font-size: 2rem; font-weight: 600; line-height: 1.15; }
+.yin-upto, .yin-note { color: var(--body-quiet-color); }
+.yin-upto { margin: .75rem 0 0; }
+
+/* People per month: one bar per month, children then adults, the number in its own column. */
+.yin-legend { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: 0 0 .5rem; padding: 0; }
+.yin-legend li { display: flex; align-items: center; gap: .4rem; padding: 0; list-style: none; }
+.yin-chart { margin: 0; padding: 0; }
+.yin-chart li {
+  position: relative; display: grid; grid-template-columns: 3.5rem 1fr 3rem; align-items: center;
+  column-gap: .5rem; padding: .125rem 0; list-style: none;
+}
+.yin-m { color: var(--body-quiet-color); }
+.yin-track {
+  display: flex; height: 1.1rem; overflow: hidden;
+  background: var(--darkened-bg); border: 1px solid var(--border-color); border-radius: 4px;
+}
+.yin-seg { display: block; flex: none; height: 100%; box-sizing: border-box; }
+.yin-swatch { display: inline-block; width: .875rem; height: .875rem; border-radius: 2px; }
+.yin-c { background: var(--yin-c); }
+.yin-a { background: var(--yin-a); }
+.yin-c + .yin-a { border-left: 2px solid var(--body-bg); }
+.yin-v { text-align: right; font-variant-numeric: tabular-nums; }
+
+.yin-best { margin: 0; padding: 0 0 0 1.5rem; }
+.yin-best li { padding: .2rem 0; list-style: decimal; overflow-wrap: anywhere; }
+.yin-best a { text-decoration: underline; }  /* not by colour alone, in a line of text */
+.yin-when, .yin-count { color: var(--body-quiet-color); }
+.yin-small { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin: 1.75rem 0 0; padding: 0; }
+.yin-small li { padding: 0; list-style: none; }
+.yin-note { margin: .75rem 0 0; font-size: .8125rem; }
+.yin-tools { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.5rem 0 0; }
+
+/* Paper: one A4 page, light, without the admin around it; the year and the club name head it. */
+@page { size: A4; margin: 15mm; }
+@media print {
+  #header, .breadcrumbs, #nav-sidebar, #toggle-nav-sidebar, .skip-to-content-link, #footer, .messagelist, .yin-nav, .yin-tools { display: none !important; }
+  html, body { background: #fff !important; color: #000 !important; }
+  /* At least as specific as Django's own rules, which keep room for the hidden sidebar,
+     make the page one sheet tall (an empty second page) and pad by the paper's width. */
+  html, body, #container { height: auto; }
+  #container > .main { display: block; }
+  .main > #nav-sidebar + .content, .main.shifted > #nav-sidebar + .content { max-width: none; }
+  .content #content { padding: 0; }
+  #content h1 { margin: 0 0 .25rem; font-size: 1.5rem; font-weight: bold; }
+  .yin {
+    --body-bg: #fff; --body-fg: #000; --body-quiet-color: #444; --border-color: #999; --darkened-bg: #f8f8f8;
+    --yin-a: {{ colours.light_adults }} !important; --yin-c: {{ colours.light_children }} !important;
+    max-width: none;
+  }
+  .yin a { color: inherit; text-decoration: none; }
+  .yin-club { display: block; }
+  .yin-seg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .yin-figures, .yin-chart, .yin-best, .yin-small, .yin-note { break-inside: avoid; }
+  .yin h2 { break-after: avoid; }
+}
+</style>
+{% endblock %}
+
+{% block extrahead %}{{ block.super }}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("[data-print]").forEach(function (b) {
+    b.addEventListener("click", function () { window.print(); });
+    b.removeAttribute("hidden");
+  });
+});
+</script>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} app-{{ opts.app_label }} model-{{ opts.model_name }}{% endblock %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; {% translate "Year in numbers" %}
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="yin">
+  <form class="yin-nav" method="get">
+    <label for="yin-year">{% translate "Year" %}</label>
+    <select name="year" id="yin-year">{% for y in year_options %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+    <button type="submit" class="button">{% translate "Show" %}</button>
+  </form>
+  <p class="yin-club">{{ club_name }}</p>
+  <dl class="yin-figures">
+    <div><dt>{% translate "Sessions held" %}</dt><dd>{{ data.held }}</dd></div>
+    <div><dt>{% translate "Families" %}</dt><dd>{{ data.families }}</dd></div>
+    <div><dt>{% translate "Children" %}</dt><dd>{{ data.children }}</dd></div>
+    <div><dt>{% translate "Adults" %}</dt><dd>{{ data.adults }}</dd></div>
+  </dl>
+  {% if data.planned %}<p class="yin-upto">{% blocktranslate count n=data.planned %}Up to today; {{ n }} more session is planned this year.{% plural %}Up to today; {{ n }} more sessions are planned this year.{% endblocktranslate %}</p>{% endif %}
+
+  <h2>{% translate "People per month" %}</h2>
+  <ul class="yin-legend" aria-hidden="true"><li><span class="yin-swatch yin-seg yin-c"></span>{% translate "Children" %}</li><li><span class="yin-swatch yin-seg yin-a"></span>{% translate "Adults" %}</li></ul>
+  <ol class="yin-chart">
+    {% for m in data.months %}
+    <li><span class="yin-m" aria-hidden="true">{{ m.first|date:"M" }}</span><span class="yin-track" aria-hidden="true">{% if m.width_children %}<span class="yin-seg yin-c" style="width:{{ m.width_children }}%"></span>{% endif %}{% if m.width_adults %}<span class="yin-seg yin-a" style="width:{{ m.width_adults }}%"></span>{% endif %}</span><span class="yin-v" aria-hidden="true">{% if m.held %}{{ m.people }}{% else %}–{% endif %}</span><span class="visually-hidden">{% if m.held %}{% blocktranslate with month=m.first|date:"F" people=m.people children=m.children adults=m.adults %}{{ month }}: {{ people }} people, {{ children }} children and {{ adults }} adults{% endblocktranslate %}{% else %}{% blocktranslate with month=m.first|date:"F" %}{{ month }}: no sessions{% endblocktranslate %}{% endif %}</span></li>
+    {% endfor %}
+  </ol>
+
+  {% if data.best %}
+  <h2>{% translate "Best attended" %}</h2>
+  <ol class="yin-best">
+    {% for s in data.best %}
+    <li><a href="{% url 'admin:signups_session_change' s.pk %}">{{ s.title }}</a> · <span class="yin-when">{{ s.starts_at|date:"DATE_FORMAT" }}</span> · <span class="yin-count">{% if s.max_people %}{% blocktranslate with taken=s.people max=s.max_people %}{{ taken }} of {{ max }} places{% endblocktranslate %}{% else %}{% blocktranslate count n=s.people %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}{% endif %}</span></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+
+  <ul class="yin-small">
+    <li>{% translate "Cancelled sessions" %}: {{ data.cancelled }}</li>
+    <li>{% translate "Late cancellations" %}: {{ data.late }}</li>
+    <li>{% translate "No-shows" %}: {{ data.no_shows }}</li>
+    {% if data.share is not None %}<li>{% translate "Places taken" %}: {{ data.share }}%</li>{% endif %}
+  </ul>
+  <p class="yin-note">{% translate "Families are counted by email address, entries without one by name." %}</p>
+  <p class="yin-tools"><button type="button" class="button" data-print hidden>{% translate "Print" %}</button> <a class="button" href="?year={{ year }}&amp;format=csv">{% translate "Download as CSV" %}</a></p>
+</div>
+{% endblock %}

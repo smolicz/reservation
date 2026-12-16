@@ -26,5 +26,6 @@
   <p class="cu-empty">{% translate "No sessions coming up." %}{% if perms.signups.add_session %} <a href="{% url 'admin:signups_session_add' %}">{% translate "Add session" %}</a>{% endif %}</p>
   {% endif %}
   <p class="cu-print"><a href="{% url 'admin:signups_session_programme' %}">{% translate "Print programme" %}</a></p>
+  <p class="cu-year"><a href="{% url 'admin:signups_session_year' %}">{% translate "Year in numbers" %}</a></p>
   <p class="cu-feed">{% translate "Families subscribe to the club calendar on the home page. For “subscribe by URL” in a calendar app, use this address:" %} <code>{% club_calendar_feed %}</code></p>
 </section>

@@ -13,5 +13,6 @@
 {% block object-tools-items %}
 <li><a href="{% url 'admin:signups_session_programme' %}">{% translate "Print programme" %}</a></li>
 <li><a href="{% url 'admin:signups_penalties' %}">{% translate "Late cancellations and no-shows" %}</a></li>
+<li><a href="{% url 'admin:signups_session_year' %}">{% translate "Year in numbers" %}</a></li>
 {{ block.super }}
 {% endblock %}

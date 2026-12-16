@@ -578,6 +578,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         from signups.poster import poster_view, qr_view
         from signups.programme import programme_view
         from signups.share_picture import share_picture_view
+        from signups.year import year_view
 
         return [
             path(
@@ -591,6 +592,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
                 name="signups_session_remove_examples",
             ),
             path("penalties/", self.admin_site.admin_view(penalties_view), name="signups_penalties"),
+            path(
+                "year/",
+                self.admin_site.admin_view(require_safe(year_view)),
+                name="signups_session_year",
+            ),
             path(
                 "programme/",
                 self.admin_site.admin_view(require_safe(programme_view)),
