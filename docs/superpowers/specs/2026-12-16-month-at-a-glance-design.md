@@ -246,3 +246,81 @@ A read-only check against the code. Where these rulings differ from §2 and §3,
   - «%(date)s: %(titles)s» stays.
   - The new sentence of Ruling 922 is added.
   - The weekday and month names are Django's.
+
+## 5. What was built (Rulings 924a–924j)
+
+- **Where it is:**
+  - `Appearance.month_overview` (migration `theming` 0022), in «Startseite» after the
+    layout and in `Meta.fields` right after the look; `Theme.month_overview` after
+    `motion`.
+  - `signups/month.py` builds the overview (`month_overview(rows, today)`); the home
+    view and the editor's `home_preview_context` call it before `pick_spotlight`.
+  - `signups/templates/signups/_month_overview.html` draws it; the dots come from the
+    `day_dot` tag beside `category_dot`.
+  - `signups/static/signups/month.css` is 1778 of 1800 bytes. `site.css` is unchanged.
+  - `appearance-admin.js` is 15564 of 15600 bytes.
+- **The browser check (Ruling 910)** passed on a check server, 123 checks:
+  - At 390 and 1280 px, list and picture cards, standard and larger text, light and
+    dark: every day is at least 44 px wide and high, nothing scrolls sideways, the
+    calendars stack in the list layout and at 390 px, and sit three in a row with
+    picture cards at 1280 px. Axe found nothing in any of the 16.
+  - A tap on each marked day lands on its row, or on the spotlight's card, with
+    opacity 1, the outline drawn and the row in view, with **Fade in** and with
+    **Rise**, in both layouts.
+  - Chromium names a day's link «19 Samstag, 19. Dezember: Eltern-Kind-Turnen».
+  - In print the box is not shown. With forced colours, today keeps its ring.
+  - In the editor, unticking and ticking the box reloads the previews without and
+    with the overview; the email preview is not sent the tick.
+- **Ruling 924a — a day's words.** The date is `l`, a comma and `MONTH_DAY_FORMAT`,
+  joined in code. That is the same in German and English, so «%(date)s: %(titles)s»
+  stays the only new msgid there. A space separates the visible number from the
+  hidden words, so a screen reader says «19 Samstag, …».
+- **Ruling 924b — side by side, measured.**
+  - Ruling 903's wrapping flex row of 15rem would put two calendars side by side in
+    the 34rem list column, with 36 px cells, against Ruling 917.
+  - The box is therefore a grid of `auto-fill` tracks of at least 17rem. The list
+    column holds one; the 64rem cards column holds three. One month alone keeps a
+    third of the width instead of stretching across the page.
+  - `align-items: start`: a four-week month (February 2027) keeps its own height beside
+    a six-week one. The browser check found it stretched.
+- **Ruling 924c — room above a target.** `scroll-margin-top` is 2.25rem, not Ruling
+  920's 1rem. With **Rise**, the browser aligns the row where the animation starts it,
+  1.25rem low; the row then rises, and with 1rem it ended 4 px under the top edge. With
+  2.25rem it ends 1rem below the top with Rise and 2.25rem below otherwise. Still no
+  motion rule.
+- **Ruling 924d — where the view reads the tick.** `home` reads it from the cached
+  `Appearance.load()`, not from a second `current_theme()`: a plan never changes it
+  (Ruling 900). The editor's preview reads `theme.month_overview`.
+- **Ruling 924e — quiet and empty days.** `Day.quiet` is a day before today with no
+  session. Its cell has `class="past"` and is drawn in `--muted`. A day before today
+  with a session under way is linked (Ruling 919). A day outside the month is an empty
+  cell, even when the next month has a session on it.
+- **Ruling 924f — the look of a day with sessions.** The link fills its cell. It is
+  bold, in `--text`, on the club colour at 14 % over `--card`. So the day stands out
+  by its tint and dots, and its text keeps the contrast in every look. Hover
+  underlines it. The `:target` outline stays while the row is the target: "short" in
+  Ruling 905 is read as thin, not as brief, so nothing moves.
+- **Ruling 924g — the script's tick on its own line.**
+  - `const month = form.elements.month_overview;`, its parameter, and its own `change`
+    listener. The logo tick's pinned destructuring and listener loop stay as they were.
+  - Beyond Ruling 915's list, these pins changed their literals only:
+    - the cap of 15400 also stood in `test_dark_mode_editor.py`,
+      `test_earlier_looks.py`, `test_logo_alone.py`, `test_text_size.py` and
+      `test_two_colour_styles.py`;
+    - the size and SHA-256 also stood in `test_motion.py` and `test_own_styles.py`;
+    - the order of `Meta.fields` after the look stood in `test_logo_alone.py` and
+      `test_reach_the_club.py`;
+    - the name after the layout stood in `test_picture_cards.py`;
+    - `test_more_sessions.py` finds the list's `<li>` line by its text, which now
+      carries Ruling 913's id.
+- **Ruling 924h — the model's order.** `month_overview` follows `dark_mode`, the last
+  look field, in the model as in the form.
+- **Ruling 924i — the size of a day, measured (Ruling 917).**
+  - At 390 px: 48.6 px cells with standard text, 47.7 px with larger text. The links
+    inside are 2 px narrower, for the 1 px gap between days, and 48 or 54 px high.
+  - At 1280 px with picture cards, three in a row: 46.4 px cells.
+  - All are above the 44 px that counts. Ruling 917's 48 px holds only for standard
+    text: larger text widens the page's and the box's padding too.
+- **Ruling 924j — the cut line and the caps.** «More months are in the list below.» is a
+  quiet `hint` after the last calendar, across the whole box. To stay under 1800
+  bytes, `month.css` leaves out `tabular-nums`: the numbers are centred anyway.

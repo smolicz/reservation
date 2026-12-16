@@ -629,6 +629,7 @@ def test_the_grid_cells_and_dots():
     assert found[".month-grid"]["table-layout"] == "fixed"
     assert found[".month-box"]["padding-inline"] == ".5rem"  # Ruling 917
     assert "minmax(min(100%, 17rem), 1fr)" in found[".month-box"]["grid-template-columns"]
+    assert found[".month-box"]["align-items"] == "start"  # a four-week month keeps its height
     assert found[".month-grid td > *"]["min-height"] == "3rem"  # the link fills its cell
     assert found[".dot-club"]["background"] == "var(--accent)"
     assert found[".month-grid .past"]["color"] == "var(--muted)"  # never opacity (Ruling 918)
@@ -641,7 +642,9 @@ def test_a_target_is_outlined_and_clear_of_the_top():
     target = found[".session-list > li:target, .spotlight-card:target"]
     assert target["outline"] == "3px solid var(--accent-edge)"
     assert target["outline-offset"] == "3px" and target["border-radius"] == "var(--radius)"
-    assert found[".session-list > li, .spotlight-card"]["scroll-margin-top"] == "1rem"
+    # 1rem of room (Ruling 920), plus the 1.25rem a row rises from: the browser aligns a row
+    # where Rise starts it, then it rises (Ruling 924c).
+    assert found[".session-list > li, .spotlight-card"]["scroll-margin-top"] == "2.25rem"
 
 
 def test_on_paper_the_overview_is_hidden():

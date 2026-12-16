@@ -125,6 +125,13 @@ narrower one they are below it, and **See the previews** at the top jumps there.
     «Look taken over. Save to keep it.»; save, and the home page has its first look
     again. Paste only half a code and leave the field: «The site cannot read this code.
     Please paste the whole code.», and nothing changes.
+16. Under **Home page**, tick **Show a month overview** and save; open the home page on a
+    phone.
+    **Expect:** the home preview shows it at once. Above the list, a calendar for each
+    month with sessions (Monday first): today has a ring, the days before it are grey,
+    and a day with sessions has a coloured dot for each, at most three. Tap a day: the
+    page jumps to its first session, outlined and fully shown, also with **Rise**.
+    Choose a category: only its days stay marked. Print the page: no calendar.
 
 ## 3. Sessions
 

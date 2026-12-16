@@ -472,6 +472,17 @@ previews** at the top.
   is chosen. Cards suit a club whose sessions mostly have pictures. The
   ready-made styles leave this choice as it is, and **Recently used** keeps
   it with each earlier look. Printed, the home page is a plain list.
+- **Month overview:** tick **Show a month overview**, right after the layout,
+  for a small calendar above the list for each month with coming sessions, up
+  to three months. A day with sessions has a dot for each (up to three), in
+  its category's colour or the club colour, and a tap on it jumps to its first
+  session; today has a ring and the days before it are quieter. It shows the
+  same sessions as the list, so a chosen category shows only its days; when
+  more months have sessions, a line under the calendars says they are in the
+  list. On phones and with the list layout the calendars sit one below the
+  other, with picture cards on a wide screen side by side. It is left out when
+  printing. It is a page setting, not part of the look: styles, plans, earlier
+  looks and codes leave it as it is.
 - **Text size:** **Standard** (the default) or **Larger**, which makes all
   text on the members' pages about an eighth bigger, for clubs with many
   older members; spacing and buttons grow with it, and members can still
