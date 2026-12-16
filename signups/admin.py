@@ -87,11 +87,18 @@ class SignupInline(NamedFieldsMixin, ConfirmedByDefaultMixin, admin.TabularInlin
     extra = 0
 
 
-def _picture_of(session) -> SessionPicture | None:
-    """The session's picture without its bytes (never `session.picture`, which loads them)."""
+def _picture_of(session, *, fresh=False) -> SessionPicture | None:
+    """The session's picture without its bytes (never `session.picture`, which loads them).
+
+    The form, the fieldsets, the previews and the page all ask, so the answer is
+    kept on the session object for the rest of the request."""
     if session is None or session.pk is None:
         return None
-    return SessionPicture.objects.defer("large", "small").filter(session_id=session.pk).first()
+    if fresh or not hasattr(session, "_picture_facts"):
+        session._picture_facts = (
+            SessionPicture.objects.defer("large", "small").filter(session_id=session.pk).first()
+        )
+    return session._picture_facts
 
 
 class SessionAdminForm(forms.ModelForm):
@@ -141,6 +148,33 @@ class SessionAdminForm(forms.ModelForm):
             return pictures.process(upload.read())
         except pictures.PictureError as error:
             raise forms.ValidationError(str(error), code=error.code) from None
+
+
+def _save_picture_changes(session, form) -> None:
+    """Apply the Picture fieldset: upload, remove, or a new description or focus.
+
+    A description or focus left out of the form means unchanged, like an empty focus."""
+    data = form.cleaned_data
+    existing = _picture_of(session, fresh=True)
+    upload, focus = data.get("picture_upload"), data.get("picture_focus") or None
+    description = data.get("picture_description", "") if "picture_description" in form.data else None
+    if upload is not None:
+        if description is None:
+            description = existing.description if existing else ""
+        focus = focus or (existing.focus if existing else SessionPicture.Focus.MIDDLE)
+        pictures.save_picture(session, upload, description=description, focus=focus)
+    elif data.get("remove_picture"):
+        SessionPicture.objects.filter(session=session).delete()
+    elif existing is not None:
+        changes = {}
+        if description is not None and description != existing.description:
+            changes["description"] = description
+        if focus and focus != existing.focus:
+            changes["focus"] = focus
+        if changes:
+            # update(), not save(): the bytes are unchanged, so cached copies stay valid.
+            SessionPicture.objects.filter(pk=existing.pk).update(**changes)
+    del session._picture_facts  # changed above: whoever asks next reads it again
 
 
 FRAMES = [
@@ -251,21 +285,7 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        data = form.cleaned_data
-        upload, description, focus = data.get("picture_upload"), data.get("picture_description", ""), data.get("picture_focus")
-        existing = _picture_of(obj)
-        if upload is not None:
-            kept = focus or (existing.focus if existing else SessionPicture.Focus.MIDDLE)
-            pictures.save_picture(obj, upload, description=description, focus=kept)
-        elif data.get("remove_picture"):
-            SessionPicture.objects.filter(session=obj).delete()
-        elif existing is not None and (
-            description != existing.description or (focus and focus != existing.focus)
-        ):
-            # update(), not save(): the bytes are unchanged, so cached copies stay valid.
-            SessionPicture.objects.filter(pk=existing.pk).update(
-                description=description, focus=focus or existing.focus
-            )
+        _save_picture_changes(obj, form)
 
     def save_formset(self, request, form, formset, change):
         for signup in formset.save(commit=False):

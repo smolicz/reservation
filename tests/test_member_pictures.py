@@ -42,7 +42,8 @@ def test_thumbnail_only_for_sessions_with_a_picture(client):
     assert 'alt=""' in img
     assert 'loading="lazy"' in img and 'decoding="async"' in img
     assert f'src="{picture_url(pictured.public_id, "small", picture.updated_at).replace("&", "&amp;")}"' in img
-    assert f'width="{picture.small_width}" height="{picture.small_width}"' in img
+    # The small file's real size: CSS sets the shape, and without CSS nothing is stretched.
+    assert f'width="{picture.small_width}" height="{picture.small_height}"' in img
     assert "object-position:center top" in img
     assert f"view-transition-name:pic-{pictured.public_id}" in img
     assert "view-transition-class:session-picture" in img
@@ -60,13 +61,20 @@ def test_home_headcounts_unchanged_with_pictures(client):
     assert html.count("6 places left") == 2
 
 
+def picture_queries(ctx):
+    """The queries that read the picture table; none may select the picture bytes."""
+    read = [q["sql"] for q in ctx.captured_queries if '"signups_sessionpicture"' in q["sql"]]
+    for sql in read:
+        assert not re.search(r'"signups_sessionpicture"\."(large|small)"', sql), sql
+    return read
+
+
 def test_home_selects_no_picture_bytes(client):
     make_picture(make_session())
     with CaptureQueriesContext(connection) as ctx:
-        get(client, "/")
-    assert "session-thumb" in get(client, "/")
-    for q in ctx.captured_queries:
-        assert not re.search(r'"signups_sessionpicture"\."(large|small)"', q["sql"])
+        html = get(client, "/")
+    assert "session-thumb" in html
+    assert len(picture_queries(ctx)) == 1  # joined into the session query
 
 
 def test_detail_selects_no_picture_bytes(client):
@@ -75,8 +83,23 @@ def test_detail_selects_no_picture_bytes(client):
     with CaptureQueriesContext(connection) as ctx:
         html = detail(client, s)
     assert "session-hero" in html
-    for q in ctx.captured_queries:
-        assert not re.search(r'"signups_sessionpicture"\."(large|small)"', q["sql"])
+    assert len(picture_queries(ctx)) == 1
+
+
+def test_a_new_picture_gets_a_new_address(client):
+    """Browsers keep pictures for long, so a replaced picture must not reuse the old address."""
+    s = make_session()
+    first = make_picture(s)
+    old_home, old_detail = get(client, "/"), detail(client, s)
+    second = make_picture(s, size=(1600, 900))
+    assert second.updated_at > first.updated_at
+    old_url = picture_url(s.public_id, "small", first.updated_at).replace("&", "&amp;")
+    new_url = picture_url(s.public_id, "small", second.updated_at).replace("&", "&amp;")
+    assert old_url != new_url
+    assert old_url in old_home and old_url in old_detail
+    new_home, new_detail = get(client, "/"), detail(client, s)
+    assert new_url in new_home and new_url in new_detail
+    assert old_url not in new_home and old_url not in new_detail
 
 
 def test_hero_has_description_srcset_and_sizes(client):
@@ -184,3 +207,19 @@ def test_css_rules():
     assert "pic-" not in css.split("@media (prefers-reduced-motion")[0]
     printed = css.split("@media print")[1]
     assert ".session-thumb" in printed and ".session-hero" not in printed
+
+
+def rule(css, selector):
+    return re.search(re.escape(selector) + r" \{([^}]*)\}", css).group(1)
+
+
+def test_pictures_are_cropped_not_stretched():
+    css = CSS.read_text()
+    strip = rule(css, ".session-thumb")
+    assert "aspect-ratio: 3 / 1" in strip and "object-fit: cover" in strip and "height: auto" in strip
+    hero = rule(css, ".session-hero")
+    assert "aspect-ratio: 16 / 9" in hero and "object-fit: cover" in hero and "height: auto" in hero
+    wide = css.split("@media (min-width: 26rem)")[1].split("\n}")[0]
+    assert "aspect-ratio: 1" in rule(wide, ".session-thumb")
+    assert "flex-wrap: nowrap" in rule(wide, ".session-card:has(.session-thumb)")
+    assert "filter: grayscale(1)" in rule(css, ".session-hero.is-cancelled")

@@ -10,7 +10,7 @@ from PIL import Image, ImageCms
 
 from signups import pictures
 from signups.models import Session, SessionPicture
-from signups.pictures import PictureError, picture_url, process, save_picture
+from signups.pictures import PictureError, picture_url, picture_version, process, save_picture
 from tests.factories import jpeg_bytes, make_picture, make_session
 
 pytestmark = pytest.mark.django_db
@@ -286,7 +286,27 @@ def test_picture_url_carries_the_version():
     session = make_session()
     picture = make_picture(session)
     url = picture_url(session.public_id, "small", picture.updated_at)
-    assert url == f"/s/{session.public_id}/picture/small.jpg?v={int(picture.updated_at.timestamp())}"
+    stamp = picture.updated_at
+    assert url == f"/s/{session.public_id}/picture/small.jpg?v={int(stamp.timestamp())}{stamp.microsecond:06d}"
+
+
+def test_pictures_saved_within_one_second_get_different_versions():
+    """A year-long cache must never serve the picture that was replaced a moment ago."""
+    from datetime import datetime, timezone as tz
+
+    first = datetime(2027, 3, 6, 10, 0, 0, 1, tzinfo=tz.utc)
+    second = first.replace(microsecond=999_999)
+    assert picture_version(first) != picture_version(second)
+    assert picture_version(first) == "1804327200000001"
+
+
+def test_the_old_version_is_not_cached_after_a_replacement(client):
+    session = make_session()
+    old = make_picture(session)
+    new = make_picture(session, size=(1600, 900))
+    stale = client.get(picture_url(session.public_id, "small", old.updated_at))
+    assert stale["Cache-Control"] == "no-cache"
+    assert stale.content == bytes(new.small)
 
 
 # --- the view -----------------------------------------------------------------

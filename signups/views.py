@@ -16,9 +16,8 @@ from signups import ratelimit, services
 from signups.forms import NumbersForm, SignupForm
 from signups.calendar import session_ics
 from signups.links import signup_urls
-from signups.pictures import picture_url
+from signups.pictures import picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
-from theming.models import version_of
 
 
 def _session_state(session, now) -> str:
@@ -46,10 +45,6 @@ def _capacity(session) -> dict:
     }
 
 
-def _focus_position(focus) -> str:
-    return {"top": "center top", "bottom": "center bottom"}.get(focus, "center")
-
-
 @require_safe
 def home(request):
     now = timezone.now()
@@ -67,6 +62,7 @@ def home(request):
             # Picture facts only, never the bytes.
             pic_at=F("picture__updated_at"),
             pic_w=F("picture__small_width"),
+            pic_h=F("picture__small_height"),
             pic_focus=F("picture__focus"),
         )
         .order_by("starts_at")
@@ -74,7 +70,7 @@ def home(request):
     for session in sessions:
         if session.pic_at:
             session.pic_url = picture_url(session.public_id, "small", session.pic_at)
-            session.pic_position = _focus_position(session.pic_focus)
+            session.pic_position = SessionPicture.position_of(session.pic_focus)
     # Places left only while sign-up is open: none for a session under way.
     listed = [
         (
@@ -254,7 +250,7 @@ def session_picture(request, public_id, size):
         raise Http404
     data, updated_at = row
     response = HttpResponse(bytes(data), content_type="image/jpeg")
-    if request.GET.get("v") == str(version_of(updated_at)):
+    if request.GET.get("v") == picture_version(updated_at):
         response["Cache-Control"] = "public, max-age=31536000, immutable"
     else:  # an old or missing version: never keep it for good
         response["Cache-Control"] = "no-cache"

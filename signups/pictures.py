@@ -11,7 +11,6 @@ from django.utils.translation import gettext as _
 from PIL import Image, ImageCms, ImageOps, UnidentifiedImageError
 
 from signups.models import Session, SessionPicture
-from theming.models import version_of
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_PIXELS = 40_000_000
@@ -167,5 +166,13 @@ def save_picture(
     return picture
 
 
+def picture_version(updated_at) -> str:
+    """Changes with every saved picture, to the microsecond.
+
+    Browsers keep a picture for a year, so a replacement must never reuse an address,
+    even one made within the same second."""
+    return str(int(updated_at.timestamp()) * 1_000_000 + updated_at.microsecond)
+
+
 def picture_url(public_id: str, size: str, updated_at) -> str:
-    return reverse("session_picture", args=[public_id, size]) + "?v=" + str(version_of(updated_at))
+    return reverse("session_picture", args=[public_id, size]) + "?v=" + picture_version(updated_at)

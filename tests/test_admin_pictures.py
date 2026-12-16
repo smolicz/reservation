@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -76,8 +77,20 @@ def test_change_page_never_reads_picture_bytes(admin_client):
     make_picture(s)
     with CaptureQueriesContext(connection) as ctx:
         assert admin_client.get(change_url(s), **EN).status_code == 200
-    for q in ctx.captured_queries:
-        assert "signups_sessionpicture" not in q["sql"] or ('"large"' not in q["sql"] and '"small"' not in q["sql"]), q["sql"]
+    read = [q["sql"] for q in ctx.captured_queries if '"signups_sessionpicture"' in q["sql"]]
+    assert len(read) == 1, read  # the form, fieldsets, previews and page share one answer
+    assert '"small_width"' in read[0]
+    assert not re.search(r'"signups_sessionpicture"\."(large|small)"', read[0]), read[0]
+
+
+def test_failed_save_reads_the_picture_once(admin_client):
+    s = make_session()
+    make_picture(s)
+    with CaptureQueriesContext(connection) as ctx:
+        r = admin_client.post(change_url(s), session_post(s, picture_upload=upload(data=b"not a picture")), **EN)
+    assert r.status_code == 200
+    read = [q["sql"] for q in ctx.captured_queries if '"signups_sessionpicture"' in q["sql"]]
+    assert len(read) == 1, read
 
 
 def test_change_page_initial_values_come_from_picture(admin_client):
@@ -128,6 +141,35 @@ def test_description_and_focus_only_update_leaves_updated_at(admin_client):
     assert (after.description, after.focus) == ("New words", "bottom")
     assert after.updated_at == before.updated_at
     assert bytes(after.small) == bytes(before.small)
+
+
+def test_a_form_without_the_description_keeps_it(admin_client):
+    """A caller that leaves the field out means "unchanged", as with the focus."""
+    s = make_session()
+    make_picture(s, description="A hall", focus="top")
+    data = session_post(s, picture_focus="bottom")
+    data.pop("picture_description", None)
+    assert admin_client.post(change_url(s), data, **EN).status_code == 302
+    after = SessionPicture.objects.get(session=s)
+    assert (after.description, after.focus) == ("A hall", "bottom")
+
+
+def test_a_new_upload_without_the_description_field_keeps_it(admin_client):
+    s = make_session()
+    make_picture(s, description="A hall", focus="top")
+    data = session_post(s, picture_upload=upload(data=jpeg_bytes((900, 900), "#e76f51")))
+    data.pop("picture_description", None)
+    data.pop("picture_focus", None)
+    assert admin_client.post(change_url(s), data, **EN).status_code == 302
+    after = SessionPicture.objects.get(session=s)
+    assert (after.description, after.focus, after.width) == ("A hall", "top", 900)
+
+
+def test_an_emptied_description_is_saved_empty(admin_client):
+    s = make_session()
+    make_picture(s, description="A hall")
+    assert admin_client.post(change_url(s), session_post(s, picture_description=""), **EN).status_code == 302
+    assert SessionPicture.objects.get(session=s).description == ""
 
 
 def test_description_and_focus_without_picture_are_ignored(admin_client):

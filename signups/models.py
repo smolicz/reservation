@@ -168,7 +168,11 @@ class SessionPicture(models.Model):
     def __str__(self):
         return self.session.title
 
+    @staticmethod
+    def position_of(focus: str) -> str:
+        """The CSS `object-position` that keeps the chosen part visible."""
+        return {"top": "center top", "bottom": "center bottom"}.get(focus, "center")
+
     @property
     def object_position(self) -> str:
-        """The CSS `object-position` that keeps the chosen part visible."""
-        return {"top": "center top", "bottom": "center bottom"}.get(self.focus, "center")
+        return self.position_of(self.focus)
