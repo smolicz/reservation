@@ -345,19 +345,21 @@ class Layout:
     link_baselines: tuple[int, ...]
 
 
-def _title_options(title: str, stem: str) -> list[list[tuple[int, list[str]]]]:
-    """Groups of (size, lines) to try, best group first: whole words in three lines
-    or fewer; then with words hyphenated; then "…" at the smallest size (Ruling 119)."""
+def _title_options(title: str, stem: str, width: int,
+                   sizes: tuple[int, ...] = TITLE_SIZES) -> list[list[tuple[int, list[str]]]]:
+    """Groups of (size, lines) to try at `width`, best group first: whole words in three
+    lines or fewer; then with words hyphenated; then "…" at the smallest size (Ruling 119).
+    The link card passes its own width and sizes."""
     whole, hyphenated = [], []
-    for size in TITLE_SIZES:
-        lines = _balanced(title, partial(text_width, stem=stem, size=size, weight=TITLE_WEIGHT), TITLE_WIDTH)
+    for size in sizes:
+        lines = _balanced(title, partial(text_width, stem=stem, size=size, weight=TITLE_WEIGHT), width)
         if lines is not None and len(lines) <= TITLE_LINES:
             whole.append((size, lines))
-        lines = _wrap(title, _fits(stem, size, TITLE_WEIGHT, TITLE_WIDTH), hyphenate=True)
+        lines = _wrap(title, _fits(stem, size, TITLE_WEIGHT, width), hyphenate=True)
         if lines is not None and len(lines) <= TITLE_LINES:
             hyphenated.append((size, lines))
-    smallest = TITLE_SIZES[-1]
-    clipped = [(smallest, _clipped(title, _fits(stem, smallest, TITLE_WEIGHT, TITLE_WIDTH), TITLE_LINES))]
+    smallest = sizes[-1]
+    clipped = [(smallest, _clipped(title, _fits(stem, smallest, TITLE_WEIGHT, width), TITLE_LINES))]
     return [group for group in (whole, hyphenated, clipped) if group]
 
 
@@ -445,7 +447,7 @@ def layout(texts: Texts, stem: str) -> Layout:
         ) if texts.example else "",
     }
     sign_up = _sign_up_block(texts, stem)
-    for group in _title_options(texts.title, stem):
+    for group in _title_options(texts.title, stem, TITLE_WIDTH):
         # The picture gives way last: every title size is tried under each height (§8.5).
         for height in PICTURE_HEIGHTS:
             for size, lines in group:
@@ -515,25 +517,32 @@ def _top_picture(session, theme: Theme, height: int) -> Image.Image | None:
     facts = picture_facts(session)
     if facts is not None:
         data = large_picture_bytes(session)
-        picture = _cropped(data, height, facts.focus) if data else None
+        picture = _cropped(data, (WIDTH, height), facts.focus) if data else None
         if picture is not None:
             return picture
     if theme.cover is not None:
-        # The cached appearance has no picture bytes: read only the large cover.
-        data = Appearance.objects.filter(pk=1).values_list("cover_large", flat=True).first()
+        data = cover_bytes()
         if data:
-            return _cropped(bytes(data), height, Appearance.load().cover_focus)
+            return _cropped(data, (WIDTH, height), Appearance.load().cover_focus)
     return None
 
 
-def _cropped(data: bytes, height: int, focus: str) -> Image.Image | None:
-    """The picture scaled and cut to fill the top, keeping the part the focus names;
+def cover_bytes() -> bytes | None:
+    """The club cover's large rendition, or None. The cached appearance has no
+    picture bytes: this reads only the large cover."""
+    data = Appearance.objects.filter(pk=1).values_list("cover_large", flat=True).first()
+    return bytes(data) if data else None
+
+
+def _cropped(data: bytes, size: tuple[int, int], focus: str, anchor_x: float = 0.5) -> Image.Image | None:
+    """The picture scaled and cut to fill `size`, keeping the part the focus names
+    (top, middle, bottom) and, across, the part at `anchor_x` (0 left, 1 right);
     None if the stored bytes cannot be drawn."""
     try:
         with Image.open(io.BytesIO(data), formats=["JPEG"]) as source:
             return ImageOps.fit(
-                source.convert("RGB"), (WIDTH, height), Image.Resampling.LANCZOS,
-                centering=(0.5, FOCUS_ANCHORS.get(focus, 0.5)),
+                source.convert("RGB"), size, Image.Resampling.LANCZOS,
+                centering=(anchor_x, FOCUS_ANCHORS.get(focus, 0.5)),
             )
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         # Damaged, not a JPEG, or too many pixels (the warning arrives as an exception
@@ -587,22 +596,22 @@ def _club_block(image: Image.Image, draw, name: str, stem: str, palette: Palette
                    palette.on_accent, centre=True)
 
 
-def _tile(image: Image.Image, draw, texts: Texts, lay: Layout, stem: str, palette: Palette,
-          radius: int) -> None:
-    """The member pages' date tile: club colour, outlined so a light colour still
-    stands out from the page."""
-    left, top, right, bottom = lay.tile
-    _rounded(image, lay.tile, radius, palette.edge)
+def _tile(image: Image.Image, draw, texts: Texts, box: Box, stem: str, palette: Palette,
+          radius: int, fill: str | None = None, ink: str | None = None) -> None:
+    """The member pages' date tile in `box`: club colour (or `fill`, with its date in
+    `ink`), outlined so a light colour still stands out from the page."""
+    left, top, right, bottom = box
+    _rounded(image, box, radius, palette.edge)
     inner = (left + TILE_EDGE, top + TILE_EDGE, right - TILE_EDGE, bottom - TILE_EDGE)
-    _rounded(image, inner, max(radius - TILE_EDGE, 0), palette.accent)
+    _rounded(image, inner, max(radius - TILE_EDGE, 0), fill or palette.accent)
     caps = [_vertical(stem, size, weight)[0] for size, weight in TILE_TEXT]
-    baseline = top + (TILE_HEIGHT - sum(caps) - 2 * TILE_GAP) // 2
+    baseline = top + (bottom - top - sum(caps) - 2 * TILE_GAP) // 2
     parts = (texts.weekday, texts.day, texts.month)
     for index, (text, cap, (size, weight)) in enumerate(zip(parts, caps, TILE_TEXT)):
         baseline += cap
-        text = shorten(text, _fits(stem, size, weight, TILE_WIDTH - 24))
+        text = shorten(text, _fits(stem, size, weight, right - left - 24))
         tracking = round(size * WEEKDAY_TRACKING, 1) if index == 0 else 0
-        _draw_line(draw, (left + right) / 2, baseline, text, stem, size, weight, palette.on_accent,
+        _draw_line(draw, (left + right) / 2, baseline, text, stem, size, weight, ink or palette.on_accent,
                    centre=True, tracking=tracking)
         baseline += TILE_GAP
 
@@ -618,7 +627,7 @@ def draw_picture(texts: Texts, lay: Layout, stem: str, palette: Palette, radius:
     else:
         _club_block(image, draw, texts.club, stem, palette, lay.picture_height)
 
-    _tile(image, draw, texts, lay, stem, palette, radius)
+    _tile(image, draw, texts, lay.tile, stem, palette, radius)
     for line, baseline in zip(lay.title_lines, lay.title_baselines):
         _draw_line(draw, TITLE_X, baseline, line, stem, lay.title_size, TITLE_WEIGHT, palette.text)
     _draw_line(draw, PAD, lay.when_baseline, lay.when_line, stem, FACTS_SIZE, FACTS_WEIGHT, palette.text)
