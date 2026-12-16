@@ -101,3 +101,71 @@ band. Without a choice nothing changes (**No pattern** is the default).
 
 Uploading one's own pattern; patterns elsewhere on the page; animated
 patterns; a pattern in emails.
+
+## 8. Builder check amendments (binding; they win over earlier sections)
+
+The builder read the code at 6b504c9 and measured the colour rule with the app's own palette code
+(scripts in the scratchpad, r23-check).
+
+- **§8.1 The colour (replaces Ruling 209's targets).** Blending a light band towards the club
+  colour left pale colours nearly invisible (1.04:1 at worst over a 72-colour sweep). New rule, a pure
+  function `pattern_colour(header, on_header, ...)` in theming/palette.py, reusing `mix` and
+  `contrast`, stepping by 1 %:
+  - light-style band: blend towards the palette's `link` colour;
+  - coloured band: try `on_header`, black and white as targets; for each, step from 18 % down to
+    6 % until the band text keeps ≥ 4.5:1 against the blend; take the target with the highest
+    pattern/band contrast;
+  - minimum visibility `PATTERN_VISIBILITY = 1.15` (pattern against band); below it, or when no step
+    keeps the text at 4.5:1, the palette has no pattern (`pattern` = band colour). Readability is
+    never traded for visibility.
+  Measured over all 288 palettes (6 presets and 72 colours, both header styles, both schemes): none
+  dropped, lowest visibility 1.21. `Palette` gains `pattern`, set in `_light` and `_dark`.
+- **§8.2 Where on the band (replaces Ruling 208's gradient).** A percentage of the full band put the
+  name on the pattern on phones and left wide screens half bare. The pattern is drawn only in an end
+  strip: `.site-header::before { position:absolute; inset-block:0; inset-inline-end:0;
+  width:min(45%, 28rem) }`, with a second mask layer `linear-gradient(to right, transparent 0,
+  #000 60%)`. `.site-header` gets `position:relative; isolation:isolate`, `.brand`
+  `position:relative`, so the name paints above. The app has no right-to-left languages; the RTL
+  clause is struck. The 4.5:1 rule remains the guarantee for a long name reaching the strip.
+- **§8.3 Browser support.** Both `-webkit-mask-*` (with `-webkit-mask-composite: source-in`) and the
+  standard `mask-*` (`mask-composite: intersect`), standard last; `mask-size` explicit (the tile's
+  size). Everything inside `@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x)))`, so a
+  browser without masks shows the plain band, never a solid slab. Tiles carry explicit `width`,
+  `height` and `viewBox`.
+- **§8.4 Serving.** No site-wide CSP exists (only the picture responses set one); a future
+  `img-src 'self'` would cover the tiles. Tiles are ordinary static files, referenced from site.css as
+  `url("../../theming/patterns/dots.svg")`; no claim about caching beyond that.
+- **§8.5 Print and forced colours.** `@media print, (forced-colors: active) { .site-header::before {
+  content:none; display:none } }` after the `@supports` block.
+- **§8.6 Theme plumbing.** `_colours` gains `--pattern`; `Theme` gains `pattern` (validated against
+  the choices, an unknown stored value falls back to `none`); base.html line 24 adds
+  `site-header-pattern-<kind>` only when not `none`. Posters, emails and the admin have no
+  `.site-header` and stay unchanged.
+- **§8.7 Model and history.** `Appearance.Pattern` choices and field (default `none`, help text);
+  `EarlierLook.pattern` (no choices, default `none`); a hand-written migration with the two
+  `AddField`s only (`0007_pattern`, renumbered if another theming migration lands first).
+  `LOOK = ("accent", "background", "font", "corners", "header", "pattern", "dark_mode")`, so the
+  select follows Header. First steps needs no code change (it loops over `LOOK`), only a test.
+- **§8.8 Admin, form, script.** forms.py `Meta.fields` gains `pattern` after `header`; admin.py
+  `_CHOICES` and `_DIFFERENCES` gain it (labels "No pattern", "Dots", "Waves", "Confetti" in context
+  "earlier look"); `_preset_named` ignores it, as it does dark mode; appearance-admin.js adds
+  `"pattern"` to its field names (presets skip it, earlier-look buttons set it); the earlier-look
+  button gets `data-pattern`. These admin edits are made after the round 16/17 fix wave is merged.
+- **§8.9 German.** "Pattern" → "Muster"; help text: "Ein dezentes Muster im Band zuoberst, in einem
+  Ton seiner eigenen Farbe. Der Vereinsname bleibt frei." (the catalogue already calls the header
+  "das Band zuoberst").
+- **§8.10 Tests.** As §5, made concrete: model defaults and choices; the select's order (header,
+  pattern, dark mode) with help; text contrast ≥ 4.5:1 and visibility ≥ 1.15 (or dropped, then equal
+  to the band) over presets × styles × schemes and the 72-colour sweep; presets ≥ 1.2; blend never
+  below 6 %; the class only when not `none` (home, session, 404 page); `--pattern` in the light and
+  dark CSS; site.css string checks for the `@supports` block, both composite forms, print and forced
+  colours; tiles parse as SVG with size attributes, no script, image, href, style or event
+  attributes, no full-tile background; whitenoise serves them as `image/svg+xml`; earlier looks keep
+  and restore the pattern, label only when patterns differ, `data-pattern` on the button; the preview
+  follows an unsaved pattern and ignores an invalid one; presets leave it; a pattern alone completes
+  the look step; poster, email and admin unchanged. Mask rendering itself is checked in Chrome
+  (screenshots at 360 px with a long club name, and at 1440 px), not in Python.
+- **§8.11 Placement.** New files where possible; site.css gets one delimited "Header pattern" block
+  before the print section; base.html one line; theming/admin.py two small hunks and change_form.html
+  one attribute, after the fix wave. No edits to signups/views.py, urls.py, admin.py, _meta.html or
+  the email templates (rounds 20 and 22).
