@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 16:32+0100\n"
+"POT-Creation-Date: 2026-12-16 16:49+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -23,6 +23,10 @@ msgstr[0] ""
 msgstr[1] ""
 "%(count)d E-Mails konnten nicht gesendet werden. Bitte informieren Sie diese "
 "Personen selbst."
+
+#, python-format
+msgid "No email address, please tell them yourself: %(names)s"
+msgstr "Ohne E-Mail-Adresse, bitte selbst informieren: %(names)s"
 
 #, python-format
 msgid "Moved up from the waiting list: %(names)s."
@@ -88,6 +92,9 @@ msgstr "Welcher Teil sichtbar bleibt, wenn das Bild zugeschnitten wird."
 msgid "Remove picture"
 msgstr "Bild entfernen"
 
+msgid "Only a correction – send no email"
+msgstr "Nur eine Korrektur – keine E-Mail senden"
+
 msgid "New category"
 msgstr "Neue Kategorie"
 
@@ -100,6 +107,28 @@ msgstr ""
 
 msgid "Enter a name, or leave this box empty."
 msgstr "Geben Sie einen Namen ein, oder lassen Sie dieses Feld leer."
+
+msgid "The families were not told (only a correction)."
+msgstr "Die Familien wurden nicht benachrichtigt (nur eine Korrektur)."
+
+#, python-format
+msgid "The new time or place was sent to %(n)d family by email."
+msgid_plural "The new time or place was sent to %(n)d families by email."
+msgstr[0] ""
+"Die neue Zeit oder der neue Ort wurde %(n)d Familie per E-Mail geschickt."
+msgstr[1] ""
+"Die neue Zeit oder der neue Ort wurde %(n)d Familien per E-Mail geschickt."
+
+#, python-format
+msgid "When you save, %(n)d family gets an email about the new time or place."
+msgid_plural ""
+"When you save, %(n)d families get an email about the new time or place."
+msgstr[0] ""
+"Beim Speichern erhält %(n)d Familie eine E-Mail zur neuen Zeit oder zum "
+"neuen Ort."
+msgstr[1] ""
+"Beim Speichern erhalten %(n)d Familien eine E-Mail zur neuen Zeit oder zum "
+"neuen Ort."
 
 msgid "On the session page"
 msgstr "Auf der Seite des Anlasses"
@@ -152,9 +181,6 @@ msgstr ""
 msgid "Cancel selected sessions"
 msgstr "Ausgewählte Anlässe absagen"
 
-msgid "The selected sessions were cancelled."
-msgstr "Die ausgewählten Anlässe wurden abgesagt."
-
 msgid "Mark as no-show"
 msgstr "Als nicht erschienen markieren"
 
@@ -181,6 +207,61 @@ msgstr ""
 #, python-format
 msgid "Cancelled: %(title)s"
 msgstr "Abgesagt: %(title)s"
+
+msgid "This session is already called off."
+msgstr "Dieser Anlass ist bereits abgesagt."
+
+msgid "This session has already taken place."
+msgstr "Dieser Anlass hat bereits stattgefunden."
+
+msgid "Reason (optional)"
+msgstr "Grund (freiwillig)"
+
+msgid ""
+"Appears in the email and on the session’s page, for example “No forest "
+"afternoon today because of the snow.”"
+msgstr ""
+"Erscheint in der E-Mail und auf der Seite des Anlasses, zum Beispiel «Wegen "
+"des Schnees findet der Waldnachmittag heute nicht statt.»"
+
+msgid "Nobody is signed up. No email is sent."
+msgstr "Niemand ist angemeldet. Es wird keine E-Mail verschickt."
+
+#, python-format
+msgid "%(n)d family gets an email."
+msgid_plural "%(n)d families get an email."
+msgstr[0] "%(n)d Familie erhält eine E-Mail."
+msgstr[1] "%(n)d Familien erhalten eine E-Mail."
+
+msgid "Yes, call off"
+msgstr "Ja, absagen"
+
+#, python-format
+msgid "Yes, call off and tell %(n)d family"
+msgid_plural "Yes, call off and tell %(n)d families"
+msgstr[0] "Ja, absagen und %(n)d Familie benachrichtigen"
+msgstr[1] "Ja, absagen und %(n)d Familien benachrichtigen"
+
+msgid "Call off"
+msgstr "Absagen"
+
+msgid "Called off."
+msgstr "Abgesagt."
+
+#, python-format
+msgid "%(n)d session called off."
+msgid_plural "%(n)d sessions called off."
+msgstr[0] "%(n)d Anlass abgesagt."
+msgstr[1] "%(n)d Anlässe abgesagt."
+
+#, python-format
+msgid "%(n)d family was told by email."
+msgid_plural "%(n)d families were told by email."
+msgstr[0] "%(n)d Familie wurde per E-Mail benachrichtigt."
+msgstr[1] "%(n)d Familien wurden per E-Mail benachrichtigt."
+
+msgid "None of the selected sessions can be called off."
+msgstr "Keiner der ausgewählten Anlässe kann abgesagt werden."
 
 msgid "Toddlers"
 msgstr "Kleinkinder"
@@ -351,6 +432,9 @@ msgstr ""
 
 msgid "cancelled at"
 msgstr "abgesagt am"
+
+msgid "reason for calling off"
+msgstr "Grund der Absage"
 
 msgid "example"
 msgstr "Beispiel"
@@ -889,11 +973,26 @@ msgstr "Plakat (A4) mit QR-Code"
 msgid "QR code (PNG)"
 msgstr "QR-Code (PNG)"
 
+msgid "Home"
+msgstr "Start"
+
+msgid "No email address – please tell them yourself:"
+msgstr "Ohne E-Mail-Adresse – bitte selbst informieren:"
+
+msgid "Not changed:"
+msgstr "Nicht geändert:"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
 msgid "Print attendance list"
 msgstr "Anwesenheitsliste drucken"
 
 msgid "Copy session"
 msgstr "Anlass kopieren"
+
+msgid "Call off session …"
+msgstr "Anlass absagen …"
 
 #, python-format
 msgid ""
@@ -923,13 +1022,6 @@ msgid ""
 msgstr ""
 "Link, WhatsApp-Nachricht und Plakat stehen bereit, sobald der Anlass "
 "gespeichert ist."
-
-msgid "Home"
-msgstr "Start"
-
-#, python-format
-msgid "No email address, please tell them yourself: %(names)s"
-msgstr "Ohne E-Mail-Adresse, bitte selbst informieren: %(names)s"
 
 msgid "The note changed since the preview; check and send again."
 msgstr ""
@@ -973,9 +1065,6 @@ msgstr ""
 
 msgid "Yes, remove the examples"
 msgstr "Ja, Beispiele entfernen"
-
-msgid "Cancel"
-msgstr "Abbrechen"
 
 msgid "Year"
 msgstr "Jahr"
