@@ -18,6 +18,7 @@ from modules.notifications import NotificationError
 from signups import link_card, ratelimit, services
 from signups.forms import NumbersForm, SignupForm
 from signups.calendar import club_ics, session_ics
+from signups.categories import home_filter
 from signups.links import club_calendar_links, signup_urls
 from signups.pictures import card_url, card_version, picture_url, picture_version
 from signups.models import Session, SessionPicture, Signup
@@ -50,7 +51,8 @@ def _capacity(session) -> dict:
 
 
 def upcoming_sessions(now, limit=None):
-    """The home page's list: ``(session, places_left)`` for upcoming sessions, in one query.
+    """The home page's list: ``(session, places_left)`` for upcoming sessions, in one query
+    plus one for their categories.
 
     With ``limit`` the database returns only that many (the editor's preview shows three)."""
     # The confirmed headcount is summed in the database.
@@ -71,6 +73,7 @@ def upcoming_sessions(now, limit=None):
             pic_focus=F("picture__focus"),
         )
         .order_by("starts_at")
+        .prefetch_related("categories")  # runs after the slice below
     )
     if limit is not None:
         sessions = sessions[:limit]
@@ -93,10 +96,11 @@ def upcoming_sessions(now, limit=None):
 
 @require_safe
 def home(request):
+    shown = home_filter(upcoming_sessions(timezone.now()), request.GET.get("category", ""))
     return render(
         request,
         "signups/home.html",
-        {"sessions": upcoming_sessions(timezone.now()), "calendar_links": club_calendar_links()},
+        {**shown, "calendar_links": club_calendar_links()},
     )
 
 

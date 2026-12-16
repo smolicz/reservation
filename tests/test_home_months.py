@@ -121,7 +121,7 @@ def test_the_card_is_hidden_in_print():
 
 
 def test_css_budget_for_this_round():
-    assert len(CSS.read_bytes()) <= 17000
+    assert len(CSS.read_bytes()) <= 18000  # round 24 added the categories
 
 
 def test_the_organiser_panel_shows_the_feed_address(admin_client):

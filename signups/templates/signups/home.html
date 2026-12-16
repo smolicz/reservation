@@ -1,5 +1,6 @@
 {% extends "signups/base.html" %}
 {% load i18n daywords %}
+{% block title %}{% if chosen_category %}{{ chosen_category.name }} – {% endif %}{{ club_name }}{% endblock %}
 {% block cover %}{% if theme.cover %}<div class="cover"><img src="{{ theme.cover.small_url }}"{% if theme.cover.width > theme.cover.small_width %} srcset="{{ theme.cover.small_url }} {{ theme.cover.small_width }}w, {{ theme.cover.large_url }} {{ theme.cover.width }}w"{% endif %} sizes="100vw" width="{{ theme.cover.width }}" height="{{ theme.cover.height }}" alt="" fetchpriority="high" decoding="async" style="object-position: {{ theme.cover.position }}"></div>{% endif %}{% endblock %}
 {% block content %}
 {% if theme.logo_url or theme.welcome_text %}
@@ -9,6 +10,7 @@
 </section>
 {% endif %}
 <h1>{% translate "Upcoming sessions" %}</h1>
+{% include "signups/_category_row.html" %}
 {% if sessions %}
 {% regroup sessions by 0.month as months %}
 {% for month in months %}
@@ -23,6 +25,7 @@
         <strong>{{ session.title }}</strong>
         <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></span>
         <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
+        {% include "signups/_category_labels.html" with labels=session.categories.all card=True %}
         {% if word or session.is_example or places_left is not None %}
         <span class="chips">
         {% if word %}
@@ -45,6 +48,8 @@
   {% endfor %}
 </ul>
 {% endfor %}
+{% elif chosen_category %}
+<p class="notice">{% include "signups/icons/calendar.svg" %}<span>{% translate "No sessions in this category right now." %} <a href="{% url 'home' %}">{% translate "Show all sessions" %}</a></span></p>
 {% else %}
 <p class="notice">{% include "signups/icons/calendar.svg" %}<span>{% translate "There are no upcoming sessions at the moment." %}</span></p>
 {% endif %}

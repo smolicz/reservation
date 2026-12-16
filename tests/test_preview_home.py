@@ -57,9 +57,23 @@ def test_the_list_is_one_query(admin_client):
         get(admin_client)
     with CaptureQueriesContext(connection) as session:
         get(admin_client, page="session")
-    on_sessions = [q for q in home.captured_queries if "signups_session" in q["sql"]]
+    on_sessions = [q for q in home.captured_queries if 'FROM "signups_session"' in q["sql"]]
     assert len(on_sessions) == 1 and "LIMIT 3" in on_sessions[0]["sql"]
-    assert len(home.captured_queries) == len(session.captured_queries) + 1
+    # Plus one for the cards' categories (round 24).
+    assert len(home.captured_queries) == len(session.captured_queries) + 2
+
+
+def test_cards_show_their_categories_but_there_is_no_row(admin_client):
+    from signups.models import Category
+
+    toddlers, parents = Category.objects.create(name="Toddlers"), Category.objects.create(name="Parents")
+    make_session(title="Gym").categories.add(toddlers)
+    make_session(title="Talk").categories.add(parents)
+    html = get(admin_client)
+    assert 'role="listitem">Toddlers</span>' in html and 'role="listitem">Parents</span>' in html
+    assert "category-row" not in html and "category-chip" not in html
+    html = get(admin_client, page="session")  # the sample session has none (and is not saved)
+    assert "Spielnachmittag" in html and 'class="categories"' not in html
 
 
 def test_no_sessions_shows_the_empty_notice(admin_client):
