@@ -101,10 +101,14 @@ def test_list_edits_the_order_of_a_kept_duplicate(admin_client):
     assert kept.order == 3 and kept.name_key == f"ältere kinder#{kept.pk}"
 
 
+LINK = '<a href="{}" target="_blank" rel="noopener">Edit categories (opens in a new tab)</a>'
+NEW_BOX = 'name="new_category"'
+
+
 def test_session_form_shows_checkboxes_and_edit_link_by_permission(client, admin_client):
     family = Category.objects.create(name="Whole family", order=2)
     toddlers = Category.objects.create(name="Toddlers", order=1)
-    link = f'<a href="{list_url()}">Edit categories</a>'
+    link = LINK.format(list_url())
     body = admin_client.get(reverse("admin:signups_session_add"), **EN).content.decode()
     assert f'type="checkbox" name="categories" value="{toddlers.pk}"' in body
     assert body.index('name="map_link"') < body.index('name="categories"') < body.index('name="starts_at_0"')
@@ -117,12 +121,53 @@ def test_session_form_shows_checkboxes_and_edit_link_by_permission(client, admin
 
     organiser = staff(client, "add_session", "change_session", "view_session")
     body = organiser.get(reverse("admin:signups_session_add"), **EN).content.decode()
-    assert f'type="checkbox" name="categories" value="{toddlers.pk}"' in body and link not in body
+    assert f'type="checkbox" name="categories" value="{toddlers.pk}"' in body
+    assert link not in body and NEW_BOX not in body
 
+    # Ruling 292: the box for a new one with add permission, the link with view or change.
     user = User.objects.get(username="organiser")
     user.user_permissions.add(Permission.objects.get(codename="add_category"))
     body = organiser.get(reverse("admin:signups_session_add"), **EN).content.decode()
-    assert link in body
+    assert NEW_BOX in body and link not in body
+    for codename in ("view_category", "change_category"):
+        user.user_permissions.set(Permission.objects.filter(
+            codename__in=["add_session", "change_session", "view_session", codename]
+        ))
+        body = organiser.get(reverse("admin:signups_session_add"), **EN).content.decode()
+        assert link in body and NEW_BOX not in body
+
+
+def test_category_boxes_are_a_group_named_by_their_label(admin_client):
+    """Ruling 300: one group named by the field's label; no description pointing nowhere."""
+    Category.objects.create(name="Toddlers")
+    Category.objects.create(name="Parents")
+    body = admin_client.get(reverse("admin:signups_session_add"), **EN).content.decode()
+    assert '<label id="id_categories_label">Categories:</label>' in body
+    group = re.search(r'<div id="id_categories"([^>]*)>(.*?)</div>\s*</div>', body, re.S)
+    assert ' role="group"' in group.group(1) and ' aria-labelledby="id_categories_label"' in group.group(1)
+    assert group.group(2).count('type="checkbox"') == 2
+    ids = set(re.findall(r'\sid="([^"]+)"', body))
+    described = re.findall(r'aria-describedby="([^"]+)"', body)
+    assert described  # the other boxes keep theirs
+    assert [ref for value in described for ref in value.split() if ref not in ids] == []
+    assert 'aria-describedby="id_new_category_helptext"' in body
+
+
+def test_session_form_shows_the_new_category_box_under_the_checkboxes(admin_client):
+    session = make_session()
+    Category.objects.create(name="Toddlers")
+    for url in (reverse("admin:signups_session_add"), reverse("admin:signups_session_change", args=[session.pk])):
+        body = admin_client.get(url, **EN).content.decode()
+        assert body.index('name="categories"') < body.index(NEW_BOX) < body.index('name="starts_at_0"')
+        assert '<label for="id_new_category">New category:</label>' in body
+        assert "Added and ticked when you save. If a category of that name exists, that one is ticked." in body
+
+
+def test_view_only_session_page_has_no_new_category_box(client):
+    session = make_session()
+    viewer = staff(client, "view_session", "add_category")
+    body = viewer.get(reverse("admin:signups_session_change", args=[session.pk]), **EN).content.decode()
+    assert NEW_BOX not in body and "New category" not in body
 
 
 def test_session_form_saves_the_ticked_categories(admin_client):
@@ -156,3 +201,97 @@ def test_view_only_session_page_names_the_categories(client):
     body = viewer.get(reverse("admin:signups_session_change", args=[session.pk]), **EN).content.decode()
     assert "Family, Toddlers" in body
     assert Session.objects.count() == 1
+
+
+# ---- A new category from the session form (Ruling 292) ----
+
+def add_post(**changes):
+    """The add form's values for a session "Brand new", without saving one."""
+    from tests.test_admin import session_post
+
+    start = timezone.now().replace(microsecond=0) + timedelta(days=7)
+    unsaved = Session(title="Brand new", place="Hall", starts_at=start, ends_at=start + timedelta(hours=2))
+    return session_post(unsaved, **changes)
+
+
+def test_new_category_is_made_and_ticked_on_add_and_change(admin_client):
+    from tests.test_admin import change_url, session_post
+
+    toddlers = Category.objects.create(name="Toddlers", order=1)
+    response = admin_client.post(
+        reverse("admin:signups_session_add"),
+        add_post(categories=[toddlers.pk], new_category="  Babys   und  Eltern "), **EN,
+    )
+    assert response.status_code == 302
+    session = Session.objects.get(title="Brand new")
+    babies = Category.objects.get(name="Babys und Eltern")
+    assert (babies.slug, babies.order, babies.is_example) == ("babys-und-eltern", 0, False)
+    assert set(session.categories.all()) == {toddlers, babies}
+
+    response = admin_client.post(change_url(session), session_post(session, new_category="Draussen"), **EN)
+    assert response.status_code == 302
+    # The boxes say what is ticked (none were sent), and the new one is ticked too.
+    assert [c.name for c in session.categories.all()] == ["Draussen"]
+    assert Category.objects.count() == 3
+
+
+def test_new_category_takes_one_of_the_same_name(admin_client):
+    older = Category.objects.create(name="Ältere Kinder", order=3)
+    response = admin_client.post(
+        reverse("admin:signups_session_add"), add_post(new_category=" ältere  KINDER"), **EN
+    )
+    assert response.status_code == 302
+    assert list(Category.objects.all()) == [older]
+    assert list(Session.objects.get(title="Brand new").categories.all()) == [older]
+    older.refresh_from_db()
+    assert older.name == "Ältere Kinder" and older.order == 3
+
+
+def test_new_category_ticked_already_is_ticked_once(admin_client):
+    toddlers = Category.objects.create(name="Toddlers")
+    response = admin_client.post(
+        reverse("admin:signups_session_add"),
+        add_post(categories=[toddlers.pk], new_category="toddlers"), **EN,
+    )
+    assert response.status_code == 302
+    assert list(Session.objects.get(title="Brand new").categories.all()) == [toddlers]
+
+
+@pytest.mark.parametrize("typed,error", [
+    ("x" * 41, "Ensure this value has at most 40 characters (it has 41)."),
+    ("   ", "Enter a name, or leave this box empty."),
+])
+def test_invalid_new_category_is_an_error_at_its_box_and_keeps_the_rest(admin_client, typed, error):
+    toddlers = Category.objects.create(name="Toddlers")
+    response = admin_client.post(
+        reverse("admin:signups_session_add"),
+        add_post(categories=[toddlers.pk], new_category=typed, description="Bring shoes"), **EN,
+    )
+    assert response.status_code == 200
+    assert response.context["adminform"].form.errors == {"new_category": [error]}
+    body = response.content.decode()
+    assert error in body
+    assert 'value="Brand new"' in body and "Bring shoes</textarea>" in body
+    assert re.search(rf'value="{toddlers.pk}"[^>]*checked', body)
+    assert f'value="{typed}"' in body  # what was typed stays, to be corrected
+    assert not Session.objects.exists() and list(Category.objects.all()) == [toddlers]
+
+
+def test_new_category_is_not_made_when_the_form_has_other_errors(admin_client):
+    response = admin_client.post(
+        reverse("admin:signups_session_add"), add_post(title="", new_category="Babys"), **EN
+    )
+    assert response.status_code == 200
+    assert "title" in response.context["adminform"].form.errors
+    assert not Category.objects.exists()
+    assert 'name="new_category" value="Babys"' in response.content.decode()
+
+
+def test_new_category_needs_add_permission(client):
+    from tests.test_admin import change_url, session_post
+
+    session = make_session()
+    organiser = staff(client, "change_session", "view_session", "view_category")
+    response = organiser.post(change_url(session), session_post(session, new_category="Babys"), **EN)
+    assert response.status_code == 302
+    assert not Category.objects.exists() and not session.categories.exists()

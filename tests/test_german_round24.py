@@ -57,7 +57,8 @@ def test_more_labels_in_german(client):
 
 def test_admin_in_german(admin_client):
     form = admin_client.get(reverse("admin:signups_session_add"), **DE).content.decode()
-    assert ">Kategorien bearbeiten</a>" in form
+    # The link's words changed with Ruling 292; their German comes with the next translations.
+    assert f'<a href="{reverse("admin:signups_category_changelist")}" target="_blank" rel="noopener">' in form
     Category.objects.create(name="Kleinkinder")
     listing = admin_client.get(reverse("admin:signups_category_changelist"), **DE).content.decode()
     assert "Kommende Anlässe" in listing and "Reihenfolge" in listing

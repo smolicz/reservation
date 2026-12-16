@@ -5,8 +5,10 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.widgets import AdminSplitDateTime
 from django.core.exceptions import PermissionDenied
+from django.core.validators import MaxLengthValidator
 from django.db import transaction
 from django.db.models import Count, Q
+from django.forms import BoundField
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.shortcuts import redirect
 from django.utils import timezone
@@ -20,7 +22,7 @@ from django.views.decorators.http import require_POST, require_safe
 from signups import pictures, services
 from signups.copying import CopyDates, copy_dates
 from signups.links import session_url
-from signups.models import Category, Session, SessionPicture, Signup, queue_order
+from signups.models import Category, Session, SessionPicture, Signup, category_key, queue_order
 from signups.reminders import reminder_opens_at
 from signups.sharing import share_text, whatsapp_url
 
@@ -285,6 +287,21 @@ class HttpsURLField(forms.URLField):
         super().__init__(**kwargs)
 
 
+class CategoryBoxes(forms.CheckboxSelectMultiple):
+    """The session's categories: one group of boxes, named by the field's label (Ruling 300)."""
+
+    template_name = "signups/widgets/category_boxes.html"
+
+
+class LabelWithId(BoundField):
+    """A field whose label has an id, `<id>_label`, for its group of boxes to be named by."""
+
+    def label_tag(self, contents=None, attrs=None, label_suffix=None, tag=None):
+        if self.auto_id:
+            attrs = {**(attrs or {}), "id": f"{self.auto_id}_label"}
+        return super().label_tag(contents, attrs, label_suffix, tag)
+
+
 class SessionAdminForm(forms.ModelForm):
     picture_upload = forms.FileField(
         label=_("Picture"),
@@ -310,9 +327,18 @@ class SessionAdminForm(forms.ModelForm):
         help_text=_("Which part stays visible when the picture is cropped."),
     )
     remove_picture = forms.BooleanField(label=_("Remove picture"), required=False)
+    new_category = forms.CharField(
+        label=_("New category"),
+        required=False,
+        strip=False,  # spaces alone are a mistake to point out, not an empty box
+        help_text=_("Added and ticked when you save. If a category of that name exists, that one is ticked."),
+        widget=forms.TextInput(attrs={"class": "vTextField"}),
+    )
 
     # The session a new one is copied from; set by SessionAdmin.get_form (Ruling 172).
     copy_source = None
+    # Whether the user may add categories, which the New category box does (Ruling 292).
+    can_add_category = False
 
     class Meta:
         model = Session
@@ -321,6 +347,8 @@ class SessionAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.can_add_category:
+            del self.fields["new_category"]
         picture = _picture_of(self.instance)
         if picture is not None:
             self.fields["picture_description"].initial = picture.description
@@ -348,6 +376,23 @@ class SessionAdminForm(forms.ModelForm):
         if self.map_link_dropped:
             cleaned["map_link"] = ""
         return cleaned
+
+    def clean_new_category(self) -> str:
+        """The new category's name, its spaces tidied; "" for none (Ruling 292)."""
+        typed = self.cleaned_data["new_category"]
+        name = " ".join(typed.split())
+        if typed and not name:
+            raise forms.ValidationError(_("Enter a name, or leave this box empty."), code="blank")
+        MaxLengthValidator(Category._meta.get_field("name").max_length)(name)
+        return name
+
+    def _save_m2m(self):
+        super()._save_m2m()  # the ticked boxes
+        name = self.cleaned_data.get("new_category")
+        if name:
+            # Made only now, when the whole form is valid; one of the same name is taken.
+            category = Category.objects.get_or_create(name_key=category_key(name), defaults={"name": name})[0]
+            self.instance.categories.add(category)
 
     def clean_picture_upload(self) -> pictures.ProcessedPicture | None:
         upload = self.cleaned_data.get("picture_upload")
@@ -449,19 +494,26 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         }
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
-        """Categories as checkboxes, with a link to their list for those who may add one."""
+        """Categories as a group of checkboxes, with a link to their list for those who may see it."""
         if db_field.name != "categories":
             return super().formfield_for_dbfield(db_field, request, **kwargs)
         from django.urls import reverse
 
-        kwargs["widget"] = forms.CheckboxSelectMultiple
-        if request.user.has_perm("signups.add_category"):
+        kwargs["widget"] = CategoryBoxes
+        user = request.user
+        if user.has_perm("signups.view_category") or user.has_perm("signups.change_category"):
+            # A new tab, so what was typed here stays (Ruling 292).
             kwargs["help_text"] = format_html(
-                '<a href="{}">{}</a>', reverse("admin:signups_category_changelist"), _("Edit categories")
+                '<a href="{}" target="_blank" rel="noopener">{}</a>',
+                reverse("admin:signups_category_changelist"), _("Edit categories (opens in a new tab)"),
             )
         field = super().formfield_for_dbfield(db_field, request, **kwargs)
         # Django's "+" opens a window whose new category never becomes a box here.
         field.widget.can_add_related = False
+        # A group, named by its label (Ruling 300). As a group the boxes get no
+        # aria-describedby each: it would name the help's id, which the admin leaves out.
+        field.widget.use_fieldset = True
+        field.bound_field_class = LabelWithId
         return field
 
     def _copy_source(self, request) -> Session | None:
@@ -496,19 +548,24 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     def get_form(self, request, obj=None, change=False, **kwargs):
         form = super().get_form(request, obj, change=change, **kwargs)
         form.copy_source = self._copy_source(request) if obj is None else None
+        form.can_add_category = request.user.has_perm("signups.add_category")
         return form
 
     def get_fieldsets(self, request, obj=None):
         # A copy's add form shows the source's picture, so it can be removed there.
         has_picture = _picture_of(obj or self._copy_source(request)) is not None
-        if obj is not None and not self.has_change_permission(request, obj):
+        editing = obj is None or self.has_change_permission(request, obj)
+        if not editing:
             # Viewing only: the picture as members see it, not a form's empty fields.
             picture = ["picture_previews"] if has_picture else []
         else:
             picture = ["picture_upload", "picture_description", "picture_focus"]
             if has_picture:
                 picture = ["picture_previews", *picture, "remove_picture"]
-        fieldsets = [(None, {"fields": self.session_fields})]
+        fields = list(self.session_fields)
+        if editing and request.user.has_perm("signups.add_category"):
+            fields.insert(fields.index("categories") + 1, "new_category")  # under the boxes
+        fieldsets = [(None, {"fields": fields})]
         if picture:
             fieldsets.append((_("Picture"), {"fields": picture}))
         return fieldsets
