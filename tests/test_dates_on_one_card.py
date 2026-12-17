@@ -780,9 +780,11 @@ def test_not_in_the_editors_preview(admin_client):
 
 # --- the date chip's format (Ruling 1903) ----------------------------------------------------
 
-def test_the_chip_date_is_translatable(settings):
+def test_the_chip_date_is_translatable(settings, monkeypatch):
     from signups.templatetags.daywords import chip_date
 
+    # Today in 2026, the year of the date: from 2027 the chip names the year (Rulings 2926, 2952a).
+    monkeypatch.setattr(timezone, "now", lambda: at(12, 17, 9, year=2026))
     when = at(12, 24, 15, year=2026)
     with translation.override("en"):
         assert chip_date(timezone.localtime(when)) == "Thu 24 Dec"
