@@ -217,3 +217,77 @@ A read-only pass over the code before the plan. No migration is needed.
 - **2932 — category labels (deferred).** Their dot is drawn by site.css
   (`.category-label:not(:last-child)::after`), which is pinned; a dot at a line's end
   there stays a known limit.
+
+## 14. What the builder decided (Rulings 2950a–2950p)
+
+- **2950a — rejoining takes the numbers.** Ruling 1667h («signing up again keeps the
+  numbers») gives way to 2901d: the numbers come from the form. A post without them (an
+  old tab) keeps the stored numbers, as 2901d says; `tests/test_sign_up_again.py` pins
+  both.
+- **2950b — the form to sign up again posts to its own section.** It posts to
+  `…#rejoin`, and its errors stand in that section, not at «Change numbers».
+  `tests/test_saved_titles_links.py`: the test of the old bare button became
+  «signing up again posts to its own section»; its top-of-page error test now uses a
+  closed session's refusal of a cancellation, the error that still goes to the top.
+- **2950c — a deregistered sign-up shows its answer box.** With a question, the box under
+  «Sign up again» holds the last answer (2901c). `tests/test_family_answer_pages.py`
+  expected no box and no «answer given» line for a cancelled sign-up; it now expects the
+  box with the earlier answer, still without that line.
+- **2950d — one set of fields, two forms.** `signups/_manage_fields.html` (the error
+  notice, the form's own errors, the steppers and the answer box) is included by
+  «Change numbers» and by «Sign up again». The email to a family that deregistered also
+  gets the HTML button «Sign up again» (existing msgid) to the same link. In
+  `manage_link_body` the branches are now waiting / not cancelled / cancelled, so the
+  translator note stands before the new msgid only, in the HTML template only (one note
+  per msgid is enough).
+- **2950e — welcome.css comes with any welcome text** (the phone rule of 2915 needs it
+  for the plain style too). The home pages pinned by hash (`test_card_style`,
+  `test_motion`, `test_dates_on_one_card`) are compared through `before_round_74`, which
+  takes out exactly one welcome.css link, at most one print sheet link (2950o) and the
+  spotlight's no-break space (2930), each found exactly where expected, so the hashes
+  still say nothing else changed.
+- **2950f — the welcome card's two edges.** `.welcome > p` gets `min-width: 0` with the
+  text's `flex: 1 1 15rem`, so a long word never pushes the card wider than the phone.
+  A beside cover with the logo alone in the header and no welcome text still shows the
+  card (with only the cover), as `show_welcome_card` says.
+- **2950g — the no-break space after the dot.** Templates that only make HTML write
+  `&nbsp;`; `_people.html`, which text emails also use, has the character itself (an
+  entity would show as «&nbsp;» in a text email), as has the spotlight's msgid.
+- **2950h — the joined range.** On the families' pages a range that names its end's day
+  uses no-break spaces as well as the word joiners, so «23:00–Sun 01:00» never breaks.
+  An end two days or more later («10:00–Wed 13 Oct 16:00») may go to the next line after
+  the dash, and only there: at 320 pixels the facts column otherwise broke it inside
+  «16:00». The end's date never names a year.
+- **2950i — chips in the year of their sessions.** Four existing chip tests use sessions
+  in 2030; with 2926 their chips would name the year, so they now run with today in
+  March 2030 (a fixture), and the year has its own tests.
+- **2950j — the programme writes the range as every page does.** Its own other-day words
+  («14:00 – Sun 10, 11:00», msgid «programme: the end of a session on another day»,
+  now unused) give way to the filter: «14:00–Sun 11:00» the next day,
+  «14:00–Sat 9 Jan 11:00» later. Ruling 230 is kept: the weekday alone can only be the
+  day after the date beside it, and a later end names its date.
+  `tests/test_programme.py` and `tests/test_german_round18_19.py` follow.
+- **2950k — the share picture keeps a long stay's end.** Its date line («Donnerstag,
+  30. September 2027 · 10:00–Mi 13.10. 16:00») can be wider than the picture; it then
+  takes the short weekday («Do, …») before any ellipsis. Measured: every next-day line
+  fits whole in all four fonts, in both languages; the link card's hours fit at its
+  narrowest column (rendered and looked at).
+- **2950l — the descriptions' msgids.** The session page's description and its share
+  line become «{{ weekday }}, {{ day }} · {{ times }} · {{ place }}» (with a translator
+  note); the link card's description «%(title)s – %(weekday)s, %(date)s, %(times)s[,
+  %(place)s]» (notes kept, with an example of the times). The call-off page writes the
+  day as the attendance list does; the organisers' lists that already used `time_range`
+  (the repeat page) name the end's day too (`tests/test_repeat_session.py`).
+- **2950m — the door poster's reason.** `tests/test_tell_families.py` pinned Ruling 706
+  (no reason on the door notice); 2902 turns it, and the test now finds the reason there.
+- **2950n — the reason's weight on paper.** `.cancelled p:not(.stamp)` counts as two
+  classes and an element, so the reason's bare class lost and Chromium printed it bold.
+  The rule is `.cancelled p.reason`, after the bold one, and pulls the reason to 4mm
+  under the sentence (the notice's gap is 10mm).
+- **2950o — when the print sheet comes.** home-print.css is linked only when the page
+  has a category row or a spotlight, before welcome.css: tint.css stays the last sheet of
+  the block (Rulings 1804, 2722).
+- **2950p — the privacy setting.** `PRIVACY_CONTACT` is now empty unless set; the test of
+  the setting says so, and the page's order (setting, club, sender) has its own test. The
+  README's privacy paragraph and settings row and `.env.example` name the club's
+  **Email for questions** as the fallback.
