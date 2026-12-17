@@ -497,7 +497,8 @@ def declared(context_test):
 
 
 def test_the_sheet_stays_within_its_cap():
-    assert 0 < COVER_CSS.stat().st_size <= 1600  # Ruling 2073: 1,500 before the filled picture
+    # Ruling 2073: 1,500 before the filled picture; 1,700 with a plain welcome's 16 / 9 (Ruling 3608).
+    assert 0 < COVER_CSS.stat().st_size <= 1700
 
 
 def test_every_rule_is_on_screen_only():
@@ -537,6 +538,8 @@ def test_beside_stacks_below_48rem_and_sits_beside_from_it():
     # An explicit stretch ignores a ratio, and the narrow rule's 16 / 9 would leak (Ruling 2073).
     assert ("aspect-ratio", "auto") in cover and ("aspect-ratio", "4 / 3") not in cover
     assert ("min-height", "calc((100cqi + 1.25rem) * .375)") in cover  # 4 / 3
+    # Beside a plain welcome (its <p> right in the card) from 16 / 9 (Ruling 3608).
+    assert wide[".welcome-beside > p ~ .cover"] == [("min-height", "calc((100cqi + 1.25rem) * .28)")]
     assert ("max-height", "calc((100cqi + 1.25rem) * .625)") in cover  # 4 / 5
     # The photo out of the flow, so a portrait photo's own height never drives the row.
     assert ("position", "relative") in cover

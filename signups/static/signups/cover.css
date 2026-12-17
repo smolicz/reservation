@@ -17,4 +17,6 @@
   /* Filled to the card's height, from 4 / 3 to at most 4 / 5 (Ruling 2070 amends 1442). */
   .welcome-beside .cover { grid-area: 1 / 2 / 5; place-self: stretch; aspect-ratio: auto; min-height: calc((100cqi + 1.25rem) * .375); max-height: calc((100cqi + 1.25rem) * .625); position: relative; margin-block: -1.25rem; margin-inline: 0 -1.25rem; }
   .welcome-beside .cover img { position: absolute; inset: 0; }
+  /* Beside a plain welcome, from 16 / 9: one short line, no tall empty card (Ruling 3608). */
+  .welcome-beside > p ~ .cover { min-height: calc((100cqi + 1.25rem) * .28); }
 }

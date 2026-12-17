@@ -649,3 +649,60 @@ def test_a_logo_wider_than_two_to_one_gives_the_letter_and_the_icons_are_drawn_a
 
     assert logo.MAX_LOGO_ASPECT == 2
     assert icons.ICONS_REVISION == 2  # was 1: a phone fetches the icons again
+
+
+# ---- 8. A plain welcome beside the picture (Ruling 3608) ----
+
+COVER_CSS = STATIC / "cover.css"
+PLAIN_FLOOR = "  .welcome-beside > p ~ .cover { min-height: calc((100cqi + 1.25rem) * .28); }"
+
+
+def test_beside_a_plain_welcome_the_picture_may_be_as_low_as_16_9():
+    css = COVER_CSS.read_text(encoding="utf-8")
+    wide = block(css, "@media screen and (min-width: 48rem) {")
+    assert css.count(PLAIN_FLOOR) == 1 and PLAIN_FLOOR in wide
+    # After Ruling 2070's 4 / 3, which a headline welcome and a logo alone keep.
+    assert wide.index("min-height: calc((100cqi + 1.25rem) * .375)") < wide.index(PLAIN_FLOOR)
+    assert len(COVER_CSS.read_bytes()) <= 1700
+
+
+def welcome_section(client):
+    html = client.get("/", **EN).content.decode()
+    return re.search(r'<section class="card welcome welcome-beside".*?</section>', html, re.S).group(0)
+
+
+def test_only_a_plain_welcome_puts_its_paragraph_right_in_the_card(client):
+    from tests.test_cover_style import with_cover
+
+    with_cover(cover_style="beside", welcome_text="Hello families")
+    assert re.search(r'welcome-beside"[^>]*>\s*<p>Hello families</p>\s*<div class="cover cover-beside',
+                     welcome_section(client))
+    with_cover(cover_style="beside", welcome_text="Hello\nfamilies", welcome_style="headline")
+    section = welcome_section(client)
+    assert '<div class="welcome-words"><p class="welcome-lead">Hello</p>' in section
+    assert not re.search(r'welcome-beside"[^>]*>\s*<p', section)
+
+
+BESIDE = """() => {
+  const cover = document.querySelector(".welcome-beside .cover").getBoundingClientRect();
+  return {width: cover.width, height: cover.height,
+          card: document.querySelector(".welcome-beside").getBoundingClientRect().height};
+}"""
+
+
+@needs_chromium
+def test_at_1280_a_short_plain_welcome_is_16_9_and_a_headline_keeps_4_3(client, in_march_2030):
+    from tests.test_cover_style import with_cover
+
+    for day in (4, 5, 6):  # picture cards: the page 64rem wide
+        make_session(title="Forest afternoon", place="Forest hut", starts_at=at(3, day))
+    with_cover(cover_style="beside", layout="cards", welcome_text="Welcome to the club!")  # the wide card
+    plain = site(client, ["/"])
+    with_cover(cover_style="beside", layout="cards", welcome_text="Welcome\nto the club!", welcome_style="headline")
+    headline = site(client, ["/"])
+    found = in_chromium({"plain": plain, "headline": headline},
+                        [{"site": name, "url": "/", "width": 1280, "measure": BESIDE} for name in ("plain", "headline")])
+    (plain, headline) = found
+    assert abs(plain["width"] / plain["height"] - 16 / 9) <= 16 / 9 * .02, plain
+    assert abs(headline["width"] / headline["height"] - 4 / 3) <= 4 / 3 * .02, headline
+    assert headline["card"] - plain["card"] >= 60, found  # was the same 4 / 3 card
