@@ -561,16 +561,19 @@ def masked(html: str) -> str:
 
 
 WELCOME_SHEET = '<link rel="stylesheet" href="/static/signups/welcome.css">'
+PRINT_SHEET = '<link rel="stylesheet" href="/static/signups/home-print.css" media="print">'
 SPOTLIGHT_DOT = re.compile('(<span class="spotlight-when" id="spotlight-when">[^<]*) ·\u00a0')
 
 
 def before_round_74(html: str) -> str:
     """The home page (or its preview) as before round 74: the link to welcome.css, which comes
-    with any welcome text (Ruling 2915), taken out, and the no-break space after the dot of the
-    spotlight's date line (Ruling 2930) a space again. Each found exactly once, so the hashes
-    still say that nothing else changed."""
-    assert html.count(WELCOME_SHEET) == 1
-    html, found = SPOTLIGHT_DOT.subn(r"\1 · ", html.replace(WELCOME_SHEET, ""))
+    with any welcome text (Ruling 2915), and the print sheet, which comes with a spotlight
+    (Ruling 2929), taken out, and the no-break space after the dot of the spotlight's date
+    line (Ruling 2930) a space again. Each found exactly once, so the hashes still say that
+    nothing else changed."""
+    assert html.count(WELCOME_SHEET) == html.count(PRINT_SHEET) == 1
+    html = html.replace(WELCOME_SHEET, "").replace(PRINT_SHEET, "")
+    html, found = SPOTLIGHT_DOT.subn(r"\1 · ", html)
     assert found == html.count('id="spotlight-when"') == 1
     return html
 
