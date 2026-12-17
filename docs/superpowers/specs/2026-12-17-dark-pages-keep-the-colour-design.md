@@ -88,11 +88,16 @@ the gamut ends at L .45.
   tinted, 46 headers turned more than 3° (navy #000020 became grey-violet #3d3d56, 20°, chroma
   .076 → .043). `dark_band` instead raises the lightness, by bisection, to the lowest at which
   the band is 1.5:1 from the cards and the page, in the club colour's hue and chroma: no header
-  of the sweep turns more than 2.3°. Navy #0b2545 gives #243f61 (white: #2d445f), maroon #4a0e0e
-  #682b27 (#633030), dark green #013220 #184632 (#1a4636); black a mid-dark grey, #3e3e3e. The
-  floor is the plan's 1.5:1 from both, which holds the spec's 1.2:1 from the page; 55 of the 743
-  colours are lifted. Below the cards' luminance nothing reaches 1.5:1, so the search starts at
-  the band and only goes up.
+  of the sweep turns more than 2.3°, so the plan's «within 3°» holds on the sweep. It does not
+  hold for every colour: just above the grey threshold, at a chroma of about .02, one level of
+  rounding turns the hue further, up to 4.5° on the review's 52,722 colours and 5.3° on a 3-step
+  grid (#09151b and #e1edf9, chroma .021), where the hue cannot be seen (a difference of about
+  .002 in OKLab); a chroma of .03 to .04 turns at most 3.4°, from .04 at most 2.7°
+  (Ruling 3752g). Navy #0b2545 gives #243f61 (white: #2d445f), maroon #4a0e0e #682b27 (#633030),
+  dark green #013220 #184632 (#1a4636); black a mid-dark grey, #3e3e3e. The floor is the plan's
+  1.5:1 from both, which holds the spec's 1.2:1 from the page; 57 of the sweep's colours are
+  lifted (Ruling 3752g; the 743 are 738 colours, the five extremes being on the grid too). Below
+  the cards' luminance nothing reaches 1.5:1, so the search starts at the band and only goes up.
 - **3750b – How it is written and tested.** `_oklch` gives the hue in degrees; `_srgb` returns
   None outside the gamut (a tolerance of .0005 in linear light); `_oklch_colour` bisects the
   chroma down. `dark_band` is cached like the glow and paper palettes (the pages build their
