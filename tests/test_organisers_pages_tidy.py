@@ -2,7 +2,15 @@
 
 docs/superpowers/specs/2026-12-17-the-organisers-pages-tidy-design.md
 """
+import base64
+import json
+import mimetypes
 import re
+import shutil
+import subprocess
+from html import unescape
+from pathlib import Path
+from urllib.parse import unquote, urljoin, urlsplit
 
 import pytest
 from django.urls import reverse
@@ -19,6 +27,109 @@ def page(client, url, headers=EN):
     response = client.get(url, **headers)
     assert response.status_code == 200, url
     return response.content.decode()
+
+
+# ---- in Chromium, with the scrollbars a desktop shows (Rulings 3152a, 3152b, 3152d) ----
+
+# Node's Playwright, from the project or where npm puts the global packages.
+FIND_CHROMIUM = r"""
+const path = require("path");
+const { chromium } = require(require.resolve("playwright", {
+  paths: [process.cwd(), path.join(path.dirname(process.execPath), "..", "lib", "node_modules")],
+}));
+"""
+# Each visit opens its page at its width, 900 px high, and returns what its `measure`
+# (a JavaScript function) finds there. Chromium asks http://testserver for every file; the
+# answers are the ones `site` collected, so no server runs. Playwright hides the scrollbars
+# by default; a desktop on Windows or Linux shows them, 15 px wide (Ruling 3152a).
+VISIT = FIND_CHROMIUM + r"""
+const fs = require("fs");
+let input = "";
+process.stdin.on("data", (chunk) => (input += chunk));
+process.stdin.on("end", async () => {
+  const { sites, visits } = JSON.parse(input);
+  const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  const seen = [];
+  try {
+    for (const visit of visits) {
+      const files = sites[visit.site];
+      const context = await browser.newContext({ viewport: { width: visit.width, height: 900 } });
+      await context.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        const file = url.host === "testserver" && (files[url.pathname + url.search] || files[url.pathname]);
+        if (!file) return route.fulfill({ status: 404, body: "" });
+        const body = file.path ? fs.readFileSync(file.path) : Buffer.from(file.body, "base64");
+        return route.fulfill({ status: 200, contentType: file.type, body });
+      });
+      const page = await context.newPage();
+      await page.goto("http://testserver" + visit.url);
+      seen.push(await page.evaluate(`(${visit.measure})()`));
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  process.stdout.write(JSON.stringify(seen));
+});
+"""
+
+
+def _chromium_found() -> bool:
+    if shutil.which("node") is None:
+        return False
+    probe = FIND_CHROMIUM + 'process.exit(require("fs").existsSync(chromium.executablePath()) ? 0 : 1);'
+    try:
+        return subprocess.run(["node", "-e", probe], capture_output=True, timeout=60).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+
+
+needs_chromium = pytest.mark.skipif(not _chromium_found(), reason="node's Playwright and its Chromium are not installed")
+
+# What a page asks for: stylesheets, scripts and pictures, and the files their CSS names.
+ASKS_FOR = re.compile(r'<(?:link|script|img)\b[^>]*?\s(?:href|src)="([^"]*)"|url\(\s*["\']?([^"\')]+)')
+
+
+def site(client, urls, headers=EN) -> dict:
+    """The pages and every file they ask for, as Chromium is served them: the pages and our
+    other addresses from the test client, the static files from where Django finds them."""
+    from django.conf import settings
+    from django.contrib.staticfiles import finders
+
+    static = "/" + settings.STATIC_URL.lstrip("/")
+    files, todo = {}, [f"http://testserver{url}" for url in urls]
+    while todo:
+        address = urlsplit(todo.pop())
+        is_static = address.path.startswith(static)
+        key = address.path if is_static or not address.query else f"{address.path}?{address.query}"
+        if address.netloc != "testserver" or key in files:
+            continue
+        files[key] = None
+        if is_static:
+            found = finders.find(unquote(address.path[len(static):]))
+            if not found:
+                continue
+            files[key] = {"path": found, "type": mimetypes.guess_type(found)[0] or "application/octet-stream"}
+            body = Path(found).read_bytes()
+        else:
+            response = client.get(key, **headers)
+            if response.status_code != 200:
+                continue
+            body = b"".join(response.streaming_content) if response.streaming else response.content
+            files[key] = {"body": base64.b64encode(body).decode(), "type": response["Content-Type"]}
+        # The CSS of every file, the files of the pages themselves (not of the pages they link to).
+        if files[key]["type"].startswith("text/css") or key in urls:
+            for asked in ASKS_FOR.findall(body.decode()):
+                todo.append(urljoin(f"http://testserver{key}", unescape(asked[0] or asked[1])))
+    return {key: file for key, file in files.items() if file}
+
+
+def in_chromium(sites, visits) -> list:
+    """What each visit's `measure` found, in the visits' order."""
+    out = subprocess.run(["node", "-e", VISIT], input=json.dumps({"sites": sites, "visits": visits}),
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
 
 
 # ---- task 1: the tools row, sentence case, the header logo (Rulings 3121, 3130, 3131) ----
@@ -67,13 +178,26 @@ def test_the_new_shared_rules_stand_before_the_help_rule_on_every_admin_page(adm
         assert style.endswith(HELP_RULE + TOOLS_RULE), url  # the pinned tail (Rulings 821, 822)
 
 
-def test_the_tools_row_comes_after_the_title_and_the_subtitle(admin_client):
-    """In the page's order the title and the session's title come first, then the tools, so
-    the row in normal flow sits under them (Ruling 3101)."""
+# Where the title, the session's title and the tools row are drawn.
+TOOLS_PLACE = r"""() => {
+  const box = (selector) => {
+    const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
+    return { top, bottom };
+  };
+  return { title: box("#content > h1"), subtitle: box("#content > h2"), tools: box("#content-main > .object-tools") };
+}"""
+
+
+@needs_chromium
+def test_the_tools_row_is_drawn_under_the_title_and_the_subtitle(admin_client):
+    """Measured in Chromium, not read from Django's markup order: from 768 px, where Django
+    pulls the tools up beside the subtitle, the row starts below it (Rulings 3101, 3152d)."""
     s = make_session(title="Wintertreff im Wald mit Punsch, Geschichten am Feuer und Laternenspaziergang")
-    html = page(admin_client, reverse("admin:signups_session_change", args=[s.pk]))
-    h2 = html.index("<h2>Wintertreff im Wald mit Punsch, Geschichten am Feuer und Laternenspaziergang (")
-    assert html.index("<h1>") < h2 < html.index('<ul class="object-tools">')
+    url = reverse("admin:signups_session_change", args=[s.pk])
+    visits = [{"site": "en", "url": url, "width": width, "measure": TOOLS_PLACE} for width in (768, 1280)]
+    for visit, seen in zip(visits, in_chromium({"en": site(admin_client, [url])}, visits)):
+        assert seen["subtitle"]["top"] >= seen["title"]["bottom"], visit["width"]
+        assert seen["tools"]["top"] >= seen["subtitle"]["bottom"], (visit["width"], seen)
 
 
 def test_the_header_logo_is_40px_high(admin_client):
@@ -144,7 +268,9 @@ def test_the_signup_table_is_sized_to_fit_from_768px(admin_client, question):
     # Django's own rules for the hidden first column and a saved row's 2em top are not
     # overridden: only the other cells' sides are set (Ruling 3150e).
     assert "#signups-group td{" not in css and "#signups-group thead th{" not in css
-    assert "padding-top" not in SIGNUPS_FIT_RULE and "padding:8px" not in SIGNUPS_FIT_RULE
+    # The answer column is there with a question, and only then (Ruling 3152d).
+    assert ('<th class="column-answer">' in html) is bool(question)
+    assert html.count('<td class="field-answer">') == (2 if question else 0)  # the row and the empty form
     assert '<input type="number" name="signups-0-adults" value="1" class="vIntegerField"' in html
     assert ('<input type="text" name="signups-0-name" value="' in html
             and 'class="vTextField" maxlength="200"' in html)
@@ -236,16 +362,14 @@ def test_the_date_hierarchy_stays(admin_client):
 
 
 def test_the_order_costs_no_query(admin_client, django_assert_num_queries):
-    from django.db import connection
-    from django.test.utils import CaptureQueriesContext
-
+    """Eight, in its own order and sorted by a heading (Ruling 3152d): the login's session and
+    user, the category filter's choices, the two counts, the rows, and the date hierarchy's two."""
     for hours in (-48, -1, 24, 72):
         at_hours(hours)
     sessions_list(admin_client)  # warm the caches
-    with CaptureQueriesContext(connection) as by_start:
-        sessions_list(admin_client, "?o=2")
-    with django_assert_num_queries(len(by_start)):
-        sessions_list(admin_client)
+    for query in ("", "?o=2"):
+        with django_assert_num_queries(8):
+            sessions_list(admin_client, query)
 
 
 def category_filter(html):
