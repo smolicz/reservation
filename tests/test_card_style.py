@@ -678,9 +678,11 @@ def before_round_79(html: str) -> str:
 
 
 # Round 90's chip on the session page (Rulings 4501, 4521): the home page's, under the facts and,
-# while open, in the card in place of the grey hint «N places left».
-ROOM_CHIP = re.compile(r'<p class="room-chip">\n        <span class="chip [^"]+"><svg [^>]*>.*?</svg>([^<]*)</span>'
-                       r'\n        </p>')
+# while open, in the card in place of the grey hint «N places left». The one under the facts carries
+# «is-open» in the open state, for the columns sheet to hide it beside the card (Ruling 4561c).
+ROOM_CHIP = re.compile(r'<p class="room-chip(?: is-open)?">\n        <span class="chip [^"]+"><svg [^>]*>.*?</svg>'
+                       r'([^<]*)</span>\n        </p>')
+FACTS_CHIP_OPEN = '<p class="room-chip is-open">'
 
 
 WAIT_CHIP = '<span class="chip chip-wait">'
@@ -689,15 +691,16 @@ WAIT_CHIP = '<span class="chip chip-wait">'
 def before_round_90(html: str, session_page=False) -> str:
     """A family page (or its preview) as before round 90: the violet chip's numbered list the
     clock again (Ruling 4504), wherever a full session shows it; on an open session's page with a
-    maximum, the chip under the facts taken out with its line, and the card's chip the grey hint
-    again, each found exactly once; no other page has one. So the hashes still say that nothing
-    else changed."""
+    maximum, the chip under the facts (with its «is-open», Ruling 4561c) taken out with its line,
+    and the card's chip (without it) the grey hint again, each found exactly once; no other page has
+    one. So the hashes still say that nothing else changed."""
     assert html.count(WAIT_CHIP) == html.count(WAIT_CHIP + ICON["list-numbered"])
     html = html.replace(WAIT_CHIP + ICON["list-numbered"], WAIT_CHIP + ICON["clock"])
     found = ROOM_CHIP.findall(html)
-    assert html.count('class="room-chip"') == len(found) == (2 if session_page else 0)
+    assert html.count('class="room-chip') == len(found) == (2 if session_page else 0)
     if session_page:
         first = ROOM_CHIP.search(html)
+        assert first.group(0).startswith(FACTS_CHIP_OPEN) and html.count(FACTS_CHIP_OPEN) == 1
         assert html[first.end()] == "\n" and html.find('<p class="add-to-calendar">', first.end()) == first.end() + 1
         html = html[:first.start()] + html[first.end() + 1:]
         html, changed = ROOM_CHIP.subn(r'<p class="hint">\1</p>', html)

@@ -60,8 +60,9 @@ def columns_css():
     return COLUMNS_CSS.read_text(encoding="utf-8")
 
 
-def test_the_columns_sheet_stays_within_2000_bytes():
-    assert len(COLUMNS_CSS.read_bytes()) <= 2000  # Ruling 3452s (1600 by 3452b, 900 by 3421)
+def test_the_columns_sheet_stays_within_2100_bytes():
+    # Ruling 4561c (2000 by 3452s, 1600 by 3452b, 900 by 3421)
+    assert len(COLUMNS_CSS.read_bytes()) <= 2100
 
 
 def test_every_rule_of_the_columns_sheet_is_for_a_wide_screen():

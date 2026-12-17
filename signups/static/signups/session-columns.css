@@ -8,6 +8,8 @@
     grid-template-rows: repeat(9, auto) 1fr; column-gap: 2rem; align-content: start;
   }
   main:has(> #signup) > * { grid-column: 1; }
+  /* Ruling 4561c: the open card beside the facts shows their chip. */
+  .room-chip.is-open { display: none; }
   main:has(> #signup) > #signup {
     grid-column: 2; grid-row: 1 / -1; align-self: start; margin-block: 1rem 0;
     position: sticky; top: 1rem; scroll-margin-top: 1rem;

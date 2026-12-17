@@ -52,7 +52,9 @@ def test_the_home_pages_chips_include_it_with_their_indentation():
 
 # --- the chip on the session page (Rulings 4501, 4521, 4530, 4531) -------------------------------
 
-ROOM_CHIP = re.compile(r'<p class="room-chip">\n        <span class="(chip [^"]+)">(<svg .*?</svg>)([^<]*)</span>\n        </p>')
+# The chip under the facts carries «is-open» in the open state (Ruling 4561c).
+ROOM_CHIP = re.compile(r'<p class="room-chip(?: is-open)?">\n        <span class="(chip [^"]+)">(<svg .*?</svg>)([^<]*)</span>'
+                       r'\n        </p>')
 
 
 def before_signup(html: str) -> str:
@@ -108,7 +110,7 @@ def test_no_chip_without_a_maximum_or_when_sign_up_is_over(client, values):
 def test_no_day_word_and_no_example_on_the_session_pages_chip(client):
     tonight = timezone.localtime() + timedelta(hours=2)
     html = page(client, a_session(10, 9, starts_at=tonight, is_example=True))
-    chips = re.findall(r'<p class="room-chip">(.*?)</p>', html, re.S)
+    chips = re.findall(r'<p class="room-chip[^"]*">(.*?)</p>', html, re.S)
     assert len(chips) == 2 and all("chip-soon" not in chip and "chip-neutral" not in chip for chip in chips)
 
 
@@ -744,3 +746,50 @@ def test_the_manage_pages_notice_takes_the_flag_once_the_session_has_taken_place
     html = manage(client, make_signup(session, status=status))
     notice = re.search(r'<p class="notice">(<svg .*?</svg>)<span>The session has started', html, re.S)
     assert notice.group(1) == icon(symbol)
+
+
+# One count in the first screen on a laptop (Ruling 4561c, revising 4521): from 60rem the open card
+# stands beside the facts with the same chip, so the chip under the facts carries the open state's
+# class and session-columns.css hides it there.
+from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
+
+FACTS_CHIP = re.compile(r'<p class="(room-chip[^"]*)">')
+
+
+@pytest.mark.parametrize("taken, classes", [(0, ["room-chip is-open", "room-chip"]), (9, ["room-chip is-open", "room-chip"]),
+                                            (10, ["room-chip"])])
+def test_only_the_open_states_chip_under_the_facts_carries_the_class(client, taken, classes):
+    html = page(client, a_session(10, taken))
+    assert FACTS_CHIP.findall(html) == classes
+    assert FACTS_CHIP.findall(before_signup(html)) == classes[:1]
+
+
+def test_the_previews_chip_under_the_facts_carries_it_too(admin_client):
+    html = admin_client.get("/admin/theming/appearance/preview/", {"page": "session"}, **EN).content.decode()
+    assert FACTS_CHIP.findall(html) == ["room-chip is-open", "room-chip"]
+
+
+def test_the_columns_sheet_hides_it_from_60rem():
+    from tests.test_the_session_page import WIDE, columns_css, comments_out, declarations, media_block
+
+    wide = media_block(comments_out(columns_css()), WIDE)
+    assert declarations(wide, ".room-chip.is-open") == "display: none;"
+    assert comments_out(columns_css()).count(".room-chip") == 1
+
+
+SHOWN = r"""async () => {
+  const shown = (element) => !!element && getComputedStyle(element).display !== "none" && element.offsetHeight > 0;
+  return { facts: shown(document.querySelector(".before-signup .room-chip")),
+           card: shown(document.querySelector("#signup .room-chip")) };
+}"""
+
+
+@needs_chromium
+def test_from_60rem_the_open_page_shows_one_chip_and_the_full_page_keeps_its_one(client):
+    open_url = reverse("session_detail", args=[a_session(10, 8).public_id])
+    full_url = reverse("session_detail", args=[a_session(4, 4, title="Singing").public_id])
+    visits = [{"site": "en", "url": url, "width": width, "measure": SHOWN}
+              for url in (open_url, full_url) for width in (390, 959, 960, 1280)]
+    seen = in_chromium({"en": site(client, [open_url, full_url])}, visits)
+    assert seen[:4] == [{"facts": True, "card": True}] * 2 + [{"facts": False, "card": True}] * 2
+    assert seen[4:] == [{"facts": True, "card": False}] * 4

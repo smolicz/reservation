@@ -32,7 +32,7 @@ def session_with(max_people, taken, **values):
 
 def chips(html: str) -> list:
     return [" ".join(re.sub(r"<[^>]+>", " ", chip).split())
-            for chip in re.findall(r'<p class="room-chip">(.*?)</p>', html, re.S)]
+            for chip in re.findall(r'<p class="room-chip[^"]*">(.*?)</p>', html, re.S)]
 
 
 def test_the_session_pages_chip_in_german(client):
