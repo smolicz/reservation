@@ -37,6 +37,12 @@ def camp(**overrides):
     return make_session(starts_at=at(2027, 9, 30, 10), ends_at=at(2027, 10, 13, 16), **overrides)
 
 
+def camp_to_midnight(**overrides):
+    """The camp to the first minute of Thursday 14 October: «10:00–Wed 13 Oct 24:00», wider than
+    16:00 in most fonts (Ruling 2952c)."""
+    return make_session(starts_at=at(2027, 9, 30, 10), ends_at=at(2027, 10, 14, 0), **overrides)
+
+
 @pytest.fixture
 def english(settings):
     settings.LANGUAGE_CODE = "en"
@@ -111,7 +117,7 @@ def test_the_link_card_hours(settings, language, hours):
 
 @pytest.mark.parametrize("stem", STEMS)
 @pytest.mark.parametrize("cover", [True, False])
-@pytest.mark.parametrize("make", [late, camp])
+@pytest.mark.parametrize("make", [late, camp, camp_to_midnight])
 def test_the_link_card_draws_the_whole_range(settings, stem, cover, make):
     """Checked at its narrowest text column: the hours are never cut (Ruling 2927)."""
     settings.LANGUAGE_CODE = "en"
@@ -186,13 +192,17 @@ def test_the_share_picture_draws_the_next_day_whole(settings, stem, language):
 
 @pytest.mark.parametrize("stem", STEMS)
 @pytest.mark.parametrize("language", ["en", "de"])
-def test_a_long_stay_keeps_its_end_on_the_share_picture(settings, stem, language):
+@pytest.mark.parametrize("make, ends", [
+    (camp, {"en": "Wed 13 Oct 16:00", "de": "Mi 13.10. 16:00"}),
+    (camp_to_midnight, {"en": "Wed 13 Oct 24:00", "de": "Mi 13.10. 24:00"}),
+])
+def test_a_long_stay_keeps_its_end_on_the_share_picture(settings, stem, language, make, ends):
     """Ruling 2950k: a line too long for the picture takes the short weekday before it takes
-    an ellipsis, so the end of a camp is never cut."""
+    an ellipsis, so the end of a camp is never cut; also at 24:00 (Ruling 2952c)."""
     settings.LANGUAGE_CODE = language
-    texts = share_picture.texts_for(camp(), stem)
+    texts = share_picture.texts_for(make(), stem)
     line = share_picture.layout(texts, stem).when_line
-    assert line.endswith("16:00") and "…" not in line
+    assert line.endswith(ends[language]) and "…" not in line
     # English months are short («Sept. 30»): the whole line fits; the German one takes «Do».
     assert line == {"en": texts.when, "de": texts.when_short}[language]
     assert line.startswith({"en": "Thursday, ", "de": "Do, "}[language])
