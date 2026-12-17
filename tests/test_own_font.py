@@ -483,3 +483,82 @@ def test_the_editor_and_the_pages_read_no_font_bytes(admin_client, client):
         assert admin_client.get(CHANGE_URL, **EN).status_code == 200
         assert client.get("/", **EN).status_code == 200
     assert selected_blobs(queries) == set()
+
+
+# --- served like the logo (Rulings 5023, 5038) -------------------------------------------------
+
+from theming.models import version_of  # noqa: E402
+
+URL = "/brand/heading-font"
+IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+def test_the_address_is_named():
+    from django.urls import reverse
+
+    assert reverse("brand_heading_font") == URL
+
+
+@pytest.mark.parametrize("data, kind", [(WOFF2, "font/woff2"), (woff(TTF), "font/woff"), (TTF, "font/ttf"),
+                                        (b"OTTO" + TTF[4:], "font/otf")], ids=["woff2", "woff", "ttf", "otf"])
+def test_the_file_is_served_as_uploaded_with_its_type(client, data, kind):
+    store_font(data, kind)
+    response = client.get(URL, **EN)
+    assert response.status_code == 200
+    assert response.content == data
+    assert response["Content-Type"] == kind
+    assert response["X-Content-Type-Options"] == "nosniff"
+    assert response["Content-Security-Policy"] == "default-src 'none'"
+
+
+def test_kept_for_good_only_under_the_current_version(client):
+    appearance = store_font()
+    version = version_of(Appearance.objects.get().updated_at)
+    assert appearance.updated_at and client.get(f"{URL}?v={version}")["Cache-Control"] == IMMUTABLE
+    assert client.get(URL)["Cache-Control"] == "no-cache"
+    assert client.get(f"{URL}?v={version - 1}")["Cache-Control"] == "no-cache"
+
+
+def test_the_same_file_in_every_language_and_for_every_visitor(client):
+    store_font()
+    for headers in (EN, {"HTTP_ACCEPT_LANGUAGE": "de"}, {"HTTP_COOKIE": "django_language=de"}):
+        response = client.get(URL, **headers)
+        assert response.status_code == 200 and not response.has_header("Vary"), headers
+
+
+def test_served_while_another_font_is_chosen(client):
+    """The editor's sample needs it (Ruling 5023)."""
+    store_font(heading_font="classic")
+    assert client.get(URL).content == TTF
+
+
+@pytest.mark.parametrize("fields", [{}, {"heading_font_type": ""}, {"heading_font_file": b""}],
+                         ids=["nothing", "no-type", "no-bytes"])
+def test_not_found_without_bytes_or_type(client, fields):
+    Appearance.load()
+    if fields:
+        store_font()
+        Appearance.objects.update(**fields)
+    assert client.get(URL).status_code == 404
+    assert client.head(URL).status_code == 404
+
+
+def test_head_and_get_only(client):
+    store_font()
+    head = client.head(URL)
+    assert head.status_code == 200 and head["Content-Type"] == "font/ttf" and head.content == b""
+    assert client.post(URL).status_code == 405
+    assert client.options(URL).status_code == 405
+
+
+def test_the_view_reads_the_three_columns_alone(client):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    store_font()
+    with CaptureQueriesContext(connection) as queries:
+        client.get(URL)
+    [query] = [q["sql"] for q in queries if q["sql"].startswith("SELECT")]
+    selected = query.split(" FROM ")[0]
+    assert all(f'"{name}"' in selected for name in ("heading_font_file", "heading_font_type", "updated_at"))
+    assert '"logo"' not in selected and '"cover_large"' not in selected

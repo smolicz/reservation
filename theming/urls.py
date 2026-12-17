@@ -11,6 +11,7 @@ urlpatterns = [
     path("apple-touch-icon-precomposed.png", views.app_icon, {"name": "apple"}),
     re_path(r"^icons/(?P<name>icon-192|icon-512|maskable-512)\.png$", views.app_icon, name="app_icon"),
     path("brand/logo", views.brand_logo, name="brand_logo"),
+    path("brand/heading-font", views.brand_heading_font, name="brand_heading_font"),  # Ruling 5023
     path("brand/cover/large.jpg", views.brand_cover, {"size": "large"}, name="brand_cover_large"),
     path("brand/cover/small.jpg", views.brand_cover, {"size": "small"}, name="brand_cover_small"),
     # A look seen on a phone (round 54): the end first, so no token can stand for it (Ruling 1024).

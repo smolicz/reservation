@@ -74,6 +74,31 @@ def brand_logo(request):
     return _image_response(request, *saved)
 
 
+def _saved_heading_font() -> tuple[bytes, str, datetime] | None:
+    """(bytes, type, updated_at) of the club's own heading font, straight from the database, as
+    the logo's (Ruling 5023). None without bytes or type."""
+    row = Appearance.objects.filter(pk=1).values_list(
+        "heading_font_file", "heading_font_type", "updated_at"
+    ).first()
+    if row is None or not row[0] or not row[1]:
+        return None
+    data, font_type, updated_at = row
+    return bytes(data), font_type, updated_at
+
+
+@require_safe
+def brand_heading_font(request):
+    """The club's own font for the headings, as uploaded, with its type, nosniff and nothing it may
+    load or run (Rulings 5004, 5023, 5038). Served whether or not it is chosen: the editor's sample
+    shows it. The same file in every language, kept for good only under the current version."""
+    saved = _saved_heading_font()
+    if saved is None:
+        raise Http404
+    response = _image_response(request, *saved)
+    response.drop_vary = True
+    return response
+
+
 @require_safe
 def brand_cover(request, size):
     # Only this size's bytes are read; a zero width means "no cover".
