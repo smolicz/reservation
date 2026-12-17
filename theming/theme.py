@@ -108,14 +108,12 @@ def notice_band(palette: Palette) -> str:
     (NOTICE_DARK_CSS)."""
     return mix(palette.accent, palette.card, NOTICE_TINT)
 
-# The session pictures in the club's colours (Rulings 4221-4223, 4228, 4251b): tint.css's cover
-# tints as SVG filters on the <img> itself. CSS grayscale()'s weights and the cover's contrast();
-# the compositing spec's luminosity, which the `color` blend uses; the soft tint's opacity; the
-# cover's dimming on dark pages, of the duotone (its --dim) and of the picture under the soft tint
-# (site.css's brightness).
+# The session pictures in the club's colours (Rulings 4221-4223, 4228, 4251a, 4251b): tint.css's
+# cover tints as SVG filters on the <img> itself. CSS grayscale()'s weights and the cover's
+# contrast(); the soft tint's opacity; the cover's dimming on dark pages, of the duotone (its --dim)
+# and of the picture under the soft tint (site.css's brightness).
 GREY_WEIGHTS = (0.2126, 0.7152, 0.0722)
 DUO_CONTRAST = 1.1
-BLEND_WEIGHTS = (0.3, 0.59, 0.11)
 SOFT_SHARE = 0.35
 DUO_DIM = 0.7
 PICTURE_DIM = 0.85
@@ -239,14 +237,19 @@ def _duo_steps(palette: Palette, deep_share: float, ground: str, pale_share: flo
     return _matrix([grey] * 3) + _matrix([[dim * (1 - d) * p, 0, 0, 0, dim * d] for d, p in zip(deep, pale)])
 
 
-def _soft_rows(palette: Palette, dim: float) -> list:
-    """tint.css's soft tint as rows: the club colour as a `color` blend at .35 over the picture,
-    ``(1 - t) * C + t * (accent + Lum(C) - Lum(accent))``; the picture dimmed first by ``dim``,
-    the layer not (Ruling 4222)."""
-    accent = [int(palette.accent[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    lum = sum(w * a for w, a in zip(BLEND_WEIGHTS, accent))
-    return [[dim * ((1 - SOFT_SHARE) * (i == c) + SOFT_SHARE * BLEND_WEIGHTS[i]) for i in range(3)]
-            + [0, SOFT_SHARE * (accent[c] - lum)] for c in range(3)]
+def _soft_steps(palette: Palette, dim: float) -> str:
+    """tint.css's soft tint drawn as the cover draws it (Ruling 4251a): the club colour at .35 as
+    a `color` blend over the picture, the browser's own blend, which keeps white white and black
+    black; on dark pages over the picture dimmed first by ``dim``, the layer not. The picture's own
+    alpha then cuts the colour off where the picture is transparent."""
+    picture, dimmed = "SourceGraphic", ""
+    if dim != 1:
+        picture = "dim"
+        dimmed = ('<feComponentTransfer in="SourceGraphic" result="dim">'
+                  + "".join(f'<feFunc{c} type="linear" slope="{_number(dim)}"/>' for c in "RGB")
+                  + "</feComponentTransfer>")
+    return (f'{dimmed}<feFlood flood-color="{palette.accent}" flood-opacity="{_number(SOFT_SHARE)}"/>'
+            f'<feBlend in2="{picture}" mode="color"/><feComposite in2="SourceAlpha" operator="in"/>')
 
 
 def picture_filters(light: Palette, dark: Palette, tint: str) -> str:
@@ -256,7 +259,7 @@ def picture_filters(light: Palette, dark: Palette, tint: str) -> str:
     if tint == "duo":
         steps = (_duo_steps(light, 0.65, WHITE, 0.25, 1.0), _duo_steps(dark, 0.45, "#cfccc6", 0.10, DUO_DIM))
     elif tint == "soft":
-        steps = (_matrix(_soft_rows(light, 1.0)), _matrix(_soft_rows(dark, PICTURE_DIM)))
+        steps = (_soft_steps(light, 1.0), _soft_steps(dark, PICTURE_DIM))
     else:
         return ""
     return PICTURE_SVG.format(light=PICTURE_FILTER.format(id="pic-tint", steps=steps[0]),

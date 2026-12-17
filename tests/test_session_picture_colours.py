@@ -260,11 +260,20 @@ def cover_duotone(rgb, deep, pale, dim=1.0):
 
 def cover_soft(rgb, accent, dim=1.0):
     """tint.css's .cover-soft: the club colour as a `color` blend at .35 over the picture, which
-    site.css dims first on dark pages. No ClipColor: the colours below stay in the gamut."""
+    site.css dims first on dark pages. The blend as the compositing spec writes it: the club
+    colour's hue and saturation at the picture's luminosity (SetLum), brought back into the gamut
+    towards that luminosity (ClipColor), so that white stays white and black black."""
+    def lum(colour):
+        return sum(w * c for w, c in zip(LUMINOSITY, colour))
+
     rgb = [dim * c for c in rgb]
-    lum = sum(w * c for w, c in zip(LUMINOSITY, rgb))
-    shift = lum - sum(w * c for w, c in zip(LUMINOSITY, accent))
-    return tuple(0.65 * c + 0.35 * (a + shift) for c, a in zip(rgb, accent))
+    blend = [a + lum(rgb) - lum(accent) for a in accent]
+    level, low, high = lum(blend), min(blend), max(blend)
+    if low < 0:
+        blend = [level + (c - level) * level / (level - low) for c in blend]
+    if high > 1:
+        blend = [level + (c - level) * (1 - level) / (high - level) for c in blend]
+    return tuple(0.65 * c + 0.35 * b for c, b in zip(rgb, blend))
 
 
 def look(**fields) -> Theme:
@@ -309,7 +318,8 @@ def test_a_tint_gives_one_hidden_svg_with_both_filters(tint):
         assert element.tag == "filter" and element.attrib == {"id": element.get("id"), **REGION}
     assert svg.count('color-interpolation-filters="sRGB"') == 2
     assert "display:none" not in svg and "\n" not in svg
-    # Ruling 4251d: under 900 (Ruling 4250a's 600 moved): the duotone in two steps, 774 to 788 bytes.
+    # Ruling 4251d: under 900 (Ruling 4250a's 600 moved): the soft tint's blend is 758 bytes, the
+    # duotone in two steps 774 to 788.
     assert len(svg) < 900
     for step in ElementTree.fromstring(svg).iter("feColorMatrix"):
         assert matrix(step)[3] == [0, 0, 0, 1, 0]  # the alpha as it is
@@ -351,23 +361,45 @@ def test_the_duotone_is_the_covers_in_two_steps(accent, second):
                 name, rgb)
 
 
-@pytest.mark.parametrize("accent", ["#1f6f5c", "#d52b1e", "#1f4e8c"])
-def test_the_soft_tint_is_the_covers_in_one_matrix(accent):
-    """Ruling 4222: the colour blend at .35 is linear too while nothing clips; on dark pages the
-    picture is dimmed to .85 first, as site.css dims the cover under its layer."""
+@pytest.mark.parametrize("accent", ["#1f6f5c", "#d52b1e", "#1f4e8c", "#f2c500"])
+def test_the_soft_tint_is_the_covers_blend(accent):
+    """Ruling 4251a: the filter paints what tint.css's soft cover paints, the mode's club colour at
+    .35 as a `color` blend over the picture, the browser's own blend (one matrix could not clip as
+    it does); on dark pages over the picture dimmed to .85 first, the layer not; the picture's alpha
+    cuts the colour off. The pixels against the cover's: in Chromium, below."""
     theme = look(session_tint="soft", accent=accent)
-    found = matrices(theme.picture_filters)
-    for name, palette, dim in (("pic-tint", theme.light, 1.0), ("pic-tint-dark", theme.dark, 0.85)):
-        for rgb in ((0.8, 0.4, 0.35), (0.3, 0.45, 0.8), (0.5, 0.5, 0.5), (0.6, 0.7, 0.5)):
-            assert through(found[name], rgb) == pytest.approx(
-                cover_soft(rgb, channels(palette.accent), dim), abs=0.6 / 255), (name, rgb)
+    found = filters(theme.picture_filters)
+    assert [step.tag for step in found["pic-tint"]] == ["feFlood", "feBlend", "feComposite"]
+    assert [step.tag for step in found["pic-tint-dark"]] == ["feComponentTransfer", "feFlood", "feBlend", "feComposite"]
+    dimming, *dark = found["pic-tint-dark"]
+    assert dimming.attrib == {"in": "SourceGraphic", "result": "dim"}
+    assert [(step.tag, step.attrib) for step in dimming] == [
+        (f"feFunc{c}", {"type": "linear", "slope": "0.85"}) for c in "RGB"]
+    for (flood, blend, cut), palette, picture in ((found["pic-tint"], theme.light, "SourceGraphic"),
+                                                  (dark, theme.dark, "dim")):
+        assert flood.attrib == {"flood-color": palette.accent, "flood-opacity": "0.35"}
+        assert blend.attrib == {"in2": picture, "mode": "color"}  # over the picture, the flood just before
+        assert cut.attrib == {"in2": "SourceAlpha", "operator": "in"}
 
 
-def test_the_matrices_for_the_default_colours():
+def test_the_cover_models_keep_white_and_black():
+    """The models the Chromium tests compare the pictures with (Ruling 4251c): ClipColor keeps a
+    white and a black picture white and black under the soft tint, whatever the club colour, and
+    the duotone's grey is clamped as contrast() clamps it."""
+    for accent in ("#1f6f5c", "#f2c500", "#1b2a5e", "#b4462b"):
+        assert cover_soft((1, 1, 1), channels(accent)) == pytest.approx((1, 1, 1))
+        for dim in (1.0, 0.85):  # dimmed, white is a light grey, which takes the tint
+            assert cover_soft((0, 0, 0), channels(accent), dim) == pytest.approx((0, 0, 0))
+    deep, pale = (0.1, 0.2, 0.3), (0.9, 0.8, 0.7)
+    assert cover_duotone((1, 1, 1), deep, pale) == pytest.approx(cover_duotone((0.96, 0.96, 0.96), deep, pale))
+    assert cover_duotone((0, 0, 0), deep, pale) == pytest.approx(deep)
+
+
+def test_the_filters_for_the_default_colours():
     """Pinned once, so a change of formula is seen: the club colour #1f6f5c with the second
     colour #e8a33d, light and dark, both tints."""
     duo = matrices(look(session_tint="duo", accent="#1f6f5c", second_colour="#e8a33d").picture_filters)
-    soft = matrices(look(session_tint="soft", accent="#1f6f5c", second_colour="#e8a33d").picture_filters)
+    soft = look(session_tint="soft", accent="#1f6f5c", second_colour="#e8a33d").picture_filters
     theme = look(accent="#1f6f5c", second_colour="#e8a33d")
     modes = (("pic-tint", theme.light, 0.65, "#ffffff", 0.25, 1.0),
              ("pic-tint-dark", theme.dark, 0.45, "#cfccc6", 0.1, 0.7))
@@ -378,14 +410,16 @@ def test_the_matrices_for_the_default_colours():
         deep, pale = lab_mix(palette.accent, "#000000", deep_share), lab_mix(palette.second, ground, pale_share)
         for c in range(3):
             assert colours[c] == pytest.approx([dim * (1 - deep[c]) * pale[c], 0, 0, 0, dim * deep[c]], abs=5e-5)
-    accent = channels(theme.light.accent)
-    lum = sum(w * a for w, a in zip(LUMINOSITY, accent))
-    for c in range(3):
-        row = [0.65 * (i == c) + 0.35 * LUMINOSITY[i] for i in range(3)]
-        assert soft["pic-tint"][0][c] == pytest.approx([*row, 0, 0.35 * (accent[c] - lum)], abs=5e-5)
-        dark = channels(theme.dark.accent)
-        offset = 0.35 * (dark[c] - sum(w * a for w, a in zip(LUMINOSITY, dark)))
-        assert soft["pic-tint-dark"][0][c] == pytest.approx([0.85 * v for v in row] + [0, offset], abs=5e-5)
+    assert (theme.light.accent, theme.dark.accent) == ("#1f6f5c", "#599486")
+    region = 'x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"'
+    blend = ('<feFlood flood-color="{}" flood-opacity="0.35"/><feBlend in2="{}" mode="color"/>'
+             '<feComposite in2="SourceAlpha" operator="in"/>')
+    assert soft == (
+        '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">'
+        f'<filter id="pic-tint" {region}>{blend.format("#1f6f5c", "SourceGraphic")}</filter>'
+        f'<filter id="pic-tint-dark" {region}><feComponentTransfer in="SourceGraphic" result="dim">'
+        + "".join(f'<feFunc{c} type="linear" slope="0.85"/>' for c in "RGB") +
+        f'</feComponentTransfer>{blend.format("#599486", "dim")}</filter></svg>')
 
 
 def test_red_and_blue_end_up_close_in_club_colours():
@@ -1057,6 +1091,103 @@ def test_in_chromium_oklab_mix_is_the_browsers_color_mix():
     for index, (a, b, share) in enumerate(mixes):
         drawn = image.getpixel((index * 10 + 5, 5))
         assert close(drawn, tuple(255 * c for c in oklab_mix(a, b, share)), 2), (a, b, share, drawn)
+
+
+# --- the pictures beside the cover (Ruling 4251c) -------------------------------------------------
+
+# A lossless test card: every grey from 0 to 255, then black, white, the primaries and the
+# secondaries, and the yellow and the navy club colours; 10 px patches, 32 to a row, drawn at their
+# own size, so that each patch's centre is the file's colour.
+PATCH, COLUMNS = 10, 32
+PATCHES = ([(grey, grey, grey) for grey in range(256)] + [(0, 0, 0), (255, 255, 255)]
+           + [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0), (0, 255, 255), (255, 0, 255)]
+           + [(242, 197, 0), (27, 42, 94)])
+# The default club colour, a light one, a dark one, and a club colour with a second colour.
+AGAINST_THE_COVER = {"default": {}, "yellow": {"accent": "#f2c500"}, "navy": {"accent": "#1b2a5e"},
+                     "two colours": {"accent": "#b4462b", "second_colour": "#2f5d8a"}}
+# The cover and the hero side by side, once every picture is decoded.
+BESIDE = r"""
+await page.evaluate(async () => Promise.all([...document.images].map((img) => img.decode())));
+await page.waitForTimeout(100);
+const shots = {};
+for (const [name, selector] of [["cover", ".cover"], ["hero", ".session-hero"]]) {
+  shots[name] = (await page.locator(selector).screenshot()).toString("base64");
+}
+return shots;
+"""
+
+
+def card_png() -> bytes:
+    from PIL import Image
+
+    image = Image.new("RGB", (COLUMNS * PATCH, -(-len(PATCHES) // COLUMNS) * PATCH))
+    for index, colour in enumerate(PATCHES):
+        x, y = index % COLUMNS * PATCH, index // COLUMNS * PATCH
+        image.paste(colour, (x, y, x + PATCH, y + PATCH))
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+def beside_the_cover(theme: Theme, tint: str, width: int, height: int) -> str:
+    """The card as tint.css's cover and as a session's large picture, with the page's own CSS,
+    site.css, pic-colours.css and tint.css in the home page's order, and the theme's filters."""
+    sheets = "".join(f'<link rel="stylesheet" href="{static(f"signups/{name}")}">'
+                     for name in ("site.css", "pic-colours.css", "tint.css"))
+    size = (f"display:block;width:{width}px;height:{height}px;aspect-ratio:auto;object-fit:fill;"
+            "border-radius:0;margin:0")
+    return (f'<!doctype html><html data-mode="{theme.mode}"><head><style>{theme.page_css}</style>{sheets}'
+            f"<style>body{{margin:0}}</style></head><body>{theme.picture_filters}"
+            f'<div class="cover cover-{tint}" style="{size}"><img src="/card.png" alt=""></div>'
+            f'<img class="session-hero" src="/card.png" alt="" style="{size}"></body></html>')
+
+
+@needs_chromium
+def test_in_chromium_the_pictures_match_the_cover_at_every_tone():
+    """Ruling 4251c: the session picture is the cover's tint, also where the cover's own drawing
+    clips (the `color` blend's ClipColor, the contrast's clamp): every patch's centre within 3/255
+    of the cover's, for four looks, light and dark, both tints. The cover is the models' above
+    within 3/255 too, at every patch, so the other tests may compare with them."""
+    from django.contrib.staticfiles import finders
+    from PIL import Image
+
+    card = card_png()
+    width, height = Image.open(io.BytesIO(card)).size
+    files = {static(f"signups/{name}"): {"path": finders.find(f"signups/{name}"), "type": "text/css"}
+             for name in ("site.css", "pic-colours.css", "tint.css")}
+    files["/card.png"] = {"body": base64.b64encode(card).decode(), "type": "image/png"}
+    sites, visits, themes = {}, [], {}
+    for look_name, fields in AGAINST_THE_COVER.items():
+        for dark_mode in ("off", "on"):
+            for tint in ("soft", "duo"):
+                theme = theme_from(Appearance(session_tint=tint, cover_tint=tint, dark_mode=dark_mode, **fields))
+                case = f"{look_name} {theme.mode} {tint}"
+                themes[case] = theme, tint
+                page = beside_the_cover(theme, tint, width, height).encode()
+                sites[case] = files | {"/": {"body": base64.b64encode(page).decode(), "type": "text/html"}}
+                visits.append({"site": case, "url": "/", "width": width + 40, "height": 2 * height + 40,
+                               "play": BESIDE})
+    assert len(visits) == 16
+    worst, failing, unlike_the_models = {}, [], []
+    for visit, shots in zip(visits, played(sites, visits)):
+        theme, tint = themes[visit["site"]]
+        cover, hero = (Image.open(io.BytesIO(base64.b64decode(shots[name]))).convert("RGB")
+                       for name in ("cover", "hero"))
+        assert cover.size == hero.size == (width, height), visit["site"]
+        found, tinted_at_all = [], 0
+        for index, colour in enumerate(PATCHES):
+            centre = (index % COLUMNS * PATCH + PATCH // 2, index // COLUMNS * PATCH + PATCH // 2)
+            drawn, picture = cover.getpixel(centre), hero.getpixel(centre)
+            found.append((max(abs(a - b) for a, b in zip(drawn, picture)), colour, drawn, picture))
+            modelled = [255 * c for c in as_the_cover(theme, tint, theme.mode == "dark", [c / 255 for c in colour])]
+            if not close(drawn, modelled, 3):
+                unlike_the_models.append((visit["site"], colour, drawn, modelled))
+            tinted_at_all = max(tinted_at_all, max(abs(a - b) for a, b in zip(drawn, colour)))
+        assert tinted_at_all > 40, visit["site"]  # the cover is tinted: not a comparison of two plain cards
+        worst[visit["site"]] = max(found)
+        failing += [(visit["site"], *patch) for patch in found if patch[0] > 3]
+    assert not failing, (len(failing), worst)
+    assert not unlike_the_models, unlike_the_models[:5]
 
 
 # --- the editor's previews (Rulings 4207, 4233, 4241, 4243; plan task 5) --------------------------
