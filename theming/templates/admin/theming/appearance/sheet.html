@@ -325,14 +325,25 @@ document.addEventListener("DOMContentLoaded", function () {
         {% translate "For print, a similar plain font such as Arial." %}</dd>{% endif %}
       {% endfor %}</dl>
       <dl class="sizes">
+        {# Translators: on «Your look on one sheet», before the editor's choice for the headings («Standard», «Large» or «Capitals»), as the editor's label «Headings». #}
+        <dt>{% translate "Headings" %}:</dt>
+        <dd>{{ headings }}</dd>
         {# Translators: on «Your look on one sheet», a size step of the club's pages: the page's title. #}
         <dt>{% translate "Heading" %}:</dt>
-        {# Translators: on «Your look on one sheet»; %(size)s and %(phone)s are numbers of pixels. #}
-        <dd>{% blocktranslate with size=sizes.heading phone=sizes.phone %}{{ size }} px, bold ({{ phone }} px on phones){% endblocktranslate %}</dd>
+        {% if theme.heading_style == "large" %}{# Translators: on «Your look on one sheet» with the headings «Large»; %(size)s and %(phone)s are numbers of pixels. #}
+        <dd>{% blocktranslate with size=sizes.heading phone=sizes.phone %}{{ size }} px, extra bold ({{ phone }} px on phones){% endblocktranslate %}</dd>
+        {% elif theme.heading_style == "capitals" %}{# Translators: on «Your look on one sheet» with the headings «Capitals»: the titles are written in capital letters; %(size)s and %(phone)s are numbers of pixels. #}
+        <dd>{% blocktranslate with size=sizes.heading phone=sizes.phone %}{{ size }} px, extra bold, in capitals ({{ phone }} px on phones){% endblocktranslate %}</dd>
+        {% else %}{# Translators: on «Your look on one sheet»; %(size)s and %(phone)s are numbers of pixels. #}
+        <dd>{% blocktranslate with size=sizes.heading phone=sizes.phone %}{{ size }} px, bold ({{ phone }} px on phones){% endblocktranslate %}</dd>{% endif %}
         {# Translators: on «Your look on one sheet», a size step of the club's pages: the headings of the parts of a page. #}
         <dt>{% translate "Subheading" %}:</dt>
-        {# Translators: on «Your look on one sheet»; %(size)s is a number of pixels. #}
-        <dd>{% blocktranslate with size=sizes.subheading %}{{ size }} px, bold{% endblocktranslate %}</dd>
+        {% if theme.heading_style == "large" %}{# Translators: on «Your look on one sheet» with the headings «Large»; %(size)s is a number of pixels. #}
+        <dd>{% blocktranslate with size=sizes.subheading %}{{ size }} px, extra bold{% endblocktranslate %}</dd>
+        {% elif theme.heading_style == "capitals" %}{# Translators: on «Your look on one sheet» with the headings «Capitals»: the headings are written in capital letters; %(size)s is a number of pixels. #}
+        <dd>{% blocktranslate with size=sizes.subheading %}{{ size }} px, extra bold, in capitals{% endblocktranslate %}</dd>
+        {% else %}{# Translators: on «Your look on one sheet»; %(size)s is a number of pixels. #}
+        <dd>{% blocktranslate with size=sizes.subheading %}{{ size }} px, bold{% endblocktranslate %}</dd>{% endif %}
         <dt>{% translate "Text" %}:</dt>
         <dd>{{ sizes.text }} px</dd>
       </dl>

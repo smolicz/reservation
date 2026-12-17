@@ -816,6 +816,7 @@ WORST = {
     "second_colour": "#777777", "background": "glow", "dark_mode": "on", "header": "second",
     "pattern": "waves", "edge": "wave", "corners": "round", "buttons": "outlined", "card_style": "bold",
     "font": "legible", "heading_font": "classic", "text_size": "larger",
+    "heading_style": "capitals",  # the longest size steps since round 88 (Ruling 4370h)
 }
 A4_LOOKS = {
     "green": {},

@@ -978,3 +978,84 @@ def test_a_shuffle_of_the_letters_keeps_the_headings(style):
     for snap in (begin, *presses, back):
         assert snap["values"]["heading_style"] == style
         assert not any(event[0] == "heading_style" for event in snap["events"])
+
+
+# --- the look on one sheet (Ruling 4347; plan task 5) -----------------------------------------------
+
+from tests.test_look_on_one_sheet import URL as SHEET_URL  # noqa: E402
+from tests.test_look_on_one_sheet import sheet as sheet_page  # noqa: E402
+from tests.test_look_on_one_sheet import words  # noqa: E402
+from theming.look_sheet import HEADING_STYLE_REM, font_sizes  # noqa: E402
+
+SHEET_TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/sheet.html"
+
+
+def test_the_sheets_sizes_are_headings_css():
+    """As round 86 reads site.css: the page title's clamp and the subheading of each style."""
+    css = HEADINGS_CSS.read_text(encoding="utf-8")
+    assert "html[data-headings=large] h1{font-size:clamp(1.75rem,8vw,2.8rem);font-weight:800;" in css
+    assert "html[data-headings=large] h2:not(.dates-label){font-size:1.5rem;font-weight:800;" in css
+    assert "html[data-headings=capitals] h1{font-size:clamp(1.25rem,5vw,1.75rem)}" in css
+    assert "html[data-headings=capitals] h2:not(.dates-label){font-size:1.0625rem;" in css
+    assert HEADING_STYLE_REM == {"large": (2.8, 1.75, 1.5), "capitals": (1.75, 1.25, 1.0625)}
+
+
+@pytest.mark.parametrize(("style", "usual", "larger"), [
+    ("standard", {"heading": 34, "phone": 26, "subheading": 20, "text": 17},
+     {"heading": 38, "phone": 29, "subheading": 23, "text": 19}),
+    ("large", {"heading": 45, "phone": 28, "subheading": 24, "text": 17},
+     {"heading": 50, "phone": 32, "subheading": 27, "text": 19}),
+    ("capitals", {"heading": 28, "phone": 20, "subheading": 17, "text": 17},
+     {"heading": 32, "phone": 23, "subheading": 19, "text": 19}),
+])
+def test_the_size_steps_follow_the_style(style, usual, larger):
+    """The body's text is 17 px, and with Larger the larger sizes lead, the standard ones in the
+    note (round 86's review, Ruling 4151a)."""
+    assert font_sizes(theme_from(Appearance(heading_style=style))) == usual
+    assert font_sizes(theme_from(Appearance(heading_style=style, text_size="larger"))) == {
+        **larger, "standard": {key: usual[key] for key in ("heading", "subheading", "text")}}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("style", "said"), [
+    ("standard", "Headings: Standard · Heading: 34 px, bold (26 px on phones) · Subheading: 20 px, bold · "
+                 "Text: 17 px"),
+    ("large", "Headings: Large · Heading: 45 px, extra bold (28 px on phones) · Subheading: 24 px, extra bold · "
+              "Text: 17 px"),
+    ("capitals", "Headings: Capitals · Heading: 28 px, extra bold, in capitals (20 px on phones) · "
+                 "Subheading: 17 px, extra bold, in capitals · Text: 17 px"),
+])
+def test_the_sheet_names_the_style_and_its_sizes(admin_client, style, said):
+    set_appearance(heading_style=style)
+    html = sheet_page(admin_client)
+    sizes = re.search(r'<dl class="sizes">(.*?)</dl>', html, re.S).group(1)
+    found = " · ".join(f"{words(term)} {words(desc)}" for term, desc in
+                       re.findall(r"<dt>(.*?)</dt>\s*<dd>(.*?)</dd>", sizes, re.S))
+    assert found == said
+    assert "With the text size" not in words(html)
+
+
+@pytest.mark.django_db
+def test_the_larger_note_follows_the_style(admin_client):
+    set_appearance(heading_style="large", text_size="larger")
+    assert ("With the text size “Standard”: heading 45 px, subheading 24 px, text 17 px."
+            in words(sheet_page(admin_client)))
+
+
+@pytest.mark.django_db
+def test_the_sheet_wears_no_style_of_its_own(admin_client):
+    """The sheet is an organisers' page (Ruling 4325): it names the style, it does not wear it."""
+    set_appearance(heading_style="capitals")
+    html = sheet_page(admin_client)
+    assert "data-headings" not in html and "headings.css" not in html
+
+
+def test_the_sheets_new_words_have_translators_comments():
+    source = SHEET_TEMPLATE.read_text(encoding="utf-8")
+    for msgid in ("{{ size }} px, extra bold ({{ phone }} px on phones)", "{{ size }} px, extra bold",
+                  "{{ size }} px, extra bold, in capitals ({{ phone }} px on phones)",
+                  "{{ size }} px, extra bold, in capitals"):
+        block = "%}" + msgid + "{% endblocktranslate %}"
+        assert block in source, msgid
+        before = source[:source.index(block)]
+        assert before.rindex("{# Translators:") > before.rindex("</dd>"), msgid

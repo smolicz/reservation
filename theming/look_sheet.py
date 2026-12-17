@@ -35,6 +35,10 @@ FONT_SOURCES = {
 # clamp(1.6rem, 5vw, 2.1rem) at weight 750, h2 1.25rem at 700, the body's text 1.0625rem. A test
 # reads each from its own rule there, so a change fails rather than the sheet telling an old size.
 HEADING_REM, HEADING_PHONE_REM, SUBHEADING_REM, TEXT_REM = 2.1, 1.6, 1.25, 1.0625
+# Round 88's heading styles (Ruling 4347) as signups/static/signups/headings.css sets them, in rem:
+# the page title's size, its size on phones and the subheading's, all at weight 800. A test reads
+# them from that file too. Standard keeps site.css's steps above.
+HEADING_STYLE_REM = {"large": (2.8, 1.75, 1.5), "capitals": (1.75, 1.25, 1.0625)}
 ROOT_PX = 16
 LARGER = 1.125  # Theme.text_size "larger": html{font-size:112.5%}
 # The logo's types as the upload takes them, with the extension a download gets.
@@ -376,13 +380,16 @@ def font_rows(theme: Theme) -> list[dict]:
 
 
 def font_sizes(theme: Theme) -> dict:
-    """The size steps in pixels (Rulings 4126, 4151a): the club's own text size on the main line;
-    with Larger, the standard sizes under ``standard`` for the note."""
+    """The size steps in pixels, those of the saved heading style (Rulings 4126, 4151a, 4347): the
+    club's own text size on the main line; with Larger, the standard sizes under ``standard`` for
+    the note."""
+    heading, phone, subheading = HEADING_STYLE_REM.get(
+        theme.heading_style, (HEADING_REM, HEADING_PHONE_REM, SUBHEADING_REM))
     larger = theme.text_size == "larger"
-    sizes = {"heading": _px(HEADING_REM, larger), "phone": _px(HEADING_PHONE_REM, larger),
-             "subheading": _px(SUBHEADING_REM, larger), "text": _px(TEXT_REM, larger)}
+    sizes = {"heading": _px(heading, larger), "phone": _px(phone, larger),
+             "subheading": _px(subheading, larger), "text": _px(TEXT_REM, larger)}
     if larger:
-        sizes["standard"] = {"heading": _px(HEADING_REM), "subheading": _px(SUBHEADING_REM), "text": _px(TEXT_REM)}
+        sizes["standard"] = {"heading": _px(heading), "subheading": _px(subheading), "text": _px(TEXT_REM)}
     return sizes
 
 
@@ -513,6 +520,7 @@ def sheet_context(appearance: Appearance, today=None) -> dict:
         "grid": contrast_grid(theme),
         "fonts": font_rows(theme),
         "sizes": font_sizes(theme),
+        "headings": Appearance.HeadingStyle(theme.heading_style).label,  # Ruling 4347
         "logo": logo_facts(theme, appearance),
         "icons": icon_facts(theme),
         "shapes": shapes(theme),
