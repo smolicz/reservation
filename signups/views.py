@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from email.utils import parseaddr
 
@@ -202,11 +203,20 @@ def session_detail(request, public_id):
             status = 429
         elif form.is_valid():
             sent_url = reverse("signup_sent", args=[session.public_id])
+            query = []
             if form.cleaned_data.get("answer"):
                 # The page says where an answer is changed, to everyone who gave one, and only
                 # that one was given, never the answer: it looks the same whether or not the
                 # address was signed up already (Rulings 1624, 1666).
-                sent_url += "?answered=1"
+                query.append("answered=1")
+            size = form.cleaned_data["adults"] + form.cleaned_data["children"]
+            if services.party_would_wait(session, size):
+                # The party typed would go on the waiting list: its size, from what was typed and
+                # the places left only, so the redirect is the same for a known address, a new
+                # one and the honeypot; the sent page works it out again (Rulings 4401, 4422).
+                query.append(f"wait={size}")
+            if query:
+                sent_url += "?" + "&".join(query)
             if form.cleaned_data["website"]:
                 return redirect(sent_url)
             try:
@@ -343,11 +353,24 @@ def club_calendar(request):
     return response
 
 
+# The sent page's ?wait=: a party's size, up to three ASCII digits (Ruling 4422).
+PARTY_SIZE = re.compile(r"[0-9]{1,3}")
+
+
 @require_safe
 def signup_sent(request, public_id):
     session = get_object_or_404(Session, public_id=public_id)
     answered = request.GET.get("answered") == "1"  # the form sent held an answer (Ruling 1666)
-    return render(request, "signups/signup_sent.html", {"session": session, "answered": answered})
+    # The flag is never trusted: the party it names must still wait now, on a session that takes
+    # sign-ups. A forged one changes words for the one who typed it, never a link (Ruling 4422).
+    size = request.GET.get("wait", "")
+    waiting = bool(
+        PARTY_SIZE.fullmatch(size) and session.is_open() and services.party_would_wait(session, int(size))
+    )
+    context = {"session": session, "answered": answered, "waiting": waiting}
+    if waiting:
+        context["moves_up"] = services.moves_up_automatically()
+    return render(request, "signups/signup_sent.html", context)
 
 
 def _see_my_sent() -> HttpResponseRedirect:

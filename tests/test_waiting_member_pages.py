@@ -84,7 +84,8 @@ def test_full_session_page_promises_nothing_the_module_cannot_keep(client, setti
 def test_full_session_form_posts_a_signup(client):
     s = full_session()
     r = client.post(reverse("session_detail", args=[s.public_id]), FORM, **EN)
-    assert r.status_code == 302 and r.url == reverse("signup_sent", args=[s.public_id])
+    # The party of two would wait: the sent page is told so (Ruling 4422).
+    assert r.status_code == 302 and r.url == reverse("signup_sent", args=[s.public_id]) + "?wait=2"
     assert Signup.objects.get(email="anna@example.ch").status == Signup.Status.PENDING
 
 

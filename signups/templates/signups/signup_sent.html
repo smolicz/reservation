@@ -1,23 +1,29 @@
 {% extends "signups/base.html" %}
-{% load i18n static typography %}
+{% load i18n static typography daywords %}
 {% block title %}{% translate "Check your email" %} – {{ session.title }} – {{ club_name }}{% endblock %}
 {% block scripts %}<script src="{% static 'signups/address.js' %}" defer></script>{% endblock %}
 {% block content %}
 <div class="hero hero-mail">{% include "signups/icons/mail.svg" %}</div>
 <h1 class="centred">{% translate "Check your email" %}</h1>
 <p class="title centred"><a href="{% url 'session_detail' session.public_id %}">{{ session.title|nobreak }}</a></p>
-{# Shown by address.js, only in the tab where the address was just typed (Rulings 270-272). #}
+{# Which date: the short date the email's subject names, then the times (Rulings 4402, 4424, 4442). #}<p class="hint centred">{{ session.starts_at|chip_date }} ·&nbsp;{{ session.starts_at|time_range:session.ends_at }}</p>
+{% if waiting %}{# A fact about the session, true for every party that typed this (Ruling 4423). #}<p class="centred"><span class="chip chip-wait">{% include "signups/icons/clock.svg" %}{% translate "Full, waiting list open" %}</span></p>
+{% endif %}{# Shown by address.js, only in the tab where the address was just typed (Rulings 270-272). #}
 <div class="sent-to centred" data-session="{{ session.public_id }}" hidden>
   {# Translators: on the "Check your email" page. Keep {address}: the address the email went to goes there, in bold. #}
   <p data-sent-to="{% translate "We sent the email to {address}." %}"></p>
   <p>{% translate "Not your address?" %} <a href="{% url 'session_detail' session.public_id %}#fix-address">{% translate "Sign up again with the right address" %}</a></p>
 </div>
 <ol class="steps card" role="list">
-  <li>{% translate "Open the email we have just sent you." %}</li>
-  <li>{% translate "Tap the link in it. Your sign-up counts once you have opened that link." %}</li>
+  <li>{% translate "Open the email we have just sent you." %}</li>{% if not waiting %}
+  <li>{% translate "Tap the link in it. Your sign-up counts once you have opened that link." %}</li>{% elif moves_up %}{# Translators: on the "Check your email" page, the second step when the party typed does not fit the places left. #}
+  <li>{% translate "Tap the link in it to join the waiting list. If a place becomes free, you get it automatically and we email you." %}</li>{% else %}{# Translators: on the "Check your email" page, the second step when the party typed does not fit the places left and the club hands out freed places itself. #}
+  <li>{% translate "Tap the link in it to join the waiting list. If a place becomes free, the club will contact you." %}</li>{% endif %}
 </ol>
 {% if answered %}{# Translators: on the "Check your email" page, when the form sent held an answer to the session's question. Shown to everyone who answered: a family already signed up keeps the answer it gave before and changes it on the page the email links to. #}
 <p class="hint">{% translate "Already signed up? Then your earlier answer stays; you can change it with the link in the email." %}</p>
+{% elif waiting %}{# Translators: on the "Check your email" page of a full session, for a family whose address was already signed up: that email holds the link to their sign-up, not to the waiting list. #}
+<p class="hint">{% translate "Already signed up? Then the link in the email takes you to your sign-up." %}</p>
 {% endif %}<p class="hint">{% translate "Nothing there after a few minutes? Check the spam folder, or sign up again." %}</p>
 <p><a class="button secondary" href="{% url 'session_detail' session.public_id %}">{% translate "Back to the session" %}</a></p>
 {% endblock %}

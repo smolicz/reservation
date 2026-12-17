@@ -128,10 +128,19 @@ def has_waiting(session: Session) -> bool:
     return session.signups.filter(status=Signup.Status.WAITING).exists()
 
 
+def party_would_wait(session: Session, size: int, exclude: Signup | None = None) -> bool:
+    """A party of ``size`` confirming now would go on the waiting list: the session has a
+    maximum, the party is no bigger than it, and it does not fit the places left, ``exclude``'s
+    own places counted as free (Ruling 4422). One SUM query; none without a maximum."""
+    if session.max_people is None or _too_big(session, size):
+        return False
+    return size > session.places_left(exclude=exclude)
+
+
 def would_wait(signup: Signup) -> bool:
     """Confirming now would put the party on the waiting list: it fits into the
     session, but not into the places left."""
-    return not _too_big(signup.session, signup.party_size) and not fits_now(signup)
+    return party_would_wait(signup.session, signup.party_size, exclude=signup)
 
 
 def _give_place(signup: Signup, now) -> None:
