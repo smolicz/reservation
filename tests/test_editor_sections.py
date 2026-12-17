@@ -366,7 +366,7 @@ def test_from_54rem_of_form_a_grid_with_the_previews_sticky():
 
 
 # Round 73: a tick-box's label takes the row, not the label column's 160 px (Rulings 2069, 2072).
-TICK = ".appearance-fields .vCheckboxLabel{width:auto;min-width:0;flex:1 1 0}"
+TICK = ".appearance-fields .vCheckboxLabel{width:auto;min-width:0;flex:0 1 auto}"
 # The container block as round 70 left it (its lines are pinned above); round 73 adds nothing to it.
 WIDE_SHA256 = "8609c4e10fe7f7a9e93cc86ab83c1f39a41bf7e847c657efa581633313842fe9"
 

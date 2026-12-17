@@ -182,3 +182,11 @@ pinned). signs.css is 1,438 bytes of 1,500, cover.css 1,498 of 1,600. No new wor
   sidebar's current link (`a[aria-current="page"]`) for contrast. Django's category list
   reports the same in the same mode, so it predates this round.
 
+
+## 7. Code review (Rulings 2081a–2081b)
+
+- **2081a.** The tick-box label is as wide as its words (`flex:0 1 auto` in place of
+  `flex:1 1 0`): it stays on one line where there is room and wraps inside the row where
+  there is not, and the empty space to its right no longer ticks the box.
+- **2081b.** The tour's long-welcome step says the text runs on beside the picture, past its
+  lower edge.
