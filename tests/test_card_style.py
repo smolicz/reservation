@@ -605,12 +605,24 @@ CHIPS_BEFORE_80 = (
 )
 
 
+# A row's chips in «More sessions» (Ruling 3523): before round 80 a row there that was not an
+# example showed none.
+MORE_CHIPS = re.compile(r'\n        <span class="chips">.*?\n        </span>\n        ', re.S)
+
+
 def before_round_80(html: str) -> str:
     """A family page (or its preview) as before round 80: the status chips' sheet, linked on a
-    line of its own right after site.css, taken out, found exactly once, and the chips' classes
-    and icons as they were (Ruling 3521), so the hashes still say that nothing else changed."""
+    line of its own right after site.css, taken out, found exactly once; the chips of «More
+    sessions» rows taken out (the pinned pages have no example there); and the chips' classes
+    and icons as they were (Rulings 3521, 3523), so the hashes still say that nothing else
+    changed."""
     assert html.count(STATUS_SHEET) == 1
     html = html.replace(STATUS_SHEET, "")
+    start = html.find('<section class="more-sessions"')
+    if start != -1:
+        end = html.index("</section>", start)
+        assert "chip-neutral" not in html[start:end]
+        html = html[:start] + MORE_CHIPS.sub("", html[start:end]) + html[end:]
     for now, before in CHIPS_BEFORE_80:
         html = html.replace(now, before)
     return html

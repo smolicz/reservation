@@ -241,6 +241,9 @@ def session_detail(request, public_id):
     state = _session_state(session, timezone.now())
     rows = upcoming_sessions(now)  # once, for «Other dates» and «More sessions» (Ruling 1905)
     others, every = dates.other_dates(session, rows, now)
+    # The whole kind, not only the twelve shown (Ruling 1961).
+    more = more_sessions(session, now, categories=categories, rows=rows, leave_out=[other for other, _left in every])
+    places = {other.pk: left for other, left in rows}
     context = {
         **context_picture,
         "session": session,
@@ -248,9 +251,9 @@ def session_detail(request, public_id):
         "other_dates": others,
         # With more than twelve, every one behind «All N dates» (Ruling 1963).
         "all_other_dates": every if len(every) > len(others) else [],
-        # The whole kind, not only the twelve shown (Ruling 1961).
-        "more_sessions": more_sessions(session, now, categories=categories, rows=rows,
-                                       leave_out=[other for other, _left in every]),
+        "more_sessions": more,
+        # Each with its places left from the rows above, for its chips: no query (Ruling 3523).
+        "more_rows": [(other, places[other.pk]) for other in more],
         "state": state,
         # The sign-up bar and its sheet: only where there is a form (Rulings 627, 630, 721).
         # The editor's preview renders the template without this view, so never there.

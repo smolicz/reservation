@@ -322,14 +322,14 @@ def test_the_section_has_its_heading_the_rows_and_the_way_to_all_sessions(client
     assert part.strip().endswith(ALL)
 
 
-def test_a_row_is_the_home_lists_row_without_its_chips_or_its_transition_name(client):
+def test_a_row_is_the_home_lists_row_without_its_transition_name(client):
+    """Round 80 (Ruling 3523, reversing 518): with the home list's chips too."""
     music = Category.objects.create(name="Music", colour="green")
     own = soon(days=1, title="Own")
     other = soon(days=3, title="Songs", max_people=10)
     other.categories.set([music])
-    home = client.get("/", **EN).content.decode()
-    on_home = re.sub(r' <span class="chips">.*?</span> </span> </span>', " </span>", row(home, other))
-    assert "chip" in row(home, other) and "chip" not in on_home
+    on_home = row(client.get("/", **EN).content.decode(), other)
+    assert '<span class="chip chip-free">' in on_home
     name = f' style="view-transition-name:date-{other.public_id}"'
     assert on_home.count(name) == 1  # Ruling 577: the home list's tile keeps its name
     assert row(page(client, own), other) == on_home.replace(name, "")
@@ -358,7 +358,9 @@ def test_the_rows_show_no_picture(client):
     assert f"pic-{other.public_id}" not in html
 
 
-def test_an_example_keeps_its_chip_and_nothing_else_shows_one(client):
+def test_the_rows_show_the_home_lists_chips(client):
+    """Round 80 (Ruling 3523, reversing 518): the day word, Example and whether there is room,
+    as on the home page, so a full session does not look open."""
     own = soon(days=3, title="Own")
     example = soon(hours=2, title="An example", is_example=True, max_people=10)
     full = soon(days=1, title="Full", max_people=2)
@@ -367,10 +369,11 @@ def test_an_example_keeps_its_chip_and_nothing_else_shows_one(client):
     assert "chip-soon" in row(home, example) and "chip-wait" in row(home, full)
     part = section(page(client, own))
     assert titles_in(part) == ["An example", "Full"]
+    for other in (example, full):
+        name = f' style="view-transition-name:date-{other.public_id}"'
+        assert row(part, other) == row(home, other).replace(name, "")
     assert part.count('<span class="chip chip-neutral">') == 1 and "<span>Example</span>" in row(part, example)
-    for chip in ("chip-soon", "chip-ok", "chip-wait"):
-        assert chip not in part
-    assert '<span class="chips">' not in row(part, full)
+    assert '<span class="chip chip-wait">' in row(part, full) and "Full, waiting list open" in row(part, full)
 
 
 def titles_in(html):

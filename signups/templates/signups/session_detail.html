@@ -64,15 +64,15 @@
 {% endif %}
 {# Every state, after its own content: a family may still have a question (Ruling 364 as amended). #}
 {% if theme.contact_email %}<p class="hint">{% translate "Questions? Write to the club:" %} <a href="mailto:{{ theme.contact_email|urlencode:'@+' }}">{{ theme.contact_email }}</a></p>{% endif %}
-{# Last on every state, below the form (Rulings 499, 501): the home list's rows, always the list layout, without pictures, with only the Example chip and with no transition names (Rulings 497, 517, 518, 577). Never in the editor's preview (Ruling 521). #}
+{# Last on every state, below the form (Rulings 499, 501): the home list's rows, always the list layout, without pictures and with no transition names (Rulings 497, 517, 577), with the home list's chips: the day word, Example and whether there is room (Ruling 3523, reversing 518). Never in the editor's preview (Ruling 521). #}
 {% if more_sessions and not preview_mode %}
 <section class="more-sessions" aria-labelledby="more-heading">
   {# Translators: the heading above up to three other sessions at the end of a session page. #}
   <h2 id="more-heading">{% translate "More sessions" %}</h2>
   <ul class="session-list" role="list">
-    {% for other in more_sessions %}
+    {% for other, left in more_rows %}{% day_word other as word %}
     <li>
-      {% include "signups/_session_row.html" with session=other cards=False chips="example" picture=False eager=False still=True %}
+      {% include "signups/_session_row.html" with session=other cards=False chips="all" places_left=left picture=False eager=False still=True %}
     </li>
     {% endfor %}
   </ul>

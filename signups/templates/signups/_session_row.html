@@ -2,8 +2,8 @@
 One session in a list, as a link to its page (Ruling 516): what goes inside the <li>.
 It reads only what it is given, never the theme or an outer loop:
 - cards: the picture-card branch (the home page passes theme.layout == "cards");
-- chips: "all" (day word, Example, places left: needs word and places_left) or
-  "example" (only the Example chip, Ruling 518);
+- chips: "all" (day word, Example, places left: needs word and places_left), on the
+  home page and in «More sessions» alike (Ruling 3523; 518's Example alone is gone);
 - picture: the list layout's small picture (picture cards always have one or a panel);
 - eager: a picture card's picture loads at once (the home page's first three);
 - still: the date tile has no transition name (the session page's rows, Ruling 577): a
@@ -16,7 +16,7 @@ It reads only what it is given, never the theme or an outer loop:
         <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
         {% if session.fee_text %}<span class="meta">{% include "signups/icons/ticket.svg" %}<span><span class="vh">{% translate "Admission fee" %}: </span>{{ session.fee_text }}</span></span>
         {% endif %}{% include "signups/_category_labels.html" with labels=session.categories.all card=True %}
-        {% if chips == "all" %}{% include "signups/_session_chips.html" %}{% elif chips == "example" %}{% include "signups/_session_chips.html" with word="" places_left=None %}{% endif %}
+        {% if chips == "all" %}{% include "signups/_session_chips.html" %}{% endif %}
       </span>
       {% if cards %}{% if session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}"{% if session.pic_large_w > session.pic_w %} srcset="{{ session.pic_url }} {{ session.pic_w }}w, {{ session.pic_large_url }} {{ session.pic_large_w }}w" sizes="(min-width: 55rem) min(20.75rem, calc((100vw - 4rem) / 3)), (min-width: 37rem) calc((100vw - 3rem) / 2), calc(100vw - 2rem)"{% endif %} alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}"{% if not eager %} loading="lazy" decoding="async"{% endif %} style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% else %}<span class="session-panel" aria-hidden="true"></span>{% endif %}{% elif picture and session.pic_at %}<img class="session-thumb" src="{{ session.pic_url }}" alt="" width="{{ session.pic_w }}" height="{{ session.pic_h }}" loading="lazy" decoding="async" style="object-position:{{ session.pic_position }};view-transition-name:pic-{{ session.public_id }};view-transition-class:session-picture">{% endif %}
     </a>

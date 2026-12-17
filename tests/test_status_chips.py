@@ -255,3 +255,108 @@ def test_the_day_words_icons_follow_the_text():
         svg = (ROOT / f"signups/templates/signups/icons/{name}.svg").read_text(encoding="utf-8")
         assert 'stroke="currentColor"' in svg and "fill=\"none\"" in svg
 
+
+# --- «More sessions» show whether there is room (Ruling 3523) ------------------------------
+
+from datetime import datetime, timedelta  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from django.utils import timezone  # noqa: E402
+
+ZH = ZoneInfo("Europe/Zurich")
+NOW = datetime(2026, 12, 16, 9, 0, tzinfo=ZH)
+
+
+def at(days, hour=15, **values):
+    starts = (NOW + timedelta(days=days)).replace(hour=hour, minute=0)
+    return make_session(starts_at=starts, ends_at=starts + timedelta(hours=2), **values)
+
+
+def section(html: str) -> str:
+    found = re.search(r'<section class="more-sessions" aria-labelledby="more-heading">(.*?)</section>', html, re.S)
+    return found.group(1)
+
+
+def row_of(html: str, session) -> str:
+    url = reverse("session_detail", args=[session.public_id])
+    found = re.search(rf'<a class="card session-card" href="{url}">.*?</a>', html, re.S)
+    return re.sub(r"\s+", " ", found.group(0))
+
+
+def chip_classes(html: str) -> list:
+    return re.findall(r'<span class="(chip [^"]*)">', html)
+
+
+@pytest.fixture
+def frozen(monkeypatch, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    monkeypatch.setattr(timezone, "now", lambda: NOW)
+
+
+@pytest.mark.django_db
+def test_more_sessions_rows_show_the_day_word_the_example_and_the_room(client, frozen):
+    own = at(9, title="Own", max_people=10)
+    today = at(0, hour=18, title="Tonight", max_people=10, is_example=True)
+    tomorrow = at(1, title="Tomorrow's", max_people=4)
+    make_signup(tomorrow, adults=1, children=1)  # 2 left
+    full = at(2, title="Packed", max_people=2)
+    make_signup(full, adults=1, children=1)
+    part = section(client.get(reverse("session_detail", args=[own.public_id]), **EN).content.decode())
+    assert chip_classes(row_of(part, today)) == ["chip chip-soon", "chip chip-neutral", "chip chip-free"]
+    assert ">Today</span>" in row_of(part, today) and "10 places left" in row_of(part, today)
+    assert chip_classes(row_of(part, tomorrow)) == ["chip chip-soon", "chip chip-few"]
+    assert ">Tomorrow</span>" in row_of(part, tomorrow) and "2 places left" in row_of(part, tomorrow)
+    assert chip_classes(row_of(part, full)) == ["chip chip-wait"]
+    assert "Full, waiting list open" in row_of(part, full)
+
+
+@pytest.mark.django_db
+def test_a_row_without_a_maximum_or_a_word_has_no_chips(client, frozen):
+    own = at(9, title="Own")
+    plain = at(5, title="Plain")
+    part = section(client.get(reverse("session_detail", args=[own.public_id]), **EN).content.decode())
+    assert '<span class="chips"' not in row_of(part, plain)
+
+
+@pytest.mark.django_db
+def test_a_more_sessions_row_is_the_home_lists_row_without_its_transition_name(client, frozen):
+    own = at(9, title="Own", max_people=10)
+    others = [at(0, hour=18, title="Tonight", max_people=10), at(3, title="Few", max_people=3)]
+    home = client.get("/", **EN).content.decode()
+    page = client.get(reverse("session_detail", args=[own.public_id]), **EN).content.decode()
+    for other in others:
+        name = f' style="view-transition-name:date-{other.public_id}"'
+        assert row_of(home, other).count(name) == 1
+        assert row_of(section(page), other) == row_of(home, other).replace(name, "")
+
+
+@pytest.mark.django_db
+def test_the_context_pairs_each_session_with_its_places_left(client, frozen):
+    own = at(9, title="Own", max_people=10)
+    roomy, few, open_ended = at(1, title="Roomy", max_people=10), at(2, title="Few", max_people=3), at(3, title="Any")
+    make_signup(few)  # 1 left
+    response = client.get(reverse("session_detail", args=[own.public_id]), **EN)
+    assert [s.pk for s in response.context["more_sessions"]] == [roomy.pk, few.pk, open_ended.pk]
+    assert [(s.pk, left) for s, left in response.context["more_rows"]] == [(roomy.pk, 10), (few.pk, 1), (open_ended.pk, None)]
+    assert all(row[0] is s for row, s in zip(response.context["more_rows"], response.context["more_sessions"]))
+
+
+QUERIES = 8  # as before round 80: the places left come from the rows the page has (Ruling 3523)
+
+
+@pytest.mark.django_db
+def test_the_places_left_cost_no_query(client, frozen, django_assert_num_queries):
+    from signups.models import Category
+
+    music = Category.objects.create(name="Music", colour="green")
+    own = at(1, title="Own", max_people=10)
+    own.categories.set([music])
+    make_signup(own)
+    for days in range(2, 7):
+        other = at(days, title=f"Day {days}", max_people=5)
+        other.categories.set([music])
+        make_signup(other)
+    url = reverse("session_detail", args=[own.public_id])
+    client.get(url, **EN)  # the appearance is read once per process
+    with django_assert_num_queries(QUERIES):
+        assert client.get(url, **EN).status_code == 200
