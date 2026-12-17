@@ -220,3 +220,37 @@ status that speaks), rounds 82 and 83 and round 78's review. Merged onto them:
   the PNG and WebP cases no longer reached their EXIF. The picture is now 80×40, the widest
   shape still drawn (as 3650p did for the icon tests); its height, and every stored height in
   those tests, stays 40.
+
+## The code review (Rulings 3654a–3654g)
+
+A read-only code review of b350896..5c003e3 found no high-severity bug. The escaping of
+`nobreak`, the error ids of `errors.js`, the subgrid cards, the month row's fade, the
+stacked email facts and the icon revision all held, and axe found nothing on four pages. Its
+findings, ruled:
+
+- **3654a — taking the address hint clears the error (medium).** After a failed POST, the
+  hint «Did you mean …?» shows at once (Ruling 616), and taking it set the field's value in
+  code, which fires no `input` event. So the error message, `aria-invalid` and the
+  error's id in `aria-describedby` stayed beside a corrected address: exactly the case 3604
+  is for. The hint's click handler now sends a bubbling `input` event after it sets the
+  value. A Chromium test posts `anna@gmail..com`, takes the hint, and finds the message
+  gone and the field valid, on a session page and on «My sign-ups».
+- **3654b — the chosen card's outline hugs the card (low).** With the subgrid of 3602 a
+  picture card's `<li>` spans both rows, so the month overview's `:target` outline (and a
+  tap on a day) drew a box with up to 290 px of empty page under the card. On picture cards
+  the outline goes on the card itself (same colour, width and offset); the list's rows
+  keep theirs. `cards.css` may grow to 3800 bytes for it. The editor preview's pick
+  outline on the cards follows only if `pick.css` can do it in a few bytes; otherwise it
+  stays as it is (the preview's outline marks «the cards» as a whole).
+- **3654c — the test helper counts exactly.** `before_round_81` requires `errors.js` once
+  on each of the six session pages and nowhere else, instead of «at most once».
+- **3654d — the people message on the manage page (accepted).** It is a non-field notice
+  and stays until the next save, as 3650j decided.
+- **3654e — one more Sie sentence.** «Bitte eine Zahl von 0 bis %(max)s eingeben.» becomes
+  «Bitte geben Sie eine Zahl von 0 bis %(max)s ein.», like the other messages (the German is
+  the main session's).
+- **3654f — Django's own email message (accepted).** The catalogue's German for «Enter a
+  valid email address.» now reaches every email field, the admin's too. That is better.
+  The form's explicit message stays: it documents the choice.
+- **3654g — `nobreak` edge cases (accepted).** «Nr. 3», a dash after a non-letter and the
+  figure dash or minus sign are not bound. Each is rare and harmless.
