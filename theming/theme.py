@@ -92,8 +92,9 @@ PAPER_CSS = "html body{background:var(--grain) 0 0/200px 200px,var(--bg)}html bo
 # On screens only (Ruling 3260c): printed from a dark device the logo keeps its size.
 PLATE_CSS = "@media screen{.brand img,.welcome>img{background:#fff;padding:4px;border-radius:min(var(--radius),8px)}}"
 
-# The notice band on a dark page (Ruling 3702): the cards' colour, not site.css's club-colour mix,
-# so the header and its edge stand out from it. (0,2,0) over site.css's `.notice-band`.
+# The notice band on a dark page under the club-colour header (Rulings 3702, 3752a): the cards'
+# colour, not site.css's club-colour mix, so the header and its edge stand out from it. (0,2,0)
+# over site.css's `.notice-band`.
 NOTICE_DARK_CSS = ":root .notice-band{background:var(--card)}"
 
 
@@ -340,7 +341,9 @@ class Theme:
     @property
     def _notice(self) -> str:
         # Nothing without a notice today: every other theme stays byte for byte (Ruling 3702).
-        return NOTICE_DARK_CSS if self.notice else ""
+        # Nothing under the light header either, whose dark band is the cards' colour: there the
+        # notice band keeps site.css's tint of the club colour (Ruling 3752a).
+        return NOTICE_DARK_CSS if self.notice and self.header == "colour" else ""
 
     @property
     def css(self) -> SafeString:

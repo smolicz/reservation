@@ -1,6 +1,10 @@
-"""Round 82: on a dark page the notice band is the cards' colour, so the header and its edge stand
-out from it (Ruling 3702; the builder's 3750c, 3750d)."""
+"""Round 82: on a dark page under the club-colour header the notice band is the cards' colour, so
+the header and its edge stand out from it (Ruling 3702; the builder's 3750c, 3750d). Under the
+light header, whose dark band is the cards' colour itself, the notice band keeps site.css's tint of
+the club colour, as before the round (Ruling 3752a)."""
+import json
 import re
+import subprocess
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
@@ -10,6 +14,7 @@ from django.utils import timezone
 
 from tests.test_appearance_admin import EN, PREVIEW_URL, set_appearance
 from tests.test_dark_mode_choice import inline_css
+from tests.test_organisers_pages_tidy import VISIT, needs_chromium, site
 from theming.models import Appearance
 from theming.palette import DARK_CARD, build_palettes, contrast
 from theming.theme import NOTICE_DARK_CSS, PLATE_CSS, current_theme, theme_from
@@ -17,10 +22,11 @@ from theming.theme import NOTICE_DARK_CSS, PLATE_CSS, current_theme, theme_from
 ROOT = Path(__file__).resolve().parent.parent
 RULE = ":root .notice-band{background:var(--card)}"
 DARK = "@media (prefers-color-scheme: dark){"
-# Looks that reach every part of the theme's CSS: the club-colour header with its edge, a second
-# colour, the glow, paper, the larger text, two fonts and a dark logo's plate.
+# Looks with the club-colour header, the only one the rule is for (Ruling 3752a), that reach every
+# part of the theme's CSS: the header's edge, a second colour, the glow, paper, the larger text, two
+# fonts and a dark logo's plate.
 LOOKS = {
-    "default": {},
+    "colour": {"header": "colour"},
     "rust-wave": {"accent": "#b5452b", "header": "colour", "edge": "wave"},
     "blue-tinted": {"accent": "#2a5bd7", "header": "colour", "edge": "curve", "background": "tinted"},
     "alpine-glow": {"accent": "#1f4e8c", "second_colour": "#d52b1e", "font": "modern",
@@ -28,6 +34,18 @@ LOOKS = {
     "berry-paper": {"accent": "#a23b72", "header": "colour", "edge": "slant", "background": "paper",
                     "text_size": "larger", "card_style": "bold"},
     "plate": {"accent": "#2e7d32", "header": "colour", "logo_type": "image/png", "logo_dark_plate": True},
+}
+# The light header, the default style, in looks that reach the same parts (a stored edge and a
+# pattern too): its dark band is the cards' colour, so there the rule made the notice band a second
+# row of the header. Without it the band is site.css's tint of the club colour, as before the round.
+LIGHT_LOOKS = {
+    "light": {},
+    "light-rust-tinted": {"accent": "#b5452b", "background": "tinted", "pattern": "dots", "edge": "wave"},
+    "light-alpine-glow": {"accent": "#1f4e8c", "second_colour": "#d52b1e", "font": "modern",
+                          "heading_font": "classic", "background": "glow"},
+    "light-berry-paper": {"accent": "#a23b72", "background": "paper", "text_size": "larger",
+                          "card_style": "bold"},
+    "light-plate": {"accent": "#2e7d32", "logo_type": "image/png", "logo_dark_plate": True},
 }
 
 
@@ -37,6 +55,13 @@ def with_notice(look, **more):
 
 def without(theme):
     return replace(theme, notice="")
+
+
+def written(theme) -> list[str]:
+    """Every CSS the theme writes."""
+    return [str(css) for css in [theme.css, theme.page_css] + [
+        theme.css_for_mode(mode, only=only, text=text)
+        for mode in ("light", "dark") for only in (False, True) for text in (False, True)]]
 
 
 def test_the_rule():
@@ -73,17 +98,38 @@ def test_the_dark_mode_has_it_after_the_plate_and_the_light_mode_never(name, onl
     assert "notice-band" not in light
 
 
-@pytest.mark.parametrize("name", LOOKS)
+@pytest.mark.parametrize("name", {**LOOKS, **LIGHT_LOOKS})
 def test_without_a_notice_no_css_has_it(name):
     """Byte for byte as before: test_card_style's and test_paper's hashes pin the looks without
     a notice; here, every CSS the theme writes."""
     for dark_mode in ("auto", "off", "on"):
-        theme = theme_from(Appearance(**LOOKS[name], dark_mode=dark_mode))
+        theme = theme_from(Appearance(**{**LOOKS, **LIGHT_LOOKS}[name], dark_mode=dark_mode))
         assert theme.notice == "" and theme._notice == ""
-        written = [theme.css, theme.page_css] + [
-            theme.css_for_mode(mode, only=only, text=text)
-            for mode in ("light", "dark") for only in (False, True) for text in (False, True)]
-        assert not any("notice-band" in css for css in written)
+        assert not any("notice-band" in css for css in written(theme))
+
+
+@pytest.mark.parametrize("name", LIGHT_LOOKS)
+@pytest.mark.parametrize("dark_mode", ["auto", "off", "on"])
+def test_with_the_light_header_a_notice_changes_no_css(name, dark_mode):
+    """Ruling 3752a: the light header's dark band is the cards' colour, so the notice band keeps
+    site.css's tint of the club colour, as before round 82: every CSS the theme writes is byte for
+    byte the one without a notice."""
+    theme = with_notice(LIGHT_LOOKS[name], dark_mode=dark_mode)
+    assert (theme.notice, theme.header, theme.dark.header) == ("Sommerpause", "light", DARK_CARD)
+    assert theme._notice == ""
+    assert written(theme) == written(theme_from(Appearance(**LIGHT_LOOKS[name], dark_mode=dark_mode)))
+    assert not any("notice-band" in css for css in written(theme))
+
+
+@pytest.mark.parametrize("header, has", [("light", False), ("colour", True)])
+def test_the_rule_follows_the_header(header, has):
+    """Ruling 3752a: the same club colour and notice under each header style."""
+    look = {"accent": "#b5452b", "header": header}
+    theme = with_notice(look)
+    assert (theme.dark.header == DARK_CARD) == (not has)
+    assert (RULE in str(theme.css)) == has
+    assert (RULE in str(theme.css_for_mode("dark", only=True, text=True))) == has
+    assert (RULE in str(with_notice(look, dark_mode="on").page_css)) == has
 
 
 def test_a_notice_past_its_last_day_takes_the_rule_with_it():
@@ -141,6 +187,16 @@ def test_the_home_page(client, dark_mode, has):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("dark_mode", ["auto", "on"])
+def test_the_home_page_with_the_light_header(client, dark_mode):
+    """Ruling 3752a: the band is on the page, the rule is not."""
+    set_appearance(notice_text="Sommerpause", header="light", accent="#b5452b", dark_mode=dark_mode)
+    html = client.get("/", **EN).content.decode()
+    assert 'class="notice-band"' in html and "notice-band" not in inline_css(html)
+    assert inline_css(html) == current_theme().page_css
+
+
+@pytest.mark.django_db
 def test_the_home_page_without_a_notice(client):
     set_appearance(header="colour", edge="wave", accent="#b5452b", dark_mode="on")
     html = client.get("/", **EN).content.decode()
@@ -154,3 +210,64 @@ def test_the_editors_dark_preview_has_it_and_the_light_one_not(admin_client, pag
     dark = admin_client.get(f"{PREVIEW_URL}?{page}mode=dark", **EN).content.decode()
     light = admin_client.get(f"{PREVIEW_URL}?{page}mode=light", **EN).content.decode()
     assert RULE in inline_css(dark) and "notice-band" not in inline_css(light)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("saved, shown", [("colour", "light"), ("light", "colour"), ("light", "light")])
+def test_the_dark_preview_follows_the_header_it_shows(admin_client, saved, shown):
+    """Ruling 3752a: a header chosen in the editor and not yet saved decides as a saved one."""
+    set_appearance(notice_text="Sommerpause", header=saved)
+    dark = admin_client.get(PREVIEW_URL, {"mode": "dark", "header": shown}, **EN).content.decode()
+    assert (RULE in inline_css(dark)) == (shown == "colour")
+
+
+# --- in Chromium (Ruling 3752a) ------------------------------------------------------------------
+
+# Tidy's visits, on a device with the colour scheme each visit names (Playwright's own is light).
+SCHEMED_VISIT = VISIT.replace("{ viewport: { width: visit.width, height: 900 } }",
+                              "{ viewport: { width: visit.width, height: 900 }, colorScheme: visit.scheme }")
+
+
+def in_chromium(sites, visits) -> list:
+    """What each visit's `measure` found, in the visits' order, as tidy's in_chromium does, with
+    each visit's `scheme`, "light" or "dark", as the device's."""
+    assert SCHEMED_VISIT != VISIT and all(visit["scheme"] in ("light", "dark") for visit in visits)
+    out = subprocess.run(["node", "-e", SCHEMED_VISIT], input=json.dumps({"sites": sites, "visits": visits}),
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+# The band's background, and the two it may be, drawn by the same browser from the page's colours.
+BAND = r"""() => {
+  const root = getComputedStyle(document.documentElement);
+  const drawn = (background) => {
+    const probe = document.body.appendChild(document.createElement("div"));
+    probe.style.background = background;
+    const found = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return found;
+  };
+  const [accent, card] = ["--accent", "--card"].map((name) => root.getPropertyValue(name).trim());
+  return { band: getComputedStyle(document.querySelector(".notice-band")).backgroundColor,
+           card: drawn(card), tint: drawn(`color-mix(in srgb, ${accent} 12%, ${card})`) };
+}"""
+
+
+@needs_chromium
+@pytest.mark.django_db
+def test_in_chromium_the_dark_band_follows_the_header(client):
+    """Ruling 3752a, measured: on a dark page, a dark device's and «always dark» on a light one,
+    the band under the club-colour header is the cards' colour; under the light header it is
+    site.css's 12 % of the club colour in the cards' colour, as before round 82."""
+    sites, visits = {}, []
+    for header, edge in (("light", "straight"), ("colour", "wave")):
+        for dark_mode, scheme in (("auto", "dark"), ("on", "light")):
+            set_appearance(notice_text="Sommerpause", header=header, edge=edge, accent="#b5452b",
+                           dark_mode=dark_mode)
+            sites[f"{header}-{dark_mode}"] = site(client, ["/"])
+            visits.append({"site": f"{header}-{dark_mode}", "url": "/", "width": 1024, "scheme": scheme,
+                           "measure": BAND})
+    for visit, seen in zip(visits, in_chromium(sites, visits)):
+        assert seen["card"] != seen["tint"], visit["site"]
+        assert seen["band"] == (seen["card"] if visit["site"].startswith("colour") else seen["tint"]), visit["site"]
