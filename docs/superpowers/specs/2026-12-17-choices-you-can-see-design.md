@@ -600,6 +600,15 @@ CSS and cannot be German; and «Wie vorher» can write a state the organiser nev
   editor grows by no more than about 600 px at 1280 px; the builder measures the page before and
   after and reports both numbers. If it grows more, the samples shrink before any field is
   dropped.
+- **4943 — the heading font's «own» card (round 95, Ruling 5029).** Round 95 landed first: the
+  heading font has a choice "own" that is always rendered and hidden when no file is stored (a
+  hidden `<option>` today). As radio cards it stays in the form as a card whose `<label>` carries
+  `hidden` without a file, so look-code.js `read` and the style and preset buttons still find the
+  value; its sample is «Aa» in the club's own font when one is stored (the `@font-face` round 95
+  writes), and its words are the ones round 95 gave the option. A hidden radio is not focusable and
+  the arrow keys skip it. Tests: no file → the card is hidden and not reachable by keyboard; a
+  file → the card shows, is chosen when the theme's choice is "own", and its sample uses the
+  stored font. Round 95's select-based tests change to cards as 4932 does for the others.
 
 ## 4. Built (Rulings 4960a…)
 
