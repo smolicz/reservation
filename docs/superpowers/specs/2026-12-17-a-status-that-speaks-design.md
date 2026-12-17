@@ -84,3 +84,52 @@ home page and follows by itself. There are three card styles, and the card is #f
 - **3526 — the manage page.** «On the waiting list» (`.status-waiting`) takes the violet
   of 3521, so «waiting list» looks the same on every page; «waiting for confirmation»
   stays amber.
+
+## 6. What the builder decided (Rulings 3550a–3550j)
+
+- **3550a — the edges' measure.** `tests/test_status_chips.py` recomputes the check's
+  backgrounds with `build_palettes` (8 club colours × plain/tinted × plain/glow/paper × 4
+  second colours; the cards, each glow's box corners, paper's strongest speck: 67 light,
+  65 dark) and asserts every text at 6:1 on its fill and every edge at 3:1 (WCAG's) on all
+  of them, and at 4.5:1 on the card the chips sit on. Not 3.15: the amber edge's lowest is
+  3.145 (#8f6400 on a glow's corner, #c8c8c8), which the check rounded. Measured in
+  Chromium on the card: few left 6.99 (text on fill) and 5.26 (edge) light, 8.84 and 6.86
+  dark; waiting list 8.24 and 6.16 light, 9.61 and 6.34 dark; places free 15.95 and 3.69
+  to 4.79 (the look's line colour) light, 13.5 and 4.53 dark. The outline chip's ink and
+  line keep 4.5:1 and 3:1 on every background of the set (a test).
+- **3550b — the edge's pixel comes from the padding.** `.chip:is(.chip-free, .chip-few,
+  .chip-wait, .status-waiting)` pads `calc(.35rem - 1px) calc(.75rem - 1px)`, so a chip
+  with a border is as big as before and as «Example»: 33.3px high at 390 and 1280.
+- **3550c — the date chips.** The roomy state (`date-state chip-free`, «15 left») draws
+  nothing: the outline rule is `.chip.chip-free`, and the date chip's own border is its
+  outline. Few left and waiting list take the fill and the edge, with `margin-block: -1px`:
+  without it their date chips were 48.4px beside 46.4px ones; now all are 46.4px.
+- **3550d — the confirmation page's waiting hero is violet too.** By 3526's reason
+  («waiting list» looks the same on every page), `[data-outcome="waiting"] .hero-wait`
+  takes `--wait`/`--wait-bg`. CSS only; csrf_failure's amber alert hero is unchanged.
+- **3550e — the link.** In `base.html` status.css has a line of its own right after
+  site.css's (that line is split before `{% if preview_mode %}`), so in the editor's
+  preview pick.css now follows status.css. The tests of the sheets' order (cover_style,
+  cover_tint, header_edge, month_overview, welcome_headline) and of pick.css's place
+  (point_at_the_preview) expect it.
+- **3550f — the pinned pages.** `before_round_80` (in `tests/test_card_style.py`, used by
+  test_card_style, test_motion and test_dates_on_one_card) takes the new link out (exactly
+  once), the chips of «More sessions» rows (refusing a page with an Example there, whose
+  old form differs), and maps chip-free to chip-ok, chip-few with the alert icon to
+  chip-wait with the people icon, and the date states back. No pinned hash changed.
+- **3550g — the row's «example» mode goes.** With 3523 nothing passes `chips="example"`;
+  `_session_row.html` keeps `chips="all"` only. `more_rows` is built from the rows by pk;
+  the session page asks the database 8 times, as before (a test pins 8).
+- **3550h — 3504 needs nothing more.** Screenshots with the amber (#f4a300), green
+  (#2e7d32) and red (#d52b1e) club colours, light and dark, plain, glow and paper, soft,
+  outline and bold cards, list and picture cards: no status chip takes the club colour,
+  and the amber club colour's button (a solid fill, no icon) and the few-left chip (a pale
+  fill, dark text, an edge and the warning sign) are different things.
+- **3550i — forced colours.** Chromium's emulation only switches the media query (the date
+  chips' LinkText border shows it matched); it does not repaint. An approximation (system
+  colours, no backgrounds or shadows, borders kept) shows the three availability chips
+  keeping their outlines, icons and words and «Today» a plain label. «Example» loses its
+  outline there (an inset shadow, as before this round). Print stays light, with edges.
+- **3550j — no new words.** No msgid is added or changed (the chips' words are as before),
+  so there is no German test file for this round. «Full, waiting list open»
+  («Ausgebucht, Warteliste offen») still takes two lines in a list row at 390, as before.
