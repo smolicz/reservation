@@ -8,7 +8,6 @@ from django.utils.translation import gettext
 
 from tests.factories import make_session
 
-pytestmark = pytest.mark.xfail(reason="German written by the main session", strict=False)
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 SIE = "Bitte geben Sie eine gültige E-Mail-Adresse ein."
 

@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 04:29+0100\n"
+"POT-Creation-Date: 2026-12-17 05:11+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -742,6 +742,9 @@ msgstr "Bitte geben Sie mindestens eine Person an."
 #, python-brace-format
 msgid "Did you mean {address}?"
 msgstr "Meinten Sie {address}?"
+
+msgid "Enter a valid email address."
+msgstr "Bitte geben Sie eine gültige E-Mail-Adresse ein."
 
 msgid "Name"
 msgstr "Name"
@@ -1887,10 +1890,6 @@ msgstr "Seite nochmals öffnen"
 
 msgid "Your sign-up"
 msgstr "Ihre Anmeldung"
-
-#, python-format
-msgid "Adults: %(adults)s · Children: %(children)s"
-msgstr "Erwachsene: %(adults)s · Kinder: %(children)s"
 
 msgid "Questions? Just reply to this email."
 msgstr "Fragen? Antworten Sie einfach auf diese E-Mail."
