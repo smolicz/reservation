@@ -34,6 +34,14 @@ points to the coming ones. Every session page ends with **More sessions**: up
 to three other coming sessions of the club, those in the same category first,
 so a family who came from a shared link sees what else is on.
 
+Every session in a list says whether a family can still come, the same way
+whatever the club's colour: places free in a plain outline with the people
+icon, three places or fewer in amber with a warning sign, a full session in
+violet with a clock («Full, waiting list open»). «Today» and «Tomorrow» are
+words in the text colour with a calendar, not buttons. The home page, the
+spotlight, the date chips and **More sessions** all show it; the page of a
+sign-up on the waiting list says «On the waiting list» in the same violet.
+
 A family that can no longer find its emails asks for them again on **My
 sign-ups** (`/my/`, linked at the bottom of every page): it types its email
 address and gets one email listing every sign-up for a session still to come,

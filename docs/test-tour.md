@@ -328,13 +328,19 @@ form, and **See the previews** at the top jumps there.
    **Attendance list** show the answers, Anna Meier's and Sara Keller's too, the list
    with the question above the table.
 8. Sign up so that three places or fewer are left.
-   **Expect:** on the home page the session's «places left» chip turns amber.
+   **Expect:** on the home page the session's «places left» chip turns amber, with a
+   warning sign; with more places it is a plain outline with the people icon.
    Fill the session (maximum 4), then sign up once more.
    **Expect:** the form is now headed **Waiting list** and gives a number on the list.
+   On the home page the chip says «Full, waiting list open» in violet with a clock, and
+   the page of the waiting sign-up «On the waiting list» in the same violet. Choose an
+   amber, a green and a red club colour in turn: the three chips keep their colours,
+   and «Today» («Heute») is a bold word with a calendar, never a filled pill.
    Deregister one of the families: the first waiting family moves up and gets an email.
 9. **Add to calendar** and **Tell others** on the session page.
    **Expect:** at the end of the page, **More sessions**: up to three other coming
-   sessions, those in the same category first, and a link **All sessions**.
+   sessions, those in the same category first, each with the home page's chips (Today
+   or Tomorrow, Example, its places left or Full), and a link **All sessions**.
 10. At the bottom of the page, tap **My sign-ups** («Meine Anmeldungen»). Type
    `anna@gmial.com` first, then the address you signed up with, and tap **Send me my
    sign-ups**.
