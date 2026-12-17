@@ -717,3 +717,61 @@ the German all sound. One claim of §3 is not true on a phone.
   where it does not, it stays at the measured size and width — in headings.css for Standard text,
   and for Larger text in the theme's CSS as 4373a says. Fewer bytes are better: headings.css may
   shrink. The two tests are rewritten for the compact rows and must pass.
+
+### Built on 4373b (Rulings 4373c–4373f)
+
+- **4373c – What was measured, and how it was read.** On 358c0e0, at a true layout width (4372b),
+  home page and «More sessions» alike. The title column beside the tile is the width less 126 px
+  (soft) or 128 px (bold) at the usual text size, less 141.5 / 143.5 px with Larger text: 194 / 192
+  at 320 px, 178.5 / 176.5 with Larger text. A word stays whole exactly when its width on one line
+  is at most the column (no difference against Chromium's line count in 480 visits). The words'
+  widths in px (Waldnachmittag / Kinderflohmarkt / Weihnachtsmarkt), the usual text size:
+
+  | font | Large 1.25rem | Capitals 1rem .03em | Capitals 1rem .025em |
+  |---|---|---|---|
+  | Nunito | 157.6 / 157.6 / 167.8 | 166.1 / 168.8 / 177.0 | 165.0 / 167.6 / 175.8 |
+  | Literata | 176.1 / 184.0 / 191.5 | 177.2 / 187.2 / **192.3** | 176.1 / 186.0 / 191.1 |
+  | Figtree | 154.2 / 154.3 / 165.8 | 159.8 / 165.3 / 172.4 | 158.7 / 164.1 / 171.2 |
+  | Atkinson Hyperlegible Next | 156.9 / 158.4 / 167.8 | 158.8 / 166.5 / 170.9 | 157.7 / 165.2 / 169.7 |
+  | system font (Inter) | 162.6 / 164.3 / 177.1 | 166.5 / 170.7 / 180.2 | 165.4 / 169.5 / 179.0 |
+
+  With Larger text:
+
+  | font | Large 1.25rem | Large 1.125rem | Capitals 1rem .03em | Capitals .875rem .025em |
+  |---|---|---|---|---|
+  | Nunito | 177.3 / 177.3 / 188.8 | 159.6 / 159.6 / 169.9 | 186.9 / 189.9 / 199.2 | 162.4 / 165.0 / 173.1 |
+  | Literata | 198.1 / 207.0 / **215.4** | 178.3 / 186.3 / 193.9 | 199.3 / 210.6 / **216.4** | 173.3 / 183.1 / 188.1 |
+  | Figtree | 173.4 / 173.5 / 186.5 | 156.1 / 156.2 / 167.8 | 179.8 / 186.0 / 193.9 | 156.2 / 161.5 / 168.5 |
+  | Atkinson Hyperlegible Next | 176.5 / 178.2 / 188.7 | 158.8 / 160.4 / 169.8 | 178.6 / 187.3 / 192.3 | 155.2 / 162.7 / 167.0 |
+  | system font (Inter) | 182.9 / 184.8 / 199.3 | 164.6 / 166.3 / **179.4** | 187.4 / 192.0 / 202.7 | 162.8 / 166.8 / 176.2 |
+
+  The breakpoint is the smallest .5rem step from which the full size keeps every word of every
+  font whole (a word that breaks at the floor at some width but not at the full size beyond it is
+  no exception there); the step-down's size the largest, in 1/64rem and then .005em steps, size
+  before letter-spacing, that adds no break to the floor's at the measured widths below it.
+- **4373d – The sizes.** Usual text: **Large keeps 1.25rem at every width** (Literata's
+  «Weihnachtsmarkt» 191.5 of 192) and its step-down goes; **Capitals keeps 1rem but at .025em
+  below 20.5rem** (`@media (max-width:20.49rem)`, Literata's 192.3 of 192 at 320 px with bold
+  cards; whole from 320.3 px). headings.css is **1,415 bytes** (cap 1,500 unchanged); its first
+  line names 4373b. Larger text, in the theme's CSS: **Large 1.125rem and Capitals .875rem at
+  .025em below 22.5rem** (Literata's «Weihnachtsmarkt» needs 358.9 and 359.9 px at the full
+  size). Nothing larger than the floor's size works at 320 px with Larger text (Literata's
+  «Waldnachmittag» with soft cards in Large, Inter's «Weihnachtsmarkt» in Capitals, 176.2 of
+  176.5 at .025em).
+- **4373e – The exceptions (BREAKS), all with Larger text at 320 px, where they break at the
+  floor too:** Large: Literata «Kinderflohmarkt» and «Weihnachtsmarkt» (and «Waldnachmittag» with
+  bold cards), the system font's «Weihnachtsmarkt» (179.4 of 178.5); Capitals: Literata
+  «Kinderflohmarkt» and «Weihnachtsmarkt». Standard headings break Literata's «Weihnachtsmarkt»
+  there (and «Kinderflohmarkt» with bold cards): round 91's rows, untouched, listed. None at the
+  usual text size, none from 360 px.
+- **4373f – Where and how.** `LARGER_ROWS` in theming/theme.py: `Theme._text` appends, only with
+  Larger text and Large or Capitals, `@media screen and (max-width:22.49rem){:root[data-headings=…]
+  .session-text strong{…}}` right after `html{font-size:112.5%}` (on screen as headings.css; the
+  same elements as its step-down, `:root` for weight: the theme's `<style>` comes before
+  headings.css, whose `:is()` rules would win by order). Standard headings, the usual text size
+  and the pinned Larger-text CSS are byte for byte; 4337's test allows exactly this string.
+  tests/test_heading_style.py: `row_title` gives each row's size and tracking; the four-font test
+  checks it at 320 and 1280; `…_on_a_true_320_px_phone` became
+  `test_in_chromium_the_rows_keep_their_words_on_a_phone` (40 looks × home and session × 320,
+  328, 360, 375, 390, 414, 430 px). The README says Larger text steps down under 360 px and
+  Capitals sets the names a little closer under 328 px.

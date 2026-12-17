@@ -506,3 +506,19 @@ with round 89's fixes right, the German complete.
   It uses 4561a's rule: «full» only at 0 places, otherwise 4561a's new sentence (its msgid and
   German already exist). Both parts of the email, tested; the round-89 email pins that assert the
   old wording for a session that still has room are corrected, not the others.
+
+### Built on 4561g (Ruling 4561h)
+
+- **4561h – The email takes the manage page's two facts.** `build_message` reads
+  `places_left_if_waiting` once (one SUM, as `would_wait` did) and gives the confirmation's
+  templates `would_wait` (the subject's «Waiting list –» and the button «Join the waiting list»,
+  as before) and `full_now` (0 places left: «The session is full at the moment. …»; otherwise
+  4561a's sentence), the names manage.html uses. Same place in both parts, first after the
+  greeting. The new sentence keeps one comment for translators (4461f): manage.html's now names
+  the email too; the email's templates point to it. tests/test_status_where_you_decide.py checks
+  10/8/4, 4/4/1 and 4/3/2 in both parts, a party that fits, the one SUM and the comment;
+  tests/test_german_round90.py the German email (not xfail: the German is in the catalogue).
+  Corrected round-89 pins (2 of 4 places left, a party of 3): test_waiting_list's
+  `…only_when_the_party_does_not_fit`, test_waiting_list_says_so's `…would_wait_says_so_first`
+  and `…the_waiting_email_is_as_before`, whose old templates now render no sentence for that
+  party (their `full_now` is false), so it compares without one.
