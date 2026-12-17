@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 09:15+0100\n"
+"POT-Creation-Date: 2026-12-17 09:32+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3188,6 +3188,16 @@ msgstr "nur für grosse Schrift"
 msgid "too weak"
 msgstr "zu schwach"
 
+#. Translators: on «Your look on one sheet», the name of a Copy button among the dark pages' colours, for screen readers: %(code)s is a colour code such as #121719, %(role)s what it is used for.
+#, python-format
+msgid "Copy %(code)s (%(role)s, dark screens)"
+msgstr "%(code)s kopieren (%(role)s, dunkle Bildschirme)"
+
+#. Translators: on «Your look on one sheet», the name of a Copy button for screen readers: %(code)s is a colour code such as #1F6F5C, %(role)s what it is used for.
+#, python-format
+msgid "Copy %(code)s (%(role)s)"
+msgstr "%(code)s kopieren (%(role)s)"
+
 #. Translators: on «Your look on one sheet», under a colour the pages draw a little darker than the club chose.
 msgid "Made darker so the text on it stays readable."
 msgstr "Dunkler gemacht, damit der Text darauf gut lesbar bleibt."
@@ -3769,11 +3779,6 @@ msgstr "Gelöscht:"
 msgid "Unknown content"
 msgstr "Unbekannter Inhalt"
 
-#. Translators: on «Your look on one sheet», the name of a Copy button for screen readers: %(code)s is a colour code such as #1F6F5C, %(role)s what it is used for.
-#, python-format
-msgid "Copy %(code)s (%(role)s)"
-msgstr "%(code)s kopieren (%(role)s)"
-
 msgid "Pick the club colour"
 msgstr "Vereinsfarbe auswählen"
 
@@ -3980,13 +3985,13 @@ msgstr "Zwischenüberschrift"
 msgid "%(size)s px, bold"
 msgstr "%(size)s px, fett"
 
-#. Translators: on «Your look on one sheet» when the club chose the larger text size; «Larger» is the editor's choice of «Text size»; the numbers are pixels.
+#. Translators: on «Your look on one sheet» when the club chose the larger text size, whose sizes are above: the sizes with the editor's «Text size» «Standard»; the numbers are pixels.
 #, python-format
 msgid ""
-"With the text size “Larger”: heading %(heading)s px, subheading "
+"With the text size “Standard”: heading %(heading)s px, subheading "
 "%(subheading)s px, text %(text)s px."
 msgstr ""
-"Mit der Schriftgrösse «Grösser»: Überschrift %(heading)s px, "
+"Mit der Schriftgrösse «Standard»: Überschrift %(heading)s px, "
 "Zwischenüberschrift %(subheading)s px, Text %(text)s px."
 
 #. Translators: on «Your look on one sheet», the heading over the club's logo and its home-screen icon.

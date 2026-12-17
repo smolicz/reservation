@@ -122,7 +122,6 @@ GERMAN_REVIEW = {
 }
 
 
-@pytest.mark.xfail(reason="German written by the main session", strict=False)
 @pytest.mark.parametrize("english", GERMAN_REVIEW)
 def test_each_new_word_is_german(english):
     with translation.override("de"):
