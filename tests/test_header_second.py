@@ -620,3 +620,52 @@ def test_the_editor_shows_it(admin_client):
     assert PALE_TEXT in tips_box
     assert '<a href="#id_second_colour">Second colour (optional)</a>' in tips_box
     assert '<a href="#id_header">Header</a>' in tips_box
+
+
+# --- in Chromium (plan task 7): the note comes and goes with the form, no script of its own ------
+
+from tests.test_previews_follow_the_form import in_chromium, needs_chromium  # noqa: E402
+
+THE_NOTE = r"""
+await page.goto(base + data.change);
+await page.waitForFunction(() => document.querySelector(".appearance-picker"));  // the editor's script has run
+const seen = [];
+const state = async (step) => seen.push([step, ...await page.evaluate(() => {
+  const select = document.querySelector("#id_header");
+  const note = document.querySelector(".appearance-header-note");
+  return [select.value, document.querySelector("#id_second_colour").value, getComputedStyle(note).display,
+          [...select.options].some((option) => option.disabled)];
+})]);
+await state("loaded");
+await page.fill("#id_second_colour", "#1f4e8c");
+await state("typed");
+await page.fill("#id_second_colour", "");
+await state("emptied");
+await page.selectOption("#id_header", "colour");
+await state("club colour");
+await page.selectOption("#id_header", "second");
+await state("second again");
+await page.fill("#id_second_colour", "#f2b705");
+await state("gold");
+await page.click(".appearance-second-none");
+await state("no second colour");
+return seen;
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_the_note_shows_only_while_the_second_colours_header_has_no_colour(live_server, admin_client):
+    """Ruling 4038 in Chromium: by the one rule, live as the organiser types, picks a header or
+    presses «No second colour»; no option is ever disabled."""
+    set_appearance(header="second", second_colour="")
+    seen = in_chromium(live_server, admin_client, THE_NOTE, change=CHANGE_URL)
+    assert seen == [
+        ["loaded", "second", "", "block", False],
+        ["typed", "second", NAVY, "none", False],
+        ["emptied", "second", "", "block", False],
+        ["club colour", "colour", "", "none", False],
+        ["second again", "second", "", "block", False],
+        ["gold", "second", GOLD, "none", False],
+        ["no second colour", "second", "", "block", False],
+    ]
