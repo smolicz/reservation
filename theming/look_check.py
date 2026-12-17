@@ -130,11 +130,13 @@ def look_check(appearance: Appearance, now, *, sessions_link: bool = True) -> li
             "The second colour is close to the club colour, so it hardly shows. Pick one that "
             "stands apart, or leave it empty."
         ), (_field("second_colour"),)))
-    # 4031: the band in a second colour that hides, on the light page as the pages draw it. A pale
-    # club colour's band has no tip, as before.
+    # 4031: the band in a second colour that hides, on the light page as the pages draw it; never
+    # on an always-dark site, which never shows that page (4051a). A pale club colour's band has
+    # no tip, as before.
     if header_of(appearance) == "second":
-        light = theme_from(appearance).light
-        if min(contrast(light.header, light.bg), contrast(light.header, light.card)) < PALE_BAND:
+        theme = theme_from(appearance)
+        light = theme.light
+        if theme.mode != "dark" and min(contrast(light.header, light.bg), contrast(light.header, light.card)) < PALE_BAND:
             found.append(Tip("header_second_pale", gettext(
                 # Translators: a tip at the top of the Appearance editor, when the header band is
                 # in a very pale second colour.

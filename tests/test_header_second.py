@@ -612,6 +612,16 @@ def test_it_comes_right_after_the_close_second_colour_tip():
     assert [tip.key for tip in found] == ["second_colour", "header_second_pale"]
 
 
+@pytest.mark.parametrize("dark_mode, tip", [("on", False), ("auto", True), ("off", True)])
+def test_an_always_dark_site_gets_no_tip_about_its_light_page(dark_mode, tip):
+    """Ruling 4051a: an always-dark site never shows its light palette. White on club #1f6f5c is
+    1.00 from the light cards, but the pages draw the dark band #555555, 2.42:1 from the dark page."""
+    found = tips(accent=CLUB, second_colour="#ffffff", header="second", dark_mode=dark_mode)
+    assert [tip.key for tip in found] == (["header_second_pale"] if tip else [])
+    dark = theme_from(Appearance(accent=CLUB, second_colour="#ffffff", header="second", dark_mode="on")).dark
+    assert (dark.header, round(contrast(dark.header, dark.bg), 2)) == ("#555555", 2.42)
+
+
 @pytest.mark.django_db
 def test_the_editor_shows_it(admin_client):
     set_appearance(contact_email="club@example.ch", header="second", second_colour="#ffffff")
