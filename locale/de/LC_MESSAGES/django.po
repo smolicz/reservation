@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 10:02+0100\n"
+"POT-Creation-Date: 2026-12-17 11:22+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -188,9 +188,6 @@ msgstr[1] ""
 
 msgid "On the session page"
 msgstr "Auf der Seite des Anlasses"
-
-msgid "In the list on phones"
-msgstr "In der Liste auf dem Handy"
 
 msgid "In the list on larger screens"
 msgstr "In der Liste auf grösseren Bildschirmen"
@@ -1759,14 +1756,7 @@ msgstr "Weitere Termine"
 msgid "More dates"
 msgstr "Weitere Termine"
 
-#. Translators: the last chip under a session's card on the home page when it has more dates than chips, e.g. "+3 more".
-#, python-format
-msgctxt "date chip"
-msgid "+%(count)s more"
-msgid_plural "+%(count)s more"
-msgstr[0] "+%(count)s weitere"
-msgstr[1] "+%(count)s weitere"
-
+#. Translators: on the home page, the last chip under a card when it shows only the first two further dates: a link to every date, e.g. "All 11 dates".
 #. Translators: on a session's page, under «Other dates» when it shows only the first four: opens every other date, e.g. "All 51 dates".
 #, python-format
 msgctxt "date chip"
@@ -2529,7 +2519,7 @@ msgctxt "time range, ends another day"
 msgid "%(start)s–%(date)s %(end)s"
 msgstr "%(start)s–%(date)s %(end)s"
 
-#. Translators: the short date on a date chip for a date in another year, e.g. "Sat 1 Jan 2028". The
+#. Translators: the short date on a date chip for a date a year or more away, e.g. "Sat 1 Jan 2028". The
 #. letters are those of Django's date filter: D the short weekday, j the day, M the short month,
 #. n the month's number, Y the year.
 msgctxt "date chip, another year"
