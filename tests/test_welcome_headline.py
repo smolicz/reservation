@@ -383,19 +383,34 @@ def test_the_headline_rules():
         ".welcome-lead": [
             ("font-family", "var(--heading-font, var(--font))"), ("font-weight", "700"),
             ("font-size", "clamp(1.4rem, 1rem + 1.8vw, 2rem)"), ("line-height", "1.2"),
-            ("letter-spacing", "-.01em"), ("text-wrap", "balance"), ("overflow-wrap", "break-word")],
+            ("letter-spacing", "-.01em"), ("text-wrap", "balance")],  # long words: the body's (Ruling 2750e)
         ".welcome-lead.long": [("font-size", "clamp(1.15rem, 1rem + .6vw, 1.35rem)"), ("line-height", "1.3")],
         # (0,2,1): above site.css's .welcome p { margin: 0 } at (0,1,1) (Ruling 2721).
         ".welcome .welcome-lead + p": [("margin-top", ".5rem")],
     }
 
 
-def test_beside_the_words_take_the_paragraphs_place():
-    """Ruling 2721: cover.css's .welcome-beside > p does not match the div."""
+def test_beside_the_words_take_the_paragraphs_place_and_size_to_their_column():
+    """Ruling 2721: cover.css's .welcome-beside > p does not match the div. Ruling 2750d: beside
+    the picture the lead is sized by its column, half the card: about sixteen letters a line,
+    never more than elsewhere; a browser without container units keeps the general size."""
     assert declared("@media screen and (min-width: 48rem)") == {
-        ".welcome-beside > .welcome-words": [("grid-area", "3 / 1")]}
+        ".welcome-beside > .welcome-words": [("grid-area", "3 / 1"), ("container-type", "inline-size")],
+        ".welcome-beside .welcome-lead": [("font-size", "clamp(1.4rem, 11cqi, 2rem)")],
+        # (0,2,0) after both: the long lead keeps its calmer size beside the picture too.
+        ".welcome-beside .long": [("font-size", "clamp(1.15rem, 7.5cqi, 1.35rem)")],
+    }
     cover = (ROOT / "signups/static/signups/cover.css").read_text(encoding="utf-8")
     assert ".welcome-beside > p { grid-area: 3 / 1; }" in cover
+    assert "@media screen and (min-width: 48rem) {" in cover  # the grid's own condition
+
+
+def test_long_words_break_as_in_the_body():
+    """Ruling 2750e: the lead inherits the body's overflow-wrap and hyphens."""
+    site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    body = site[site.index("body {"):]
+    assert "overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;" in body[:body.index("}")]
+    assert "overflow-wrap" not in welcome_css() and "hyphens" not in welcome_css()
 
 
 def test_on_paper_14_and_12_points():
