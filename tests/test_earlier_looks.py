@@ -399,15 +399,22 @@ def test_a_style_s_look_is_its_name_and_the_others_name_only_their_own_differenc
     assert labels(admin_client) == ["Summer", "Round corners", "Always light"]
 
 
-def test_a_preset_is_followed_by_at_most_three_of_what_it_does_not_set(admin_client):
+def test_a_preset_is_followed_by_at_most_two_of_what_it_does_not_set(admin_client):
+    """Ruling 4861f: after a style's name at most two settings, then how many more, so the label
+    keeps to two lines in German at 390 px (measured in test_preview_shows)."""
     set_appearance(**LAKE)
     now = timezone.now()
     EarlierLook.objects.create(**{**BASE, "heading_style": "large", "card_style": "bold", "buttons": "outlined",
                                   "pattern": "dots"}, used_until=now)
-    EarlierLook.objects.create(**{**BASE, "motion": "rise"}, used_until=now - timedelta(hours=1))
-    EarlierLook.objects.create(**BASE, used_until=now - timedelta(hours=2))
-    assert labels(admin_client) == ["Forest · Large headings · Bold cards · Outlined buttons · and 1 more setting",
-                                    "Forest · Rise", "Forest"]
+    EarlierLook.objects.create(**{**BASE, "heading_style": "large", "card_style": "bold", "buttons": "outlined"},
+                               used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**BASE, "heading_style": "large", "card_style": "bold"},
+                               used_until=now - timedelta(hours=2))
+    EarlierLook.objects.create(**{**BASE, "motion": "rise"}, used_until=now - timedelta(hours=3))
+    EarlierLook.objects.create(**BASE, used_until=now - timedelta(hours=4))
+    assert labels(admin_client) == ["Forest · Large headings · Bold cards · and 2 more settings",
+                                    "Forest · Large headings · Bold cards · and 1 more setting",
+                                    "Forest · Large headings · Bold cards", "Forest · Rise", "Forest"]
 
 
 def test_four_differences_name_three_and_the_number_of_the_rest(admin_client):
@@ -454,7 +461,26 @@ def test_the_heading_font_is_compared_in_its_one_spelling(admin_client):
     EarlierLook.objects.create(**{**MODERN, "heading_font": "classic"}, used_until=now - timedelta(hours=2))
     EarlierLook.objects.create(**{**MODERN, "font": "classic", "heading_font": "modern"},
                                used_until=now - timedelta(hours=3))
-    assert labels(admin_client) == ["Round corners", "Headings: Classic", "Font: Classic · Headings: Modern"]
+    # Ruling 4861g: the last one's headings are drawn in Modern, as the saved look's are (its
+    # text font): headings that look the same are not a difference.
+    assert labels(admin_client) == ["Round corners", "Headings: Classic", "Font: Classic"]
+
+
+def test_headings_that_look_the_same_are_not_a_difference(admin_client):
+    """Ruling 4861g: for the label only, the heading font is compared as drawn, "same" meaning the
+    text font. Both "same" over two text fonts stays unnamed: the font is named, and the setting did
+    not change (as test_a_value_the_row_shares_but_the_current_look_does_not_is_named pins)."""
+    set_appearance(**{**MODERN, "heading_font": "classic"})  # Modern text, Classic headings
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "font": "classic", "heading_font": "classic"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "font": "classic", "heading_font": "modern"},
+                               used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=now - timedelta(hours=2))
+    assert labels(admin_client) == [
+        "Font: Classic",  # Classic headings, as now
+        "Font: Classic · Headings: Modern",  # Modern headings: they look different
+        "Same font for headings · Round corners",  # Modern headings, the text font
+    ]
 
 
 def test_a_font_this_version_does_not_know_is_named_as_stored(admin_client):

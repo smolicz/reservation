@@ -273,7 +273,9 @@ def editor(client) -> str:
 
 def test_the_files_keep_to_their_caps():
     assert 0 < PICK_JS.stat().st_size <= 3500  # Ruling 2162 (2150f said 3,400; 2122 2,200)
-    assert 0 < PICK_CSS.stat().st_size <= 1200  # Ruling 4826 (round 93, the mark of what changed; 2122: 900)
+    # Ruling 4826 (round 93, the mark of what changed; 2122: 900), and 146 bytes more for the rings
+    # inside a part as wide as the frame (Ruling 4861b: the cap moves by the bytes added).
+    assert 0 < PICK_CSS.stat().st_size <= 1346
 
 
 def test_neither_file_reaches_out():
@@ -354,6 +356,19 @@ def test_the_sheet_draws_the_mark_of_what_the_editor_shows():
     assert frames.startswith("0%,to{opacity:0}")
     forced = css[css.index("@media (forced-colors:active)"):]
     assert "#pick-shown{outline:3px solid Highlight;box-shadow:none}" in forced
+
+
+def test_a_mark_as_wide_as_the_frame_draws_its_rings_inside():
+    """Ruling 4861b: the frame's edges would cut an outer ring on the header, the notice band or
+    the band cover to a line that reads as a border, so the script marks such a part «wide» and
+    the same three rings are drawn inside it; in forced colours the line moves in by 3 px."""
+    css = PICK_CSS.read_text(encoding="utf-8")
+    forced = css.index("@media (forced-colors:active)")
+    assert css.index("#pick-shown{") < css.index(
+        "#pick-shown.wide{box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 6px var(--link),inset 0 0 0 8px var(--bg)}"
+    ) < forced
+    assert "#pick-shown.wide{outline-offset:-3px}" in css[forced:]
+    assert css.count("#pick-shown.wide{") == 2 and css.count("inset") == 4  # the box's own one, and three
 
 
 # --- the editor (Rulings 2106, 2126-2128) ----------------------------------------------------------

@@ -782,7 +782,8 @@ previews** at the top.
   **How the picture sits** offers three ways: **Band across the page** (as
   described), **Large picture**, taller and with the welcome card resting
   on its lower edge, but never more than 50 % of the screen's height, so the
-  first session starts in a laptop's first screen, and
+  first session starts in a laptop's first screen (on a short screen, such as
+  a phone held sideways, it still shows at least as much picture as the band), and
   **Beside the welcome text**, which puts it in the welcome card: beside the
   text on wider screens, above it on a phone and in the editor's narrow
   previews. Without welcome text or a logo, beside shows the band. Like the
@@ -858,19 +859,24 @@ new look straight away.
 
 The previews also go the other way and show what you change. Move to a
 field, with the mouse or the Tab key, and both page previews scroll to the
-part it changes and ring it for two seconds: **Buttons** or the club colour
-bring a session's button into view, **Second colour** a date tile, **Cards**
-a session card, **Font for headings** the heading; the notice and the cover
-show themselves. After a change, once the previews have reloaded, they show
-that part again (typing the club name or a text shows it without the ring).
+part it changes and ring it for two seconds (inside its edges when it is as
+wide as the preview, such as the header or the notice): **Buttons** or the
+club colour bring a session's button into view, **Second colour** a date
+tile, **Cards** a session card, **Font for headings** the heading; the
+notice and the cover show themselves. After a change, once the previews
+have reloaded, they show that part again (typing the club name or a text
+shows it without the ring), also while you compare with the saved look.
 A change with no single part (background, font, text size, dark mode,
-motion) and **Show the saved look** keep the place you were looking at; a
-whole new look (a style, an earlier look, a pasted code, **Try a new look**)
-and the page switch start at the top. A part only the other page has, such
-as the cover while the session page shows, switches the page once, as you
-would. The email preview, the editor page and the preview column never
-move; with reduced motion set on the computer the previews jump instead of
-gliding, and the ring does not fade.
+motion) and **Show the saved look** keep the place you were looking at.
+The page switch starts at the top, and a style usually does too, as does
+any whole new look (an earlier look, a pasted code, **Try a new look**);
+one that differs from the form in only one or two settings shows that part
+instead. A part only the other page has, such as the cover while the
+session page shows, switches the page once, as you would; a part neither
+page shows, such as a notice you have just emptied, keeps the place. The
+email preview, the editor page and the preview column never move; with
+reduced motion set on the computer the previews jump instead of gliding,
+and the ring does not fade.
 
 **Show the saved look**, beside **Show**, appears once you have changed
 something. Press it and the three previews show the club's look as last
@@ -886,10 +892,11 @@ still shows in the page previews while you compare, on the saved look.
 **Recently used**, below the ready-made styles, keeps the last six looks you
 replaced, with the date each was in use until. Each is named by what it does
 differently from the saved look: one of your styles by its name, a
-ready-made style by its name and what it changes beyond it, any other look
-by up to three of its differences, largest first, and how many more (for
-example «Light header · Font: Classic · Round corners · and 1 more
-setting»); a look that differs only in its club colour shows that colour.
+ready-made style by its name and up to two of the things it changes beyond
+it, any other look by up to three of its differences, largest first, and
+how many more (for example «Light header · Font: Classic · Round corners ·
+and 1 more setting»); a look that differs only in its club colour shows that
+colour. Headings drawn in the same font are not named as a difference.
 One click puts an earlier look back into the form (and the preview), to
 compare or to undo; nothing changes for members until you save.
 

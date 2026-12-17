@@ -13,7 +13,7 @@ const ROWS = [
   ["second_colour", ".date-tile", ".date-tile"],
   ["layout", ".session-list", ""],
   ["month_overview", ".month-box", ""],
-  ["session_tint", ".spotlight-picture,.session-thumb", ".session-hero"],
+  ["session_tint", ".spotlight-picture,.session-thumb,.session-hero", ".spotlight-picture,.session-thumb,.session-hero"],
 ];
 const TYPED = ["club_name", "welcome_text", "notice_text"]; // not marked: it would blink
 const rank = (key) => ROWS.findIndex((row) => row[0].split(" ").includes(key));
@@ -50,6 +50,7 @@ function show(frame, key, how, marked) {
   clearTimeout(s.timer);
   if (marked) {
     const mark = Object.assign(d.createElement("div"), { id: "pick-shown", ariaHidden: "true" });
+    if (r.left <= 0 && r.right >= d.documentElement.clientWidth) mark.className = "wide"; // rings inside
     Object.assign(mark.style, { left: x + "px", top: y + "px",
       width: Math.min(r.right, d.documentElement.clientWidth) - left + "px", height: r.height + "px" });
     d.body.append(mark);
@@ -63,16 +64,16 @@ function loaded(frame) {
   if (w.location.href == "about:blank") return;
   const now = new URLSearchParams(w.location.search), what = key || (via && ask(was, now));
   const to = (top) => w.scrollTo({ top, behavior: "instant" });
-  Object.assign(s, { was: now, via: false, key: "" });
+  Object.assign(s, { was: new URL(frame.src).searchParams, via: false, key: "" }); // the form, not the saved look
   w.addEventListener("pagehide", () => (s.at = w.scrollY)); // src, replace, reload
   if (what == "top") return to(0);
   d.fonts.ready.then(() => { // fonts move text
     if (w.document != d || s.key) return; // gone, or the page switching
     if (!what) return to(s.at);
     if (show(frame, what, "instant", !TYPED.includes(what))) return;
-    // Only on the other page: its button, pressed once for both.
-    const other = document.querySelector("#appearance-page-switch button[aria-pressed=false]");
-    if (key || !other || !ROWS[rank(what)][3 - side(w)]) return to(s.at);
+    // Only on the other page (not both alike): its button, pressed once for both.
+    const other = document.querySelector("#appearance-page-switch button[aria-pressed=false]"), row = ROWS[rank(what)];
+    if (key || !other || !row[3 - side(w)] || row[1] == row[2]) return to(s.at);
     for (const own of state.values()) own.key = what;
     other.click();
   });

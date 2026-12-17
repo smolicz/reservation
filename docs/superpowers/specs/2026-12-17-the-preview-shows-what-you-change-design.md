@@ -698,3 +698,53 @@ The main session rules:
   settings before «and N more». A Chromium test measures the German labels at 390 px.
 - **4861g — Headings that look the same are not a difference (L7).** For the label only, the
   heading font is compared as drawn: "same" means the text font.
+
+## 6. What the fixer decided (Rulings 4862a…)
+
+Built on 2e68cca. Sizes and numbers below were measured on that tree.
+
+- **4862a — `was` is the frame's own address after every load (4861d).** The ruling names the load
+  that did not come from `src`. The same gap opens after a load that did: pressing the page switch
+  while comparing sets `src`, and compare.js turns that load into the saved session page in place.
+  `was` was then the saved page's address (mode and page only), and the next change went to the top.
+  So every load now reads `was` from `frame.src`, the form's address, and the change is read against
+  the form's look either way. Test: `test_a_change_while_comparing_is_read_against_the_form_not_the_saved_look`
+  (a motion keeps 600 px; the buttons show the button; after the switch while comparing, the
+  session page's button). With `was` from `src` only on the other loads, its last step fails.
+- **4862b — Three lines in German at 390 px remain for some labels (4861f).** The preset rule is
+  built as ruled: after a style's name two settings, then «und N weitere». Measured at 390 × 844
+  (the label is 260 px wide): the review's style labels now take two lines (three before), e.g.
+  «Wald · Karten sanft · Konfettimuster · und 2 weitere Einstellungen». A label of three settings
+  and the rest still takes three, e.g. «Kopfzeile hell · Hintergrund schlicht · Überschriften wie der
+  Text · und 1 weitere Einstellung» (two from 1024 px on), and so does a style with the longest
+  German words («Sonnenschein · Überschriften in Grossbuchstaben · Schaltflächen umrandet · und 4
+  weitere Einstellungen»); three settings with the longest words take four («Kopfzeile in zweiter
+  Farbe · Hintergrund mit sanftem Leuchten · Schrift: Gut lesbar · und 12 weitere Einstellungen»).
+  4810's «never more than two lines» therefore holds at the editor's laptop width for most labels,
+  not on a phone. Left as it is: the test pins the two-line style labels and one three-line label,
+  so a later ruling can move it.
+- **4862c — «Headings that look the same» (4861g), read narrowly.** The heading font is named when
+  its setting differs and the headings are drawn in another font. Both «same» over two text fonts
+  stays unnamed, as before: the text font is named already, the heading setting did not change, and
+  «Same font for headings» would read as a change (test_a_value_the_row_shares… pins «Font: Classic ·
+  Square corners»). Only the label compares as drawn; `_look_changed`, the presets and own styles
+  keep `_heading_of`.
+- **4862d — Session pictures (4861a).** «The same goes for `session_tint`» is built by giving its row
+  one selector for both pages, `.spotlight-picture,.session-thumb,.session-hero`, so the rule for a
+  row whose selector is the same on both pages covers it. Focus still finds the session page's
+  picture there.
+- **4862e — «Both side edges» (4861b).** The part's box from `left <= 0` to `right >=` the frame's
+  `clientWidth` gets `class="wide"` on the mark. Measured at 1280 × 800: header and notice band
+  0–384 of 384 (0–455 at 1440); the band cover the same; the picture beside the welcome text
+  (18–366) and every card keep the outer ring. Chromium forces `box-shadow: none` in forced colours
+  (also when emulated), so the forced rule only adds `outline-offset:-3px`.
+- **4862f — Caps, moved by the bytes added.** `preview-shows.js` 4,983 → 5,245 bytes, cap 5,000 → 5,262:
+  4861a +96 (within its 5,100), 4861b +106, 4861d +60. `pick.css` 1,170 → 1,316, cap 1,200 → 1,346.
+  `cover.css` 1,672 → 1,776, cap 1,700 → 1,804. No new msgid; the «and N more» translators' comment
+  says «two after a style's name».
+- **4862g — The large picture, re-measured (4861c).** With the test's short welcome text: 1280 × 800
+  400 px, the spotlight's top at 598; 1280 × 690 368 px, top at 566 (124 px of the card in view);
+  844 × 390 301 px (195 before); 667 × 375 248 px. Band against large, box and picture above the card:
+  1280 × 690 320/280 against 368/296; 844 × 390 253/213 against 301/229; 667 × 375 200/160 against
+  248/176. On the editor's demo club (notice and a longer welcome) 1280 × 690 puts the spotlight at
+  636. 390 × 844, 1440 × 900 and 1920 × 1080 are unchanged (234, 450, 540).

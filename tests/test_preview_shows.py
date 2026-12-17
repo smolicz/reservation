@@ -5,6 +5,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from signups.models import Session
 from tests.factories import make_session
 from tests.test_cover_home import set_cover
 from tests.test_previews_follow_the_form import in_chromium, needs_chromium
@@ -30,21 +31,61 @@ return found;
 """
 
 
+def a_cover_and_two_sessions(style):
+    set_cover(cover_style=style, club_name="FC Sonnenberg", welcome_text="Willkommen!")
+    if not Session.objects.exists():
+        make_session(title="Waldtag", starts_at=timezone.now() + timedelta(days=3), spotlight=True)
+        make_session(title="Basteln", starts_at=timezone.now() + timedelta(days=4))
+
+
 @needs_chromium
 @pytest.mark.django_db(transaction=True)
 def test_a_large_cover_is_at_most_half_the_screen(live_server, admin_client):
     """Ruling 4831: 50 % of the screen's height, not 70 %, so at 1280 x 800 the first session's
-    card starts in the first screen; phones in portrait and tall screens keep their height."""
-    set_cover(cover_style="tall", club_name="FC Sonnenberg", welcome_text="Willkommen!")
-    make_session(title="Waldtag", starts_at=timezone.now() + timedelta(days=3), spotlight=True)
-    make_session(title="Basteln", starts_at=timezone.now() + timedelta(days=4))
-    sizes = [[1280, 800], [1440, 900], [390, 844], [1920, 1080], [844, 390]]
+    card starts in the first screen; phones in portrait and tall screens keep their height.
+    Ruling 4861c: never less than the band's height and 3rem, so 368 px at 1280 x 690 with the
+    spotlight's top still in view, and 301 px on a phone held sideways (195 before)."""
+    a_cover_and_two_sessions("tall")
+    sizes = [[1280, 800], [1280, 690], [1440, 900], [390, 844], [1920, 1080], [844, 390]]
     seen = in_chromium(live_server, admin_client, COVER_AT, sizes=sizes)
     assert round(seen["1280x800"]["cover"]) == 400 and seen["1280x800"]["first"] <= 720
+    assert round(seen["1280x690"]["cover"]) == 368 and seen["1280x690"]["first"] <= 690 - 80
     assert round(seen["1440x900"]["cover"]) == 450 and seen["1440x900"]["first"] <= 900 - 80
     assert round(seen["390x844"]["cover"]) == 234  # 60vw wins
     assert round(seen["1920x1080"]["cover"]) == 540
-    assert round(seen["844x390"]["cover"]) == 195
+    assert round(seen["844x390"]["cover"]) == 301  # 30vw and 3rem win over 50svh
+
+
+FITS = r"""
+const found = {};
+for (const [width, height] of data.sizes) {
+  await page.setViewportSize({ width, height });
+  await page.goto(base + "/");
+  await page.evaluate(() => document.fonts.ready);
+  found[width + "x" + height] = await page.evaluate(() => {
+    const cover = document.querySelector(".cover").getBoundingClientRect();
+    const card = document.querySelector(".welcome").getBoundingClientRect();
+    return [cover.height, Math.min(cover.bottom, card.top) - cover.top];
+  });
+}
+return found;
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_a_large_picture_is_never_smaller_than_the_band(live_server, admin_client):
+    """Ruling 4861c: on a short screen 50svh made «Large picture» shorter than «Band across the
+    page», and the welcome card covers 5rem of it against the band's 3rem. The two fits compared at
+    four screens: the large picture's box and the part of it above the card are never the smaller."""
+    sizes = [[1280, 800], [1280, 690], [844, 390], [667, 375]]
+    fits = {}
+    for style in ("wide", "tall"):
+        a_cover_and_two_sessions(style)
+        fits[style] = in_chromium(live_server, admin_client, FITS, sizes=sizes)
+    for size in fits["wide"]:
+        (band, band_seen), (large, large_seen) = fits["wide"][size], fits["tall"][size]
+        assert large >= band and large_seen >= band_seen, (size, fits["wide"][size], fits["tall"][size])
 
 
 # --- preview-shows.js without a page (Rulings 4801, 4802, 4804, 4821, 4822, 4824, 4828) -----------
@@ -57,7 +98,7 @@ from pathlib import Path  # noqa: E402
 
 from tests.test_appearance_admin import CHANGE_URL, EN, staff_client  # noqa: E402
 from theming.forms import AppearanceForm  # noqa: E402
-from theming.models import LOOK, Appearance  # noqa: E402
+from theming.models import LOOK, Appearance, EarlierLook  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "theming/static/theming/preview-shows.js"
@@ -77,7 +118,9 @@ ROWS = [
     ["second_colour", ".date-tile", ".date-tile"],
     ["layout", ".session-list", ""],
     ["month_overview", ".month-box", ""],
-    ["session_tint", ".spotlight-picture,.session-thumb", ".session-hero"],
+    # Ruling 4861a: the same selector on both pages, so a session without a picture never switches.
+    ["session_tint", ".spotlight-picture,.session-thumb,.session-hero",
+     ".spotlight-picture,.session-thumb,.session-hero"],
 ]
 # The look's fields with no part: a background or a font changes the whole page (Ruling 4802).
 NO_PART = {"background", "font", "text_size", "dark_mode", "motion"}
@@ -147,8 +190,10 @@ def test_what_a_change_asks_of_a_preview():
 
 
 def test_the_script_is_small():
-    # Ruling 4828: the built size (4,983 bytes) rounded up to the next 100, at most 5,000.
-    assert 0 < SCRIPT.stat().st_size <= 5000
+    # Ruling 4828: the built size (4,983 bytes) rounded up to the next 100, at most 5,000. The review
+    # moved it by the bytes it added: 96 for one selector on both pages (4861a, at most 5,100), 106
+    # for the rings inside a part as wide as the frame (4861b), 60 for the frame's own address (4861d).
+    assert 0 < SCRIPT.stat().st_size <= 5262
 
 
 def test_the_script_keeps_the_projects_style():
@@ -534,3 +579,193 @@ def test_a_click_in_a_preview_marks_the_part_where_it_is(live_server, admin_clie
     assert (light["y"], light["shown"], light["marks"]) == (seen["top"], True, 1)
     assert dark["shown"] and dark["marks"] == 1 and dark["y"] > 0
     assert (email["y"], email["marks"]) == (0, 0)
+
+
+# --- the review (Rulings 4861a-4861g) ------------------------------------------------------------
+
+KEEP = r"""
+const pressed = () => page.evaluate(() => document.querySelector("#appearance-page-switch [aria-pressed=true]").dataset.page);
+await page.evaluate(() => {
+  window.clicks = 0;
+  document.querySelectorAll("#appearance-page-switch button").forEach((b) => b.addEventListener("click", () => window.clicks++));
+});
+const seen = { before: await still() };
+for (const [field, value, type] of data.changes) {
+  await scroll(600);
+  await old();
+  await change(field, value, type);
+  await settled();
+  await page.waitForTimeout(600);  // a switch would have been pressed by now
+  seen[field] = { clicks: await page.evaluate(() => window.clicks), pressed: await pressed(), part: await where("h1") };
+}
+seen.after = await still();
+return seen;
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_a_part_neither_page_has_keeps_the_place_and_never_switches(live_server, admin_client):
+    """Ruling 4861a: a row whose selector is the same on both pages never switches. A cleared
+    notice is on neither page, nor is a session picture when no session has one: the place is
+    kept (4805), and the page switch is not pressed."""
+    a_long_home_page()
+    changes = [["#id_notice_text", "", "input"], ["#id_session_tint", "duo", "change"]]
+    seen = follow(live_server, admin_client, KEEP, changes=changes)
+    for field, _value, _type in changes:
+        step = seen[field]
+        assert (step["clicks"], step["pressed"]) == (0, "home"), field
+        assert [(frame["y"], frame["marks"]) for frame in step["part"]] == [(600, 0), (600, 0), (0, 0)], field
+    assert seen["after"] == seen["before"]
+
+
+WIDE = r"""
+await page.emulateMedia({ forcedColors: data.forced });
+const seen = { before: await still() };
+for (const [field, part] of data.parts) {
+  await focus(field);
+  await inView(part);
+  const marks = await page.evaluate(() => [...document.querySelectorAll("iframe[data-preview-mode]:not([data-fit-height])")]
+    .map((f) => {
+      const d = f.contentDocument, mark = d.getElementById("pick-shown"), style = getComputedStyle(mark);
+      return { wide: mark.classList.contains("wide"), inset: /inset/.test(style.boxShadow), shadow: style.boxShadow != "none",
+        outline: style.outlineStyle, offset: style.outlineOffset,
+        spill: d.documentElement.scrollWidth - d.documentElement.clientWidth };
+    }));
+  seen[field] = { marks, at: await where(part) };
+}
+seen.after = await still();
+return seen;
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("forced", ["none", "active"])
+def test_a_part_as_wide_as_its_frame_is_ringed_inside(live_server, admin_client, forced):
+    """Ruling 4861b: the header, the notice band and the band cover reach both side edges of the
+    frame, which would cut an outer ring to a line that reads as a border. The script marks them
+    and the rings are drawn inside; in forced colours the line moves in by 3 px. A smaller part,
+    the spotlight's button, keeps the outer ring."""
+    a_long_home_page()
+    set_cover(cover_style="wide")
+    parts = [["#id_header", ".site-header"], ["#id_notice_text", ".notice-band"], ["#id_cover_style", ".cover"],
+             ["#id_buttons", ".spotlight .button"]]
+    seen = follow(live_server, admin_client, WIDE, forced=forced, parts=parts)
+    for field, _part in parts:
+        wide = field != "#id_buttons"
+        for mark in seen[field]["marks"]:
+            assert mark["wide"] == wide and mark["spill"] == 0, (field, mark)
+            if forced == "active":
+                assert (mark["outline"], mark["shadow"]) == ("solid", False), (field, mark)
+                assert mark["offset"] == ("-3px" if wide else "0px"), (field, mark)
+            else:
+                assert (mark["outline"], mark["shadow"], mark["inset"]) == ("none", True, wide), (field, mark)
+        assert [frame["fit"] for frame in seen[field]["at"][:2]] == [[0, 0, 0, 0]] * 2, field
+    assert seen["after"] == seen["before"]
+
+
+COMPARING = r"""
+const pressed = () => page.evaluate(() => document.querySelector(".appearance-compare").getAttribute("aria-pressed"));
+const compare = async () => {
+  await old();
+  await page.evaluate(() => document.querySelector(".appearance-compare").click());
+  await settled();
+};
+const seen = { before: await still() };
+await old();
+await change("#id_motion", "rise");
+await settled();
+// While the saved look shows, a change with no part keeps the place, and one with a part shows it.
+for (const [field, value, part] of [["#id_motion", "fade", "h1"], ["#id_buttons", "outlined", ".spotlight .button"]]) {
+  await scroll(600);
+  await compare();
+  seen[field + " saved"] = [await pressed(), await where(part)];
+  await old();
+  await change(field, value);
+  await settled();
+  await inView(part);
+  seen[field] = [await pressed(), await where(part)];
+}
+// The page switch while comparing shows the saved session page; a change then shows its part there.
+await compare();
+await old();
+await page.evaluate(() => document.querySelector("#appearance-page-switch [data-page=session]").click());
+await settled();
+seen.switched = [await pressed(), await where("h1")];
+await old();
+await change("#id_buttons", "bold");
+await settled();
+await inView("#signup button[type=submit]");
+seen.session = [await pressed(), await where("#signup button[type=submit]")];
+seen.after = await still();
+return seen;
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_a_change_while_comparing_is_read_against_the_form_not_the_saved_look(live_server, admin_client):
+    """Ruling 4861d: «Show the saved look» loads the saved document in place (not from the
+    address), so the change after it is read against the frame's own address, the form's look,
+    and not against the saved document's: a motion keeps the place, the buttons show the button.
+    Decided in 4862a: also after the page switch while comparing (the saved session page)."""
+    a_long_home_page()
+    seen = follow(live_server, admin_client, COMPARING)
+    for field in ("#id_motion", "#id_buttons"):
+        state, frames = seen[field + " saved"]
+        assert state == "true" and [frame["y"] for frame in frames] == [600, 600, 0], field
+    state, frames = seen["#id_motion"]
+    assert state == "false" and [(frame["y"], frame["marks"]) for frame in frames] == [(600, 0), (600, 0), (0, 0)]
+    state, frames = seen["#id_buttons"]
+    assert state == "false" and [(frame["shown"], frame["marks"]) for frame in frames] == [(True, 1), (True, 1), (False, 0)]
+    assert [frame["fit"] for frame in frames[:2]] == [[0, 0, 0, 0]] * 2
+    state, frames = seen["switched"]
+    assert state == "true" and [frame["y"] for frame in frames] == [0, 0, 0]
+    state, frames = seen["session"]
+    assert state == "false" and [(frame["shown"], frame["marks"]) for frame in frames] == [(True, 1), (True, 1), (False, 0)]
+    assert seen["after"] == seen["before"]
+
+
+LINES = r"""
+await page.context().addCookies([{ name: "django_language", value: "de", url: base }]);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.goto(base + data.change);
+await page.evaluate(() => document.fonts.ready);
+// The lines of each «Recently used» label's words (the date after them is a line of its own).
+return await page.evaluate(() => [...document.querySelectorAll(".appearance-preset-label")].filter((label) =>
+  label.querySelector("small")).map((label) => {
+  const words = document.createRange();
+  words.selectNodeContents(label.firstChild);
+  return [label.firstChild.textContent.trim(), new Set([...words.getClientRects()].map((r) => Math.round(r.top))).size];
+}));
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_after_a_style_s_name_the_german_label_keeps_to_two_lines_at_390_px(live_server, admin_client):
+    """Ruling 4861f: the review's labels, measured in German at 390 px. A preset's name, three
+    settings and «und N weitere» ran to three lines; with two settings the label keeps to two. A
+    label of three settings and the rest still takes three lines here (Ruling 4862b)."""
+    saved = {**LOOK_BASE, "accent": "#b4462b", "second_colour": "#2f5d8a", "background": "paper",
+             "heading_font": "classic", "card_style": "bold", "header": "colour", "pattern": "dots",
+             "layout": "cards", "edge": "wave"}
+    set_appearance(**saved)
+    now = timezone.now()
+    for hours, look in enumerate([
+        {**LOOK_BASE, "pattern": "confetti"},  # Forest and four of what styles leave alone
+        {**LOOK_BASE, "accent": "#a23b72", "background": "tinted", "font": "rounded", "corners": "round",
+         "header": "colour"},  # Berry
+        {**saved, "header": "light", "background": "plain", "heading_font": "same", "pattern": "none"},
+        {**saved, "header": "light", "font": "classic", "corners": "round", "motion": "rise"},
+    ]):
+        EarlierLook.objects.create(**look, used_until=now - timedelta(hours=hours))
+    found = in_chromium(live_server, admin_client, LINES, change=CHANGE_URL)
+    assert found == [
+        ["Wald · Karten sanft · Konfettimuster · und 2 weitere Einstellungen", 2],
+        ["Beere · Karten sanft · Kein Muster · und 2 weitere Einstellungen", 2],
+        # Three settings and the rest: three lines at 390 px, two from the editor's 1280 (Ruling 4862b).
+        ["Kopfzeile hell · Hintergrund schlicht · Überschriften wie der Text · und 1 weitere Einstellung", 3],
+        ["Kopfzeile hell · Schrift: Klassisch · Ecken rund · und 1 weitere Einstellung", 2],
+    ]

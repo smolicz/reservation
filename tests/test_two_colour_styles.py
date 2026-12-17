@@ -218,7 +218,7 @@ def test_after_a_styles_name_only_what_styles_do_not_set(admin_client):
                                used_until=now - timedelta(hours=2))
     assert labels(admin_client) == [
         "Alpine",
-        "Alpine · Dots · Picture cards · Always light",
+        "Alpine · Dots · Picture cards · and 1 more setting",  # two after a style's name (Ruling 4861f)
         "Tinted background · Round corners",
     ]
 

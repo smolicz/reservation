@@ -498,8 +498,9 @@ def declared(context_test):
 
 
 def test_the_sheet_stays_within_its_cap():
-    # Ruling 2073: 1,500 before the filled picture; 1,700 with a plain welcome's 16 / 9 (Ruling 3608).
-    assert 0 < COVER_CSS.stat().st_size <= 1700
+    # Ruling 2073: 1,500 before the filled picture; 1,700 with a plain welcome's 16 / 9 (Ruling 3608);
+    # 104 bytes more for a large picture never shorter than the band (Ruling 4861c).
+    assert 0 < COVER_CSS.stat().st_size <= 1804
 
 
 def test_every_rule_is_on_screen_only():
@@ -512,9 +513,12 @@ def test_every_rule_is_on_screen_only():
 
 def test_the_large_picture():
     screen = declared(lambda context: context == ("@media screen",))
-    # Ruling 4831 (round 93): at most half the screen's height, so a session shows below it (70 % before).
-    assert screen[".cover-tall"] == [("height", "clamp(14rem, 60vw, 34rem)"), ("max-height", "50vh"),
-                                     ("max-height", "50svh")]
+    # Ruling 4831 (round 93): at most half the screen's height, so a session shows below it (70 % before);
+    # Ruling 4861c: but never less of the picture than the band shows, on a short screen (the band's
+    # height, and the 3rem more that the card covers on the large picture).
+    assert screen[".cover-tall"] == [("height", "clamp(14rem, 60vw, 34rem)"),
+                                     ("max-height", "max(50vh, min(30vw, 20rem) + 3rem)"),
+                                     ("max-height", "max(50svh, min(30vw, 20rem) + 3rem)")]
     assert screen[".cover-tall + main .welcome-over-cover"] == [("margin-top", "-5rem")]
 
 

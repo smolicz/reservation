@@ -152,8 +152,9 @@ form, and **See the previews** at the top jumps there.
    links and buttons stay yellow. All text stays readable.
 10. Save, change something else, save again; then look under **Recently used**.
     **Expect:** your earlier look is listed with what it does differently from the saved
-    look, at most three settings and «and 1 more setting» (or more) after them, or its
-    colour when only the colour differs; one click brings it back into the form.
+    look, at most three settings (two after a ready-made style's name) and «and 1 more
+    setting» (or more) after them, or its colour when only the colour differs; one click
+    brings it back into the form.
     Type a name under **Save this look as a style** (for example «Sommer») and save.
     **Expect:** it appears under **Your styles** at the top; one click brings the whole
     look back, and up to six can be kept.
@@ -255,7 +256,9 @@ form, and **See the previews** at the top jumps there.
     the page and the preview column stay where they are. Choosing **Rise** keeps the
     previews where they were. Choose **Large picture** under **How the picture sits** while
     **Show** is on **Session page**: the switch goes to **Home page** once and the previews
-    show the picture. Click a ready-made style: the previews start at the top.
+    show the picture. Click a ready-made style that changes more than two settings: the
+    previews start at the top. Empty **Notice**: the previews stay where they are and the
+    switch does not move.
 21. Type another club colour without saving, then press **Show the saved look**, beside
     **Show** above the previews.
     **Expect:** the button appears once the previews change; pressed, the three previews show

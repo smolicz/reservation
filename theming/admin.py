@@ -201,6 +201,11 @@ def _heading_of(look: dict) -> str:
     return normalise_heading(look["font"], look["heading_font"])
 
 
+def _drawn_heading(look: dict) -> str:
+    """The heading font as the pages draw it: "same" is the text font (Ruling 4861g, the labels only)."""
+    return look["font"] if look["heading_font"] == "same" else look["heading_font"]
+
+
 def _look_changed(stored: dict, new: dict) -> bool:
     return (
         not _same_accent(stored["accent"], new["accent"])
@@ -339,8 +344,9 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
     what the look does differently from ``current``, compared as ``_look_changed`` compares
     (Ruling 4810): a look equal to a preset gets the preset's name, then those of its differing
     settings that no style sets (Rulings 350, 573, 584, 1711, 3941.1, 4341); any other look its
-    differing settings. At most three, in ``_EARLIER_ORDER``, then «and N more settings». A look
-    apart only in its colour is labelled with the colour, visibly."""
+    differing settings. At most three, in ``_EARLIER_ORDER``, then «and N more settings»; two after
+    a preset's name (Ruling 4861f). Headings that look the same are not a difference (Ruling 4861g).
+    A look apart only in its colour is labelled with the colour, visibly."""
     own_names = {}
     for style in SavedStyle.objects.all() if styles is None else styles:
         own_names.setdefault(_comparable({name: getattr(style, name) for name in LOOK}), style.name)
@@ -363,18 +369,22 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
             swatch = ""  # an entry written from code can hold anything: no colour named
         own = own_names.get(_comparable(values)) if swatch else None
         preset = _preset_named(values, swatch) if swatch and not own else None
-        named = [name for name in _EARLIER_ORDER if values[name] != saved[name]]
+        named = [name for name in _EARLIER_ORDER if values[name] != saved[name]
+                 and (name != "heading_font" or _drawn_heading(values) != _drawn_heading(saved))]
         if preset:
             named = [name for name in named if name in _NOT_IN_A_STYLE]
+        most = 2 if preset else 3  # the style's name takes the room of one (Ruling 4861f)
         colour = pgettext("earlier look", "colour %(hex)s") % {"hex": (swatch or DEFAULT_ACCENT).upper()}
         if own:
             parts = [own]  # the style sets every field: nothing follows its name
         elif preset or named:
-            parts = [*([preset] if preset else []), *(_setting_words(name, values[name], fonts) for name in named[:3])]
-            if len(named) > 3:
-                more = len(named) - 3
+            parts = [*([preset] if preset else []),
+                     *(_setting_words(name, values[name], fonts) for name in named[:most])]
+            if len(named) > most:
+                more = len(named) - most
                 # Translators: at the end of an earlier look's label in «Recently used», after three of the
-                # settings in which it differs from the saved look, e.g. «… · and 2 more settings».
+                # settings in which it differs from the saved look (two after a style's name), e.g.
+                # «… · and 2 more settings».
                 parts.append(npgettext("earlier look", "and %(count)s more setting", "and %(count)s more settings",
                                        more) % {"count": more})
         else:
