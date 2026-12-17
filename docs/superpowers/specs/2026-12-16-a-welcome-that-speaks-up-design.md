@@ -149,3 +149,113 @@ club name's size in the header.
 - [Wix: web design trends](https://www.wix.com/blog/amp/2020/12/web-design-trends) — a very large headline over small body text.
 - [Lovable: website design trends 2026](https://lovable.dev/es/guides/website-design-trends-2026) — big type for the opening and key messages, not the body.
 - [IONOS: web design trends](https://www.ionos.com/digitalguide/websites/web-design/webdesign-trends/) — oversized words opening home pages.
+
+## 6. What was built (Rulings 2750a–2750i)
+
+**Files.** `theming/models.py` (`Appearance.WelcomeStyle`, `welcome_style`);
+`theming/migrations/0028_welcome_style.py` (new, one `AddField` after `0027_background_paper`);
+`theming/theme.py` (`welcome_style_of`, `Theme.welcome_style`, `Theme.welcome_words`, `theme_from`);
+`signups/templates/signups/home.html` (the welcome's line and the scripts block's link);
+`signups/static/signups/welcome.css` (new, 792 bytes); `theming/forms.py` (the declared field, its
+initial, `_apply_cover`); `theming/admin.py` (`_CHOICES`, `preview_appearance`, «Your club», the
+previews' `text`); `theming/static/theming/appearance-admin.js` (one name in the list of fields
+that are not looks; 16,770 bytes); `README.md` and `docs/test-tour.md` (step 12);
+`tests/test_welcome_headline.py` (new, 119 tests). Re-pinned: the script's size and SHA in
+`test_card_style.py`, `test_editor_sections.py`, `test_header_edge.py`, `test_motion.py` and
+`test_own_styles.py`; its line in `test_cover_tint.py` (`COVERS`) and `test_cover_style.py`;
+«Your club» and the field-name order in `test_editor_sections.py`; the row order in
+`test_club_notice.py` (2750h). site.css, look-mix.js, look-code.js, the emails, the pictures, the
+poster, the programme and `locale/` are unchanged; the pinned page hashes (`test_dates_on_one_card`,
+`test_card_style` PAGES_BEFORE, `test_motion` PAGES_NONE) hold.
+
+**Tests** (`tests/test_welcome_headline.py`). The field, its choices, label, help and place; the
+migration; no missing migration; not in `LOOK`, no stored look has it, neither look script names
+it. `welcome_style_of` with stored values this version does not know; the split (no break, `\n`,
+`\r\n`, a lone `\r`, several breaks and a blank line kept in the rest, both parts stripped, 90 and
+91 characters, counted once stripped); no first line, no text, plain or unknown: none; a plan and
+a previewed look keep the saved style. The home page: plain (and an unknown value) byte for byte
+against today's template less this round's additions, in eight states and both layouts; a
+headline without a first line likewise; the headline in no cover, band, large picture and beside,
+with and without a logo, the rest of the page as plain's; one line, no second paragraph; the long
+class at 91; HTML escaped in both parts; no heading in the card, «Upcoming sessions» first; the
+sheet after cover.css and before tint.css; other pages, the page description. welcome.css: within
+800 bytes, every rule and its context, beside and print; the lead below the `h1` at six widths.
+The editor: the declared select, saving each value, a post without it or empty keeps it, an
+unknown value refused, no earlier look, no style or code carries it; its row after the welcome
+text; a viewer sees it read only. The previews: `_CHOICES`, `preview_appearance`, the home preview
+in light and dark and in the three cover styles, the saved value without the parameter, a bad one
+falls back; the first addresses carry the saved or typed value, the email's none; the phone link
+shows the saved style; the script's line.
+
+- **2750a — the field's place.** In the model after `cover_tint`, with the other choices of how
+  the home page shows the club's content (round 39 pins `welcome_text`, `contact_email` and
+  `links` as neighbours). `Theme.welcome_style` is the dataclass's last field (it has a default);
+  `welcome_style_of` follows `cover_tint_of`. The form declares the field after `remove_cover`;
+  the admin's form follows the fieldsets, so its order is «Your club»'s.
+- **2750b — the script's line.** `const covers = ["cover_style", "cover_tint",
+  "welcome_style"]…; // not looks (Rulings 1402, 1802, 2702)`: 16,770 bytes, SHA-256
+  `9c9a31491c522565733a10dd4000422ad3e6070f7265a2c28daeb7ab79e4649d`, within this branch's 16,800.
+  A commit in between shortened the comment to `// not looks` to keep a merge with Ruling 2365
+  (commit 7573038, three more lines, 16,796 bytes) under 16,800; that ruling raises the caps to
+  17,000, so the next commit put the rulings back. Merged with that script the file is 16,819
+  bytes, SHA-256 `a29fec012b90adc5ee3c8c9fcac2532d1f0374f7efd813d031d0d4228d9727b0`; both sides
+  re-pin the same test lines, so the merge takes Ruling 2365's caps and these two values.
+- **2750c — a viewer sees the style.** The four «Your club» lists of Ruling 2727 include the
+  viewer's: the model field shows read only, by its label («Plain text», «First line as a
+  headline»). `test_editor_sections.py`'s `FORM_ONLY` leaves it out: it is declared only so that
+  a post without it keeps the stored style.
+- **2750d — beside the picture, the column decides.** At 2rem the lead broke into three lines,
+  hyphenated («Willkommen / beim Fami- / lienverein!»), in the beside grid's 241 px column (the
+  list layout's card is 544 px at every width from 48rem), and the card grew to 271 px where the
+  plain one is 200. In that grid the words are now a container (`container-type: inline-size`) and
+  the lead `clamp(1.4rem, 11cqi, 2rem)`, about sixteen letters a line; a long lead
+  `clamp(1.15rem, 7.5cqi, 1.35rem)` under `.welcome-beside .long` (0,2,0, last). The cards
+  layout's 481 px column keeps 2rem. A browser without container units keeps the general size.
+  Measured at 1,280: list, lead plus two lines: 26.5 px, two lines, text block 177 px beside a
+  196 px picture, card 219 px (plain 200); lead plus one line: 124 px, card 198 px; long lead:
+  18.4 px, five lines, card 275 px (324 before). Cards: 32 px, two lines, text block 137 px beside
+  a 376 px picture, card 378 px. Print and the phone layout are unchanged by it.
+- **2750e — long words as in the body.** `.welcome-lead` drops `overflow-wrap: break-word`: the
+  property inherits and site.css's `body` sets it, with `hyphens: auto`. That keeps welcome.css at
+  792 bytes, within 800, with 2750d's rules.
+- **2750f — one wording.** The form field's label and help text are the model field's, so each
+  string has one msgid and one note for translators (in `models.py`). The template takes the
+  words once, `{% with words=theme.welcome_words %}`; the link asks `theme.welcome_words` itself.
+- **2750g — looked at and kept.** At 320 px with a logo in the card the words have 158 px: the
+  lead runs to four lines («Willkommen / beim / Familien- / verein!»), as the plain paragraph
+  shares that column; nothing scrolls sideways. A first line over 90 characters reads as a bold
+  paragraph (18.4 px at 320 and 390, 21.6 px at 1,280, 12 pt printed); beside the picture it runs
+  on past it, as round 58 lets long texts (Ruling 1442). Hyphenation is the browser's for the
+  page's language (in one long lead «Famili- / enverein»), as in every paragraph.
+- **2750h — the notice's row test.** `test_club_notice.py` pinned the three rows after the welcome
+  text; it now pins `welcome_style` first, then the notice's two and the club colour.
+- **2750i — line ends.** `welcome_words` turns `\r\n` and a lone `\r` into `\n` before it splits,
+  so the rest's breaks are `\n` (`linebreaksbr` would have read either).
+
+**Browser check** (own server on port 8672, Chromium, deviceScaleFactor 1, the sample cover,
+German page, screenshots in the scratchpad's `r71shots/`). At 320, 390 and 1,280 px, light and
+dark, no cover, band, large picture and beside, a short first line («Willkommen beim
+Familienverein!») and a 104-character one, each with a rest of two lines; with a logo in the card
+(beside at 390 and 1,280, band and no cover at 320, 390 and 1,280); «Larger text» with Classic
+headings at 390 and 1,280.
+
+| width | short lead | long lead | `h1` | rest | lines (short / long) |
+|---|---|---|---|---|---|
+| 320 | 22.4 px | 18.4 px | 25.6 px | 17 px | 2 / 5 |
+| 390 | 23.0 px | 18.4 px | 25.6 px | 17 px | 2 / 4 |
+| 1,280 | 32.0 px | 21.6 px | 33.6 px | 17 px | 2 / 3 |
+| 1,280 beside (list) | 26.5 px | 18.4 px | 33.6 px | 17 px | 2 / 5 |
+| 390, «Larger text» | 25.2 px | — | 28.8 px | 19.1 px | 2 / — |
+| 1,280, «Larger text» | 36.0 px | — | 37.8 px | 19.1 px | 2 / — |
+
+The lead is in the font for headings (Literata with Classic headings, as the `h1`), weight 700;
+the rest starts 8 px below it. No page scrolls sideways (68 pages). axe finds nothing in 50 runs
+(390 and 1,280, light and dark, with and without a logo, the plain baseline's eight included),
+nor in the editor. Printed (print media): 14 pt for a short lead, 12 pt for a long one, the cover hidden. In
+the editor (1,500 px window) choosing «First line as a headline» reloads both previews with
+`welcome_style=headline` (the light preview's lead 25.8 px in its narrow frame's phone layout,
+welcome.css linked); choosing «Plain text» takes it away; after a reload the select still shows the saved
+«Plain text».
+
+**Suite.** The whole suite in the round's worktree at commit 77738f0: 8,707 passed in 866.63 s
+(`DEBUG=1 python -m pytest tests/ -q -p no:cacheprovider`).
