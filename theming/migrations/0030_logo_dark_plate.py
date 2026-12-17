@@ -1,5 +1,6 @@
 """Whether the logo sits on a white plate on dark pages (Rulings 3221, 3222): decided for a
-logo already saved; a later logo is decided when it is saved."""
+logo already saved; a later logo is decided when it is saved. And the dark mode's help, which
+says so (Ruling 3225)."""
 from django.db import migrations, models
 
 
@@ -26,4 +27,20 @@ class Migration(migrations.Migration):
             field=models.BooleanField(editable=False, null=True),
         ),
         migrations.RunPython(fill_logo_dark_plate, migrations.RunPython.noop),
+        # Ruling 3225: a dark logo no longer has to read on the dark band.
+        migrations.AlterField(
+            model_name="appearance",
+            name="dark_mode",
+            field=models.CharField(
+                choices=[
+                    ("auto", "Follow the device"),
+                    ("off", "Always light"),
+                    ("on", "Always dark"),
+                ],
+                default="auto",
+                help_text="Phones and computers set to dark mode get a dark version of the pages. Choose “Always light” if your logo or cover picture does not suit a dark page, or “Always dark” if the club's look is dark. A dark logo gets a white plate on dark pages.",
+                max_length=4,
+                verbose_name="Dark mode",
+            ),
+        ),
     ]

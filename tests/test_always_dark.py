@@ -21,6 +21,11 @@ SITE_CSS = Path(__file__).resolve().parent.parent / "signups/static/signups/site
 HELP = (
     "Phones and computers set to dark mode get a dark version of the pages. "
     "Choose “Always light” if your logo or cover picture does not suit a dark page, "
+    "or “Always dark” if the club's look is dark. A dark logo gets a white plate on dark pages."
+)  # Ruling 3225: a dark logo no longer has to read on the dark band (Ruling 545 amended)
+HELP_0020 = (
+    "Phones and computers set to dark mode get a dark version of the pages. "
+    "Choose “Always light” if your logo or cover picture does not suit a dark page, "
     "or “Always dark” if the club's look is dark (with the light header, your logo then sits "
     "on a dark band and must read on dark)."  # Ruling 655
 )
@@ -73,7 +78,7 @@ def test_a_later_migration_names_the_header_in_the_help():
     [operation] = migration.operations
     assert (type(operation).__name__, operation.model_name, operation.name) == (
         "AlterField", "appearance", "dark_mode")
-    assert operation.field.help_text == HELP
+    assert operation.field.help_text == HELP_0020  # as it was shipped; 0030 has today's
     assert operation.field.default == "auto" and operation.field.max_length == 4
 
 

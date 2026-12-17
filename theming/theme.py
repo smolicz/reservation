@@ -87,6 +87,10 @@ GLOW_CSS = (
 # 4.5:1, so it keeps the plain page under it (Ruling 2361).
 PAPER_CSS = "html body{background:var(--grain) 0 0/200px 200px,var(--bg)}html body .danger{background:var(--bg)}" + COMFORT_RULE
 
+# A dark logo on a dark page (Rulings 3201, 3224): the club-colour header's white plate
+# (site.css), for the header's logo and the welcome card's own (not the beside cover's picture).
+PLATE_CSS = ".brand img,.welcome>img{background:#fff;padding:4px;border-radius:min(var(--radius),8px)}"
+
 
 def grain_url(palette: Palette) -> str:
     """The grain tile for ``palette`` (Rulings 2302, 2321): dark specks on a light page,
@@ -307,6 +311,11 @@ class Theme:
         return PAPER_CSS if self.grain else ""
 
     @property
+    def _plate(self) -> str:
+        # Nothing without a dark logo: every other theme stays byte for byte (Ruling 3224).
+        return PLATE_CSS if self.logo_plate else ""
+
+    @property
     def css(self) -> SafeString:
         light, dark = self.light, self.dark
         return SafeString(
@@ -314,7 +323,7 @@ class Theme:
             f"{self._card_props(light)}{self._shape()}}}"
             f"{self._text}{self._glow}{self._paper}"
             f"@media (prefers-color-scheme: dark){{:root{{{_colours(dark, self.has_second, self.glow, self.grain)}"
-            f"{self._card_props(dark)}}}}}"
+            f"{self._card_props(dark)}}}{self._plate}}}"
             f"{self.font_faces}"
         )
 
@@ -357,9 +366,10 @@ class Theme:
         palette = self.dark if mode == "dark" else self.light
         scheme = f"only {mode}" if only else mode
         cards = self._card_props(palette) if text else ""
+        plate = self._plate if mode == "dark" else ""  # never on a light page (Ruling 3224)
         return SafeString(
             f":root{{color-scheme:{scheme};{_colours(palette, self.has_second, self.glow, self.grain and text)}"
-            f"{cards}{self._shape()}}}"
+            f"{cards}{self._shape()}}}{plate}"
             f"{self._text + self._glow + self._paper if text else ''}"
             f"{self.font_faces}"
         )

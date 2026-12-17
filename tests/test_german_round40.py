@@ -11,11 +11,13 @@ from tests.test_appearance_admin import CHANGE_URL, set_appearance
 
 pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
+# NEEDS GERMAN (round 77, Ruling 3225): the help's new last sentence is the main session's to
+# translate. This is a proposal (the sentences before it are the German of Ruling 655); until
+# the catalogue has the new msgid's German, the page shows the English and this test fails.
 HELP = ("Handys und Computer im dunklen Modus erhalten eine dunkle Fassung der Seiten. "
         "Wählen Sie «Immer hell», wenn Ihr Logo oder Ihr Titelbild nicht zu einer dunklen "
-        "Seite passt, oder «Immer dunkel», wenn der Auftritt des Vereins dunkel ist (mit der "
-        "hellen Kopfzeile steht Ihr Logo dann auf einem dunklen Band und muss darauf gut "
-        "lesbar sein).")  # Ruling 655
+        "Seite passt, oder «Immer dunkel», wenn der Auftritt des Vereins dunkel ist. "
+        "Ein dunkles Logo erhält auf dunklen Seiten einen weissen Hintergrund.")
 
 
 @pytest.fixture(autouse=True)

@@ -269,11 +269,12 @@ class Appearance(models.Model):
     )
     dark_mode = models.CharField(
         _("Dark mode"), max_length=4, choices=DarkMode, default=DarkMode.AUTO,
+        # Translators: help for the dark mode choice; the quoted words are its choices' names. The
+        # plate is a small white box behind a dark logo, so it stays readable on a dark page.
         help_text=_(
             "Phones and computers set to dark mode get a dark version of the pages. "
             "Choose “Always light” if your logo or cover picture does not suit a dark page, "
-            "or “Always dark” if the club's look is dark (with the light header, your logo then sits "
-            "on a dark band and must read on dark)."
+            "or “Always dark” if the club's look is dark. A dark logo gets a white plate on dark pages."
         ),
     )
     # A page setting, like the notice (Ruling 900): not in LOOK, so no stored look keeps it.

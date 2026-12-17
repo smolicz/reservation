@@ -325,3 +325,190 @@ def test_the_migration_needs_a_row_no_more():
     Appearance.objects.all().delete()
     migration().fill_logo_dark_plate(django_apps, None)
     assert not Appearance.objects.exists()
+
+
+# --- the plate, only where it is dark (Ruling 3224) -----------------------------------------------
+
+from dataclasses import replace  # noqa: E402
+import re  # noqa: E402
+
+from django.urls import reverse  # noqa: E402
+
+from tests.factories import make_session  # noqa: E402
+
+PLATE = ".brand img,.welcome>img{background:#fff;padding:4px;border-radius:min(var(--radius),8px)}"
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+DARK_MEDIA = "@media (prefers-color-scheme: dark){"
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+PREVIEW = "/admin/theming/appearance/preview/"
+LOOKS = [
+    {},
+    {"header": "colour", "pattern": "dots", "edge": "wave"},
+    {"background": "tinted", "card_style": "outline", "corners": "round", "text_size": "larger"},
+    {"background": "glow", "second_colour": "#e0a030", "font": "rounded", "card_style": "bold"},
+    {"background": "paper", "header": "colour", "corners": "square", "heading_font": "classic"},
+]
+
+
+def plated(look=None, dark_mode="auto", flag=True, logo=True):
+    """The theme of ``look`` with the demo logo and the plate flag, unsaved."""
+    appearance = Appearance(**(look or {}), dark_mode=dark_mode, logo_dark_plate=flag,
+                            logo_type="image/png" if logo else "")
+    return theme_from(appearance)
+
+
+def every_css(theme) -> list[str]:
+    return [str(theme.page_css), str(theme.css)] + [
+        str(theme.css_for_mode(mode, only=only, text=text))
+        for mode in ("light", "dark") for only in (False, True) for text in (False, True)]
+
+
+def dark_media(css: str) -> str:
+    start = css.index(DARK_MEDIA)
+    depth = 0
+    for end in range(start + len(DARK_MEDIA) - 1, len(css)):
+        depth += {"{": 1, "}": -1}.get(css[end], 0)
+        if depth == 0:
+            return css[start:end + 1]
+    raise AssertionError("unclosed")
+
+
+def declarations(rule: str) -> list[str]:
+    return ["".join(part.split()) for part in rule.split(";") if part.strip()]
+
+
+def steady(html: str) -> str:
+    """The page without its form token, which changes on every request."""
+    return re.sub(r'name="csrfmiddlewaretoken" value="[^"]*"', 'name="csrfmiddlewaretoken"', html)
+
+
+def flag_only(value):
+    """The flag alone, as the migration writes it: the version, and every URL with it, stays."""
+    Appearance.objects.update(logo_dark_plate=value)
+    cache.clear()
+
+
+def test_the_plate_is_the_coloured_headers_own():
+    own = re.search(r"\n\.site-header-colour \.brand img \{([^}]*)\}", SITE_CSS.read_text()).group(1)
+    assert declarations(own) == declarations(PLATE.split("{", 1)[1].rstrip("}"))
+    # The child combinator keeps the beside cover's picture out (it sits in a div of its own).
+    assert PLATE.startswith(".brand img,.welcome>img{")
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_the_plate_sits_in_the_dark_part_of_the_css_only(look):
+    theme = plated(look)
+    css = str(theme.css)
+    assert css.count(PLATE) == 1 and PLATE in dark_media(css)
+    assert PLATE not in css[:css.index(DARK_MEDIA)]
+    # Right after the dark colours, inside their block: nothing else moves.
+    assert css.replace(PLATE, "", 1) == str(replace(theme, logo_plate=False).css)
+    assert dark_media(css).endswith("}" + PLATE + "}")
+
+
+@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("only", [False, True])
+@pytest.mark.parametrize("text", [False, True])
+def test_the_dark_mode_gets_the_plate_and_the_light_one_never(look, only, text):
+    theme = plated(look)
+    bare = replace(theme, logo_plate=False)
+    dark = str(theme.css_for_mode("dark", only=only, text=text))
+    assert dark.count(PLATE) == 1
+    assert dark.replace(PLATE, "", 1) == str(bare.css_for_mode("dark", only=only, text=text))
+    # After the variables, before the text size, the glow, the grain and the fonts.
+    assert dark.startswith(str(bare.css_for_mode("dark", only=only, text=text)).split("}")[0] + "}" + PLATE)
+    assert str(theme.css_for_mode("light", only=only, text=text)) == str(
+        bare.css_for_mode("light", only=only, text=text))
+
+
+@pytest.mark.parametrize("dark_mode, count", [("auto", 1), ("on", 1), ("off", 0)])
+def test_the_members_pages_get_it_where_they_are_dark(dark_mode, count):
+    for look in LOOKS:
+        theme = plated(look, dark_mode)
+        page = str(theme.page_css)
+        assert page.count(PLATE) == count
+        assert page.replace(PLATE, "", 1) == str(replace(theme, logo_plate=False).page_css)
+        if dark_mode == "auto":
+            assert PLATE in dark_media(page)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("flag", [False, None])
+def test_without_the_flag_the_css_is_as_before(look, flag):
+    """Rulings 1524, 2325: a theme without the plate writes its CSS byte for byte as before this
+    round, which a theme without a logo still does (round 49's and round 59's pins)."""
+    without_logo = every_css(plated(look, flag=None, logo=False))
+    assert every_css(plated(look, flag=flag)) == without_logo
+    assert every_css(plated(look, flag=True, logo=False)) == without_logo  # no logo, no plate
+    assert not any(PLATE in css for css in without_logo)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("dark_mode", ["auto", "on", "off"])
+def test_the_home_page_wears_it(client, dark_mode):
+    set_appearance(logo=DARK_LOGO, logo_type="image/png", logo_dark_plate=False, dark_mode=dark_mode,
+                   welcome_text="Willkommen")
+    bare = steady(client.get("/", **EN).content.decode())
+    flag_only(True)
+    html = steady(client.get("/", **EN).content.decode())
+    if dark_mode == "off":
+        assert html == bare
+    else:
+        assert html.count(PLATE) == 1 and html.replace(PLATE, "", 1) == bare
+    assert '<section class="card welcome">\n  <img src="/brand/logo?v=' in html  # .welcome>img
+
+
+@pytest.mark.django_db
+def test_the_programme_the_poster_and_the_email_stay_light(admin_client):
+    session = make_session()
+    urls = [reverse("admin:signups_session_programme"), reverse("admin:signups_session_poster", args=[session.pk]),
+            PREVIEW + "email/"]
+    set_appearance(logo=DARK_LOGO, logo_type="image/png", logo_dark_plate=False, dark_mode="on")
+    bare = [steady(admin_client.get(url, **EN).content.decode()) for url in urls]
+    flag_only(True)
+    assert [steady(admin_client.get(url, **EN).content.decode()) for url in urls] == bare
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("dark_mode, light, dark", [("auto", 0, 1), ("off", 0, 0), ("on", 1, 1)])
+def test_the_editors_dark_preview_shows_it(admin_client, dark_mode, light, dark):
+    set_appearance(logo=DARK_LOGO, logo_type="image/png", logo_dark_plate=True, dark_mode=dark_mode)
+    for page in ("home", "session"):
+        frames = [admin_client.get(PREVIEW, {"mode": mode, "page": page}, **EN).content.decode()
+                  for mode in ("light", "dark")]
+        assert [frame.count(PLATE) for frame in frames] == [light, dark], page
+
+
+# --- the help text (Ruling 3225) ------------------------------------------------------------------
+
+from django.utils import translation  # noqa: E402
+
+from tests.test_always_dark import HELP, HELP_0020  # noqa: E402
+
+
+def test_the_dark_mode_help_promises_the_plate():
+    with translation.override("en"):
+        assert str(Appearance._meta.get_field("dark_mode").help_text) == HELP
+    assert HELP.endswith("or “Always dark” if the club's look is dark. A dark logo gets a white plate on dark pages.")
+    assert "must read on dark" not in HELP and "must read on dark" in HELP_0020
+
+
+def test_the_help_has_a_note_for_translators():
+    source = (ROOT / "theming/models.py").read_text(encoding="utf-8")
+    field = source[source.index("    dark_mode = models.CharField("):source.index("    # A page setting, like the notice")]
+    lines = field.splitlines()
+    at = lines.index(next(line for line in lines if line.strip().startswith("help_text=_(")))
+    start = at
+    while lines[start - 1].strip().startswith("#"):  # the comment lines right above it
+        start -= 1
+    note = " ".join(line.strip().lstrip("# ") for line in lines[start:at])
+    assert note.startswith("Translators: ") and "plate" in note
+
+
+def test_the_migration_carries_the_new_help():
+    alter = migration().Migration.operations[2]
+    assert (type(alter).__name__, alter.model_name, alter.name) == ("AlterField", "appearance", "dark_mode")
+    assert alter.field.help_text == HELP
+    assert alter.field.default == "auto" and alter.field.max_length == 4
+    assert alter.field.choices == [("auto", "Follow the device"), ("off", "Always light"), ("on", "Always dark")]
+    assert len(migration().Migration.operations) == 3
