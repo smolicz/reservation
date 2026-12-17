@@ -291,7 +291,7 @@ def test_no_motion_renders_the_pages_byte_for_byte_as_before(client, admin_clien
         html = session_page_before_round_74(html)  # Ruling 2952f
     html = before_round_80(html)  # Ruling 3521
     html = before_round_81(html)  # Ruling 3605
-    html = before_round_79(html)  # Rulings 3421, 3422
+    html = before_round_79(html)  # Rulings 3421, 3422, 3424
     assert sha256(html.encode()).hexdigest() == PAGES_NONE[(page, layout, dark_mode)]
     assert "data-motion" not in html and "motion.css" not in html
 

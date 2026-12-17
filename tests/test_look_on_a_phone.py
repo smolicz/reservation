@@ -196,7 +196,7 @@ def style_of(html) -> str:
 
 
 def band_of(html) -> str:
-    found = re.findall(r'<div class="look-preview-band">.*?</div>', html, re.S)
+    found = re.findall(r'<div class="look-preview-band" style="--col:64rem">.*?</div>', html, re.S)  # Ruling 3424
     return found[0] if found else ""
 
 
@@ -260,7 +260,7 @@ def test_every_families_page_wears_it_with_the_band_before_the_header(client):
     for name, response in pages.items():
         html = response.content.decode()
         assert f"--accent:{accent_of(SEEN)};" in style_of(html), name
-        assert re.search(r'<body><div class="look-preview-band">', html), name
+        assert re.search(r'<body><div class="look-preview-band" style="--col:64rem">', html), name
         assert html.index("look-preview-band") < html.index('<header class="site-header'), name
         assert "no-store" in response["Cache-Control"], name
 
@@ -273,7 +273,8 @@ def test_the_band_says_what_it_is_until_when_and_how_to_end_it(client, monkeypat
     band = band_of(client.get("/", **EN).content.decode())
     assert text(band) == f"{BAND} End preview"
     assert re.fullmatch(
-        r'<div class="look-preview-band"><p>[^<]+ <a href="/look/end/">End preview</a></p></div>', band)
+        r'<div class="look-preview-band" style="--col:64rem"><p>[^<]+ <a href="/look/end/">End preview</a></p></div>',
+        band)
 
 
 @pytest.mark.django_db

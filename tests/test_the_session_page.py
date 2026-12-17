@@ -448,3 +448,74 @@ def test_the_other_dates_take_one_row_and_open_the_rest_in_place(client, in_2030
         # Open, «All 8 dates» stands in for the row, under the label, above the description.
         assert seen["openRow"] == [] and len(seen["all"]) == 8, width
         assert seen["labelBottom"] <= seen["allTop"] < seen["summaryTop"] + 60, width
+
+
+# --- task 4: one header width (Rulings 3404, 3424) --------------------------------------------
+
+BASE_HTML = ROOT / "signups/templates/signups/base.html"
+WIDTH = ' style="--col:64rem"'
+
+
+def test_the_bands_and_the_footer_carry_the_wide_column_in_the_base():
+    source = BASE_HTML.read_text(encoding="utf-8")
+    assert source.count(WIDTH) == 4
+    for tag in ('<div class="look-preview-band"' + WIDTH + "><p>",
+                "{% endif %}\"" + WIDTH + "{% if preview_mode %} data-pick=\"header\"",
+                '<section class="notice-band"' + WIDTH + " aria-label=",
+                '<footer class="site-footer"' + WIDTH + "{% if preview_mode %} inert{% endif %}>"):
+        assert source.count(tag) == 1, tag
+
+
+def test_every_families_page_has_the_wide_header_notice_and_footer(client):
+    from tests.test_club_notice import member_pages
+
+    set_appearance(notice_text="Sommerpause")
+    for name, html in member_pages(client).items():
+        assert re.search(r'<header class="site-header[^"]*" style="--col:64rem">', html), name
+        assert '<section class="notice-band" style="--col:64rem" aria-label=' in html, name
+        assert '<footer class="site-footer" style="--col:64rem">' in html, name
+        assert html.count(WIDTH) == 3, name  # and nothing else: main keeps its page's column
+
+
+# Where the club's name, the notice's text, the page's heading and the footer's first words
+# start, and whether anything scrolls sideways.
+STARTS = r"""() => {
+  const x = (selector) => { const found = document.querySelector(selector); return found ? found.getBoundingClientRect().x : null; };
+  const root = document.documentElement;
+  return { brand: x(".brand"), notice: x(".notice-band p"), footer: x(".site-footer p"), main: x("main > *"),
+           sideways: root.scrollWidth > root.clientWidth, width: root.clientWidth };
+}"""
+
+
+@needs_chromium
+def test_the_club_name_stays_put_on_every_families_page(client):
+    from tests.factories import make_signup
+
+    set_appearance(notice_text="Sommerpause", header="colour", pattern="dots", edge="wave")
+    session = a_long_page()
+    make_picture(session)
+    cancelled = a_session(title="Called off", cancelled_at=session.starts_at)
+    signup = make_signup(session)
+    urls = {
+        "home": "/", "session": reverse("session_detail", args=[session.public_id]),
+        "called off": reverse("session_detail", args=[cancelled.public_id]),
+        "manage": reverse("manage", args=[signup.token]), "sent": reverse("signup_sent", args=[session.public_id]),
+        "privacy": reverse("privacy"), "my sign-ups": reverse("my_signups"),
+    }
+    files = site(client, list(urls.values()))
+    visits = [{"site": "en", "url": url, "width": width, "measure": STARTS}
+              for width in (320, 1280) for url in urls.values()]
+    found = in_chromium({"en": files}, visits)
+    wide = [seen for visit, seen in zip(visits, found) if visit["width"] == 1280]
+    for visit, seen in zip(visits, found):
+        assert not seen["sideways"], visit
+        # The name, the notice and the footer start where a 64rem column does, on every page
+        # (a page short enough to need no scrollbar is 15 px wider, so its column is 7.5 px on).
+        assert seen["brand"] == seen["notice"] == seen["footer"] == (seen["width"] - min(1024, seen["width"] - 32)) / 2, visit
+    starts = dict(zip(urls, (seen["main"] for seen in wide)))
+    assert starts["session"] == wide[1]["brand"]  # the two-column page lines up with the header
+    assert starts["home"] > wide[0]["brand"] + 200  # a list home page keeps its 34rem reading column
+    set_appearance(layout="cards")
+    files = site(client, ["/"])
+    [cards] = in_chromium({"en": files}, [{"site": "en", "url": "/", "width": 1280, "measure": STARTS}])
+    assert cards["brand"] == cards["main"] == (cards["width"] - 1024) / 2

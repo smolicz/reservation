@@ -652,17 +652,26 @@ def before_round_81(html: str, kept=(ROOM_KEPT,)) -> str:
 # Round 79's session page: the two-column sheet, first in the page's scripts block on a line of
 # its own, where the page has a sign-up card, the editor's preview included (Ruling 3421); the
 # bar's script on a line of its own after the bar's sheet, where there is a bar (Ruling 3422).
+# On every family page, the header, the footer and any notice or look-preview band carry the
+# wide column after their class (Ruling 3424).
 COLUMNS_SHEET = '<link rel="stylesheet" href="/static/signups/session-columns.css">\n'
 BAR_SCRIPT = '<script src="/static/signups/signup-bar.js" defer></script>\n'
+WIDE_COLUMN = ' style="--col:64rem"'
 
 
 def before_round_79(html: str) -> str:
     """A family page (or its preview) as before round 79: the session page's two-column sheet
     and the sign-up bar's script taken out, each found exactly once on a page with a sign-up
-    card or a bar and nowhere else, so the hashes still say that nothing else changed."""
+    card or a bar and nowhere else, and the wide column's attribute taken off the header, the
+    footer and the bands, found once on each, so the hashes still say that nothing else
+    changed."""
     assert html.count(COLUMNS_SHEET) == ('<section class="card" id="signup"' in html)
     assert html.count(BAR_SCRIPT) == ('class="button signup-bar"' in html)
-    return html.replace(COLUMNS_SHEET, "").replace(BAR_SCRIPT, "")
+    bands = 2 + ('<section class="notice-band"' in html) + ('<div class="look-preview-band"' in html)
+    assert html.count(WIDE_COLUMN) == bands
+    assert re.search(r'<header class="site-header[^"]*"' + WIDE_COLUMN, html)
+    assert '<footer class="site-footer"' + WIDE_COLUMN in html
+    return html.replace(COLUMNS_SHEET, "").replace(BAR_SCRIPT, "").replace(WIDE_COLUMN, "")
 
 
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
@@ -680,7 +689,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
         html = session_page_before_round_74(html)  # Ruling 2952f
     html = before_round_80(html)  # Ruling 3521
     html = before_round_81(html)
-    html = before_round_79(html)  # Rulings 3421, 3422
+    html = before_round_79(html)  # Rulings 3421, 3422, 3424
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
 
 

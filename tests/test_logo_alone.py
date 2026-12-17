@@ -274,7 +274,7 @@ def test_removing_the_logo_shows_the_name_again(admin_client, client):
 def test_the_coloured_header_and_a_pattern_keep_the_logo_alone(client):
     set_appearance(logo=PNG, logo_type="image/png", logo_alone=True, header="colour", pattern="waves")
     html = client.get("/", **EN).content.decode()
-    assert '<header class="site-header site-header-colour site-header-pattern-waves">' in html
+    assert '<header class="site-header site-header-colour site-header-pattern-waves" style="--col:64rem">' in html
     assert header(html).startswith('<a class="brand brand-alone" href="/"><img ')
 
 

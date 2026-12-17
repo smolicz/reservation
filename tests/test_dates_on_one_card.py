@@ -1166,7 +1166,7 @@ def test_the_pages_without_kinds_are_served_as_before_round_63(client, monkeypat
         assert "month-nav" not in html and "month.js" not in html
     html = before_round_80(html)  # Ruling 3521
     html = before_round_81(html, kept=())  # Ruling 3605: no title or place here has a dash or a short number
-    html = before_round_79(html)  # Rulings 3421, 3422
+    html = before_round_79(html)  # Rulings 3421, 3422, 3424
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE_ROUND_63[page]
 
 

@@ -213,5 +213,5 @@ def test_hostile_club_name_and_welcome_text_are_escaped_in_the_head(client):
 
 @pytest.mark.parametrize("path", ["/", "/privacy/"])
 def test_footer_links_to_privacy(client, path):
-    footer = get(client, path).split('<footer class="site-footer">')[1]
+    footer = get(client, path).split('<footer class="site-footer" style="--col:64rem">')[1]  # Ruling 3424
     assert 'href="/privacy/"' in footer

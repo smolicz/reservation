@@ -297,12 +297,13 @@ TILES = ROOT / "theming/static/theming/edges"
 SHEET = f'<link rel="stylesheet" href="{static("signups/edge.css")}">'
 GUARD = "@supports ((mask-image: url(x)) or (-webkit-mask-image: url(x)))"
 # base.html's two lines as round 60 left them: the straight edge's pages are rendered from them too.
-# The header keeps the preview's marks that round 65 added (Ruling 2150h), which are not the edge's.
+# The header keeps the preview's marks that round 65 added (Ruling 2150h) and round 79's wide column
+# (Ruling 3424), which are not the edge's.
 OLD_HEAD = "  {% block scripts %}{% endblock %}{% block motion %}{% endblock %}\n"
 OLD_HEADER = (
     "  <header class=\"site-header{% if theme.header == 'colour' %} site-header-colour{% endif %}"
     "{% if theme.pattern and theme.pattern != 'none' %} site-header-pattern-{{ theme.pattern }}{% endif %}\""
-    "{% if preview_mode %} data-pick=\"header\" data-pick-label=\"{% translate 'Header' %}\" inert{% endif %}>\n"
+    " style=\"--col:64rem\"{% if preview_mode %} data-pick=\"header\" data-pick-label=\"{% translate 'Header' %}\" inert{% endif %}>\n"
 )
 CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
 STRAIGHT_LOOKS = [
@@ -385,7 +386,7 @@ def test_a_shape_with_the_club_colour_header_adds_the_class_and_the_sheet(client
     for url in ("/", reverse("session_detail", args=[session.public_id]), "/privacy/", "/my/"):
         html = get(client, url)
         assert header_tag(html) == (
-            f'<header class="site-header site-header-colour site-header-pattern-dots edge-{edge}">')
+            f'<header class="site-header site-header-colour site-header-pattern-dots edge-{edge}" style="--col:64rem">')
         assert html.count(SHEET) == 1 and SHEET in head(html)
 
 

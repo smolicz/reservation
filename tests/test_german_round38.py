@@ -20,7 +20,7 @@ def _german(settings):
 def test_the_band_in_german(client):
     set_appearance(notice_text="Sommerpause bis 12. August")
     html = client.get("/", **DE).content.decode()
-    assert '<section class="notice-band" aria-label="Hinweis des Vereins">' in html
+    assert '<section class="notice-band" style="--col:64rem" aria-label="Hinweis des Vereins">' in html  # Ruling 3424
 
 
 def test_the_notice_section_in_german(admin_client):

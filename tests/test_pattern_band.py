@@ -158,8 +158,8 @@ def test_the_band_carries_the_chosen_pattern(client, kind):
 def test_both_header_styles_carry_the_pattern(client):
     set_appearance(pattern="confetti", header="colour")
     html = client.get(reverse("home"), **EN).content.decode()
-    assert header_tag(html) == (
-        '<header class="site-header site-header-colour site-header-pattern-confetti">'
+    assert header_tag(html) == (  # with the wide column since round 79 (Ruling 3424)
+        '<header class="site-header site-header-colour site-header-pattern-confetti" style="--col:64rem">'
     )
 
 

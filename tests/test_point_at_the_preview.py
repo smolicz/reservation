@@ -91,7 +91,9 @@ def test_the_session_preview_marks_its_parts(admin_client):
 
 def test_the_header_stays_inert_and_the_body_is_the_background(admin_client):
     html = preview(admin_client)
-    assert re.search(r'<header class="site-header" data-pick="header" data-pick-label="Header" inert>', html)
+    # The header's wide column (round 79, Ruling 3424) comes before the marks.
+    assert re.search(r'<header class="site-header" style="--col:64rem" data-pick="header" data-pick-label="Header" inert>',
+                     html)
     assert '<body data-pick="background" data-pick-label="Background">' in html
     # The name itself, not the brand link, which spans the header's row (Ruling 2150d).
     assert '<a class="brand" href="/"><span data-pick="club" data-pick-label="Club name">' in html
@@ -149,7 +151,7 @@ def test_the_labels_are_the_fields_german_names(admin_client):
 
 # --- no part falls through to the background (the review, Rulings 2161, 2163) ----------------------
 
-NOTICE = ('<section class="notice-band" aria-label="Notice from the club" data-pick="accent" '
+NOTICE = ('<section class="notice-band" style="--col:64rem" aria-label="Notice from the club" data-pick="accent" '
           'data-pick-label="Club colour" inert>')
 OVERVIEW = ('<section class="card month-box" aria-labelledby="month-overview-heading" data-pick="cards" '
             'data-pick-label="Cards">')
@@ -169,7 +171,7 @@ def test_the_notice_the_spotlight_and_the_overview_lead_to_their_own_settings(ad
                           html)) == 1
     assert len(re.findall(r'<div class="card spotlight-card"(?: id="s-[\w-]+")? data-pick="cards" '
                           r'data-pick-label="Cards">', html)) == 1
-    assert '<footer class="site-footer" inert>' in html
+    assert '<footer class="site-footer" style="--col:64rem" inert>' in html  # Ruling 3424
 
 
 def test_the_session_preview_marks_the_notice_too(admin_client):

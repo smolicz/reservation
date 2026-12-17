@@ -274,7 +274,9 @@ ROOT = Path(__file__).resolve().parent.parent
 BASE_TEMPLATE = ROOT / "signups/templates/signups/base.html"
 SITE_CSS = ROOT / "signups/static/signups/site.css"
 INFO_ICON = (ROOT / "signups/templates/signups/icons/info.svg").read_text(encoding="utf-8").strip()
-BAND = f'<section class="notice-band" aria-label="Notice from the club"><p>{INFO_ICON}<span>{BREAK}</span></p></section>'
+# The band carries the header's wide column since round 79 (Ruling 3424).
+BAND = (f'<section class="notice-band" style="--col:64rem" aria-label="Notice from the club"><p>{INFO_ICON}'
+        f'<span>{BREAK}</span></p></section>')
 
 
 def bands(html):
@@ -351,7 +353,7 @@ def test_the_text_is_escaped_on_one_paragraph(client):
 def test_the_region_is_labelled_and_never_announced(client):
     set_appearance(notice_text=BREAK)
     (band,) = bands(client.get("/", **EN).content.decode())
-    assert band.startswith('<section class="notice-band" aria-label="Notice from the club">')
+    assert band.startswith('<section class="notice-band" style="--col:64rem" aria-label="Notice from the club">')
     assert "aria-live" not in band and "role=" not in band
     # The icon only decorates.
     assert 'aria-hidden="true"' in INFO_ICON and 'class="icon"' in INFO_ICON
@@ -364,7 +366,7 @@ def test_the_label_is_translated():
     with translation.override("de"):
         expected = gettext("Notice from the club")
     html = Client().get("/", HTTP_ACCEPT_LANGUAGE="de").content.decode()
-    assert f'<section class="notice-band" aria-label="{expected}">' in html
+    assert f'<section class="notice-band" style="--col:64rem" aria-label="{expected}">' in html
 
 
 def test_the_500_page_has_no_band():
@@ -381,7 +383,8 @@ def test_in_the_preview_the_band_is_inert_like_the_header(rf):
     assert re.search(r'<header class="site-header"[^>]*\binert>', html)
     (band,) = bands(html)
     # Between the label and inert, the mark for pointing at the preview (Ruling 2161).
-    assert re.match(r'<section class="notice-band" aria-label="Notice from the club"[^>]* inert>', band)
+    assert re.match(r'<section class="notice-band" style="--col:64rem" aria-label="Notice from the club"[^>]* inert>',
+                    band)
 
 
 # --- not in the organiser area, emails, feeds, programme, poster or share picture (Ruling 484) --
@@ -650,7 +653,8 @@ def preview_bands(client, **params):
 def test_the_preview_shows_the_typed_text_escaped_and_inert(admin_client):
     Appearance.load()
     (band,) = preview_bands(admin_client, notice_text="Hall <b>closed</b>")
-    assert re.match(r'<section class="notice-band" aria-label="Notice from the club"[^>]* inert>', band)
+    assert re.match(r'<section class="notice-band" style="--col:64rem" aria-label="Notice from the club"[^>]* inert>',
+                    band)
     assert "<span>Hall &lt;b&gt;closed&lt;/b&gt;</span>" in band
     (band,) = preview_bands(admin_client, notice_text=BREAK, page="session")
     assert f"<span>{BREAK}</span>" in band
