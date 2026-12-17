@@ -278,11 +278,11 @@
       .catch(() => show([]));
   }
 
+  // A remove tick and no new file: no picture, so no row.
   function logoChosen() {
-    picked(0, logoUrl || script.dataset.logoUrl, script.dataset.swatchesLabel);
+    picked(0, logoUrl || (!removeLogo?.checked && script.dataset.logoUrl), script.dataset.swatchesLabel);
   }
 
-  // With the remove tick and no new file there is no cover, so no row.
   function coverChosen() {
     picked(1, coverUrl || (!remove?.checked && script.dataset.coverUrl), script.dataset.coverSwatchesLabel);
   }
@@ -327,6 +327,7 @@
     field.addEventListener("change", reloadPreviews);
   }
   remove?.addEventListener("change", coverChosen);
+  removeLogo?.addEventListener("change", logoChosen);
   for (const field of [clubName, welcome, notice]) {
     field.addEventListener("input", reloadSoon);
   }

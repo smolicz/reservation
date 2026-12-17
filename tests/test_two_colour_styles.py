@@ -244,4 +244,4 @@ def test_the_script_takes_both_fields_from_any_button_and_says_so():
     assert "styles clear it" not in script
     assert 'heading font to "same"' not in script
     assert "A ready-made style carries an empty second colour" not in script
-    assert len(script.encode()) <= 17500  # Ruling 3002 raised it to 17500 (Ruling 2365 to 17000); Ruling 1807 (Rulings 915, 1425 and 1347 before)
+    assert len(script.encode()) <= 17550  # Ruling 3052d raised it to 17550 (Ruling 3002 to 17500, Ruling 2365 to 17000); Ruling 1807 (Rulings 915, 1425 and 1347 before)

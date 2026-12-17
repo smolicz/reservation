@@ -731,8 +731,8 @@ def test_the_editor_script_sends_the_edge_with_the_look():
     assert ('const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", '
             '"text_size", "dark_mode"];') in text
     assert "// Ready-made styles set the heading font too and carry none of the other seven." in text
-    assert len(data) == 17466 <= 17500  # re-pinned by Ruling 3052a (Rulings 3022, 2652, 2365, 2725, 2750b before); Ruling 3002 raised the cap
-    assert sha256(data).hexdigest() == "fc976e8459195913e2a413691d96a177c5be78c63e6dfb46430438fcf524cf0b"
+    assert len(data) == 17533 <= 17550  # re-pinned by Rulings 3052a, 3052d (Rulings 3022, 2652, 2365, 2725, 2750b before); Ruling 3052d raised the cap (3002 before)
+    assert sha256(data).hexdigest() == "fdc385eb620c847a452ebf1e3991c62800657f083951a62822c0bd74dc029052"
 
 
 def test_try_a_new_look_knows_the_edge():

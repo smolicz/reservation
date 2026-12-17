@@ -186,7 +186,9 @@ def test_the_script_keeps_one_object_url_for_the_chosen_logo():
     assert "logoUrl = fresh(upload, logoUrl);" in handler
     assert handler.index("reloadPreviews();") < handler.index("logoChosen();")
     assert "coverUrl = fresh(coverUpload, coverUrl);" in text  # the cover's, as before
-    assert "picked(0, logoUrl || script.dataset.logoUrl, script.dataset.swatchesLabel)" in text
+    # Ruling 3052d: with «Remove logo» ticked and no file, no logo and so no row, as the cover's.
+    assert "picked(0, logoUrl || (!removeLogo?.checked && script.dataset.logoUrl), script.dataset.swatchesLabel)" \
+        in text
     assert text.count("URL.createObjectURL(") == 1 and text.count("URL.revokeObjectURL(") == 1
     assert "let logoUrl = null;" in text
 
@@ -206,6 +208,9 @@ def test_the_script_puts_the_chosen_logo_where_the_previews_drew_it():
 def test_the_remove_tick_reloads_the_previews():
     text = script()
     assert 'removeLogo?.addEventListener("change", reloadPreviews);' in text
+    # And it takes the logo's swatches away and back, as the cover's tick does (Ruling 3052d).
+    assert ('  remove?.addEventListener("change", coverChosen);\n'
+            '  removeLogo?.addEventListener("change", logoChosen);\n') in text
     # Restored after a failed save: the first previews still show the saved logo.
     assert "if (remove?.checked || removeLogo?.checked) {\n    reloadPreviews();\n  }" in text
 
@@ -554,3 +559,40 @@ def test_a_file_kept_after_back_reaches_the_previews_and_the_swatches(live_serve
     assert seen["after"] == [["light", "new", "new"], ["dark", "new", "new"], ["email", "new", None]]
     assert seen["rows"] == ["From your logo:", "From your cover picture:"]
     assert seen["header"] == "blob:"
+
+
+REMOVE_TICK = r"""
+await page.goto(base + data.change);
+const label = await page.evaluate(() => document.querySelector("script[data-swatches-label]").dataset.swatchesLabel);
+// The logo's rows under the club colour, by their first words, and the colours of their swatches.
+const swatches = () => page.evaluate((label) => [...document.querySelectorAll(".field-accent .appearance-logo-colours")]
+  .filter((row) => row.firstChild.textContent === label)
+  .map((row) => [...row.querySelectorAll("button")].map((button) => button.style.background)), label);
+const rows = ([label, count]) => [...document.querySelectorAll(".field-accent .appearance-logo-colours")]
+  .filter((row) => row.firstChild.textContent === label).length === count;
+const seen = [];
+await settle(rows, [label, 1]);
+seen.push(await swatches());
+await page.check("#id_remove_logo");
+await settle(rows, [label, 0]);
+seen.push(await swatches());
+await page.uncheck("#id_remove_logo");
+await settle(rows, [label, 1]);
+seen.push(await swatches());
+return { label, seen };
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_remove_logo_takes_the_logo_s_swatches_away_and_back(live_server, admin_client):
+    """Ruling 3052d: with «Remove logo» ticked and no new file there is no logo, so no swatch row,
+    as the cover's row already did; unticking brings the saved logo's row back."""
+    set_appearance(logo=two_colour_png(), logo_type="image/png")
+    seen = in_chromium(live_server, admin_client, REMOVE_TICK, change=CHANGE_URL)
+    assert seen["label"] == "From your logo:"
+    red_and_blue = sorted(["rgb(200, 30, 40)", "rgb(30, 60, 200)"])
+    first, ticked, unticked = seen["seen"]
+    assert [sorted(row) for row in first] == [red_and_blue]
+    assert ticked == []
+    assert unticked == first
