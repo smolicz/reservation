@@ -796,7 +796,8 @@ def test_the_main_buttons_are_the_ones_the_sheet_names(client):
         "signups/_spotlight.html": ['<span class="button" aria-hidden="true">'],
         "signups/session_detail.html": ['<a class="button signup-bar" href="#signup">', '<button type="submit"{% if preview_mode %}'],
         "signups/my_signups.html": ['<button type="submit">'],
-        "signups/manage.html": ['<button type="submit" name="action" value="rejoin">'],
+        "signups/manage.html": ['<button type="submit" name="action" value="rejoin">',
+                                '<button type="submit" name="action" value="confirm">'],  # Ruling 4433
     }
     for name, tags in primary.items():
         text = (templates / name).read_text(encoding="utf-8")

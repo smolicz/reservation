@@ -126,6 +126,17 @@ the built-in backend sends an email containing the confirmation link.
 `resolve` receives the token from a confirmation link and returns the sign-up
 it belongs to, or `None`.
 
+`manage_link_confirms` is a class attribute, `False` unless your class says
+otherwise. It tells whether the token in a sign-up's own page address
+(`/m/<token>/`) is the very token `resolve` accepts. The built-in
+`EmailLinkIdentity` sets it to `True`: both addresses carry the sign-up's token
+and reach only the same mailbox, so the page of a sign-up not yet confirmed
+offers a button that confirms it (a form, never a link), while the session
+takes sign-ups and no payment module asks for a checkout. Subclasses inherit
+it: a subclass that overrides `resolve` to accept another token must set it
+back to `False`. A backend without the attribute counts as `False`; its page
+then asks the family to use the challenge that `start` issued.
+
 Example, a backend that confirms members who are on a known list without
 sending anything:
 

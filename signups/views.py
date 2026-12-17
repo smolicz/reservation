@@ -454,6 +454,18 @@ def confirm(request, token):
     return render(request, "signups/confirm_result.html", context)
 
 
+def _confirms_here(signup, now=None) -> bool:
+    """The manage page may confirm a pending sign-up (Rulings 4406, 4427): the session is open,
+    the identity backend says its manage address carries the confirmation token, and no payment
+    module asks for a checkout, which would return to this very page before it confirmed."""
+    return (
+        signup.status == Signup.Status.PENDING
+        and signup.session.is_open(now)
+        and getattr(get_identity(), "manage_link_confirms", False)
+        and services.moves_up_automatically()
+    )
+
+
 def _would_be_late(signup, now) -> bool:
     return bool(
         signup.status == Signup.Status.CONFIRMED
@@ -503,6 +515,12 @@ def manage(request, token):
                         return redirect(reverse("confirm", args=[signup.token]))
                     if rejoined == Signup.Status.WAITING:
                         return redirect(reverse("manage", args=[signup.token]) + "?waiting=1")
+            elif action == "confirm" and _confirms_here(signup):
+                # Only by a POST with the page's token; on to the one confirmation path, which
+                # checks everything again: the checkout, the waiting list, the moment (Ruling 4428).
+                response = HttpResponseRedirect(reverse("confirm", args=[signup.token]))
+                response.status_code = 303
+                return response
             elif action == "update" and signup.status != Signup.Status.CANCELLED:
                 # A cancelled sign-up has no form to change: an old tab's post is stale, and
                 # writes nothing (Ruling 1665).
@@ -540,6 +558,9 @@ def manage(request, token):
         if not editable and not cancelled and session.question and not session.answers_expired(now)
         else ""
     )
+    pending = editable and signup.status == Signup.Status.PENDING
+    # Confirming would put the party on the waiting list: the page says so (Rulings 4405, 4428).
+    would_wait = pending and services.would_wait(signup)
     initial = {"adults": signup.adults, "children": signup.children, "answer": signup.answer}
     if cancelled and numbers is None:
         # The numbers the family just typed, from the link in the email, when the form would
@@ -566,6 +587,9 @@ def manage(request, token):
         and moves_up
         and services.has_waiting(session),
         "editable": editable,
+        "would_wait": would_wait,
+        # Never beside the question before deregistering: two opposite actions (Ruling 4428).
+        "confirm_here": pending and not confirming and _confirms_here(signup, now),
         "late_warning": _would_be_late(signup, now),
         "error": error,
         # A failed change shows its error in the numbers form, where the page lands (Ruling

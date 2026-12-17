@@ -5,6 +5,10 @@ from modules.loader import get_notifier
 class IdentityBackend:
     """Base class. Subclass it and name the subclass in IDENTITY_BACKEND."""
 
+    # True only when the token in a sign-up's own page address (/m/<token>/) is the very token
+    # `resolve` accepts, so that page may offer to confirm (Rulings 4406, 4427).
+    manage_link_confirms = False
+
     def start(self, signup) -> None:
         """Issue the challenge for a pending sign-up (for example, send a link)."""
         raise NotImplementedError
@@ -15,6 +19,8 @@ class IdentityBackend:
 
 
 class EmailLinkIdentity(IdentityBackend):
+    manage_link_confirms = True  # `resolve` reads Signup.token, the manage address's token
+
     def start(self, signup) -> None:
         from signups import messages
 

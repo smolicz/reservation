@@ -586,3 +586,350 @@ def test_a_pending_entry_with_a_maximum_costs_one_sum():
         messages.build_my_signups([play, waits, fits, open_day], 0, "en")
     assert len(with_two) == len(without) + 2
     assert all("SUM" in q["sql"].upper() for q in with_two.captured_queries[-2:])
+
+
+def test_the_flag_changes_no_state(client):
+    session = full_session()
+    pending = make_signup(session, status=Signup.Status.PENDING)
+    before = list(Signup.objects.order_by("pk").values_list("pk", "status", "adults", "children", "token"))
+    for query in ("?wait=2", "?wait=1", "?answered=1&wait=2", "?wait=999"):
+        client.get(sent_url(session, query), **EN)
+        client.head(sent_url(session, query), **EN)
+    assert list(Signup.objects.order_by("pk").values_list("pk", "status", "adults", "children", "token")) == before
+    assert len(mail.outbox) == 0 and pending.token not in get(client, sent_url(session, "?wait=2"))
+
+
+# --- the manage page (Rulings 4405, 4406, 4427-4430, 4436) ---------------------------------------
+
+from django.test import Client  # noqa: E402
+
+from modules.identity import EmailLinkIdentity, IdentityBackend  # noqa: E402
+
+CONFIRM_BUTTON = re.compile(r'<form method="post" action="(/m/[^"]+/)"><input type="hidden" name="csrfmiddlewaretoken" '
+                            r'value="[^"]*"><button type="submit" name="action" value="confirm">([^<]+)</button></form>')
+COUNTS = "Your sign-up counts once you have confirmed it."
+NOT_YET = "Not confirmed yet. Please open the confirmation link in the email we sent you."
+CALENDAR = "Add to calendar"
+
+
+class MemberList(IdentityBackend):
+    """A backend of its own, which does not say that the manage address proves the sign-up."""
+
+    def start(self, signup):
+        pass
+
+    def resolve(self, token):
+        return Signup.objects.filter(token=token).first()
+
+
+def manage_url(signup):
+    return reverse("manage", args=[signup.token])
+
+
+def manage_page(client, signup) -> str:
+    return get(client, manage_url(signup))
+
+
+def status_of(signup):
+    return Signup.objects.get(pk=signup.pk).status
+
+
+def pending_that_fits():
+    return make_signup(make_session(max_people=10), status=Signup.Status.PENDING)
+
+
+def pending_that_waits():
+    return make_signup(full_session(), status=Signup.Status.PENDING, adults=1, children=0)
+
+
+def test_the_backends_say_whether_the_manage_address_confirms():
+    assert IdentityBackend.manage_link_confirms is False
+    assert EmailLinkIdentity.manage_link_confirms is True
+    assert getattr(MemberList(), "manage_link_confirms", False) is False
+
+
+def test_a_pending_sign_up_that_fits_can_be_confirmed_here(client):
+    signup = pending_that_fits()
+    html = manage_page(client, signup)
+    assert '<span class="chip status-pending">' in html and "Waiting for confirmation" in html
+    assert html.count(COUNTS) == 1 and NOT_YET not in html
+    assert CONFIRM_BUTTON.findall(html) == [(manage_url(signup), "Confirm sign-up")]
+    status_end = html.index("</div>", html.index('<div class="status">'))
+    assert html.index(COUNTS) < status_end < html.index('value="confirm"') < html.index('id="numbers"')
+    assert CALENDAR in html  # a pending sign-up that fits keeps it (Ruling 4429)
+
+
+def test_a_pending_sign_up_that_would_wait_says_waiting_list(client):
+    signup = pending_that_waits()
+    html = manage_page(client, signup)
+    assert '<span class="chip status-waiting"><svg' in html and html.count("Waiting list · not confirmed yet") == 1
+    assert "Waiting for confirmation" not in html and 'class="chip status-pending"' not in html
+    assert html.count(FULL_LINE) == 1 and COUNTS not in html and NOT_YET not in html
+    assert CONFIRM_BUTTON.findall(html) == [(manage_url(signup), "Join the waiting list")]
+    assert html.index(FULL_LINE) < html.index('value="confirm"')
+    assert CALENDAR not in html  # no place yet (Ruling 4429)
+
+
+def test_the_confirm_button_answers_with_a_303_to_the_one_confirmation_path(client):
+    signup = pending_that_fits()
+    response = client.post(manage_url(signup), {"action": "confirm"}, **EN)
+    assert response.status_code == 303 and response["Location"] == reverse("confirm", args=[signup.token])
+    assert status_of(signup) == Signup.Status.PENDING  # the manage view itself changes nothing
+    page = client.post(manage_url(signup), {"action": "confirm"}, follow=True, **EN)
+    assert page.redirect_chain == [(reverse("confirm", args=[signup.token]), 303)]
+    assert 'data-outcome="confirmed"' in page.content.decode() and status_of(signup) == Signup.Status.CONFIRMED
+    again = client.post(manage_url(signup), {"action": "confirm"}, **EN)  # a second click: back to the page
+    assert again.status_code == 302 and again.url == manage_url(signup)
+
+
+def test_confirming_here_when_full_puts_the_party_on_the_waiting_list(client):
+    signup = pending_that_waits()
+    page = client.post(manage_url(signup), {"action": "confirm"}, follow=True, **EN)
+    assert page.redirect_chain == [(reverse("confirm", args=[signup.token]), 303)]
+    assert 'data-outcome="waiting"' in page.content.decode() and status_of(signup) == Signup.Status.WAITING
+
+
+def test_a_session_that_filled_up_since_the_page_was_drawn_puts_the_party_on_the_waiting_list(client):
+    signup = pending_that_fits()
+    assert "Confirm sign-up" in manage_page(client, signup)
+    make_signup(signup.session, adults=5, children=4)  # one place left, the party is two
+    page = client.post(manage_url(signup), {"action": "confirm"}, follow=True, **EN)
+    assert 'data-outcome="waiting"' in page.content.decode() and status_of(signup) == Signup.Status.WAITING
+
+
+@pytest.mark.parametrize("method", ["get", "head"])
+def test_get_and_head_never_confirm(client, method):
+    for signup in (pending_that_fits(), pending_that_waits()):
+        for query in ("?action=confirm", "?action=confirm&confirm=1", ""):
+            response = getattr(client, method)(manage_url(signup) + query, **EN)
+            assert response.status_code == 200
+            assert status_of(signup) == Signup.Status.PENDING
+    assert 'value="confirm"' in manage_page(client, signup)  # the button is there, as a form
+
+
+def test_a_post_without_the_csrf_token_is_refused(client):
+    signup = pending_that_fits()
+    strict = Client(enforce_csrf_checks=True)
+    response = strict.post(manage_url(signup), {"action": "confirm"}, **EN)
+    assert response.status_code == 403
+    assert status_of(signup) == Signup.Status.PENDING
+    # With the page's own token the same post goes on (the cookie and the field from one GET).
+    page = strict.get(manage_url(signup), **EN).content.decode()
+    token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', page).group(1)
+    response = strict.post(manage_url(signup), {"action": "confirm", "csrfmiddlewaretoken": token}, **EN)
+    assert response.status_code == 303
+
+
+def test_the_manage_page_holds_no_confirmation_address(client):
+    for signup in (pending_that_fits(), pending_that_waits()):
+        html = client.get(manage_url(signup), **EN).content.decode()
+        assert 'value="confirm"' in html
+        assert "/c/" not in html and reverse("confirm", args=[signup.token]) not in html
+
+
+def other_backend(settings):
+    settings.IDENTITY_BACKEND = "tests.test_waiting_list_says_so.MemberList"
+
+
+def online_payments(settings):
+    settings.PAYMENT_BACKEND = "tests.test_waiting_list_says_so.OnlinePayments"
+
+
+@pytest.mark.parametrize("case", ["other backend", "online payments", "started", "confirmed", "cancelled",
+                                  "waiting"])
+def test_no_button_and_no_effect_where_the_gate_fails(client, settings, case):
+    if case == "other backend":
+        other_backend(settings)
+    elif case == "online payments":
+        online_payments(settings)
+    if case == "started":
+        start = timezone.now() - timedelta(minutes=5)
+        signup = make_signup(make_session(starts_at=start, ends_at=start + timedelta(hours=2)),
+                             status=Signup.Status.PENDING)
+    else:
+        status = {"confirmed": Signup.Status.CONFIRMED, "cancelled": Signup.Status.CANCELLED,
+                  "waiting": Signup.Status.WAITING}.get(case, Signup.Status.PENDING)
+        signup = make_signup(make_session(max_people=10), status=status)
+    before = status_of(signup)
+    html = manage_page(client, signup)
+    assert 'value="confirm"' not in html and COUNTS not in html
+    if before == Signup.Status.PENDING:
+        assert NOT_YET in html  # today's sentence
+    response = client.post(manage_url(signup), {"action": "confirm"}, **EN)
+    assert response.status_code in (200, 302)
+    assert response.status_code == 200 or response.url == manage_url(signup)
+    assert status_of(signup) == before
+
+
+@pytest.mark.parametrize("case", ["other backend", "online payments"])
+def test_without_the_button_a_party_that_would_wait_still_reads_waiting_list(client, settings, case):
+    (other_backend if case == "other backend" else online_payments)(settings)
+    signup = pending_that_waits()
+    html = manage_page(client, signup)
+    assert "Waiting list · not confirmed yet" in html and 'value="confirm"' not in html
+    assert html.index(FULL_LINE) < html.index(NOT_YET)  # the sentence, then today's
+
+
+def test_a_subclass_that_keeps_the_built_in_attribute_gets_the_button(client, settings):
+    settings.IDENTITY_BACKEND = "tests.test_waiting_list_says_so.TrustedMembers"
+    assert 'value="confirm"' in manage_page(client, pending_that_fits())
+
+
+class TrustedMembers(EmailLinkIdentity):
+    pass
+
+
+def test_no_confirm_form_while_the_question_before_deregistering_is_on_screen(client):
+    signup = pending_that_fits()
+    html = client.post(manage_url(signup), {"action": "cancel"}, **EN).content.decode()
+    assert 'id="deregister-heading"' in html
+    assert 'value="confirm"' not in html and NOT_YET in html
+
+
+def test_a_pending_page_that_is_no_longer_editable_is_as_before(client):
+    start = timezone.now() - timedelta(minutes=5)
+    session = make_session(max_people=2, starts_at=start, ends_at=start + timedelta(hours=2))
+    make_signup(session)
+    signup = make_signup(session, status=Signup.Status.PENDING)
+    html = manage_page(client, signup)
+    assert 'class="chip status-pending"' in html and NOT_YET in html and "Waiting list ·" not in html
+
+
+def test_would_wait_costs_a_query_only_on_a_pending_page(client, django_assert_max_num_queries):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    confirmed = make_signup(full_session())
+    with CaptureQueriesContext(connection) as queries:
+        manage_page(client, confirmed)
+    assert not any("SUM" in q["sql"].upper() for q in queries.captured_queries)
+
+
+# manage.html as it was before this round (commit bea9c12, unchanged by rounds 86-88, Ruling 4441).
+OLD_MANAGE = """{% extends "signups/base.html" %}
+{% load i18n static typography %}{# Translators: put before the page's title (followed by a space) while the page asks whether to deregister or leave the waiting list. #}
+{% block title %}{% if confirming %}{% translate "Deregister?" %} {% elif numbers.errors or error %}{% translate "Error:" %} {% endif %}{% translate "Your sign-up" %} – {{ session.title }} – {{ club_name }}{% endblock %}
+{% block scripts %}{% if answer_box or answer_text %}<link rel="stylesheet" href="{% static 'signups/answer.css' %}">
+{% endif %}{% if editable %}<script src="{% static 'signups/steppers.js' %}" defer></script>
+<script src="{% static 'signups/errors.js' %}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<h1>{% translate "Your sign-up" %}</h1>
+{% if saved_people %}{# Translators: after changing the numbers of a sign-up. %(people)s is the new numbers, for example "2 adults · 1 child". #}
+<p class="notice notice-ok" id="saved" role="status">{% include "signups/icons/check.svg" %}<span>{% blocktranslate with people=saved_people %}Saved: {{ people }}{% endblocktranslate %}</span></p>{% endif %}
+<div class="card">
+  <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title|nobreak }}</a></p>
+  {% include "signups/_session_facts.html" %}
+  <div class="status">
+    {% if signup.status == "confirmed" %}
+    <span class="chip status-confirmed">{% include "signups/icons/check.svg" %}{% translate "Signed up" %}</span>
+    <p>{{ signup.name }}</p>
+    <p>{% include "signups/_people.html" %}</p>
+    {% elif signup.status == "pending" %}
+    <span class="chip status-pending">{% include "signups/icons/clock.svg" %}{% translate "Waiting for confirmation" %}</span>
+    <p>{% translate "Not confirmed yet. Please open the confirmation link in the email we sent you." %}</p>
+    {% elif signup.status == "waiting" %}
+    <span class="chip status-waiting">{% include "signups/icons/clock.svg" %}{% translate "On the waiting list" %}</span>
+    <p>{{ signup.name }}</p>
+    <p>{% include "signups/_people.html" %}</p>
+    <p>{% include "signups/_waiting_number.html" %}</p>
+    {% else %}
+    <span class="chip status-cancelled">{% include "signups/icons/circle-x.svg" %}{% translate "Deregistered" %}</span>
+    <p>{% translate "You are deregistered from this session." %}</p>
+    {% endif %}
+  </div>{% if answer_text %}{# The page can no longer be changed: the answer as text (Ruling 1626). #}
+  <dl class="answer-given"><dt>{{ session.question }}</dt><dd>{{ answer_text|linebreaksbr }}</dd></dl>{% endif %}
+</div>
+{% if not session.is_cancelled and signup.status != "cancelled" and signup.status != "waiting" %}<p><a class="button secondary" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>{% endif %}
+
+{% if session.is_cancelled %}
+  {% include "signups/_cancel_reason.html" %}
+{% endif %}
+{% if joined_waiting_list %}<p class="notice" data-waiting-notice>{% include "signups/icons/clock.svg" %}<span>{% translate "There are not enough places left, so you are on the waiting list." %}</span></p>{% endif %}
+{% if error and not error_at_numbers %}<p class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}<span>{{ error }}</span></p>{% endif %}
+
+{% if editable %}
+  {% if signup.status == "cancelled" %}
+    <section id="rejoin">
+    <h2>{% translate "Sign up again" %}</h2>
+    {# To the path and its own fragment: after deregistering, the address ends in #deregister (Rulings 626n, 2921). #}
+    <form class="card" method="post" action="{% url 'manage' signup.token %}#rejoin" novalidate>{% csrf_token %}
+      {% include "signups/_manage_fields.html" %}
+      <button type="submit" name="action" value="rejoin">{% translate "Sign up again" %}</button>
+    </form>
+    </section>
+  {% else %}
+    <section id="numbers">
+    {# Translators: the heading above the numbers and the answer to the session's question, on the page to change a sign-up. #}
+    <h2>{% if answer_box %}{% translate "Change your sign-up" %}{% else %}{% translate "Change the numbers" %}{% endif %}</h2>
+    <form class="card" method="post" action="#numbers" novalidate>{% csrf_token %}
+      {% include "signups/_manage_fields.html" %}
+      <button type="submit" name="action" value="update" class="secondary">{% translate "Save" %}</button>
+    </form>
+    </section>
+
+    {% if confirming %}
+    {# The question before deregistering takes the section's place; steppers.js focuses its heading (Rulings 603, 604, 613, 617-619). #}
+    <section class="card confirm-leave" id="deregister" aria-labelledby="deregister-heading">{% if signup.status == "waiting" %}{# Translators: the question before leaving the waiting list, as a heading. The session's title goes between the quotes. #}
+      <h2 id="deregister-heading" tabindex="-1" data-focus>{% blocktranslate with session=session.title|nobreak %}Leave the waiting list for “{{ session }}”?{% endblocktranslate %}</h2>{% else %}{# Translators: the question before deregistering, as a heading. The session's title goes between the quotes. #}
+      <h2 id="deregister-heading" tabindex="-1" data-focus>{% blocktranslate with session=session.title|nobreak %}Deregister from “{{ session }}”?{% endblocktranslate %}</h2>{% endif %}
+      {% if late_warning %}<p class="notice notice-warn" data-late-warning>{% include "signups/icons/alert.svg" %}<span>{% blocktranslate with hours=session.cutoff_hours %}The session starts in less than {{ hours }} hours. You can still deregister, but it will be recorded as a late cancellation.{% endblocktranslate %}</span></p>{% endif %}
+      <p>{% if signup.status == "waiting" %}{% translate "You lose your number on the waiting list." %}{% elif signup.status == "pending" %}{# Translators: under the question before deregistering a sign-up not confirmed yet: what deregistering will do. #}
+        {% translate "Your sign-up is cancelled." %}{% elif places_go_on %}{% translate "Your places go to the next family on the waiting list. If you sign up again, you join the end of the waiting list." %}{% else %}{% translate "Your places become free for other families." %}{% endif %}</p>
+      <form method="post" action="#deregister">{% csrf_token %}<input type="hidden" name="confirm" value="1">
+        <p><button type="submit" name="action" value="cancel" class="danger">{% if signup.status == "waiting" %}{% translate "Yes, leave the waiting list" %}{% else %}{% translate "Yes, deregister" %}{% endif %}</button></p>
+      </form>{# Translators: a link back that changes nothing, under the question before deregistering. #}
+      <p><a class="button secondary" href="{% url 'manage' signup.token %}">{% if signup.status != "waiting" %}{% translate "Keep my sign-up" %}{% else %}{% translate "Stay on the waiting list" %}{% endif %}</a></p>
+    </section>
+    {% elif signup.status == "waiting" %}
+    <section id="deregister">
+    <h2>{% translate "Leave the waiting list" %}</h2>
+    <form method="post" action="#deregister">{% csrf_token %}
+      <button type="submit" name="action" value="cancel" class="danger">{% translate "Leave the waiting list" %}</button>
+    </form>
+    </section>
+    {% else %}
+    <section id="deregister">
+    <h2>{% translate "Deregister" %}</h2>
+    {% if late_warning %}
+    <p class="notice notice-warn" data-late-warning>{% include "signups/icons/alert.svg" %}<span>{% blocktranslate with hours=session.cutoff_hours %}The session starts in less than {{ hours }} hours. You can still deregister, but it will be recorded as a late cancellation.{% endblocktranslate %}</span></p>
+    {% endif %}
+    <form method="post" action="#deregister">{% csrf_token %}
+      <button type="submit" name="action" value="cancel" class="danger">{% translate "Deregister" %}</button>
+    </form>
+    </section>
+    {% endif %}
+  {% endif %}
+{% elif not session.is_cancelled %}
+  <p class="notice">{% include "signups/icons/clock.svg" %}<span>{% if signup.status == "waiting" %}{% translate "The session has started. No place became free for you." %}{% else %}{% translate "The session has started, so the sign-up can no longer be changed." %}{% endif %}</span></p>
+{% endif %}
+{% endblock %}
+"""
+
+
+def test_the_old_manage_template_is_the_one_before_this_round():
+    assert blob_id(OLD_MANAGE) == "ab8c477d4cc8743c4ed22b62272a682b4a42fb89"
+
+
+def old_manage_page(client, settings, signup, path=None) -> str:
+    return old_page(client, settings, path or manage_url(signup), {"signups/manage.html": OLD_MANAGE})
+
+
+@pytest.mark.parametrize("status", ["confirmed", "waiting", "cancelled"])
+@pytest.mark.parametrize("full", [False, True])
+def test_the_other_manage_pages_are_byte_for_byte_as_before(client, settings, status, full):
+    session = full_session() if full else make_session(max_people=10)
+    signup = make_signup(session, status=status, adults=1, children=0)
+    assert manage_page(client, signup) == old_manage_page(client, settings, signup)
+    for query in ("?saved=1", "?waiting=1"):
+        path = manage_url(signup) + query
+        assert get(client, path) == old_manage_page(client, settings, signup, path)
+
+
+def test_a_pending_page_that_fits_gains_the_sentence_and_the_form_only(client, settings):
+    signup = pending_that_fits()
+    new, old = manage_page(client, signup), old_manage_page(client, settings, signup)
+    form = CONFIRM_BUTTON.search(new).group(0)
+    assert new.count(form) == 1
+    back = new.replace(f"\n  {form}", "", 1).replace(f"<p>{COUNTS}</p>", f"<p>{NOT_YET}</p>", 1)
+    assert back == old
+

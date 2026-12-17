@@ -16,9 +16,12 @@
     <span class="chip status-confirmed">{% include "signups/icons/check.svg" %}{% translate "Signed up" %}</span>
     <p>{{ signup.name }}</p>
     <p>{% include "signups/_people.html" %}</p>
-    {% elif signup.status == "pending" %}
-    <span class="chip status-pending">{% include "signups/icons/clock.svg" %}{% translate "Waiting for confirmation" %}</span>
-    <p>{% translate "Not confirmed yet. Please open the confirmation link in the email we sent you." %}</p>
+    {% elif signup.status == "pending" %}{% if would_wait %}{# Translators: the state of a sign-up not confirmed yet whose party does not fit the places left: confirming puts it on the waiting list. #}
+    <span class="chip status-waiting">{% include "signups/icons/clock.svg" %}{% translate "Waiting list · not confirmed yet" %}</span>
+    <p>{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}</p>{% else %}
+    <span class="chip status-pending">{% include "signups/icons/clock.svg" %}{% translate "Waiting for confirmation" %}</span>{% endif %}{% if confirm_here and not would_wait %}{# Translators: on the page to change a sign-up not confirmed yet, above the button that confirms it. #}
+    <p>{% translate "Your sign-up counts once you have confirmed it." %}</p>{% elif not confirm_here %}
+    <p>{% translate "Not confirmed yet. Please open the confirmation link in the email we sent you." %}</p>{% endif %}
     {% elif signup.status == "waiting" %}
     <span class="chip status-waiting">{% include "signups/icons/clock.svg" %}{% translate "On the waiting list" %}</span>
     <p>{{ signup.name }}</p>
@@ -28,10 +31,11 @@
     <span class="chip status-cancelled">{% include "signups/icons/circle-x.svg" %}{% translate "Deregistered" %}</span>
     <p>{% translate "You are deregistered from this session." %}</p>
     {% endif %}
-  </div>{% if answer_text %}{# The page can no longer be changed: the answer as text (Ruling 1626). #}
+  </div>{% if confirm_here %}{# A form, never a link to the confirmation address: GET and HEAD confirm nothing, and no prefetcher follows a form (Rulings 4406, 4428, 4436). #}
+  <form method="post" action="{% url 'manage' signup.token %}">{% csrf_token %}<button type="submit" name="action" value="confirm">{% if would_wait %}{% translate "Join the waiting list" %}{% else %}{% translate "Confirm sign-up" %}{% endif %}</button></form>{% endif %}{% if answer_text %}{# The page can no longer be changed: the answer as text (Ruling 1626). #}
   <dl class="answer-given"><dt>{{ session.question }}</dt><dd>{{ answer_text|linebreaksbr }}</dd></dl>{% endif %}
 </div>
-{% if not session.is_cancelled and signup.status != "cancelled" and signup.status != "waiting" %}<p><a class="button secondary" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>{% endif %}
+{% if not session.is_cancelled and signup.status != "cancelled" and signup.status != "waiting" and not would_wait %}<p><a class="button secondary" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>{% endif %}
 
 {% if session.is_cancelled %}
   {% include "signups/_cancel_reason.html" %}
