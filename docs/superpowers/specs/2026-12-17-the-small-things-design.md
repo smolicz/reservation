@@ -254,3 +254,27 @@ findings, ruled:
   The form's explicit message stays: it documents the choice.
 - **3654g — `nobreak` edge cases (accepted).** «Nr. 3», a dash after a non-letter and the
   figure dash or minus sign are not bound. Each is rare and harmless.
+
+What the fixes decided (Rulings 3654h–3654k):
+
+- **3654h — the hint's event.** The click handler sends the `input` event right after it sets
+  the value, before the focus and `clear()`. address.js's own `input` listener then clears the
+  hint line (the taken address has no hint of its own), which `clear()` does again: harmless.
+  address.js is 8563 bytes (8416); test_mail_hint and test_failed_signup pin it below 9000 and
+  nothing pins its bytes or hash, so no pin changed. The Chromium test takes the hint at 390 px.
+- **3654i — the outline on the card.** cards.css gets
+  `ul.session-cards > li:target { outline: 0; }` (the `ul` outweighs month.css's equal
+  selector, which loads after cards.css) and `.session-cards > :target > a` with month.css's
+  `3px solid var(--accent-edge)` and offset 3px; the card's own radius rounds it. month.css
+  is unchanged (3192 of its 3200). cards.css is 3798 bytes, its cap 3800 in test_small_things
+  (now `test_cards_css_may_grow_to_3800_bytes`) and test_picture_cards; to fit, the print
+  comment loses «laid out». At 1280 beside a series card the outlined item was 611 px tall
+  round a 380 px card; the outline is now the card's. On a chosen card the target outline
+  outweighs the focus ring, as on the date chips (dates.css).
+- **3654j — pick.css stays.** The pick box is a fixed element that pick.js sizes from the
+  `[data-pick]` item's rectangle; pick.css only draws it, so no rule there can move it onto
+  the card. It stays round the item: «the cards» as a whole.
+- **3654k — the exact count.** `before_round_81` takes `session_page` from its three callers
+  (test_card_style one session page, test_motion four, test_dates_on_one_card one), requires
+  errors.js once on those six and none on the twelve home pages and previews, and no
+  `errors.js` left after it. No hash changed.
