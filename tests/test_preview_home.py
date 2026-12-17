@@ -20,7 +20,7 @@ PREVIEW = "/admin/theming/appearance/preview/"
 CHANGE = "/admin/theming/appearance/1/change/"
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 ROOT = Path(__file__).resolve().parent.parent
-BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
+BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 
 
 @pytest.fixture(autouse=True)

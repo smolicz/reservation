@@ -425,3 +425,26 @@ def test_the_email_preview_refits_when_its_column_changes():
             "    };\n") in loop
     assert 'addEventListener("load", frame.onload);' in loop
     assert 'addEventListener("resize", () => fit(frame));' in loop
+
+
+# --- after the code review (Rulings 3052a-3052e) -------------------------------------------------
+
+import base64  # noqa: E402
+import io  # noqa: E402
+
+from PIL import Image  # noqa: E402
+
+
+def test_the_stand_in_is_a_whole_transparent_picture():
+    """Ruling 3052c: the shorter string was not a whole picture, and a browser may show it as a
+    broken image. The stand-in is a complete 1×1 GIF whose one pixel is see-through."""
+    from theming.admin import BLANK as served
+    assert served == BLANK
+    kind, payload = BLANK.split(",", 1)
+    assert kind == "data:image/gif;base64"
+    with Image.open(io.BytesIO(base64.b64decode(payload, validate=True))) as picture:
+        picture.load()
+        assert (picture.format, picture.size) == ("GIF", (1, 1))
+        assert picture.info["transparency"] == picture.getpixel((0, 0))
+        assert picture.convert("RGBA").getpixel((0, 0))[3] == 0
+

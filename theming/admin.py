@@ -41,8 +41,8 @@ from theming.presets import PRESETS
 from theming.theme import COVER_POSITIONS, Cover, cover_style_of, cover_tint_of, second_colour_of, theme_from
 from theming.thumbs import look_thumb, preset_thumbs
 
-# A valid 1x1 transparent GIF: the editor's script fills in the chosen cover file.
-BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
+# A whole 1x1 transparent GIF (Ruling 3052c): the editor's script fills in the chosen file.
+BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 _CHOICES = {
     "background": Appearance.Background.values,
     "font": Appearance.Font.values,
