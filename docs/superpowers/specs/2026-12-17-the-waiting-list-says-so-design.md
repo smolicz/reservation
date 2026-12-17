@@ -559,3 +559,33 @@ test_moment_of_joy.py (`before_round_89` for the waiting outcome in two tests). 
 page pending and waiting, pending and fitting, and confirmed, the confirm page of a waiting-list party,
 the full session page in two columns, and the 404 (rendered with DEBUG off): axe finds no violations on
 any of the 32.
+
+## 5. Code review (Rulings 4461a–4461f)
+
+The review of round 89 (05f9fbb..54b6d8c) found no High defect: GET, HEAD and prefetch never
+confirm, a POST without the token is refused, the gate holds for confirmed, cancelled, waiting,
+started, paid and other-identity cases, a double click confirms once, a session that filled up
+meanwhile puts the party on the waiting list, the `?wait=` flag accepts only ASCII digits and
+changes nothing stored, and no page tells whether an address is signed up. axe found nothing on
+60 renders. The main session rules:
+
+- **4461a — no promise for a party bigger than the session (Medium).** A pending party larger
+  than the session's maximum can never be confirmed (the confirm view answers «full»). Such a
+  sign-up gets no confirm button and keeps today's sentence; the gate asks the same public
+  helper the confirm view uses (no private `_too_big` from a view). Test: a maximum of 3, a
+  pending party of 2+2: no button, no «Your sign-up counts once you have confirmed it.».
+- **4461b — no empty paragraph.** The confirm form takes site.css's `.way-on` class (its
+  1rem space above), and the empty `<p>` around the CSRF token goes. The 16 px gap and the
+  card-wide button stay (measured at 320, 390 and 1280 px).
+- **4461c — the sent page's date in full for screen readers.** The short date line gets the
+  date chip's hidden full date (`<span class="vh">, weekday, full date</span>`, Ruling 1903).
+- **4461d — the tour says where the friendly 404 shows.** docs/test-tour.md's 404 step notes
+  that with `DEBUG=1` Django shows its own page; the friendly page with «My sign-ups» shows
+  without DEBUG (Docker).
+- **4461e — example sessions are not twins.** The subject's date is added only when another
+  coming session that is not an example has the same title, as every other «coming» query
+  leaves examples out. Test: an example twin alone adds no date.
+- **4461f — tests that prove what they say.** The query-count test measures the pending page's
+  one query with `django_assert_max_num_queries`; the same-redirect test also covers a pending
+  and a cancelled address; the .po entry «Waiting list · not confirmed yet» keeps one
+  translator comment.
