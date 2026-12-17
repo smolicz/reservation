@@ -51,7 +51,7 @@ def test_the_session_page_s_other_dates_are_german(client, in_2030):
 
 
 def test_all_dates_is_german(client):
-    # Ruling 1966: the session page's disclosure under the twelve chips (Ruling 1963).
+    # Ruling 1966: the session page's disclosure under the four chips (Rulings 1963, 3423, 3452i).
     sessions = weekly(16, max_people=20)
     html = client.get(reverse("session_detail", args=[sessions[0].public_id]), **DE).content.decode()
     assert re.search(r'<summary class="date-chip" id="all-dates-[^"]+">Alle 15 Termine</summary>', html)
