@@ -721,7 +721,29 @@ def test_with_own_the_headings_name_the_club_family_then_the_text_font():
     assert (theme.heading_font_preload, theme.heading_font_preload_type) == (url, "font/ttf")
     assert theme.font_preload == font_url("figtree", "latin")
     assert f'--heading-font:"Club headings", {FONT_STACKS["modern"]};' in theme.css
-    assert theme.css.endswith(FACE.format(url))
+    assert theme.css.endswith(FACE.format(url) + WRAP)
+
+
+# A word of the club's name or a month's may be wider than its box in the club's font: a flex item
+# and a table's caption, which break-word never shrinks below their longest word (Ruling 5060h,
+# measured in Chromium below).
+WRAP = ".brand span,.month-grid caption{overflow-wrap:anywhere}"
+
+
+def test_with_own_the_club_name_may_break_inside_a_word():
+    theme = own_theme(font="modern")
+    assert theme.css.count(WRAP) == 1 and theme.css.endswith(FACE.format(font_address()) + WRAP)
+    for mode in ("light", "dark"):
+        assert theme.css_for_mode(mode, text=True).endswith(WRAP) and theme.css_for_mode(mode).endswith(WRAP)
+    assert theme.page_css.count(WRAP) == 1
+
+
+@pytest.mark.parametrize("values", [{"heading_font": "classic"}, {"heading_font": "own", "heading_font_type": ""}])
+def test_without_the_file_chosen_no_name_breaks_inside_a_word(values):
+    store_font(**values)
+    cache.clear()
+    theme = current_theme()
+    assert WRAP not in theme.css and WRAP not in theme.page_css and WRAP not in theme.css_for_mode("light")
 
 
 @pytest.mark.parametrize("kind", sorted(own_font.SIGNATURES.values()))
@@ -949,9 +971,10 @@ from theming.look_sheet import font_rows  # noqa: E402
 from theming.theme import own_font_face_css  # noqa: E402
 
 SAMPLE = "Games afternoon for young and old"
-# The admin names its font --font-family-primary; it has no --font (Ruling 5060f).
-SAMPLE_CSS = ('.heading-font-sample{font-family:"Club headings",var(--font-family-primary);'
-              "font-size:1.25rem;font-weight:700;line-height:1.3;margin:8px 0 0}")
+# The admin names its font --font-family-primary; it has no --font. Two classes, as the admin's
+# «.form-row p» sets the font, its size, weight and spacing of every paragraph in a row (Ruling 5060f).
+SAMPLE_CSS = ('.readonly .heading-font-sample{font-family:"Club headings",var(--font-family-primary);'
+              "font-size:1.25rem;font-weight:700;line-height:1.3;margin:8px 0 0;padding:0}")
 SHEET_NOTE = "Uploaded by the club. Whether it may also be used for print depends on its licence."
 
 
@@ -1066,3 +1089,219 @@ def test_a_stored_file_not_chosen_leaves_the_sheet_byte_for_byte(admin_client, v
     cache.clear()
     assert sheet(admin_client) == with_file and "Club headings" not in with_file
 
+# --- in Chromium (Rulings 5030, 5038, 5039) ----------------------------------------------------
+
+import os  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+
+from tests.test_heading_style import CLUB, heading_pages  # noqa: E402
+from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
+
+# A phone has no classic scrollbar; the suite's Chromium shows 15 px ones, so the page hides its
+# own before measuring and 320 means 320 (Ruling 4371a).
+TRUE_WIDTH = """
+  const hide = document.createElement("style");
+  hide.textContent = "::-webkit-scrollbar{display:none}";
+  document.head.append(hide);
+  await document.fonts.ready;
+"""
+# How far the page scrolls sideways; every box drawn in the club's file whose text reaches past
+# its own content box or lies under a button or link it is not part of (not the next month that
+# peeks into the strip under its arrow, faded, as with every font); each month of the overview
+# wider than the strip that shows it; and whether the file was loaded and is the headings' first
+# family.
+WIDE_MEASURE = "async () => {" + TRUE_WIDTH + r"""
+  const root = document.documentElement;
+  const past = [];
+  const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
+  const controls = [...document.querySelectorAll("a, button, input, select, textarea")].filter(shown);
+  const meets = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  for (const el of document.querySelectorAll("body *")) {
+    const style = getComputedStyle(el);
+    if (!style.fontFamily.startsWith('"Club headings"') || style.display === "inline") continue;
+    const box = el.getBoundingClientRect();
+    if (box.width <= 1) continue;  // visually hidden: clipped, never shown
+    const strip = el.closest(".months");
+    if (strip && (box.left < strip.getBoundingClientRect().left - 0.5
+                  || box.right > strip.getBoundingClientRect().right + 0.5)) continue;  // peeking in
+    const left = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+    const right = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    for (const rect of range.getClientRects()) {
+      const under = rect.width > 0 && controls.find((control) => !control.contains(el) && !el.contains(control)
+                                                    && meets(rect, control.getBoundingClientRect()));
+      if (rect.width > 0 && (rect.right > right + 0.5 || rect.left < left - 0.5 || under)) {
+        past.push([el.tagName, el.className, el.textContent.trim().slice(0, 30), under ? under.className : "box"]);
+        break;
+      }
+    }
+  }
+  for (const strip of document.querySelectorAll(".months")) {
+    for (const month of strip.querySelectorAll(".month-grid")) {
+      if (month.getBoundingClientRect().width > strip.clientWidth + 0.5) past.push(["months", month.caption.textContent]);
+    }
+  }
+  const h1 = document.querySelector("h1");
+  return {
+    width: root.clientWidth,
+    sideways: root.scrollWidth - root.clientWidth,
+    past,
+    faces: [...document.fonts].filter((face) => face.family.replace(/"/g, "") === "Club headings")
+      .map((face) => [face.status, face.weight]),
+    family: getComputedStyle(h1).fontFamily,
+    h1: h1.getBoundingClientRect().width,
+  };
+}"""
+
+
+def own_pages():
+    """heading_pages (home, a session with its sign-up form, a confirmation) and the page after
+    signing up."""
+    home, session, confirm = heading_pages()
+    return [home, session, f"{session}sent/", confirm]
+
+
+@needs_chromium
+@pytest.mark.parametrize("width", [320, 1280])
+def test_in_chromium_a_wide_font_never_scrolls_sideways(client, width):
+    """Ruling 5039: a font whose every letter is 1.4 em wide, a 100-character club name and a
+    200-character title, in each heading style and text size: the long words break, nothing
+    reaches past the page's edge (WCAG 1.4.10), the file is loaded and named first."""
+    urls = own_pages()
+    sites, visits, keys = {}, [], []
+    for style in ("standard", "large", "capitals"):
+        for size in ("standard", "larger"):
+            store_font(WIDE, name="Probe Wide", heading_font="own", heading_style=style, text_size=size,
+                       club_name=CLUB, welcome_text="Willkommen beim Familienverein Sonnenberg-Hinterwald\nWir spielen.",
+                       welcome_style="headline", month_overview=True)
+            cache.clear()
+            name = f"{style}-{size}"
+            sites[name] = site(client, urls)
+            for url in urls:
+                visits.append({"site": name, "url": url, "width": width, "measure": WIDE_MEASURE})
+                keys.append((name, url))
+    found = dict(zip(keys, in_chromium(sites, visits), strict=True))
+    assert {key: page["width"] for key, page in found.items()} == dict.fromkeys(keys, width)
+    assert {key: (page["sideways"], page["past"]) for key, page in found.items()
+            if page["sideways"] > 0 or page["past"]} == {}
+    assert all(page["faces"] == [["loaded", "100 900"]] and page["family"].startswith('"Club headings"')
+               for page in found.values())
+
+
+# Ink in the club's font at 400 and at 800, and in the same file declared with no weights, which a
+# browser thickens itself (Ruling 5030: measured 2,808 against 3,952 with LiberationSans).
+BOLD_MEASURE = "async () => {" + TRUE_WIDTH + r"""
+  const ink = async (font) => {
+    await document.fonts.load(font);
+    const canvas = document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 120;
+    const context = canvas.getContext("2d");
+    context.font = font;
+    context.fillText("AbÄ", 10, 90);
+    const data = context.getImageData(0, 0, 400, 120).data;
+    let count = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 127) count++;
+    return count;
+  };
+  const source = [...document.fonts].find((face) => face.family.replace(/"/g, "") === "Club headings");
+  const url = document.querySelector('link[rel="preload"][href^="/brand/heading-font"]').href;
+  const plain = new FontFace("Plain probe", `url(${url})`);
+  document.fonts.add(await plain.load());
+  return {
+    weight: source.weight,
+    regular: await ink('400 64px "Club headings"'),
+    bold: await ink('800 64px "Club headings"'),
+    h1: await ink('750 64px "Club headings"'),
+    plain: await ink('400 64px "Plain probe"'),
+    thickened: await ink('800 64px "Plain probe"'),
+  };
+}"""
+
+
+@needs_chromium
+def test_in_chromium_a_static_file_is_never_thickened(client):
+    store_font(heading_font="own")
+    cache.clear()
+    [found] = in_chromium({"own": site(client, ["/"])},
+                          [{"site": "own", "url": "/", "width": 1280, "measure": BOLD_MEASURE}])
+    assert found["weight"] == "100 900"
+    assert found["regular"] > 0 and found["regular"] == found["bold"] == found["h1"] == found["plain"]
+    assert found["thickened"] > found["plain"]  # what the descriptor prevents
+
+
+SAMPLE_MEASURE = "async () => {" + TRUE_WIDTH + r"""
+  const sample = document.querySelector(".heading-font-sample");
+  const name = document.querySelector(".heading-font-name");
+  const style = getComputedStyle(sample);
+  return {
+    family: style.fontFamily, weight: style.fontWeight, size: style.fontSize,
+    faces: [...document.fonts].filter((face) => face.family.replace(/"/g, "") === "Club headings")
+      .map((face) => face.status),
+    left: Math.round(sample.getBoundingClientRect().left - name.getBoundingClientRect().left),
+    right: sample.getBoundingClientRect().right <= document.documentElement.clientWidth,
+  };
+}"""
+
+
+@needs_chromium
+def test_in_chromium_the_editors_sample_is_drawn_in_the_file(admin_client):
+    store_font(WIDE, heading_font="classic")
+    found = in_chromium({"editor": site(admin_client, [CHANGE_URL])},
+                        [{"site": "editor", "url": CHANGE_URL, "width": width, "measure": SAMPLE_MEASURE}
+                         for width in (320, 1280)])
+    for page in found:
+        assert page["family"].startswith('"Club headings"') and page["faces"] == ["loaded"], page
+        assert (page["weight"], page["size"], page["left"], page["right"]) == ("700", "20px", 0, True), page
+
+
+SHEET_MEASURE = r"""async () => {
+  await document.fonts.ready;
+  return [...document.querySelectorAll(".fonts .sample")].map((sample) => [
+    sample.className, getComputedStyle(sample).fontFamily.split(",")[0],
+    [...document.fonts].filter((face) => face.family.replace(/"/g, "") === "Club headings").map((face) => face.status),
+  ]);
+}"""
+
+
+@needs_chromium
+def test_in_chromium_the_sheets_heading_sample_is_drawn_in_the_file(admin_client):
+    own_theme(font="modern")
+    url = reverse("admin:theming_appearance_sheet")
+    [found] = in_chromium({"sheet": site(admin_client, [url])},
+                          [{"site": "sheet", "url": url, "width": 1280, "measure": SHEET_MEASURE}])
+    assert found == [["sample text", "Figtree", ["loaded"]], ["sample heading", '"Club headings"', ["loaded"]]]
+
+
+# axe-core is no part of the project: the test runs where it is found (AXE_CORE, the path of its
+# axe.min.js, or node's global packages) and is skipped elsewhere (Ruling 5060g).
+def _axe_source() -> str | None:
+    path = os.environ.get("AXE_CORE")
+    if not path and shutil.which("npm"):
+        root = subprocess.run(["npm", "root", "-g"], capture_output=True, text=True).stdout.strip()
+        path = os.path.join(root, "axe-core", "axe.min.js")
+    return Path(path).read_text(encoding="utf-8") if path and Path(path).is_file() else None
+
+
+AXE = _axe_source()
+needs_axe = pytest.mark.skipif(AXE is None, reason="axe-core is not installed (set AXE_CORE to its axe.min.js)")
+AXE_MEASURE = "async () => {" + TRUE_WIDTH + "%s\n" + r"""
+  const result = await axe.run(document, { iframes: false,
+    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } });
+  return result.violations.map((v) => [v.id, v.nodes.map((node) => node.target.join(" "))]);
+}"""
+
+
+@needs_chromium
+@needs_axe
+def test_in_chromium_axe_finds_nothing_in_the_editor_with_and_without_a_file(admin_client):
+    Appearance.load()
+    sites = {"without": site(admin_client, [CHANGE_URL])}
+    store_font(heading_font="own")
+    sites["with"] = site(admin_client, [CHANGE_URL])
+    measure = AXE_MEASURE % AXE
+    found = in_chromium(sites, [{"site": name, "url": CHANGE_URL, "width": width, "measure": measure}
+                                for name in sites for width in (320, 1280)])
+    assert found == [[], [], [], []]

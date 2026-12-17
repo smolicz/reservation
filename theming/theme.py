@@ -54,6 +54,12 @@ OWN_FONT_TYPES = frozenset({"font/woff2", "font/woff", "font/ttf", "font/otf"})
 OWN_FAMILY = '"Club headings"'
 
 
+# In the club's own file a word may be wider than its box: the club's name is a flex item and a
+# month's name a table's caption, which break-word never shrinks below their longest word; a month
+# then grew wider than its strip, its name ran under the arrows (Ruling 5060h, measured in Chromium).
+OWN_FONT_WRAP_CSS = ".brand span,.month-grid caption{overflow-wrap:anywhere}"
+
+
 def own_font_face_css(url: str) -> str:
     """The club's file as one family for every weight: a static file is drawn as it is and never
     thickened by the browser (Ruling 5030, measured); no format(), no unicode-range."""
@@ -465,6 +471,11 @@ class Theme:
         # Nothing without a dark logo: every other theme stays byte for byte (Ruling 3224).
         return PLATE_CSS if self.logo_plate else ""
 
+    @property
+    def _own_wrap(self) -> str:
+        # Nothing without the club's own file: every other theme stays byte for byte (Ruling 5060h).
+        return OWN_FONT_WRAP_CSS if self.heading_file else ""
+
     def _plate_in(self, mode: str) -> str:
         # The dark logo's plate in ``mode``'s CSS: never on a light page (Ruling 3224).
         return self._plate if mode == "dark" else ""
@@ -498,7 +509,7 @@ class Theme:
             f"{self._text}{self._glow}{self._paper}"
             f"@media (prefers-color-scheme: dark){{:root{{{_colours(dark, self.has_second, self.glow, self.grain)}"
             f"{self._card_props(dark)}{self._button_props(dark)}}}{self._plate_in('dark')}{self._notice}}}"
-            f"{self.font_faces}"
+            f"{self.font_faces}{self._own_wrap}"
         )
 
     @property
@@ -547,7 +558,7 @@ class Theme:
             f":root{{color-scheme:{scheme};{_colours(palette, self.has_second, self.glow, self.grain and text)}"
             f"{cards}{self._shape()}}}{plate}{notice}"
             f"{self._text + self._glow + self._paper if text else ''}"
-            f"{self.font_faces}"
+            f"{self.font_faces}{self._own_wrap}"
         )
 
 
