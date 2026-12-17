@@ -632,6 +632,51 @@ def test_in_the_browser_typing_in_the_name_clears_only_the_names_error(client):
     assert stepped["adults"] is None
 
 
+# Ruling 3654a: after a failed post the hint «Did you mean …?» shows at once (Ruling 616);
+# taking it changes the field as typing would, so the address's error goes with it.
+TAKE_THE_HINT = """async () => {
+  const field = document.getElementById("id_email");
+  const state = () => ({
+    value: field.value,
+    message: document.getElementById("id_email_error") !== null,
+    invalid: field.getAttribute("aria-invalid"),
+    described: field.getAttribute("aria-describedby"),
+  });
+  const before = state();
+  const hint = document.querySelector("#mail-hint button");
+  if (!hint) return {before, hint: null, after: null};
+  const words = hint.textContent;
+  hint.click();
+  return {before, hint: words, after: state()};
+}"""
+
+
+@needs_chromium
+def test_taking_the_address_hint_takes_the_addresses_error_away(client):
+    import base64
+
+    session = make_session()
+    url = f"/s/{session.public_id}/"
+    typo = "anna@gmail..com"
+    failed = {url: failed_signup(client, session, name="Anna", email=typo, adults="1"),
+              "/my/": client.post("/my/", {"email": typo, "website": ""}, **EN).content.decode()}
+    sites, visits = {}, []
+    for address, html in failed.items():
+        files = site(client, [address])
+        # The page as it comes back after the failed post.
+        files[address] = {"body": base64.b64encode(html.encode()).decode(), "type": "text/html; charset=utf-8"}
+        sites[address] = files
+        visits.append({"site": address, "url": address, "width": 390, "measure": TAKE_THE_HINT})
+    for address, seen in zip(failed, in_chromium(sites, visits)):
+        before, after = seen["before"], seen["after"]
+        assert seen["hint"] == "anna@gmail.com?", (address, seen)
+        assert before["value"] == typo and before["message"] and before["invalid"] == "true", (address, before)
+        assert "id_email_error" in before["described"].split(), (address, before)
+        assert after["value"] == "anna@gmail.com", (address, after)
+        assert not after["message"] and after["invalid"] != "true", (address, after)
+        assert "id_email_error" not in (after["described"] or "").split(), (address, after)
+
+
 # ---- 6. The 500 page's link colour (Ruling 3606) ----
 
 

@@ -94,6 +94,8 @@
     button.textContent = address + words.slice(1).join("");
     button.addEventListener("click", function () {
       field.value = address;
+      // As typing would: errors.js takes the field's error away (Ruling 3654a).
+      field.dispatchEvent(new Event("input", { bubbles: true }));
       field.focus();
       clear();
     });
