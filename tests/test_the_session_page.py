@@ -60,8 +60,8 @@ def columns_css():
     return COLUMNS_CSS.read_text(encoding="utf-8")
 
 
-def test_the_columns_sheet_stays_within_1600_bytes():
-    assert len(COLUMNS_CSS.read_bytes()) <= 1600  # Ruling 3452b's cap (900 before, Ruling 3421)
+def test_the_columns_sheet_stays_within_2000_bytes():
+    assert len(COLUMNS_CSS.read_bytes()) <= 2000  # Ruling 3452s (1600 by 3452b, 900 by 3421)
 
 
 def test_every_rule_of_the_columns_sheet_is_for_a_wide_screen():
@@ -786,7 +786,14 @@ def test_the_cards_button_sticks_to_its_foot_on_the_cards_colour():
     assert "scroll-padding-bottom: 6.5rem; container-type: scroll-state;" in card
     # The button's own shadow fills its corners; its ::before's square shadows, under it, the
     # card's padding around it and, 1px higher, the hairline.
-    assert declarations(wide, SUBMIT) == "position: sticky; bottom: 0; box-shadow: 0 0 0 .75rem var(--card);"
+    # Bold's own shadow first and the band 5px out, clear of it (Ruling 3452s).
+    assert declarations(wide, SUBMIT) == (
+        "position: sticky; bottom: 0; box-shadow: var(--bold, 0 0 #0000), 0 0 0 .75rem var(--card);")
+    bold = '[data-buttons="bold"] ' + SUBMIT
+    assert declarations(wide, bold) == "--bold: 3px 3px 0 var(--accent-edge);"
+    assert declarations(wide, bold + ":hover") == "--bold: 4px 4px 0 var(--accent-edge);"
+    assert declarations(wide, bold + ":active") == "--bold: 1px 1px 0 var(--accent-edge);"
+    assert declarations(wide, bold + "::before") == "inset: -5px;"
     assert declarations(wide, SUBMIT + "::before") == (
         'content: ""; position: absolute; inset: -2px; z-index: -1; '
         "box-shadow: 0 .75rem 0 1.5rem var(--card), 0 calc(.75rem - 1px) 0 1.5rem var(--more, #0000);")

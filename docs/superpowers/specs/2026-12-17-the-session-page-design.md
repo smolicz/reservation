@@ -275,3 +275,15 @@ dark mode and axe all held from 768 to 1440 px. Its findings, ruled:
     on phones. A container query cannot see that, so it would take a class from the template.
   - **One column with larger text.** The one-column `34rem` still asks for 544 px where the
     column draws 612 px. This predates the review and is outside 3452g.
+
+### Merged with round 84 and round 85 (Ruling 3452s)
+
+- **3452s — bold keeps its shadow on the sticky button.** The fixes of 3452b were built before
+  round 84's button styles. Their sticky button set `box-shadow` on `#signup [type="submit"]`,
+  an id selector that beat bold's `3px 3px 0` shadow (and its hover and press), so a bold
+  button in the two-column card lost its shadow from 60rem. The button's shadow list now
+  starts with `var(--bold, 0 0 #0000)`, which bold sets to its shadow, its hover and its press,
+  and bold's `::before` starts 5px out instead of 2px, clear of the 4px hover shadow; every
+  other style is drawn as before. session-columns.css is 1961 bytes; its cap is 2000. The
+  thumbnail's tint on paper (3954c), built before round 85, now reads round 85's
+  `header_of` like the rest of `look_thumb`.

@@ -15,8 +15,12 @@
     scroll-padding-bottom: 6.5rem; container-type: scroll-state;
   }
   /* Ruling 3452b: a tall card's button stays at its foot on the card's colour, under a line
-     where the card says more is below; a focused field stays clear of it. */
-  #signup [type="submit"] { position: sticky; bottom: 0; box-shadow: 0 0 0 .75rem var(--card); }
+     where the card says more is below; bold keeps its shadow (3452s). */
+  #signup [type="submit"] { position: sticky; bottom: 0; box-shadow: var(--bold, 0 0 #0000), 0 0 0 .75rem var(--card); }
+  [data-buttons="bold"] #signup [type="submit"] { --bold: 3px 3px 0 var(--accent-edge); }
+  [data-buttons="bold"] #signup [type="submit"]::before { inset: -5px; }
+  [data-buttons="bold"] #signup [type="submit"]:hover { --bold: 4px 4px 0 var(--accent-edge); }
+  [data-buttons="bold"] #signup [type="submit"]:active { --bold: 1px 1px 0 var(--accent-edge); }
   #signup [type="submit"]::before {
     content: ""; position: absolute; inset: -2px; z-index: -1;
     box-shadow: 0 .75rem 0 1.5rem var(--card), 0 calc(.75rem - 1px) 0 1.5rem var(--more, #0000);

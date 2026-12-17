@@ -1154,7 +1154,10 @@ def test_in_chromium_the_four_styles_light_and_dark(client):
                 elif style == "bold":
                     assert (hex_of(button["bg"]), hex_of(button["color"])) == (palette.accent, palette.on_accent)
                     assert (button["line"], hex_of(button["lineColour"])) == ("2px", palette.text), (where, key)
-                    assert button["shadow"] == f"{rgb(palette.edge)} 3px 3px 0px 0px", (where, key)
+                    # In two columns the card's sticky button adds the card's band after the
+                    # shadow, which stays first (Ruling 3452s).
+                    band = f", {rgb(palette.card)} 0px 0px 0px 12px" if key == ("session", 1280) else ""
+                    assert button["shadow"] == f"{rgb(palette.edge)} 3px 3px 0px 0px{band}", (where, key)
                 else:  # the site's own 1.5px line, which Chromium draws 1px wide at this pixel ratio
                     assert (hex_of(button["bg"]), button["line"]) == (palette.accent, "1px"), (where, key)
             # No sideways scroll (Ruling 3912).
