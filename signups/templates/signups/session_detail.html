@@ -23,7 +23,8 @@
 {% elif state == "closed" %}<p class="notice">{% include "signups/icons/clock.svg" %}<span>{% translate "Sign-up for this session is closed." %}</span></p>
 {% endif %}{# Everything above the form, ending with the sign-up bar (Ruling 721); in every state, one markup path. #}<div class="before-signup">
 {# The page's categories, loaded once in the view (Ruling 520). #}{% include "signups/_session_facts.html" with categories=session_categories %}
-{% if state != "cancelled" and state != "over" %}<p class="add-to-calendar"><a class="cal-link" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a>{% if state == "open" %}{% blocktranslate asvar share_line with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" times=session.starts_at|time_range_plain:session.ends_at place=session.place %}{{ weekday }}, {{ day }} · {{ times }} · {{ place }}{% endblocktranslate %}{% url 'session_detail' session.public_id as share_path %}
+{# The home page's chip under the facts, outside them (Rulings 4501, 4521): on a phone the status comes right under the date. #}{% if places_left is not None and state == "open" or state == "full" %}<p class="room-chip">{% include "signups/_room_chip.html" %}</p>
+{% endif %}{% if state != "cancelled" and state != "over" %}<p class="add-to-calendar"><a class="cal-link" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a>{% if state == "open" %}{% blocktranslate asvar share_line with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" times=session.starts_at|time_range_plain:session.ends_at place=session.place %}{{ weekday }}, {{ day }} · {{ times }} · {{ place }}{% endblocktranslate %}{% url 'session_detail' session.public_id as share_path %}
   <button type="button" class="cal-link" data-share data-title="{{ session.title }}" data-text="{{ share_line }}" data-url="{{ site_url }}{{ share_path }}" data-done="{% translate 'Link copied' %}" hidden>{% include "signups/icons/share.svg" %}{% translate "Tell others" %}</button>
   <span class="share-status vh" role="status" aria-live="polite"></span>{% endif %}</p>{% endif %}
 {% if session.description %}<div class="description">{{ session.description|linebreaks }}</div>{% endif %}{% if other_dates and not preview_mode %}
@@ -37,8 +38,8 @@
 {% elif state != "closed" %}
   <section class="card" id="signup" aria-labelledby="signup-heading"{% if preview_mode %} data-pick="cards" data-pick-label="{% translate 'Cards' %}"{% endif %}>
     <h2 id="signup-heading"{% if preview_mode %} data-pick="heading" data-pick-label="{% translate 'Font for headings' %}"{% endif %}>{% if state == "full" %}{% translate "Waiting list" %}{% else %}{% translate "Sign up" %}{% endif %}</h2>
-    {% if state == "open" and places_left is not None %}
-    <p class="hint">{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</p>
+    {% if state == "open" and places_left is not None %}{# The coloured status where the family decides (Ruling 4501); the full card says it in words. #}
+    <p class="room-chip">{% include "signups/_room_chip.html" %}</p>
     {% elif state == "full" %}{# Inside the card, where the family decides and the bar lands, at every width (Rulings 4408, 4432). #}
     <p>{% if moves_up %}{% translate "This session is full. Put your name on the waiting list: if a place becomes free, you get it automatically and we email you." %}{% else %}{% translate "This session is full. Put your name on the waiting list: if a place becomes free, the club will contact you." %}{% endif %}</p>
     {% endif %}

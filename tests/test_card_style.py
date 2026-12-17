@@ -677,6 +677,28 @@ def before_round_79(html: str) -> str:
     return html.replace(COLUMNS_SHEET, "").replace(BAR_SCRIPT, "").replace(WIDE_COLUMN, "")
 
 
+# Round 90's chip on the session page (Rulings 4501, 4521): the home page's, under the facts and,
+# while open, in the card in place of the grey hint «N places left».
+ROOM_CHIP = re.compile(r'<p class="room-chip">\n        <span class="chip [^"]+"><svg [^>]*>.*?</svg>([^<]*)</span>'
+                       r'\n        </p>')
+
+
+def before_round_90(html: str, session_page=False) -> str:
+    """A family page (or its preview) as before round 90: on an open session's page with a
+    maximum, the chip under the facts taken out with its line, and the card's chip the grey hint
+    again, each found exactly once; no other page has one. So the hashes still say that nothing
+    else changed."""
+    found = ROOM_CHIP.findall(html)
+    assert html.count('class="room-chip"') == len(found) == (2 if session_page else 0)
+    if session_page:
+        first = ROOM_CHIP.search(html)
+        assert html[first.end()] == "\n" and html.find('<p class="add-to-calendar">', first.end()) == first.end() + 1
+        html = html[:first.start()] + html[first.end() + 1:]
+        html, changed = ROOM_CHIP.subn(r'<p class="hint">\1</p>', html)
+        assert changed == 1
+    return html
+
+
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
 def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, layout, dark_mode):
     settings.TIME_ZONE = "Europe/Zurich"
@@ -686,6 +708,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
     url = "/" if page == "home" else "/s/cardstyle01/"
     html = masked(client.get(url, **EN).content.decode())
     assert 'class="card' in html and "Sommerpause" in html
+    html = before_round_90(html, session_page=page == "session")  # Rulings 4501, 4521, 4528
     if page == "home":
         html = before_round_74(html)
     else:

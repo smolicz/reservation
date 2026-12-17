@@ -1063,7 +1063,7 @@ def test_ids_stay_unique_and_every_date_of_a_kind_is_reached(client, seed):
 from hashlib import sha256  # noqa: E402
 
 from tests.test_card_style import (  # noqa: E402
-    before_round_74, before_round_79, before_round_80, before_round_81, session_page_before_round_74,
+    before_round_74, before_round_79, before_round_80, before_round_81, before_round_90, session_page_before_round_74,
 )
 
 PAGES_BEFORE_ROUND_63 = {
@@ -1156,6 +1156,7 @@ def test_the_pages_without_kinds_are_served_as_before_round_63(client, monkeypat
     html, _digest = page_1964(client, monkeypatch, page)
     assert "more-dates" not in html and "dates.css" not in html
     assert html.count('class="card session-card"') == (3 if page == "session page" else 6)
+    html = before_round_90(html, session_page=page == "session page")  # Rulings 4501, 4521, 4528
     html = without_round_73(html, page)
     if page.startswith("home"):
         html = before_round_74(html)  # Rulings 2915, 2930

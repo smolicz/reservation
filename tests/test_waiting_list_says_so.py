@@ -1063,7 +1063,9 @@ def test_an_open_session_has_no_such_paragraph(client):
     session = make_session(max_people=10)
     html = get(client, reverse("session_detail", args=[session.public_id]))
     assert "This session is full." not in html
-    assert re.search(r'<h2 id="signup-heading">Sign up</h2>\s*<p class="hint">10 places left</p>', html)
+    # Round 90 (Ruling 4501): the grey hint is the home page's chip.
+    assert re.search(r'<h2 id="signup-heading">Sign up</h2>\s*<p class="room-chip">\s*<span class="chip chip-free">'
+                     r'<svg [^>]*>.*?</svg>10 places left</span>\s*</p>', html)
 
 
 def confirm_page(client, signup) -> str:

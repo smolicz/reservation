@@ -18,3 +18,6 @@
 .date-state:is(.chip-few, .chip-wait) { margin-block: -1px; }
 /* The day words (Ruling 3522): a label in the ink colour, never a button. */
 .chip.chip-soon { color: var(--text); background: none; box-shadow: none; padding-inline: 0; font-weight: 700; }
+/* The session page's chip (Rulings 4501, 4521): 8px under the facts, the calendar link 16px under it; in the card 12px under the heading. */
+.room-chip { margin: -.75rem 0 1.75rem; }
+#signup .room-chip { margin: .75rem 0 1rem; }
