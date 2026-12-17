@@ -154,17 +154,18 @@ td .aa { display: inline-block; min-width: 6mm; margin-inline-end: 1mm; padding:
 .icon img { display: block; border-radius: 22%; box-shadow: 0 0 0 1px rgb(0 0 0 / .14); }
 .icon .apple { border-radius: 4mm; }
 
-/* Shapes, drawn from the theme's values (Ruling 4128). */
+/* Shapes, drawn from the theme's values (Ruling 4128) as the pages draw them (Ruling 4151g): the
+   cards with site.css's .card line and shadow and its light tokens, the club's card style over
+   them; the buttons with buttons.css's rules. */
 .shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 4mm; margin: 0; }
 .shapes dt { font-weight: 700; margin-bottom: 1mm; }
 .shapes dd { margin: 0; font-size: .6875rem; }
-.shape { display: flex; align-items: center; justify-content: center; height: 16mm; margin-bottom: 1mm; background: var(--bg); border-radius: 2px; }
-.shape-card { width: 70%; height: 11mm; padding: 2mm; background: var(--card); border: 1px solid var(--border); }
-.shape-card.drawn { border: var(--card-line); box-shadow: var(--card-shadow); }
+.shape { display: flex; align-items: center; justify-content: center; height: 16mm; margin-bottom: 1mm; background: var(--bg); border-radius: 2px; --line: rgb(0 0 0 / .07); --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 16px rgb(0 0 0 / .05); }
+.shape-card { width: 70%; height: 11mm; padding: 2mm; background: var(--card); border: var(--card-line, 1px solid var(--line)); box-shadow: var(--card-shadow, var(--shadow)); }
 .shape-button { display: inline-flex; align-items: center; justify-content: center; min-height: 7mm; padding: 0 3mm; font-size: .6875rem; font-weight: 700; border: 1.5px solid var(--accent-edge); background: var(--accent); color: var(--on-accent); }
 .shape-button.tinted { background: var(--btn-tint); border-color: var(--btn-tint); color: var(--btn-ink); }
 .shape-button.outlined { background: transparent; border: 2px solid var(--accent-edge); color: var(--btn-ink); }
-.shape-button.bold { border: 2px solid var(--text); box-shadow: 2px 2px 0 var(--accent-edge); }
+.shape-button.bold { border: 2px solid var(--text); box-shadow: 3px 3px 0 var(--accent-edge); }
 .shape.header { position: relative; isolation: isolate; align-items: flex-start; justify-content: flex-start; padding: 2.5mm 3mm calc(2.5mm + var(--edge)); background: var(--header); color: var(--on-header); font-weight: 700; --edge: 3mm; }
 .shape.header.light { border-top: 1mm solid var(--accent-edge); box-shadow: 0 1px 0 var(--border); }
 .shape.header.pattern::before {
@@ -350,8 +351,8 @@ document.addEventListener("DOMContentLoaded", function () {
         {% if logo.dark %}{# Translators: on «Your look on one sheet», under the logo drawn on a dark page. #}
         <li><div class="tile" style="background:{{ logo.dark }}">{% if logo.dark_plate %}<span class="plate"><img src="{{ logo.url }}" alt=""></span>{% else %}<img src="{{ logo.url }}" alt="">{% endif %}</div>{% translate "On a dark page" %}</li>{% endif %}
       </ul>
-      {# Translators: on «Your look on one sheet», under the logo on the club colour: the pages put it on a small white background. #}
-      <p class="note">{% translate "The logo sits on a white plate here, as on the pages." %}</p>
+      {% if logo.plate_note %}{# Translators: on «Your look on one sheet», under the logo on the club colour: the pages put it on a small white background. #}
+      <p class="note">{% translate "The logo sits on a white plate here, as on the pages." %}</p>{% endif %}
       <ul class="downloads">
         {# Translators: on «Your look on one sheet», a download link. %(format)s is PNG, JPEG or WebP; %(size)s its pixels and size, such as «400 × 200 px, 31 KB». #}
         <li><a href="{{ logo.url }}" download="{{ logo.download }}">{% blocktranslate with format=logo.format size=logo.size %}Download the logo ({{ format }}, {{ size }}){% endblocktranslate %}</a></li>
@@ -370,9 +371,9 @@ document.addEventListener("DOMContentLoaded", function () {
     <h2 id="shapes-heading">{% translate "Shapes" %}</h2>
     <dl class="shapes">
       <div><dt>{% translate "Corners" %}</dt>
-        <dd><div class="shape"><div class="shape-card" style="border-radius:{{ shapes.card_radius }}"><span class="shape-button" style="border-radius:{{ shapes.button_radius }}">{% translate "Sign up" %}</span></div></div>{{ shapes.corners }}</dd></div>
+        <dd><div class="shape"><div class="shape-card" style="{{ shapes.card_props }}border-radius:{{ shapes.card_radius }}"><span class="shape-button {{ shapes.buttons }}" style="border-radius:{{ shapes.button_radius }};{{ shapes.button_css }}">{% translate "Sign up" %}</span></div></div>{{ shapes.corners }}</dd></div>
       <div><dt>{% translate "Cards" %}</dt>
-        <dd>{% if shapes.card_style != "soft" %}<div class="shape"><div class="shape-card drawn" style="{{ shapes.card_props }}border-radius:{{ shapes.card_radius }}"></div></div>{% endif %}{{ shapes.card_label }}</dd></div>
+        <dd>{% if shapes.card_style != "soft" %}<div class="shape"><div class="shape-card" style="{{ shapes.card_props }}border-radius:{{ shapes.card_radius }}"></div></div>{% endif %}{{ shapes.card_label }}</dd></div>
       <div><dt>{% translate "Buttons" %}</dt>
         <dd><div class="shape"><span class="shape-button {{ shapes.buttons }}" style="border-radius:{{ shapes.button_radius }};{{ shapes.button_css }}">{% translate "Sign up" %}</span></div>{{ shapes.buttons_label }}</dd></div>
       <div><dt>{% translate "Header" %}</dt>

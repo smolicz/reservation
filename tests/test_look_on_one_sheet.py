@@ -661,7 +661,7 @@ def test_the_shapes_on_the_page(admin_client):
     set_appearance(corners="round", card_style="bold", buttons="tinted", header="colour", pattern="dots", edge="wave")
     html = sheet(admin_client)
     theme = theme_from(Appearance.objects.get(pk=1))
-    assert f'<div class="shape-card drawn" style="{theme._card_props(theme.light)}border-radius:18px">' in html
+    assert f'<div class="shape-card" style="{theme._card_props(theme.light)}border-radius:18px"></div>' in html
     tint, hover, ink = theme.button_colours(theme.light)
     assert f'class="shape-button tinted" style="border-radius:999px;--btn-tint:{tint};--btn-hover:{hover};--btn-ink:{ink};"' in html
     assert "--mask:url(/static/theming/patterns/dots.svg);--tile:24px 24px;" in html
@@ -671,7 +671,8 @@ def test_the_shapes_on_the_page(admin_client):
     # Soft cards, no pattern, a straight edge: their names, no empty drawing.
     set_appearance(card_style="soft", pattern="none", header="light")
     html = sheet(admin_client)
-    assert "shape-card drawn" not in html and "--mask:" not in html and "--edge-shape:" not in html
+    cards = re.search(r"<dt>Cards</dt>\s*<dd>(.*?)</dd>", html, re.S).group(1)
+    assert "shape-card" not in cards and "--mask:" not in html and "--edge-shape:" not in html
     assert "Light · No pattern · Straight edge" in words(html) and "Soft shadow" in words(html)
 
 
@@ -977,3 +978,59 @@ def test_every_button_style_names_its_text_colour(admin_client, buttons):
     for key in ("buttons", "dark-buttons"):
         block = re.search(rf'<div class="swatch" data-swatch="{key}">(.*?)</div>', html, re.S).group(1)
         assert re.search(r"<dd>Text on it <code>#[0-9A-F]{6}</code></dd>", block), key
+
+
+def declarations(rule: str) -> set:
+    return {" ".join(part.split()) for part in rule.split(";") if part.strip()}
+
+
+def css_rule(css: str, selector: str) -> set:
+    return declarations(re.search(rf"^\s*{re.escape(selector)} \{{([^}}]*)\}}", css, re.M).group(1))
+
+
+SHEET_SOURCE = ROOT / "theming/templates/admin/theming/appearance/sheet.html"
+
+
+def test_the_drawn_buttons_and_cards_are_the_pages_rules():
+    """Ruling 4151g: the sample buttons wear buttons.css's declarations (bold's shadow 3px), the
+    sample cards site.css's .card line and shadow with its tokens (the sample is never focused, so
+    no outline-offset)."""
+    sheet_css = SHEET_SOURCE.read_text(encoding="utf-8")
+    buttons = (ROOT / "signups/static/signups/buttons.css").read_text(encoding="utf-8")
+    for style in ("tinted", "outlined", "bold"):
+        pages = css_rule(buttons, f'[data-buttons="{style}"] :is(main button[type="submit"], .button):not(.secondary, .danger)')
+        assert css_rule(sheet_css, f".shape-button.{style}") == {d for d in pages if not d.startswith("outline-offset")}, style
+    assert "box-shadow: 3px 3px 0 var(--accent-edge)" in css_rule(sheet_css, ".shape-button.bold")
+    site_css = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    card = {d for d in css_rule(site_css, ".card") if d.startswith(("border:", "box-shadow:"))}
+    assert len(card) == 2 and card <= css_rule(sheet_css, ".shape-card")
+    tokens = {d for d in css_rule(site_css, ":root") if d.startswith(("--line:", "--shadow:"))}
+    assert len(tokens) == 2 and tokens <= css_rule(sheet_css, ".shape")
+
+
+@pytest.mark.parametrize("values, card, button", [
+    ({"corners": "round", "card_style": "bold", "buttons": "tinted"}, "bold", "tinted"),
+    ({"corners": "square", "card_style": "outline", "buttons": "bold"}, "outline", "bold"),
+    ({}, "soft", "filled"),
+])
+def test_the_corners_sample_wears_the_clubs_cards_and_buttons(admin_client, values, card, button):
+    """Ruling 4151g: the card holding the button is the club's card, the button the club's."""
+    set_appearance(**values)
+    theme = theme_from(Appearance.objects.defer("logo").get(pk=1))
+    corners = re.search(r"<dt>Corners</dt>\s*<dd>(.*?)</dd>", sheet(admin_client), re.S).group(1)
+    assert re.search(rf'<div class="shape-card[^"]*" style="{re.escape(theme._card_props(theme.light))}border-radius:{theme.radius}">', corners)
+    assert (theme._card_props(theme.light) == "") == (card == "soft")
+    assert f'<span class="shape-button {button}" style="border-radius:{theme.button_radius};{shapes(theme)["button_css"]}">' in corners
+
+
+@pytest.mark.parametrize("dark_mode", ["auto", "off"])
+@pytest.mark.parametrize("header, plate", PLATE_CASES)
+def test_the_plate_note_only_where_the_pages_show_the_plate(admin_client, header, plate, dark_mode):
+    """Ruling 4151g: «… as on the pages» only where a tile shows the plate the pages show: the
+    coloured band, or dark pages with their plate."""
+    with_logo(**plate_look(header, plate, dark_mode=dark_mode))
+    theme = theme_from(Appearance.objects.defer("logo").get(pk=1))
+    band, dark = PLATE_CASES[header, plate]
+    shown = band or (dark_mode == "auto" and dark)
+    assert shown == (theme.logo_on_plate("light") or (theme.mode != "light" and theme.logo_on_plate("dark")))
+    assert ("The logo sits on a white plate here, as on the pages." in words(sheet(admin_client))) == shown

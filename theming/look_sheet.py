@@ -395,6 +395,8 @@ def logo_facts(theme: Theme, appearance: Appearance) -> dict | None:
         # The band as dark pages draw it, the logo on its plate where they put it (Ruling 4151b).
         "dark": theme.dark.header if theme.mode != "light" else None,
         "dark_plate": theme.logo_on_plate("dark"),
+        # «… as on the pages» only where a tile shows a plate the pages show (Ruling 4151g).
+        "plate_note": theme.logo_on_plate("light") or (theme.mode != "light" and theme.logo_on_plate("dark")),
     }
 
 
