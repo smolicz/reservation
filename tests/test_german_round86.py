@@ -84,9 +84,6 @@ GERMAN = {
     "Subheading": "Zwischenüberschrift",
     "%(size)s px, bold (%(phone)s px on phones)": "%(size)s px, fett (%(phone)s px auf Handys)",
     "%(size)s px, bold": "%(size)s px, fett",
-    "With the text size “Larger”: heading %(heading)s px, subheading %(subheading)s px, text %(text)s px.":
-        "Mit der Schriftgrösse «Grösser»: Überschrift %(heading)s px, Zwischenüberschrift %(subheading)s px, "
-        "Text %(text)s px.",
     # The logo and the icons.
     "Download the logo (%(format)s, %(size)s)": "Logo herunterladen (%(format)s, %(size)s)",
     "On the page": "Auf der Seite",
@@ -111,6 +108,23 @@ def test_each_word_is_german(english):
     with translation.override("de"):
         assert translation.gettext(english) == GERMAN[english]
     assert "ß" not in GERMAN[english]  # Swiss German
+
+
+# Round 86's review (Rulings 4151a-4151h): the new words, waiting for the main session's catalogue.
+# With Larger, the standard sizes are the note (4151a; «Larger»'s note is gone).
+GERMAN_REVIEW = {
+    "With the text size “Standard”: heading %(heading)s px, subheading %(subheading)s px, text %(text)s px.":
+        "Mit der Schriftgrösse «Standard»: Überschrift %(heading)s px, Zwischenüberschrift %(subheading)s px, "
+        "Text %(text)s px.",
+}
+
+
+@pytest.mark.xfail(reason="German written by the main session", strict=False)
+@pytest.mark.parametrize("english", GERMAN_REVIEW)
+def test_each_new_word_is_german(english):
+    with translation.override("de"):
+        assert translation.gettext(english) == GERMAN_REVIEW[english]
+    assert "ß" not in GERMAN_REVIEW[english]  # Swiss German
 
 
 def test_the_editor_links_the_sheet_in_german(admin_client):

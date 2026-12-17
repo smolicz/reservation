@@ -317,13 +317,21 @@ def test_the_font_rows():
 
 
 def test_the_sizes_are_site_css():
+    """Rulings 4126, 4151a: each step read from its own rule in site.css, the text from the body's
+    (1.0625rem: 17 px, 19 px with Larger), not from any rule that happens to say 1rem."""
+    from theming.look_sheet import HEADING_PHONE_REM, HEADING_REM, SUBHEADING_REM, TEXT_REM
     css = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
-    assert "h1 { font-size: clamp(1.6rem, 5vw, 2.1rem); font-weight: 750;" in css
-    assert "h2 { font-size: 1.25rem; font-weight: 700;" in css
-    assert re.search(r"^body \{[^}]*font: 1rem/", css, re.M) or "font-size: 1rem" in css
-    assert font_sizes(theme_from(Appearance())) == {"heading": 34, "phone": 26, "subheading": 20, "text": 16}
-    larger = font_sizes(theme_from(Appearance(text_size="larger")))
-    assert larger["larger"] == {"heading": 38, "subheading": 23, "text": 18}
+    h1 = re.search(r"^h1 \{ font-size: clamp\(([\d.]+)rem, 5vw, ([\d.]+)rem\); font-weight: 750;", css, re.M)
+    assert (float(h1.group(1)), float(h1.group(2))) == (HEADING_PHONE_REM, HEADING_REM)
+    h2 = re.search(r"^h2 \{ font-size: ([\d.]+)rem; font-weight: 700;", css, re.M)
+    assert float(h2.group(1)) == SUBHEADING_REM
+    assert re.search(r"^body \{[^}]*font: 1\.0625rem/", css, re.M)
+    assert TEXT_REM == 1.0625
+    assert font_sizes(theme_from(Appearance())) == {"heading": 34, "phone": 26, "subheading": 20, "text": 17}
+    # Larger: its sizes are the main line, the standard ones the note.
+    assert font_sizes(theme_from(Appearance(text_size="larger"))) == {
+        "heading": 38, "phone": 29, "subheading": 23, "text": 19,
+        "standard": {"heading": 34, "subheading": 20, "text": 17}}
 
 
 # The shapes (Ruling 4128).
@@ -583,9 +591,13 @@ def test_the_fonts_on_the_page(admin_client):
     # The fonts' own faces are on the page, so the samples are drawn in them.
     assert '@font-face{font-family:"Figtree"' in html and '@font-face{font-family:"Literata"' in html
     assert "With the text size" not in words(html)
+    assert "Heading: 34 px, bold (26 px on phones) Subheading: 20 px, bold Text: 17 px" in words(html)
+    # Larger (Ruling 4151a): the club's own sizes first, the standard ones in the note.
     set_appearance(text_size="larger")
-    assert ("With the text size “Larger”: heading 38 px, subheading 23 px, text 18 px."
-            in words(sheet(admin_client)))
+    text = words(sheet(admin_client))
+    assert "Heading: 38 px, bold (29 px on phones) Subheading: 23 px, bold Text: 19 px" in text
+    assert "With the text size “Standard”: heading 34 px, subheading 20 px, text 17 px." in text
+    assert "“Larger”" not in text
     set_appearance(font="standard", heading_font="same")
     text = words(sheet(admin_client))
     assert "Text and headings: Standard" in text and "The device's own font. Nothing to install." in text

@@ -31,10 +31,10 @@ FONT_SOURCES = {
     "modern": {"page": "https://github.com/erikdkennedy/figtree"},
     "legible": {"page": "https://github.com/googlefonts/atkinson-hyperlegible-next"},
 }
-# The size steps of signups/static/signups/site.css (Ruling 4126), in rem: h1 is
-# clamp(1.6rem, 5vw, 2.1rem) at weight 750, h2 1.25rem at 700, the text 1rem. A test reads them
-# from the file, so a change there fails rather than the sheet telling an old size.
-HEADING_REM, HEADING_PHONE_REM, SUBHEADING_REM, TEXT_REM = 2.1, 1.6, 1.25, 1.0
+# The size steps of signups/static/signups/site.css (Rulings 4126, 4151a), in rem: h1 is
+# clamp(1.6rem, 5vw, 2.1rem) at weight 750, h2 1.25rem at 700, the body's text 1.0625rem. A test
+# reads each from its own rule there, so a change fails rather than the sheet telling an old size.
+HEADING_REM, HEADING_PHONE_REM, SUBHEADING_REM, TEXT_REM = 2.1, 1.6, 1.25, 1.0625
 ROOT_PX = 16
 LARGER = 1.125  # Theme.text_size "larger": html{font-size:112.5%}
 # The logo's types as the upload takes them, with the extension a download gets.
@@ -359,12 +359,13 @@ def font_rows(theme: Theme) -> list[dict]:
 
 
 def font_sizes(theme: Theme) -> dict:
+    """The size steps in pixels (Rulings 4126, 4151a): the club's own text size on the main line;
+    with Larger, the standard sizes under ``standard`` for the note."""
     larger = theme.text_size == "larger"
-    sizes = {"heading": _px(HEADING_REM), "phone": _px(HEADING_PHONE_REM),
-             "subheading": _px(SUBHEADING_REM), "text": _px(TEXT_REM)}
+    sizes = {"heading": _px(HEADING_REM, larger), "phone": _px(HEADING_PHONE_REM, larger),
+             "subheading": _px(SUBHEADING_REM, larger), "text": _px(TEXT_REM, larger)}
     if larger:
-        sizes["larger"] = {"heading": _px(HEADING_REM, True), "subheading": _px(SUBHEADING_REM, True),
-                           "text": _px(TEXT_REM, True)}
+        sizes["standard"] = {"heading": _px(HEADING_REM), "subheading": _px(SUBHEADING_REM), "text": _px(TEXT_REM)}
     return sizes
 
 

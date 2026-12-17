@@ -333,8 +333,8 @@ document.addEventListener("DOMContentLoaded", function () {
         <dt>{% translate "Text" %}:</dt>
         <dd>{{ sizes.text }} px</dd>
       </dl>
-      {% if sizes.larger %}{# Translators: on «Your look on one sheet» when the club chose the larger text size; «Larger» is the editor's choice of «Text size»; the numbers are pixels. #}
-      <p class="note">{% blocktranslate with heading=sizes.larger.heading subheading=sizes.larger.subheading text=sizes.larger.text %}With the text size “Larger”: heading {{ heading }} px, subheading {{ subheading }} px, text {{ text }} px.{% endblocktranslate %}</p>{% endif %}
+      {% if sizes.standard %}{# Translators: on «Your look on one sheet» when the club chose the larger text size, whose sizes are above: the sizes with the editor's «Text size» «Standard»; the numbers are pixels. #}
+      <p class="note">{% blocktranslate with heading=sizes.standard.heading subheading=sizes.standard.subheading text=sizes.standard.text %}With the text size “Standard”: heading {{ heading }} px, subheading {{ subheading }} px, text {{ text }} px.{% endblocktranslate %}</p>{% endif %}
     </section>
     <section aria-labelledby="logo-heading">
       {# Translators: on «Your look on one sheet», the heading over the club's logo and its home-screen icon. #}
