@@ -171,3 +171,52 @@ pass.
 - **3650r — the plain welcome with a logo.** `.welcome-beside > p ~ .cover` also matches a
   plain welcome under the logo; the logo makes that card taller anyway. A logo alone (no
   text) keeps 4:3.
+
+## Merged onto rounds 74–83 (Rulings 3653a–3653e)
+
+Round 81 was built on a tree without round 74's review fixes (2952a–2952j), round 80 (a
+status that speaks), rounds 82 and 83 and round 78's review. Merged onto them:
+
+- **3653a — the sheets' order.** base.html links site.css, then round 80's status.css (3521,
+  3550e), then lines.css, each on a line of its own, then the preview's pick.css part. lines.css
+  is so the second sheet after site.css, not the first as 3650l says; it still comes before
+  every page's own sheets. The order tests of both rounds expect it: test_cover_style,
+  test_cover_tint, test_header_edge, test_month_overview and test_welcome_headline list
+  `site, status, lines, …`; test_point_at_the_preview expects status.css right after site.css,
+  lines.css right after status.css and pick.css right after lines.css (3550e's «pick.css follows
+  status.css» becomes «follows lines.css»); test_small_things expects status.css and lines.css
+  right after site.css on every themed page and the 404 page.
+- **3653b — the email's party line.** Round 81's stacked rows (3603) replace the «Adults: … ·
+  Children: …» line, and round 74's `dot_keeps_with_next` (2952h) goes with it: `_facts.html`
+  was its only use, so `signups/templatetags/separators.py` is removed. The dot still keeps with
+  what follows: `_people.html` writes U+00A0 after it (2930, 2950g), in the HTML and text parts
+  alike (3650h). test_email_html's test of the party line's dot (2952f) now pins «1 adult · 2
+  children» and «1 Erwachsener · 2 Kinder», with U+00A0 after the dot (the character, not the
+  entity), in the value row of the confirmation, moved-up and reminder emails, and the same line
+  in their text part. The 21 pinned emails (test_heading_font, test_reach_the_club) go through
+  round 81's `before_round_81` alone: it puts back «Adults: 1 · Children: 2», the line as it was
+  before round 74 too, so round 74's `email_before_round_74` had nothing left to undo and is
+  removed. It finds four stacked facts and the party line once in the confirmation, moved-up and
+  reminder emails, three facts and no party line in the other four. No hash changed.
+- **3653c — the pinned pages.** The home pages, previews and session pages pinned by hash
+  (test_card_style, test_motion, test_dates_on_one_card) go through the helpers in the order
+  the rounds made their changes: `before_round_74` (home, preview) or
+  `session_page_before_round_74` (session page), then `before_round_80`, then
+  `before_round_81`. Each finds what it expects on the merged page: one welcome.css link, one
+  print sheet and one spotlight dot on each of the 12 home pages and previews; one sign-up bar
+  dot on each of the 6 session pages; one status.css and one lines.css link on all 18; errors.js
+  once on the 6 session pages and nowhere else; «Raum 1» once wherever it is kept (15 pages;
+  round 63's pages keep none). nobreak's no-break spaces touch none of what the older helpers
+  look for. No hash changed.
+- **3653d — the rest holds as both rounds wrote it.** Round 81's nobreak, errors.js, stacked
+  «My sign-ups» rows, 500 page, wide-logo letter and 16:9 welcome sit beside round 74's 24:00
+  and sign-up bar dot, round 80's chips and rounds 82 and 83's colours without a contradiction.
+  Round 81's xfails for the German «Enter a valid email address.» (test_german_round81) stay
+  until the main session writes it; test_previews_follow_the_form keeps this tree's Ruling
+  2951a.
+- **3653e — the cut-short EXIF logo is 2:1.** Round 78's review (3352a, 3352h) tests a logo
+  whose EXIF block ends inside its TIFF header with a 120×40 picture. Since 3607 a logo wider
+  than 2:1 gives the icons' letter before its EXIF is read: the JPEG was no longer drawn, and
+  the PNG and WebP cases no longer reached their EXIF. The picture is now 80×40, the widest
+  shape still drawn (as 3650p did for the icon tests); its height, and every stored height in
+  those tests, stays 40.
