@@ -60,8 +60,8 @@ def columns_css():
     return COLUMNS_CSS.read_text(encoding="utf-8")
 
 
-def test_the_columns_sheet_is_small():
-    assert len(COLUMNS_CSS.read_bytes()) <= 900  # Ruling 3421's cap
+def test_the_columns_sheet_stays_within_1600_bytes():
+    assert len(COLUMNS_CSS.read_bytes()) <= 1600  # Ruling 3452b's cap (900 before, Ruling 3421)
 
 
 def test_every_rule_of_the_columns_sheet_is_for_a_wide_screen():
@@ -772,3 +772,178 @@ def test_four_dates_with_a_year_never_wrap_between_the_steps(client, monkeypatch
         # Four where the left column is at its widest, 40rem.
         assert {at["count"] for at in seen if at["box"] == 40 * at["rem"]} == {4}, visit
         assert {at["count"] for at in seen} == ({3, 4} if visit["site"].startswith("standard") else {2, 3, 4}), visit
+
+
+# Ruling 3452b: from 60rem a tall card's button stays at its foot, on the card's colour under a
+# hairline while the card scrolls on, and a focused field scrolls clear of it.
+SUBMIT = '#signup [type="submit"]'
+
+
+def test_the_cards_button_sticks_to_its_foot_on_the_cards_colour():
+    wide = media_block(columns_css(), WIDE)
+    card = declarations(wide, "main:has(> #signup) > #signup")
+    # The card's padding under the button, the button and the band above it (5.25rem), and a little.
+    assert "scroll-padding-bottom: 6.5rem; container-type: scroll-state;" in card
+    # The button's own shadow fills its corners; its ::before's square shadows, under it, the
+    # card's padding around it and, 1px higher, the hairline.
+    assert declarations(wide, SUBMIT) == "position: sticky; bottom: 0; box-shadow: 0 0 0 .75rem var(--card);"
+    assert declarations(wide, SUBMIT + "::before") == (
+        'content: ""; position: absolute; inset: -2px; z-index: -1; '
+        "box-shadow: 0 .75rem 0 1.5rem var(--card), 0 calc(.75rem - 1px) 0 1.5rem var(--more, #0000);")
+    # The line takes the border's colour only where the card says more of it is below; where it
+    # says nothing is (at its end, a short card) neither line nor band is drawn. A browser that
+    # cannot tell keeps the band and no line.
+    assert ("@container scroll-state(scrollable: bottom) { " + SUBMIT + " { --more: var(--border); } }") in wide
+    assert ("@container not scroll-state(scrollable: bottom) { " + SUBMIT + "::before { content: none; } }") in wide
+    others = [sheet for sheet in STATIC.glob("*.css") if sheet != COLUMNS_CSS]
+    assert others and not [sheet.name for sheet in others if "--more" in sheet.read_text(encoding="utf-8")]
+
+
+# Tab from the name field to the button: each focused element and the button against the card's
+# visible box (its padding box within the window); the hairline's pseudo; the button's place
+# against its static one. A fresh page is scrolled first until the card sticks.
+TAKEN_BACK = '#signup [type="submit"] { position: static !important; box-shadow: none !important; } ' \
+    '#signup [type="submit"]::before { content: none !important; }'
+# Where the button would be without this ruling's rules (Ruling 3452b): its static place.
+STATIC_TOP = r"""
+await page.evaluate((css) => {
+  window.staticTop = (button) => {
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = css;
+    const top = button.getBoundingClientRect().top;
+    style.remove();
+    return top;
+  };
+}, TAKEN_BACK);
+""".replace("TAKEN_BACK", json.dumps(TAKEN_BACK))
+TAB_THROUGH_THE_CARD = STATIC_TOP + r"""
+await page.waitForTimeout(150);
+const measure = () => page.evaluate(async () => {
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  const card = document.getElementById("signup"), button = card.querySelector('[type="submit"]');
+  const c = card.getBoundingClientRect(), b = button.getBoundingClientRect(), at = document.activeElement;
+  const top = c.top + card.clientTop, bottom = top + card.clientHeight;
+  const placed = b.top, still = staticTop(button);
+  const f = at.getBoundingClientRect();
+  return { visible: { top: Math.max(0, top), bottom: Math.min(innerHeight, bottom), cardTop: top, cardBottom: bottom },
+    button: { top: b.top, bottom: b.bottom }, stuck: Math.abs(placed - still) > 0.5,
+    line: getComputedStyle(button).getPropertyValue("--more").trim() !== "",
+    band: getComputedStyle(button, "::before").content !== "none", scrolls: card.scrollHeight > card.clientHeight,
+    focus: { id: at.id || at.className, top: f.top, bottom: f.bottom, inCard: card.contains(at), button: at === button,
+      typed: at.matches("input, textarea") } };
+});
+const seen = { load: await measure(), walk: [] };
+if (!location.hash) {
+  await page.evaluate(() => scrollTo(0, 400));
+  seen.scrolled = await measure();
+}
+await page.focus("#id_name");
+seen.walk.push(await measure());
+for (let i = 0; i < 25 && !seen.walk[seen.walk.length - 1].focus.button; i++) {
+  await page.keyboard.press("Tab");
+  seen.walk.push(await measure());
+}
+await page.evaluate(() => { const card = document.getElementById("signup"); card.scrollTop = card.scrollHeight; });
+seen.end = await measure();
+return seen;
+""".replace("location.hash", "page.url().includes('#')")
+
+
+def inside(box, visible):
+    return visible["top"] - 0.5 <= box["top"] and box["bottom"] <= visible["bottom"] + 0.5
+
+
+@needs_chromium
+def test_in_a_tall_card_the_button_and_a_focused_field_stay_in_view(client):
+    """At 1440×780 in German (bold cards) and 1366×657 in English, with a question, fresh and
+    after a failed sign-up (the error summary on top): the whole button inside the card's visible
+    box, the hairline while the card scrolls on, every field the keyboard reaches clear of the
+    button and its band, and at the card's end the button where it always was, without line or band."""
+    cases = [("de", 1440, 780, "bold", "Hat Ihr Kind Allergien?"), ("en", 1366, 657, "soft", "Allergies?")]
+    sites, visits = {}, []
+    for language, width, height, style, question in cases:
+        set_appearance(card_style=style)
+        session = a_long_page(question=question)
+        url = reverse("session_detail", args=[session.public_id])
+        headers = {"HTTP_ACCEPT_LANGUAGE": language}
+        files = site(client, [url], headers)
+        data = {"name": "", "email": "nope", "adults": "1", "children": "0", "website": ""}
+        failed = client.post(url, data, **headers)
+        assert failed.status_code == 200 and "error-summary" in failed.content.decode()
+        sites[f"{language} fresh"] = files
+        sites[f"{language} failed"] = {**files, url: {"body": base64.b64encode(failed.content).decode(),
+                                                      "type": failed["Content-Type"]}}
+        for kind, address in (("fresh", url), ("failed", url + "#signup")):
+            visits.append({"site": f"{language} {kind}", "url": address, "width": width, "height": height,
+                           "play": TAB_THROUGH_THE_CARD})
+    for visit, seen in zip(visits, played(sites, visits)):
+        where = visit["site"]
+        # At load: the card scrolls inside, and its button lies in its padding box; once the card
+        # stands in the window (after a failed sign-up at once, else once the page is scrolled),
+        # wholly in its visible box, under the hairline.
+        landed = seen["load"] if visit["url"].endswith("#signup") else seen["scrolled"]
+        load = seen["load"]
+        assert load["scrolls"] and load["stuck"] and load["line"] and load["band"], (where, load)
+        assert load["visible"]["cardTop"] - 0.5 <= load["button"]["top"], (where, load)
+        assert load["button"]["bottom"] <= load["visible"]["cardBottom"] + 0.5, (where, load)
+        assert landed["visible"]["cardBottom"] <= visit["height"] and inside(landed["button"], landed["visible"]), (where, landed)
+        assert landed["line"] and landed["band"] and landed["stuck"], (where, landed)
+        # Every field Tab reaches is in view above the band (.75rem and the 1px line): a button
+        # wholly; a box to type in from its top through its first line (3rem, a text field's
+        # height), as Chromium brings a focused box's caret into view, the card's 6.5rem scroll
+        # padding included, not all of a taller answer box.
+        fields = [step for step in seen["walk"] if not step["focus"]["button"]]
+        assert [step["focus"]["id"] for step in fields][-1] == "id_answer", (where, fields)
+        for step in fields:
+            focus, clear = step["focus"], {"top": step["visible"]["top"], "bottom": step["button"]["top"] - 13}
+            seen_part = {"top": focus["top"], "bottom": focus["top"] + 48} if focus["typed"] else focus
+            assert focus["inCard"] and inside(seen_part, clear), (where, step)
+        last = seen["walk"][-1]
+        assert last["focus"]["button"] and inside(last["button"], last["visible"]), (where, last)
+        # At the card's end the button is where it always was, without the line.
+        end = seen["end"]
+        assert not (end["stuck"] or end["line"] or end["band"]) and inside(end["button"], end["visible"]), (where, end)
+
+
+# A short card as it loads: whether its button is moved and the line drawn, and the card drawn as
+# it is and with this ruling's button rules taken back.
+SHORT_CARD = STATIC_TOP + r"""
+await page.waitForTimeout(150);
+const card = await page.$("#signup");
+const seen = await page.evaluate(() => {
+  const card = document.getElementById("signup"), button = card.querySelector('[type="submit"]');
+  const placed = button.getBoundingClientRect().top, still = staticTop(button);
+  return { scrolls: card.scrollHeight > card.clientHeight, moved: placed - still,
+    line: getComputedStyle(button).getPropertyValue("--more").trim() !== "",
+    band: getComputedStyle(button, "::before").content !== "none", sticky: getComputedStyle(button).position };
+});
+seen.now = (await card.screenshot()).toString("base64");
+await page.addStyleTag({ content: TAKEN_BACK });
+await page.waitForTimeout(50);
+seen.before = (await card.screenshot()).toString("base64");
+return seen;
+""".replace("TAKEN_BACK", json.dumps(TAKEN_BACK))
+
+
+@needs_chromium
+def test_a_short_card_looks_as_before(client):
+    """1280×900, no question: the card does not scroll, its button stays where it was (sticky, not
+    moved), no line, and the card is drawn as without this ruling's button rules (the sticky
+    button's own layer may shade an edge pixel by a level or two), in the soft, outlined and bold
+    card styles, light and dark, soft and round corners."""
+    import io
+
+    from PIL import Image, ImageChops
+
+    looks = [("soft", "off", "soft"), ("outline", "off", "soft"), ("bold", "off", "round"), ("bold", "on", "soft")]
+    sites, visits = {}, []
+    for style, dark, corners in looks:
+        set_appearance(card_style=style, dark_mode=dark, corners=corners)
+        session = a_session(title=f"Short {style} {dark}")
+        url = reverse("session_detail", args=[session.public_id])
+        sites[url] = site(client, [url])
+        visits.append({"site": url, "url": url, "width": 1280, "height": 900, "play": SHORT_CARD})
+    for look, seen in zip(looks, played(sites, visits)):
+        now, before = (Image.open(io.BytesIO(base64.b64decode(seen.pop(key)))).convert("RGB") for key in ("now", "before"))
+        assert seen == {"scrolls": False, "moved": 0, "line": False, "band": False, "sticky": "sticky"}, (look, seen)
+        assert now.size == before.size and max(high for _low, high in ImageChops.difference(now, before).getextrema()) <= 2, look

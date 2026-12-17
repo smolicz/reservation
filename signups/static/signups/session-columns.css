@@ -12,5 +12,15 @@
     grid-column: 2; grid-row: 1 / -1; align-self: start; margin-block: 1rem 0;
     position: sticky; top: 1rem; scroll-margin-top: 1rem;
     max-block-size: calc(100vh - 2rem); max-block-size: calc(100dvh - 2rem); overflow-y: auto;
+    scroll-padding-bottom: 6.5rem; container-type: scroll-state;
   }
+  /* Ruling 3452b: a tall card's button stays at its foot on the card's colour, under a line
+     where the card says more is below; a focused field stays clear of it. */
+  #signup [type="submit"] { position: sticky; bottom: 0; box-shadow: 0 0 0 .75rem var(--card); }
+  #signup [type="submit"]::before {
+    content: ""; position: absolute; inset: -2px; z-index: -1;
+    box-shadow: 0 .75rem 0 1.5rem var(--card), 0 calc(.75rem - 1px) 0 1.5rem var(--more, #0000);
+  }
+  @container scroll-state(scrollable: bottom) { #signup [type="submit"] { --more: var(--border); } }
+  @container not scroll-state(scrollable: bottom) { #signup [type="submit"]::before { content: none; } }
 }
