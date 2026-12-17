@@ -770,7 +770,7 @@ def test_beside_a_plain_welcome_the_picture_may_be_as_low_as_16_9():
     assert css.count(PLAIN_FLOOR) == 1 and PLAIN_FLOOR in wide
     # After Ruling 2070's 4 / 3, which a headline welcome and a logo alone keep.
     assert wide.index("min-height: calc((100cqi + 1.25rem) * .375)") < wide.index(PLAIN_FLOOR)
-    assert len(COVER_CSS.read_bytes()) <= 1700
+    assert len(COVER_CSS.read_bytes()) <= 1804  # 1,700, and 104 bytes for the large picture's floor (Ruling 4861c)
 
 
 def welcome_section(client):

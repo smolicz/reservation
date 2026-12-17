@@ -740,8 +740,8 @@ Built on 2e68cca. Sizes and numbers below were measured on that tree.
   (also when emulated), so the forced rule only adds `outline-offset:-3px`.
 - **4862f — Caps, moved by the bytes added.** `preview-shows.js` 4,983 → 5,245 bytes, cap 5,000 → 5,262:
   4861a +96 (within its 5,100), 4861b +106, 4861d +60. `pick.css` 1,170 → 1,316, cap 1,200 → 1,346.
-  `cover.css` 1,672 → 1,776, cap 1,700 → 1,804. No new msgid; the «and N more» translators' comment
-  says «two after a style's name».
+  `cover.css` 1,672 → 1,776, cap 1,700 → 1,804 (pinned twice: test_cover_style and test_small_things).
+  No new msgid; the «and N more» translators' comment says «two after a style's name».
 - **4862g — The large picture, re-measured (4861c).** With the test's short welcome text: 1280 × 800
   400 px, the spotlight's top at 598; 1280 × 690 368 px, top at 566 (124 px of the card in view);
   844 × 390 301 px (195 before); 667 × 375 248 px. Band against large, box and picture above the card:
