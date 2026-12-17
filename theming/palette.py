@@ -1,7 +1,8 @@
 """Accessible colour palettes derived from one club colour (WCAG 2.2 AA), an optional
 second colour for the date tiles and the chosen category (round 27), the soft glow's two
 colours (round 59), the colours that read on paper's grain (round 67), how far apart two
-colours look (round 78), and the dark header in the club's colour (round 82)."""
+colours look (round 78), the dark header in the club's colour (round 82), and the tinted and
+outlined buttons' colours (round 84)."""
 
 import math
 import re
@@ -43,6 +44,12 @@ PAPER_ALPHA = (0.165, 0.143)
 DARK_BAND_LIGHTNESS = 0.45
 GREY_CHROMA = 0.02
 DARK_BAND_FLOOR = 1.5
+# The tinted button (Rulings 3904, 3930): the club colour's share in the card colour, from 10 % to
+# 40 % in 2 % steps, the first that stands BUTTON_TINT_MIN from everything the button sits on;
+# its hover BUTTON_HOVER_STEP more, at most 70 %.
+BUTTON_TINT_PERCENTS = range(10, 41, 2)
+BUTTON_TINT_MIN = 1.1
+BUTTON_HOVER_STEP = 8
 
 _HEX_RE = re.compile(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 _MAX_STEPS = 50  # 50 steps of 2 % reach pure black/white
@@ -381,6 +388,42 @@ def _with_paper(palette: Palette, accent: str, towards: str, alpha: float) -> Pa
         # The meaning it has on a plain page, with paper's link, as for the glow (Ruling 1540b).
         adjusted=palette.accent != accent or link != accent,
     )
+
+
+def button_surfaces(palette: Palette, towards: str, paper: bool = False) -> list[str]:
+    """What a button sits on (Ruling 3930), as ``palette``'s own colours are checked against it:
+    the cards and the page; with a glow, the corners of both glows' boxes (``_with_glow``); on
+    paper, the grain's strongest pixel, ``towards`` over the page (``_with_paper``)."""
+    surfaces = [palette.card, palette.bg]
+    if palette.glow_a:
+        surfaces += [*_box(palette.glow_a, palette.bg), *_box(palette.glow_b, palette.bg)]
+    if paper:
+        surfaces.append(mix(towards, palette.bg, PAPER_ALPHA[1 if towards == WHITE else 0]))
+    return list(dict.fromkeys(surfaces))
+
+
+@lru_cache(maxsize=64)  # the pages build their theme per request
+def button_tint(palette: Palette, towards: str, paper: bool = False) -> tuple[str, str, str]:
+    """The tinted and outlined buttons' (tint, hover, words) in ``palette`` (Rulings 3904, 3930),
+    ``towards`` black for a light palette and white for a dark one. The tint is the club colour
+    (the palette's ``accent``) mixed into the card colour, at the first share that stands
+    BUTTON_TINT_MIN from every surface (``button_surfaces``), so it reads as a button; a colour
+    none of whose shares does, white on a light page, takes its link colour's instead, which
+    always does. The hover is that colour BUTTON_HOVER_STEP more. The words are the link colour,
+    stepped ``towards`` until they keep 4.5:1 on the tint, the hover and every surface: an
+    outlined button has no fill."""
+    surfaces = button_surfaces(palette, towards, paper)
+    for base in (palette.accent, palette.link):
+        for percent in BUTTON_TINT_PERCENTS:
+            tint = mix(base, palette.card, percent / 100)
+            if all(contrast(tint, surface) >= BUTTON_TINT_MIN for surface in surfaces):
+                break
+        else:
+            continue
+        break
+    hover = mix(base, palette.card, min(percent + BUTTON_HOVER_STEP, 70) / 100)
+    ink = step_until(palette.link, towards, [tint, hover, *surfaces])
+    return tint, hover, ink
 
 
 def build_palettes(

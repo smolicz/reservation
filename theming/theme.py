@@ -10,7 +10,7 @@ from django.utils.safestring import SafeString
 from theming.links import links_of
 from theming.models import LOOK, Appearance, club_name_of, normalise_heading, version_of
 from theming.palette import (
-    BLACK, WHITE, Palette, build_palettes, contrast, mix, normalize_hex, step_until,
+    BLACK, WHITE, Palette, build_palettes, button_tint, contrast, mix, normalize_hex, step_until,
 )
 from theming.plans import planned
 
@@ -243,6 +243,9 @@ class Theme:
     # The header band's lower edge as the pages draw it (Rulings 1702, 1728): "straight", or
     # "curve", "slant" or "wave" with the club-colour header. CSS only, never in css (Ruling 1703).
     edge: str = "straight"
+    # The families' main buttons (Rulings 3901, 3921): "filled", "tinted", "outlined" or "bold",
+    # the stored style; buttons.css draws all but filled (Ruling 3924).
+    buttons: str = "filled"
     # The organiser area's (light, dark) palettes when they are not light and dark: without the
     # glow or the grain, which step the families' colours (Rulings 1508, 1540e, 2322).
     admin_palettes: tuple[Palette, Palette] | None = None
@@ -318,6 +321,16 @@ class Theme:
             return f"--card-line:2px solid {palette.text};--card-shadow:4px 4px 0 {palette.edge};"
         return ""
 
+    def _button_props(self, palette: Palette) -> str:
+        """The tinted and outlined buttons' colours in ``palette``'s (Rulings 3928-3930), read by
+        buttons.css: the tint, its hover and the words, worked out by ``button_tint`` against the
+        cards, the page and any glow or grain. Nothing for filled and bold, which draw with the
+        palette's own colours: their pages stay byte for byte."""
+        if self.buttons not in ("tinted", "outlined"):
+            return ""
+        tint, hover, ink = button_tint(palette, WHITE if palette == self.dark else BLACK, self.grain)
+        return f"--btn-tint:{tint};--btn-hover:{hover};--btn-ink:{ink};"
+
     @property
     def _text(self) -> str:
         # Nothing for Standard: the CSS stays as before round 30.
@@ -350,10 +363,10 @@ class Theme:
         light, dark = self.light, self.dark
         return SafeString(
             f":root{{color-scheme:light dark;{_colours(light, self.has_second, self.glow, self.grain)}"
-            f"{self._card_props(light)}{self._shape()}}}"
+            f"{self._card_props(light)}{self._button_props(light)}{self._shape()}}}"
             f"{self._text}{self._glow}{self._paper}"
             f"@media (prefers-color-scheme: dark){{:root{{{_colours(dark, self.has_second, self.glow, self.grain)}"
-            f"{self._card_props(dark)}}}{self._plate}{self._notice}}}"
+            f"{self._card_props(dark)}{self._button_props(dark)}}}{self._plate}{self._notice}}}"
             f"{self.font_faces}"
         )
 
@@ -389,13 +402,14 @@ class Theme:
     def css_for_mode(self, mode: str, only: bool = False, text: bool = False) -> SafeString:
         """One mode's variables. `only` also refuses browsers' own darkening of the page
         (Chrome's and Samsung Internet's "dark websites"), for a club that keeps its pages light.
-        `text` adds the text size, the cards' style, the soft glow and the grain, for members'
-        pages and the editor's previews: the programme and the poster size their text for paper
-        and have no cards, no glow and no grain, not even its tile (§8.1, Rulings 567, 1528, 2325)."""
+        `text` adds the text size, the cards' style, the buttons' colours, the soft glow and the
+        grain, for members' pages and the editor's previews: the programme and the poster size their
+        text for paper and have no cards, no buttons, no glow and no grain, not even its tile (§8.1,
+        Rulings 567, 1528, 2325, 3930)."""
         mode = "dark" if mode == "dark" else "light"
         palette = self.dark if mode == "dark" else self.light
         scheme = f"only {mode}" if only else mode
-        cards = self._card_props(palette) if text else ""
+        cards = self._card_props(palette) + self._button_props(palette) if text else ""
         plate = self._plate if mode == "dark" else ""  # never on a light page (Ruling 3224)
         notice = self._notice if mode == "dark" else ""  # nor the band's card colour (Ruling 3702)
         return SafeString(
@@ -460,6 +474,14 @@ def edge_of(appearance: Appearance) -> str:
     if appearance.header == Appearance.Header.COLOUR and appearance.edge in Appearance.Edge.values:
         return str(appearance.edge)
     return "straight"
+
+
+def buttons_of(appearance: Appearance) -> str:
+    """The main buttons' style as the pages draw it (Ruling 3922): the stored one, whatever else is
+    chosen, if this version knows it, else filled. Only a known value: it becomes an attribute
+    on every page."""
+    style = appearance.buttons
+    return str(style) if style in Appearance.ButtonStyle.values else "filled"
 
 
 def planned_version(base: int, stamp) -> int:
@@ -558,6 +580,7 @@ def theme_from(appearance: Appearance) -> Theme:
         grain=paper,
         admin_palettes=build_palettes(accent, **colours) if glow or paper else None,
         edge=edge_of(appearance),
+        buttons=buttons_of(appearance),
     )
 
 

@@ -291,3 +291,152 @@ def test_the_script_writes_and_reads_look3():
     text = script.read_text(encoding="utf-8")
     assert '"look3/" + names' in text and '"look2/"' not in text
     assert script.stat().st_size <= 3900  # Ruling 3926 raised the cap (3800 before)
+
+
+# --- the colours (Rulings 3904, 3905, 3922, 3928-3930; plan task 3) ----------------------------
+
+from theming.palette import (  # noqa: E402
+    BLACK, PAPER_ALPHA, WHITE, _box, build_palettes, button_surfaces, button_tint, contrast, mix,
+)
+from theming.theme import Theme, buttons_of, theme_from  # noqa: E402
+
+# The builder check's colours (Ruling 3904: yellow, light green, mid grey, near-black) and the
+# ready-made styles', with white, black and a few that stand out.
+SWEEP = ["#f5c400", "#8fd14f", "#808080", "#111111", "#2563eb", "#1f6f5c", "#1d5fa8", "#a23b72",
+         "#f2b705", "#e4572e", "#3d4a5c", "#1f4e8c", "#2e7d32", "#0e6f7c", "#ffffff", "#000000",
+         "#ffff00", "#00ffff", "#ff00ff", "#66cc77", "#ccccbb"]
+BACKGROUNDS = ("plain", "tinted", "glow", "paper")
+
+
+def palettes(accent, background, header=False, second=None):
+    light, dark = build_palettes(accent, tinted=background == "tinted", coloured_header=header,
+                                 second=second, glow=background == "glow", paper=background == "paper")
+    return ((light, BLACK), (dark, WHITE))
+
+
+def test_the_theme_is_filled_by_default():
+    assert Theme.__dataclass_fields__["buttons"].default == "filled"
+    assert theme_from(Appearance()).buttons == "filled"
+
+
+@pytest.mark.parametrize("style", ["filled", *STYLES])
+def test_the_theme_wears_the_stored_style_whatever_else_is_chosen(style):
+    """Ruling 3922: no dependency, unlike the edge; the stored value is the shown value."""
+    for header in ("light", "colour"):
+        for card_style in ("soft", "outline", "bold"):
+            appearance = Appearance(buttons=style, header=header, card_style=card_style)
+            assert buttons_of(appearance) == theme_from(appearance).buttons == style
+
+
+@pytest.mark.parametrize("style", ["glossy", "", "BOLD", "bold ", None])
+def test_an_unknown_value_is_filled(style):
+    """Only a known value: it becomes an attribute on every page (Ruling 3922)."""
+    assert theme_from(Appearance(buttons=style)).buttons == "filled"
+
+
+def test_the_surfaces_are_the_ones_the_palettes_are_stepped_against():
+    """Ruling 3930: the cards and the page; the glows' box corners, as _with_glow builds them;
+    paper's strongest grain pixel, as _with_paper does."""
+    (light, black), (dark, white) = palettes("#1f6f5c", "plain")
+    assert button_surfaces(light, black) == [light.card, light.bg]
+    (light, black), (dark, white) = palettes("#1f6f5c", "glow")
+    assert light.glow_a and dark.glow_a
+    for palette in (light, dark):
+        corners = [*_box(palette.glow_a, palette.bg), *_box(palette.glow_b, palette.bg)]
+        assert button_surfaces(palette, BLACK) == list(dict.fromkeys([palette.card, palette.bg, *corners]))
+    (light, black), (dark, white) = palettes("#1f6f5c", "paper")
+    assert button_surfaces(light, black, paper=True) == [light.card, light.bg, mix(BLACK, light.bg, PAPER_ALPHA[0])]
+    assert button_surfaces(dark, white, paper=True) == [dark.card, dark.bg, mix(WHITE, dark.bg, PAPER_ALPHA[1])]
+
+
+@pytest.mark.parametrize("accent", SWEEP)
+@pytest.mark.parametrize("background", BACKGROUNDS)
+def test_the_tint_and_its_words_always_pass(accent, background):
+    """Ruling 3904, computed: the words 4.5:1 on the tint, its hover and every surface (the
+    outlined button has no fill), the tint 1.1:1 from every surface, the hover a step deeper,
+    and the outline (--accent-edge) 3:1 against every surface, in light and dark, with either
+    header and with or without a second colour."""
+    for header in (False, True):
+        for second in (None, "#2e86ab"):
+            for palette, towards in palettes(accent, background, header, second):
+                surfaces = button_surfaces(palette, towards, paper=background == "paper")
+                tint, hover, ink = button_tint(palette, towards, paper=background == "paper")
+                where = (accent, background, header, second, towards)
+                assert min(contrast(tint, surface) for surface in surfaces) >= 1.1, where
+                assert min(contrast(ink, colour) for colour in (tint, hover, *surfaces)) >= 4.5, where
+                assert contrast(hover, palette.card) > contrast(tint, palette.card), where
+                assert min(contrast(palette.edge, surface) for surface in surfaces) >= 3.0, where
+
+
+# The builder check's table (Ruling 3930), plain page, light header: (share, tint, ink) per mode.
+TABLE = {
+    "#f5c400": (("#fbeaa3", "#7c6400"), ("#313221", "#f5c400")),
+    "#808080": (("#e8e8e8", "#616161"), ("#262c2f", "#9b9b9b")),
+    "#1f6f5c": (("#e0ebe8", "#1e6b58"), ("#212d2f", "#74a599")),
+    "#e4572e": (("#fbe4de", "#a94022"), ("#2f2827", "#e97856")),
+    "#ffffff": (("#e8e8e8", "#606060"), ("#32383b", "#ffffff")),  # light: 16 % of the link colour
+}
+
+
+@pytest.mark.parametrize("accent", TABLE)
+def test_the_builder_checks_numbers(accent):
+    for (palette, towards), (tint, ink) in zip(palettes(accent, "plain"), TABLE[accent]):
+        assert button_tint(palette, towards)[::2] == (tint, ink)
+
+
+def test_the_tint_is_the_club_colours_share_and_the_hover_eight_more():
+    (light, black), (dark, white) = palettes("#f5c400", "plain")
+    tint, hover, _ink = button_tint(light, black)
+    assert (tint, hover) == (mix(light.accent, light.card, .36), mix(light.accent, light.card, .44))
+    tint, hover, _ink = button_tint(dark, white)
+    assert (tint, hover) == (mix(dark.accent, dark.card, .10), mix(dark.accent, dark.card, .18))
+
+
+def test_white_falls_back_to_its_link_colour():
+    """Ruling 3930: no share of white stands out from a white card; its readable link does."""
+    (light, black), _dark = palettes("#ffffff", "plain")
+    tint, hover, _ink = button_tint(light, black)
+    assert (tint, hover) == (mix(light.link, light.card, .16), mix(light.link, light.card, .24))
+
+
+from tests.test_card_style import all_css  # noqa: E402
+
+
+def btn(css) -> dict:
+    return dict(re.findall(r"(--btn-[a-z]+):([^;]+);", str(css)))
+
+
+@pytest.mark.parametrize("style", ["tinted", "outlined"])
+@pytest.mark.parametrize("background", BACKGROUNDS)
+def test_the_theme_carries_the_colours_in_light_and_dark(style, background):
+    """Ruling 3930: Theme._button_props, in css (both blocks), page_css and the members'
+    css_for_mode, with the light and the dark palette's own colours."""
+    theme = theme_from(Appearance(accent="#f5c400", background=background, buttons=style))
+    paper = background == "paper"
+    light = dict(zip(("--btn-tint", "--btn-hover", "--btn-ink"), button_tint(theme.light, BLACK, paper)))
+    dark = dict(zip(("--btn-tint", "--btn-hover", "--btn-ink"), button_tint(theme.dark, WHITE, paper)))
+    head, tail = str(theme.css).split("@media (prefers-color-scheme: dark)")
+    assert btn(head) == light and btn(tail) == dark
+    assert str(theme.css) in str(theme.page_css)
+    assert btn(theme.css_for_mode("light", text=True)) == light
+    assert btn(theme.css_for_mode("dark", only=True, text=True)) == dark
+    always_dark = theme_from(Appearance(accent="#f5c400", background=background, buttons=style, dark_mode="on"))
+    screen, printed = str(always_dark.page_css).split("@media print")
+    assert btn(screen) == dark and btn(printed) == {}  # the sheet is screen-only (Ruling 3924)
+
+
+@pytest.mark.parametrize("style", ["filled", "tinted", "outlined", "bold"])
+def test_never_for_the_poster_and_the_programme(style):
+    """Ruling 3930: css_for_mode without the text is the printed pages'; they have no buttons."""
+    theme = theme_from(Appearance(accent="#a23b72", buttons=style))
+    for mode in ("light", "dark"):
+        assert "--btn-" not in theme.css_for_mode(mode)
+
+
+@pytest.mark.parametrize("style", ["filled", "bold"])
+def test_filled_and_bold_add_nothing_to_the_themes_css(style):
+    """Ruling 3929: bold is the palette's own text and edge; filled is today's look."""
+    for look in ({"accent": "#a23b72"}, {"accent": "#f5c400", "background": "paper"},
+                 {"accent": "#1d5fa8", "background": "glow", "card_style": "bold"}):
+        assert all_css({**look, "buttons": style}) == all_css(look)
+        assert "--btn-" not in all_css({**look, "buttons": style})
