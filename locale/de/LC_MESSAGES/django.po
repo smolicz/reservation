@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 12:50+0100\n"
+"POT-Creation-Date: 2026-12-17 13:14+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2979,6 +2979,12 @@ msgstr "Website"
 
 msgid "No second colour"
 msgstr "Keine zweite Farbe"
+
+#. Translators: the choice «Your own font» in «Font for headings» while no font file is stored. It
+#. is hidden, but typing its first letter in the closed list can still choose it.
+msgctxt "font for headings"
+msgid "Your own font (none uploaded)"
+msgstr "Eigene Schrift (keine hochgeladen)"
 
 msgid "PNG, JPEG or WebP, at most 300 KB."
 msgstr "PNG, JPEG oder WebP, höchstens 300 KB."

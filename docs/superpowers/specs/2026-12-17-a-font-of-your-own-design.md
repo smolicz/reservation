@@ -548,3 +548,11 @@ The main session rules:
   mended), and sets every byte of each WOFF2 file's directory to five values: 605 files in 0.6 s.
   It finds only `Refused` and takes nothing made from the bomb. Every cut inside a WOFF2
   directory is «not a font» before FreeType.
+
+**5063 — the main session on §6.** 5062a–f stand. On 5062c (FreeType through `ctypes`), the main
+session checked the structs against FreeType 2's public `FT_FaceRec`, `FT_GlyphSlotRec`,
+`FT_Bitmap` and `FT_Outline`. Their layout is FreeType's documented ABI and has held through the
+2.x series: `glyph_index` replaced `reserved` with the same size, and `n_contours`/`n_points` kept
+two bytes when they became unsigned. The check runs only on a staff member's upload, and 5062d's
+fallback covers a Pillow whose FreeType symbols cannot be found. The German for 5061b is
+«Eigene Schrift (keine hochgeladen)».

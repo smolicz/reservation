@@ -86,7 +86,6 @@ def test_the_sheet_in_german(admin_client):
 NONE_UPLOADED = "Eigene Schrift (keine hochgeladen)"
 
 
-@pytest.mark.xfail(reason="German written by the main session", strict=False)
 def test_the_hidden_choice_without_a_file_says_so_in_german(admin_client):
     assert "ß" not in NONE_UPLOADED
     Appearance.load()
