@@ -566,7 +566,10 @@ def test_the_sheet_comes_after_the_edge_and_before_the_motion(client):
     make_session(title="Soon", spotlight=True)
     make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(get(client, "/")))
-    assert sheets == ["site", "cards", "spotlight", "month", "welcome", "edge", "buttons", "motion"]
+    # Ruling 3953e: round 80's status.css and round 81's lines.css follow site.css; buttons.css stays
+    # where Ruling 3924 put it, after the edge's.
+    assert sheets == ["site", "status", "lines", "cards", "spotlight", "month", "welcome", "edge", "buttons",
+                      "motion"]
 
 
 @pytest.mark.django_db
@@ -1015,6 +1018,7 @@ def test_the_bar_rule_fits_the_sheets_cap():
 # --- in Chromium (Rulings 3912, 3925a, 3927, 3929; plan task 6) ------------------------------------
 
 from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
+from tests.test_the_session_page import LONG  # noqa: E402
 from theming.palette import contrast  # noqa: E402
 
 # What a page shows of its main buttons: the session form's, the spotlight's and the bar's (the bar
@@ -1064,7 +1068,9 @@ def measure_the_styles(client) -> dict:
     """The four styles in light and dark: the session page at 390 and 1280 px and the home page
     with a spotlight at 390, all in one Chromium run; with each, the theme's palette and the
     colours button_tint computes for it."""
-    session = make_session(title="Basteln", spotlight=True)
+    # A long description puts the form below a phone's screen, so the bar shows and a keyboard
+    # reaches it: round 79 hides it while the form is on screen (Ruling 3422, merged by 3953g).
+    session = make_session(title="Basteln", spotlight=True, description=LONG)
     make_session(title="Tanzen", spotlight=True)
     urls = ["/", reverse("session_detail", args=[session.public_id])]
     found, sites, visits, keys = {}, {}, [], []
