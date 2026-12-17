@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 11:56+0100\n"
+"POT-Creation-Date: 2026-12-17 12:44+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2527,8 +2527,8 @@ msgctxt "time range, ends another day"
 msgid "%(start)s–%(date)s %(end)s"
 msgstr "%(start)s–%(date)s %(end)s"
 
-#. Translators: the short date on a date chip for a date a year or more away, e.g. "Sat 1 Jan 2028". The
-#. letters are those of Django's date filter: D the short weekday, j the day, M the short month,
+#. Translators: the short date on a date chip for a date a year or more away or gone by, e.g. "Sat 1 Jan
+#. 2028". The letters are those of Django's date filter: D the short weekday, j the day, M the short month,
 #. n the month's number, Y the year.
 msgctxt "date chip, another year"
 msgid "D j M Y"
