@@ -53,7 +53,7 @@ def declarations(selector: str) -> dict:
 # --- the sheet (Ruling 3521) ---------------------------------------------------------------
 
 def test_the_sheet_stays_within_its_cap():
-    assert 0 < STATUS_CSS.stat().st_size <= 2300  # Ruling 3521
+    assert 0 < STATUS_CSS.stat().st_size <= 2450  # Ruling 3521; the bar in forced colours (Ruling 5101)
 
 
 def test_site_css_is_untouched():
@@ -80,7 +80,8 @@ def test_the_tokens_are_set_as_site_css_sets_its_own():
     assert system == chosen == {"--few-edge": "#d6a02f", "--wait": "#dcc6f5", "--wait-bg": "#2c2140",
                                 "--wait-edge": "#b394e2"}
     contexts = {where for where, _selector, _body in rules(css)}
-    assert contexts == {LIGHT, SYSTEM_DARK, CHOSEN_DARK}
+    # The bar in forced colours sets no token (Ruling 5101).
+    assert contexts == {LIGHT, SYSTEM_DARK, CHOSEN_DARK, ("@media (forced-colors: active)",)}
 
 
 def test_each_state_has_its_own_rule_with_an_edge_drawn_as_a_border():

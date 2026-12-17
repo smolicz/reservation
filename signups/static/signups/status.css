@@ -27,3 +27,8 @@
 .bar.is-full::before { background: var(--wait-edge); }
 /* A called-off or past session's date tile: an outline in the page's grey (Rulings 4503, 4523). */
 .date-tile.is-off { color: var(--muted); background: none; box-shadow: inset 0 0 0 1.5px var(--border); }
+/* Forced colours (Ruling 5101): the bar keeps an edge and its fill in the system's own colours. */
+@media (forced-colors: active) {
+  .bar { outline: 1px solid CanvasText; }
+  .bar[class]::before { background: Highlight; }
+}

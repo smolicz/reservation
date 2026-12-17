@@ -767,8 +767,9 @@ def declarations(css: str, selector: str) -> str:
 
 
 def test_the_sheet_stays_within_its_cap():
-    # Ruling 770; the session page's card (Ruling 936); the families' status and the add link (Ruling 4508).
-    assert 0 < GLANCE.stat().st_size <= 4700
+    # Ruling 770; the session page's card (Ruling 936); the families' status and the add link (Ruling 4508);
+    # the bars in forced colours (Ruling 5101).
+    assert 0 < GLANCE.stat().st_size <= 4800
 
 
 @pytest.mark.parametrize("url, after", [

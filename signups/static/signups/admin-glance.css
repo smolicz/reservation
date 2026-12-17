@@ -18,7 +18,7 @@ html[data-theme="dark"]{--gl-ok:#3fb950;--gl-wait:#d29922;--gl-list:#b394e2;--gl
 .gl-dot.s-pending{background:var(--gl-wait)}
 .gl-dot.s-waiting{background:var(--gl-list)}
 .gl-dot.s-cancelled{background:var(--gl-off)}
-@media (forced-colors:active){.gl-dot[class]{forced-color-adjust:none;background:CanvasText}}
+@media (forced-colors:active){.gl-dot[class]{forced-color-adjust:none;background:CanvasText}.cu-bar[class] span,.first-steps .fs-bar[class] span{background:Highlight}}
 #changelist-form{container-type:inline-size}
 @container (max-width:34rem){
 #changelist-form .results{overflow-x:visible}
