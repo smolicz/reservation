@@ -292,3 +292,9 @@ A read-only pass over the code before the plan. No migration is needed.
   the setting says so, and the page's order (setting, club, sender) has its own test. The
   README's privacy paragraph and settings row and `.env.example` name the club's
   **Email for questions** as the fallback.
+
+## Merged with round 75 (Ruling 2951a)
+
+- **2951a.** Round 75's test of the editor's marks expected the welcome card's own logo with the
+  logo alone in the header too; since Ruling 2905 the card leaves it out there, so the test
+  expects the header's mark alone. The editor's script fills whichever places a preview has.

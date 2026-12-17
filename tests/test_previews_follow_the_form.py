@@ -217,11 +217,12 @@ def test_the_remove_tick_reloads_the_previews():
 
 @pytest.mark.django_db
 def test_the_editor_s_marks_are_where_the_script_looks(admin_client):
-    """The header's logo is marked in both its forms; the welcome card's picture is its own child."""
+    """The header's logo is marked in both its forms; the welcome card's picture is its own child,
+    and with the logo alone in the header the card leaves it out (Rulings 2905, 2951a)."""
     set_appearance(welcome_text="Hello", logo=PNG, logo_type="image/png")
-    for alone in ("0", "1"):
+    for alone, in_card in (("0", 1), ("1", 0)):
         header, welcome = logo_places(page_preview(admin_client, logo_alone=alone))
-        assert len(header) == 1 and len(welcome) == 1, alone
+        assert (len(header), len(welcome)) == (1, in_card), alone
 
 
 # --- Your styles, in line (Rulings 3003-3008, 3023-3028; plan task 3) ---------------------------
