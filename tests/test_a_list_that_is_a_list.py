@@ -90,3 +90,280 @@ def test_a_german_chip_next_january_is_short():
         template = engines["django"].from_string("{% load daywords %}{{ when|chip_date }}")
         assert template.render({"when": at(2027, 1, 7)}) == "Do 7.1."
         assert template.render({"when": at(2028, 1, 1)}) == "Sa 1.1.2028"
+
+
+# --- task 2: the compact row on a phone (Rulings 4601, 4602, 4607, 4621-4623, 4631, 4632) ---------
+
+import re  # noqa: E402
+from datetime import timedelta  # noqa: E402
+
+from django.urls import reverse  # noqa: E402
+
+from signups.models import Category  # noqa: E402
+from tests.factories import make_picture, make_session, make_signup  # noqa: E402
+from tests.test_appearance_admin import set_appearance  # noqa: E402
+from tests.test_organisers_pages_tidy import VISIT, in_chromium, needs_chromium, site  # noqa: E402
+
+ROWS_CSS = STATIC / "rows.css"
+ROWS = '<link rel="stylesheet" href="/static/signups/rows.css">'
+DATES = '<link rel="stylesheet" href="/static/signups/dates.css">'
+LINES = '<link rel="stylesheet" href="/static/signups/lines.css">'
+# Ruling 4601's sheet, exactly (the builder may only format it), and Ruling 4660c's first line: a
+# list item may be narrower than its row's tile, gap and longest word, so the list's grid column never
+# grows past the screen.
+RULED_ROWS = """
+@media screen and (max-width: 31.99rem) {
+  .session-list > li { min-width: 0; }
+  .session-list .session-card { align-items: center; gap: .125rem .75rem; padding: 1rem; }
+  .session-list .session-text { display: contents; }
+  .session-list .date-tile { width: 3rem; padding: .3rem 0 .35rem; margin-bottom: .25rem; }
+  .session-list .date-tile .wd { font-size: .6875rem; }
+  .session-list .date-tile .day { font-size: 1.375rem; }
+  .session-list .date-tile .mon { font-size: .75rem; }
+  .session-list .session-text > strong { flex: 1 1 calc(100% - 3.75rem); margin: 0 0 .25rem; }
+  .session-list .session-text > .meta { font-size: .9375rem; gap: .375rem; }
+  .session-list .session-text > .chips { flex: 1 1 100%; margin-top: .375rem; }
+  .session-list .session-thumb { display: none; }
+}
+"""
+
+
+def squeezed(css: str) -> str:
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return re.sub(r"\s*([{};])\s*", r"\1", " ".join(css.split())).strip()
+
+
+def head(html: str) -> str:
+    return html[:html.index("</head>")]
+
+
+def get(client, path, headers=EN) -> str:
+    response = client.get(path, **headers)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def page_url(session) -> str:
+    return reverse("session_detail", args=[session.public_id])
+
+
+def test_the_rows_sheet_is_the_rulings_and_small():
+    assert len(ROWS_CSS.read_bytes()) <= 1000  # Ruling 4601's cap (937 as drafted; 873 with 4660c's line)
+    assert squeezed(ROWS_CSS.read_text(encoding="utf-8")) == squeezed(RULED_ROWS)
+
+
+def test_only_the_rows_text_gives_up_its_box_and_it_has_no_role():
+    """Ruling 4622: display:contents on the row's <span class="session-text"> alone, which has no
+    role, no tabindex and is no landmark, so the reading order and the link's name stay."""
+    css = ROWS_CSS.read_text(encoding="utf-8")
+    assert re.findall(r"([^{};]+)\{[^}]*display:\s*contents", css) == ["\n  .session-list .session-text "]
+    partial = (TEMPLATES / "_session_row.html").read_text(encoding="utf-8")
+    assert partial.count('<span class="session-text">') == 1 and partial.count("session-text") == 1
+
+
+def a_programme():
+    """Three list rows as the r15check data has them (Ruling 4601's table), from 4 March 2030."""
+    music = Category.objects.create(name="Music", colour="green", order=1)
+    gym = make_session(title="Parent and child gym", place="Gym, Sonnenberg school", is_example=True,
+                       fee_text="CHF 5 a family, cash at the door", max_people=20, starts_at=at(2030, 3, 4, 9),
+                       ends_at=at(2030, 3, 4, 10, 30))
+    forest = make_session(title="Forest afternoon with a fire", place="Forest hut by the pond", fee_text="Free",
+                          max_people=15, starts_at=at(2030, 3, 6, 13), ends_at=at(2030, 3, 6, 16))
+    forest.categories.set([music])
+    full = make_session(title="Playgroup Sonnenberg – winter get-together with a snack for all",  # 60 characters
+                        place="Parish hall, room 2", max_people=7, starts_at=at(2030, 3, 9, 8),
+                        ends_at=at(2030, 3, 9, 10))
+    make_signup(full, adults=3, children=4)
+    for session in (gym, forest, full):
+        make_picture(session)
+    return gym, forest, full
+
+
+@pytest.fixture
+def on_4_march_2030(monkeypatch):
+    monkeypatch.setattr(timezone, "now", lambda: at(2030, 3, 4, 8))
+
+
+@pytest.mark.parametrize("layout, sessions, linked", [
+    ("list", True, True), ("list", False, False), ("cards", True, False), ("cards", False, False)])
+def test_the_home_page_links_the_sheet_where_list_rows_are(client, on_4_march_2030, layout, sessions, linked):
+    set_appearance(layout=layout)
+    if sessions:
+        a_programme()
+    for path in ("/", "/?category=music"):
+        html = get(client, path)
+        if path != "/" and not sessions:
+            continue  # no category without sessions
+        assert head(html).count(ROWS) == html.count("rows.css") == linked, (path, layout)
+        if linked:
+            # In the slot cards.css has: first in the scripts block, right after lines.css.
+            assert f"{LINES}\n  {ROWS}" in html
+
+
+def test_a_spotlight_alone_is_no_list(client, on_4_march_2030):
+    make_session(title="Lantern evening", spotlight=True, starts_at=at(2030, 3, 6))
+    html = get(client, "/")
+    assert 'class="spotlight' in html and "session-list" not in html and "rows.css" not in html
+
+
+@pytest.mark.parametrize("layout, linked", [("list", True), ("cards", False)])
+def test_the_editors_home_preview_links_it_with_list_rows(on_4_march_2030, admin_client, layout, linked):
+    from tests.test_preview_home import get as get_preview
+
+    a_programme()
+    set_appearance(layout=layout)
+    html = get_preview(admin_client, mode="light", layout=layout)
+    assert html.count('<ul class="session-list') >= 1
+    assert head(html).count(ROWS) == html.count("rows.css") == linked
+
+
+def test_a_session_page_links_it_on_its_own_line_after_dates_with_more_sessions(client, on_4_march_2030):
+    gym, forest, full = a_programme()
+    for n in range(1, 4):  # a kind of four: «Other dates» and dates.css
+        make_session(title=forest.title, place=forest.place, fee_text="Free", max_people=15,
+                     starts_at=forest.starts_at + timedelta(weeks=n),
+                     ends_at=forest.ends_at + timedelta(weeks=n)).categories.set(forest.categories.all())
+    html = get(client, reverse("session_detail", args=[forest.public_id]))
+    assert 'class="more-sessions"' in html and head(html).count(ROWS + "\n") == html.count("rows.css") == 1
+    assert f"{DATES}\n{ROWS}\n" in html
+    html = get(client, reverse("session_detail", args=[gym.public_id]))
+    assert "dates.css" not in html and head(html).count(ROWS + "\n") == html.count("rows.css") == 1
+
+
+def test_a_session_page_without_more_sessions_and_the_preview_have_none(on_4_march_2030, client, admin_client):
+    from tests.test_preview_home import get as get_preview
+
+    session = make_session(title="Lantern evening", starts_at=at(2030, 3, 6))
+    html = get(client, reverse("session_detail", args=[session.public_id]))
+    assert "more-sessions" not in html and "rows.css" not in html
+    make_session(title="Singing", starts_at=at(2030, 3, 7))
+    assert "rows.css" in get(client, reverse("session_detail", args=[session.public_id]))
+    assert "rows.css" not in get_preview(admin_client, mode="light", page="session")
+
+
+def test_the_session_template_s_line(client):
+    source = (TEMPLATES / "session_detail.html").read_text(encoding="utf-8")
+    dates_line = ("{% if other_dates and not preview_mode %}<link rel=\"stylesheet\" href=\"{% static 'signups/dates.css' %}\">\n"
+                  "{% endif %}")
+    rows_line = ("{% if more_sessions and not preview_mode %}<link rel=\"stylesheet\" href=\"{% static 'signups/rows.css' %}\">\n"
+                 "{% endif %}")
+    assert source.count(dates_line + rows_line) == 1
+
+
+# What Chromium draws of each list row (the .session-card link), and which pictures it fetched.
+ROWS_SEEN = r"""async () => {
+  await new Promise((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 300));
+  const cards = [...document.querySelectorAll(".session-list .session-card")].map((card) => {
+    const box = card.getBoundingClientRect(), tile = card.querySelector(".date-tile").getBoundingClientRect();
+    const title = card.querySelector("strong").getBoundingClientRect(), thumb = card.querySelector(".session-thumb");
+    return { height: box.height, tileRight: tile.right, titleLeft: title.left, titleTop: title.top, tileTop: tile.top,
+      thumb: thumb && getComputedStyle(thumb).display, thumbWidth: thumb && thumb.getBoundingClientRect().width,
+      thumbHeight: thumb && thumb.getBoundingClientRect().height };
+  });
+  const root = document.documentElement;
+  return { cards, sideways: root.scrollWidth > root.clientWidth, page: root.scrollHeight,
+    fetched: performance.getEntriesByType("resource").map((entry) => entry.name).filter((name) => name.includes("/picture/")) };
+}"""
+# Ruling 4621 (4641): every row at most this tall, Standard headings.
+LIMITS = {(390, "standard"): 265, (390, "larger"): 340, (320, "standard"): 330, (320, "larger"): 400}
+
+
+@needs_chromium
+def test_on_a_phone_a_row_is_compact_without_its_picture(client, on_4_march_2030):
+    a_programme()
+    sites = {}
+    for text in ("standard", "larger"):
+        set_appearance(text_size=text)
+        sites[text] = site(client, ["/"], DE)
+    visits = [{"site": text, "url": "/", "width": width, "measure": ROWS_SEEN} for text in sites for width in (320, 390)]
+    for visit, seen in zip(visits, in_chromium(sites, visits)):
+        where = (visit["site"], visit["width"])
+        assert len(seen["cards"]) == 3 and not seen["sideways"], (where, seen)
+        for card in seen["cards"]:
+            assert card["height"] <= LIMITS[(visit["width"], visit["site"])], (where, card)
+            assert card["thumb"] == "none" and card["titleLeft"] >= card["tileRight"], (where, card)
+            assert card["titleTop"] < card["tileTop"] + 24, (where, card)  # beside the tile, not under it
+        assert seen["fetched"] == [], (where, seen["fetched"])  # a hidden lazy picture is not fetched (4602)
+
+
+# Ruling 4660c: titles with long words never widen the list past the screen, with round 88's
+# headings and Larger text (the longest word set the row's narrowest width: tile, gap and word).
+LONG_TITLES = ("Generalversammlung des Familienvereins mit Rückblick, Wahlen und Apéro im Familienzentrum",
+               "Kinderkleiderbörsenvorbereitungsnachmittag mit Znüni")
+WIDTHS = r"""async () => {
+  await document.fonts.ready;
+  const root = document.documentElement;
+  return { sideways: root.scrollWidth - root.clientWidth, items: [...document.querySelectorAll(".session-list > li")]
+    .map((li) => li.getBoundingClientRect().width - li.parentElement.getBoundingClientRect().width) };
+}"""
+
+
+@needs_chromium
+def test_long_words_never_widen_the_list_past_the_screen(client, on_4_march_2030):
+    gym, forest, full = a_programme()
+    for title, day in zip(LONG_TITLES, (5, 7)):
+        make_session(title=title, place="Familienzentrum Sonnenberg-Ost", starts_at=at(2030, 3, day))
+    sites, visits = {}, []
+    for style in ("standard", "large", "capitals"):
+        for text in ("standard", "larger"):
+            set_appearance(heading_style=style, text_size=text, font="classic", heading_font="same")
+            sites[f"{style} {text}"] = site(client, ["/", page_url(forest)], DE)
+            visits += [{"site": f"{style} {text}", "url": url, "width": width, "measure": WIDTHS}
+                       for url in ("/", page_url(forest)) for width in (320, 390)]
+    for visit, seen in zip(visits, in_chromium(sites, visits)):
+        where = (visit["site"], visit["url"], visit["width"])
+        assert seen["sideways"] <= 0 and len(seen["items"]) >= 3 and max(seen["items"]) <= 0.5, (where, seen)
+
+
+@needs_chromium
+def test_from_32rem_the_row_is_as_before_with_its_square(client, on_4_march_2030):
+    a_programme()
+    visits = [{"site": "de", "url": "/", "width": 600, "measure": ROWS_SEEN}]
+    (seen,) = in_chromium({"de": site(client, ["/"], DE)}, visits)
+    for card in seen["cards"]:
+        assert card["thumb"] == "block" and card["thumbWidth"] == card["thumbHeight"] == 88, card  # 5.5rem
+    assert len(seen["fetched"]) == 3
+
+
+# Ruling 4660b: round 88's fifteen-letter word (4329) stays whole in a compact row's title at
+# 320 px as a phone draws it, its scrollbar over the page (Chromium's own default here, not the
+# classic 15 px bar test_organisers_pages_tidy shows), in the four fonts and the three styles.
+PHONE = VISIT.replace('chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] })', "chromium.launch()")
+WORD_LINES = r"""async () => {
+  await document.fonts.ready;
+  return [...document.querySelectorAll(".session-list .session-card strong")].map((title) => {
+    const range = document.createRange();
+    range.selectNodeContents(title);
+    const tops = new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top)));
+    const tile = title.closest(".session-card").querySelector(".date-tile").getBoundingClientRect();
+    return { typed: title.textContent.trim(), lines: tops.size, width: title.getBoundingClientRect().width,
+      beside: title.getBoundingClientRect().left >= tile.right, window: document.documentElement.clientWidth };
+  });
+}"""
+
+
+def on_a_phone(sites, visits) -> list:
+    import json
+    import subprocess
+
+    assert PHONE.count("chromium.launch()") == 1
+    out = subprocess.run(["node", "-e", PHONE], input=json.dumps({"sites": sites, "visits": visits}),
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@needs_chromium
+def test_on_a_phone_a_fifteen_letter_title_stays_whole_beside_the_tile(client, on_4_march_2030):
+    for n in range(2):
+        make_session(title="Kinderflohmarkt", place="Schulhof", starts_at=at(2030, 3, 6 + n * 3))
+    sites, visits = {}, []
+    for style in ("standard", "large", "capitals"):
+        for font in ("standard", "rounded", "classic", "modern", "legible"):
+            set_appearance(heading_style=style, font=font, heading_font="same")
+            sites[f"{style} {font}"] = site(client, ["/"], DE)
+            visits.append({"site": f"{style} {font}", "url": "/", "width": 320, "measure": WORD_LINES})
+    for visit, seen in zip(visits, on_a_phone(sites, visits)):
+        assert len(seen) == 2, visit
+        for title in seen:
+            assert title["window"] == 320 and title["beside"] and title["lines"] == 1, (visit["site"], title)

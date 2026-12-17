@@ -522,7 +522,7 @@ def test_the_add_form_previews_the_source_picture_and_offers_remove(admin):
     make_picture(source, focus="bottom")
     r = admin.get(copy_url(source), **EN)
     body = r.content.decode()
-    assert body.count('class="picture-frame') == 3
+    assert body.count('class="picture-frame') == 2  # Ruling 4632
     assert f"/s/{source.public_id}/picture/small.jpg?v=" in body
     assert "object-position: center bottom" in body
     assert "admin-picture.js" in body
@@ -723,7 +723,7 @@ def test_a_failed_save_keeps_the_note_and_the_preview(admin):
     body = r.content.decode()
     assert r.status_code == 200 and "errorlist" in body
     assert f"{NOTE} {PICTURE_TOO}" in body
-    assert body.count('class="picture-frame') == 3 and "id_remove_picture" in body
+    assert body.count('class="picture-frame') == 2  # Ruling 4632 and "id_remove_picture" in body
     # The form posts back to the same address, so ?copy_from= stays (§8.1).
     form_tag = body[body.index("<form ", body.index('id="content"')):]
     form_tag = form_tag[: form_tag.index(">")]

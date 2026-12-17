@@ -62,9 +62,11 @@ def test_change_page_with_picture_shows_frames_script_and_remove(admin_client):
     s = make_session()
     make_picture(s, focus="bottom")
     body = admin_client.get(change_url(s), **EN).content.decode()
-    assert body.count('class="picture-frame') == 3
-    for caption in ("On the session page", "In the list on phones", "In the list on larger screens"):
+    # Two frames since round 91: a list row on a phone shows no picture (Rulings 4602, 4632).
+    assert body.count('class="picture-frame') == 2
+    for caption in ("On the session page", "In the list on larger screens"):
         assert caption in body
+    assert "In the list on phones" not in body and "picture-frame-strip" not in body
     assert f"/s/{s.public_id}/picture/small.jpg?v=" in body
     assert "/picture/large.jpg" not in body
     assert "object-position: center bottom" in body

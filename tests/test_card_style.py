@@ -705,6 +705,23 @@ def before_round_90(html: str, session_page=False) -> str:
     return html
 
 
+# Round 91's compact rows (Rulings 4601, 4607, 4631): their sheet, where list rows are.
+ROWS_SHEET = '<link rel="stylesheet" href="/static/signups/rows.css">'
+
+
+def before_round_91(html: str) -> str:
+    """A family page (or its preview) as before round 91: the compact rows' sheet taken out. It is
+    linked exactly once where there are list rows, on a home page in the list layout with sessions
+    (first in its scripts line, where cards.css goes) and on a session page with «More sessions»
+    (on a line of its own), and nowhere else, so the hashes still say that nothing else changed."""
+    rows = '<ul class="session-list" role="list">' in html
+    assert html.count(ROWS_SHEET) == rows
+    if '<section class="more-sessions"' in html:
+        assert html.count(ROWS_SHEET + "\n") == 1
+        return html.replace(ROWS_SHEET + "\n", "")
+    return html.replace(ROWS_SHEET, "")
+
+
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
 def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, layout, dark_mode):
     settings.TIME_ZONE = "Europe/Zurich"
@@ -714,6 +731,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
     url = "/" if page == "home" else "/s/cardstyle01/"
     html = masked(client.get(url, **EN).content.decode())
     assert 'class="card' in html and "Sommerpause" in html
+    html = before_round_91(html)  # Rulings 4601, 4631
     html = before_round_90(html, session_page=page == "session")  # Rulings 4501, 4521, 4528
     if page == "home":
         html = before_round_74(html)

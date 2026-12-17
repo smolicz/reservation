@@ -233,7 +233,7 @@ from django.templatetags.static import static  # noqa: E402
 from tests.factories import make_session  # noqa: E402
 from tests.test_card_style import (  # noqa: E402
     CSS_BEFORE, LOOKS, PAGES_BEFORE, a_fixed_programme, all_css, before_round_74, before_round_79, before_round_80,
-    before_round_81, before_round_90, masked, rules, session_page_before_round_74,
+    before_round_81, before_round_90, before_round_91, masked, rules, session_page_before_round_74,
 )
 from tests.test_club_notice import member_pages  # noqa: E402
 
@@ -287,6 +287,7 @@ def test_no_motion_renders_the_pages_byte_for_byte_as_before(client, admin_clien
     settings.TIME_ZONE = "Europe/Zurich"
     a_fixed_programme()
     html = fixed_page(client, admin_client, page, layout, dark_mode, stored)
+    html = before_round_91(html)  # Rulings 4601, 4631
     html = before_round_90(html, session_page=page == "session")  # Rulings 4501, 4521, 4528
     if page != "session":
         html = before_round_74(html)  # Rulings 2915, 2930

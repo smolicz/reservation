@@ -35,9 +35,9 @@ def test_previews_and_remove_in_german(admin_client):
     session = make_session()
     make_picture(session)
     html = page(admin_client, session)
-    for caption in ("Auf der Seite des Anlasses", "In der Liste auf dem Handy",
-                    "In der Liste auf grösseren Bildschirmen"):
+    for caption in ("Auf der Seite des Anlasses", "In der Liste auf grösseren Bildschirmen"):
         assert f"<figcaption>{caption}</figcaption>" in html
+    assert "In der Liste auf dem Handy" not in html  # round 91: no picture there (Ruling 4632)
     assert "Bild entfernen" in html
     assert ">Vorschau" in html
 

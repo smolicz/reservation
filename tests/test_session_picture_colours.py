@@ -639,7 +639,8 @@ def test_the_sheet_comes_before_the_covers_tint_and_after_the_rest_on_the_home_p
                                     "pic-colours", "tint", "edge", "motion"]
     set_appearance(cover_tint="none", welcome_text="", layout="list", month_overview=False, motion="none",
                    header="light")
-    assert sheets(page(client)) == ["site", "status", "lines", "spotlight", "cover", "pic-colours"]
+    # Round 91: a list with sessions links the compact rows' sheet where cards.css goes (Ruling 4601).
+    assert sheets(page(client)) == ["site", "status", "lines", "rows", "spotlight", "cover", "pic-colours"]
 
 
 @pytest.mark.parametrize("tint", ["soft", "duo"])

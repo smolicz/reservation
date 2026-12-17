@@ -281,7 +281,7 @@ from django.urls import reverse  # noqa: E402
 
 from signups import views  # noqa: E402
 from tests.factories import make_session, make_signup  # noqa: E402
-from tests.test_card_style import rules  # noqa: E402
+from tests.test_card_style import before_round_91, rules  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 COVER_CSS = ROOT / "signups/static/signups/cover.css"
@@ -389,7 +389,7 @@ def test_the_band_page_is_byte_identical(client, layout, fields):
     with_cover(layout=layout, cover_focus="bottom", **fields)
     make_session(title="Soon")
     now, before = home_now_and_before(client)
-    assert now.replace(WELCOME_SHEET, "") == before
+    assert before_round_91(now).replace(WELCOME_SHEET, "") == before  # Ruling 4631
     assert '<div class="cover"><img ' in now and 'sizes="100vw"' in now
     assert "cover-tall" not in now and "cover-beside" not in now and "welcome-beside" not in now
     assert "cover.css" not in now

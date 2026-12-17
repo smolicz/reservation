@@ -862,7 +862,10 @@ def test_in_chromium_the_styles_with_the_four_fonts(client):
             assert confirm["title"][0]["shown"] == street, where
             # The welcome headline keeps its size; Large and Capitals make it heavier (Ruling 4324).
             assert home["lead"][0]["weight"] == ("800" if style != "standard" else "700"), where
-            # A word of fifteen letters stays whole at the usual text size (Ruling 4329).
+            # A word of fifteen letters stays whole at the usual text size (Ruling 4329). Since round
+            # 91 a list row at 320 px is compact, its title beside the tile, 196 px wide at a true
+            # 320 px (scrollbars hidden, Ruling 4371a); tests/test_a_list_that_is_a_list.py checks
+            # those titles too (Ruling 4660b).
             if size == "standard":
                 words = [item for item in session["h1"] + home["spot"] if item["typed"] == "Kinderflohmarkt"]
                 assert len(words) == 2 and all(item["lines"] == 1 for item in words), (where, words)

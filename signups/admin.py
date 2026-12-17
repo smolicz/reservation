@@ -827,9 +827,9 @@ def _change_note(form, saved: Session, families: list) -> dict:
     }
 
 
+# The crop previews: a list row on a phone shows no picture since round 91 (Rulings 4602, 4632).
 FRAMES = [
     ("wide", _("On the session page")),
-    ("strip", _("In the list on phones")),
     ("square", _("In the list on larger screens")),
 ]
 
