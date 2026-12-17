@@ -298,3 +298,39 @@ A read-only pass over the code before the plan. No migration is needed.
 - **2951a.** Round 75's test of the editor's marks expected the welcome card's own logo with the
   logo alone in the header too; since Ruling 2905 the card leaves it out there, so the test
   expects the header's mark alone. The editor's script fills whichever places a preview has.
+
+## The code review (Rulings 2952a–2952g)
+
+A read-only code review of 788f2a2..2aacee8 found no high-severity bug; signing up again,
+the time ranges, `chip_date`, the privacy order and the German held in every scenario it
+tried. Its findings, ruled:
+
+- **2952a — a test with a date in it fixes today (medium).** `test_the_chip_date_is_translatable`
+  expects «Thu 24 Dec» for 24 Dec 2026 without fixing today; from 1 January 2027 the chip
+  adds the year (2926) and the test fails on every run. It fixes today in 2026 the way the
+  2030 tests fix theirs. Every test of `chip_date` or `time_range` that names a year is
+  checked for the same flaw; the review ran the suite as if it were 4 Jan 2027, 1 Apr
+  2027, 20 Dec 2027 and 5 Jan 2028 and found only this one.
+- **2952b — the link card's renderer goes to 3 (low).** The card now draws an end on a
+  later day («23:00–Sun 01:00»), but `card_version` did not change for those sessions, so
+  the server's cache and the chat apps keep the old card. `CARD_RENDERER = 3`, with a note
+  naming this ruling, as the constant's own comment asks.
+- **2952c — a session that ends at midnight ends at 24:00 (low).** «22:00–Sun 00:00» reads
+  as if the session ran into Sunday. An end at exactly 00:00 on a later day is the end of
+  the day before, written «24:00»: «22:00–24:00» on one line, a Friday 10:00 to Sunday
+  00:00 stay «10:00–Sat 24:00», three days or more «10:00–Sat 8 Aug 24:00». The calendar
+  file keeps the real times. A session that starts and ends at the same midnight is left
+  as it is. Tests in English and German pin each case.
+- **2952d — the local-year test says what its comment says (nit).** It uses 00:30 on
+  1 January in Zurich (still the year before in UTC) and renders the chip through a
+  `Template`, which is where the local time is taken.
+- **2952e — an old «Sign up again» tab on a sign-up that is no longer cancelled (nit).**
+  The manage view builds the bound form for the rejoin only when the sign-up is
+  cancelled; otherwise the post is a bare rejoin, which does nothing, and the page comes
+  back without errors.
+- **2952f — the last two dots keep with what follows (nit).** The phone sign-up bar
+  («Sign up ·&nbsp;N places left») and the HTML emails' «Adults: … ·&nbsp;Children: …»
+  line take the no-break space of 2930.
+- **2952g — a privacy contact of spaces is no contact (nit).** `PRIVACY_CONTACT` is
+  stripped, so a value of only spaces falls back to the club's address and then the
+  sender.
