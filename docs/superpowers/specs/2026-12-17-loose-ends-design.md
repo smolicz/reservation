@@ -1,7 +1,7 @@
 # Round 96: loose ends («Lose Enden»)
 
 Date: 2026-12-17. Rulings 5101–5119; builder check 5121–5139 (§3); main session 5140–5159;
-built 5160a… (§4).
+built 5160a… (§4); review 5161a… (§5); fixed 5162a… (§6).
 
 ## 1. Why
 
@@ -97,7 +97,7 @@ are small. No migration, no look field, no new JavaScript, and site.css is not t
     %(max)s Person an.» / «Dieser Anlass hat insgesamt %(max)s Plätze. Bitte geben Sie höchstens
     %(max)s Personen an.» `tests/test_german_round96.py`, marked xfail, holds both forms at
     max 1 and max 7.
-  - **Emails are unchanged.** The form now stops such a party before any email is sent. A party
+  - **The confirmation email is unchanged** (Ruling 5161a). The form now stops such a party before any email is sent. A party
     made too big later by a lowered maximum has its link land on its page (above). Its email
     never promised the waiting list, because `would_wait` is False for it.
   - **README.** After the waiting-list paragraph: «A party larger than the whole session cannot
@@ -597,3 +597,64 @@ The main session rules:
   than its swatch at 320–343 and 648–656 px. The button gets `max-width: 100%`, with less inline
   padding where it needs it, so the one word fits. The test measures the right edge too, every
   8 px from 320 to 1280, in both languages.
+
+## 6. What the fixer decided (Rulings 5162a…)
+
+Fixed on 0df8301 (2652a2b with §5), with Django 5.2, Playwright 1.63.0 and its Chromium.
+
+- **5162a — 5161d: the numbers form, for pending and waiting parties only.** The sentence takes the
+  place of «There are not enough places left for that many people.» when the page's numbers form
+  (`update`) asks a pending or waiting party for more than the session's maximum. A confirmed
+  party is refused only for the places left, also past the whole session, and a cancelled party
+  signing up again past it (`rejoin`) is refused by `rejoin_signup` before any numbers change:
+  both keep today's words, as 5161d names pending and waiting parties only. The tests pin both
+  sides.
+- **5162b — 5161a: the entry as built.** In `_entry`, a pending or waiting party bigger than the
+  session comes first, before `would_wait` and the waiting number, so its entry costs no SUM and
+  no COUNT. Its link is `urls.manage` without a fragment, as 5161a says. «Change the numbers» was
+  only the page's heading and had no `# Translators:` comment; it now has one, in messages.py,
+  that names both uses. No msgid is new.
+- **5162c — 5161e: the sides follow the cell.** `.copy` gains `max-width: 100%`, and
+  `.swatches:not(.chips) .copy` gets `padding-inline: clamp(.25rem, (100% - 4.5em) / 2, .75rem)`.
+  - In a cell narrower than 4.5em + 1.5rem (78 px), the sides are half of what the cell leaves
+    beside 4.5em. «Kopieren» is 4.4em in the test's system font and 4.1em in the worst look's
+    legible font.
+  - The percentage is the dd's own width, so the rule holds with classic scrollbars, at any zoom
+    and in any font, for a word up to 4.5em. A longer one is still held inside its swatch by
+    `max-width`.
+  - It follows the cell, not the word, so in the same narrow cells the English Copy gets narrower
+    sides too (8 px at 320 px). Media queries would have tied the rule to the viewport, which is
+    15 px wider than the page with classic scrollbars.
+  - A dark colour's row sizes its Copy's column to the button, so a percentage there would resolve
+    against itself and leave 4 px sides. Those buttons keep .75rem; they had room at every width.
+  - Measured with the three looks of the test, in en and de, every 8 px from 320 to 1280 and every
+    1 px from 300 to 345 and 636 to 668, with phones' and with classic scrollbars: no Copy goes past
+    its swatch, and from 320 px each word is at least 8 px inside its button's sides.
+  - Below 320 px with classic scrollbars (285–293 px laid out), the worst look in German scrolls
+    sideways, before this change and after. That is not the Copy, and it is outside 5161e's range.
+- **5162d — 5161e: the test.**
+  - SHEET_VISIT gains a `widths` list: the page, loaded once, is resized to each width in turn and
+    measured again (one load in place of 121).
+  - 5104's test now runs every 8 px from 320 to 1280 for each look and language. It checks every
+    visible Copy (the main swatches', the small ones', the dark colours'): its right edge against
+    its swatch's (±0.5 px), and its word at least 4 px inside its sides. Then it prints the sheet to
+    A4, which stays one page.
+  - Its looks gain round 86's worst case (WORST, without the logo).
+  - Before the fix it failed in German at 320 and 328 px, with the button 3–7 px past its swatch;
+    English passed.
+- **5162e — 5161b and 5161c: the guard.**
+  - `others()` reads every `.py` under tests/ except the guard itself, and tidy's file with
+    VISIT's own text taken out (asserted to occur in it once).
+  - The guard's own file is not read: its Chromium test passes `"overlay": False` at 320 on purpose
+    and measures 320 (305 before the fix).
+  - The anchors test rebuilds each script from VISIT with its listed replacements and asserts that
+    the result is the script. So every anchor is found, both of PLAYED's, and every replacement is
+    there.
+  - In a scratch run, three things were planted: the flag in conftest.py, `"overlay": False` in
+    test_small_things.py, and a broken second anchor in PLAYED. The old guard passed all three; the
+    new one failed each.
+- **5162f — Seen, not changed.** At 320 px in German the swatches' names break inside words, as
+  before this round: «Schaltfläche|n», «Umrandunge|n», «Seitenhinter|grund», «Zurückhalte|nder
+  Text», and «Vereinsfarbe|, wie gewählt» (the dt's `overflow-wrap: break-word`). It is outside
+  5161e and is left for a later round.
+- **5162g — The full suite** on this tree (87606da): 11682 passed, 1 skipped. No new msgid.
