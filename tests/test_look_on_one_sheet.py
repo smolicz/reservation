@@ -1034,3 +1034,19 @@ def test_the_plate_note_only_where_the_pages_show_the_plate(admin_client, header
     shown = band or (dark_mode == "auto" and dark)
     assert shown == (theme.logo_on_plate("light") or (theme.mode != "light" and theme.logo_on_plate("dark")))
     assert ("The logo sits on a white plate here, as on the pages." in words(sheet(admin_client))) == shown
+
+
+@pytest.mark.parametrize("dark_mode", ["auto", "on"])
+def test_the_dark_copy_buttons_say_so(admin_client, dark_mode):
+    """Ruling 4151h: a Copy button among the dark colours names the dark section, so no two
+    buttons read alike to a screen reader."""
+    set_appearance(accent="#1f6f5c", second_colour="#1d3557", background="glow", dark_mode=dark_mode)
+    theme = theme_from(Appearance.objects.defer("logo").get(pk=1))
+    names = dict(re.findall(r'<button type="button" class="copy" data-copy="code-([\w-]+)" aria-label="([^"]+)" hidden>Copy</button>',
+                            sheet(admin_client)))
+    assert names["dark-page"] == f"Copy {theme.dark.bg.upper()} (Page background, dark screens)"
+    assert names["page"] == f"Copy {theme.light.bg.upper()} (Page background)"
+    assert names["glow-a"] == f"Copy {theme.light.glow_a.upper()} (Glow, left)"
+    for key, name in names.items():
+        assert name.endswith(", dark screens)") == key.startswith("dark-"), key
+    assert len(set(names.values())) == len(names)

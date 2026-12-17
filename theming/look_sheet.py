@@ -116,6 +116,7 @@ class Swatch:
     notes: list = field(default_factory=list)
     stripe: str | None = None  # the header's pattern tone, drawn on the block
     subs: list = field(default_factory=list)  # small swatches of its own: the page's glows
+    dark: bool = False  # one of the dark pages' colours (Ruling 4151h)
 
     @property
     def block(self) -> str:
@@ -132,6 +133,17 @@ class Swatch:
     @property
     def extra_codes(self) -> list:
         return [(label, colour.upper()) for label, colour in self.extras]
+
+    @property
+    def copy_name(self) -> str:
+        """Its Copy button's name for screen readers: the code and the role (Ruling 4130), and
+        for the dark pages' colours the section, so no two buttons read alike (Ruling 4151h)."""
+        names = {"code": self.hex, "role": self.role}
+        if self.dark:
+            # Translators: on «Your look on one sheet», the name of a Copy button among the dark pages' colours, for screen readers: %(code)s is a colour code such as #121719, %(role)s what it is used for.
+            return _("Copy %(code)s (%(role)s, dark screens)") % names
+        # Translators: on «Your look on one sheet», the name of a Copy button for screen readers: %(code)s is a colour code such as #1F6F5C, %(role)s what it is used for.
+        return _("Copy %(code)s (%(role)s)") % names
 
 
 def _nudged(drawn: str, chosen: str) -> str | None:
@@ -280,6 +292,8 @@ def dark_swatches(theme: Theme) -> list[Swatch]:
     ]
     if theme.has_second:
         chips.append(Swatch("dark-second", _("Second colour"), dark.second, on=dark.on_second))
+    for chip in chips:
+        chip.dark = True
     return chips
 
 

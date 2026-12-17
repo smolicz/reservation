@@ -111,11 +111,14 @@ def test_each_word_is_german(english):
 
 
 # Round 86's review (Rulings 4151a-4151h): the new words, waiting for the main session's catalogue.
-# With Larger, the standard sizes are the note (4151a; «Larger»'s note is gone).
+# With Larger, the standard sizes are the note (4151a; «Larger»'s note is gone); the dark colours'
+# Copy buttons name their section (4151h).
 GERMAN_REVIEW = {
     "With the text size “Standard”: heading %(heading)s px, subheading %(subheading)s px, text %(text)s px.":
         "Mit der Schriftgrösse «Standard»: Überschrift %(heading)s px, Zwischenüberschrift %(subheading)s px, "
         "Text %(text)s px.",
+    # A Copy button among the dark colours, for screen readers (4151h).
+    "Copy %(code)s (%(role)s, dark screens)": "%(code)s kopieren (%(role)s, dunkle Bildschirme)",
 }
 
 
