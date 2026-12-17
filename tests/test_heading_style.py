@@ -322,12 +322,13 @@ def test_the_script_reads_every_version_as_the_server_does():
     import subprocess
 
     names = list(LOOK)
+    codes = [LOOK1, LOOK2, LOOK3, LOOK4, LOUD_CODE, LOOK4.replace("look4/", "look5/"), LOOK3 + "/standard"]
     has = {name: list(choices) for name, choices in CHOICES_OF_THE_CODE.items()}
     program = (
         f"const {{ make, parse }} = require({json.dumps(str(SCRIPT))});"
         f"const names = {json.dumps(names)}, has = {json.dumps(has)};"
         "const ok = (n, v) => has[n].includes(v);"
-        f"const codes = {json.dumps([LOOK1, LOOK2, LOOK3, LOOK4, LOUD_CODE, LOOK4.replace('look4/', 'look5/'), LOOK3 + '/standard'])};"
+        f"const codes = {json.dumps(codes)};"
         "const read = codes.map((c) => parse(names, c, ok));"
         f"const look = {json.dumps(LOUD)};"
         "process.stdout.write(JSON.stringify({read, made: make(names, (n) => look[n])}));"
@@ -406,7 +407,8 @@ OLD_HEAD = (
     '{% if theme.buttons and theme.buttons != "filled" %}'
     "<link rel=\"stylesheet\" href=\"{% static 'signups/buttons.css' %}\">{% endif %}{% block motion %}{% endblock %}\n"
 )
-ATTRIBUTE = '{% if theme.heading_style and theme.heading_style != "standard" %} data-headings="{{ theme.heading_style }}"{% endif %}'
+ATTRIBUTE = ('{% if theme.heading_style and theme.heading_style != "standard" %}'
+             ' data-headings="{{ theme.heading_style }}"{% endif %}')
 LINK = ('{% if theme.heading_style and theme.heading_style != "standard" %}'
         "<link rel=\"stylesheet\" href=\"{% static 'signups/headings.css' %}\">{% endif %}")
 STANDARD_LOOKS = [
@@ -640,7 +642,8 @@ def test_large():
 
 def test_capitals():
     """Rulings 4328, 4331: from text-transform, tracked; the long first line stays as typed."""
-    assert declared(f"{CAPITALS} :is(h1,h2:not(.dates-label),.brand span,.session-text strong,.title,"
+    # :where(), so each rule after it sets its own tracking (Ruling 4370c).
+    assert declared(f"{CAPITALS} :where(h1,h2:not(.dates-label),.brand span,.session-text strong,.title,"
                     ".spotlight-title,.welcome-lead:not(.long))") == {
         "font-weight": "800", "letter-spacing": ".04em", "text-transform": "uppercase"}
     assert declared(f"{CAPITALS} h1") == {"font-size": "clamp(1.25rem,5vw,1.75rem)"}
@@ -663,3 +666,180 @@ def test_sizes_only_in_rem_and_vw():
     assert sizes and all("px" not in size for size in sizes)
     assert all(re.fullmatch(r"[\d.]+rem|clamp\([\d.]+rem,[\d.]+vw,[\d.]+rem\)", size) for size in sizes), sizes
 
+
+
+# --- in Chromium (Rulings 4304, 4329-4335, 4351; plan task 3) -----------------------------------
+
+from tests.test_home_screen import logo_bytes  # noqa: E402
+from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
+
+FONTS = ("rounded", "classic", "modern", "legible")  # the four font files: Nunito, Literata, Figtree, Atkinson
+# A 100-character club name (the form keeps that many, Ruling 4329) and a 200-character title.
+CLUB = "Familien- und Freizeitverein Sonnenberg-Hinterwald und Umgebung, Abteilung Kinder, Jugend und Eltern"
+TITLE_200 = ("Generalversammlung des Familienvereins mit Rückblick auf das Vereinsjahr, Wahlen des Vorstands, "
+             "Nachmittagsbetreuung für alle Kinder im Saal und anschliessendem Apéro im Familienzentrum Sonnenberg-Ost")
+WELCOME = "Willkommen beim Familienverein\nWir treffen uns jede Woche zum Spielen und Basteln."
+LONG_WELCOME = ("Willkommen beim Familien- und Freizeitverein Sonnenberg, wo sich Gross und Klein jede Woche zum "
+                "Spielen treffen\nDie Anlässe stehen unten.")
+# What a page shows of its headings: each one's computed size, weight, tracking, case and line
+# boxes, its text as shown and as typed; an h3 put in for the error summary's and the notice's;
+# how far the page scrolls sideways.
+MEASURE = r"""async () => {
+  await document.fonts.ready;
+  const h3 = document.createElement("h3");
+  h3.textContent = "Bitte prüfen";
+  document.querySelector("main").append(h3);
+  const lines = (el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return new Set([...range.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size;
+  };
+  const facts = (el) => {
+    const s = getComputedStyle(el);
+    return { size: parseFloat(s.fontSize), weight: s.fontWeight, spacing: s.letterSpacing,
+             transform: s.textTransform, height: s.lineHeight, family: s.fontFamily,
+             shown: el.innerText.trim(), typed: el.textContent.trim(), lines: lines(el) };
+  };
+  const all = (selector) => [...document.querySelectorAll(selector)].map(facts);
+  const out = {
+    attr: document.documentElement.getAttribute("data-headings"),
+    root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    h1: all("main h1"), h2: all("main h2:not(.dates-label, .vh, .month)"), month: all("h2.month"),
+    dates: all("h2.dates-label"),
+    h3: all("main h3"), row: all(".session-text strong"), title: all("p.title"), spot: all(".spotlight-title"),
+    brand: all(".brand span"), lead: all(".welcome-lead"), wd: all(".date-tile .wd"),
+    caption: all(".month-grid caption"),
+  };
+  h3.remove();
+  return out;
+}"""
+# Ruling 4328 at 1280 px and at 320 px, in px at the usual root: (h1, card h2, row and
+# confirmation title, spotlight title, club name, the home list's month heading). The month
+# heading is quieter than an h2 in Standard (site.css's .month) and an h2 in the others (4370d).
+SIZES = {
+    ("standard", 1280): (33.6, 20, 18, 24, 18, 16.8), ("standard", 320): (25.6, 20, 18, 24, 18, 16.8),
+    ("large", 1280): (44.8, 24, 20, 28, 18, 24), ("large", 320): (28, 24, 20, 24, 18, 24),
+    ("capitals", 1280): (28, 17, 16, 24, 16, 17), ("capitals", 320): (20, 17, 16, 18, 16, 17),
+}
+
+
+def heading_pages():
+    """The home page (a welcome headline, the spotlight, the month overview, two months, rows),
+    a session page with its «Other dates» and «More sessions», and the confirmation page of a
+    title with «ß»."""
+    start = (timezone.now() + timedelta(days=3)).replace(hour=14, minute=0, second=0, microsecond=0)
+    first = make_session(title="Kinderflohmarkt", place="Schulhof", starts_at=start, spotlight=True)
+    for week in (1, 2):
+        make_session(title="Kinderflohmarkt", place="Schulhof", starts_at=start + timedelta(weeks=week))
+    make_session(title="Waldnachmittag mit Feuerstelle", starts_at=start + timedelta(days=1))
+    make_session(title=TITLE_200, starts_at=start + timedelta(days=2))
+    street = make_session(title="Fest in der Schulstraße", starts_at=start + timedelta(days=40))
+    signup = make_signup(street)
+    return ["/", reverse("session_detail", args=[first.public_id]), reverse("confirm", args=[signup.token])]
+
+
+def measure_the_headings(client, looks, widths=(320, 1280)) -> dict:
+    """``looks``: name -> appearance values; every page of heading_pages at every width."""
+    urls = heading_pages()
+    sites, visits, keys = {}, [], []
+    for name, look in looks.items():
+        set_appearance(**{"club_name": CLUB, "welcome_text": WELCOME, "welcome_style": "headline",
+                          "month_overview": True, "logo": logo_bytes((400, 200)), "logo_type": "image/png",
+                          "logo_height": 200, **look})
+        cache.clear()
+        sites[name] = site(client, urls)
+        for url, page in zip(urls, ("home", "session", "confirm"), strict=True):
+            for width in widths:
+                visits.append({"site": name, "url": url, "width": width, "measure": MEASURE})
+                keys.append((name, page, width))
+    return dict(zip(keys, in_chromium(sites, visits), strict=True))
+
+
+def close(a, b):
+    return abs(a - b) < .06
+
+
+@needs_chromium
+@pytest.mark.django_db
+def test_in_chromium_the_styles_with_the_four_fonts(client):
+    """Rulings 4304, 4328-4334: at 320 and 1280 px, in the four fonts, with the usual and the larger
+    text: no sideways scroll; the sizes of 4328, an eighth larger with «Larger text»; capitals
+    only where 4322-4323 say, the text as typed; a 15-letter word in one line."""
+    looks = {(style, font, size): {"heading_style": style, "font": font, "heading_font": "same", "text_size": size}
+             for style in ("standard", *STYLES) for font in FONTS for size in ("standard", "larger")}
+    found = measure_the_headings(client, {"-".join(key): look for key, look in looks.items()})
+    for (style, font, size) in looks:
+        larger = 1.125 if size == "larger" else 1
+        for width in (320, 1280):
+            home, session, confirm = (found[("-".join((style, font, size)), page, width)]
+                                      for page in ("home", "session", "confirm"))
+            where = (style, font, size, width)
+            for page in (home, session, confirm):
+                assert page["attr"] == (None if style == "standard" else style), where
+                assert page["root"] == 16 * larger, where
+                # No sideways scroll: a 100-character name, a 200-character title (Ruling 4304).
+                assert page["sideways"] <= 0, where
+                # Never the «Other dates» label, an h3, the month's caption or the date tile (4322).
+                for item in page["dates"] + page["h3"] + page["caption"]:
+                    assert item["transform"] == "none", (where, item)
+                for item in page["wd"]:
+                    assert item["transform"] == "uppercase", where  # its own rule, as before
+            h1, h2, row, spot, brand, month = SIZES[(style, width)]
+            assert close(home["h1"][0]["size"], h1 * larger) and close(session["h1"][0]["size"], h1 * larger), where
+            assert close(confirm["h1"][0]["size"], h1 * larger), where
+            assert all(close(item["size"], h2 * larger) for item in home["h2"] + session["h2"]), (
+                where, [(item["typed"], item["size"]) for item in home["h2"] + session["h2"]])
+            assert len(home["month"]) == 2 and all(close(item["size"], month * larger) for item in home["month"])
+            titles = home["row"] + session["row"] + confirm["title"]
+            assert all(close(item["size"], row * larger) for item in titles), where
+            assert close(home["spot"][0]["size"], spot * larger), where
+            assert all(close(item["size"], brand * larger) for item in home["brand"]), where
+            capitals = style == "capitals"
+            headings = (home["h1"] + home["h2"] + home["month"] + home["row"] + home["spot"] + home["brand"]
+                        + home["lead"] + session["h1"] + session["h2"] + session["row"] + confirm["h1"]
+                        + confirm["title"])
+            for item in headings:
+                assert item["transform"] == ("uppercase" if capitals else "none"), (where, item)
+                typed, shown = " ".join(item["typed"].split()), " ".join(item["shown"].split())
+                assert shown == (typed.upper() if capitals else typed), (where, item)
+                # Large leaves the club's name alone (Ruling 4322); the welcome line is checked below.
+                alone = home["lead"] + (home["brand"] if style == "large" else [])
+                if style != "standard" and item not in alone:
+                    assert item["weight"] == "800", (where, item)
+            # The text as typed; capitals from the style (Rulings 4305, 4333), «ß» shown as «SS».
+            assert home["spot"][0]["typed"] == "Kinderflohmarkt"
+            assert confirm["title"][0]["typed"] == "Fest in der Schulstraße"
+            street = "FEST IN DER SCHULSTRASSE" if capitals else "Fest in der Schulstraße"
+            assert confirm["title"][0]["shown"] == street, where
+            # The welcome headline keeps its size; Large and Capitals make it heavier (Ruling 4324).
+            assert home["lead"][0]["weight"] == ("800" if style != "standard" else "700"), where
+            # A word of fifteen letters stays whole at the usual text size (Ruling 4329).
+            if size == "standard":
+                words = [item for item in session["h1"] + home["spot"] + home["row"]
+                         if item["typed"] == "Kinderflohmarkt"]
+                assert len(words) >= 3 and all(item["lines"] == 1 for item in words), (where, words)
+
+
+@needs_chromium
+@pytest.mark.django_db
+def test_in_chromium_the_tracking_and_the_long_welcome_line(client):
+    """Rulings 4323, 4328, 4331: the letter-spacing in px at 1280; a first line of more than 90
+    characters stays as typed in capitals, a short one does not."""
+    found = measure_the_headings(client, {
+        "large": {"heading_style": "large", "font": "rounded"},
+        "capitals": {"heading_style": "capitals", "font": "rounded"},
+        "long": {"heading_style": "capitals", "font": "rounded", "welcome_text": LONG_WELCOME},
+    }, widths=(1280,))
+    large, capitals, long = (found[(name, "home", 1280)] for name in ("large", "capitals", "long"))
+    assert large["h1"][0]["spacing"] == "-0.896px" and large["h1"][0]["height"] == "49.28px"
+    assert large["lead"][0]["size"] == 32 and large["lead"][0]["spacing"] == "-0.64px"  # its own 2rem
+    assert capitals["h1"][0]["spacing"] == "1.12px"
+    assert all(item["spacing"] == "1.02px" for item in capitals["h2"] + capitals["month"])
+    assert all(item["spacing"] == "0.48px" for item in capitals["row"])
+    assert capitals["spot"][0]["spacing"] == "0.72px" and capitals["brand"][0]["spacing"] == "0.96px"
+    assert capitals["lead"][0]["transform"] == "uppercase" and capitals["lead"][0]["weight"] == "800"
+    assert capitals["lead"][0]["spacing"] == "1.28px"  # .04em of its own 2rem
+    assert long["lead"][0]["transform"] == "none" and long["lead"][0]["weight"] == "700"
+    assert long["lead"][0]["shown"] == long["lead"][0]["typed"]
+    assert long["h1"][0]["transform"] == "uppercase"
