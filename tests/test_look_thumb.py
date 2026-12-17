@@ -14,9 +14,10 @@ BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font":
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
         "dark_mode": "auto", "edge": "straight"}
-# Every class the picture may carry (Ruling 2530).
+# Every class the picture may carry (Ruling 2530; the dark palette's, 2562).
 CLASSES = {"thumb-rounded", "thumb-classic", "thumb-modern", "thumb-legible", "thumb-light",
-           "thumb-curve", "thumb-slant", "thumb-wave", "thumb-outline", "thumb-bold", "thumb-glow"}
+           "thumb-curve", "thumb-slant", "thumb-wave", "thumb-outline", "thumb-bold", "thumb-glow",
+           "thumb-dark"}
 # Every custom property, in this order, each a colour or a length from the table.
 PROPERTY = re.compile(r"--thumb-(bg|glow-a|glow-b|band|line|card|text|accent|second|radius):"
                       r"(#[0-9a-f]{6}|[248]px)")
@@ -182,6 +183,15 @@ def test_always_dark_draws_the_dark_palette():
 @pytest.mark.parametrize("mode", ["auto", "off", "night"])
 def test_every_other_mode_draws_the_light_palette(mode):
     assert thumb(dark_mode=mode) == thumb()
+
+
+@pytest.mark.parametrize(("mode", "dark"), [("on", True), ("auto", False), ("off", False), ("on;", False)])
+@pytest.mark.parametrize("header", ["light", "colour"])
+def test_the_dark_palette_has_its_class(mode, dark, header):
+    """Ruling 2562: only «Always dark» draws the dark palette, and says so, for its lines."""
+    found = classes(thumb(dark_mode=mode, header=header))
+    assert ("thumb-dark" in found) is dark
+    assert ("thumb-light" in found) is (header == "light")
 
 
 @pytest.mark.parametrize("accent", ["red;x", "", "#12345", "url(x)", None])
@@ -354,7 +364,8 @@ def test_each_own_style_and_earlier_look_shows_its_own_picture(admin_client):
         assert PICTURE.findall(button) == [picture(look_thumb(look))]
         # Before the label, as the dot was (Ruling 2529).
         assert f'{picture(look_thumb(look))}<span class="appearance-preset-label">' in button
-    # Every picture is its look's: twelve different ones.
+    # Every own style's picture is its look's: six different ones. The earlier looks repeat them,
+    # as they differ only in the text size, which the picture does not show (Ruling 2566).
     assert len({PICTURE.search(button).group(0) for button in found["own"]}) == 6
 
 
@@ -432,7 +443,20 @@ def test_the_pictures_add_no_query(admin_client, monkeypatch):
 
 @pytest.mark.django_db
 def test_each_picture_is_drawn_once_per_page(admin_client, monkeypatch):
+    """Each once on the first page; on every page after, the ready-made ones not again (2561)."""
     many()
+    thumbs.preset_thumbs.cache_clear()
+    drawn = counting(monkeypatch)
+    editor(admin_client)
+    assert len(drawn) == 9 + 6 + 6
+    editor(admin_client)
+    assert len(drawn) == 9 + 6 + 6 + 6 + 6
+
+
+# --- what a page does not show it does not draw (Ruling 2561) -------------------------------------
+
+def counting(monkeypatch) -> list:
+    """Every look drawn from now on, wherever the drawing is asked for."""
     drawn = []
 
     def counted(values):
@@ -440,8 +464,49 @@ def test_each_picture_is_drawn_once_per_page(admin_client, monkeypatch):
         return look_thumb(values)
 
     monkeypatch.setattr(theming_admin, "look_thumb", counted)
+    monkeypatch.setattr(thumbs, "look_thumb", counted)
+    return drawn
+
+
+@pytest.mark.django_db
+def test_a_viewers_editor_draws_only_the_ready_made_pictures(client, monkeypatch):
+    """A viewer sees the ready-made row only (2530): the twelve pictures of the rows it never
+    sees are not drawn (the review counted 21 drawn and 9 shown)."""
+    many()
+    viewer = staff_client(client, "view_appearance")
+    drawn = counting(monkeypatch)
+    html = editor(viewer)
+    assert html.count('class="look-thumb') == 9
+    assert [values for values in drawn if values not in PRESETS] == []
+
+
+@pytest.mark.django_db
+def test_the_ready_made_pictures_are_not_drawn_again_per_request(admin_client, monkeypatch):
+    editor(admin_client)  # whatever ran before, they are drawn by now
+    drawn = counting(monkeypatch)
     editor(admin_client)
-    assert len(drawn) == 9 + 6 + 6
+    editor(admin_client)
+    assert [values for values in drawn if values in PRESETS] == []
+    # From nothing: once each, for every request after.
+    thumbs.preset_thumbs.cache_clear()
+    editor(admin_client)
+    editor(admin_client)
+    assert drawn == list(PRESETS)
+
+
+@pytest.mark.django_db
+def test_the_drawn_pictures_serve_every_language(admin_client):
+    """The picture holds no words, so one drawing serves English and German; the names stay lazy."""
+    Appearance.load()
+    found = {}
+    for language in ("en", "de", "en"):
+        buttons = rows(admin_client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE=language).content.decode())["ready"]
+        pictures = [PICTURE.search(button) for button in buttons]
+        found[language] = [(picture.group(0), button[picture.end():].removesuffix("</button>").strip())
+                           for picture, button in zip(pictures, buttons, strict=True)]
+    assert [name for _picture, name in found["en"]][:3] == ["Forest", "Lake", "Berry"]
+    assert [name for _picture, name in found["de"]][:3] == ["Wald", "See", "Beere"]
+    assert [picture for picture, _name in found["en"]] == [picture for picture, _name in found["de"]]
 
 
 @pytest.mark.django_db
@@ -557,12 +622,49 @@ def test_the_card_styles():
     assert rule(".thumb-outline .thumb-card") == (
         "box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--thumb-text) 30%,transparent)")
     assert rule(".thumb-bold .thumb-card") == (
-        "box-shadow:inset 0 0 0 2px var(--thumb-text),2px 2px 0 var(--thumb-line)")
-    # The bold line's 2px: «Aa» a pixel lower, the bar and the dot a pixel lower.
-    assert rule(".thumb-bold .thumb-card::before") == "top:1px"
-    assert rule(".thumb-bold .thumb-bar,.thumb-bold .thumb-dot") == "bottom:2px"
+        "height:22px;box-shadow:inset 0 0 0 2px var(--thumb-text),2px 2px 0 var(--thumb-line)")
+    # The bold line's 2px: the card 2px taller, «Aa» 2px lower in it (2564).
+    assert rule(".thumb-bold .thumb-card::before") == "top:2px"
     cards = rule(".thumb-card") + rule(".thumb-outline .thumb-card") + rule(".thumb-bold .thumb-card")
     assert "border:" not in cards and "border-width" not in cards
+
+
+def px(selector, name) -> int:
+    """The length ``name`` of the rule for ``selector``, in px."""
+    return int(re.search(rf"(?:^|;){name}:(-?\d+)(?:px)?(?:;|$)", rule(selector)).group(1))
+
+
+def test_the_bold_card_has_room_inside_its_lines():
+    """Ruling 2564: its two 2 px lines, the 13 px «Aa» and the 4 px bar came to 21 px in a 20 px
+    card. It is 2 px taller, upwards, so «Aa», the bar and the dot sit where they sit on every
+    other card, with the 2 px line above them, and a pixel of air and the 2 px line below."""
+    line, letters, bar = 2, 13, 4  # bold's line; «Aa»'s 13px/1 line; the bar's height
+    height = px(".thumb-bold .thumb-card", "height")
+    top = px(".thumb-bold .thumb-card::before", "top")
+    foot = px(".thumb-bar", "bottom")
+    assert top >= line and foot > line  # «Aa» under the top line, the bar clear of the bottom one
+    assert top + letters + bar + foot <= height
+    # Nothing moves on the other cards, and on bold only the lines: its foot, «Aa», the bar and
+    # the dot are where every card has them.
+    assert (px(".thumb-card", "height"), px(".thumb-card", "bottom"), px(".thumb-card::before", "top")) == (20, 5, 0)
+    assert height - top == px(".thumb-card", "height") - px(".thumb-card::before", "top")
+    assert "bottom" not in rule(".thumb-bold .thumb-card") and foot == px(".thumb-dot", "bottom") == 3
+    assert ".thumb-bold .thumb-bar" not in css() and ".thumb-bold .thumb-dot" not in css()
+
+
+def test_the_dark_pages_lines_and_shadow():
+    """Ruling 2562: on a dark picture the light band's line and the soft card's shadow are as
+    site.css's dark --line and --shadow, not black."""
+    site = (ROOT / "signups/static/signups/site.css").read_text()
+    assert site.count("--line: rgb(255 255 255 / .07);") == site.count("--shadow: none;") == 2
+    assert rule(".thumb-light .thumb-band").endswith(";box-shadow:0 1px rgb(0 0 0/.08)")  # the light one
+    assert rule(".thumb-dark.thumb-light .thumb-band") == "box-shadow:0 1px rgb(255 255 255/.07)"
+    assert rule(".thumb-dark .thumb-card") == "box-shadow:none"
+    # Before the outlined and bold cards' lines, drawn as box-shadows, so they win: the site
+    # keeps the bold card's offset shadow in the dark too (theme.py's --card-shadow).
+    sheet = css()
+    assert (sheet.index(".thumb-card{") < sheet.index(".thumb-dark .thumb-card{")
+            < sheet.index(".thumb-outline .thumb-card{") < sheet.index(".thumb-bold .thumb-card{"))
 
 
 def test_the_glow():
@@ -594,6 +696,12 @@ def test_forced_colours():
     # Lines inside their boxes, which move nothing: «Aa» and the bar stay apart (2550i).
     assert rule(".thumb-card,.thumb-bar,.thumb-dot", inside) == "outline:1px solid CanvasText;outline-offset:-1px"
     assert css().index(SUPPORTS) < css().index(FORCED)  # after the masks, so it wins
+
+
+def test_forced_colours_draw_no_backplate_behind_the_letters():
+    """Ruling 2563: Chrome's backplate behind «Aa» hid the card's top outline. The letters keep
+    their own colours, which here are the system's text colour, so there is no backplate."""
+    assert rule(".thumb-card::before", block(FORCED)) == "forced-color-adjust:none;color:CanvasText"
 
 
 def test_every_class_and_property_it_draws_is_one_the_picture_carries():

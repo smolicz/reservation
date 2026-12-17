@@ -1,8 +1,13 @@
 """The small picture of a look on the editor's style buttons (round 69, Rulings 2502, 2504,
-2521-2530): its colours from the look's palette, as custom properties, and its shapes as
-classes from tables. No stored string reaches either: an unknown value is its field's default."""
+2521-2530, 2561, 2562): its colours from the look's palette, as custom properties, and its
+shapes as classes from tables. No stored string reaches either: an unknown value is its field's
+default."""
+from functools import cache
+from types import MappingProxyType
+
 from theming.models import Appearance, normalise_heading
 from theming.palette import build_palettes, normalize_hex
+from theming.presets import PRESETS
 from theming.theme import DEFAULT_ACCENT, FONT_STACKS, edge_of, second_colour_of
 
 # The corners scaled to the picture; an unknown value is soft.
@@ -20,8 +25,8 @@ def look_thumb(values: dict) -> dict:
     """The picture of ``values``: a look's fields as a button's row holds them, or a ready-made
     style's seven, drawn with the defaults for the rest (soft cards, a straight edge, the light
     palette). ``vars`` is the ``style`` attribute, each property a ``#rrggbb`` from the palette or
-    a length from RADII; ``classes`` names the letters, the light header, the edge, the cards and
-    the glow; ``second`` whether there is a second colour's dot."""
+    a length from RADII; ``classes`` names the letters, the light header, the edge, the cards, the
+    glow and the dark palette; ``second`` whether there is a second colour's dot."""
     try:
         accent = normalize_hex(values.get("accent"))
     except ValueError:
@@ -32,7 +37,8 @@ def look_thumb(values: dict) -> dict:
     coloured = values.get("header") == Appearance.Header.COLOUR
     light, dark = build_palettes(accent, tinted=background == Appearance.Background.TINTED,
                                  coloured_header=coloured, second=second or None, glow=glow)
-    palette = dark if values.get("dark_mode") == Appearance.DarkMode.ON else light
+    always_dark = values.get("dark_mode") == Appearance.DarkMode.ON
+    palette = dark if always_dark else light
     # The heading letters, resolved as theme_from resolves them.
     font = values.get("font")
     heading = normalise_heading(font, values.get("heading_font"))
@@ -52,9 +58,18 @@ def look_thumb(values: dict) -> dict:
         EDGES.get(edge),
         CARDS.get(values.get("card_style")),
         "thumb-glow" if glow else None,
+        "thumb-dark" if always_dark else None,  # the dark pages' lines and shadows (Ruling 2562)
     ]
     return {
         "vars": ";".join(f"--thumb-{name}:{value}" for name, value in colours),
         "classes": " ".join(name for name in classes if name),
         "second": bool(second),
     }
+
+
+@cache
+def preset_thumbs() -> tuple:
+    """The ready-made styles' pictures in PRESETS' order, drawn once per process and read only
+    (Ruling 2561): they hold no words, so one drawing serves every language, and the styles'
+    names stay lazy in PRESETS."""
+    return tuple(MappingProxyType(look_thumb(preset)) for preset in PRESETS)

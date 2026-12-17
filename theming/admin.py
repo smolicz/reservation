@@ -38,7 +38,7 @@ from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
 from theming.presets import PRESETS
 from theming.theme import COVER_POSITIONS, Cover, cover_style_of, cover_tint_of, second_colour_of, theme_from
-from theming.thumbs import look_thumb
+from theming.thumbs import look_thumb, preset_thumbs
 
 # A valid 1x1 transparent GIF: the editor's script fills in the chosen cover file.
 BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
@@ -746,20 +746,25 @@ class AppearanceAdmin(admin.ModelAdmin):
     def render_change_form(self, request, context, add=False, change=False, form_url="", obj=None):
         preview_url = reverse("admin:theming_appearance_preview")
         look = _look_of(obj)  # never None: there is no add page
-        # Each with its picture, built here: their labels are lazy (Ruling 2521).
-        context["presets"] = [{**preset, "thumb": look_thumb(preset)} for preset in PRESETS]
+        can_change = self.has_change_permission(request, obj)
+        # Each with its picture, drawn once per process; the dicts are built here, as their
+        # labels are lazy (Rulings 2521, 2561).
+        context["presets"] = [{**preset, "thumb": thumb}
+                              for preset, thumb in zip(PRESETS, preset_thumbs(), strict=True)]
         # Fresh, as save_model reads it: a read between a save's cache clear and its commit
         # can put the replaced look back in the cache, which would hide it here (Ruling 153).
         saved = _stored_look() or _look_of(Appearance.load())
         # Never cached (Ruling 405); read once, by the form, whose plan choice shows them too.
         styles = context["adminform"].form.styles
-        context["earlier_looks"] = earlier_looks_for_row(saved, styles)
-        context["saved_styles"] = saved_styles_for_row(styles)
+        # Only those who may change the look see these two rows, so only for them are they
+        # built, pictures and all (Rulings 2530, 2561).
+        context["earlier_looks"] = earlier_looks_for_row(saved, styles) if can_change else []
+        context["saved_styles"] = saved_styles_for_row(styles) if can_change else []
         _note_a_left_out_pattern(context["adminform"].form, saved)
         _note_an_ended_notice(context["adminform"].form)
         # While a plan runs the families see it, not the look below: the editor says so to
         # those who edit it (Rulings 814, 837). The previews keep the club's own look.
-        context["plan_notice"] = running_plan_notice() if self.has_change_permission(request, obj) else ""
+        context["plan_notice"] = running_plan_notice() if can_change else ""
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,
