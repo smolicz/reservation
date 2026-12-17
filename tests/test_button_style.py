@@ -651,6 +651,7 @@ def sheet():
 
 
 MAIN = ':is(main button[type="submit"], .button):not(.secondary, .danger)'
+BAR = ".button.signup-bar:not(.secondary, .danger)"
 HOVER = ':is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger'
 
 
@@ -661,8 +662,9 @@ def declared(selector, context=("@media screen",)):
     return found[0]
 
 
-def test_the_sheet_stays_within_its_cap():
-    assert 0 < BUTTONS_CSS.stat().st_size <= 2400
+def test_the_sheet_stays_within_its_cap_of_2450_bytes():
+    """2400 bytes, raised to 2450 by Ruling 3954a for the bar's colours in forced colours."""
+    assert 0 < BUTTONS_CSS.stat().st_size <= 2450
 
 
 def test_every_rule_is_on_screen_but_the_forced_colours_one():
@@ -671,7 +673,7 @@ def test_every_rule_is_on_screen_but_the_forced_colours_one():
     assert found
     for context, selector, _declarations in found:
         if context == ("@media (forced-colors: active)",):
-            assert selector == f"[data-buttons] {MAIN}"
+            assert selector in (f"[data-buttons] {MAIN}", f"[data-buttons] {BAR}"), selector
         else:
             assert context[0] == "@media screen", (context, selector)
     css = re.sub(r"/\*.*?\*/", "", sheet(), flags=re.S)
@@ -740,6 +742,19 @@ def test_forced_colours_draw_the_systems_button_with_a_line():
     """Ruling 3908 as 3925a words it: the browser's colours, a 2px line, no shadow."""
     assert declared(f"[data-buttons] {MAIN}", ("@media (forced-colors: active)",)) == {
         "border": "2px solid ButtonText", "box-shadow": "none"}
+
+
+def test_forced_colours_give_the_bar_the_colours_filled_gives_it():
+    """Ruling 3954a: the tinted and outlined colours (0,3,2) and the outlined bar's card (0,4,0)
+    outweigh signup-bar.css's ButtonText on ButtonFace (0,1,0), so Chromium forced the bar's words
+    to the link colour; the forced block puts them back, after the sheet's own bar rules and as
+    heavy. signup-bar.css still says what Filled shows."""
+    forced = ("@media (forced-colors: active)",)
+    assert declared(f"[data-buttons] {BAR}", forced) == {"color": "ButtonText", "background": "ButtonFace"}
+    assert specificity(f"[data-buttons] {BAR}") == (0, 4, 0) >= specificity(f'[data-buttons="tinted"] {MAIN}')
+    assert sheet().index("@media (forced-colors: active)") > sheet().index(f'[data-buttons="outlined"] {BAR}')
+    assert "  .signup-bar { color: ButtonText; background: ButtonFace; border: 2px solid ButtonText; }" in (
+        ROOT / "signups/static/signups/signup-bar.css").read_text()
 
 
 def specificity(selector):
@@ -1034,7 +1049,7 @@ def test_the_bar_rule_fits_the_sheets_cap():
 
 # --- in Chromium (Rulings 3912, 3925a, 3927, 3929; plan task 6) ------------------------------------
 
-from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
+from tests.test_organisers_pages_tidy import VISIT, in_chromium, needs_chromium, site  # noqa: E402
 from tests.test_the_session_page import LONG  # noqa: E402
 from theming.palette import contrast  # noqa: E402
 
@@ -1167,3 +1182,60 @@ def test_in_chromium_the_four_styles_light_and_dark(client):
             lines = (seen[("session", width)]["main"]["line"], seen[("session", width)]["secondary"]["line"])
             secondary = found[(mode, "filled")][("session", width)]["secondary"]["line"]
             assert lines == (("2px", "1px") if style == "outlined" else (lines[0], secondary)), (where, width)
+
+
+# --- in forced colours, the phone's bar (Ruling 3954a) ----------------------------------------------
+
+import json  # noqa: E402
+import subprocess  # noqa: E402
+
+# The suite's visit, each page in forced colours as a Windows contrast theme draws it, in the
+# system's light or dark colours.
+NEW_PAGE = "const page = await context.newPage();"
+FORCED_VISIT = VISIT.replace(
+    NEW_PAGE, NEW_PAGE + ' await page.emulateMedia({ forcedColors: "active", colorScheme: visit.scheme });')
+# The bar as Chromium draws it, and what ButtonText and ButtonFace are in this theme.
+BAR_FORCED = r"""() => {
+  const bar = document.querySelector(".signup-bar");
+  const s = getComputedStyle(bar);
+  const probe = document.createElement("span");
+  probe.style.cssText = "color: ButtonText; background: ButtonFace; forced-color-adjust: none";
+  document.body.append(probe);
+  const system = getComputedStyle(probe);
+  const out = { forced: matchMedia("(forced-colors: active)").matches, shown: s.display !== "none",
+                color: s.color, bg: s.backgroundColor, line: s.borderTopWidth, lineColour: s.borderTopColor,
+                buttonText: system.color, buttonFace: system.backgroundColor };
+  probe.remove();
+  return out;
+}"""
+
+
+@needs_chromium
+@pytest.mark.django_db
+def test_in_forced_colours_the_bar_is_the_systems_button_in_every_style(client):
+    """Ruling 3954a: at 390 px, in the system's light and dark colours, the bar's words and fill are
+    ButtonText on ButtonFace in all four styles, as Filled shows them; before, tinted and outlined
+    turned its words to the link colour."""
+    session = make_session(title="Basteln", description=LONG)  # the form below the screen: the bar shows
+    url = reverse("session_detail", args=[session.public_id])
+    assert VISIT.count(NEW_PAGE) == FORCED_VISIT.count("forcedColors") == 1
+    sites, visits = {}, []
+    for mode, look in LOOKS.items():
+        for style in ("filled", *STYLES):
+            set_appearance(accent="#e4572e", buttons=style, card_style="soft", **look)
+            cache.clear()
+            sites[f"{mode}-{style}"] = site(client, [url])
+            visits.append({"site": f"{mode}-{style}", "url": url, "width": 390, "scheme": mode, "measure": BAR_FORCED})
+    out = subprocess.run(["node", "-e", FORCED_VISIT], input=json.dumps({"sites": sites, "visits": visits}),
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr
+    seen = dict(zip(sites, json.loads(out.stdout), strict=True))
+    for mode in LOOKS:
+        filled = seen[f"{mode}-filled"]
+        assert filled["forced"] and filled["shown"], mode
+        assert (filled["color"], filled["bg"]) == (filled["buttonText"], filled["buttonFace"]), mode
+        for style in STYLES:
+            bar = seen[f"{mode}-{style}"]
+            assert bar["forced"] and bar["shown"], (mode, style)
+            assert (bar["color"], bar["bg"]) == (filled["color"], filled["bg"]), (mode, style, bar)
+            assert (bar["line"], bar["lineColour"]) == ("2px", filled["buttonText"]), (mode, style)

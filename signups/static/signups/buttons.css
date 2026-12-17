@@ -1,5 +1,4 @@
-/* The families' main buttons tinted, outlined or bold (round 84), linked after the page's sheets
-   only for those. Colours: the theme's --btn-*, --accent-edge and --text. Print as before. */
+/* Round 84's main buttons when not filled. Print as before. */
 @media screen {
 [data-buttons="tinted"] :is(main button[type="submit"], .button):not(.secondary, .danger) {
   color: var(--btn-ink); background: var(--btn-tint); border-color: var(--btn-tint);
@@ -24,7 +23,8 @@
 [data-buttons="bold"] .button.signup-bar:not(.secondary, .danger) { box-shadow: 0 -2px 12px rgb(0 0 0 / .12); }
 :is([data-buttons="tinted"], [data-buttons="outlined"]) .signup-bar:focus-visible { outline-color: var(--btn-ink); }
 }
-/* The system's own button, with a line (Ruling 3908). */
+/* The system's button, a line (Ruling 3908); the bar's colours as Filled's (3954a). */
 @media (forced-colors: active) {
   [data-buttons] :is(main button[type="submit"], .button):not(.secondary, .danger) { border: 2px solid ButtonText; box-shadow: none; }
+  [data-buttons] .button.signup-bar:not(.secondary, .danger) { color: ButtonText; background: ButtonFace; }
 }
