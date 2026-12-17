@@ -913,3 +913,40 @@ def test_in_chromium_a_navy_second_colour_keeps_its_hue_on_a_plain_dark_page(cli
             assert contrast(palette.second_edge, palette.card) >= UI_MIN, where
             assert hue_apart(_oklch(palette.second_edge)[2], navy_hue) <= 0.5, where
 
+
+
+# --- the picture's tint on paper (Ruling 4761d) ----------------------------------------------------
+
+import theming.thumbs  # noqa: E402
+from tests.test_look_thumb import BASE as THUMB_BASE, properties  # noqa: E402
+from theming.thumbs import look_thumb  # noqa: E402
+
+
+@pytest.mark.parametrize("accent", [*TINT_SWEEP, "#00ff88", "#f2c400"])
+def test_the_pictures_tint_on_paper_is_as_before(accent):
+    """Ruling 4761d: the picture's tint on paper is the tint the pages draw, worked out from paper's
+    own palette as before. The tint reads the page, the cards and the club colour, which paper leaves
+    as they are, so the plain palette gives the same."""
+    for header, second, dark_mode in product(("light", "colour", "second"), ("", "#1b2a5e"), ("auto", "on")):
+        look = {**THUMB_BASE, "accent": accent, "background": "paper", "header": header, "second_colour": second,
+                "dark_mode": dark_mode, "buttons": "tinted"}
+        # The band as the pages draw it: "second" without a second colour is the club colour's.
+        on_paper = build_palettes(accent, coloured_header=header != "light", second=second or None, paper=True,
+                                  second_header=header == "second")[1 if dark_mode == "on" else 0]
+        towards = WHITE if dark_mode == "on" else BLACK
+        assert properties(look_thumb(look))["fill"] == button_tint(on_paper, towards, True)[0], (header, second, dark_mode)
+
+
+def test_the_picture_builds_one_pair_of_palettes(monkeypatch):
+    """Ruling 4761d: paper's palette, built for the tint alone, has gone; the picture is drawn from
+    one pair of palettes."""
+    calls = []
+    real = theming.thumbs.build_palettes
+
+    def counted(*args, **kwargs):
+        calls.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(theming.thumbs, "build_palettes", counted)
+    look_thumb({**THUMB_BASE, "accent": "#00ff88", "background": "paper", "buttons": "tinted"})
+    assert len(calls) == 1 and not calls[0].get("paper")

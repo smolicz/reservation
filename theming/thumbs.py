@@ -58,13 +58,11 @@ def look_thumb(values: dict) -> dict:
     colours += [("band", palette.header), ("line", palette.edge), ("card", palette.card),
                 ("text", palette.text), ("accent", palette.accent)]
     buttons = values.get("buttons")
-    if buttons == Appearance.ButtonStyle.TINTED:  # the pages' own tint (Ruling 3930)
+    if buttons == Appearance.ButtonStyle.TINTED:  # the pages' own tint (Rulings 3930, 4703)
+        # It reads the page, the cards and the club colour, which paper leaves as they are, and on
+        # paper the grain's strongest pixel too (Ruling 4761d).
         paper = background == Appearance.Background.PAPER
-        # On paper from the page's palette, whose link (the tint's fallback) is stepped for the
-        # grain; the picture's other colours stay plain (Ruling 3954c).
-        pages = build_palettes(accent, coloured_header=header != "light", second=second or None,
-                               paper=True, second_header=header == "second")[1 if always_dark else 0] if paper else palette
-        tint, _hover, _ink = button_tint(pages, WHITE if always_dark else BLACK, paper)
+        tint, _hover, _ink = button_tint(palette, WHITE if always_dark else BLACK, paper)
         colours.append(("fill", tint))
     elif buttons == Appearance.ButtonStyle.OUTLINED:  # the card through it, a line as the pages'
         colours += [("fill", palette.card), ("ring", palette.edge)]
