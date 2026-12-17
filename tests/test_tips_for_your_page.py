@@ -321,7 +321,7 @@ def test_the_height_migration_needs_no_row():
 
 import dataclasses  # noqa: E402
 import itertools  # noqa: E402
-from datetime import date, datetime, timedelta  # noqa: E402
+from datetime import UTC, date, datetime, timedelta  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
 
 from django.utils import timezone, translation  # noqa: E402
@@ -719,10 +719,14 @@ def test_a_notice_still_shown_or_none_is_no_tip(text, until):
 
 
 def test_the_notice_ends_by_the_clubs_calendar():
-    """Just after midnight in Zurich the 16th has passed, though it is still the 16th in UTC."""
+    """Just after midnight in Zurich the 16th has passed, though it is still the 16th in UTC.
+    3352d: the times are the server's, in UTC, as `timezone.now()` gives them, so a check by
+    their own date instead of the club's would fail here."""
     look = a_look(notice_text="Summer break", notice_until=date(2026, 12, 16))
-    just_after = datetime(2026, 12, 17, 0, 30, tzinfo=ZURICH)
-    just_before = datetime(2026, 12, 16, 23, 30, tzinfo=ZURICH)
+    just_after = datetime(2026, 12, 16, 23, 30, tzinfo=UTC)  # 00:30 on the 17th in Zurich
+    just_before = datetime(2026, 12, 16, 22, 30, tzinfo=UTC)  # 23:30 on the 16th in Zurich
+    assert just_after.astimezone(ZURICH).date() == date(2026, 12, 17)
+    assert just_before.astimezone(ZURICH).date() == date(2026, 12, 16)
     assert "notice" in keys(tips(look, just_after))
     assert "notice" not in keys(tips(look, just_before))
 
