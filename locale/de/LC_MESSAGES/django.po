@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 11:22+0100\n"
+"POT-Creation-Date: 2026-12-17 11:30+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2122,6 +2122,14 @@ msgstr "Gespeichert: %(people)s"
 
 msgid "Signed up"
 msgstr "Angemeldet"
+
+#. Translators: on the page of a sign-up not confirmed yet, when places are left but too few for the party: confirming puts it on the waiting list (Ruling 4561a).
+msgid ""
+"Not enough places are left for your party at the moment. When you confirm, "
+"you are put on the waiting list."
+msgstr ""
+"Im Moment sind nicht mehr genügend Plätze für Ihre Anmeldung frei. Wenn Sie "
+"bestätigen, kommen Sie auf die Warteliste."
 
 msgid "Waiting for confirmation"
 msgstr "Wartet auf Bestätigung"

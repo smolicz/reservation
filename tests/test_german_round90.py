@@ -91,7 +91,6 @@ def test_the_sent_page_shows_the_real_room_in_german(client):
     assert few(2) in html and FULL not in html
 
 
-@pytest.mark.xfail(reason="German written by the main session", strict=False)
 def test_the_manage_pages_sentence_for_too_few_places_in_german(client):
     signup = make_signup(session_with(10, 8), status=Signup.Status.PENDING, adults=4, children=0)
     html = client.get(reverse("manage", args=[signup.token]), **DE).content.decode()
