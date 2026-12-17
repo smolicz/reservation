@@ -325,3 +325,52 @@ def test_the_readme_and_the_modules_guide_say_it():
     assert ("A party bigger than the whole session still gets `FULL`, and the page then opens the sign-up's own "
             "page.") in " ".join(modules.split())
 
+
+# --- task 4: the sheet's Copy under its code (Rulings 5104, 5133) --------------------------------
+
+from tests.test_appearance_admin import set_appearance  # noqa: E402
+from tests.test_look_on_one_sheet import on_sheet  # noqa: E402
+
+# Each small swatch's Copy, its code and its line; and whether the page scrolls sideways.
+SUB_COPIES = r"""() => {
+  const box = (el) => el.getBoundingClientRect();
+  return {
+    subs: [...document.querySelectorAll(".sub")].map((dd) => {
+      const copy = dd.querySelector(".copy"), code = dd.querySelector("code");
+      return { shown: !copy.hidden && box(copy).width > 0, copyTop: box(copy).top, copyLeft: box(copy).left,
+               copyHeight: box(copy).height, codeBottom: box(code).bottom, codeHeight: box(code).height,
+               ddLeft: box(dd).left };
+    }),
+    scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
+  };
+}"""
+# Only the glow has small swatches (Ruling 5133); with the second header, outlined buttons and
+# always dark too, the sheet is at its fullest.
+SUB_LOOKS = {
+    "glow": {"background": "glow"},
+    "glow and more": {"background": "glow", "header": "second", "second_colour": "#1d3557", "buttons": "outlined",
+                      "dark_mode": "on"},
+}
+
+
+@needs_chromium
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize("look", SUB_LOOKS)
+def test_on_the_sheet_a_small_swatchs_copy_sits_under_its_code(admin_client, look, language):
+    """Ruling 5104: from 320 to 1280 px the glow's Copy stands at the left of its line, under its
+    code, 44 px high; the code keeps to one line and nothing scrolls sideways. Copy buttons show
+    only where there is a clipboard (Ruling 5133)."""
+    set_appearance(**SUB_LOOKS[look])
+    visits = [{"width": width, "url": "/admin/theming/appearance/sheet/", "clipboard": True, "measure": SUB_COPIES}
+              for width in (320, 360, 390, 600, 768, 1024, 1280)]
+    for visit, found in zip(visits, on_sheet(admin_client, visits, {"HTTP_ACCEPT_LANGUAGE": language}), strict=True):
+        where = (look, language, visit["width"])
+        seen = found["measured"]
+        shown = [sub for sub in seen["subs"] if sub["shown"]]
+        assert len(shown) >= 2, (where, seen)
+        for sub in shown:
+            assert sub["copyTop"] >= sub["codeBottom"], (where, sub)
+            assert abs(sub["copyLeft"] - sub["ddLeft"]) <= 1, (where, sub)
+            assert sub["copyHeight"] >= 44 and sub["codeHeight"] < 24, (where, sub)
+        assert seen["scrollWidth"] <= seen["clientWidth"], where
+
