@@ -240,3 +240,14 @@ These amend §2, §2b and §6; where they differ, they win.
     (a timer) come on top.
   - Without its comments the code is 1,692 bytes, against 1,369 before the review. Getting
     under 1,700 with the comments would mean minifying, as 2150f found for pick.js.
+
+## 9. The buttons stay on their own line (Ruling 2267, declined)
+
+The design critique asked whether Previous and Next could share the month name's line and give
+back their row (about 54 px at 390). Measured on the demo page at 390 and 320: the row is 48 px,
+the caption 34 px below it, the box 481 px high. Placed at the caption line's end, the buttons
+would sit exactly where the next month peeks in (from x 325 at 390), so the peeking month's name
+(«Jan…») would slide under the Next button, and at 320 the month name itself would have to wrap
+or be cut to leave the buttons' 96 px plus their gap. Keeping 44 px targets, the peek, and whole
+month names matters more than the 54 px; the row is shown only while the months overflow, so on
+a wide screen nothing changes. Nothing is built.
