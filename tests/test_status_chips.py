@@ -435,6 +435,18 @@ def test_a_series_without_room_shows_its_next_date_with_the_waiting_list(client,
 
 
 @pytest.mark.django_db
+def test_a_date_without_a_maximum_has_room(client, frozen):
+    """Ruling 3552g: a date of the series without a limit can always be signed up for."""
+    own = at(9, title="Own", max_people=10)
+    forest(1, places=2, taken=2)
+    open_ended = forest(4)
+    forest(8, places=10)
+    rows, part = more_of(client, own)
+    assert rows == [(open_ended.pk, None)]
+    assert tile(open_ended) in row_of(part, open_ended) and "chip" not in row_of(part, open_ended)
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize("page", ["elsewhere", "past", "under way", "called off"])
 def test_a_past_under_way_or_called_off_date_is_never_the_one_shown(client, frozen, page):
     """Each with room, each passed over: only dates that can still be signed up for count,
