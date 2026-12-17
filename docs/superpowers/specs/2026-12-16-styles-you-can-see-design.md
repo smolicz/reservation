@@ -189,3 +189,91 @@ Nothing new to translate: the picture holds no words.
   second colour's dot, the colours as the pages read them and the default colour's picture for
   a stored value that is not a colour; in `test_earlier_looks` the picture and its `flex:none`;
   in `test_german_round29` each name after its picture.
+
+## 7. The review (Rulings 2561–2567)
+
+- **2561 — performance.** Wrong: a view-only organiser's editor drew 21 pictures and showed 9,
+  and every request drew the nine ready-made pictures again. Changed: `render_change_form`
+  builds «Your styles» and «Recently used» only with change permission, the only case in which
+  the template shows them (`{% if … and has_change_permission %}`); the nine ready-made
+  pictures come from `thumbs.preset_thumbs()`, drawn once per process (2570a, 2570b). The
+  styles' dicts are still made per request, so their names stay lazy. Checked: new tests count
+  every drawing (`counting()`, which patches `look_thumb` in `theming.admin` and in
+  `theming.thumbs`, as the review's probe did): a viewer's editor draws none of the twelve it
+  does not show; two more requests draw no ready-made picture again; from a cleared cache, two
+  requests draw each ready-made picture once; English, German, English show the same pictures
+  under «Forest» and «Wald». The review's probe now prints «drawn 0 shown 9».
+- **2562 — dark looks.** Wrong: the light band's underline (`rgb(0 0 0/.08)`) and the soft
+  card's shadow were black on the «Always dark» pictures, where `site.css` uses
+  `--line: rgb(255 255 255 / .07)` and `--shadow: none` (lines 25–26 and 38–39). Changed:
+  `look_thumb()` adds `thumb-dark` when it draws the dark palette; under it the band's line is
+  `rgb(255 255 255/.07)` and the soft card has no shadow (2570c). Checked: tests that the class
+  comes with «Always dark» only (not «follow the device», «light», nor a stored `on;`), with
+  either header, and that the two rules match site.css's values and come before the outlined
+  and bold cards' rules. In Chromium the two dark recent looks with a light header compute
+  `rgba(255, 255, 255, 0.07) 0px 1px` under the band; the soft one's card has `none`, the
+  outlined one keeps its inset line; the dark bold «Dark» keeps its lines and offset shadow;
+  every light picture computes as before.
+- **2563 — forced colours.** Wrong: Chrome's backplate behind «Aa» covered the card's top
+  outline. Changed: in the forced-colours block, `.thumb-card::before{forced-color-adjust:none;
+  color:CanvasText}` (the `::before` is what draws «Aa»). Checked: a test pins the rule; in
+  Chromium with `forcedColors: 'active'` at 6×, the middle row of the card's top outline over
+  «Aa» had 88–107 light device pixels on each of the 20 pictures with the rule undone and 0
+  with it, apart from the round corners' curve (3–12 pixels on the five round-cornered cards).
+- **2564 — the bold card is cramped.** Wrong: its 2 px lines, the 13 px «Aa» and the 4 px bar
+  made 21 px in a 20 px card: «Aa» reached into the top line (by 0.5 px with the system font,
+  0.17 px with Nunito) and the bar touched the bottom line. Changed: the bold card is 22 px
+  tall, grown upwards, with «Aa» at 2 px; its bar and dot rule is gone (2570d). Checked: a test
+  of the rules' arithmetic (top ≥ the line, bar foot above the line, 2 + 13 + 4 + 3 ≤ 22) and
+  that the soft card's 20 px, 5 px foot and «Aa» at 0 are unchanged; at deviceScaleFactor 6,
+  with the five faces on soft, outlined, bold and flat (2570e) cards, «Aa» in red and the bar
+  green: bold now has 0.5–2.33 px between its top line and «Aa» (Literata 1.83) and 1 px
+  between the bar and its bottom line, and its «Aa», bar and dot are on the same device pixels
+  as the soft card's; soft, flat and outlined are pixel for pixel as before. The outlined card's
+  own top line is reported in 2570f.
+- **2565 — `color-mix()` without a fallback.** Accepted as is: every browser Django 5.2's admin
+  supports has it.
+- **2566 — the test comment.** Wrong: `test_each_own_style_and_earlier_look_shows_its_own_picture`
+  said «twelve different ones» and asserted six, rightly. Changed: the comment says six, and why
+  (the earlier looks differ from the own styles only in text size, which the picture does not
+  show).
+- **2567 — the cap.** Not needed: the sheet is 3,590 bytes with this round's three rules and its
+  header comment, under 3,600, so the cap and its test stay (2570g).
+
+Sub-rulings:
+
+- **2570a — once per process, on first use.** `preset_thumbs()` is a `functools.cache` without
+  arguments, filled by the first editor page, not at import: drawing builds an `Appearance`
+  (for `edge_of`), and a module-level drawing would do so whenever `theming.thumbs` is imported,
+  and tests could not empty it (`cache_clear()`). One object serves every request, so each
+  picture is a read-only `MappingProxyType`; templates and `==` read it as a dict.
+- **2570b — a viewer gets neither row, not just neither row's pictures.** The rows' words and the
+  earlier looks' query are as unseen as the pictures. The form still reads the styles once for
+  its own fields, so a viewer's editor has one query less (the earlier looks) and an
+  organiser's the same. `earlier_looks_for_row` and `saved_styles_for_row` are unchanged.
+- **2570c — `thumb-dark` only for «Always dark»**, the only mode that draws the dark palette
+  (2522). The dark line is `.thumb-dark.thumb-light .thumb-band`, as the light line is the
+  light header's only. `.thumb-dark .thumb-card{box-shadow:none}` stands before the outlined
+  and bold rules, which draw their lines with box-shadow at the same specificity and so win:
+  in the dark an outlined card keeps its line and a bold card its offset shadow, as theme.py's
+  `--card-shadow` gives them on the pages.
+- **2570d — the bold card grows upwards, by its line.** Height 22 px with the foot still at
+  5 px, «Aa» at 2 px, and the bar and dot at every card's 3 px. So «Aa», the bar and the dot
+  are at the same place in the picture on every card, and only bold's frame is 2 px taller.
+  Inside it: 2 px line, «Aa»'s 13 px line, the 4 px bar, 1 px air, 2 px line. This replaces
+  2550e's last sentence (bold moved «Aa», the bar and the dot by 1 px).
+- **2570e — «flat» cards** are read as the soft card on a dark picture, which since 2562 has no
+  shadow; measured with the others.
+- **2570f — the outlined card, measured, not changed.** «Aa» reaches 0.5 px (the system font,
+  Inter on the checking machine) and 0.33 px (Nunito) into its 1 px top line; Literata (0.83 px
+  clear), Figtree and Atkinson clear it; its bar has 2 px above the bottom line. The same before
+  and after this round. 2564 says to move nothing on the other card styles, so it stays; the
+  same method (21 px tall, grown upwards, «Aa» at 1 px) would clear it, for a later ruling.
+- **2570g — the cap stays 3,600 bytes**, as nothing needs 2567's 3,800.
+- **2570h — tests changed, and why.** `CLASSES` gains `thumb-dark` (a new class, 2562).
+  `test_each_picture_is_drawn_once_per_page` counted 21 drawings through `theming.admin` only;
+  the ready-made ones are now drawn in `theming.thumbs` and once per process, so it counts both
+  from a cleared cache: 21 on the first page, 12 on the next (2550l's «nine, six and six per
+  page» becomes this). `test_the_card_styles` pinned the bold card's old rules (no height,
+  «Aa» at 1 px, the bar and dot at 2 px); it pins the new ones. No other test changed.
+- **2570i — no new words.** No msgid added or changed; locale/ untouched.
