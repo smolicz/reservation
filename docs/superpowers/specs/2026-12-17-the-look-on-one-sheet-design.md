@@ -443,3 +443,53 @@ Permissions, methods, escaping, downloads and print (five German worst cases on 
 - **4151i — German (done by the main session).** «Bis zum %(date)s zeigt die Website die
   Vorlage «%(name)s». …» as the catalogue says elsewhere, and «Dunkler gemacht, damit sie als
   Text …» (die Farbe).
+
+### What the fixes decided (Rulings 4151j–4151t)
+
+Built on 324c902, one commit per ruling, each test failing first. Measured in Chromium on the
+dev server (a migrated copy of the check database, port 8754).
+
+- **4151j – The plate in one place.** `Theme.logo_on_plate(mode)` is made of the two pieces the
+  pages draw with: `Theme.coloured_header`, which base.html now asks for `site-header-colour`
+  (site.css's plate on the coloured band), and `Theme._plate_in(mode)`, which `css` and
+  `css_for_mode` now write (PLATE_CSS, dark only). The sheet's band tile asks `coloured_header`,
+  its dark tile `logo_on_plate("dark")` on `dark.header`. Every page and every theme's CSS is
+  byte for byte. In Chromium, for the light, club-colour and second-colour headers, with and
+  without the logo's own plate, following the device and always dark (twelve cases), the dark
+  home page's band and its logo's plate equal the tile. The tile keeps «On a dark page».
+- **4151k – Larger.** Its sizes lead: «Heading: 38 px, bold (29 px on phones) · Subheading:
+  23 px, bold · Text: 19 px», then a new note «With the text size “Standard”: heading 34 px,
+  subheading 20 px, text 17 px.» The «Larger» note's msgid is no longer used. Chromium computes
+  17 and 19.125 px for the text, 33.6 and 37.8 px for the heading (25.6 and 28.8 px at 390 px),
+  20 and 22.5 px for the subheading; the sheet rounds half up as before.
+- **4151l – The status line.** Empty, `.said:empty { padding: 0; clip-path: inset(50%) }`: a box
+  of nothing, still a `role="status"` in the accessibility tree (Chromium finds it by its role
+  before anything is said). Print still leaves it out.
+- **4151m – Under its code** means right after the code and its RGB line, before «Text on it»,
+  the notes and the glows; each glow's Copy already followed its own code. Copy is not printed,
+  so the A4 page is unchanged.
+- **4151n – «Used».** The page and the cards rows mark the page text and the club-colour text
+  (site.css's `a { color: var(--link) }`); the club colour and second colour rows keep their one
+  pair, «as chosen» none.
+- **4151o – «Text on it»** for filled and bold is `on_accent`, in the light swatch and the dark
+  chip, so every style names its words' colour.
+- **4151p – The drawings.** The sample buttons' declarations are buttons.css's for each style
+  (its `outline-offset` left out: the sample takes no focus); the sample cards wear site.css's
+  `.card` line and shadow with its light `--line` and `--shadow` set on `.shape`, the card
+  style's own over them. A test reads both files. So the Corners card is the club's card, soft
+  included, holding the club's button; the Cards sample stays a name for soft cards (4150p).
+- **4151q – The plate's note** shows when the band tile's plate is the pages' (a coloured
+  header) or, with dark pages, when the dark tile's is. With a light header it shows only with
+  the logo's own plate and dark pages. The «On the club colour» tile keeps its plate (4127).
+- **4151r – Dark Copy names.** «Copy %(code)s (%(role)s, dark screens)» for every dark colour,
+  following the device or always dark alike (always dark: every screen shows them), built by
+  `Swatch.copy_name` beside the existing «Copy %(code)s (%(role)s)», whose German stands. The
+  proposal «%(code)s kopieren (%(role)s, dunkle Bildschirme)» is in tests/test_german_round86.py,
+  that test alone xfail.
+- **4151s – One A4 page.** Measured with Chromium's print PDF and a scratch catalogue outside
+  `locale/` (the repository's German and the two new strings): 4144's German worst case 259.2 mm
+  of 267; the review's German variants with filled or bold buttons following the device and a
+  100-character name 262.4 mm (the dark buttons' «Text darauf» line), tinted 258.4 mm; English
+  239–252.6 mm. All one page; nothing trimmed.
+- **4151t – Nothing pinned moved.** site.css, signup-bar.css, buttons.css and every script
+  untouched, no cap raised; base.html renders as before. axe finds nothing on the sheet.
