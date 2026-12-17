@@ -1,7 +1,7 @@
 # Round 92: colours that stay alive («Farben, die lebendig bleiben»)
 
 Date: 2026-12-17. Rulings 4701–4706; builder check 4721… (§3); main session 4740…;
-built 4760a… (§4).
+built 4760a… (§4); code review 4761a… (§5); what the fixer decided 4762a… (§6).
 
 ## 1. Why
 
@@ -225,7 +225,8 @@ Port of the draft built in `bc92/work`; targeted run of 60 theming/hash test fil
 
 ## 4. Built (Rulings 4760a…)
 
-Built test-first in six commits on 358c0e0, one per plan task (the seventh is this section).
+Built test-first in six commits on eef1f93, round 95 included (358c0e0 here before: corrected by
+Ruling 4761c), one per plan task (the seventh is this section).
 Every pin, digest and cap the builder check quotes was re-measured on this tree; where it
 differs, a ruling below says so.
 
@@ -299,16 +300,17 @@ differs, a ruling below says so.
   buttons 5.27, chips 8.83, date tiles 5.38, links and other buttons 4.50, body text 6.96;
   fills and lines: the bar 5.04, filled 4.50, outlined 4.52, bold 13.5 (the tinted fill 1.11,
   3904); focus rings: band 5.94, bar 5.38, the rest 4.50. Large text is held to 3:1 (WCAG): the
-  spotlight's date in a navy second colour's `--second-edge` reads 3.21 on the card, as before
-  this round.
+  spotlight's date in a navy second colour's `--second-edge` reads 3.02 at worst (yellow with a navy
+  second colour on a plain dark page), as before this round (3.21 here before: corrected by Ruling
+  4761b).
 - **4760j — not done.** The second colour's dark edge (`--second-edge`) is still stepped in sRGB,
   so a navy second's spotlight date greys a little (#646e92); lifting it in its hue as 4701
-  lifts the link is left for a later round. No new words, no German test file (4706).
+  lifts the link is left for a later round (done by Ruling 4761b). No new words, no German test file
+  (4706).
 
-The full suite on this tree, once, without `-n`: «2 failed, 11346 passed in 1813.68s»; the two are
-test_heading_style's `test_in_chromium_the_styles_with_the_four_fonts` and
-`test_in_chromium_the_rows_keep_their_words_on_a_true_320_px_phone`, failing before this round
-and fixed in another worktree.
+The full suite on this tree, once, without `-n`, as the review ran it on 6cae641: «11551 passed,
+1 skipped» (Ruling 4761c, which takes the review's run; the line here before was «2 failed, 11346
+passed in 1813.68s»).
 
 ## 5. Code review (Rulings 4761a…)
 
@@ -346,3 +348,74 @@ The main session rules:
   - German: «Auf dem Handy ist die Schaltfläche zum Anmelden unten am Bildschirm immer gefüllt.»
 - **4761f — The year chart keeps the hue too (L5).** `signups/year.py` lifts with
   `lift_until(club, backgrounds, 7.0)` instead of stepping towards white.
+
+## 6. What the fixer decided (Rulings 4762a…)
+
+Built test-first on 8e438bc: one commit for each code ruling of §5, one that corrects the near-grey
+sweep's docstring, one that wraps the new tests' long lines, and this section's, which also corrects
+§4 (4761c).
+
+- **4762a — the light band's chroma floor, measured (4761a).** `LIGHT_BAND_CHROMA = .06` beside the
+  other light-band constants; `dark_header` asks for it instead of GREY_CHROMA. Of round 82's 743
+  colours 66 take the light band, not 73: #a0a080, #c0a080, #c0c0a0, #e0c0a0, #e0e0c0, #ffe0c0 and
+  #ffffe0 (chroma .040–.058) keep the dark band. Tan #d2b48c (.064) and wheat #f5deb3 (.062) keep the
+  light one; cream #fffdd0 and lemon chiffon #fffacd (.058) now take the dark one. The sweep case:
+  4,940 colours within 16 levels of a grey in red and blue (chroma up to .056) and 16 off-whites by
+  name. All take the dark band, and of the 280,767 pairs closer than ΔE .02 that hold a near-grey
+  (chroma below .04) none differ. Before, 15,282 differed, 217 near-greys and 12 of the 16 off-whites
+  took the light band. The only pin that moved is test_dark_band's count (73 → 66). `LIGHT_BEFORE`
+  and `DARK_REST_BEFORE` blank the band and stay.
+- **4762b — the second colour's edge is lifted on glow and paper too (4761b).** «No longer stepped
+  towards white in sRGB» reads as 4701 reads for the link. So `_with_glow` and `_with_paper`, which
+  check the edge again against the glows' corners and the grain, lift it there too, with `_reach`
+  against their own backgrounds. On light pages `_reach` is the step towards black it was. Without a
+  second colour the edge stays the club colour's edge: `second_edge == edge` holds, and those
+  palettes are byte for byte as before. `_with_paper` takes `second` as `_with_glow` does. Yellow
+  with a navy second colour:
+
+  | page | before | now |
+  |---|---|---|
+  | plain | #5f6a8e (chroma .058, 3.02:1) | #5469a2 (.094 of navy's .095, 3.01) |
+  | tinted | #646e92 | #576ba6 |
+  | glow | #6d7798 | #5f75b0 |
+  | paper | #7b83a2 | #697fba |
+
+  The sweep: round 82's 743 colours as a yellow club's second colour, on a plain, tinted, glow and
+  paper page. The edge has 3:1 against what it is checked on. Where lifted, its hue is within 2.34°
+  (slate #3d4a5c, chroma .035, on the tinted page: the hex's rounding, so the test allows 2.5°), and
+  its chroma at least 99 % of the colour's where the gamut allows. Pins moved, all dark
+  `second_edge`: `DARK_REST_BEFORE` (`39202681…` → `354351bf6de48625cfd5706b7efd2a4523d8f270cb37db4bfea1f472ff1cb26d`;
+  a field-by-field diff shows only Alpine's red second colour on paper, #dd5146 → #ea4232),
+  test_paper's default-colour pin, and the rule test_soft_glow and test_paper restate (`lift_until`
+  for a dark second colour). Pages pinned by hash blank the theme's `<style>`: no hash moved. The
+  Chromium walk of yellow with navy on a plain dark page, always dark and auto-dark (home at 390 and
+  1280, the session page at 390), finds no pair short. The spotlight's date there is #5469a2, in
+  navy's hue; round 92's own walk finds it at 3.11 on the card on a tinted page.
+- **4762c — where the bar's line goes, and room for it on A4 (4761e).** The line goes only under
+  tinted and outlined buttons. Filled and bold buttons are the bar's colours already, so there it
+  would repeat their swatch. It goes under the «Buttons» of the section that shows the pages: the
+  light swatch, or the dark one when dark mode is always on («On the pages»). There it reads: the
+  sentence, a chip and the code of the bar's colour (the palette's accent), then «Text on it» (round
+  86's words) and its text's code. New msgid: «On phones the sign-up button at the foot of the screen
+  is always filled.» with a `# Translators:` comment. Its German is in tests/test_german_round92.py
+  (xfail).
+  The German worst case (4144: outlined, dark mode always on) no longer fitted: its shapes ended 18 px
+  above the page's foot, and the line took three rows in the dark column (+37 px). So, in print only,
+  the line is in the sheet's small print (6.5 pt, as the tiles' names and the grid's key), the dark
+  colours' gap and padding go from .4 to .2 mm, and the sections' top margin from 3 to 2.5 mm. With the
+  German sentence put into the loaded catalogue (a scratch test, not committed), the German worst case
+  ends 11 px above the foot, 12 px with dark mode auto (the line then under the light buttons). It is
+  one A4 page, and the three German tests pass. The committed German test of round 86 passes as it is.
+- **4762d — the year chart lifts the dark accent (4761f).** `lift_until(theme.dark.accent, …, 7.0)`:
+  the colour the code stepped from, already the club's hue (4701). The children's bar steps down from
+  it as before. Navy's adults #9aafcc → #8eadda, plum #cd9ec0 → #dc95c8, burgundy #dd9a9d → #f58e91,
+  forest #83b7a9 → #6eb9a3; the hue within 1° of the dark accent's, 7:1 on the card and the track, the
+  children 2.23:1 from the adults at worst (2.2 asked).
+- **4762e — the picture's tint (4761d).** `look_thumb` builds one pair of palettes. The tint reads the
+  page, the cards and the club colour, which paper leaves alone, and the grain's pixel through
+  `button_tint`'s `paper`. A test compares 23 colours × 3 headers × with and without a second colour ×
+  light and dark with the tint of paper's own palette, and finds them the same. Another finds one
+  `build_palettes` call.
+
+The full suite on this tree, once, without `-n`: «11640 passed, 1 skipped, 3 xfailed in 1945.84s
+(0:32:25)». The three xfails are round 92's German tests, which wait for the catalogue.
