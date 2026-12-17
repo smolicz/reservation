@@ -7,4 +7,5 @@
 <h1 class="centred">{% translate "This page does not exist" %}</h1>
 <p class="centred">{% translate "The link may be incomplete, or the session was removed." %}</p>
 <p class="centred"><a class="button" href="{% url 'home' %}">{% translate "See upcoming sessions" %}</a></p>
+{# The dead link a family follows most is an old manage or confirmation link; the page is the same for every address (Rulings 4410, 4433). #}<p class="centred"><a class="button secondary" href="{% url 'my_signups' %}">{% translate "My sign-ups" %}</a></p>
 {% endblock %}

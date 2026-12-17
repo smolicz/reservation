@@ -933,3 +933,68 @@ def test_a_pending_page_that_fits_gains_the_sentence_and_the_form_only(client, s
     back = new.replace(f"\n  {form}", "", 1).replace(f"<p>{COUNTS}</p>", f"<p>{NOT_YET}</p>", 1)
     assert back == old
 
+
+# --- the full session's card, the confirm page and the 404 (Rulings 4408-4410, 4432, 4433) ------
+
+AUTOMATIC = ("This session is full. Put your name on the waiting list: if a place becomes free, you get it "
+             "automatically and we email you.")
+BY_HAND = "This session is full. Put your name on the waiting list: if a place becomes free, the club will contact you."
+
+
+@pytest.mark.parametrize("payments, sentence", [(None, AUTOMATIC), ("online", BY_HAND)])
+def test_a_full_session_explains_itself_inside_its_card(client, settings, payments, sentence):
+    if payments:
+        online_payments(settings)
+    session = full_session()
+    html = get(client, reverse("session_detail", args=[session.public_id]))
+    assert html.count("This session is full.") == 1
+    card = html[html.index('<section class="card" id="signup"'):]
+    assert re.match(r'<section class="card" id="signup" aria-labelledby="signup-heading">\s*'
+                    r'<h2 id="signup-heading">Waiting list</h2>\s*<p>' + re.escape(sentence) + r'</p>\s*'
+                    r'<form method="post" action="#signup"', card), card[:600]
+    before = html[html.index('<div class="before-signup">'):html.index('<section class="card" id="signup"')]
+    assert "This session is full." not in before and 'class="notice"' not in before
+    assert 'class="capacity"' in before  # the places taken stay above the card
+
+
+def test_an_open_session_has_no_such_paragraph(client):
+    session = make_session(max_people=10)
+    html = get(client, reverse("session_detail", args=[session.public_id]))
+    assert "This session is full." not in html
+    assert re.search(r'<h2 id="signup-heading">Sign up</h2>\s*<p class="hint">10 places left</p>', html)
+
+
+def confirm_page(client, signup) -> str:
+    return get(client, reverse("confirm", args=[signup.token]))
+
+
+def test_the_waiting_list_confirm_page_offers_other_sessions_first(client):
+    signup = pending_that_waits()
+    html = confirm_page(client, signup)
+    assert 'data-outcome="waiting"' in html
+    home = '<p><a class="button" href="/">See other sessions</a></p>'
+    manage = f'<p><a class="button secondary" href="{manage_url(signup)}">Change or leave the waiting list</a></p>'
+    hint = '<p class="hint">The same link is in the email we sent you.</p>'
+    assert html.count(home) == 1 and html.count(manage) == 1 and html.count(hint) == 1
+    assert html.index('<div class="card">') < html.index(home) < html.index(manage) < html.index(hint)
+    assert f'<a class="button" href="{manage_url(signup)}">' not in html
+
+
+def test_the_other_confirm_outcomes_keep_their_buttons(client):
+    html = confirm_page(client, pending_that_fits())
+    assert 'data-outcome="confirmed"' in html and "See other sessions" not in html
+    assert '<a class="button secondary" href="/m/' in html and "Change or deregister" in html
+
+
+def test_the_404_leads_back_to_a_sign_up(client):
+    response = client.get("/m/no-such-token/", **EN)
+    assert response.status_code == 404
+    html = response.content.decode()
+    main = html[html.index("<main"):html.index("</main>")]
+    first = '<p class="centred"><a class="button" href="/">See upcoming sessions</a></p>'
+    second = '<p class="centred"><a class="button secondary" href="/my/">My sign-ups</a></p>'
+    assert main.count(first) == 1 and main.count(second) == 1
+    assert main.index(first) < main.index(second)
+    assert "no-such-token" not in NEXT.sub("", main)
+    other = client.get("/nope/", **EN).content.decode()
+    assert other[other.index("<main"):other.index("</main>")] == main  # the same for every 404

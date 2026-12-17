@@ -352,14 +352,16 @@ def test_the_wrapper_is_there_in_every_state_after_the_heading_and_its_notices(c
         assert 'class="add-to-calendar"' in inside
 
 
-def test_the_wrapper_holds_the_capacity_and_the_full_notice_and_ends_above_the_form(client):
+def test_the_wrapper_holds_the_capacity_and_ends_above_the_card_that_explains_the_full_session(client):
+    """Ruling 4432: the full session's sentence left the wrapper for the card, under its heading."""
     html = main_of(page(client, every_state()["full"]))
     inside, after = wrapper_of(html)
     assert 'class="capacity"' in inside
-    full = inside.index("This session is full.")
-    assert inside.index('class="capacity"') < full < inside.index('class="button signup-bar"')
+    assert inside.index('class="capacity"') < inside.index('class="button signup-bar"')
+    assert "This session is full." not in inside and 'class="notice"' not in inside
     assert re.match(r'\s*<section class="card" id="signup"', after)
-    assert "This session is full." not in after
+    assert re.search(r'<h2 id="signup-heading">Waiting list</h2>\s*<p>This session is full\. ', after)
+    assert after.count("This session is full.") == 1
 
 
 def test_an_open_page_without_an_example_has_the_wrapper_and_the_facts_under_its_heading(client):

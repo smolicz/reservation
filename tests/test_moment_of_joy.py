@@ -335,23 +335,38 @@ def test_the_old_template_is_the_one_before_this_round():
     assert '  <div class="hero hero-ok">{% include "signups/icons/check.svg" %}</div>\n' in OLD_TEMPLATE
 
 
+def before_round_89(html: str) -> str:
+    """The waiting outcome as before round 89: other sessions came not first, and the manage link
+    was the main button (Ruling 4433). Each found exactly once; other outcomes pass unchanged."""
+    if 'data-outcome="waiting"' not in html:
+        return html
+    home = '<p><a class="button" href="/">See other sessions</a></p>\n  '
+    assert html.count(home) == 1
+    html = html.replace(home, "", 1)
+    secondary = re.findall(r'<a class="button secondary" href="(/m/[^"]+/)">Change or leave the waiting list</a>', html)
+    assert len(secondary) == 1
+    return html.replace(f'<a class="button secondary" href="{secondary[0]}">',
+                        f'<a class="button" href="{secondary[0]}">', 1)
+
+
 @pytest.mark.parametrize("outcome", list(OUTCOMES))
 def test_without_the_celebration_the_page_is_byte_for_byte_as_before(client, settings, outcome):
-    """The setting off: every outcome, the visit that confirms and the next one (Ruling 2823)."""
+    """The setting off: every outcome, the visit that confirms and the next one (Ruling 2823);
+    the waiting outcome with round 89's buttons swapped back."""
     set_appearance(celebrate=False)
     signup = OUTCOMES[outcome]()
-    new = page(client, signup)
+    new = before_round_89(page(client, signup))
     old = page(client, signup, settings)
     assert f'<div data-outcome="{outcome}">' in new
     assert new == old
-    assert page(client, signup) == old
+    assert before_round_89(page(client, signup)) == old
     assert "joy" not in new
 
 
 @pytest.mark.parametrize("outcome", ["waiting", "full", "closed"])
 def test_with_the_setting_on_the_other_outcomes_are_as_before(client, settings, outcome):
     signup = OUTCOMES[outcome]()
-    assert page(client, signup) == page(client, signup, settings)
+    assert before_round_89(page(client, signup)) == page(client, signup, settings)
 
 
 def test_a_later_visit_is_as_before(client, settings, monkeypatch):

@@ -27,7 +27,8 @@
     {% include "signups/_session_facts.html" %}
     <p class="party">{% include "signups/icons/users.svg" %}<span>{% include "signups/_people.html" %}</span></p>
   </div>
-  <p><a class="button" href="{{ manage_path }}">{% translate "Change or leave the waiting list" %}</a></p>
+  {# Another session first: this one has no place yet (Rulings 4409, 4433). #}<p><a class="button" href="{% url 'home' %}">{% translate "See other sessions" %}</a></p>
+  <p><a class="button secondary" href="{{ manage_path }}">{% translate "Change or leave the waiting list" %}</a></p>
   <p class="hint">{% translate "The same link is in the email we sent you." %}</p>
 {% elif outcome == "full" %}
   <div class="hero hero-bad">{% include "signups/icons/circle-x.svg" %}</div>

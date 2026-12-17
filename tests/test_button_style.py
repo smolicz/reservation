@@ -790,7 +790,8 @@ def test_the_main_buttons_are_the_ones_the_sheet_names(client):
     button inside main without .secondary or .danger; the language switch is outside main."""
     templates = ROOT / "signups/templates"
     primary = {
-        "signups/confirm_result.html": ['<a class="button" href="{% url \'session_calendar\'', '<a class="button" href="{{ manage_path }}">'],
+        # The waiting outcome's main button goes to other sessions (Ruling 4433).
+        "signups/confirm_result.html": ['<a class="button" href="{% url \'session_calendar\'', '<a class="button" href="{% url \'home\' %}">'],
         "signups/csrf_failure.html": ['<a class="button" href="{{ reopen_url }}">'],
         "404.html": ['<a class="button" href="{% url \'home\' %}">'],
         "signups/_spotlight.html": ['<span class="button" aria-hidden="true">'],
@@ -803,6 +804,8 @@ def test_the_main_buttons_are_the_ones_the_sheet_names(client):
         text = (templates / name).read_text(encoding="utf-8")
         for tag in tags:
             assert tag in text, (name, tag)
+    # The manage links of the confirm page are secondary in both outcomes now.
+    assert '<a class="button" href="{{ manage_path }}">' not in (templates / "signups/confirm_result.html").read_text()
     assert '<a class="button" href="{% url \'home\' %}">' in (ROOT / "theming/templates/theming/look_ended.html").read_text()
     base = BASE_HTML.read_text(encoding="utf-8")
     assert base.index('<button type="submit" name="language"') > base.index("</main>")

@@ -60,6 +60,9 @@ def test_full_session_page_offers_the_waiting_list(client):
     s = full_session()
     html = get(client, reverse("session_detail", args=[s.public_id]))
     assert "Put your name on the waiting list" in html and AUTOMATIC in html
+    # Inside the card, under its heading (Ruling 4432).
+    card = html.index('<section class="card" id="signup"')
+    assert card < html.index("Put your name on the waiting list") < html.index("<form", card)
     assert 'name="email"' in html and "Join the waiting list" in html
     assert '<h2 id="signup-heading">Waiting list</h2>' in html
     assert "place left" not in html and "places left" not in html
