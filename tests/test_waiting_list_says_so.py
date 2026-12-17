@@ -21,8 +21,10 @@ EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 FORM = dict(name="Anna", email="anna@example.ch", adults=1, children=1, website="")
 CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
 NEXT = re.compile(r'name="next" value="[^"]*"')  # the language form's way back: the page's own address
-FULL_CHIP = ('<p class="centred"><span class="chip chip-wait">'
-             '<svg')  # the clock icon until round 90, then the words
+# The session page's chip partial since Ruling 4561a, with its indentation; the clock icon until
+# round 90, then the words.
+FULL_CHIP = ('<p class="centred">\n        <span class="chip chip-wait">'
+             '<svg')
 FULL_WORDS = "Full, waiting list open"
 STEP_TWO = "Tap the link in it. Your sign-up counts once you have opened that link."
 STEP_TWO_AUTOMATIC = ("Tap the link in it to join the waiting list. If a place becomes free, you get it "
@@ -273,7 +275,8 @@ def test_a_party_that_fits_now_sees_the_normal_page(client):
     """A reload after someone left: confirming now gives a place, so the page says so."""
     session = make_session(max_people=4)
     make_signup(session, adults=1, children=1)
-    assert FULL_WORDS in get(client, sent_url(session, "?wait=3"))
+    waits = get(client, sent_url(session, "?wait=3"))  # room, but too little: the real chip (Ruling 4561a)
+    assert STEP_TWO_AUTOMATIC in waits and "2 places left" in waits and FULL_WORDS not in waits
     assert get(client, sent_url(session, "?wait=2")) == get(client, sent_url(session))
 
 
@@ -336,7 +339,8 @@ def test_with_the_flag_the_sent_page_gains_the_chip_step_two_and_the_hint_only(c
     session = full_session()
     new = get(client, sent_url(session, query))
     old = old_page(client, settings, sent_url(session, query), {"signups/signup_sent.html": OLD_SENT})
-    chip = re.search(r'<p class="centred"><span class="chip chip-wait">.*?</span></p>\n', new, re.S).group(0)
+    chip = re.search(r'<p class="centred">\n        <span class="chip chip-wait">.*?</span>\n        </p>\n', new,
+                     re.S).group(0)  # the session page's chip partial (Ruling 4561a)
     assert new.count(chip) == 1
     back = new.replace(date_line(session) + "\n", "", 1).replace(chip, "", 1).replace(STEP_TWO_AUTOMATIC, STEP_TWO, 1)
     if hint:

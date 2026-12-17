@@ -365,7 +365,8 @@ def test_the_icon_follows_the_chips_family():
                     continue
                 assert after.startswith('{% include "signups/icons/' + icon + '.svg" %}'), (name, opening)
                 seen[opening] += 1
-    assert seen == {'<span class="chip chip-wait">': 2, '<span class="chip status-waiting">': 2,
+    # One violet chip-wait: _room_chip.html's, which the sent page includes too (Ruling 4561a).
+    assert seen == {'<span class="chip chip-wait">': 1, '<span class="chip status-waiting">': 2,
                     '<span class="chip status-pending">': 1, '<div class="hero hero-wait">': 1}
     assert '<span class="date-state chip-wait">{% translate' in source("_date_chip.html")
 
@@ -660,3 +661,74 @@ def test_the_add_link_is_the_main_button_by_its_rule():
 def test_the_add_link_in_german(admin_client):
     html = listing(admin_client, headers=DE)
     assert re.search(r'class="addlink">\s*Anlass hinzufügen\s*</a>', html)
+
+
+# --- the code review (Rulings 4561a-4561e) ---------------------------------------------------------
+
+SENT_CHIP = re.compile(r'<p class="centred">\s*<span class="(chip [^"]+)">(<svg .*?</svg>)([^<]*)</span>\s*</p>', re.S)
+FULL_NOW = "The session is full at the moment. When you confirm, you are put on the waiting list."
+TOO_FEW = "Not enough places are left for your party at the moment. When you confirm, you are put on the waiting list."
+STEP_TO_WAIT = "Tap the link in it to join the waiting list."
+
+
+def icon(name: str) -> str:
+    return (TEMPLATES / "icons" / f"{name}.svg").read_text(encoding="utf-8")
+
+
+def sent(client, session, query="") -> str:
+    return client.get(reverse("signup_sent", args=[session.public_id]) + query, **EN).content.decode()
+
+
+@pytest.mark.parametrize("max_people, taken, party, chip, symbol, words", [
+    (10, 8, 4, "chip chip-few", "alert", "2 places left"),  # the review's case: room, but too little
+    (10, 3, 8, "chip chip-free", "users", "7 places left"),
+    (4, 4, 1, "chip chip-wait", "list-numbered", "Full, waiting list open"),  # violet only when full
+])
+def test_the_sent_page_shows_the_sessions_real_room(client, max_people, taken, party, chip, symbol, words):
+    """A party bigger than the places left waits while the session still has room: the sent page
+    shows the session page's chip, and its second step says the party goes on the waiting list
+    (Ruling 4561a)."""
+    session = a_session(max_people, taken)
+    html = sent(client, session, f"?wait={party}")
+    assert [(found.group(1), found.group(2), found.group(3)) for found in SENT_CHIP.finditer(html)] == [
+        (chip, icon(symbol), words)]
+    assert ("Full, waiting list open" in html) == (chip == "chip chip-wait")
+    assert STEP_TO_WAIT in html
+    assert html.index('class="hint centred"') < html.index(words) < html.index('class="sent-to')
+
+
+def test_the_sent_page_of_a_party_that_fits_shows_no_chip(client):
+    html = sent(client, a_session(10, 8), "?wait=2")
+    assert not SENT_CHIP.search(html) and STEP_TO_WAIT not in html
+
+
+def test_the_sent_page_reads_the_places_left_once(client, django_assert_max_num_queries):
+    session = a_session(10, 8)
+    with django_assert_max_num_queries(10) as queries:
+        assert "2 places left" in sent(client, session, "?wait=4")
+    assert len([q for q in queries.captured_queries if "SUM" in q["sql"].upper()]) == 1
+
+
+def manage(client, signup) -> str:
+    return client.get(reverse("manage", args=[signup.token]), **EN).content.decode()
+
+
+@pytest.mark.parametrize("max_people, taken, party, full", [(10, 8, 4, False), (4, 4, 1, True), (4, 3, 2, False)])
+def test_the_manage_page_says_full_only_when_no_place_is_left(client, max_people, taken, party, full):
+    """«The session is full at the moment» only at 0 places left; with places left, too few for
+    the party, its own sentence (Ruling 4561a). Both before the button to join the waiting list."""
+    signup = make_signup(a_session(max_people, taken), status=Signup.Status.PENDING, adults=party, children=0)
+    html = manage(client, signup)
+    sentence = FULL_NOW if full else TOO_FEW
+    assert html.count(sentence) == 1 and (TOO_FEW if full else FULL_NOW) not in html
+    assert f'</span>\n    <p>{sentence}</p>' in html  # right under the violet chip, as before
+    assert html.count("Waiting list · not confirmed yet") == 1
+    assert html.index(sentence) < html.index('value="confirm"')
+
+
+def test_the_manage_pages_sentence_costs_no_query_more(client, django_assert_max_num_queries):
+    signup = make_signup(a_session(10, 8), status=Signup.Status.PENDING, adults=4, children=0)
+    manage(client, signup)
+    with django_assert_max_num_queries(30) as queries:
+        assert TOO_FEW in manage(client, signup)
+    assert len([q for q in queries.captured_queries if "SUM" in q["sql"].upper()]) == 1

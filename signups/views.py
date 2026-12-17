@@ -364,12 +364,17 @@ def signup_sent(request, public_id):
     # The flag is never trusted: the party it names must still wait now, on a session that takes
     # sign-ups. A forged one changes words for the one who typed it, never a link (Ruling 4422).
     size = request.GET.get("wait", "")
-    waiting = bool(
-        PARTY_SIZE.fullmatch(size) and session.is_open() and services.party_would_wait(session, int(size))
+    left = (
+        services.places_left_if_waiting(session, int(size))
+        if PARTY_SIZE.fullmatch(size) and session.is_open()
+        else None
     )
+    waiting = left is not None
     context = {"session": session, "answered": answered, "waiting": waiting}
     if waiting:
         context["moves_up"] = services.moves_up_automatically()
+        # The session's own chip, as its page shows it: violet only when it is full (Ruling 4561a).
+        context["places_left"] = left
     return render(request, "signups/signup_sent.html", context)
 
 
@@ -561,8 +566,12 @@ def manage(request, token):
         else ""
     )
     pending = editable and signup.status == Signup.Status.PENDING
-    # Confirming would put the party on the waiting list: the page says so (Rulings 4405, 4428).
-    would_wait = pending and services.would_wait(signup)
+    # Confirming would put the party on the waiting list: the page says so (Rulings 4405, 4428),
+    # and that the session is full only when no place is left (Ruling 4561a). One SUM, as before.
+    waiting_left = (
+        services.places_left_if_waiting(session, signup.party_size, exclude=signup) if pending else None
+    )
+    would_wait = waiting_left is not None
     initial = {"adults": signup.adults, "children": signup.children, "answer": signup.answer}
     if cancelled and numbers is None:
         # The numbers the family just typed, from the link in the email, when the form would
@@ -590,6 +599,7 @@ def manage(request, token):
         and services.has_waiting(session),
         "editable": editable,
         "would_wait": would_wait,
+        "full_now": waiting_left == 0,
         # Never beside the question before deregistering: two opposite actions (Ruling 4428).
         "confirm_here": pending and not confirming and _confirms_here(signup, now),
         "late_warning": _would_be_late(signup, now),

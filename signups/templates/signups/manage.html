@@ -17,8 +17,9 @@
     <p>{{ signup.name }}</p>
     <p>{% include "signups/_people.html" %}</p>
     {% elif signup.status == "pending" %}{% if would_wait %}{# The state's comment for translators is messages.py's, which names this page too: one per .po entry (Ruling 4461f). #}
-    <span class="chip status-waiting">{% include "signups/icons/list-numbered.svg" %}{% translate "Waiting list · not confirmed yet" %}</span>
-    <p>{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}</p>{% else %}
+    <span class="chip status-waiting">{% include "signups/icons/list-numbered.svg" %}{% translate "Waiting list · not confirmed yet" %}</span>{% if full_now %}
+    <p>{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}</p>{% else %}{# Translators: on the page of a sign-up not confirmed yet, when places are left but too few for the party: confirming puts it on the waiting list (Ruling 4561a). #}
+    <p>{% translate "Not enough places are left for your party at the moment. When you confirm, you are put on the waiting list." %}</p>{% endif %}{% else %}
     <span class="chip status-pending">{% include "signups/icons/hourglass.svg" %}{% translate "Waiting for confirmation" %}</span>{% endif %}{% if confirm_here and not would_wait %}{# Translators: on the page to change a sign-up not confirmed yet, above the button that confirms it. #}
     <p>{% translate "Your sign-up counts once you have confirmed it." %}</p>{% elif not confirm_here %}
     <p>{% translate "Not confirmed yet. Please open the confirmation link in the email we sent you." %}</p>{% endif %}

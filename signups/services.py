@@ -130,13 +130,20 @@ def has_waiting(session: Session) -> bool:
     return session.signups.filter(status=Signup.Status.WAITING).exists()
 
 
-def party_would_wait(session: Session, size: int, exclude: Signup | None = None) -> bool:
-    """A party of ``size`` confirming now would go on the waiting list: the session has a
-    maximum, the party is no bigger than it, and it does not fit the places left, ``exclude``'s
-    own places counted as free (Ruling 4422). One SUM query; none without a maximum."""
+def places_left_if_waiting(session: Session, size: int, exclude: Signup | None = None) -> int | None:
+    """The places left when a party of ``size`` confirming now would go on the waiting list,
+    None when it would not: the session has a maximum, the party is no bigger than it, and it
+    does not fit the places left, ``exclude``'s own places counted as free (Ruling 4422). The
+    number lets a page say «full» only at 0 (Ruling 4561a). One SUM query; none without a maximum."""
     if session.max_people is None or too_big(session, size):
-        return False
-    return size > session.places_left(exclude=exclude)
+        return None
+    left = session.places_left(exclude=exclude)
+    return left if size > left else None
+
+
+def party_would_wait(session: Session, size: int, exclude: Signup | None = None) -> bool:
+    """A party of ``size`` confirming now would go on the waiting list (Ruling 4422)."""
+    return places_left_if_waiting(session, size, exclude=exclude) is not None
 
 
 def would_wait(signup: Signup) -> bool:
