@@ -115,8 +115,8 @@ def more_sessions(session, now, limit=3, categories=None, rows=None, leave_out=(
 
     ``rows`` are that list when the page has fetched it already, and ``leave_out`` the
     sessions it offers elsewhere: every date of its kind when it shows «Other dates» (Ruling
-    1961). Of any kind of three dates or more, only the first (Ruling 1905, amending Rulings
-    495 and 496)."""
+    1961). Of any kind of three dates or more, only one (Ruling 1905, amending Rulings 495 and
+    496): the first with a place left, else the first, placed by its own start (Ruling 3552a)."""
     if categories is None:
         categories = session.categories.all()
     if rows is None:
@@ -124,7 +124,7 @@ def more_sessions(session, now, limit=3, categories=None, rows=None, leave_out=(
     own = {category.pk for category in categories}
     skip = {session.pk, *(other.pk for other in leave_out)}
     candidates = [row for row in rows if row[0].pk not in skip and not row[0].has_started(now)]
-    others = [other for other, _places_left in dates.firsts(candidates)]
+    others = [other for other, _places_left in dates.firsts_with_room(candidates)]
     # A stable sort: the same start keeps the list's order.
     others.sort(key=lambda other: (
         not any(category.pk in own for category in other.categories.all()), other.starts_at

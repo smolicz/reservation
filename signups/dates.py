@@ -43,6 +43,17 @@ def firsts(rows, least=LEAST) -> list:
     return [row for row in rows if row[0].pk not in later]
 
 
+def firsts_with_room(rows, least=LEAST) -> list:
+    """``rows`` with one date of each kind of ``least`` or more, for «More sessions» (Ruling
+    3552a): its first with a place left, else its first. ``rows`` are of sessions that have
+    not started, so ``places_left`` None means no maximum: room."""
+    passed = set()
+    for same in _kinds(rows, least):
+        shown = next((row for row in same if row[1] != 0), same[0])
+        passed.update(row[0].pk for row in same if row is not shown)
+    return [row for row in rows if row[0].pk not in passed]
+
+
 def gather(rows, least=LEAST) -> list:
     """The rows that keep a card, in order (Ruling 1902). The first date of each kind of
     ``least`` or more keeps its card and gets ``more_dates``: the kind's further rows, in

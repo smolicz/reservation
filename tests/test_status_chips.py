@@ -382,3 +382,111 @@ def test_the_places_left_cost_no_query(client, frozen, django_assert_num_queries
     client.get(url, **EN)  # the appearance is read once per process
     with django_assert_num_queries(QUERIES):
         assert client.get(url, **EN).status_code == 200
+
+
+# --- «More sessions» shows a series at a date with room (Ruling 3552a) ---------------------
+
+def forest(days, places=None, taken=0, hour=16, **values):
+    """A date of one series (Ruling 1901): «Forest afternoon» at the hut, ``days`` from NOW at
+    ``hour``, with ``places`` places of which one family takes ``taken``."""
+    session = at(days, hour=hour, title="Forest afternoon", place="Forest hut", max_people=places, **values)
+    if taken:
+        make_signup(session, adults=1, children=taken - 1)
+    return session
+
+
+def more_of(client, own):
+    response = client.get(reverse("session_detail", args=[own.public_id]), **EN)
+    return [(s.pk, left) for s, left in response.context["more_rows"]], section(response.content.decode())
+
+
+def tile(session) -> str:
+    """The row's date tile, without its transition name, as the row has it."""
+    when = timezone.localtime(session.starts_at)
+    return f'<time datetime="{when.isoformat()}" class="date-tile">'
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("places, chip, words", [(4, "chip chip-few", "2 places left"),
+                                                 (12, "chip chip-free", "10 places left")])
+def test_a_series_whose_next_date_is_full_shows_its_first_date_with_room(client, frozen, places, chip, words):
+    """Its date, day word, chip and link are those of the first coming date with a place left."""
+    own = at(9, title="Own", max_people=10)
+    full, roomy, later = forest(0, places=2, taken=2), forest(1, places=places, taken=2), forest(7, places=12)
+    rows, part = more_of(client, own)
+    assert rows == [(roomy.pk, places - 2)]
+    row = row_of(part, roomy)
+    assert tile(roomy) in row and '<span class="day" aria-hidden="true">17</span>' in row
+    assert chip_classes(row) == ["chip chip-soon", chip]
+    assert ">Tomorrow</span>" in row and words in row and "Full, waiting list open" not in part
+    for other in (full, later):
+        assert reverse("session_detail", args=[other.public_id]) not in part
+
+
+@pytest.mark.django_db
+def test_a_series_without_room_shows_its_next_date_with_the_waiting_list(client, frozen):
+    own = at(9, title="Own", max_people=10)
+    full = [forest(days, places=2, taken=2) for days in (1, 2, 8)]
+    rows, part = more_of(client, own)
+    assert rows == [(full[0].pk, 0)]
+    row = row_of(part, full[0])
+    assert tile(full[0]) in row and chip_classes(row) == ["chip chip-soon", "chip chip-wait"]
+    assert ">Tomorrow</span>" in row and "Full, waiting list open" in row
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", ["elsewhere", "past", "under way", "called off"])
+def test_a_past_under_way_or_called_off_date_is_never_the_one_shown(client, frozen, page):
+    """Each with room, each passed over: only dates that can still be signed up for count,
+    whether the page is another session's or one of these dates' own."""
+    past = forest(-7, places=10, hour=8)
+    under_way = forest(0, places=10, hour=8)  # 08:00–10:00, and it is 09:00
+    called_off = forest(1, places=10, hour=8, cancelled_at=NOW - timedelta(days=1))
+    full, roomy = forest(2, places=2, taken=2, hour=8), forest(3, places=10, taken=3, hour=8)
+    forest(5, places=10, hour=8)
+    own = {"elsewhere": None, "past": past, "under way": under_way, "called off": called_off}[page]
+    rows, part = more_of(client, own or at(9, title="Own", max_people=10))
+    assert rows == [(roomy.pk, 7)]
+    assert tile(roomy) in row_of(part, roomy) and chip_classes(row_of(part, roomy)) == ["chip chip-free"]
+    assert reverse("session_detail", args=[full.public_id]) not in part
+
+
+@pytest.mark.django_db
+def test_a_series_takes_the_place_of_the_date_it_shows(client, frozen):
+    """«More sessions» stays in date order: the series sits where its shown date does."""
+    own = at(20, title="Own", max_people=10)
+    forest(1, places=2, taken=2)
+    roomy = forest(6, places=10)
+    forest(8, places=10)
+    between = at(3, title="Singing", max_people=10)
+    rows, _part = more_of(client, own)
+    assert rows == [(between.pk, 10), (roomy.pk, 10)]
+
+
+@pytest.mark.django_db
+def test_the_home_pages_card_of_the_series_is_unchanged(client, frozen):
+    """The card stays its next date's, full, with the further dates' chips under it."""
+    full, roomy, later = forest(1, places=2, taken=2), forest(2, places=10), forest(8, places=10)
+    response = client.get("/", **EN)
+    assert [(s.pk, left) for s, left in response.context["sessions"]] == [(full.pk, 0)]
+    assert [(s.pk, left) for s, left in response.context["sessions"][0][0].more_dates] == [
+        (roomy.pk, 10), (later.pk, 10)]
+    html = response.content.decode()
+    assert chip_classes(row_of(html, full)) == ["chip chip-soon", "chip chip-wait"]
+    for other in (roomy, later):
+        url = reverse("session_detail", args=[other.public_id])
+        assert f'<a class="date-chip" href="{url}">' in html
+        assert f'<a class="card session-card" href="{url}">' not in html
+
+
+@pytest.mark.django_db
+def test_the_series_date_with_room_costs_no_query(client, frozen, django_assert_num_queries):
+    own = at(1, title="Own", max_people=10)
+    forest(2, places=2, taken=2)
+    for days in (3, 9, 16):
+        forest(days, places=10, taken=2)
+    url = reverse("session_detail", args=[own.public_id])
+    client.get(url, **EN)  # the appearance is read once per process
+    with django_assert_num_queries(QUERIES):
+        response = client.get(url, **EN)
+    assert [left for _s, left in response.context["more_rows"]] == [8]
