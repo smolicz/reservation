@@ -639,3 +639,13 @@ def test_the_500_page_links_in_its_own_ink():
     tokens = dict(re.findall(r"(--[\w-]+):([^;]+);", style))
     assert tokens["--link"] == tokens["--text"] == "#1b2327"
     assert tokens["--accent"] == "#1f6f5c"  # the button colour stays
+
+
+# ---- 7. Home-screen icons from a wide logo (Ruling 3607) ----
+
+
+def test_a_logo_wider_than_two_to_one_gives_the_letter_and_the_icons_are_drawn_again():
+    from theming import icons, logo
+
+    assert logo.MAX_LOGO_ASPECT == 2
+    assert icons.ICONS_REVISION == 2  # was 1: a phone fetches the icons again

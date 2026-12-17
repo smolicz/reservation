@@ -259,7 +259,7 @@ def test_three_to_one_against_the_dark_card_decides_what_is_lost(ink, lost):
 
 
 def test_a_wide_wordmark_is_judged_too():
-    """Ruling 3250b: the icons' 3:1 limit on the shape (a sliver at 60 px) is not the plate's."""
+    """Ruling 3250b: the icons' limit on the shape (2:1 since Ruling 3607) is not the plate's."""
     assert logo_needs_plate_on_dark(encoded(words_only(BLUE, size=(800, 100)))) is True
     assert logo_needs_plate_on_dark(encoded(words_only(WHITE, size=(800, 100)))) is False
 

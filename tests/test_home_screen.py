@@ -270,7 +270,7 @@ def test_a_logo_sits_on_a_white_card_tile(kind, fmt):
 
 
 @pytest.mark.parametrize("kind", KINDS)
-@pytest.mark.parametrize("logo_size", [(70, 200), (200, 70), (300, 300), (2000, 1000)])
+@pytest.mark.parametrize("logo_size", [(100, 200), (200, 100), (300, 300), (2000, 1000)])  # 2:1 at most (3607)
 def test_any_logo_shape_fits_the_content_box(kind, logo_size):
     theme = current_theme()
     size, shape = ICONS[kind]
@@ -303,7 +303,7 @@ def test_a_logo_is_turned_upright():
     exif = Image.Exif()
     exif[0x0112] = 6  # stored on its side: turned 90° on display
     box = ink_box(
-        opened(render_icon(current_theme(), logo_bytes((100, 40), fmt="JPEG", exif=exif), "apple")),
+        opened(render_icon(current_theme(), logo_bytes((100, 50), fmt="JPEG", exif=exif), "apple")),  # 2:1 (3607)
         current_theme().light.card,
     )
     left, top, right, bottom = box
@@ -861,8 +861,10 @@ def dataclasses_replace(theme, **changes):
     return dataclasses.replace(theme, **changes)
 
 
+# Ruling 3607: from wider than 2:1 (or taller than 1:2), as a 3:1 word filled 16 % of the tile.
 @pytest.mark.parametrize("logo_size,is_logo", [
-    ((600, 200), True), ((200, 600), True), ((640, 200), False), ((200, 640), False),
+    ((600, 200), False), ((400, 200), True), ((410, 200), False),
+    ((200, 600), False), ((200, 400), True), ((200, 410), False),
 ])
 def test_a_very_wide_or_tall_logo_gives_the_letter(logo_size, is_logo):
     set_appearance(club_name="Sonnenberg")

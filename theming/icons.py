@@ -34,7 +34,7 @@ LETTER_WEIGHT = 700
 PROBE_SIZE = 400
 SUPERSAMPLE = 4
 # Bump when the drawing changes, so that browsers and the server's cache draw the icons again.
-ICONS_REVISION = 1
+ICONS_REVISION = 2  # 2: the letter for a logo wider than 2:1 (Ruling 3607)
 
 
 def icons_version(theme: Theme) -> str:

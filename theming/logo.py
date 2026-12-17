@@ -10,7 +10,7 @@ from theming.palette import DARK_CARD, UI_MIN, contrast
 
 MAX_LOGO_BYTES = 300 * 1024
 MAX_LOGO_PIXELS = 16_000_000  # a logo stored before the upload limit may be bigger: not drawn
-MAX_LOGO_ASPECT = 3  # wider than 3:1 or taller than 1:3 is a sliver at 60 px: the letter instead
+MAX_LOGO_ASPECT = 2  # wider than 2:1 or taller than 1:2 is a sliver at 60 px: the letter instead (Ruling 3607)
 SHRINK_TO = 4  # a logo is shrunk to at most this many times the icon size before it is converted
 LOGO_FORMATS = ("PNG", "JPEG", "WEBP")
 # Unreadable, damaged or too big; KeyError, TypeError and struct.error come from broken EXIF
