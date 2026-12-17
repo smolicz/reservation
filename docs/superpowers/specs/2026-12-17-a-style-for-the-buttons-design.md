@@ -461,3 +461,31 @@ on the merge is the change it made on 31e954b, line for line, apart from the rul
   own step says it.
 - **3953k — the migration.** No later round added a migration: `0032_button_style` follows
   `0031_logo_height`, and `makemigrations --check` finds no change.
+
+## The code review (Rulings 3954a–3954f)
+
+A read-only code review of 23d56f6..65ffa89 found no high or medium bug. A sweep of 78,848
+palettes held every guarantee: the tint stands at least 1.10:1 from every surface, the words
+at least 4.5:1 on the tint, its hover and every surface, and the outline at least 3:1. axe found no
+contrast problem on seven looks. The shuffle, the look codes and the migration held. Its findings,
+ruled:
+
+- **3954a — the phone bar is the system's button in forced colours (low).** With Tinted or
+  Outlined, buttons.css's colours outranked the bar's forced-colours rule, so in a Windows
+  contrast theme the bar's words turned link-blue. buttons.css's forced block gives the bar
+  `ButtonText` on `ButtonFace`, as Filled and Bold already show it (Ruling 3908). The sheet
+  may grow to 2450 bytes. A Chromium test with forced colours checks the bar's colours in
+  all four styles.
+- **3954b — Bold's focus ring clears its shadow (low).** For most clubs the ring and the offset
+  shadow are the same colour, so on two sides they fused into one band that looked like the
+  hover. On a bold button the ring sits 5 px out (`outline-offset`), clear of the 3 px shadow.
+- **3954c — the thumbnail's tint on paper.** The style thumbnails build the tint with the
+  paper's palette, as the page does. In 1,066 of 16,384 paper cases the two differed.
+- **3954d — words.** README and the test tour say printed pages show the buttons «as before»
+  (print hides only the form, the bar and the spotlight's button). The tour compares the lines
+  on the confirmation page, where «Add to calendar» and «Change or deregister» stand together.
+- **3954e — German word order.** The earlier-look labels read «Schaltflächen gefüllt /
+  getönt / umrandet / kräftig», like «Karten kräftig» and «Ecken rund» before them (the main
+  session's German).
+- **3954f — a stale docstring.** `tests/test_german_round84.py` no longer says its tests are
+  expected to fail.
