@@ -213,8 +213,11 @@ def focus_in_node(has_target, scenario=""):
     `scenario` runs between the two, as the browser and the family would."""
     script = r"""
     const focused = [], loads = [];
-    const body = { tagName: "BODY" }, field = { tagName: "INPUT" };
     const target = { focus() { focused.push("target"); document.activeElement = target; } };
+    const inside = (...nodes) => ({ contains: (node) => node === target && nodes.includes(node) });
+    const body = { tagName: "BODY", ...inside(target) }, field = { tagName: "INPUT", ...inside() };
+    const card = { id: "signup", ...inside(target) };
+    target.contains = (node) => node === target;
     global.addEventListener = (type, fn) => { if (type === "load") loads.push(fn); };
     global.document = {
       body, activeElement: body,
@@ -246,6 +249,13 @@ def test_focus_comes_back_at_load_after_the_fragment_took_it():
 
 
 @needs_node
+def test_focus_comes_back_at_load_after_the_fragment_focused_the_scrolling_card():
+    # From 60rem the sign-up card scrolls (round 79), so the browser's step for #signup
+    # focuses the card around the summary: that is the fragment too (Ruling 3450h).
+    assert focus_in_node(True, "document.activeElement = card;") == ["target", "target"]
+
+
+@needs_node
 def test_focus_never_comes_back_once_something_else_has_it():
     assert focus_in_node(True, "document.activeElement = field;") == ["target"]
     assert focus_in_node(False, "document.activeElement = body;") == []
@@ -256,7 +266,8 @@ def test_the_focus_lines_and_the_script_stays_small():
     lines = [line.strip() for line in js.splitlines() if "first" in line and "//" not in line]
     assert lines == [
         'var first = document.querySelector("[data-focus]"); if (first) first.focus();',
-        'addEventListener("load", function () { if (first && document.activeElement === document.body) first.focus(); });',
+        'addEventListener("load", function () { var at = document.activeElement; '
+        'if (first && at !== first && at.contains(first)) first.focus(); });',
     ]
     assert js.count("[data-focus]") == 1
     assert STEPPERS_JS.stat().st_size < 4_000

@@ -214,6 +214,30 @@ def test_a_card_taller_than_the_window_scrolls_inside(client):
         assert seen["before"]["width"] >= 470, width
 
 
+FOCUSED = r"""() => {
+  const at = document.activeElement;
+  return { id: at.id, summary: at.classList.contains("error-summary"), card: at === document.getElementById("signup") };
+}"""
+
+
+@needs_chromium
+def test_after_a_failed_sign_up_focus_is_on_the_summary_at_every_width(client):
+    """From 60rem the card scrolls, so the fragment's step focuses the card itself; at load
+    focus still goes to the error summary, as on a phone (Rulings 613, 626k, 3450h)."""
+    import base64
+
+    session = a_long_page(question="Allergies?")
+    url = reverse("session_detail", args=[session.public_id])
+    data = {"name": "", "email": "nope", "adults": "1", "children": "0", "website": ""}
+    failed = client.post(url, data, **EN)
+    assert failed.status_code == 200 and failed.content.decode().count("data-focus") == 1
+    files = site(client, [url])
+    files[url] = {"body": base64.b64encode(failed.content).decode(), "type": failed["Content-Type"]}
+    visits = [{"site": "en", "url": url + "#signup", "width": width, "measure": FOCUSED} for width in (390, 960, 1280)]
+    for visit, seen in zip(visits, in_chromium({"en": files}, visits)):
+        assert seen["summary"] and not seen["card"], (visit["width"], seen)
+
+
 # --- task 2: one call to sign up on a phone (Rulings 3402, 3422) ------------------------------
 
 BAR_JS = STATIC / "signup-bar.js"

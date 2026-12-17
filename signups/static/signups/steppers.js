@@ -58,8 +58,8 @@
   document.querySelectorAll("input[data-stepper]").forEach(stepper);
   // A form back with errors, or the question before deregistering: focus goes there. Not
   // autofocus: a page with a fragment skips it (Ruling 613). The fragment (#signup,
-  // #deregister) then moves focus to the page, so at load it comes back, unless something
-  // else has it by then (Ruling 626k).
+  // #deregister) then moves focus to the page, or to the card when it scrolls (from 60rem,
+  // Ruling 3450h), so at load it comes back, unless something else has it (Ruling 626k).
   var first = document.querySelector("[data-focus]"); if (first) first.focus();
-  addEventListener("load", function () { if (first && document.activeElement === document.body) first.focus(); });
+  addEventListener("load", function () { var at = document.activeElement; if (first && at !== first && at.contains(first)) first.focus(); });
 })();
