@@ -292,6 +292,7 @@ class Appearance(models.Model):
     heading_style = models.CharField(
         # Translators: the editor's choice of how the page titles and session names look, beside «Font for headings».
         _("Headings"), max_length=10, choices=HeadingStyle, default=HeadingStyle.STANDARD,
+        # Translators: the help under «Headings»: «session names» are the titles of the club's sessions (Anlässe).
         help_text=_("How page titles and session names look on the families' pages."),
     )
     layout = models.CharField(

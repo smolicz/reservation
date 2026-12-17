@@ -55,7 +55,11 @@ def test_the_words_have_the_rulings_msgids():
     assert 'f"' not in block and "f'" not in block  # gettext in an f-string is lost to makemessages
     field = source[source.index("    heading_style = models.CharField("):]
     field = field[:field.index("\n    )\n")]
-    assert '_("Headings")' in field and f'_("{HELP}")' in field and "# Translators:" in field
+    assert '_("Headings")' in field and f'_("{HELP}")' in field
+    lines = field.split("\n")
+    for msgid in ('_("Headings")', f'_("{HELP}")'):  # each with its own comment right above it
+        at = next(number for number, line in enumerate(lines) if msgid in line)
+        assert lines[at - 1].strip().startswith("# Translators:"), msgid
 
 
 def test_the_field_follows_the_buttons_in_the_model():
