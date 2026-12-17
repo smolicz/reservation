@@ -762,3 +762,271 @@ def test_the_dark_rules_outweigh_site_css_and_spotlight_css():
                or selector.startswith(":root:not"))
     # The cancelled hero's grey: site.css's rules at (0,2,0) and (0,4,0), never matched by these.
     assert ".session-hero.is-cancelled { filter: grayscale(1); }" in site
+
+
+# --- in Chromium (Rulings 4204, 4205, 4208, 4210, 4227-4229; plan task 4) -----------------------
+
+import base64  # noqa: E402
+import io  # noqa: E402
+import json  # noqa: E402
+
+from tests.test_organisers_pages_tidy import needs_chromium, site  # noqa: E402
+from tests.test_the_session_page import played  # noqa: E402
+
+RED, BLUE = "#c82828", "#2848c8"
+ACCENT, SECOND = "#1f6f5c", "#e8a33d"
+# Each picture of the page, in the media asked for, with its pixels; once every picture has
+# loaded (the lazy ones too) and been decoded.
+SHOOT = r"""
+await page.emulateMedia(MEDIA);
+await page.evaluate(async () => {
+  for (const img of document.images) img.loading = "eager";
+  await Promise.all([...document.images].map((img) => img.decode().catch(() => null)));
+});
+await page.waitForTimeout(100);
+const shots = [];
+for (const handle of await page.$$(".session-thumb, .spotlight-picture, .session-hero")) {
+  const info = await handle.evaluate((img) => ({ kind: img.className, src: img.getAttribute("src"),
+    shown: getComputedStyle(img).display !== "none" && img.complete && img.naturalWidth > 0,
+    filter: getComputedStyle(img).filter }));
+  info.png = info.shown ? (await handle.screenshot()).toString("base64") : null;
+  shots.push(info);
+}
+return shots;
+"""
+
+
+def shoot(media: dict) -> str:
+    return SHOOT.replace("MEDIA", json.dumps(media))
+
+
+def middle(png: str) -> tuple:
+    """The mean colour of a picture's middle, 0-255 (away from the date tile on its edge)."""
+    from PIL import Image
+
+    image = Image.open(io.BytesIO(base64.b64decode(png))).convert("RGB")
+    x, y = image.width // 2, image.height // 2
+    pixels = [image.getpixel((x + dx, y + dy)) for dx in range(-4, 5) for dy in range(-4, 5)]
+    return tuple(sum(p[i] for p in pixels) / len(pixels) for i in range(3))
+
+
+def lab_distance(a, b) -> float:
+    from theming.palette import colour_distance
+
+    return colour_distance(*("#%02x%02x%02x" % tuple(round(c) for c in rgb) for rgb in (a, b)))
+
+
+def close(a, b, within) -> bool:
+    return all(abs(x - y) <= within for x, y in zip(a, b))
+
+
+def picture_sites(client, sessions, extra_urls=()) -> dict:
+    """The pages and their files, the pictures' two sizes added (the browser picks one)."""
+    urls = ["/", *extra_urls]
+    found = site(client, urls)
+    for session in sessions:
+        for size in ("small", "large"):
+            url = reverse("session_picture", args=[session.public_id, size])
+            found[url] = {"body": base64.b64encode(client.get(url).content).decode(), "type": "image/jpeg"}
+    return found
+
+
+def pictured_sessions():
+    red = with_picture(make_session(title="Rot", spotlight=True), RED)
+    blue = with_picture(make_session(title="Blau", starts_at=timezone.now() + timedelta(days=8)), BLUE)
+    other = with_picture(make_session(title="Auch rot", starts_at=timezone.now() + timedelta(days=9)), RED)
+    gone = with_picture(make_session(title="Abgesagt", starts_at=timezone.now() + timedelta(days=10)), RED)
+    gone.cancelled_at = timezone.now()
+    gone.save()
+    return red, blue, other, gone
+
+
+# (name, the stored dark mode, the device's scheme, forced colours, print)
+CONDITIONS = [
+    ("light", "auto", "light", False, False),
+    ("dark device", "auto", "dark", False, False),
+    ("always dark", "on", "light", False, False),
+    ("always light on a dark device", "off", "dark", False, False),
+    ("forced light", "auto", "light", True, False),
+    ("forced dark", "auto", "dark", True, False),
+    ("forced always dark", "on", "light", True, False),
+    ("print", "auto", "light", False, True),
+]
+
+
+@needs_chromium
+def test_in_chromium_the_pictures_take_the_tint_where_the_spec_says(client):
+    """4236 c: every session picture of the home page and the session pages, as taken, soft and in
+    club colours, in each condition; compared with the as-taken page in the same condition."""
+    red, blue, other, gone = pictured_sessions()
+    colour_of = {red.public_id: RED, blue.public_id: BLUE, other.public_id: RED, gone.public_id: RED}
+    pages = [reverse("session_detail", args=[session.public_id]) for session in (red, blue, gone)]
+    sites, visits, filters = {}, [], {}
+    for tint in TINTS:
+        for dark_mode in ("auto", "on", "off"):
+            tinted(tint, accent=ACCENT, second_colour=SECOND, layout="cards", dark_mode=dark_mode)
+            filters[tint, dark_mode] = matrices(current_theme().picture_filters) if tint != "none" else {}
+            sites[tint, dark_mode] = picture_sites(client, (red, blue, other, gone), pages)
+    for tint in TINTS:
+        for name, dark_mode, scheme, forced, printed in CONDITIONS:
+            media = {"colorScheme": scheme, "forcedColors": "active" if forced else "none",
+                     "media": "print" if printed else "screen"}
+            for url in ["/", *pages]:
+                visits.append({"site": f"{tint} {dark_mode}", "url": url, "width": 1280, "height": 900,
+                               "play": shoot(media), "key": (tint, name, url)})
+    named = {f"{tint} {dark_mode}": files for (tint, dark_mode), files in sites.items()}
+    seen = {}
+    for visit, shots in zip(visits, played(named, [{k: v for k, v in visit.items() if k != "key"} for visit in visits])):
+        for shot in shots:
+            public_id = shot["src"].split("/")[2]
+            kind = shot["kind"].split(" ")[0] + (" cancelled" if "is-cancelled" in shot["kind"] else "")
+            seen[visit["key"] + (kind, public_id)] = (middle(shot["png"]) if shot["png"] else None, shot["filter"])
+
+    def pixel(tint, condition, url, kind, session):
+        return seen[(tint, condition, url, kind, session.public_id)][0]
+
+    source = {colour: tuple(255 * c for c in channels(colour)) for colour in (RED, BLUE)}
+    home = "/"
+    # As taken: the files' own colours on light pages, the dimming of today on dark ones.
+    for kind, session in (("spotlight-picture", red), ("session-thumb", blue), ("session-thumb", other)):
+        assert close(pixel("none", "light", home, kind, session), source[colour_of[session.public_id]], 4)
+    # Club colours on light pages: the duotone's light matrix, red and blue nearly the same.
+    for tint in ("soft", "duo"):
+        light = filters[tint, "auto"]["pic-tint"]
+        for kind, session in (("spotlight-picture", red), ("session-thumb", blue), ("session-thumb", other)):
+            expected = tuple(255 * c for c in apply(light, [c / 255 for c in pixel("none", "light", home, kind, session)]))
+            assert close(pixel(tint, "light", home, kind, session), expected, 3), (tint, kind)
+    taken = lab_distance(pixel("none", "light", home, "session-thumb", blue),
+                         pixel("none", "light", home, "session-thumb", other))
+    soft = lab_distance(pixel("soft", "light", home, "session-thumb", blue),
+                        pixel("soft", "light", home, "session-thumb", other))
+    duo = lab_distance(pixel("duo", "light", home, "session-thumb", blue),
+                       pixel("duo", "light", home, "session-thumb", other))
+    assert duo < 0.03 < soft < taken, (duo, soft, taken)
+    assert lab_distance(pixel("duo", "light", home, "spotlight-picture", red),
+                        pixel("duo", "light", home, "session-thumb", blue)) < 0.03
+    # Dark pages: a dark device and «always dark» take the dark matrix, which is the cover's duotone
+    # on dark pages (dimmed to .7); «always light» on a dark device keeps the light one.
+    for tint in ("soft", "duo"):
+        for condition, dark_mode, matrix in (("dark device", "auto", "pic-tint-dark"),
+                                             ("always dark", "on", "pic-tint-dark"),
+                                             ("always light on a dark device", "off", "pic-tint")):
+            for kind, session in (("spotlight-picture", red), ("session-thumb", blue)):
+                expected = tuple(255 * c for c in apply(filters[tint, dark_mode][matrix],
+                                                        [c / 255 for c in pixel("none", "light", home, kind, session)]))
+                assert close(pixel(tint, condition, home, kind, session), expected, 3), (tint, condition, kind)
+    theme = look(accent=ACCENT, second_colour=SECOND)
+    deep, pale = lab_mix(theme.dark.accent, "#000000", 0.45), lab_mix(theme.dark.second, "#cfccc6", 0.10)
+    for session in (blue, other):
+        drawn = [c / 255 for c in pixel("none", "light", home, "session-thumb", session)]
+        expected = tuple(255 * c for c in cover_duotone(drawn, deep, pale, 0.7))
+        assert close(pixel("duo", "dark device", home, "session-thumb", session), expected, 3)
+    # Forced colours and print: exactly the as-taken page's pixels, dimmed as today on dark pages.
+    for tint in ("soft", "duo"):
+        for condition in ("forced light", "forced dark", "forced always dark", "print"):
+            for url in [home, *pages]:
+                for key, (found, _filter) in seen.items():
+                    if key[:3] == (tint, condition, url):
+                        taken_key = ("none",) + key[1:]
+                        assert found == seen[taken_key][0], key
+    dimmed = pixel("none", "forced dark", home, "session-thumb", blue)
+    assert close(dimmed, tuple(0.85 * c for c in pixel("none", "light", home, "session-thumb", blue)), 3)
+    page_of = dict(zip((red, blue, gone), pages))
+    assert pixel("duo", "print", page_of[red], "session-hero", red) is not None  # the hero prints
+    assert pixel("duo", "print", home, "session-thumb", blue) is None  # the thumbs never did
+    # The cancelled hero stays grey, whatever the tint, light and dark.
+    for tint in ("soft", "duo"):
+        for condition in ("light", "dark device", "always dark"):
+            found = pixel(tint, condition, page_of[gone], "session-hero cancelled", gone)
+            assert found == pixel("none", condition, page_of[gone], "session-hero cancelled", gone)
+            assert max(found) - min(found) < 2  # grey
+    # A thumb and its hero wear the same colours, so the flight to the page has no jump (4227).
+    for tint in ("soft", "duo"):
+        for condition in ("light", "dark device"):
+            assert close(pixel(tint, condition, home, "session-thumb", blue),
+                         pixel(tint, condition, page_of[blue], "session-hero", blue), 3)
+
+
+# From a card to its page (Ruling 476), the flight held in its middle: the picture's group, where
+# it is then, and the window. From a real server: with Playwright's answered requests Chromium
+# skips the page's view transition now and then.
+FLY = r"""
+await page.goto(base + "/");
+await page.evaluate(async () => {
+  for (const img of document.images) img.loading = "eager";
+  await Promise.all([...document.images].map((img) => img.decode().catch(() => null)));
+});
+await page.addInitScript(() => {
+  addEventListener("pagereveal", (event) => {
+    if (!event.viewTransition) { window.flight = "none"; return; }
+    event.viewTransition.ready.then(() => {
+      for (const animation of document.getAnimations()) { animation.pause(); animation.currentTime = 125; }
+      window.flight = "held";
+    });
+  });
+});
+const link = page.locator(`a.session-card[href="/s/${data.id}/"]`);
+await link.scrollIntoViewIfNeeded();
+await link.click();
+await settle(() => window.flight !== undefined);
+const group = await page.evaluate((id) => {
+  const style = getComputedStyle(document.documentElement, `::view-transition-group(pic-${id})`);
+  const at = new DOMMatrixReadOnly(style.transform);  // the group's top left in the window
+  return { flight: window.flight, x: at.e, y: at.f, width: parseFloat(style.width), height: parseFloat(style.height) };
+}, data.id);
+group.png = (await page.screenshot()).toString("base64");
+return group;
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_in_chromium_the_flight_to_the_page_keeps_the_tint(live_server, admin_client):
+    """Rulings 4227, 476: the card's picture flies to the session page tinted, never as taken."""
+    from PIL import Image
+
+    from tests.test_previews_follow_the_form import in_chromium
+
+    blue = with_picture(make_session(title="Blau", starts_at=timezone.now() + timedelta(days=8)), BLUE)
+    with_picture(make_session(title="Rot", starts_at=timezone.now() + timedelta(days=9)), RED)
+    middles = {}
+    for tint in ("none", "duo"):
+        tinted(tint, accent=ACCENT, second_colour=SECOND, layout="cards")
+        group = in_chromium(live_server, admin_client, FLY, id=blue.public_id)
+        assert group["flight"] == "held" and group["width"] > 100 and group["height"] > 60, group
+        image = Image.open(io.BytesIO(base64.b64decode(group["png"]))).convert("RGB")
+        x, y = round(group["x"] + group["width"] / 2), round(group["y"] + group["height"] / 2)
+        pixels = [image.getpixel((x + dx, y + dy)) for dx in range(-4, 5) for dy in range(-4, 5)]
+        middles[tint] = tuple(sum(p[i] for p in pixels) / len(pixels) for i in range(3))
+    duo = matrices(look(session_tint="duo", accent=ACCENT, second_colour=SECOND).picture_filters)["pic-tint"]
+    expected = tuple(255 * c for c in apply(duo, [c / 255 for c in middles["none"]]))
+    assert close(middles["duo"], expected, 6), (middles, expected)
+    assert lab_distance(middles["duo"], middles["none"]) > 0.15
+
+
+# Each mix as a square, side by side, drawn by the browser.
+MIXES = r"""
+await page.setContent(`<body style="margin:0;display:flex">${MIXES.map((mix) =>
+  `<div style="width:10px;height:10px;background:color-mix(in oklab, ${mix[0]} ${mix[2] * 100}%, ${mix[1]})"></div>`
+).join("")}</body>`);
+return (await page.screenshot({ clip: { x: 0, y: 0, width: MIXES.length * 10, height: 10 } })).toString("base64");
+"""
+
+
+@needs_chromium
+def test_in_chromium_oklab_mix_is_the_browsers_color_mix():
+    """4236 b: the filters' colours are the ones tint.css has the browser mix, within 2/255."""
+    from PIL import Image
+
+    mixes = []
+    for accent, second in (("#1f6f5c", "#e8a33d"), ("#d52b1e", ""), ("#1f4e8c", "#f2b705"), ("#6a3d9a", "#ffffff")):
+        theme = look(accent=accent, second_colour=second)
+        mixes += [(theme.light.accent, "#000000", 0.65), (theme.light.second, "#ffffff", 0.25),
+                  (theme.dark.accent, "#000000", 0.45), (theme.dark.second, "#cfccc6", 0.1)]
+    blank = {"/": {"body": base64.b64encode(b"<!doctype html><title>Mixes</title>").decode(), "type": "text/html"}}
+    [png] = played({"blank": blank}, [{"site": "blank", "url": "/", "width": 800, "height": 100,
+                                        "play": MIXES.replace("MIXES", json.dumps(mixes))}])
+    image = Image.open(io.BytesIO(base64.b64decode(png))).convert("RGB")
+    for index, (a, b, share) in enumerate(mixes):
+        drawn = image.getpixel((index * 10 + 5, 5))
+        assert close(drawn, tuple(255 * c for c in oklab_mix(a, b, share)), 2), (a, b, share, drawn)
