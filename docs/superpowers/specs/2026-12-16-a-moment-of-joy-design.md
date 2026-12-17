@@ -134,3 +134,119 @@ Sound, vibration, a celebration on other pages, JavaScript, a choice of shapes o
 - [UX Planet: why confetti celebrations backfire](https://uxplanet.org/why-confetti-celebrations-backfire-and-how-to-make-them-work-be838a6e7b8b) — keep them for moments that matter.
 - [Smashing Magazine: creating accessible UI animations](https://smashingmagazine.com/2023/11/creating-accessible-ui-animations) — motion that never blocks or harms.
 - [canvas-confetti](https://www.Github.com/catdad/canvas-confetti) — a widely used library that turns itself off for reduced motion.
+
+## 6. What was built (Rulings 2850a–2850l)
+
+**Files.** `theming/models.py` (`Appearance.celebrate`, after `month_overview`, with a note for
+translators); `theming/migrations/0028_celebrate.py` (new, one `AddField`, after
+`0027_background_paper`; the main session renumbers it, Ruling 2831); `theming/forms.py`
+(`Meta.fields`, after `month_overview`); `theming/admin.py` («Shapes and header»: corners, cards,
+motion, **celebrate**, header, pattern, edge); `theming/theme.py` (`Theme.celebrate = True`,
+filled in `theme_from`); `signups/views.py` (`CELEBRATE_WITHIN`, the flag in `confirm()`);
+`signups/templates/signups/confirm_result.html` (`{% load i18n static %}`, a one-line comment, the
+one-line motion block, the one-line hero); `signups/static/signups/joy.css` (new, 1,996 of its
+2,000 bytes); `tests/test_moment_of_joy.py` (new, 47 tests); `README.md` (an item after
+**Motion when scrolling**); `docs/test-tour.md` (step 5 of signing up). Re-pinned for the new
+field's place: `tests/test_editor_sections.py` (`SHAPES`, the page's field order),
+`tests/test_card_style.py` and `tests/test_motion.py` (the section), `tests/test_logo_alone.py`
+and `tests/test_reach_the_club.py` (the form's fields after the look), and
+`tests/test_look_code.py` (2850h). site.css, `check.svg`, `appearance-admin.js` and every other
+script, the emails, the previews and `locale/` are unchanged.
+
+**Tests** (`tests/test_moment_of_joy.py`). The field: a tick, on, its label and help; its place
+in the model, the form, the section and the page; the migration found by what it does, never
+by name; `makemigrations --check`; not in `LOOK` nor in earlier looks, styles or plans; the
+theme carries it after `month_overview`, and a plan keeps the club's own choice; the editor
+saves it off and on without an earlier look; a saved style, a pasted code and the look code
+leave it. The flag: the visit that confirms; the same link 1, 9 and 9.99 minutes later, not at
+10, 11 or 1,440; not for a confirmed row without a time; not waiting (twice), full or closed,
+nor a place confirmed a minute ago in a session that has since started; never with the
+setting off. The page: the old template's text kept in the test and pinned by its git blob id
+(`6812de9…`), served ahead of the app's for the same request; with the setting off every
+outcome, the visit that confirms and the next, is byte for byte the old template's output; with
+it on the waiting, full and closed pages and a visit eleven minutes later are too; the page that
+celebrates is the old page plus exactly the link and the span; the link last in the head, after
+site.css; the span right after the tick inside the hero, `aria-hidden`, ten bare `<i>`. The
+sheet (with test_motion's `tree` and test_card_style's `rules`): found, the cap, no URL; three
+parts: `.joy{display:none}`, the one reduced-motion block, forced colours and print hiding the
+pieces; every animation and all three `@keyframes` in the block, the three `animation` values
+pinned, no `infinite`, `transition` or `will-change`; only `transform`, `opacity` and
+`stroke-dashoffset` in keyframes, each pinned; the dash longer than the path (16√2 ≈ 22.63 < 23)
+and `check.svg` pinned; the stacking of 2850a, site.css's own `.hero-ok` rule and its hash; ten
+pieces 36° apart, 2.5–5rem, symmetric, the two nearest straight down at 2.5rem; the colours in
+turn; dots, bars and one triangle.
+
+**English msgids** (both in `theming/models.py`, without context):
+«A small celebration when a sign-up is confirmed» (note for translators: a tick box in the
+appearance editor; the celebration is a short animation on the page a family sees when it
+confirms its sign-up) and «When a family confirms their sign-up, the tick draws itself and a few
+pieces of confetti in the club's colours fly out, once. Never for visitors whose device asks for
+less motion.» (the help text, no note). German is the main session's (2809, 2830).
+
+**In the browser** (own server on port 8674 with its own database; Chromium through Playwright;
+the animations paused with the Web Animations API at each time; 390 and 1,280 px, light and
+dark). 12 animations on the page that celebrates (the circle, the tick, ten pieces). At every
+25 ms from 0 to 1,100 ms: the farthest corner of any piece 84.6 px = 5.29rem from the circle's
+centre (inside 6rem, the 12rem box); no visible piece touches the heading's box or its text, the
+card or a button, or rises above `main` into the header band, at any step; no piece visible at
+1,000, 1,025, 1,050, 1,075 or 1,100 ms. CLS 0 at all four. With reduced motion the whole page with
+the setting on and with it saved off through the editor is pixel-identical (390×862 and
+1,280×800, light and dark). With `animation: none` forced, the hero is pixel-identical to the
+hero with reduced motion, which is today's (all four): a browser without animations shows
+today's tick and circle, the pieces hidden behind it. Forced colours and print: `.joy` is `display: none`. axe
+(390, motion): no violation with the setting on, none with it off. The same link within ten
+minutes: the span, the link and 12 animations; with `confirmed_at` moved back eleven minutes:
+none of them. The editor saved the tick off and on («… was changed successfully.»). With the
+builder check's stacking injected (the circle's colour on the hero, the pieces at -1), the
+pieces are drawn on the circle from the first frames (2850a).
+
+- **2850a — the circle's colour on a layer of its own.** With only `isolation: isolate` and the
+  pieces at `z-index: -1` (2824), CSS paints a stacking context's own background first and its
+  negative children above it: the pieces showed on the light circle from the first frame, not
+  from behind it. Inside the motion block the hero's background is `none` and a `::before` at
+  `-1` draws the same circle in `var(--ok-bg)`, with the pieces at `-2` behind it, all inside
+  the hero's stacking context, so never behind the page. It scales with the hero. Outside the
+  block nothing of this applies (the pixel compares above).
+- **2850b — the burst is wide, short downwards.** The heading is 12 px (.75rem) below the
+  circle and `main` starts 4rem above its centre, so the distances are an ellipse rather than a
+  ring: 5rem to the sides, 4.75rem at 36° above, 3.75rem at 72° above, 4rem at 36° below and
+  2.5rem for the two at 72° and 108° below (18° either side of straight down). Angles run from
+  -72° in steps of 36°, so none flies straight up or down. Measured: nothing touches the
+  heading, the card or the buttons at any time, and nothing leaves `main`.
+- **2850c — sizes and timing as 2801, judged in the frames.** Dots 7 px, bars 4×9 px, one
+  triangle 9×8 px; the circle from .6 in 350 ms on `cubic-bezier(.3,1.5,.6,1)` (about 1.04 at
+  its fullest); the tick from 150 to 600 ms, `ease-out`; the pieces travel 1 s on
+  `cubic-bezier(.2,.6,.3,1)`, turn 200°, stay whole to 55 % and are gone at 1,000 ms. Looked at
+  frame by frame at 2×: glad and calm, not busy, and not too faint; with the default look the
+  three colours are greens, with a second colour they take turns visibly. Nothing was changed
+  after the first look but 2850b and 2850d.
+- **2850d — the tick draws as a hand writes it.** `check.svg`'s path starts at the top of the
+  long arm; animating `stroke-dashoffset` from 23 drew it backwards. The keyframes run from
+  -23 to 0, so the short arm comes first. The static `stroke-dasharray: 23` is longer than the
+  path, so without animations the tick is whole; `check.svg` is unchanged.
+- **2850e — the ten minutes are strict.** `CELEBRATE_WITHIN = timedelta(minutes=10)` in
+  `signups/views.py`; the flag is `confirmed_at > now - 10 minutes`, so exactly ten minutes
+  later is quiet; a confirmed row without `confirmed_at` never celebrates on a later visit. The
+  theme is read only when the moment qualifies (`just_now and current_theme().celebrate`).
+- **2850f — before and after in one request.** The test keeps the old template as a string,
+  pins it by its git blob id and serves it through Django's locmem loader ahead of the app
+  templates (`override_settings(TEMPLATES=…)`); only the CSRF token, which differs per response,
+  is blanked.
+- **2850g — the migration by what it does.** The tests find it with `MigrationLoader` as the
+  one theming migration whose operation names `celebrate`, and check only that it depends on
+  one theming migration, so the main session's renumbering needs no test change.
+- **2850h — the tests that post the editor.** `form_data()` is unchanged, so a post without
+  the tick turns it off, as a browser does. `test_look_code.py`'s «nothing outside the look
+  changes» posts `celebrate=on`, as the page sends it with the tick on by default; the other
+  re-pins are the field's new place only.
+- **2850i — the sheet's shape.** One rule per line without spaces, so it stays under 2,000
+  bytes: `.joy{display:none}`, the block, then `@media (forced-colors: active), print`. The
+  pieces' angle and distance are custom properties (`--a`, `--d`) per `:nth-child`, read by one
+  shared `@keyframes joy-fly`.
+- **2850j — the label wraps.** In the admin the tick's label sits in the 160 px label column and
+  wraps over two lines, as any longer tick label does there; the editor's CSS is not changed for
+  it.
+- **2850k — no preview.** `preview_appearance()` leaves the field at its default; the editor's
+  previews never show the confirmation page (2808), so the script sends nothing for it.
+- **2850l — the full suite** in the worktree (`DEBUG=1 pytest tests/ -q`): «8637 passed in
+  879.78s (0:14:39)».
