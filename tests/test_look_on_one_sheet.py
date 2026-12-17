@@ -682,3 +682,150 @@ def test_the_print_rules(admin_client):
     assert "@page { size: A4; margin: 15mm; }" in html
     assert "-webkit-print-color-adjust: exact; print-color-adjust: exact;" in html
     assert "overflow: hidden; }" not in re.search(r"@media print \{(.*?)\n\}", html, re.S).group(1)
+
+
+def test_the_plate_is_site_css():
+    """The logo's white plate on the club-colour band is site.css's rule, repeated (Ruling 4127)."""
+    css = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    assert ".site-header-colour .brand img { background: #fff; padding: 4px; border-radius: min(var(--radius), 8px); }" in css
+    sheet_source = (ROOT / "theming/templates/admin/theming/appearance/sheet.html").read_text(encoding="utf-8")
+    assert ".tile .plate { display: block; padding: 4px; background: #fff; border-radius: min(var(--radius), 8px); }" in sheet_source
+
+
+@pytest.mark.parametrize("fmt, mime, name, label", [("JPEG", "image/jpeg", "spielgruppe-logo.jpg", "JPEG"),
+                                                    ("WEBP", "image/webp", "spielgruppe-logo.webp", "WebP")])
+def test_the_logos_download_keeps_its_kind(admin_client, fmt, mime, name, label):
+    set_appearance(club_name="Spielgruppe", logo=logo_bytes((300, 100), fmt=fmt), logo_type=mime)
+    html = sheet(admin_client)
+    assert f'download="{name}"' in html
+    assert re.search(rf"Download the logo \({label}, 300 × 100 px, \d+ KB\)", words(html))
+
+
+# ---- task 4: in Chromium, on screen and on A4 (Rulings 4129, 4130, 4137, 4144) ----
+
+import json  # noqa: E402
+import subprocess  # noqa: E402
+
+from tests.test_organisers_pages_tidy import FIND_CHROMIUM, needs_chromium, site  # noqa: E402
+
+# The organisers' VISIT cannot print: this one opens the sheet on screen at a width, or in print,
+# and returns what it finds; files come from `site`, as there.
+SHEET_VISIT = FIND_CHROMIUM + r"""
+const fs = require("fs");
+let input = "";
+process.stdin.on("data", (chunk) => (input += chunk));
+process.stdin.on("end", async () => {
+  const { files, visits } = JSON.parse(input);
+  const browser = await chromium.launch();
+  const seen = [];
+  try {
+    for (const visit of visits) {
+      const context = await browser.newContext({ viewport: { width: visit.width, height: 900 } });
+      await context.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        const file = url.host === "testserver" && (files[url.pathname + url.search] || files[url.pathname]);
+        if (!file) return route.fulfill({ status: 404, body: "" });
+        const body = file.path ? fs.readFileSync(file.path) : Buffer.from(file.body, "base64");
+        return route.fulfill({ status: 200, contentType: file.type, body });
+      });
+      if (visit.clipboard) {
+        await context.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+          value: { writeText: (text) => { window.copied = text; return Promise.resolve(); } },
+        }));
+      }
+      const page = await context.newPage();
+      await page.goto("http://testserver" + visit.url);
+      await page.evaluate(() => document.fonts.ready);
+      const found = await page.evaluate(() => ({
+        sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        copyShown: [...document.querySelectorAll("[data-copy]")].filter((b) => !b.hidden).length,
+        copies: document.querySelectorAll("[data-copy]").length,
+        printShown: !document.querySelector("[data-print]").hidden,
+      }));
+      if (visit.clipboard) {
+        await page.click("[data-copy='code-chosen']");
+        await page.waitForFunction(() => document.getElementById("copy-said").textContent !== "");
+        found.copied = await page.evaluate(() => window.copied);
+        found.said = await page.evaluate(() => document.getElementById("copy-said").textContent);
+      }
+      if (visit.print) {
+        await page.emulateMedia({ media: "print" });
+        Object.assign(found, await page.evaluate(() => {
+          const style = (selector) => getComputedStyle(document.querySelector(selector));
+          return {
+            toolbar: style(".toolbar").display,
+            copy: style(".copy").display,
+            adjust: [".block", ".chip", ".aa", ".tile", ".shape"].filter((s) => document.querySelector(s))
+              .map((s) => style(s).printColorAdjust),
+          };
+        }));
+        const pdf = await page.pdf({ format: "A4", printBackground: false });
+        found.pages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+        if (visit.pdf) fs.writeFileSync(visit.pdf, pdf);
+      }
+      if (visit.shot) await page.screenshot({ path: visit.shot, fullPage: true });
+      seen.push(found);
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+  process.stdout.write(JSON.stringify(seen));
+});
+"""
+
+
+def on_sheet(client, visits, headers=EN) -> list:
+    files = site(client, [URL], headers)
+    out = subprocess.run(["node", "-e", SHEET_VISIT], input=json.dumps({"files": files, "visits": visits}),
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+# Ruling 4144's worst case: a 60-character name, a logo, all of 4123's swatches, round corners,
+# outlined buttons, bold cards, a pattern and a wave edge, two fonts, larger text, a running plan.
+WORST = {
+    "club_name": "Familien- und Freizeitverein Sonnenberg-Hinterwald und Umgeb", "accent": "#cc5500",
+    "second_colour": "#777777", "background": "glow", "dark_mode": "auto", "header": "second",
+    "pattern": "waves", "edge": "wave", "corners": "round", "buttons": "outlined", "card_style": "bold",
+    "font": "legible", "heading_font": "classic", "text_size": "larger",
+}
+A4_LOOKS = {
+    "green": {},
+    "yellow": {"accent": "#f2c400", "header": "colour", "second_colour": "#1d3557", "background": "glow",
+               "dark_mode": "auto"},
+    "worst": WORST,
+}
+
+
+@needs_chromium
+@pytest.mark.parametrize("name", A4_LOOKS)
+def test_one_a4_page(admin_client, name):
+    values = A4_LOOKS[name]
+    if name == "worst":
+        assert len(values["club_name"]) == 60
+        with_logo(logo_alone=False, **values)
+        today = timezone.localdate()
+        PlannedLook.objects.create(name="Winterzauber am Sonnenberg", starts_on=today,
+                                   ends_on=today + timedelta(days=20), accent="#1f4e8c")
+    else:
+        set_appearance(**values)
+    [found] = on_sheet(admin_client, [{"url": URL, "width": 1280, "print": True}])
+    assert found["pages"] == 1
+    assert found["toolbar"] == found["copy"] == "none"
+    assert found["adjust"] and set(found["adjust"]) == {"exact"}
+
+
+@needs_chromium
+def test_on_screen_and_the_copy_buttons(admin_client):
+    with_logo(**WORST)
+    plain, narrow, copying = on_sheet(admin_client, [
+        {"url": URL, "width": 1280}, {"url": URL, "width": 390}, {"url": URL, "width": 1280, "clipboard": True}])
+    # No sideways scrolling, on a desktop or a phone.
+    assert not plain["sideways"] and not narrow["sideways"]
+    # The print button by the page's script; Copy only where there is a clipboard (http://testserver has none).
+    assert plain["printShown"] and plain["copyShown"] == 0 < plain["copies"]
+    assert copying["copyShown"] == copying["copies"]
+    assert copying["copied"] == theme_from(Appearance.objects.defer("logo").get(pk=1)).accent_colour.upper()
+    assert copying["said"] == "Copied"
