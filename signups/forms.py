@@ -138,14 +138,19 @@ def _describe_email_error(form) -> bool:
     return True
 
 
+# An address that is not valid: Django's msgid, so its English stays; our catalogue says it
+# in a Sie sentence, as every other message (Ruling 3604).
+INVALID_EMAIL = _("Enter a valid email address.")
+
+
 class SignupForm(NumbersForm):
-    # Clear messages for a field left empty (Ruling 601); an invalid address keeps Django's.
+    # Clear messages for a field left empty (Ruling 601).
     name = forms.CharField(
         label=_("Name"), max_length=200, error_messages={"required": _("Please enter your name.")}
     )
     email = forms.EmailField(
         label=_("Email"), max_length=254,
-        error_messages={"required": _("Please enter your email address.")},
+        error_messages={"required": _("Please enter your email address."), "invalid": INVALID_EMAIL},
     )
     # Hidden from people; automated form fillers tend to complete it.
     website = forms.CharField(required=False)
@@ -200,7 +205,7 @@ class MySignupsForm(forms.Form):
 
     email = forms.EmailField(
         label=_("Email"), max_length=254,
-        error_messages={"required": _("Please enter your email address.")},
+        error_messages={"required": _("Please enter your email address."), "invalid": INVALID_EMAIL},
     )
     website = forms.CharField(required=False)
 

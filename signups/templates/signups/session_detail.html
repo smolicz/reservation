@@ -7,6 +7,7 @@
 {% endif %}{% if other_dates and not preview_mode %}<link rel="stylesheet" href="{% static 'signups/dates.css' %}">
 {% endif %}{% if has_signs %}<link rel="stylesheet" href="{% static 'signups/signs.css' %}">
 {% endif %}{% if state == "open" or state == "full" %}<script src="{% static 'signups/steppers.js' %}" defer></script>
+<script src="{% static 'signups/errors.js' %}" defer></script>
 <script src="{% static 'signups/address.js' %}" defer></script>{% endif %}{% if state == "open" %}
 <script src="{% static 'signups/share.js' %}" defer></script>{% endif %}{% endblock %}
 {% block motion %}{% if theme.motion != "none" and not preview_mode %}<link rel="stylesheet" href="{% static 'signups/motion.css' %}">{% endif %}{% endblock %}

@@ -441,3 +441,188 @@ def test_the_500_page_has_no_lines_css():
 
     assert "lines.css" not in get_template("500.html").render()
 
+
+# ---- 4. An error goes when it is fixed (Ruling 3604) ----
+
+import json  # noqa: E402
+import subprocess  # noqa: E402
+
+from tests.test_mail_hint import needs_node  # noqa: E402
+
+ERRORS_JS = STATIC / "errors.js"
+ERRORS_TAG = '<script src="/static/signups/errors.js" defer></script>'
+
+# A stand-in page: the fields of a failed sign-up as Django writes them, each error list with
+# its id, the people's shared message in #people-error, and the summary at the top.
+ERROR_PAGE = r"""
+const listeners = {}, removed = [];
+function element(id, attributes = {}) {
+  return {
+    id, attributes,
+    getAttribute: (name) => name in attributes ? attributes[name] : null,
+    setAttribute: (name, value) => { attributes[name] = String(value); },
+    removeAttribute: (name) => { delete attributes[name]; },
+    hasAttribute: (name) => name in attributes,
+    remove() { removed.push(id); delete page[id]; },
+  };
+}
+const page = {};
+for (const [id, attributes] of Object.entries({
+  id_name: {"aria-invalid": "true", "aria-describedby": "id_name_error"},
+  id_email: {"aria-invalid": "true", "aria-describedby": "id_email_error email-help mail-hint"},
+  id_adults: {"data-stepper": "", "aria-describedby": "people-error"},
+  id_children: {"data-stepper": ""},
+  id_answer: {},
+  id_name_error: {}, id_email_error: {}, "people-error": {}, "error-summary": {},
+})) page[id] = element(id, attributes);
+global.document = {
+  addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+  getElementById: (id) => page[id] || null,
+  querySelectorAll: (selector) => {
+    if (selector !== "[data-stepper]") throw new Error("selector " + selector);
+    return [page.id_adults, page.id_children].filter(Boolean);
+  },
+};
+require(process.argv[1]);
+const input = (id) => (listeners.input || []).forEach((fn) => fn({type: "input", target: page[id] || element(id)}));
+const state = () => ({removed: removed.slice(), fields: Object.fromEntries(
+  ["id_name", "id_email", "id_adults", "id_children"].map((id) => [id, page[id].attributes]))});
+const result = (function () { SCENARIO })();
+console.log(JSON.stringify(result));
+"""
+
+
+def on_error_page(scenario):
+    out = subprocess.run(["node", "-e", ERROR_PAGE.replace("SCENARIO", scenario), str(ERRORS_JS)],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+@needs_node
+def test_typing_in_a_field_takes_only_its_own_error_away():
+    seen = on_error_page('input("id_name"); return state();')
+    assert seen["removed"] == ["id_name_error"]
+    assert seen["fields"]["id_name"] == {}  # no aria-invalid, no description left
+    assert seen["fields"]["id_email"]["aria-invalid"] == "true"
+    assert seen["fields"]["id_adults"]["aria-describedby"] == "people-error"
+
+
+@needs_node
+def test_the_email_keeps_its_help_and_hint_in_its_description():
+    seen = on_error_page('input("id_email"); input("id_email"); return state();')
+    assert seen["removed"] == ["id_email_error"]
+    assert seen["fields"]["id_email"] == {"aria-describedby": "email-help mail-hint"}
+
+
+@needs_node
+@pytest.mark.parametrize("number", ["id_adults", "id_children"])
+def test_either_number_takes_the_peoples_shared_message_away(number):
+    seen = on_error_page(f'input("{number}"); input("id_children"); return state();')
+    assert seen["removed"] == ["people-error"]
+    assert seen["fields"]["id_adults"] == {"data-stepper": ""}
+    assert seen["fields"]["id_children"] == {"data-stepper": ""}
+    assert seen["fields"]["id_name"]["aria-invalid"] == "true"
+
+
+@needs_node
+def test_a_field_without_an_error_and_the_summary_are_left_alone():
+    seen = on_error_page('input("id_answer"); input("elsewhere"); return state();')
+    assert seen["removed"] == []
+    assert "error-summary" not in on_error_page('input("id_name"); input("id_email"); input("id_adults"); '
+                                                'return state();')["removed"]
+
+
+def test_errors_js_is_small_holds_no_words_and_listens_once():
+    js = ERRORS_JS.read_text(encoding="utf-8")
+    assert len(ERRORS_JS.read_bytes()) <= 1000
+    code = re.sub(r"//[^\n]*", "", js)
+    assert set(re.findall(r'"([^"]*)"', code)) <= {
+        "use strict", "input", "aria-invalid", "true", "aria-describedby", "_error", " ", "", "data-stepper",
+        "people-error", "[data-stepper]"}
+    assert code.count("addEventListener") == 1 and "document.addEventListener(\"input\"" in code
+    assert "innerHTML" not in code and "error-summary" not in code
+
+
+def failed_signup(client, session, headers=EN, **changes):
+    data = {"name": "", "email": "abc", "adults": "0", "children": "0", "website": "", **changes}
+    response = client.post(f"/s/{session.public_id}/", data, **headers)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def head_of(html):
+    return html[:html.index("</head>")]
+
+
+def test_errors_js_loads_where_a_form_can_come_back_with_errors(client):
+    from signups.models import Signup
+    from tests.factories import make_signup
+
+    open_session = make_session()
+    html = head_of(failed_signup(client, open_session))
+    assert html.count(ERRORS_TAG) == 1
+    assert html.index("/static/signups/steppers.js") < html.index(ERRORS_TAG)
+    full = make_session(max_people=1)
+    make_signup(full, adults=1, children=0)
+    assert head_of(failed_signup(client, full)).count(ERRORS_TAG) == 1
+    manage = head_of(page(client, f"/m/{make_signup(open_session).token}/"))
+    assert manage.count(ERRORS_TAG) == 1
+    assert head_of(page(client, "/my/")).count(ERRORS_TAG) == 1
+    # Not where nothing can be sent: a session over, a sign-up of one.
+    over = make_session(starts_at=timezone.now() - timedelta(days=2))
+    assert ERRORS_TAG not in page(client, f"/s/{over.public_id}/")
+    gone = make_signup(over, status=Signup.Status.CONFIRMED)
+    assert ERRORS_TAG not in page(client, f"/m/{gone.token}/")
+
+
+def test_an_address_that_is_not_valid_gets_the_forms_own_sentence(client):
+    from signups.forms import MySignupsForm, SignupForm
+
+    for form in (SignupForm(), MySignupsForm()):
+        assert str(form.fields["email"].error_messages["invalid"]) == "Enter a valid email address."
+    assert "Enter a valid email address." in failed_signup(client, make_session())
+    source = (ROOT / "signups/forms.py").read_text(encoding="utf-8")
+    assert source.count('INVALID_EMAIL = _("Enter a valid email address.")') == 1
+    assert source.count('"invalid": INVALID_EMAIL}') == 2
+
+
+ERRORS_IN_THE_FORM = """async () => {
+  const state = () => ({
+    errors: [...document.querySelectorAll("form .errorlist")].map((list) => list.id || list.parentNode.id
+      || (list.closest(".error-summary") ? "summary" : "?")),
+    invalid: [...document.querySelectorAll("[aria-invalid]")].map((field) => field.id),
+    name: document.getElementById("id_name").getAttribute("aria-describedby"),
+    email: document.getElementById("id_email").getAttribute("aria-describedby"),
+    adults: document.getElementById("id_adults").getAttribute("aria-describedby"),
+  });
+  const before = state();
+  const name = document.getElementById("id_name");
+  name.focus();
+  name.value = "A";
+  name.dispatchEvent(new Event("input", {bubbles: true}));
+  const typed = state();
+  document.querySelector('[aria-controls="id_children"]:last-of-type').click();
+  const stepped = state();
+  return {before, typed, stepped};
+}"""
+
+
+@needs_chromium
+def test_in_the_browser_typing_in_the_name_clears_only_the_names_error(client):
+    import base64
+
+    session = make_session()
+    url = f"/s/{session.public_id}/"
+    files = site(client, [url], DE)
+    # The page as it comes back after the failed post.
+    files[url] = {"body": base64.b64encode(failed_signup(client, session, DE).encode()).decode(),
+                  "type": "text/html; charset=utf-8"}
+    (seen,) = in_chromium({"de": files}, [{"site": "de", "url": url, "width": 390, "measure": ERRORS_IN_THE_FORM}])
+    before, typed, stepped = seen["before"], seen["typed"], seen["stepped"]
+    assert before["errors"] == ["summary", "id_name_error", "id_email_error", "people-error"], before
+    assert before["invalid"] == ["id_name", "id_email"] and before["adults"] == "people-error"
+    assert typed["errors"] == ["summary", "id_email_error", "people-error"], typed
+    assert typed["invalid"] == ["id_email"] and typed["name"] is None
+    assert typed["email"] == "id_email_error email-help mail-hint"
+    assert stepped["errors"] == ["summary", "id_email_error"], stepped
+    assert stepped["adults"] is None

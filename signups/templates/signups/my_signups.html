@@ -2,7 +2,8 @@
 {% load i18n static %}
 {% block title %}{% if form.errors %}{% translate "Error:" %} {% endif %}{% translate "My sign-ups" %} – {{ club_name }}{% endblock %}
 {# Round 26's hint for a mistyped domain; without data-session the script keeps nothing (Ruling 1219). #}
-{% block scripts %}<script src="{% static 'signups/address.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'signups/address.js' %}" defer></script>
+<script src="{% static 'signups/errors.js' %}" defer></script>{% endblock %}
 {% block content %}
 <h1>{% translate "My sign-ups" %}</h1>
 {# The page's sentence is the field's help line, as on the sign-up form (Ruling 1240i). #}

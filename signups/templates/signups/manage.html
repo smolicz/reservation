@@ -2,7 +2,8 @@
 {% load i18n static typography %}{# Translators: put before the page's title (followed by a space) while the page asks whether to deregister or leave the waiting list. #}
 {% block title %}{% if confirming %}{% translate "Deregister?" %} {% elif numbers.errors or error %}{% translate "Error:" %} {% endif %}{% translate "Your sign-up" %} – {{ session.title }} – {{ club_name }}{% endblock %}
 {% block scripts %}{% if answer_box or answer_text %}<link rel="stylesheet" href="{% static 'signups/answer.css' %}">
-{% endif %}{% if editable %}<script src="{% static 'signups/steppers.js' %}" defer></script>{% endif %}{% endblock %}
+{% endif %}{% if editable %}<script src="{% static 'signups/steppers.js' %}" defer></script>
+<script src="{% static 'signups/errors.js' %}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 <h1>{% translate "Your sign-up" %}</h1>
 {% if saved_people %}{# Translators: after changing the numbers of a sign-up. %(people)s is the new numbers, for example "2 adults · 1 child". #}
