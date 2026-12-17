@@ -691,3 +691,18 @@ the German all sound. One claim of §3 is not true on a phone.
   test_the_session_page's `test_the_other_dates_take_one_row_…[en, de]` (also 360 and 390) and
   `test_the_club_name_stays_put_on_every_families_page`. Rerun with the scrollbars hidden all
   six cases pass, so their claims hold at a true 320 px too. They are left as they are.
+
+### The main session on 4372d (Ruling 4373a)
+
+- **4373a – Larger text steps down too, from the theme's own CSS.** 4372d found that with Larger
+  text the rows sit beside the date tile again from 360 to about 430 px, where «Weihnachtsmarkt»
+  breaks in Capitals in every font. Those are the most common phone widths, and Larger text is
+  chosen for readers who need it, so this is not left. headings.css has no bytes and cannot tell
+  Larger text apart, but the theme's CSS can: `Theme._text` (theming/theme.py) appends, only
+  when the text size is Larger and the heading style is Large or Capitals, the same row
+  step-down as headings.css's (4372a's floor sizes, the same selectors) inside
+  `@media (max-width:Nrem)`, with N the smallest width (in steps of .5rem, at most 27rem) at which
+  the three words stay whole in every font but 4372a's Literata exceptions at a true layout width
+  (4372b) from 320 to 430 px, soft and bold cards. Standard headings and Standard text are byte
+  for byte as before (no new CSS); the pinned theme CSS for Larger text with Standard headings
+  does not change. The test of 4372a gains Larger text at 360, 375, 390, 414 and 430 px.
