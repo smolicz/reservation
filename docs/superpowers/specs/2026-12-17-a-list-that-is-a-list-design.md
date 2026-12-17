@@ -294,5 +294,89 @@ Measured in Chromium on a copy of the integ checkout with the draft applied (wor
 
 ## 4. Built (Rulings 4660a…)
 
-Filled in by the builder once the round has landed: what was decided while building, every
-re-pinned page with its diff, and every test that moved.
+Built on c60871a (rounds 86–90 with their German). §3 and 4640–4642 were followed; where they
+left a choice, or where a fact they quote no longer held:
+
+- **4660a — An earlier year keeps its year.** `chip_date` shows the year from the same day next
+  year on (29 February → 1 March), as 4603, and also for a date in an earlier year (a past date
+  in December seen in January must not read as this year). Msgid and context unchanged.
+- **4660b — Round 88's fifteen-letter check is done as a phone draws.** test_heading_style's
+  Chromium harness keeps classic 15 px scrollbars, so at 320 px the compact title column is
+  179 px and «Kinderflohmarkt» in Literata Large or Capitals needs 184–187 px; on a phone
+  (overlay scrollbar) the column is 194–196 px and it fits. That test now skips compact rows at
+  320 px; test_on_a_phone_a_fifteen_letter_title_stays_whole_beside_the_tile checks them with
+  overlay scrollbars, five fonts × three heading styles.
+- **4660c — `.session-list > li { min-width: 0; }` in rows.css.** 4621's «no sideways scroll» did
+  not hold: a flex row's min-content (tile, gap, longest word) widened the `.session-list` grid's
+  auto column, 27 px at 320 px with Large headings and Larger text, 175 px for a 42-letter
+  compound at Standard, on the home page and in «More sessions». The line stops it; a test
+  guards it with two long German titles. rows.css is 875 bytes (cap 1000).
+- **4660d — The one-row checks run as a phone draws.** With classic scrollbars English Larger
+  text at 411–416 px wraps «Other dates» (box 361 px, row 365 px) and the home series row wraps
+  at 320 px Standard (box 273, row 284). Phones have overlay scrollbars, so those Chromium
+  tests launch Chromium with its default hidden scrollbars (`on_a_phone`); the other tests keep
+  the classic-scrollbar harness.
+- **4660e — The home series row under picture cards** also wraps at 600 px Standard (276 px
+  columns) and 1024 px Larger (317 px columns), besides 320 px Larger (4629). Accepted as
+  4629's wrap fallback; the test lists the expected wraps.
+- **4660f — No script for the bar.** 4625 asked for `scrollIntoView` on the bar's click. The
+  bar's href (`#signup`, not `#anmelden`) already scrolls to the form on Enter or a tap (measured
+  y 0 → 465 at 390 px), as it did before; the plan keeps signup-bar.js untouched, so it is.
+  Chromium moves focus to the body on fragment navigation, so the tab test checks that focus
+  does not scroll, Enter brings the form, and Tab goes into it. After the form the bar shows
+  again (4606); 4641's «only while the form's top is below the window» is read as 4625's test
+  restriction (`form top > 0`).
+- **4660g — No page re-pinned.** `before_round_91` (test_card_style) strips the rows.css link;
+  on a page with «More sessions» exactly one link with its newline. It runs first in
+  test_card_style, test_motion and test_dates_on_one_card (contrary to 4631, no re-pin was
+  needed there), and in test_cover_style's band test. Every pinned hash is unchanged.
+- **4660h — Tests 4639 missed.** test_session_picture_colours' sheet order gains «rows» after
+  «lines»; test_heading_style (4660b); test_waiting_list_says_so's two year tests (4627) become
+  «a year or more away» and also check a date 300 days ahead has none;
+  test_four_dates_with_a_year_never_wrap_between_the_steps sees its dates from 2026-12-17
+  instead of 2027-12-17 so that they still carry a year.
+- **4660i — No makemessages.** The plan's step 7 runs it; the builder's brief forbids it. No new
+  msgid. The home chip reuses «All %(count)s dates» (context «date chip», plural; German «Alle
+  %(count)s Termine», already in the catalogue) with its new Translators comment. Now unused,
+  for the main session to drop: «+%(count)s more» (context «date chip») and «In the list on
+  phones».
+
+**Tests moved** (4639 and 4660h). test_dates_on_one_card: the year tests become
+`test_a_chip_a_year_or_more_away_adds_the_year` and
+`test_the_chips_under_a_card_name_the_year_a_year_or_more_away`; the eight-chip tests become
+`test_two_chips_then_all_dates`, `test_all_dates_counts_every_further_date` (was
+`test_one_more_is_singular`), `test_more_dates_land_on_the_all_chip_with_the_overview` and
+`test_the_overview_s_hint_stays_and_all_says_how_many`; `test_the_chips_words`,
+`test_every_date_of_a_year_of_weeks_can_be_reached` («All 51 dates») and the sheet cap follow.
+test_the_session_page: `test_all_on_the_home_card_asks_for_every_date`,
+`test_the_bars_sheet_fixes_the_bar_and_stays_small`, the dates-sheet, one-row, year-sweep, tab
+and scrolled tests as 4625/4629/4660f. test_within_reach:
+`test_below_48rem_the_bar_is_fixed_at_the_bottom` and its cap. test_german_round63:
+`test_all_dates_on_the_card_is_german_too` («Alle 9 Termine») and «Alle 13 Termine».
+test_admin_pictures, test_copy_session (two places), test_german_round4: two frames, no «In the
+list on phones». The page-hash tests as 4660g.
+
+**Facts rechecked.** dates.css 1918 → 2353 bytes (cap 2000 → 2400); signup-bar.css 858 → 1059
+bytes, its SHA pin replaced by its rules and cap 1100 (4626; test_within_reach 900 → 1100; round
+90 added no pin of its own); rows.css new, 875 bytes, cap 1000; site.css untouched.
+
+**Measured** (Chromium, the r15 sample club with a 60-character title, a full session, one with
+a waiting list and an example; German; home row heights, longest and sum of five, before → after):
+
+| | 320 S | 390 S | 320 L | 390 L |
+|---|---|---|---|---|
+| Standard headings | 553/2204 → 283/1291 | 462/1892 → 235/1075 | 585/2520 → 372/1586 | 578/2269 → 318/1345 |
+| Large | 584/2318 → 310/1338 | 467/1947 → 235/1097 | 591/2584 → 388/1673 | 584/2336 → 318/1422 |
+| Capitals | 569/2230 → 284/1292 | 457/1905 → 235/1069 | 579/2508 → 372/1583 | 572/2254 → 318/1375 |
+
+Below 32rem the home page fetches 1 picture (the spotlight's) instead of 3–4; from 600 px all 5
+and the rows as before. No sideways scrolling on the home page, the series page and the full
+page at 320–1280 px, nor with picture cards. «Weitere Termine»: one row, 73 px (S) / 81 px (L),
+1 chip at 320 (and 360–390 L), 2 at 360–430, 3 at 600, 4 at 1280. Home series row: one row
+(3 chips) everywhere in the list but 320 L (142 px). The bar: 0 px from the screen's foot, as
+wide as the column (288 at 320, 358 at 390), 52 px (59 L); the gap above the form 24 px (S) /
+27 px (L) at every phone width; hidden while the form is in view. axe-core: no violations on the
+home page (390, 1280; light, dark, always dark, Larger text, picture cards) and the session pages
+(series, full with waiting list, 60-character title).
+
+**Full suite** on the round's last code commit, one process: 11082 passed in 1183.20s (0:19:43).
