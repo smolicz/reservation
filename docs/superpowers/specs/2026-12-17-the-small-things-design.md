@@ -94,3 +94,80 @@ bytes.
 
 Nothing is dropped. Rulings 3603 and 3605 both edit the email's fact rows and are done in one
 pass.
+
+## What the builder decided (Rulings 3650a–3650r)
+
+- **3650a — the left fade only at the end.** The right end fades while «Next» is on; the
+  left end only once «Next» is `aria-disabled` and «Previous» is not (the row scrolled to
+  its end). In between, a month snaps to the row's start, so nothing of the month before
+  peeks in: a left fade there dimmed the month in view (the builder's screenshot dimmed the
+  «J» of «Januar»).
+- **3650b — the fade is as long as what peeks in.** `--fade: clamp(0px, min(14cqi, 100cqi -
+  17rem) - .625rem, 2rem)`: 2rem at 390, 0 at 320, where nothing peeks in, so the month in
+  view never loses its Sunday column. No `-webkit-mask-image` (month.css's cap; without a
+  mask the month is cut as before).
+- **3650c — the arrows level with the caption.** The arrows get `margin-top: .375rem`: their
+  top and the caption's are both 28px into the box at 390 and 320. The box at 390 is 449px
+  tall, 32px less than before (481).
+- **3650d — month.js stays within its pin.** Its header gets one line naming
+  `aria-disabled` as month.css's hook (3602); two comments are shorter, so it stays within
+  its 2100 bytes (2096).
+- **3650e — pins of 3601.** test_picture_cards counts two `@supports` in cards.css (the
+  masks once, the subgrid once); test_dates_on_one_card pins that dates.css has no `1fr
+  auto` any more (1791 → 1679 bytes). cards.css is 3622 bytes.
+- **3650f — what nobreak does.** It escapes first and then writes the character U+00A0, not
+  the entity (as 2950g), so it is safe in text and HTML alike: before a dash (– — -) with a
+  space after it, and between a letter and a number of one to three digits that ends there
+  («Raum 1», «Evening 12»; not «Fest 2026», not «3D»). English titles get it too («Day 3»,
+  «Evening 0», «Hall 2» in pinned pages and tests).
+- **3650g — where nobreak goes.** Titles and places on the home rows and cards
+  (`_session_row.html`), the spotlight, the session page's heading and facts, the «sent»
+  and confirmation pages, the manage page's title and both deregister questions, the HTML
+  email's facts and «My sign-ups» rows, the note email's sentence and the email footer's
+  line. Not in `<title>`, meta and link previews, `data-*`, an email's subject and hidden
+  preheader, the plain-text parts or the calendar.
+- **3650h — the plain-text emails say the numbers as the site.** Confirmation, moved up and
+  reminder say «Your sign-up: 2 adults · 1 child» (existing msgids «Your sign-up» and
+  `_people.html`'s), the line `my_signups_body.txt` already had. `_people.html` keeps round
+  74's no-break character after the dot, so text emails carry that one, not nobreak's. The
+  msgid «Adults: %(adults)s · Children: %(children)s» is used nowhere now (the attendance
+  list has its own with «Total») and goes obsolete at the next makemessages.
+- **3650i — the stacked rows.** The label row `padding:6px 0 0`, 14px, muted; the value row
+  `padding:0 0 6px`, 16px, `text-wrap:pretty`; no `nowrap` on the label. At 390 the value is
+  278px wide (was 157) and «Wann» two lines (54px, was three, 80px); at 320 the mail was
+  384px wide in a 320 window and now fits. The facts card is 52px taller at 390.
+- **3650j — errors.js.** On the session page only with its form (open or full, beside
+  steppers.js), on the manage page only while it is `editable`, on «My sign-ups» always. A
+  changed field loses its own `<ul id="…_error">`, `aria-invalid` and that id in
+  `aria-describedby` (the attribute goes when nothing is left in it); `#people-error` leaves
+  both numbers. The summary, the session page's `role=alert` notices and the manage page's
+  non-field notice stay until the next submit. 993 bytes, no words of its own.
+- **3650k — the invalid address.** Both email fields (sign-up and «My sign-ups») say
+  `_("Enter a valid email address.")` as their `invalid` message: Django's msgid, so the
+  English stays and the German comes from our catalogue (tests/test_german_round81.py,
+  xfail until the main session writes it).
+- **3650l — lines.css.** `h1, h2, h3, .session-text strong, .spotlight-title, .title` get
+  `-webkit-hyphens: manual; hyphens: manual; text-wrap: balance` (Safari still needs the
+  prefix). 296 bytes. Linked in base.html right after site.css, so every themed page has it
+  first among the extra sheets; the 500 page still links only site.css (Ruling 1703).
+- **3650m — byte-for-byte pins.** `before_round_81` in tests/test_card_style.py takes out
+  the one lines.css link, at most one errors.js script and each expected no-break space
+  once; the one in tests/test_heading_font.py puts stacked rows back side by side and
+  «1 adult · 2 children» back to «Adults: 1 · Children: 2». test_card_style, test_motion,
+  test_dates_on_one_card, test_heading_font and test_reach_the_club compare through them,
+  so their old hashes still say nothing else changed.
+- **3650n — the sheet order pins.** Every test that lists the home page's sheets in order
+  now has `lines` right after `site` (test_header_edge, test_cover_style, test_cover_tint,
+  test_month_overview, test_welcome_headline, test_point_at_the_preview).
+- **3650o — the 500 page.** The test pins `--link` = `--text` = `#1b2327` and `--accent`
+  still `#1f6f5c` (its button colour); the link is rgb(27, 35, 39) in Chromium.
+- **3650p — the shapes in the icon tests.** test_home_screen's «any logo shape fits» used
+  70×200 and 200×70 (2.86:1) and the upright logo 100×40 (2.5:1); they now use 100×200,
+  200×100 and 100×50, the widest shapes that still draw the logo. A 2.5:1 wordmark now gives
+  the letter.
+- **3650q — the welcome measured with picture cards.** The browser test uses the cards
+  layout (the page 64rem wide, as in the critique): the picture 501×376 → 500×280 (16:9),
+  the card 378 → 284px, 94px lower; a headline welcome stays 4:3. cover.css is 1672 bytes.
+- **3650r — the plain welcome with a logo.** `.welcome-beside > p ~ .cover` also matches a
+  plain welcome under the logo; the logo makes that card taller anyway. A logo alone (no
+  text) keeps 4:3.
