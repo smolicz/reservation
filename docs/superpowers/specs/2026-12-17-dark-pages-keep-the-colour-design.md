@@ -134,3 +134,38 @@ the gamut ends at L .45.
   page: the spotlight's 0.075, the session thumbnails 0.426, 0.083 and 0.427 (mean 0.253), so the
   cover is no brighter than they are; it reads as a dimmed picture, no longer the page's brightest
   block. Light pages are pixel-identical (rust, amber and blue at 1280).
+
+## The code review (Rulings 3752a–3752h)
+
+A read-only code review of 5959004..r82-wt found no bug in the colour maths, the notice
+rule or tint.css: over 52,722 colours the floor, the text contrast and the pattern held.
+Its findings, ruled:
+
+- **3752a — the card-coloured notice band only under a coloured header (medium).** With the
+  light header (the default style) the dark header is the card colour, so the band became
+  the header's own colour and read as a second row of it. The rule of 3702 applies only
+  when the header is in the club colour; with the light header the dark band keeps its
+  tint of the club colour, as before this round. Tests for both headers.
+- **3752b — the dark duo ground keeps the second colour (low–medium).** The light ground
+  is `var(--second, var(--accent))`; the dark one dropped the second colour, so a two-colour
+  duotone turned into one colour on dark pages. The dark ground uses the same fallback.
+  tint.css's cap rises to 1450 if the bytes need it (trim first).
+- **3752c — the cover's brightness with light club colours (low, recorded).** Mean
+  luminance of the cover box on a dark page: rust .196, navy .196, amber .215, yellow .247,
+  white .254 — all at or under the «about .25» aim of 3703a. Accepted.
+- **3752d — a near-black club colour with a trace of hue keeps that hue (low, accepted).**
+  `#000008` gives a slate-blue header and `#101820` a blue-grey one, as 3750a intends for
+  navy-like colours; a pure or neutral black stays neutral `#3e3e3e`.
+- **3752e — the dark header's bisection on text contrast is tested.** The branch never runs
+  at L .45 (the lowest text contrast in the gamut there is 5.82:1); a test runs it with a
+  patched lightness so the safety net is known to work.
+- **3752f — tests say what they check.** The «never for print» notice test names what it
+  checks (not inside the print block; always-dark applies in print, where site.css hides the
+  band); the «win» test of tint.css is renamed to what it asserts; the notice test does not
+  pin site.css's size (its SHA is pinned elsewhere).
+- **3752g — the hue claim.** The spec's «within 3°» holds on the 743-colour sweep; for
+  colours with chroma about .02 it reaches 4.5°, where the hue cannot be seen. The ruling
+  3750a's text says so, and its count reads 57 lifted colours.
+- **3752h — kept as is.** The always-dark rules also apply in print, where the notice band
+  is hidden anyway (pre-existing). The notice band's pick label in the dark preview stays
+  «Club colour» (it is true of the light page, where the band is tinted).
