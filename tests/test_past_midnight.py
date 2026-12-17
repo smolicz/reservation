@@ -50,6 +50,17 @@ def test_an_email_names_the_day_it_ends(english):
     assert "Saturday, March 6, 2027, 23:00–Sun 01:00</td>" in message.html
 
 
+def test_an_end_at_midnight_is_24_00_and_the_calendar_keeps_the_real_end(english):
+    """Ruling 2952c: the words say «22:00–24:00»; the calendar file says when it really ends."""
+    from signups.calendar import session_ics
+
+    session = make_session(starts_at=at(2027, 3, 6, 22), ends_at=at(2027, 3, 7, 0))
+    message = messages.build_message(messages.CONFIRM, make_signup(session))
+    assert "Saturday, March 6, 2027, 22:00–24:00\n" in message.body
+    assert "Saturday, March 6, 2027, 22:00–24:00</td>" in message.html
+    assert "DTEND:20270306T230000Z\r\n" in session_ics(session, now=at(2027, 3, 1, 9))  # 00:00 in Zurich
+
+
 def test_an_email_of_one_day_is_as_before(english):
     session = make_session(starts_at=at(2027, 3, 6, 14), ends_at=at(2027, 3, 6, 16, 30))
     message = messages.build_message(messages.CONFIRM, make_signup(session))

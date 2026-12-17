@@ -287,6 +287,35 @@ def test_two_days_or_more_later_names_the_date():
     assert ranges(start, local(2027, 8, 8, 16, 0), "de")[1] == "10:00–So 8.8. 16:00"
 
 
+def test_an_end_at_midnight_the_next_day_is_24_00_on_one_line():
+    # The end of the day before, not «22:00–Sun 00:00», which reads as a night into Sunday (Ruling 2952c).
+    start = local(2027, 3, 6, 22, 0)  # a Saturday
+    assert ranges(start, local(2027, 3, 7, 0, 0)) == (f"22:00{J}24:00", "22:00–24:00")
+    assert ranges(start, local(2027, 3, 7, 0, 0), "de") == (f"22:00{J}24:00", "22:00–24:00")
+
+
+def test_an_end_at_midnight_two_days_later_names_the_day_before():
+    start = local(2026, 8, 7, 10, 0)  # a Friday, to the Sunday's first minute
+    assert ranges(start, local(2026, 8, 9, 0, 0)) == (f"10:00{J}Sat{NB}24:00", "10:00–Sat 24:00")
+    assert ranges(start, local(2026, 8, 9, 0, 0), "de") == (f"10:00{J}Sa{NB}24:00", "10:00–Sa 24:00")
+
+
+def test_an_end_at_midnight_three_days_or_more_later_names_the_date_before():
+    start = local(2026, 8, 6, 10, 0)  # a Thursday, to the Sunday's first minute
+    assert ranges(start, local(2026, 8, 9, 0, 0)) == (
+        f"10:00\u2060–Sat{NB}8{NB}Aug{NB}24:00", "10:00–Sat 8 Aug 24:00")
+    assert ranges(start, local(2026, 8, 9, 0, 0), "de") == (
+        f"10:00\u2060–Sa{NB}8.8.{NB}24:00", "10:00–Sa 8.8. 24:00")
+
+
+def test_only_an_end_at_midnight_on_a_later_day_is_24_00():
+    midnight = local(2027, 3, 7, 0, 0)
+    assert ranges(midnight, midnight) == (f"00:00{J}00:00", "00:00–00:00")  # the same instant: as before
+    assert ranges(local(2027, 3, 6, 23, 0), local(2027, 3, 7, 0, 1))[1] == "23:00–Sun 00:01"
+    # Midnight in UTC is 01:00 in Zurich: only the local time decides.
+    assert ranges(local(2027, 3, 6, 22, 0), datetime(2027, 3, 7, 0, 0, tzinfo=UTC))[1] == "22:00–Sun 01:00"
+
+
 def test_local_time_across_a_change_of_the_clocks():
     # 23:00 on the Saturday before summer time; three hours later the clocks read 03:00.
     start = datetime(2027, 3, 27, 22, 0, tzinfo=UTC)

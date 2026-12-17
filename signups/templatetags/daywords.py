@@ -1,3 +1,5 @@
+from datetime import time, timedelta
+
 from django import template
 from django.utils import dateformat, timezone
 from django.utils.translation import pgettext
@@ -28,26 +30,31 @@ def _short_date(when) -> str:
 def _range(start, end, joined: bool) -> str:
     """The time range in local time (Ruling 2927): 14:00–16:30 on one day; an end on a later
     day names that day, its weekday the next day («23:00–Sun 01:00»), else its date in the
-    chip's format («10:00–Sat 8 Aug 16:00»). ``joined``: the families' pages' range, which
-    never breaks a line inside (a joined dash, no-break spaces), but for an end with its date:
-    that may go to the next line after the dash, and only there (Ruling 2950h)."""
+    chip's format («10:00–Sat 8 Aug 16:00»). An end at 00:00 on a later day is the end of the
+    day before, «24:00»: «22:00–24:00», «10:00–Sat 24:00» (Ruling 2952c). ``joined``: the
+    families' pages' range, which never breaks a line inside (a joined dash, no-break spaces),
+    but for an end with its date: that may go to the next line after the dash, and only there
+    (Ruling 2950h)."""
     if not start or not end:
         return ""
     start, end = timezone.template_localtime(start), timezone.template_localtime(end)
-    times = {"start": dateformat.format(start, "H:i"), "end": dateformat.format(end, "H:i")}
     days = (end.date() - start.date()).days
+    end_day, end_time = end.date(), dateformat.format(end, "H:i")
+    if days > 0 and end.time() == time(0):
+        days, end_day, end_time = days - 1, end_day - timedelta(days=1), "24:00"
+    times = {"start": dateformat.format(start, "H:i"), "end": end_time}
     if days <= 0:
         shown = "%(start)s\u2013%(end)s" % times
     elif days == 1:
         # Translators: a session's times when it ends the next day, e.g. "23:00–Sun 01:00": the start, a dash,
         # the short weekday of the end and the end. Keep it short: it fits a narrow column on a phone.
         shown = pgettext("time range, ends the next day", "%(start)s–%(weekday)s %(end)s") % {
-            **times, "weekday": dateformat.format(end, "D")}
+            **times, "weekday": dateformat.format(end_day, "D")}
     else:
         # Translators: a session's times when it ends two days or more later, e.g. "10:00–Sat 8 Aug 16:00":
         # the start, a dash, the end's short date as on a date chip, and the end.
         shown = pgettext("time range, ends another day", "%(start)s–%(date)s %(end)s") % {
-            **times, "date": _short_date(end)}
+            **times, "date": _short_date(end_day)}
     if joined:
         dash = JOINED_DASH if days < 2 else "\u2060\u2013"
         shown = shown.replace("\u2013", dash).replace(" ", "\u00a0")
