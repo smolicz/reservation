@@ -43,7 +43,7 @@ def test_an_editor_gets_the_button_and_the_line_hidden_with_their_words(admin_cl
     [button] = BUTTON.findall(html)
     [line] = LINE.findall(html)
     assert unescape(button) == WORDS and unescape(line) == SAID
-    assert html.count("appearance-compare-said") == 3  # the line and its two rules
+    assert html.count("appearance-compare-said") == 4  # the line and its three rules (Ruling 2463)
     # Not a live region: the pressed state is what a screen reader says (Ruling 2405).
     assert not re.search(r'<p class="appearance-compare-said"[^>]*(aria-live|role=)', html)
 
@@ -118,6 +118,23 @@ def test_the_button_looks_like_the_switchs_buttons_and_hides():
     assert ".appearance-page-switch[hidden]{display:none}" in template
 
 
+def test_the_dark_mode_note_hides_while_comparing():
+    """Ruling 2463: while the line shows, the previews show the saved look, whose dark mode the
+    note (which follows the form) may contradict."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    assert ".appearance-compare-said:not([hidden])+.appearance-dark-note{display:none}" in template
+
+
+@pytest.mark.django_db
+def test_the_note_is_the_lines_next_sibling(admin_client):
+    """Ruling 2463: the rule's «+» holds in the rendered page: the next element after the line is
+    the note, under the same parent."""
+    elements = outline(editor(admin_client))
+    [(at, _line, line_up)] = find(elements, lambda node: "appearance-compare-said" in node[2])
+    (after, after_up) = elements[at + 1]
+    assert "appearance-dark-note" in after[2] and after_up == line_up
+
+
 def test_each_new_sentence_has_a_translator_comment():
     template = TEMPLATE.read_text(encoding="utf-8")
     for words in (WORDS, SAID):
@@ -169,7 +186,7 @@ needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is no
 
 
 def test_the_script_is_small():
-    assert 0 < SCRIPT.stat().st_size <= 1500  # Ruling 2407
+    assert 0 < SCRIPT.stat().st_size <= 1800  # Ruling 2466 (1500 by Ruling 2407 before)
 
 
 def test_the_script_holds_no_words_of_its_own():
@@ -207,7 +224,10 @@ def test_the_script_watches_the_frames_src_and_never_submits():
     text = SCRIPT.read_text(encoding="utf-8")
     assert "new MutationObserver(" in text and 'attributeFilter: ["src"]' in text and "subtree: true" in text
     assert text.count(".observe(") == 1  # one observer, on the previews' row (Ruling 2421)
-    assert "new Map(" in text  # its own writes, not a flag (Ruling 2421)
+    # Ruling 2461: it loads in place and never writes src, so it has no writes of its own to tell
+    # apart (no Map); an echo is told by the value src had before (attributeOldValue).
+    assert "contentWindow.location.replace(" in text and "attributeOldValue: true" in text
+    assert "new Map(" not in text and not re.search(r"\.src\s*=[^=]", text)
     assert '"aria-pressed"' in text
     assert "submit" not in text and "requestSubmit" not in text and ".click()" not in text
     assert "srcdoc" not in text and "reload" not in text
@@ -230,12 +250,18 @@ def test_the_script_reaches_out_to_nothing():
     assert "XMLHttpRequest" not in text and "localStorage" not in text and "sessionStorage" not in text
 
 
-# --- the script, run on a stand-in editor (Rulings 2402-2404, 2421, 2422, 2426) --------------------
+# --- the script, run on a stand-in editor (Rulings 2402-2404, 2421, 2422, 2426, 2461) --------------
 
 # The editor: the button, the line, the page switch and the previews' row with its three frames.
-# Setting a frame's src records a mutation, delivered to the observer as a microtask, as a browser
-# does. «admin(...)» stands for appearance-admin.js reloading the previews; flush() lets the
-# observer run.
+# Setting a frame's src records a mutation, with its old value when asked, delivered to the
+# observer as a microtask, as a browser does. «admin(...)» stands for appearance-admin.js
+# reloading the previews; flush() lets the observer run and the frames load.
+# Each frame also has a window whose address is what it shows, and the frames share a session
+# history as Chromium keeps it (Ruling 2461): a write of src pushes an entry, or replaces the
+# frame's own when the address is the one shown; location.replace() puts its address in the
+# frame's own entry. A navigation commits a task later, when the frame fires load, and a newer
+# one of the same frame cancels one not yet committed. back() and forward() step through it;
+# length() is history.length.
 PAGE = r"""
 const COMPARE_JS = process.argv[1];
 global.location = { href: "http://club.test/admin/theming/appearance/1/change/" };
@@ -244,12 +270,13 @@ global.MutationObserver = class {
   constructor(callback) { this.callback = callback; this.queue = []; observers.push(this); }
   observe(target, options) { this.target = target; this.options = options; }
 };
-function changed(el, name) {
+function changed(el, name, old) {
   for (const o of observers) {
     if (!o.options || !(o.options.attributeFilter || [name]).includes(name)) continue;
     let inside = el === o.target;
     for (let up = el.parentNode; !inside && o.options.subtree && up; up = up.parentNode) inside = up === o.target;
-    if (inside && o.queue.push({ type: "attributes", target: el, attributeName: name }) === 1) {
+    const record = { type: "attributes", target: el, attributeName: name, oldValue: o.options.attributeOldValue ? old : null };
+    if (inside && o.queue.push(record) === 1) {
       queueMicrotask(() => o.callback(o.queue.splice(0), o));
     }
   }
@@ -259,7 +286,7 @@ function element(props = {}) {
   const el = Object.assign({
     hidden: false, dataset: {}, parentNode: null, focused: false,
     getAttribute: name => name in attributes ? attributes[name] : null,
-    setAttribute(name, value) { attributes[name] = String(value); changed(el, name); },
+    setAttribute(name, value) { const old = el.getAttribute(name); attributes[name] = String(value); changed(el, name, old); },
     hasAttribute: name => name in attributes,
     addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
     fire(type) {
@@ -272,10 +299,39 @@ function element(props = {}) {
 }
 const BASE = "/admin/theming/appearance/preview/", EMAIL = BASE + "email/";
 const at = (base, query) => base + "?" + new URLSearchParams(query);
+const steps = [];
+let step = 0;
+const length = () => 1 + steps.length;
+// The frame's own entry: its last one before the current step, or its first load.
+function own(f) {
+  for (let i = step - 1; i >= 0; i--) if (steps[i].f === f) return steps[i];
+  return f.first;
+}
+function navigate(f, url, how) {
+  const going = f.going = { url: new URL(url, location.href).href };
+  setImmediate(() => {
+    if (f.going !== going) return;  // a newer navigation of the frame cancelled it
+    f.going = null;
+    if (how === "push" && going.url !== f.contentWindow.location.href) steps.splice(step, Infinity, { f, url: going.url }), step++;
+    else if (how !== "traverse") own(f).url = going.url;
+    f.contentWindow.location.href = going.url;
+    f.fire("load");
+  });
+}
+function back() {
+  if (step) { const { f } = steps[--step]; navigate(f, own(f).url, "traverse"); }
+}
+function forward() {
+  if (step < steps.length) { const { f, url } = steps[step++]; navigate(f, url, "traverse"); }
+}
 function frame(base, mode, query, fit) {
   const f = element({ dataset: { previewUrl: base, previewMode: mode } });
   if (fit) f.setAttribute("data-fit-height", ""), (f.dataset.fitHeight = "");
   f.setAttribute("src", at(base, query));
+  f.first = { url: new URL(f.getAttribute("src"), location.href).href };
+  f.contentWindow = { location: { href: f.first.url, replace: url => navigate(f, String(url), "replace") } };
+  const set = f.setAttribute;
+  f.setAttribute = (name, value) => { set(name, value); if (name === "src") navigate(f, String(value), "push"); };
   Object.defineProperty(f, "src", {
     get: () => new URL(f.getAttribute("src"), location.href).href,
     set: value => f.setAttribute("src", String(value)),
@@ -328,11 +384,13 @@ function echo(values = LOOK) {
     f.src = at(f.dataset.previewUrl, query);
   }
 }
-const flush = () => new Promise(resolve => setImmediate(resolve));
+const flush = async () => { for (let n = 0; n < 6; n++) await new Promise(resolve => setImmediate(resolve)); };
 const press = async () => { button.fire("click"); await flush(); };
 const state = () => ({ shown: !button.hidden, pressed: button.getAttribute("aria-pressed"), said: !said.hidden });
-// Each frame's address, resolved as the page resolves it.
-const sources = () => frames.map(f => f.src);
+// What each frame shows: its window's address (Ruling 2461; its src until then).
+const sources = () => frames.map(f => f.contentWindow.location.href);
+// Each frame's src, resolved as the page resolves it.
+const written = () => frames.map(f => f.src);
 (async function () { const result = await (async function () { SCENARIO })(); console.log(JSON.stringify(result)); })();
 """
 
@@ -456,8 +514,9 @@ def test_the_button_stays_when_the_changes_are_undone_by_hand():
 
 @needs_node
 def test_its_own_writes_are_not_taken_for_anothers():
-    """Ruling 2421: the observer sees the script's own loads, a microtask later, and lets them be;
-    a press on, off and on again in a row keeps the pressed state each time."""
+    """Rulings 2421, 2461: the script's own loads (in place since 2461, so the observer sees no
+    write, only the frames' load events) are let be; a press on, off and on again in a row keeps
+    the pressed state each time."""
     assert in_page("""
         theEditor();
         admin({ accent: "#aa3355" }); await flush();
@@ -509,6 +568,145 @@ def test_the_focus_and_the_rest_of_the_page_are_left_alone():
         await press();
         return [button.focused, touched];
     """) == [True, ["aria-pressed"]]
+
+
+# --- the review: Back, the page, an echo after a failed save (Rulings 2461-2464, 2470a-2470c) ----
+
+PRESSED = {"shown": True, "pressed": "true", "said": True}
+UNPRESSED = {"shown": True, "pressed": "false", "said": False}
+
+
+@needs_node
+def test_the_stand_in_history_counts_as_chromium_does():
+    """The model the next tests rely on, as measured in Chromium (Ruling 2461): a write of src
+    pushes an entry, the same address again does not, location.replace() never does, and
+    back() steps the frame whose entry is last."""
+    assert in_page("""
+        theEditor();
+        const counts = [length()];
+        admin({ font: "modern" }); await flush();
+        counts.push(length());
+        admin({ font: "modern" }); await flush();
+        counts.push(length());
+        light.contentWindow.location.replace(SAVED_LIGHT); await flush();
+        counts.push(length());
+        const written_ = written()[0];
+        back(); await flush();
+        return [counts, sources()[0] === SAVED_LIGHT, written_ === written()[0], sources()[2].includes("font")];
+    """.replace("SAVED_LIGHT", json.dumps(SAVED[0]))) == [[1, 4, 4, 4], True, True, False]
+
+
+@needs_node
+def test_a_press_loads_in_place_and_adds_no_history_entry():
+    """Ruling 2461: the saved look and the changes come back with location.replace(), so pressing
+    leaves every frame's src alone and adds no history entry."""
+    result = in_page("""
+        theEditor();
+        admin({ font: "modern" }); await flush();
+        const changed = written(), before = length();
+        await press();
+        const pressed = [state(), sources(), written(), length() - before];
+        await press();
+        return [pressed, state(), sources(), written(), length() - before, changed];
+    """)
+    [pressed, pressed_shows, pressed_src, pressed_grew], after, after_shows, after_src, grew, changed = result
+    assert [pressed, pressed_shows, pressed_src, pressed_grew] == [PRESSED, SAVED, changed, 0]
+    assert [after, after_shows, after_src, grew] == [UNPRESSED, changed, changed, 0]
+
+
+@needs_node
+def test_back_while_pressed_ends_the_comparison():
+    """Ruling 2461: Back steps the frame with the last entry, one appearance-admin.js added, to an
+    earlier look; its src stays. That load shows neither the saved address nor the frame's src,
+    so the comparison ends, and every frame shows its src again, the one Back moved included
+    (Ruling 2470c): no frame shows the saved look, or an older one, under an unpressed button."""
+    result = in_page("""
+        theEditor();
+        const first = sources();
+        admin({ font: "modern" }); await flush();
+        const changed = sources();
+        await press();
+        back(); await flush();
+        return [state(), sources(), changed, first];
+    """)
+    after, shows, changed, first = result
+    assert after == UNPRESSED and shows == changed and first[2] not in changed
+
+
+@needs_node
+def test_forward_onto_the_frames_own_src_keeps_the_comparison():
+    """Ruling 2470b: a load of what the frame's src says while pressed (Forward, or the changes'
+    own load landing after the press) gets the saved look again; the button stays pressed and
+    every frame shows the saved look."""
+    assert in_page("""
+        theEditor();
+        admin({ font: "modern" }); await flush();
+        admin({ font: "classic" }); await flush();
+        back(); await flush();
+        const went_back = state();
+        await press();
+        forward(); await flush();
+        return [went_back, state(), sources()];
+    """) == [UNPRESSED, PRESSED, SAVED]
+
+
+@needs_node
+def test_the_changes_own_load_landing_after_the_press_keeps_it():
+    """Ruling 2461: only an address that is neither the saved one nor the frame's src ends it."""
+    assert in_page("""
+        theEditor();
+        admin({ font: "modern" }); await flush();
+        button.fire("click");
+        light.fire("load");  // the changes' load, before the saved look's commits
+        await flush();
+        return [state(), sources()];
+    """) == [PRESSED, SAVED]
+
+
+@needs_node
+def test_switching_pages_alone_never_shows_the_button():
+    """Ruling 2462: the page is not part of the look; «Session page» then «Home page»."""
+    assert in_page("""
+        theEditor();
+        const seen = [];
+        for (const [on, off] of [[session, home], [home, session]]) {
+          on.setAttribute("aria-pressed", "true"); off.setAttribute("aria-pressed", "false");
+          admin(); await flush();
+          seen.push(state(), sources()[0].includes("page=" + on.dataset.page));
+        }
+        return seen;
+    """) == [{"shown": False, "pressed": "false", "said": False}, True] * 2
+
+
+@needs_node
+def test_the_page_switch_while_pressed_shows_the_saved_look_of_that_page():
+    """Ruling 2470a: the switch brings no new look, so the comparison stays, on the page chosen;
+    pressed again, that page with the changes."""
+    assert in_page("""
+        theEditor();
+        admin({ accent: "#aa3355" }); await flush();
+        await press();
+        home.setAttribute("aria-pressed", "false"); session.setAttribute("aria-pressed", "true");
+        admin({ accent: "#aa3355" }); await flush();
+        const pressed = [state(), sources()];
+        await press();
+        return [pressed, state(), sources().map(s => s.includes("page=session") && s.includes("aa3355"))];
+    """) == [[PRESSED, [SAVED[0].replace("page=home", "page=session"), SAVED[1].replace("page=home", "page=session"),
+                        SAVED[2]]], UNPRESSED, [True, True, False]]
+
+
+@needs_node
+def test_after_a_failed_save_an_echo_in_another_order_keeps_the_comparison():
+    """Rulings 2464, 2450e: the first frames hold the server's order and the \r\n a browser
+    posts; appearance-admin.js loads the same look in its own order, with \n. Both are read
+    with the one helper, so that load brings nothing new and the button stays pressed."""
+    assert in_page("""
+        errornote = element({});
+        theEditor({ look: { accent: "#1f6f5c", club_name: "Chess", welcome_text: "Hi\\r\\nthere" } });
+        await press();
+        echo(); await flush();
+        return [state(), sources()];
+    """) == [PRESSED, SAVED]
 
 
 def test_the_pinned_scripts_are_not_named_or_changed():
