@@ -1,5 +1,5 @@
 """Round 82: the dark header keeps the club's colour (Rulings 3701, 3701a, 3701b; the builder's
-3750a-3750c)."""
+3750a, 3750b)."""
 import hashlib
 from dataclasses import replace
 from itertools import product
@@ -77,7 +77,7 @@ def test_the_ten_colours_keep_their_hue_and_read(accent):
 
 @pytest.mark.parametrize("tinted", [False, True])
 def test_the_sweep(tinted):
-    """Ruling 3701 over test_header_style's 733 colours: the club colour's hue, its chroma as the
+    """Ruling 3701 over test_header_style's 743 colours: the club colour's hue, its chroma as the
     gamut allows, the lightness at most the club colour's and 0.45, unless the floor (Ruling 3701b)
     lifted it, and then no more than it needs; today's text, at least 4.5:1; a grey stays grey."""
     for accent in SWEEP:
@@ -92,9 +92,8 @@ def test_the_sweep(tinted):
         if club_chroma < GREY_CHROMA:
             assert chroma < 0.01, accent  # no hue is invented
             continue
-        # The hue (Ruling 3750b): 3 degrees; 5 for a club colour of little chroma, where one level
-        # of rounding turns the hue that much.
-        assert hue_apart(hue, club_hue) <= (3 if club_chroma >= 0.03 else 5), accent
+        # The hue within 3 degrees (at most 2.3 here; Ruling 3750b).
+        assert hue_apart(hue, club_hue) <= 3, accent
         # The chroma: the club colour's, less only where the gamut ends at this lightness.
         assert chroma <= club_chroma + 0.005, accent
         assert chroma >= club_chroma - 0.005 or _srgb(lightness, club_chroma, hue) is None, accent

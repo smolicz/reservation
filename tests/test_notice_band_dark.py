@@ -1,5 +1,5 @@
 """Round 82: on a dark page the notice band is the cards' colour, so the header and its edge stand
-out from it (Ruling 3702; the builder's 3750c-3750e)."""
+out from it (Ruling 3702; the builder's 3750c, 3750d)."""
 import re
 from dataclasses import replace
 from datetime import timedelta
