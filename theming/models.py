@@ -399,6 +399,16 @@ class Appearance(models.Model):
                     "in the font for headings; the lines after it follow in the usual size. A short first "
                     "line works best."),
     )
+    # The session pictures' colours, with the cover's three choices (Rulings 4201, 4230): drawn by
+    # the browser like the cover's tint, and like it not in LOOK. After the welcome's style, which
+    # round 71 keeps right after the cover's tint.
+    session_tint = models.CharField(
+        # Translators: the editor's choice of how the sessions' pictures are coloured on the members' pages.
+        _("Colours of the session pictures"), max_length=10, choices=CoverTint, default=CoverTint.NONE,
+        # Translators: help for that choice; "as taken" means as the photos were taken, untouched.
+        help_text=_("Drawn by the browser: the files stay as they are. Link previews, emails, the poster "
+                    "and the programme show the pictures as taken."),
+    )
     cover_is_sample = models.BooleanField(default=False, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
 

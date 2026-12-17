@@ -602,7 +602,7 @@ class AppearanceAdmin(admin.ModelAdmin):
             (_("Letters"), {"fields": ["font", "heading_font", "text_size"]}),
             # The edge right after the pattern (Ruling 1701), the buttons right after the cards (Ruling 3931).
             (_("Shapes and header"), {"fields": ["corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern", "edge"]}),  # Ruling 2827
-            (_("Home page"), {"fields": ["layout", "month_overview"]}),  # Rulings 423, 900
+            (_("Home page"), {"fields": ["layout", "month_overview", "session_tint"]}),  # Rulings 423, 900, 4233
         ]
         if cover:
             fieldsets.append((_("Cover picture"), {"fields": cover}))

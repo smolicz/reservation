@@ -17,14 +17,15 @@ pytestmark = pytest.mark.django_db
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 READ_ONLY = set(AppearanceAdmin.readonly_fields)
 # The uploads, the ticks, the focus, the styles. The welcome's style is declared only so a post
-# without it keeps it (Ruling 2724); a viewer sees its model field read only (Ruling 2750c).
-FORM_ONLY = set(AppearanceForm.declared_fields) - {"welcome_style"}
+# without it keeps it (Ruling 2724); a viewer sees its model field read only (Ruling 2750c). So for
+# the session pictures' colours (Ruling 4233).
+FORM_ONLY = set(AppearanceForm.declared_fields) - {"welcome_style", "session_tint"}
 
 COLOURS = ("Colours", ["accent", "second_colour", "background", "dark_mode"])
 LETTERS = ("Letters", ["font", "heading_font", "text_size"])
 SHAPES = ("Shapes and header", ["corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern",
                                "edge"])  # Rulings 1701, 2827, 3931
-HOME = ("Home page", ["layout", "month_overview"])  # Ruling 915
+HOME = ("Home page", ["layout", "month_overview", "session_tint"])  # Rulings 915, 4233
 CONTACT = ("Contact", ["contact_email", "links"])
 NOTICE = ("Notice", ["notice_text", "notice_until"])  # round 38, after "Your club" (Ruling 490)
 
@@ -160,7 +161,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
         "accent", "second_colour", "background", "dark_mode",
         "font", "heading_font", "text_size",
         "corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern", "edge",  # round 61 (Ruling 1701), 72 (2827), 84 (3931)
-        "layout", "month_overview",
+        "layout", "month_overview", "session_tint",  # Ruling 4233
         "cover_upload", "cover_focus", "cover_style", "cover_tint",  # re-pinned by Ruling 1801
         "contact_email", "links",
         "apply_code", "save_style_as",
