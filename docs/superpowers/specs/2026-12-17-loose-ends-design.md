@@ -496,6 +496,66 @@ The tests add:
 - **5142 — German.** The implementer writes the English with xfail tests that hold 5132's German.
   The main session writes the catalogue and removes the two obsolete msgids (5130).
 
-## 4. Built (Rulings 5160a…)
+## 4. What the builder decided (Rulings 5160a…)
 
-*(to be written by the implementer)*
+Built on 6351af1 (rounds 88–92 and 95 with their fixes; round 93 is built beside it, 5141), with
+Django 5.2, Playwright 1.63.0 and axe-core 4.14.1 (the builder check's copy in the scratch folder).
+
+- **5160a — The facts on this tree.** status.css 2193 B (cap 2300), admin-glance.css 4644 B (cap
+  4700), the «sticks» comment on session_detail.html line 34, and sheet.html's lines 17, 129 and
+  198 are as 5121 says. Since 953080c, round 92 added an eighteenth Chromium file,
+  `tests/test_colours_that_stay_alive.py`. Its `SCHEME_VISIT` is built from VISIT (on
+  `const page = await context.newPage();`), and its `WALK` hid the scrollbars itself, with a
+  `::-webkit-scrollbar{display:none}` style, at `innerWidth <= 430` (citing 4371a). Round 92 also
+  rewrote test_button_style's `test_in_chromium_the_four_styles_light_and_dark` (390 px) and the
+  forced bar, and its own bar test runs at 390. These are the round 92 tests 5136 means.
+- **5160b — Round 92's own style goes; no converted test found a bug.** VISIT now lays every visit
+  up to 430 px out at its width, and the guard (5126) bans the style, so `WALK` loses it and its
+  comment says why. `SCHEME_VISIT` joins FORCED_VISIT, SCHEMED_VISIT and PLAYED in the guard's
+  check that each script found its anchor. Before task 1, the 18 Chromium files gave 2192 passed,
+  1 skipped. After tasks 1–3, the same files with test_true_width and this round's tests gave 2211
+  passed, 1 skipped (own_font's axe test, which needs AXE_CORE). Round 92's rewritten button tests,
+  its filled bar and its dark pairs passed at their true width, so there was nothing to fix. This
+  tree has no round 93 or 94 tests.
+- **5160c — The harness as built.** As 5123. The overlay check's error names the address, the
+  width and the width laid out. The guard also asserts PHONES is 430, that VISIT names the flag
+  once, and that it holds the check. own_font's two-line wrapper is named `in_chromium` and wraps
+  tidy's (imported as `tidy_in_chromium`), so its six visits keep their calls; TRUE_WIDTH keeps
+  only `await document.fonts.ready;`. The a-list's fifteen-letter test passes `"overlay": True`
+  at 320 as 5137 lists it, though 320 is a phone's anyway.
+- **5160d — 5103, the form.** `too_many(max_people)` is a function at module level in forms.py:
+  one `ngettext` with the two literal msgids, its `# Translators:` comment on the line above.
+  views.py imports it for the page (5128), so the pair exists once. `SignupForm.clean()` runs
+  NumbersForm's check first, then refuses only with a session, a maximum and two valid numbers
+  (5129). NO_PEOPLE's comment now names both people errors. The preview (no session) and a
+  session without a maximum count nothing.
+- **5160e — 5103, the pages and the tests.** The redirect comes straight after
+  `confirm_signup`. In manage.html's pending branch, `{% elif too_big %}` carries a `{# #}`
+  comment; the waiting branch is
+  `<p>{% if too_big %}{{ too_big }}{% else %}{% include "signups/_waiting_number.html" %}{% endif %}</p>`,
+  so every other waiting page keeps its bytes. `change_numbers` has one condition for pending and
+  waiting. The eight tests of 5137 changed as listed. test_moment_of_joy's OLD_TEMPLATE keeps its
+  «full» branch, because it is 7fd96a3's template pinned by its blob id; only OUTCOMES and the
+  two parameters lose «full». The README sentence is a paragraph of its own after the
+  waiting-list paragraph. Over the 98 non-Chromium files that touch these paths (4174 tests),
+  only tasks 4–6's own tests, not yet built, failed.
+- **5160f — 5104, the test.** The looks are the glow, and the glow with the second header
+  (#1d3557), outlined buttons and always dark. Before the rule, the test fails from 600 px on,
+  where the Copy sits beside «RGB …». At 320–390 px the line was already too narrow for it, so it
+  wrapped to the line's start. After the rule, every width passes in en and de.
+- **5160g — 5107, as built and measured.** The template is §2's one line. The sheet is 5135's,
+  287 B, and test_loose_ends pins its cap of 300 and its two rules. Django shows the «N total»
+  link only when a search leaves rows out, so the Chromium test adds a second session and a
+  second user. axe was run on port 8774 over the sessions list (plain, searched, with counts),
+  the sign-ups list (plain, searched) and the users list (plain, searched), light and dark. At
+  320, 390, 1024 and 1280 px it found no violations, and the lowest filter link was 24 px. At
+  768 px, one target-size node remains, a row checkbox, on both the sessions list
+  (`input[value="7"]`, `input[value="34"]` searched) and the sign-ups list (`input[value="21"]`).
+  That is Django's squeezed table beside the filter (5135). It is recorded, not fixed.
+- **5160h — Caps and pins.** status.css: 2300 to 2450 (test_status_chips, naming 5101).
+  admin-glance.css: 4700 to 4800 (test_lists_that_fit). admin-lists.css is new, with a cap of
+  300. No page hash, pinned page or SHA moved. site.css and signup-bar.css are not touched.
+- **5160i — Words.** The new msgid pair is «This session has %(max)s place in all. Please enter at
+  most %(max)s person.» / «This session has %(max)s places in all. Please enter at most %(max)s
+  people.». The obsolete pair is «This session is full» and «Unfortunately there are not enough
+  places left for your sign-up, so it was not confirmed.». Neither catalogue is touched (5142).
