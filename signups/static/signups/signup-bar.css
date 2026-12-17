@@ -1,11 +1,13 @@
 /* The sign-up bar on open and full session pages, after site.css: a .button
-   at the foot of narrow screens (Rulings 627-629, 721-727). */
+   fixed at the foot of narrow screens, inset like the column; hidden, it takes
+   no room, and the footer keeps the page's end clear of it (Rulings 627-629,
+   721-727, 4606). */
 @media (max-width: 47.99rem) {
   html { scroll-padding-bottom: 5rem; }
-  .before-signup { padding-bottom: 1rem; }
+  .site-footer { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
   .signup-bar {
     --r: min(var(--radius-button), var(--radius));
-    position: sticky; bottom: 0; z-index: 1;
+    position: fixed; inset: auto max(1rem, (100% - var(--col)) / 2) 0; z-index: 1; width: auto;
     padding-bottom: calc(.625rem + env(safe-area-inset-bottom));
     border-radius: var(--r) var(--r) 0 0;
     box-shadow: 0 -2px 12px rgb(0 0 0 / .12);

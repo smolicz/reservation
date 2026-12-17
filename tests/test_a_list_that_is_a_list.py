@@ -585,3 +585,92 @@ def test_the_home_series_row_is_one_row_in_german(client, on_4_march_2030, layou
     # 317 px columns at 1024 with Larger text under its 319.
     expected = [("standard", 600), ("larger", 320), ("larger", 1024)] if layout == "cards" else [("larger", 320)]
     assert wrapped == expected, wrapped
+
+
+# --- task 5: the bar is fixed and leaves no band (Rulings 4606, 4624-4626, 4660f) ---------------
+
+BAR_CSS = STATIC / "signup-bar.css"
+RULED_BAR = """
+@media (max-width: 47.99rem) {
+  html { scroll-padding-bottom: 5rem; }
+  .site-footer { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .signup-bar {
+    --r: min(var(--radius-button), var(--radius));
+    position: fixed; inset: auto max(1rem, (100% - var(--col)) / 2) 0; z-index: 1; width: auto;
+    padding-bottom: calc(.625rem + env(safe-area-inset-bottom));
+    border-radius: var(--r) var(--r) 0 0;
+    box-shadow: 0 -2px 12px rgb(0 0 0 / .12);
+  }
+}
+"""
+
+
+def test_the_bar_sheet_is_the_rulings_and_small():
+    css = BAR_CSS.read_text(encoding="utf-8")
+    assert len(BAR_CSS.read_bytes()) <= 1100  # Ruling 4626 (1,036 as drafted)
+    assert squeezed(RULED_BAR) in squeezed(css)
+    # Kept: hidden from 48rem and in print, the ring, forced colours (Ruling 4606).
+    assert "@media (min-width: 48rem), print { .signup-bar { display: none; } }" in css
+    assert ".signup-bar:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -.35rem; }" in css
+    assert "  .signup-bar { color: ButtonText; background: ButtonFace; border: 2px solid ButtonText; }" in css
+    assert "viewport-fit" not in (TEMPLATES / "base.html").read_text(encoding="utf-8")  # Ruling 4624a
+
+
+# The bar at the landing, with the form in view, and at the page's end: its box, whether it shows,
+# the gap from the last thing above the form to the form, and the footer's last link.
+BAR_SEEN = r"""async () => {
+  const frames = () => new Promise((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 60));
+  await document.fonts.ready;
+  await frames();
+  const bar = document.querySelector(".signup-bar"), form = document.getElementById("signup");
+  const main = document.querySelector("main"), root = document.documentElement;
+  const box = (el) => { const { top, bottom, left, right, width, height } = el.getBoundingClientRect(); return { top, bottom, left, right, width, height }; };
+  const above = [...document.querySelector(".before-signup").children].filter((el) => getComputedStyle(el).position !== "fixed");
+  const formTop = () => form.getBoundingClientRect().top + scrollY;
+  const style = getComputedStyle(main);
+  const seen = { height: innerHeight, width: root.clientWidth, formTop: formTop(),
+    gap: form.getBoundingClientRect().top - above[above.length - 1].getBoundingClientRect().bottom,
+    column: [main.getBoundingClientRect().left + parseFloat(style.paddingLeft), main.getBoundingClientRect().right - parseFloat(style.paddingRight)],
+    landing: { bar: box(bar), shown: getComputedStyle(bar).visibility === "visible" } };
+  form.scrollIntoView({ block: "start" });
+  await frames();
+  seen.atTheForm = { shown: getComputedStyle(bar).visibility === "visible", formTop: formTop() };
+  scrollTo(0, root.scrollHeight);
+  await frames();
+  const links = document.querySelectorAll(".site-footer a");
+  seen.atTheEnd = { bar: box(bar), shown: getComputedStyle(bar).visibility === "visible",
+    lastLink: box(links[links.length - 1]), formBottom: form.getBoundingClientRect().bottom };
+  seen.sideways = root.scrollWidth > root.clientWidth;
+  return seen;
+}"""
+
+
+@needs_chromium
+def test_on_a_phone_the_bar_leaves_no_band_above_the_form(client, on_4_march_2030):
+    session = make_session(title="Waldnachmittag mit Feuerstelle", place="Waldhütte am Weiher", max_people=15,
+                           description="\n\n".join(["Bitte gute Schuhe und etwas zu trinken mitbringen."] * 12),
+                           starts_at=at(2030, 3, 6, 13), ends_at=at(2030, 3, 6, 16))
+    full = make_session(title="Spielgruppe", max_people=4, description=session.description, starts_at=at(2030, 3, 7))
+    make_signup(full, adults=2, children=2)
+    for n in range(3):
+        make_session(title=f"Anderer Anlass {n}", starts_at=at(2030, 3, 10 + n))
+    urls = [page_url(session), page_url(full)]
+    sites = {}
+    for text in ("standard", "larger"):
+        set_appearance(text_size=text)
+        sites[text] = site(client, urls, DE)
+    visits = [{"site": text, "url": url, "width": width, "measure": BAR_SEEN}
+              for text in sites for url in urls for width in (320, 390)]
+    for visit, seen in zip(visits, in_chromium(sites, visits)):
+        where = (visit["site"], visit["url"], visit["width"])
+        landing, end = seen["landing"], seen["atTheEnd"]
+        assert not seen["sideways"], where
+        # No band above the form: the capacity line's or the notice's own margin (92 px before).
+        assert 0 <= seen["gap"] <= 28, (where, seen["gap"])
+        # At the window's foot, inside the column; shown while the form is below.
+        assert landing["shown"] and abs(landing["bar"]["bottom"] - seen["height"]) < 1, (where, landing)
+        assert abs(landing["bar"]["left"] - seen["column"][0]) < 1 and abs(landing["bar"]["right"] - seen["column"][1]) < 1, (where, seen)
+        # Hidden with the form in view, and nothing moved.
+        assert not seen["atTheForm"]["shown"] and seen["atTheForm"]["formTop"] == seen["formTop"], (where, seen)
+        # At the page's end the bar shows again, and the footer's last link ends above it.
+        assert end["shown"] and end["formBottom"] < 0 and end["lastLink"]["bottom"] <= end["bar"]["top"], (where, end)

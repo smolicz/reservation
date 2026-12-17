@@ -283,12 +283,17 @@ def test_no_script_in_the_editors_preview(admin_client):
     assert "signup-bar" not in html and 'id="signup"' in html
 
 
-def test_the_bars_sheet_stays_as_it_was():
-    """The bar's own sheet is not touched: the script only hides it (Ruling 3422)."""
-    from hashlib import sha256
-
-    css = (STATIC / "signup-bar.css").read_bytes()
-    assert sha256(css).hexdigest() == "1adf53302e04c443c2f51eb0b87031604c35f9abfeb6bf1944e998b9e40f07d8"
+def test_the_bars_sheet_fixes_the_bar_and_stays_small():
+    """Round 91 fixes the bar at the screen's foot, so hidden it takes no room (Ruling 4606); the
+    sheet's pin (Ruling 3422) became a cap and these declarations (Ruling 4626)."""
+    path = STATIC / "signup-bar.css"
+    css = comments_out(path.read_text(encoding="utf-8"))
+    assert len(path.read_bytes()) <= 1100  # Ruling 4626 (pinned before)
+    narrow = media_block(css, "(max-width: 47.99rem)")
+    bar = declarations(narrow, ".signup-bar")
+    assert "position: fixed;" in bar and "inset: auto max(1rem, (100% - var(--col)) / 2) 0;" in bar
+    assert "z-index: 1;" in bar and "width: auto;" in bar and "sticky" not in css and "before-signup" not in css
+    assert declarations(narrow, ".site-footer") == "padding-bottom: calc(5rem + env(safe-area-inset-bottom));"
 
 
 # Scrolled down the page 40px at a time: where the bar and the form are, whether the bar shows.
@@ -327,13 +332,13 @@ def test_on_a_phone_the_bar_shows_only_while_the_form_is_out_of_view(client):
     for step in seen["steps"]:
         form_on_screen = step["form"]["top"] < height + 16 and step["form"]["bottom"] > 0
         assert step["shown"] is not form_on_screen, step
-        if step["shown"] and step["bar"]["bottom"] > 0:
+        if step["shown"] and step["form"]["top"] > 0:  # fixed since round 91: before the form (Ruling 4625)
             assert step["bar"]["bottom"] <= step["form"]["top"] - 16, step  # never just above the form
         states.add((step["shown"], step["form"]["bottom"] < 0))
     # Shown while the form is below, hidden while it is on screen, shown again once it has left.
     assert states >= {(True, False), (False, False), (True, True)}
     assert seen["back"]["shown"]
-    assert seen["formTopAfter"] == seen["formTop"]  # nothing moved: the bar keeps its room
+    assert seen["formTopAfter"] == seen["formTop"]  # nothing moved: the hidden bar takes no room (Ruling 4606)
 
 
 @needs_chromium
@@ -619,19 +624,20 @@ return seen;
 
 @needs_chromium
 def test_on_a_phone_tab_onto_the_bar_keeps_it_and_enter_brings_the_form(client):
-    """Ruling 3452a, at 390 px, on an open and a full session: focus on the bar scrolls the page
-    and brings the form into view, and the bar stays, focused; Enter brings the form, and Tab
-    goes into it, where the bar hides."""
+    """Ruling 3452a, at 390 px, on an open and a full session: the bar, fixed at the screen's foot
+    since round 91, takes focus where it is, shown; Enter brings the form, and Tab goes into it,
+    where the bar hides (Rulings 4606, 4625)."""
     states = every_state()
     urls = [reverse("session_detail", args=[states[state].public_id]) for state in ("open", "full")]
     visits = [{"site": "en", "url": url, "width": 390, "play": TAB_ONTO_THE_BAR} for url in urls]
     for url, seen in zip(urls, played({"en": site(client, urls)}, visits)):
         landing, on_the_bar = seen["landing"], seen["onTheBar"]
         assert landing["shown"] and landing["form"]["top"] > landing["height"] + 16, (url, landing)
-        # Focus scrolled the page and the form came into view: the bar stays, and keeps focus.
+        # The bar is in view where it is: focus moves nothing, and the bar keeps it, shown.
         assert on_the_bar["focus"] == "bar" and on_the_bar["shown"], (url, on_the_bar)
-        assert on_the_bar["y"] > 0 and on_the_bar["form"]["top"] < on_the_bar["height"] + 16, (url, on_the_bar)
+        assert on_the_bar["y"] == landing["y"] == 0, (url, on_the_bar)
         entered = seen["entered"]
+        # The link's own #signup scrolls, with or without the script (Ruling 4660f).
         assert -1 < entered["form"]["top"] < entered["height"] / 2 and entered["y"] > on_the_bar["y"], (url, entered)
         in_the_form = seen["inTheForm"]
         assert in_the_form["focus"] == "form" and not in_the_form["shown"], (url, in_the_form)

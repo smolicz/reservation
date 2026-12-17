@@ -461,13 +461,15 @@ def in_block(block, selector):
 
 
 def test_the_sheet_is_small():
-    assert len(BAR_CSS.read_bytes()) <= 900  # Ruling 629
+    assert len(BAR_CSS.read_bytes()) <= 1100  # Ruling 4626 (900 before, Ruling 629)
 
 
-def test_below_48rem_the_bar_sticks_to_the_bottom():
+def test_below_48rem_the_bar_is_fixed_at_the_bottom():
     narrow = bar_block("(max-width: 47.99rem)")
     bar = in_block(narrow, ".signup-bar")
-    assert "position: sticky;" in bar and "bottom: 0;" in bar and "z-index: 1;" in bar
+    # Fixed since round 91, inset like the column: hidden, it takes no room (Rulings 4606, 4626).
+    assert "position: fixed;" in bar and "inset: auto max(1rem, (100% - var(--col)) / 2) 0;" in bar
+    assert "z-index: 1;" in bar and "width: auto;" in bar and "sticky" not in bar
     # The button's radius on the top corners only, at most the card's: a pill's 999px would
     # round a two-line bar into a dome, its label over the page (Ruling 732b).
     assert "--r: min(var(--radius-button), var(--radius));" in bar
@@ -475,8 +477,10 @@ def test_below_48rem_the_bar_sticks_to_the_bottom():
     assert "box-shadow: 0 -2px 12px rgb(0 0 0 / .12);" in bar
     assert "env(safe-area-inset-bottom" in bar
     assert "margin" not in bar and "height:" not in bar.replace("min-height:", "")
-    # The gap to the form is the wrapper's padding, never a margin on the bar (Ruling 721).
-    assert "padding-bottom: 1rem;" in in_block(narrow, ".before-signup")
+    # No parking space above the form any more (Ruling 721's wrapper padding goes, 4606): the
+    # footer keeps the page's end clear of the bar.
+    assert ".before-signup" not in narrow
+    assert "padding-bottom: calc(5rem + env(safe-area-inset-bottom));" in in_block(narrow, ".site-footer")
     # Nothing focused hides under the bar (Ruling 724).
     assert "scroll-padding-bottom: 5rem;" in in_block(narrow, "html")
 
