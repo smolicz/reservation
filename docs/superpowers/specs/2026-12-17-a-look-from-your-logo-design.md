@@ -133,3 +133,28 @@ comment and four CSS lines in the first style block; the container block is unto
   badge logo): the row is 44 px tall at 390 and 1280, nothing scrolls sideways at 390, no page
   error; six presses gave gold and blue club colours (the gold, at OKLCH lightness 0.81, written
   as it is), second colours none or the other, and all four backgrounds. Screenshots: `/tmp/claude-0/s/869182837240/scratchpad/r83/`.
+
+## The code review (Rulings 3852a–3852e)
+
+A read-only code review of 5953cd3..r83-wt found the seeded sequence unchanged without a
+logo, `toLch` right, the row found in German and English, and the server keeping every
+drawn colour readable. Its findings, ruled:
+
+- **3852a — twin swatches count once (medium).** The logo's swatch row can show two
+  near-twins of one colour (JPEG noise across a lightness band), and the draw then made
+  one the club colour and the other the second colour, which the look check calls «close
+  to the club colour, so it hardly shows». `lend()` keeps a colour only if it is at least
+  0.03 apart in OKLab (the look check's `CLOSE_COLOURS`) from every colour kept before it.
+  A one-colour badge then lends one colour and gets Ruling 3802's partner. Tests with
+  twin swatches; look-mix.js's cap rises by the bytes this needs (named in the test).
+- **3852b — the Chromium test can fail.** «Enter on the tick sends nothing» records the
+  page's POST requests and expects none, instead of reading the URL (a saved form comes
+  back to the same address).
+- **3852c — a pale cream is not a club colour.** A badge's cream fill is often its
+  commonest colour. `lend()` also skips very light, nearly grey colours (OKLCH L above
+  .9 with chroma under .08); they stay in the swatch row for the organiser to click.
+- **3852d — words.** The comment at `lend()` says the row is matched by its whole text.
+- **3852e — kept as is.** Without `:has()` (Firefox before 121) the dimmed tick looks
+  undimmed while `aria-disabled` and the swallowed click hold; the tick row's appearing
+  after the saved logo decodes moves the editor's fields by 52px once (as the swatch row
+  already does).
