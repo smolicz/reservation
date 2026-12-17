@@ -414,8 +414,9 @@ form, and **See the previews** at the top jumps there.
    Try an address that has not signed up, or one used only for the example sessions.
    **Expect:** the same page, and no email.
    Change a letter in the address of a sign-up's page (`/m/…`).
-   **Expect:** «This page does not exist» with **See upcoming sessions** and, under it,
-   **My sign-ups**.
+   **Expect:** with Docker, «This page does not exist» with **See upcoming sessions**
+   and, under it, **My sign-ups**. Without Docker, with `DEBUG=1`, Django shows its own
+   «Page not found (404)» instead: the friendly page shows only without `DEBUG`.
 11. Switch the phone to dark mode.
    **Expect:** the pages follow (unless the look says always light).
 12. Choose **Deutsch** / **English** at the bottom of the page.
