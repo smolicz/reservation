@@ -17,7 +17,7 @@ from PIL import Image
 from signups.groups import LabelWithId, NamedBoxes
 from signups.pictures import PictureError, ProcessedPicture, process_upload
 from theming.links import MAX_LENGTH, MAX_LINKS, is_web_address
-from theming.logo import MAX_LOGO_BYTES, sniff_image_type
+from theming.logo import MAX_LOGO_BYTES, logo_needs_plate_on_dark, sniff_image_type
 from theming.look_code import read_look_code
 from theming.models import LOOK, Appearance, PlannedLook, SavedStyle, normalise_heading, style_key
 from theming.plans import make_plan, plan_label
@@ -485,8 +485,9 @@ class AppearanceForm(forms.ModelForm):
         new_logo = self.cleaned_data.get("logo_upload")
         if new_logo:
             appearance.logo, appearance.logo_type = new_logo
+            appearance.logo_dark_plate = logo_needs_plate_on_dark(new_logo[0])  # Ruling 3222
         elif self.cleaned_data.get("remove_logo"):
-            appearance.logo, appearance.logo_type = None, ""
+            appearance.logo, appearance.logo_type, appearance.logo_dark_plate = None, "", None
         self._apply_cover(appearance)
         if commit:
             appearance.save()

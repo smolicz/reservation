@@ -218,6 +218,7 @@ class Theme:
     heading_font_preload: str | None = None  # the heading family's latin file, if not the text font's
     text_size: str = "standard"  # "standard" or "larger": the members' pages' root size
     logo_alone: bool = False  # the tick; the header shows the logo alone only with a logo_url
+    logo_plate: bool = False  # a logo that sits on a white plate on dark pages (Rulings 3221-3224)
     contact_email: str = ""  # where families write with questions (Ruling 360); "" for none
     links: tuple[tuple[str, str], ...] = ()  # the club's links as (name, address), at most three
     notice: str = ""  # the club's notice as shown today (Ruling 506); "" for none or after its last day
@@ -502,6 +503,7 @@ def theme_from(appearance: Appearance) -> Theme:
         heading_font_preload=font_url(heading_face[1], "latin") if heading_face else None,
         text_size="larger" if appearance.text_size == Appearance.TextSize.LARGER else "standard",
         logo_alone=bool(appearance.logo_alone),
+        logo_plate=bool(logo_url and appearance.logo_dark_plate),
         contact_email=(appearance.contact_email or "").strip(),
         links=links_of(appearance.links),
         notice=notice_of(appearance),

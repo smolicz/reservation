@@ -348,6 +348,7 @@ def preview_appearance(params) -> Appearance:
         notice_text=saved.notice_text,
         notice_until=None,
         logo_type=saved.logo_type,  # enough for the logo's URL; no bytes needed
+        logo_dark_plate=saved.logo_dark_plate,  # its plate in the dark preview (Ruling 3201)
         # The cover's facts, never its bytes.
         cover_width=saved.cover_width,
         cover_height=saved.cover_height,

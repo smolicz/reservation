@@ -1,5 +1,6 @@
 """Round 77: a logo for every background (Rulings 3201, 3221-3225, 3250a-)."""
 import ast
+import importlib
 import io
 from pathlib import Path
 
@@ -180,3 +181,147 @@ def test_the_logo_module_needs_no_app_code():
     icons = (ROOT / "theming/icons.py").read_text(encoding="utf-8")
     assert "def open_logo" not in icons and "def _open_logo" not in icons
     assert "from theming.logo import" in icons
+
+
+# --- stored once, and on the Theme (Rulings 3222, 3223) -------------------------------------------
+
+from django.apps import apps as django_apps  # noqa: E402
+from django.core.cache import cache  # noqa: E402
+from django.db import models  # noqa: E402
+from django.utils import timezone  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, form_data, set_appearance, upload  # noqa: E402
+from theming.admin import preview_appearance  # noqa: E402
+from theming.models import LOOK, Appearance  # noqa: E402
+from theming.plans import make_plan  # noqa: E402
+from theming.theme import current_theme, own_theme, theme_from  # noqa: E402
+
+MIGRATION = "theming.migrations.0030_logo_dark_plate"
+DARK_LOGO = encoded(demo_logo())
+WHITE_LOGO = encoded(words_only(WHITE))
+
+
+def stored():
+    return Appearance.objects.values_list("logo_dark_plate", flat=True).get()
+
+
+def test_the_field_is_the_servers_own():
+    field = Appearance._meta.get_field("logo_dark_plate")
+    assert isinstance(field, models.BooleanField)
+    assert field.null and not field.editable and field.default is models.NOT_PROVIDED
+    assert Appearance().logo_dark_plate is None  # not known: no plate
+    # The club's logo, not its look (3222): no look, code, style or plan keeps it.
+    assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("logo, plate", [(DARK_LOGO, True), (WHITE_LOGO, False)])
+def test_saving_a_logo_decides_its_plate(admin_client, logo, plate):
+    Appearance.load()
+    response = admin_client.post(CHANGE_URL, form_data(logo_upload=upload(logo)))
+    assert response.status_code == 302
+    assert stored() is plate
+
+
+@pytest.mark.django_db
+def test_a_jpeg_and_a_logo_that_cannot_be_drawn_get_none(admin_client):
+    Appearance.load()
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(encoded(demo_logo().convert("RGB"), "JPEG"))))
+    assert stored() is False
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(b"\x89PNG\r\n\x1a\n" + b"0" * 10)))
+    assert stored() is False
+
+
+@pytest.mark.django_db
+def test_the_plate_stays_until_the_logo_changes_or_goes(admin_client):
+    Appearance.load()
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(DARK_LOGO)))
+    admin_client.post(CHANGE_URL, form_data(accent="#a23b72", dark_mode="on"))
+    assert stored() is True
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(WHITE_LOGO)))
+    assert stored() is False
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(DARK_LOGO)))
+    admin_client.post(CHANGE_URL, form_data(remove_logo="on"))
+    appearance = Appearance.objects.get()
+    assert appearance.logo is None and appearance.logo_type == "" and appearance.logo_dark_plate is None
+
+
+@pytest.mark.django_db
+def test_a_new_logo_wins_over_remove_and_brings_its_plate(admin_client):
+    set_appearance(logo=WHITE_LOGO, logo_type="image/png", logo_dark_plate=False)
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(DARK_LOGO), remove_logo="on"))
+    assert stored() is True
+
+
+@pytest.mark.django_db
+def test_the_cached_appearance_carries_it():
+    set_appearance(logo=DARK_LOGO, logo_type="image/png", logo_dark_plate=True)
+    cache.clear()
+    appearance = Appearance.load()
+    assert "logo_dark_plate" not in appearance.get_deferred_fields()
+    assert Appearance.load().logo_dark_plate is True  # from the cache
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("logo_type, flag, plate", [
+    ("image/png", True, True), ("image/png", False, False), ("image/png", None, False),
+    ("", True, False),  # no logo, whatever a row written elsewhere says
+])
+def test_the_theme_has_the_plate_only_with_a_logo(logo_type, flag, plate):
+    appearance = set_appearance(logo_type=logo_type, logo_dark_plate=flag)
+    assert theme_from(appearance).logo_plate is plate
+    assert own_theme().logo_plate is plate and current_theme().logo_plate is plate
+
+
+@pytest.mark.django_db
+def test_a_planned_look_and_the_previews_keep_the_plate():
+    from theming.models import SavedStyle
+
+    set_appearance(logo=DARK_LOGO, logo_type="image/png", logo_dark_plate=True)
+    style = SavedStyle.objects.create(name="Winter", **{**{name: getattr(Appearance.load(), name) for name in LOOK},
+                                                          "accent": "#123456", "dark_mode": "on"})
+    today = timezone.localdate()
+    make_plan(style, today, today)
+    cache.clear()
+    assert current_theme().light.accent != own_theme().light.accent  # the plan is worn
+    assert current_theme().logo_plate is True
+    assert theme_from(preview_appearance({"dark_mode": "on"})).logo_plate is True
+
+
+# --- the migration (Ruling 3222) ------------------------------------------------------------------
+
+def migration():
+    return importlib.import_module(MIGRATION)
+
+
+def test_the_migration_adds_the_field_and_fills_it():
+    module = migration()
+    assert module.Migration.dependencies == [("theming", "0029_celebrate")]
+    add, fill = module.Migration.operations[:2]
+    assert (type(add).__name__, add.model_name, add.name) == ("AddField", "appearance", "logo_dark_plate")
+    assert isinstance(add.field, models.BooleanField) and add.field.null and not add.field.editable
+    assert type(fill).__name__ == "RunPython" and fill.code is module.fill_logo_dark_plate
+    assert fill.reverse_code is not None  # the step can be undone: the field goes with it
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("logo, logo_type, plate", [
+    (DARK_LOGO, "image/png", True), (WHITE_LOGO, "image/png", False),
+    (b"\x89PNG\r\n\x1a\n" + b"0" * 10, "image/png", False), (None, "", None),
+])
+def test_the_migration_decides_a_logo_already_saved(logo, logo_type, plate):
+    set_appearance(logo=logo, logo_type=logo_type)
+    Appearance.objects.update(logo_dark_plate=None)  # as before the migration
+    before = Appearance.objects.get().updated_at
+    migration().fill_logo_dark_plate(django_apps, None)
+    appearance = Appearance.objects.get()
+    assert appearance.logo_dark_plate is plate
+    assert appearance.updated_at == before  # nothing else changes, not even the version
+
+
+@pytest.mark.django_db
+def test_the_migration_needs_a_row_no_more():
+    Appearance.objects.all().delete()
+    migration().fill_logo_dark_plate(django_apps, None)
+    assert not Appearance.objects.exists()
