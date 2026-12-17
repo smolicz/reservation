@@ -250,3 +250,14 @@ pieces are drawn on the circle from the first frames (2850a).
   previews never show the confirmation page (2808), so the script sends nothing for it.
 - **2850l — the full suite** in the worktree (`DEBUG=1 pytest tests/ -q`): «8637 passed in
   879.78s (0:14:39)».
+
+## 7. Merged and German (Rulings 2860, 2861)
+
+- **2860 — the migration's number.** Round 71 landed first with `0028_welcome_style`, so this
+  round's migration is `0029_celebrate`, depending on it (as Ruling 2831 planned); its tests find
+  it by what it does (2850g), so none changed. `makemigrations --check` finds nothing missing.
+- **2861 — German** (test first, `tests/test_german_round72.py`, seen failing): «Eine kleine
+  Feier, wenn eine Anmeldung bestätigt ist» and «Wenn eine Familie ihre Anmeldung bestätigt,
+  zeichnet sich das Häkchen von selbst, und einige Konfettistücke in den Vereinsfarben fliegen
+  einmal auf. Nie auf Handys und Computern mit «Bewegung reduzieren».», the last words as the
+  motion's help says them. The catalogue has 862 messages, none fuzzy.
