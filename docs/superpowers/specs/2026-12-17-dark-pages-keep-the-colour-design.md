@@ -174,3 +174,42 @@ Its findings, ruled:
 - **3752h — kept as is.** The always-dark rules also apply in print, where the notice band
   is hidden anyway (pre-existing). The notice band's pick label in the dark preview stays
   «Club colour» (it is true of the light page, where the band is tinted).
+
+What the fixes decided (Rulings 3752i–3752n):
+
+- **3752i — tint.css stays within 1400 bytes.** The second colour adds 30 bytes; the opening
+  comment now reads «(rounds 62, 82)» instead of «(round 62); on dark pages (round 82)», the
+  dark selectors saying where those rules apply. tint.css is 1395 of 1400 bytes (3750f's 1386
+  was before 3752b); the cap stays at 1400.
+- **3752j — the rule asks `Theme.header == "colour"`.** That is the test the page's template
+  and `theme_from`'s palette make, so a stored header that is neither value is drawn as the
+  light header and gets no rule. Round 85 (a header in the second colour) makes `Theme.header`
+  the effective value and adds "second", a coloured band from `dark_band` too, whose 4034
+  counts on the rule: its builder widens the test to `!= "light"` and adds "second" to
+  test_notice_band_dark's test_the_rule_follows_the_header.
+- **3752k — the pins.** test_look_on_a_phone is as at 5959004 again: round 82 changed its
+  expected page CSS only for the rule under the light header (SEEN is the default look in
+  another colour and font), and the old line now also checks that the saved notice adds
+  nothing to a light-header page. No hash changes: round 82's re-pins in test_soft_glow,
+  test_card_style and test_paper are the club-colour header's dark `--header` and `--pattern`,
+  without a notice; the page hashes taken with a notice (test_card_style, test_motion,
+  test_family_answer_form) blank the `<style>`. test_notice_band_dark's `LOOKS["default"]` is
+  now `"colour"` (the default look with the club-colour header), and five light-header looks
+  (plain, tinted with a stored edge and a pattern, glow with a second colour and two fonts,
+  paper with the larger text and bold cards, the dark logo's plate) check, in the three modes,
+  that every CSS the theme writes is byte for byte the one without a notice.
+- **3752l — the browser checks of 3752a and 3752b are suite tests.** Since Rulings 3052a and
+  3152d the suite runs Node's Playwright where it is installed and skips otherwise
+  (`needs_chromium`), unlike 3750e's measurements. test_notice_band_dark runs
+  test_organisers_pages_tidy's visits with each visit's colour scheme (a dark device for «auto»,
+  a light one for «always dark»); test_cover_tint borrows them. Each compares the computed
+  colour with the same browser's drawing of the expected mix from the page's own variables, so
+  no colour maths is repeated in Python.
+- **3752m — the safety net's test.** 3752e's test patches the cap to .8, where the bisection
+  on the text runs for light club colours (amber, sky, yellow, pink, aquamarine, sand and
+  white, plain and tinted); another checks that at .45 the text stands at least 5.8:1 from
+  every band the gamut allows, so the branch stays unreachable there. With the branch removed
+  the fourteen patched cases fail.
+- **3752n — the hue figure.** 3752g's 4.5° is the review's 52,722 colours; a 3-step grid
+  (636,056 colours) finds 5.3° at a chroma of .021, and 3750a gives both. No test pins the
+  low-chroma figure: the sweep's test keeps the plan's 3°, which holds there.
