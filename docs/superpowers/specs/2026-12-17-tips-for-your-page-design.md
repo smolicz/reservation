@@ -1,0 +1,131 @@
+# Round 78: tips for your page (a look check)
+
+The club designs its own page: colours, fonts, a cover, a logo, pictures, a welcome. The
+editor already keeps every colour readable, but it says nothing when a choice looks less
+good than it could: a cover picture too small for a laptop, a logo that blurs, picture cards
+without pictures. Website builders publish such advice in their help pages (picture sizes
+at twice the shown size, SVG logos that stay sharp); here the editor says it where the
+organiser is, about their own page. Nothing blocks saving; a tip disappears when its cause
+does.
+
+## 1. Where the tips are (Ruling 3301)
+
+At the top of the Appearance editor, under the title and above the sections, a box
+«Tips for your page» lists the tips that apply to the saved look and the coming sessions,
+each one sentence long with a link to the place to change it (the editor section, or the
+sessions list). No box when there is no tip. Server-rendered, no script; computed by a new
+`theming/look_check.py` (`look_check(appearance, today) -> list[Tip]`). The box speaks of
+the saved look; a line under its heading says so («About the saved look.»). Light and dark,
+phone and laptop; it does not push the preview out of view on a laptop (round 70).
+
+## 2. The tips (Rulings 3302–3308), in this order
+
+- **3302 — no way to write to the club.** No contact address: «Families cannot write to
+  the club: there is no contact address. With one, every email says “Questions? Just reply
+  to this email.”» → «Contact address».
+- **3303 — a soft cover.** The cover picture is narrower than 1200 pixels (a picture is kept
+  at up to 1600): «The cover picture is %(width)s pixels wide, so it looks soft on a
+  laptop. One at least 1600 pixels wide stays sharp.» → «Cover picture».
+- **3304 — a soft logo.** A logo that is not an SVG and is less than 80 pixels high (it
+  shows 40 pixels high in the headers; sharp screens use twice as many pixels): «The logo
+  is %(height)s pixels high, so it looks soft on sharp screens. Use one at least 80 pixels
+  high, or an SVG.» → «Logo».
+- **3305 — cards without pictures.** Picture cards, and some coming sessions on the page
+  have no picture: «%(count)s of the %(total)s coming sessions have no picture, so their
+  cards show a coloured panel. Add pictures, or choose the list.» (plural forms) →
+  «Sessions» (the sessions list) and «Layout».
+- **3306 — a second colour that hides.** A second colour so close to the club colour that
+  it hardly shows: «The second colour is close to the club colour, so it hardly shows. Pick
+  one that stands apart, or leave it empty.» → «Second colour». The builder check proposes
+  the measure (the palette module's own tools) and calibrates it on the ready-made
+  two-colour styles: none of them may trigger it.
+- **3307 — a long welcome.** A welcome text longer than 400 characters: «The welcome text
+  is %(count)s characters long; on a phone the sessions start further down. Two or three
+  sentences read best.» → «Welcome text».
+- **3308 — a notice that ended.** A notice whose last day has passed: «The notice ended on
+  %(date)s and is no longer shown.» → «Notice».
+
+## 3. What it does not do (Ruling 3309)
+
+No score, no badge in the menu, nothing to dismiss, no tips about taste (fonts, colours that
+pass the contrast rules, patterns). The tips are about the saved state, not the fields being
+edited (the previews show those). Example sessions count as sessions only until they are
+removed, like every list.
+
+## 4. Builder check (Rulings 3321–3333)
+
+A read-only builder check walked the code. Its corrections stand: the logo upload takes
+PNG, JPEG and WebP only (no SVG, so 3304 drops «or an SVG»); the logo shows 40 px high
+beside the name and 56 px with the logo alone; the link labels are the editor's own field
+labels; 3308 already has a note under «Show until» (its msgid is reused); a portrait cover
+can never be 1600 wide and the «beside» cover is small, so 3303 skips both; there is no
+«published» flag (on the page = not over and not called off; example sessions count); the
+check takes `now`; the two-column editor depends on the form's width, and the box in the
+fields column cannot push the previews; only three ready-made styles have a second colour.
+
+- **3321 — the box.** In theming/templates/admin/theming/appearance/change_form.html,
+  block `field_sets`, inside `.appearance-fields`, right after the plan notice and before
+  `#appearance-presets`: `<section class="appearance-tips" id="appearance-tips"
+  aria-labelledby="appearance-tips-heading">` with `<h2 id="appearance-tips-heading">Tips
+  for your page</h2>`, `<p>About the saved look.</p>` and a `<ul>` of tips, each the
+  sentence then its links (`<a href="#id_…">label</a>`). Editors only (`look_tips = []`
+  without change permission). Links go to field ids (sections never collapse and have no
+  stable ids; the browser's own jump is enough; no script).
+- **3322 — CSS.** In the editor's first `<style>`, before `#appearance_form{container:…}`
+  (nothing inside the container block, which is pinned):
+  `.appearance-tips{margin:0 0 1.5rem;padding:.5rem .75rem;border-inline-start:3px solid var(--primary);background:var(--darkened-bg);color:var(--body-fg)}.appearance-tips h2{margin:0 0 .25rem;font-size:1rem}.appearance-tips p{margin:0 0 .25rem;font-size:.8125rem;color:var(--body-quiet-color)}.appearance-tips ul{margin:0;padding-inline-start:1.25rem}.appearance-tips a{text-decoration:underline}`.
+  appearance-admin.js is not touched.
+- **3323 — the module.** New `theming/look_check.py`: `Tip(key, text, links)` (frozen
+  dataclass; `text` a str in the active language; `links` a tuple of (label, href)) and
+  `look_check(appearance, now) -> list[Tip]` in the order 3302…3308. admin.py's
+  `render_change_form` sets `context["look_tips"]` from a fresh row read without its
+  pictures (`Appearance.objects.defer(<blob fields>).get(pk=1)`), not the form's object,
+  so after a failed save the tips still speak of the saved look. One query, two with
+  picture cards. No picture or logo bytes are read on the editor page (test_cover_admin's
+  `selected_blobs` stays empty).
+- **3324 — labels.** From the fields' own verbose names (translated already): «Email for
+  questions» #id_contact_email, «Cover picture» #id_cover_upload, «Logo» #id_logo_upload,
+  «Layout of the home page» #id_layout, «Second colour (optional)» #id_second_colour,
+  «Welcome text» #id_welcome_text, «Show until» #id_notice_until; the sessions list's
+  label is the Session model's verbose_name_plural, capitalised, shown only to a user who
+  may view sessions.
+- **3325 (3302).** `not (appearance.contact_email or "").strip()`. Text: «Families cannot
+  write to the club: there is no contact address. With one, every email says “Questions?
+  Just reply to this email.”» (the quoted words are the existing msgid's).
+- **3326 (3303).** `cover_width and cover_style_of(appearance) != "beside" and
+  cover_width < 1200 and cover_width >= cover_height`. Text: «The cover picture is
+  %(width)s pixels wide, so it looks soft on a laptop. A landscape picture at least 1600
+  pixels wide stays sharp.»
+- **3327 (3304).** A stored `Appearance.logo_height` (PositiveIntegerField, default 0, not
+  editable), set when a logo is saved and 0 when removed, backfilled by a RunPython in a
+  migration numbered after round 77's `0030_logo_dark_plate`; `theming/logo.py`
+  `logo_size(data) -> (w, h) | None` reads the header only (EXIF orientation 5–8 swaps),
+  shared with the upload's validation. Tip when the type is PNG/JPEG/WebP and `0 <
+  logo_height < need`, need 112 with the logo alone, else 80: «The logo is %(height)s
+  pixels high, so it looks soft on sharp screens. Use one at least %(need)s pixels high.»
+- **3328 (3305).** Picture cards only; one aggregate over
+  `Session.objects.filter(ends_at__gte=now, cancelled_at__isnull=True)`:
+  `total=Count("pk"), bare=Count("pk", filter=Q(picture__isnull=True))`. Tip when `bare
+  >= 1 and bare * 2 >= total` (at least half; the layout's help says «best when most
+  sessions have a picture»). ngettext: «%(count)s coming session has no picture, so its
+  card shows a coloured panel. Add a picture, or choose the list.» / «%(count)s of the
+  %(total)s coming sessions have no picture, so their cards show a coloured panel. Add
+  pictures, or choose the list.» Links: the sessions list and «Layout of the home page».
+- **3329 (3306).** `theming/palette.py` gains `colour_distance(a, b)`: Euclidean distance
+  in OKLab (the editor's script works in the same space). Measured on the raw saved values
+  (`second_colour_of`; blank or invalid second colour: no tip). Tip when `< 0.03`. The
+  three ready-made two-colour styles measure 0.300–0.329; #2a6f4e/#2e7553 measures 0.019;
+  #1f6f5c/#287a66 measures 0.036 (no tip). Text: «The second colour is close to the club
+  colour, so it hardly shows. Pick one that stands apart, or leave it empty.»
+- **3330 (3307).** `len(text.replace("\r\n", "\n").strip()) > 400`. Text: «The welcome
+  text is %(count)s characters long; on a phone the sessions start further down. Two or
+  three sentences read best.»
+- **3331 (3308).** Collapsed notice text non-empty, `until < timezone.localdate(now)`
+  (the last day is inclusive, as `notice_of`); the text is the existing msgid «This notice
+  ended on %(day)s and is no longer shown.» with `date_format(until)`; the field's own note
+  stays. Link: «Show until».
+- **3332 (3309).** No conflict: Ruling 321 (no judging of taste) holds; the tips repeat no
+  help text (Ruling 449); first steps cover other things. A fresh install shows one tip
+  (3302).
+- **3333 — German** (main session): «Tipps für Ihre Seite», «Zum gespeicherten
+  Erscheinungsbild.», and each tip.
