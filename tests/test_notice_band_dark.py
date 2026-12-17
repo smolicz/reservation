@@ -16,7 +16,7 @@ from tests.test_appearance_admin import EN, PREVIEW_URL, set_appearance
 from tests.test_dark_mode_choice import inline_css
 from tests.test_organisers_pages_tidy import VISIT, needs_chromium, site
 from theming.models import Appearance
-from theming.palette import DARK_CARD, build_palettes, contrast
+from theming.palette import DARK_BG, DARK_CARD, build_palettes, contrast, dark_band
 from theming.theme import NOTICE_DARK_CSS, PLATE_CSS, current_theme, theme_from
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -271,7 +271,8 @@ BAND = r"""() => {
   };
   const [accent, card] = ["--accent", "--card"].map((name) => root.getPropertyValue(name).trim());
   return { band: getComputedStyle(document.querySelector(".notice-band")).backgroundColor,
-           card: drawn(card), tint: drawn(`color-mix(in srgb, ${accent} 12%, ${card})`) };
+           card: drawn(card), tint: drawn(`color-mix(in srgb, ${accent} 12%, ${card})`),
+           header: getComputedStyle(document.querySelector(".site-header")).backgroundColor };
 }"""
 
 
@@ -280,15 +281,19 @@ BAND = r"""() => {
 def test_in_chromium_the_dark_band_follows_the_header(client):
     """Ruling 3752a, measured: on a dark page, a dark device's and «always dark» on a light one,
     the band under the club-colour header is the cards' colour; under the light header it is
-    site.css's 12 % of the club colour in the cards' colour, as before round 82."""
-    sites, visits = {}, []
-    for header, edge in (("light", "straight"), ("colour", "wave")):
+    site.css's 12 % of the club colour in the cards' colour, as before round 82. Under the second
+    colour's header, gold's dark band, the cards' colour too (Rulings 4040, 4051e)."""
+    sites, visits, bands = {}, [], {}
+    for header, edge, second in (("light", "straight", ""), ("colour", "wave", ""), ("second", "wave", "#f2b705")):
         for dark_mode, scheme in (("auto", "dark"), ("on", "light")):
             set_appearance(notice_text="Sommerpause", header=header, edge=edge, accent="#b5452b",
-                           dark_mode=dark_mode)
+                           second_colour=second, dark_mode=dark_mode)
             sites[f"{header}-{dark_mode}"] = site(client, ["/"])
             visits.append({"site": f"{header}-{dark_mode}", "url": "/", "width": 1024, "scheme": scheme,
                            "measure": BAND})
+            bands[f"{header}-{dark_mode}"] = current_theme().dark.header
+    assert bands["second-on"] == dark_band("#f2b705", DARK_BG) != bands["colour-on"]
     for visit, seen in zip(visits, in_chromium(sites, visits)):
         assert seen["card"] != seen["tint"], visit["site"]
-        assert seen["band"] == (seen["card"] if visit["site"].startswith("colour") else seen["tint"]), visit["site"]
+        assert seen["band"] == (seen["tint"] if visit["site"].startswith("light") else seen["card"]), visit["site"]
+        assert seen["header"] == "rgb({}, {}, {})".format(*bytes.fromhex(bands[visit["site"]][1:])), visit["site"]
