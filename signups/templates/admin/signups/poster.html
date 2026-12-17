@@ -187,11 +187,11 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 </head>
 <body>
-<nav class="toolbar" aria-label="{% translate 'Poster' %}">
+{% language toolbar_lang %}<nav class="toolbar"{% if toolbar_lang != LANGUAGE_CODE %} lang="{{ toolbar_lang }}"{% endif %} aria-label="{% translate 'Poster' %}">
   <a href="{% url 'admin:signups_session_change' session.pk %}">{% translate "Back to the session" %}</a>
   {% if has_picture %}{% if picture %}<a href="?picture=0">{% translate "Print without picture" %}</a>{% else %}<a href="?">{% translate "Print with picture" %}</a>{% endif %}{% endif %}
   <button type="button" data-print hidden>{% translate "Print" %}</button>
-</nav>
+</nav>{% endlanguage %}
 <main class="sheet">
   <header class="bar">
     {% if theme.logo_url %}<span class="logo"><img src="{{ theme.logo_url }}" alt="{{ theme.club_name }}"></span>{% else %}<span class="club">{{ theme.club_name }}</span>{% endif %}

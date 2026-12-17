@@ -196,12 +196,12 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 </head>
 <body>
-<nav class="toolbar" aria-label="{% translate 'Programme' %}">
+{% language toolbar_lang %}<nav class="toolbar"{% if toolbar_lang != LANGUAGE_CODE %} lang="{{ toolbar_lang }}"{% endif %} aria-label="{% translate 'Programme' %}">
   <a href="{% url 'admin:index' %}">{% translate "Back to the start page" %}</a>
   <span id="period-label" class="vh">{% translate "Period" %}</span>
   <div class="periods" role="group" aria-labelledby="period-label">{% for option in month_options %}<a href="?months={{ option }}"{% if option == months %} aria-current="page"{% endif %}>{% blocktranslate count n=option %}{{ n }} month{% plural %}{{ n }} months{% endblocktranslate %}</a>{% endfor %}</div>
   <button type="button" data-print hidden>{% translate "Print" %}</button>
-</nav>
+</nav>{% endlanguage %}
 <main class="sheet {{ density }}">
   <header class="bar">
     {% if theme.logo_url %}<span class="logo"><img src="{{ theme.logo_url }}" alt="{{ theme.club_name }}"></span>{% else %}<span class="club">{{ theme.club_name }}</span>{% endif %}

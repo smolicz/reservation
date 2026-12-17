@@ -68,6 +68,8 @@ def poster_view(request, pk: int):
                 context["picture"] = picture
                 context["picture_url"] = picture_url(session.public_id, "large", picture.updated_at)
                 context["picture_position"] = SessionPicture.position_of(picture.focus)
+    # The toolbar is the organiser's and is not printed: the page's language (Ruling 2903).
+    context["toolbar_lang"] = translation.get_language()
     # Members read the poster, so it is in the installation's language.
     with translation.override(settings.LANGUAGE_CODE):
         response = render(request, "admin/signups/poster.html", context)

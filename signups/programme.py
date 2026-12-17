@@ -140,6 +140,8 @@ def programme_view(request):
         "qr_ratio": f"{(modules + 2 * QUIET_ZONE) / modules:.4f}",
         "home_address": settings.SITE_URL.split("://", 1)[-1],
     }
+    # The toolbar is the organiser's and is not printed: the page's language (Ruling 2903).
+    context["toolbar_lang"] = translation.get_language()
     # Families read the programme, so it is in the installation's language.
     with translation.override(settings.LANGUAGE_CODE):
         response = render(request, "admin/signups/programme.html", context)

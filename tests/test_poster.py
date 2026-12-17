@@ -16,7 +16,7 @@ from django.utils.text import Truncator
 from signups.links import session_url
 from signups.poster import short_description
 from signups.qr import qr_modules, qr_png, qr_svg
-from tests.factories import make_session
+from tests.factories import make_picture, make_session
 from theming.palette import contrast
 from theming.theme import current_theme
 
@@ -192,6 +192,32 @@ def test_cancelled_poster_has_stamp_and_no_qr(admin_client, settings):
     assert "Sign up now" not in html
     assert "Cancelled" in html
     assert "This session has been cancelled." in html
+
+
+# ---- the toolbar speaks the organiser's language (Rulings 2903, 2924) ----
+
+def toolbar_of(html):
+    return re.search(r'<nav class="toolbar"[^>]*>.*?</nav>', html, re.S).group(0)
+
+
+def test_the_toolbar_follows_the_page_and_the_sheet_the_installation(admin_client, settings):
+    settings.LANGUAGE_CODE = "en"
+    s = make_session(title="Gym")
+    make_picture(s)
+    r = admin_client.get(poster_url(s), HTTP_ACCEPT_LANGUAGE="de")
+    html = r.content.decode()
+    assert '<html lang="en"' in html and "Sign up now" in html and r["Content-Language"] == "en"
+    nav = toolbar_of(html)
+    assert nav.startswith('<nav class="toolbar" lang="de" aria-label="Plakat">')
+    for german in ("Zurück zum Anlass", "Ohne Bild drucken", ">Drucken</button>"):
+        assert german in nav, german
+    assert "Back to the session" not in html and "Print" not in nav
+
+
+def test_the_toolbar_has_no_lang_of_its_own_when_the_languages_agree(admin_client, settings):
+    settings.LANGUAGE_CODE = "de"
+    html = admin_client.get(poster_url(make_session()), HTTP_ACCEPT_LANGUAGE="de").content.decode()
+    assert '<nav class="toolbar" aria-label="Plakat">' in html and " lang=\"de\" aria" not in html
 
 
 # ---- the door notice of a called-off session (Rulings 2902, 2923) ----

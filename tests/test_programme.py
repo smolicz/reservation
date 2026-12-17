@@ -446,6 +446,23 @@ def test_toolbar(admin_client, english):
     assert "hidden" in button.group(0) and button.group(1) == "Print"
 
 
+def test_the_toolbar_follows_the_page_and_the_sheet_the_installation(admin_client, english):
+    # Rulings 2903, 2924: the organiser's own words in the page's language, not printed.
+    r = get(admin_client, "?months=6", HTTP_ACCEPT_LANGUAGE="de")
+    html = r.content.decode()
+    assert '<html lang="en"' in html and "<h1>Programme</h1>" in html and r["Content-Language"] == "en"
+    nav = re.search(r'<nav class="toolbar"[^>]*>.*?</nav>', html, re.S).group(0)
+    assert nav.startswith('<nav class="toolbar" lang="de" aria-label="Programm">')
+    for german in ("Zurück zur Übersicht", ">Zeitraum<", ">1 Monat<", ">6 Monate<", ">Drucken</button>"):
+        assert german in nav, german
+    assert "Back to the start page" not in html
+
+
+def test_the_toolbar_has_no_lang_of_its_own_when_the_languages_agree(admin_client, english):
+    html = get(admin_client).content.decode()
+    assert '<nav class="toolbar" aria-label="Programme">' in html
+
+
 def test_default_period_is_marked_current(admin_client, english):
     html = get(admin_client, "?months=junk").content.decode()
     assert re.findall(r'<a href="(\?months=\d)" aria-current="page">', html) == ["?months=3"]
