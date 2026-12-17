@@ -435,3 +435,102 @@ def test_the_sweep_changes_only_the_fallbacks_on_light_pages():
             if share_rule(palette, button_surfaces(palette, towards, background == "paper")) is None:
                 fallbacks += 1
     assert fallbacks == 72
+
+
+# --- task 4: the phone's bar always filled (Ruling 4704) ------------------------------------------
+
+import re  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.core.cache import cache  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from tests.factories import make_session  # noqa: E402
+from tests.test_appearance_admin import set_appearance  # noqa: E402
+from tests.test_button_style import MEASURE, hex_of, specificity  # noqa: E402
+from tests.test_card_style import rules  # noqa: E402
+from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
+from tests.test_the_session_page import LONG  # noqa: E402
+from theming.theme import current_theme  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+BUTTONS_CSS = ROOT / "signups/static/signups/buttons.css"
+BAR_CSS = ROOT / "signups/static/signups/signup-bar.css"
+LEFT_OUT = ":not(.secondary, .danger, .signup-bar)"
+
+
+def test_every_style_rule_leaves_the_bar_out():
+    """Ruling 4704: the three styles, their hovers, Bold's press and the forced-colours line each
+    end in ``:not(.secondary, .danger, .signup-bar)``; the outlined secondary's thinner line is the
+    one rule without it (the bar is never secondary). No rule names the bar otherwise, so the four
+    bar rules (Outlined's card fill, Bold's shadow and offset, the ring colour, the forced colours of
+    3954a) are gone."""
+    css = BUTTONS_CSS.read_text(encoding="utf-8")
+    found = rules(css)
+    assert len(found) == 9
+    for _context, selector, _declarations in found:
+        if selector == '[data-buttons="outlined"] .secondary':
+            continue
+        assert selector.endswith(LEFT_OUT) and selector.count("signup-bar") == 1, selector
+    code = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    assert "signup-bar" not in code.replace(LEFT_OUT, "")
+    assert "--card" not in code and "rgb(0 0 0" not in code and "ButtonFace" not in code
+
+
+def test_the_sheet_within_its_cap_of_2100_bytes():
+    """Ruling 4704: 2,450 bytes before; the builder measured 2,030, this tree 2,035 (Ruling 4760g)."""
+    assert 0 < BUTTONS_CSS.stat().st_size <= 2100
+
+
+def test_the_main_buttons_keep_their_weight():
+    """Ruling 4704: ``:not()`` counts its most specific argument, so (0,3,2) as before; the hovers and
+    the press (0,5,0)."""
+    css = BUTTONS_CSS.read_text(encoding="utf-8")
+    for style in ("tinted", "outlined", "bold"):
+        selector = f'[data-buttons="{style}"] :is(main button[type="submit"], .button){LEFT_OUT}'
+        assert selector in css and specificity(selector) == (0, 3, 2), style
+    for _context, selector, _declarations in rules(css):
+        if ":hover" in selector or ":active" in selector:
+            assert specificity(selector) == (0, 5, 0), selector
+
+
+def test_the_bar_is_drawn_by_its_own_sheet():
+    """Ruling 4704: signup-bar.css draws the bar as Filled shows it: its one shadow, the ring in
+    ``--on-accent`` inside it and, in forced colours, ButtonText on ButtonFace with a 2px line."""
+    bar = BAR_CSS.read_text(encoding="utf-8")
+    assert bar.count("box-shadow: 0 -2px 12px rgb(0 0 0 / .12)") == 1
+    assert ".signup-bar:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -.35rem; }" in bar
+    assert "  .signup-bar { color: ButtonText; background: ButtonFace; border: 2px solid ButtonText; }" in bar
+
+
+# The bar at a phone's foot, as Filled draws it: the club colour, its words, its shadow and,
+# focused, its ring inside it.
+@needs_chromium
+@pytest.mark.django_db
+def test_in_chromium_the_bar_is_filled_in_every_style(client):
+    """Ruling 4704: at 390 px, light and dark, for a navy club (white words) and a yellow one (dark
+    words), the bar in every style is the filled bar: the palette's accent, its on-accent words and
+    ring, signup-bar.css's shadow; before, tinted showed the tint, outlined the card."""
+    session = make_session(title="Basteln", description=LONG)  # the form below the screen: the bar shows
+    url = reverse("session_detail", args=[session.public_id])
+    sites, visits, keys = {}, [], []
+    for accent, mode, style in product(("#1b2a5e", "#f2c400"), ("light", "dark"), ("filled", "tinted", "outlined", "bold")):
+        set_appearance(accent=accent, buttons=style, card_style="soft", dark_mode="on" if mode == "dark" else "off")
+        cache.clear()
+        name = f"{accent[1:]}-{mode}-{style}"
+        sites[name] = site(client, [url])
+        theme = current_theme()
+        keys.append((accent, mode, style, theme.dark if mode == "dark" else theme.light))
+        visits.append({"site": name, "url": url, "width": 390, "measure": MEASURE})
+    filled = {}
+    for (accent, mode, style, palette), seen in zip(keys, in_chromium(sites, visits), strict=True):
+        where = (accent, mode, style)
+        bar = seen["bar"]
+        assert bar["focused"] and (bar["ringStyle"], bar["ringWidth"], bar["ringOffset"]) == ("solid", "3px", "-5px"), where
+        assert (hex_of(bar["bg"]), hex_of(bar["color"]), hex_of(bar["ring"])) == (
+            palette.accent, palette.on_accent, palette.on_accent), where
+        assert bar["shadow"] == "rgba(0, 0, 0, 0.12) 0px -2px 12px 0px", where
+        assert contrast(palette.on_accent, palette.accent) >= TEXT_MIN, where
+        if style == "filled":
+            filled[(accent, mode)] = bar
+        assert bar == filled[(accent, mode)], where

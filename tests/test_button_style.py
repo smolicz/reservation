@@ -670,9 +670,9 @@ def sheet():
     return BUTTONS_CSS.read_text(encoding="utf-8")
 
 
-MAIN = ':is(main button[type="submit"], .button):not(.secondary, .danger)'
-BAR = ".button.signup-bar:not(.secondary, .danger)"
-HOVER = ':is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger'
+# Every style rule leaves the phone's bar out: it is always filled (Ruling 4704).
+MAIN = ':is(main button[type="submit"], .button):not(.secondary, .danger, .signup-bar)'
+HOVER = ':is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger, .signup-bar)'
 
 
 def declared(selector, context=("@media screen",)):
@@ -682,9 +682,10 @@ def declared(selector, context=("@media screen",)):
     return found[0]
 
 
-def test_the_sheet_stays_within_its_cap_of_2450_bytes():
-    """2400 bytes, raised to 2450 by Ruling 3954a for the bar's colours in forced colours."""
-    assert 0 < BUTTONS_CSS.stat().st_size <= 2450
+def test_the_sheet_stays_within_its_cap_of_2100_bytes():
+    """2400 bytes, raised to 2450 by Ruling 3954a for the bar's colours in forced colours; 2100
+    since the bar's four rules went (Ruling 4704; 2,035 bytes, Ruling 4760g)."""
+    assert 0 < BUTTONS_CSS.stat().st_size <= 2100
 
 
 def test_every_rule_is_on_screen_but_the_forced_colours_one():
@@ -693,7 +694,7 @@ def test_every_rule_is_on_screen_but_the_forced_colours_one():
     assert found
     for context, selector, _declarations in found:
         if context == ("@media (forced-colors: active)",):
-            assert selector in (f"[data-buttons] {MAIN}", f"[data-buttons] {BAR}"), selector
+            assert selector == f"[data-buttons] {MAIN}", selector  # the bar's went (Ruling 4704)
         else:
             assert context[0] == "@media screen", (context, selector)
     css = re.sub(r"/\*.*?\*/", "", sheet(), flags=re.S)
@@ -720,12 +721,12 @@ def test_the_outlined_secondary_line_is_half_the_main_one():
 def test_hover_only_where_a_pointer_hovers_and_never_for_filled():
     """Ruling 3925a: the tint a step deeper, the outline filled with the tint, the bold shadow 1px
     larger; the spotlight's button through its card, whose link covers it. The bar keeps its own
-    shadow."""
+    shadow, and since Ruling 4704 the filled bar's hover in every style."""
     hover = ("@media screen", "@media (hover: hover)")
-    assert declared(f'[data-buttons="tinted"] {HOVER})', hover) == {
+    assert declared(f'[data-buttons="tinted"] {HOVER}', hover) == {
         "background": "var(--btn-hover)", "border-color": "var(--btn-hover)"}
-    assert declared(f'[data-buttons="outlined"] {HOVER})', hover) == {"background": "var(--btn-tint)"}
-    assert declared(f'[data-buttons="bold"] {HOVER}, .signup-bar)', hover) == {
+    assert declared(f'[data-buttons="outlined"] {HOVER}', hover) == {"background": "var(--btn-tint)"}
+    assert declared(f'[data-buttons="bold"] {HOVER}', hover) == {
         "box-shadow": "4px 4px 0 var(--accent-edge)"}
     for context, selector, _declarations in rules(sheet()):
         assert (":hover" in selector) == (context == hover), selector
@@ -742,24 +743,20 @@ def test_the_bold_press_shrinks_the_shadow():
     3950h): Chromium showed the hover's 4px under a pressed mouse before."""
     selector = f'[data-buttons="bold"] {PRESS}'
     assert declared(selector) == {"box-shadow": "1px 1px 0 var(--accent-edge)"}
-    hover = f'[data-buttons="bold"] {HOVER}, .signup-bar)'
+    hover = f'[data-buttons="bold"] {HOVER}'
     assert specificity(selector) == specificity(hover) == (0, 5, 0)
     assert sheet().index(selector) > sheet().index(hover)
 
 
-def test_the_phone_bar_stays_a_bar():
-    """Ruling 3925a: the outlined bar opaque, the bold bar its own shadow, the ring of a tinted
-    or outlined bar in the words' colour (--on-accent would vanish on a pale fill). The bold bar
-    keeps its own ring inside it too (Ruling 3954b): 5px out, --on-accent would vanish on the page."""
-    assert declared('[data-buttons="outlined"] .button.signup-bar:not(.secondary, .danger)') == {
-        "background": "var(--card)"}
-    assert declared('[data-buttons="bold"] .button.signup-bar:not(.secondary, .danger)') == {
-        "box-shadow": "0 -2px 12px rgb(0 0 0 / .12)", "outline-offset": "-.35rem"}
+def test_the_phone_bar_is_always_filled():
+    """Ruling 4704 (it replaces 3907 and the bar's parts of 3925a and 3954b): every style rule leaves
+    the bar out, so signup-bar.css and site.css draw it as Filled does in every style: the club
+    colour, its words, its one shadow and its ring in --on-accent inside it."""
+    for _context, selector, _declarations in rules(sheet()):
+        assert "signup-bar" not in selector.replace(":not(.secondary, .danger, .signup-bar)", ""), selector
     bar_sheet = (ROOT / "signups/static/signups/signup-bar.css").read_text()
     assert bar_sheet.count("box-shadow: 0 -2px 12px rgb(0 0 0 / .12)") == 1
     assert ".signup-bar:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -.35rem; }" in bar_sheet
-    assert declared(':is([data-buttons="tinted"], [data-buttons="outlined"]) .signup-bar:focus-visible') == {
-        "outline-color": "var(--btn-ink)"}
 
 
 def test_forced_colours_draw_the_systems_button_with_a_line():
@@ -768,15 +765,12 @@ def test_forced_colours_draw_the_systems_button_with_a_line():
         "border": "2px solid ButtonText", "box-shadow": "none"}
 
 
-def test_forced_colours_give_the_bar_the_colours_filled_gives_it():
-    """Ruling 3954a: the tinted and outlined colours (0,3,2) and the outlined bar's card (0,4,0)
-    outweigh signup-bar.css's ButtonText on ButtonFace (0,1,0), so Chromium forced the bar's words
-    to the link colour; the forced block puts them back, after the sheet's own bar rules and as
-    heavy. signup-bar.css still says what Filled shows."""
-    forced = ("@media (forced-colors: active)",)
-    assert declared(f"[data-buttons] {BAR}", forced) == {"color": "ButtonText", "background": "ButtonFace"}
-    assert specificity(f"[data-buttons] {BAR}") == (0, 4, 0) >= specificity(f'[data-buttons="tinted"] {MAIN}')
-    assert sheet().index("@media (forced-colors: active)") > sheet().index(f'[data-buttons="outlined"] {BAR}')
+def test_forced_colours_leave_the_bar_to_its_own_sheet():
+    """Ruling 4704 (3954a's rule gone, 4725): no rule of this sheet reaches the bar, so
+    signup-bar.css's ButtonText on ButtonFace with a 2px line applies alone, as on a filled page."""
+    forced = [selector for context, selector, _declarations in rules(sheet())
+              if context == ("@media (forced-colors: active)",)]
+    assert forced == [f"[data-buttons] {MAIN}"]
     assert "  .signup-bar { color: ButtonText; background: ButtonFace; border: 2px solid ButtonText; }" in (
         ROOT / "signups/static/signups/signup-bar.css").read_text()
 
@@ -797,10 +791,9 @@ def specificity(selector):
 
 
 def test_the_sheets_selectors_outweigh_the_pages_own():
-    """Ruling 3925: (0,3,2) for the main buttons beats .signup-bar and .spotlight .button; the
-    bar's own rules (0,4,0) beat that."""
+    """Ruling 3925: (0,3,2) for the main buttons beats .spotlight .button; ``:not()`` counts its most
+    specific argument, so leaving the bar out (Ruling 4704) keeps it."""
     assert specificity(f'[data-buttons="tinted"] {MAIN}') == (0, 3, 2)
-    assert specificity('[data-buttons="outlined"] .button.signup-bar:not(.secondary, .danger)') == (0, 4, 0)
     assert specificity(".spotlight .button") == (0, 2, 0) and specificity(".signup-bar") == (0, 1, 0)
 
 
@@ -1206,18 +1199,15 @@ def test_in_chromium_the_four_styles_light_and_dark(client):
         for width in (390, 1280):
             assert seen[("session", width)]["main"]["height"] == 52, (where, width)
         assert seen[("home", 390)]["spot"]["height"] >= 52, where
-        # The bar at a phone's foot (Ruling 3925a): opaque, its ring showing on it when focused;
-        # bold keeps the bar's own shadow. Wide screens have no bar.
+        # The bar at a phone's foot, filled in every style (Ruling 4704): the club colour, its
+        # words, its ring in them when focused, its own shadow. Wide screens have no bar.
         bar = seen[("session", 390)]["bar"]
         assert bar["focused"] and (bar["ringStyle"], bar["ringWidth"]) == ("solid", "3px"), where
         fill = hex_of(bar["bg"])  # opaque, or hex_of fails
-        assert fill == {"filled": palette.accent, "tinted": tint, "outlined": palette.card,
-                        "bold": palette.accent}[style], where
+        assert (fill, hex_of(bar["color"])) == (palette.accent, palette.on_accent), where
         ring = hex_of(bar["ring"])
-        assert ring == (ink if style in ("tinted", "outlined") else palette.on_accent), where
-        assert contrast(ring, fill) >= 3, (where, ring, fill)
-        if style == "bold":
-            assert bar["shadow"] == "rgba(0, 0, 0, 0.12) 0px -2px 12px 0px", where
+        assert ring == palette.on_accent and contrast(ring, fill) >= 3, (where, ring, fill)
+        assert bar["shadow"] == "rgba(0, 0, 0, 0.12) 0px -2px 12px 0px", where
         # The ring inside the bar in every style, where Filled draws it (-.35rem, which Chromium
         # snaps to whole pixels here): bold's 5px is not the bar's (Ruling 3954b).
         assert bar["ringOffset"] == found[(mode, "filled")][("session", 390)]["bar"]["ringOffset"] == "-5px", where

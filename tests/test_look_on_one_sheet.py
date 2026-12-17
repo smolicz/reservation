@@ -999,7 +999,8 @@ def test_the_drawn_buttons_and_cards_are_the_pages_rules():
     sheet_css = SHEET_SOURCE.read_text(encoding="utf-8")
     buttons = (ROOT / "signups/static/signups/buttons.css").read_text(encoding="utf-8")
     for style in ("tinted", "outlined", "bold"):
-        pages = css_rule(buttons, f'[data-buttons="{style}"] :is(main button[type="submit"], .button):not(.secondary, .danger)')
+        # The bar left out since Ruling 4704.
+        pages = css_rule(buttons, f'[data-buttons="{style}"] :is(main button[type="submit"], .button):not(.secondary, .danger, .signup-bar)')
         assert css_rule(sheet_css, f".shape-button.{style}") == {d for d in pages if not d.startswith("outline-offset")}, style
     assert "box-shadow: 3px 3px 0 var(--accent-edge)" in css_rule(sheet_css, ".shape-button.bold")
     site_css = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
