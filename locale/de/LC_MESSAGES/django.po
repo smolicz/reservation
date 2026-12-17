@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 15:45+0100\n"
+"POT-Creation-Date: 2026-12-17 16:00+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2829,7 +2829,8 @@ msgid "colour %(hex)s"
 msgstr "Farbe %(hex)s"
 
 #. Translators: at the end of an earlier look's label in «Recently used», after three of the
-#. settings in which it differs from the saved look, e.g. «… · and 2 more settings».
+#. settings in which it differs from the saved look (two after a style's name), e.g.
+#. «… · and 2 more settings».
 #, python-format
 msgctxt "earlier look"
 msgid "and %(count)s more setting"

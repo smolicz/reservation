@@ -748,3 +748,11 @@ Built on 2e68cca. Sizes and numbers below were measured on that tree.
   1280 × 690 320/280 against 368/296; 844 × 390 253/213 against 301/229; 667 × 375 200/160 against
   248/176. On the editor's demo club (notice and a longer welcome) 1280 × 690 puts the spotlight at
   636. 390 × 844, 1440 × 900 and 1920 × 1080 are unchanged (234, 450, 540).
+
+**4863 — the main session on §6: two settings in every label (closes 4862b).** 4810 promised
+at most two lines. A style's label already stops at two settings (4861f), but a label without
+a style name still names three, and in German at 390 px that is three lines. Every earlier-look
+label therefore names at most two settings before «and N more». A thumbnail beside it already
+tells the looks apart. This is built with round 94's fixes, since round 94 adds «Wirkung: …» labels to the same
+code (4931). The 390 px German test then covers both kinds of label, and the pinned three-setting
+labels change with it.
