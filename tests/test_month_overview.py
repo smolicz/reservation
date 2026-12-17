@@ -701,7 +701,7 @@ def month_css():
 
 
 def test_the_sheet_stays_within_its_cap():
-    assert 0 < MONTH_CSS.stat().st_size <= 2400  # Ruling 2208 (1800 before)
+    assert 0 < MONTH_CSS.stat().st_size <= 3200  # Ruling 3602 (2400 by Ruling 2208, 1800 before)
 
 
 def test_the_sheet_uses_the_themes_properties_only():
@@ -709,7 +709,9 @@ def test_the_sheet_uses_the_themes_properties_only():
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(|hsl\(|oklch\(", css)
     for name in set(re.findall(r"var\((--[\w-]+)", css)):
         assert name in ("--accent", "--accent-edge", "--card", "--text", "--muted", "--link", "--radius",
-                        "--font", "--heading-font"), name
+                        "--font", "--heading-font",
+                        # The row's own fades (Ruling 3602), set in this sheet.
+                        "--fl", "--fr", "--fade"), name
 
 
 def test_the_grid_cells_and_dots():
@@ -724,7 +726,8 @@ def test_the_grid_cells_and_dots():
     assert found[".dot-club"]["background"] == "var(--accent)"
     assert found[".month-grid .past"]["color"] == "var(--muted)"  # never opacity (Ruling 918)
     assert "opacity" not in month_css()
-    assert found['.month-grid [aria-current="date"]']["box-shadow"] == "inset 0 0 0 2px var(--accent-edge)"
+    # Ruling 3602: a bar along the top, no longer a ring like the focus ring.
+    assert found['.month-grid [aria-current="date"]']["box-shadow"] == "inset 0 3px 0 var(--accent-edge)"
 
 
 def test_a_target_is_outlined_and_clear_of_the_top():
@@ -882,8 +885,9 @@ def test_the_box_is_the_container_and_the_grid_left_it():
     """Rulings 2222, 2223: the box is the query's container; its grid is its row's now, and
     the hint keeps its place with a margin."""
     found = found_rules()
-    assert found[".month-box"] == {"container": "month / inline-size", "padding-inline": ".5rem"}
-    assert found[".month-box .hint"] == {"margin": "1rem .5rem 0"}  # the gap it had in the grid
+    # Ruling 3602: a one-cell grid, the arrows over the months; the hint the row below.
+    assert found[".month-box"] == {"container": "month / inline-size", "padding-inline": ".5rem", "display": "grid"}
+    assert found[".month-box .hint"] == {"margin": "1rem .5rem 0", "grid-row": "2"}  # the gap it had in the grid
     assert "grid-column" not in month_css()
 
 
@@ -927,6 +931,10 @@ def test_the_narrow_row():
         # The words hidden in the days are placed absolutely: with the row as their containing
         # block they scroll and clip with it, and never widen the page (Ruling 2250g).
         "position": "relative",
+        # Ruling 3602: the month cut at an edge fades out over what peeks in, at most 2rem.
+        "--fade": "clamp(0px, min(14cqi, 100cqi - 17rem) - .625rem, 2rem)",
+        "mask-image": "linear-gradient(to right, transparent, black var(--fl, 0px), "
+                      "black calc(100% - var(--fr, 0px)), transparent)",
     }
     assert found[NARROW_MONTH] == {"flex": "0 0 max(86%, min(100%, 17rem))", "min-width": "0",
                                    "scroll-snap-align": "start"}
