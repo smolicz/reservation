@@ -187,7 +187,14 @@ def test_corners_cards_and_header_take_each_of_their_values():
     for name in ("corners", "card_style", "header"):
         found = Counter(look[name] for look in looks)
         assert set(found) == set(OPTIONS[name])
-        assert min(found.values()) > 0.6 * len(looks) / len(OPTIONS[name]), (name, found)
+        if name != "header":
+            assert min(found.values()) > 0.6 * len(looks) / len(OPTIONS[name]), (name, found)
+    # Ruling 4025: a third each, but the second colour's header only with a second colour, drawn
+    # in about half the looks; without one it is the club colour's (1200 draws: 378, 639, 183).
+    found = Counter(look["header"] for look in looks)
+    assert 0.27 * len(looks) < found["light"] < 0.4 * len(looks), found
+    assert 0.42 * len(looks) < found["colour"] < 0.6 * len(looks), found
+    assert 0.11 * len(looks) < found["second"] < 0.22 * len(looks), found
 
 
 @needs_node
@@ -376,10 +383,11 @@ def test_the_ticks_say_the_german_section_headings(admin_client):
 # --- the script on the page (Rulings 1311, 1314, 1322, 1326, 1328, 1333) ------------------------
 
 def test_the_script_is_small():
+    # Ruling 4025 (round 85, the second colour's header: two predicates and the clamp, 8321 bytes): 8350;
     # Ruling 3953b (round 84 merged onto round 83's fixes, the buttons' draw): 8250; Rulings 3852a (twin swatches
     # count once) and 3852c (no pale cream) raised it to 8050; 7800 by Ruling 3804 (round 83, the logo's colours),
     # 5500 by Ruling 1710, 1328 and 1346 before.
-    assert 0 < SCRIPT.stat().st_size <= 8250
+    assert 0 < SCRIPT.stat().st_size <= 8350
 
 
 def literals(text):
@@ -1187,3 +1195,80 @@ def test_the_logo_lends_its_colours_in_the_editor(live_server, admin_client):
     assert (seen["unticked"]["shown"], seen["unticked"]["ticked"]) == (True, False)
     assert seen["removed"]["shown"] is False
     assert (seen["back"]["shown"], seen["back"]["ticked"]) == (True, True)
+
+
+# --- a header in the second colour (round 85, Ruling 4025) ---------------------------------------
+
+NAVY = "#1f4e8c"
+# The form's options with the header's third value; the rest as round 83 froze them. FROZEN's
+# 1,200-look digests above stay pinned: the two predicates and the clamp draw no random number.
+THREE = {**FROZEN, "header": ["light", "colour", "second"]}
+
+
+def test_the_form_offers_the_three_headers():
+    assert OPTIONS["header"] == THREE["header"] and FROZEN["header"] == ["light", "colour"]
+
+
+@needs_node
+def test_a_second_header_is_never_drawn_without_a_second_colour():
+    """The colours free: half the draws have no second colour, and none of those has the second
+    colour's header; the other half has it about a third of the time."""
+    looks = draws(GROUPS, options=THREE)
+    without = [look for look in looks if not look["second_colour"]]
+    with_one = [look for look in looks if look["second_colour"]]
+    assert {look["header"] for look in without} == {"light", "colour"}
+    found = Counter(look["header"] for look in with_one)
+    assert set(found) == {"light", "colour", "second"}
+    for value in found:
+        assert 0.25 * len(with_one) < found[value] < 0.42 * len(with_one), found
+
+
+@needs_node
+def test_kept_colours_decide_it_too():
+    """The colours kept: the form's second colour, none or one, is the one the draw reads."""
+    assert {look["header"] for look in draws(["shapes"], options=THREE)} == {"light", "colour"}
+    looks = draws(["shapes"], current={**CURRENT, "second_colour": NAVY}, options=THREE)
+    assert {look["header"] for look in looks} == {"light", "colour", "second"}
+
+
+@needs_node
+def test_the_second_header_gets_any_shape_half_the_time():
+    """The edge is drawn for either coloured header (Rulings 1710, 4021.8)."""
+    looks = [look for look in draws(["shapes"], current={**CURRENT, "second_colour": NAVY}, options=THREE)
+             if look["header"] == "second"]
+    found = Counter(look["edge"] for look in looks)
+    assert set(found) == {"straight", "curve", "slant", "wave"}
+    assert 0.4 * len(looks) < found["straight"] < 0.6 * len(looks), found
+
+
+@needs_node
+def test_a_drawn_second_header_without_a_second_colour_is_the_club_colours_and_not_new():
+    """The clamp makes them one value: with only the two coloured headers to draw and nothing
+    else, a press from the club colour's header brings nothing new without a second colour, and
+    the second colour's band with one."""
+    options = {**THREE, "corners": ["soft"], "card_style": ["soft"], "header": ["colour", "second"],
+               "pattern": ["none"], "edge": ["straight"], "buttons": ["filled"]}
+    current = {**CURRENT, "header": "colour"}
+    assert draws(["shapes"], current=current, options=options, seeds=SEEDS[:50]) == [None] * 50
+    looks = draws(["shapes"], current={**current, "second_colour": NAVY}, options=options, seeds=SEEDS[:50])
+    assert {look["header"] for look in looks} == {"second"}
+
+
+@needs_node
+def test_an_edge_under_the_second_header_is_seen():
+    """A stored wave under the second colour's band shows, so the straight edge drawn is new."""
+    options = {**THREE, "corners": ["soft"], "card_style": ["soft"], "header": ["second"],
+               "pattern": ["none"], "edge": ["straight"], "buttons": ["filled"]}
+    current = {**CURRENT, "header": "second", "second_colour": NAVY, "edge": "wave"}
+    looks = draws(["shapes"], current=current, options=options, seeds=SEEDS[:50])
+    assert all(look and (look["header"], look["edge"]) == ("second", "straight") for look in looks)
+
+
+@needs_node
+def test_a_kept_shapes_section_keeps_the_second_header():
+    """Kept means kept: the colours drawn anew may bring no second colour, and the header stays
+    the form's; the pages then show the club colour (Ruling 4022)."""
+    current = {**CURRENT, "header": "second", "second_colour": NAVY, "edge": "slant"}
+    looks = draws(["colours", "letters"], current=current, options=THREE, seeds=SEEDS[:200])
+    assert {(look["header"], look["edge"]) for look in looks} == {("second", "slant")}
+    assert any(not look["second_colour"] for look in looks)

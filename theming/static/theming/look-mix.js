@@ -50,13 +50,14 @@ function draw(current, free, options, random, logo = []) {
     }
     if (free.includes("shapes")) {
       for (const name of GROUPS.shapes.slice(0, 3)) look[name] = pick(options[name]);
+      if (look.header == "second" && !look.second_colour) look.header = "colour";
       look.pattern = half("pattern", "none");
-      look.edge = half("edge", "straight", look.header == "colour");
+      look.edge = half("edge", "straight", look.header != "light");
       look.buttons = half("buttons", "filled");
       if (look.buttons == "bold" && look.card_style != "bold") look.buttons = "filled"; // bold only with the bold cards (Ruling 3939)
     }
     // New as seen: a heading font equal to the text font is "same" (Ruling 1344), an unseen edge straight (1710).
-    const seen = (l, n) => (n == "heading_font" && l.font == l[n] ? "same" : n == "edge" && l.header != "colour" ? "straight" : l[n]);
+    const seen = (l, n) => (n == "heading_font" && l.font == l[n] ? "same" : n == "edge" && l.header == "light" ? "straight" : l[n]);
     if (free.some((group) => GROUPS[group].some((n) => seen(look, n) !== seen(current, n)))) return look;
   }
   return null;
