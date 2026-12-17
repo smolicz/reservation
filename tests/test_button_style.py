@@ -705,10 +705,19 @@ def test_hover_only_where_a_pointer_hovers_and_never_for_filled():
     assert "filled" not in re.sub(r"/\*.*?\*/", "", sheet(), flags=re.S)
 
 
+PRESS = (':is(main button[type="submit"]:active, .button:active, .spotlight-card:active .button)'
+         ':not(.secondary, .danger, .signup-bar)')
+
+
 def test_the_bold_press_shrinks_the_shadow():
-    """Ruling 3925a: site.css keeps the 1px press; the bold shadow follows it down."""
-    selector = '[data-buttons="bold"] :is(main button[type="submit"], .button):not(.secondary, .danger, .signup-bar):active'
+    """Ruling 3925a: site.css keeps the 1px press; the bold shadow follows it down. A mouse
+    hovers while it presses, so the press is as specific as the hover and after it (Ruling
+    3950h): Chromium showed the hover's 4px under a pressed mouse before."""
+    selector = f'[data-buttons="bold"] {PRESS}'
     assert declared(selector) == {"box-shadow": "1px 1px 0 var(--accent-edge)"}
+    hover = f'[data-buttons="bold"] {HOVER}, .signup-bar)'
+    assert specificity(selector) == specificity(hover) == (0, 5, 0)
+    assert sheet().index(selector) > sheet().index(hover)
 
 
 def test_the_phone_bar_stays_a_bar():
@@ -729,23 +738,24 @@ def test_forced_colours_draw_the_systems_button_with_a_line():
         "border": "2px solid ButtonText", "box-shadow": "none"}
 
 
+def specificity(selector):
+    """Enough for this sheet: :is()/:not() count their most specific argument."""
+    def one(part):
+        ids = len(re.findall(r"#\w", part))
+        classes = len(re.findall(r"\.[\w-]+|\[[^\]]+\]|:(?!is|not)[\w-]+", part))
+        types = len(re.findall(r"(?:^|[\s(,>+~])([a-z][\w-]*)", part))
+        return ids, classes, types
+    total = [0, 0, 0]
+    for inner in re.findall(r":(?:is|not)\(([^)]*)\)", selector):
+        best = max(one(arg.strip()) for arg in inner.split(","))
+        total = [a + b for a, b in zip(total, best)]
+    rest = re.sub(r":(?:is|not)\([^)]*\)", "", selector)
+    return tuple(a + b for a, b in zip(total, one(rest)))
+
+
 def test_the_sheets_selectors_outweigh_the_pages_own():
     """Ruling 3925: (0,3,2) for the main buttons beats .signup-bar and .spotlight .button; the
     bar's own rules (0,4,0) beat that."""
-    def specificity(selector):
-        # Enough for this sheet: :is()/:not() count their most specific argument.
-        def one(part):
-            ids = len(re.findall(r"#\w", part))
-            classes = len(re.findall(r"\.[\w-]+|\[[^\]]+\]|:(?!is|not)[\w-]+", part))
-            types = len(re.findall(r"(?:^|[\s(,>+~])([a-z][\w-]*)", part))
-            return ids, classes, types
-        total = [0, 0, 0]
-        for inner in re.findall(r":(?:is|not)\(([^)]*)\)", selector):
-            best = max(one(arg.strip()) for arg in inner.split(","))
-            total = [a + b for a, b in zip(total, best)]
-        rest = re.sub(r":(?:is|not)\([^)]*\)", "", selector)
-        return tuple(a + b for a, b in zip(total, one(rest)))
-
     assert specificity(f'[data-buttons="tinted"] {MAIN}') == (0, 3, 2)
     assert specificity('[data-buttons="outlined"] .button.signup-bar:not(.secondary, .danger)') == (0, 4, 0)
     assert specificity(".spotlight .button") == (0, 2, 0) and specificity(".signup-bar") == (0, 1, 0)
@@ -999,3 +1009,137 @@ def test_the_bar_rule_fits_the_sheets_cap():
         "background:var(--thumb-fill);box-shadow:inset 0 0 0 1px var(--thumb-ring,#0000),"
         "1px 1px var(--thumb-drop,#0000)")
     assert len(THUMB_SHEET.read_bytes()) <= 3800
+
+
+# --- in Chromium (Rulings 3912, 3925a, 3927, 3929; plan task 6) ------------------------------------
+
+from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
+from theming.palette import contrast  # noqa: E402
+
+# What a page shows of its main buttons: the session form's, the spotlight's and the bar's (the bar
+# focused, as a keyboard reaches it), a secondary button put in for its line, the colours the theme
+# gives and how far the page scrolls sideways.
+MEASURE = r"""() => {
+  const look = (el) => {
+    if (!el || getComputedStyle(el).display === "none") return null;
+    const s = getComputedStyle(el);
+    return { bg: s.backgroundColor, color: s.color, line: s.borderTopWidth, lineColour: s.borderTopColor,
+             shadow: s.boxShadow, height: el.getBoundingClientRect().height, ring: s.outlineColor,
+             ringStyle: s.outlineStyle, ringWidth: s.outlineWidth };
+  };
+  const root = getComputedStyle(document.documentElement);
+  const vars = Object.fromEntries(["--btn-tint", "--btn-hover", "--btn-ink", "--card", "--bg", "--accent",
+    "--on-accent", "--accent-edge", "--text"].map((name) => [name, root.getPropertyValue(name).trim()]));
+  const extra = document.createElement("a");
+  extra.className = "button secondary";
+  extra.textContent = "Back";
+  document.querySelector("main").append(extra);
+  const out = { attr: document.documentElement.getAttribute("data-buttons"), vars,
+                main: look(document.querySelector('main form button[type="submit"]')),
+                spot: look(document.querySelector(".spotlight-card .button")), secondary: look(extra),
+                sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+  extra.remove();
+  const bar = document.querySelector(".signup-bar");
+  if (look(bar)) { bar.focus(); out.bar = { ...look(bar), focused: bar.matches(":focus-visible") }; }
+  return out;
+}"""
+LOOKS = {"light": {"background": "glow", "header": "colour", "dark_mode": "off"},
+         "dark": {"background": "paper", "header": "light", "dark_mode": "on"}}
+
+
+def hex_of(computed: str) -> str:
+    """#rrggbb of an opaque rgb() Chromium reports."""
+    r, g, b, *alpha = (float(part) for part in re.findall(r"[\d.]+", computed))
+    assert not alpha or alpha == [1.0], computed
+    return "#%02x%02x%02x" % (round(r), round(g), round(b))
+
+
+def rgb(colour: str) -> str:
+    r, g, b = bytes.fromhex(colour[1:])
+    return f"rgb({r}, {g}, {b})"
+
+
+def measure_the_styles(client) -> dict:
+    """The four styles in light and dark: the session page at 390 and 1280 px and the home page
+    with a spotlight at 390, all in one Chromium run; with each, the theme's palette and the
+    colours button_tint computes for it."""
+    session = make_session(title="Basteln", spotlight=True)
+    make_session(title="Tanzen", spotlight=True)
+    urls = ["/", reverse("session_detail", args=[session.public_id])]
+    found, sites, visits, keys = {}, {}, [], []
+    for mode, look in LOOKS.items():
+        for style in ("filled", *STYLES):
+            set_appearance(accent="#e4572e", buttons=style, card_style="soft", **look)
+            cache.clear()
+            sites[(mode, style)] = site(client, urls)
+            theme = current_theme()
+            palette, towards = (theme.dark, WHITE) if mode == "dark" else (theme.light, BLACK)
+            found[(mode, style)] = {"theme": (palette, *button_tint(palette, towards, theme.grain))}
+            for url, width in ((urls[1], 390), (urls[1], 1280), (urls[0], 390)):
+                visits.append({"site": f"{mode}-{style}", "url": url, "width": width, "measure": MEASURE})
+                keys.append(((mode, style), "home" if url == "/" else "session", width))
+    names = {f"{mode}-{style}": files for (mode, style), files in sites.items()}
+    for (name, page_name, width), seen in zip(keys, in_chromium(names, visits), strict=True):
+        found[name][(page_name, width)] = seen
+    return found
+
+
+@needs_chromium
+@pytest.mark.django_db
+def test_in_chromium_the_four_styles_light_and_dark(client):
+    found = measure_the_styles(client)
+    for (mode, style), seen in found.items():
+        palette, tint, hover, ink = seen["theme"]
+        where = f"{mode}, {style}"
+        for key in (("session", 390), ("session", 1280), ("home", 390)):
+            page_seen = seen[key]
+            assert page_seen["attr"] == (None if style == "filled" else style), (where, key)
+            # The colours on the page are the ones computed (Ruling 3930), only where they are used.
+            props = [page_seen["vars"][name] for name in ("--btn-tint", "--btn-hover", "--btn-ink")]
+            assert props == ([tint, hover, ink] if style in ("tinted", "outlined") else ["", "", ""]), (where, key)
+            for button in filter(None, (page_seen["main"], page_seen["spot"])):
+                if style == "tinted":
+                    assert (hex_of(button["bg"]), hex_of(button["color"]), hex_of(button["lineColour"])) == (
+                        tint, ink, tint), (where, key)
+                elif style == "outlined":
+                    assert button["bg"] == "rgba(0, 0, 0, 0)" and hex_of(button["color"]) == ink, (where, key)
+                    assert (button["line"], hex_of(button["lineColour"])) == ("2px", palette.edge), (where, key)
+                elif style == "bold":
+                    assert (hex_of(button["bg"]), hex_of(button["color"])) == (palette.accent, palette.on_accent)
+                    assert (button["line"], hex_of(button["lineColour"])) == ("2px", palette.text), (where, key)
+                    assert button["shadow"] == f"{rgb(palette.edge)} 3px 3px 0px 0px", (where, key)
+                else:  # the site's own 1.5px line, which Chromium draws 1px wide at this pixel ratio
+                    assert (hex_of(button["bg"]), button["line"]) == (palette.accent, "1px"), (where, key)
+            # No sideways scroll (Ruling 3912).
+            assert page_seen["sideways"] == 0, (where, key)
+        # The words against the fill and every surface the button sits on (Ruling 3929), the
+        # outlined line at 3:1.
+        if style in ("tinted", "outlined"):
+            assert min(contrast(ink, colour) for colour in (tint, hover, palette.card, palette.bg)) >= 4.5, where
+            assert min(contrast(tint, colour) for colour in (palette.card, palette.bg)) >= 1.1, where
+        if style == "outlined":
+            assert min(contrast(palette.edge, colour) for colour in (palette.card, palette.bg)) >= 3, where
+        # The main button keeps its height: 52 px (3.25rem), the line drawn inside it.
+        for width in (390, 1280):
+            assert seen[("session", width)]["main"]["height"] == 52, (where, width)
+        assert seen[("home", 390)]["spot"]["height"] >= 52, where
+        # The bar at a phone's foot (Ruling 3925a): opaque, its ring showing on it when focused;
+        # bold keeps the bar's own shadow. Wide screens have no bar.
+        bar = seen[("session", 390)]["bar"]
+        assert bar["focused"] and (bar["ringStyle"], bar["ringWidth"]) == ("solid", "3px"), where
+        fill = hex_of(bar["bg"])  # opaque, or hex_of fails
+        assert fill == {"filled": palette.accent, "tinted": tint, "outlined": palette.card,
+                        "bold": palette.accent}[style], where
+        ring = hex_of(bar["ring"])
+        assert ring == (ink if style in ("tinted", "outlined") else palette.on_accent), where
+        assert contrast(ring, fill) >= 3, (where, ring, fill)
+        if style == "bold":
+            assert bar["shadow"] == "rgba(0, 0, 0, 0.12) 0px -2px 12px 0px", where
+        assert bar["height"] >= 52, where
+        assert seen[("session", 1280)].get("bar") is None, where
+        # Outlined: the main line twice the secondary's (Ruling 3927); the others keep the
+        # secondary as the filled page draws it.
+        for width in (390, 1280):
+            lines = (seen[("session", width)]["main"]["line"], seen[("session", width)]["secondary"]["line"])
+            secondary = found[(mode, "filled")][("session", width)]["secondary"]["line"]
+            assert lines == (("2px", "1px") if style == "outlined" else (lines[0], secondary)), (where, width)

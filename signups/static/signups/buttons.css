@@ -17,7 +17,8 @@
   [data-buttons="outlined"] :is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger) { background: var(--btn-tint); }
   [data-buttons="bold"] :is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger, .signup-bar) { box-shadow: 4px 4px 0 var(--accent-edge); }
 }
-[data-buttons="bold"] :is(main button[type="submit"], .button):not(.secondary, .danger, .signup-bar):active { box-shadow: 1px 1px 0 var(--accent-edge); }
+/* The press, as specific as the hover and after it: a mouse hovers while it presses. */
+[data-buttons="bold"] :is(main button[type="submit"]:active, .button:active, .spotlight-card:active .button):not(.secondary, .danger, .signup-bar) { box-shadow: 1px 1px 0 var(--accent-edge); }
 /* The bar at a phone's foot: opaque, its own shadow, a ring that shows on its colour. */
 [data-buttons="outlined"] .button.signup-bar:not(.secondary, .danger) { background: var(--card); }
 [data-buttons="bold"] .button.signup-bar:not(.secondary, .danger) { box-shadow: 0 -2px 12px rgb(0 0 0 / .12); }
