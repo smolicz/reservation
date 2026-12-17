@@ -633,16 +633,18 @@ ROOM_KEPT = "Raum\u00a01"  # a_fixed_programme()'s first place, kept together by
 ERRORS_SCRIPT = '\n<script src="/static/signups/errors.js" defer></script>'  # a session page's, after steppers.js
 
 
-def before_round_81(html: str, kept=(ROOM_KEPT,)) -> str:
+def before_round_81(html: str, kept=(ROOM_KEPT,), session_page=False) -> str:
     """A page as before round 81: the link to lines.css, right after site.css on every themed
     page, taken out, and the no-break spaces nobreak puts in ``kept`` (here «Raum 1», the first
     session's place on its card and on its page) spaces again (Ruling 3605). Each found exactly
-    once, so the hashes still say that nothing else changed. A page with a form to sign up also
-    loses the errors.js script (Ruling 3604), at most once."""
+    once, so the hashes still say that nothing else changed. A session page, with its form to
+    sign up, also loses the errors.js script (Ruling 3604): exactly once on each of the six
+    pinned session pages, and none on the home pages and previews (Ruling 3654c)."""
     assert html.count(LINES_SHEET) == 1
     html = html.replace(LINES_SHEET, "")
-    assert html.count(ERRORS_SCRIPT) <= 1
+    assert html.count(ERRORS_SCRIPT) == (1 if session_page else 0)
     html = html.replace(ERRORS_SCRIPT, "")
+    assert "errors.js" not in html
     for words in kept:
         assert html.count(words) == 1, words
         html = html.replace(words, words.replace("\u00a0", " "))
@@ -688,7 +690,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
     else:
         html = session_page_before_round_74(html)  # Ruling 2952f
     html = before_round_80(html)  # Ruling 3521
-    html = before_round_81(html)
+    html = before_round_81(html, session_page=page == "session")
     html = before_round_79(html)  # Rulings 3421, 3422, 3424
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
 
