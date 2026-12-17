@@ -678,3 +678,261 @@ def test_ready_made_styles_never_choose_own():
     pairs = re.search(r'PAIRS = "([^"]*)"', mix).group(1)
     assert "own" not in {font for pair in pairs.split("/") for font in pair.split("-")}
 
+
+# --- on the pages (Rulings 5005, 5030) ---------------------------------------------------------
+
+import copy  # noqa: E402
+from hashlib import sha256  # noqa: E402
+
+from django.core.cache import cache  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from tests.factories import make_session  # noqa: E402
+from theming.theme import FONT_FACES, FONT_STACKS, OWN_FONT_TYPES, current_theme, font_faces_css, font_url  # noqa: E402
+from theming.theme import theme_from  # noqa: E402
+
+FACE = ('@font-face{{font-family:"Club headings";font-style:normal;font-display:swap;font-weight:100 900;'
+        'src:url({})}}')
+PRELOAD = '<link rel="preload" href="{}" as="font" type="{}" crossorigin>'
+
+
+def own_theme(**values):
+    store_font(**{"heading_font": "own", **values})
+    cache.clear()
+    return current_theme()
+
+
+def font_address():
+    return f"/brand/heading-font?v={version_of(Appearance.objects.get().updated_at)}"
+
+
+def test_the_types_the_pages_take_are_the_uploads():
+    assert OWN_FONT_TYPES == frozenset(own_font.SIGNATURES.values())
+    assert OWN_FONT_TYPES == {"font/woff2", "font/woff", "font/ttf", "font/otf"}
+
+
+def test_with_own_the_headings_name_the_club_family_then_the_text_font():
+    theme = own_theme(font="modern")
+    url = font_address()
+    assert theme.heading_file == url and theme.heading_file_name == "Probe Sans"
+    assert theme.heading_stack == '"Club headings", ' + FONT_STACKS["modern"]
+    assert theme.heading_font == "modern"  # the pictures keep drawing the text font (Ruling 5032)
+    assert theme.font_faces == font_faces_css(*FONT_FACES["modern"]) + FACE.format(url)
+    assert (theme.heading_font_preload, theme.heading_font_preload_type) == (url, "font/ttf")
+    assert theme.font_preload == font_url("figtree", "latin")
+    assert f'--heading-font:"Club headings", {FONT_STACKS["modern"]};' in theme.css
+    assert theme.css.endswith(FACE.format(url))
+
+
+@pytest.mark.parametrize("kind", sorted(own_font.SIGNATURES.values()))
+def test_the_preload_names_the_stored_type(kind):
+    assert own_theme(heading_font_type=kind).heading_font_preload_type == kind
+
+
+def test_over_standard_text_only_the_club_file_is_loaded():
+    theme = own_theme(font="standard")
+    assert theme.font_faces == FACE.format(font_address())
+    assert theme.font_preload is None
+    assert theme.heading_stack == '"Club headings", ' + FONT_STACKS["standard"]
+
+
+def test_the_font_rule_has_no_format_and_no_range():
+    face = own_theme().font_faces
+    assert "format(" not in face and "unicode-range" not in face and face.count("@font-face") == 1
+
+
+def plain_theme(heading_font):
+    """The theme of the stored row as it would be with ``heading_font`` and no file at all."""
+    appearance = copy.copy(Appearance.load())
+    appearance.heading_font = heading_font
+    appearance.heading_font_file, appearance.heading_font_type, appearance.heading_font_name = None, "", ""
+    return theme_from(appearance)
+
+
+@pytest.mark.parametrize("values, shown", [
+    ({"heading_font": "same"}, "same"),
+    ({"heading_font": "classic", "font": "modern"}, "classic"),
+    ({"heading_font": "own", "kind": ""}, "same"),  # a look that says own, no file (Ruling 5007)
+    ({"heading_font": "own", "kind": "image/png"}, "same"),  # a type written outside the form
+], ids=["same", "classic", "own-no-file", "own-other-type"])
+def test_anything_else_is_todays_theme(values, shown):
+    """In every other case than own with a file the theme is exactly today's (Ruling 5030)."""
+    store_font(**values)
+    cache.clear()
+    theme = current_theme()
+    assert theme == plain_theme(shown)
+    assert theme.heading_file is None and theme.heading_file_name == ""
+    assert theme.heading_font_preload_type == "font/woff2"
+
+
+def test_a_stored_file_not_chosen_leaves_the_theme_equal():
+    store_font(font="modern", heading_font="classic")
+    cache.clear()
+    assert current_theme() == plain_theme("classic")
+    assert current_theme().heading_file is None
+
+
+def preloads(html):
+    return re.findall(r'<link rel="preload" href="([^"]+)" as="font" type="([^"]+)" crossorigin>', html)
+
+
+def member_pages(client):
+    session = make_session(max_people=10)
+    return [client.get(path, **EN).content.decode()
+            for path in ("/", reverse("session_detail", args=[session.public_id]))]
+
+
+@pytest.mark.parametrize("font, text_files", [("standard", []), ("modern", [("figtree", "font/woff2")])])
+def test_the_member_pages_preload_the_file_with_its_type_and_declare_it(client, font, text_files):
+    own_theme(font=font, data=woff(TTF), kind="font/woff")
+    url = font_address()
+    for html in member_pages(client):
+        expected = [(font_url(stem, "latin"), kind) for stem, kind in text_files] + [(url, "font/woff")]
+        assert preloads(html) == expected
+        assert html.index(PRELOAD.format(url, "font/woff")) < html.index("<style>")
+        style = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
+        assert FACE.format(url) in style and '--heading-font:"Club headings", ' in style
+
+
+def test_the_poster_the_programme_and_the_sheet_follow_the_file(admin_client):
+    own_theme(font="modern")
+    url = font_address()
+    session = make_session()
+    for address in (reverse("admin:signups_session_programme"),
+                    reverse("admin:signups_session_poster", args=[session.pk]),
+                    reverse("admin:theming_appearance_sheet")):
+        html = admin_client.get(address, **EN).content.decode()
+        assert preloads(html) == [(font_url("figtree", "latin"), "font/woff2"), (url, "font/ttf")], address
+        assert FACE.format(url) in html and '--heading-font:"Club headings", ' in html, address
+
+
+@pytest.mark.parametrize("template", ["signups/templates/signups/base.html",
+                                      "signups/templates/admin/signups/poster.html",
+                                      "signups/templates/admin/signups/programme.html",
+                                      "theming/templates/admin/theming/appearance/sheet.html"])
+def test_the_four_heading_preloads_name_the_themes_type(template):
+    source = (ROOT / template).read_text()
+    heading = re.search(r'\{% if theme.heading_font_preload %\}<link rel="preload" href="\{\{ '
+                        r'theme.heading_font_preload \}\}" as="font" type="([^"]+)" crossorigin>', source)
+    assert heading.group(1) == "{{ theme.heading_font_preload_type }}"
+    text = re.search(r'\{% if theme.font_preload %\}<link rel="preload" href="\{\{ theme.font_preload \}\}" '
+                     r'as="font" type="([^"]+)" crossorigin>', source)
+    assert text.group(1) == "font/woff2"
+
+
+def test_bundled_heading_fonts_preload_as_before(client):
+    store_font(font="modern", heading_font="classic")
+    cache.clear()
+    for html in member_pages(client):
+        assert preloads(html) == [(font_url("figtree", "latin"), "font/woff2"),
+                                  (font_url("literata", "latin"), "font/woff2")]
+
+
+# A stored file that is not chosen changes no page (Ruling 5030): the pinned pages of round 41,
+# undone round by round as test_card_style undoes them, have the same hashes.
+from tests.test_card_style import (  # noqa: E402
+    PAGES_BEFORE, a_fixed_programme, before_round_74, before_round_79, before_round_80, before_round_81,
+    before_round_90, masked, session_page_before_round_74,
+)
+
+
+@pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
+def test_a_stored_file_not_chosen_leaves_the_pages_byte_for_byte(client, settings, page, layout, dark_mode):
+    settings.TIME_ZONE = "Europe/Zurich"
+    a_fixed_programme()
+    store_font(club_name="Spielgruppe", welcome_text="Willkommen!", notice_text="Sommerpause",
+               layout=layout, dark_mode=dark_mode, card_style="soft", heading_font="same")
+    cache.clear()
+    url = "/" if page == "home" else "/s/cardstyle01/"
+    raw = client.get(url, **EN).content.decode()
+    html = before_round_90(masked(raw), session_page=page == "session")
+    html = before_round_74(html) if page == "home" else session_page_before_round_74(html)
+    html = before_round_81(before_round_80(html), session_page=page == "session")
+    html = before_round_79(html)
+    assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
+    # The CSS, which the hashes blank, is the theme's without the file.
+    assert current_theme().page_css in raw and "heading-font" not in raw.split("</head>")[0]
+
+
+# --- emails keep their fonts (Ruling 5031) -----------------------------------------------------
+
+from signups import messages as mail  # noqa: E402
+from tests.test_email_html import DEFAULT_NOTE, KINDS, fixed_signup  # noqa: E402
+
+
+@pytest.fixture
+def mail_settings(settings):
+    settings.LANGUAGE_CODE = "en"
+    settings.TIME_ZONE = "Europe/Zurich"
+    settings.SITE_URL = "https://club.example"
+    settings.CLUB_NAME = "Family Club"
+    return settings
+
+
+@pytest.mark.parametrize("font", ["standard", "classic"])
+def test_with_own_every_email_is_the_one_with_same(mail_settings, font):
+    signup = fixed_signup()
+
+    def emails():
+        cache.clear()
+        return {kind: mail.build_message(kind, signup, note=DEFAULT_NOTE) for kind in KINDS}
+
+    store_font(font=font, heading_font="same")
+    same = emails()
+    store_font(font=font, heading_font="own")
+    assert current_theme().heading_file
+    own = emails()
+    for kind in KINDS:
+        assert own[kind].html == same[kind].html, kind
+        assert (own[kind].subject, own[kind].body) == (same[kind].subject, same[kind].body), kind
+        assert "Club headings" not in own[kind].html + own[kind].body
+
+
+def test_the_email_preview_with_own(admin_client):
+    store_font(font="classic", heading_font="own", club_name="Family Club")
+    html = admin_client.get(reverse("admin:theming_appearance_email_preview"), {"heading_font": "own"}).content.decode()
+    assert "Club headings" not in html and "Georgia," in html
+
+
+# --- the editor's previews follow (Ruling 5030) ------------------------------------------------
+
+from theming.admin import _CHOICES, preview_appearance  # noqa: E402
+
+
+def test_the_preview_takes_own_and_copies_the_files_facts():
+    assert _CHOICES["heading_font"] == Appearance.HeadingFont.values
+    store_font(heading_font="classic")
+    cache.clear()
+    preview = preview_appearance({"heading_font": "own"})
+    assert (preview.heading_font, preview.heading_font_type, preview.heading_font_name) == (
+        "own", "font/ttf", "Probe Sans")
+    assert "heading_font_file" not in preview.__dict__ or preview.heading_font_file is None  # never the bytes
+    assert theme_from(preview).heading_file == font_address()
+
+
+def test_the_preview_page_wears_the_file(admin_client):
+    store_font(heading_font="same")
+    html = admin_client.get("/admin/theming/appearance/preview/", {"heading_font": "own", "page": "home"},
+                            **EN).content.decode()
+    assert FACE.format(font_address()) in html and (font_address(), "font/ttf") in preloads(html)
+
+
+# --- the pictures keep the text font (Ruling 5032) ---------------------------------------------
+
+def test_the_share_picture_the_link_card_and_the_icons_are_drawn_as_with_same(settings):
+    from signups import link_card
+    from signups.share_picture import share_picture_png
+    from theming.icons import icons_version, render_icon
+
+    settings.LANGUAGE_CODE = "en"
+    session = make_session(title="Play afternoon")
+    store_font(font="modern", heading_font="same", club_name="Sonnenberg")
+    cache.clear()
+    same = current_theme()
+    pictures = (share_picture_png(session), link_card.draw(session, same, None), render_icon(same, None, "icon-512"))
+    store_font(heading_font="own")
+    cache.clear()
+    own = current_theme()
+    assert own.heading_file and own.heading_font == same.heading_font == "modern"
+    assert (share_picture_png(session), link_card.draw(session, own, None), render_icon(own, None, "icon-512")) == pictures
+    assert icons_version(own) != icons_version(same)  # a save names new addresses, as any save does

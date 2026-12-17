@@ -720,7 +720,7 @@ def preview(client, **params):
 def test_the_preview_follows_the_unsaved_heading_font(admin_client):
     from theming.admin import _CHOICES
 
-    assert _CHOICES["heading_font"] == ["same", *Appearance.Font.values]
+    assert _CHOICES["heading_font"] == ["same", *Appearance.Font.values, "own"]  # "own" last (Ruling 5030)
     set_appearance(font="modern", heading_font="same")
     html = preview(admin_client, font="modern", heading_font="classic")
     assert f"--heading-font:{FONT_STACKS['classic']};" in inline_css(html)

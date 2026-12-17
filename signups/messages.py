@@ -78,8 +78,9 @@ def render_html_email(
         "preheader": preheader(kind, context),
         "palette": theme.light,
         "font_stack": EMAIL_FONTS[theme.font_stack],
-        # The club name and the session's name (Ruling 318, §8.7); named only where it differs.
-        "heading_font_stack": EMAIL_FONTS[theme.heading_stack],
+        # The club name and the session's name (Ruling 318, §8.7); named only where it differs. The
+        # club's own file is no mail font: its headings keep the text's (Ruling 5031).
+        "heading_font_stack": EMAIL_FONTS.get(theme.heading_stack, EMAIL_FONTS[theme.font_stack]),
         "button_radius": theme.button_radius,
         "logo_url": logo_url,
         "lang": lang or settings.LANGUAGE_CODE,

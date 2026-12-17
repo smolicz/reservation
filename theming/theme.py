@@ -48,6 +48,19 @@ def font_url(stem: str, subset: str) -> str:
     return static(f"theming/fonts/{stem}-{subset}-wght-normal.woff2")
 
 
+# The club's own heading font (Rulings 5005, 5030): the types an upload is stored as, and the one
+# family name the pages give it, whatever the file calls itself (Ruling 5027).
+OWN_FONT_TYPES = frozenset({"font/woff2", "font/woff", "font/ttf", "font/otf"})
+OWN_FAMILY = '"Club headings"'
+
+
+def own_font_face_css(url: str) -> str:
+    """The club's file as one family for every weight: a static file is drawn as it is and never
+    thickened by the browser (Ruling 5030, measured); no format(), no unicode-range."""
+    return (f"@font-face{{font-family:{OWN_FAMILY};font-style:normal;font-display:swap;"
+            f"font-weight:100 900;src:url({url})}}")
+
+
 def font_faces_css(family: str, stem: str, weights: str) -> str:
     return "".join(
         f'@font-face{{font-family:"{family}";font-style:normal;font-display:swap;'
@@ -303,6 +316,11 @@ class Theme:
     heading_font: str = "standard"  # the headings' font choice, resolved: never "same"
     heading_stack: str = FONT_STACKS["standard"]  # --heading-font, only when it differs from font_stack
     heading_font_preload: str | None = None  # the heading family's latin file, if not the text font's
+    # The club's own heading font, when chosen and stored (Ruling 5030): its address and the stored
+    # name; the preload's type is the stored type then, else the bundled files' WOFF2.
+    heading_file: str | None = None
+    heading_file_name: str = ""
+    heading_font_preload_type: str = "font/woff2"
     text_size: str = "standard"  # "standard" or "larger": the members' pages' root size
     logo_alone: bool = False  # the tick; the header shows the logo alone only with a logo_url
     logo_plate: bool = False  # a logo that sits on a white plate on dark pages (Rulings 3221-3224)
@@ -679,13 +697,21 @@ def theme_from(appearance: Appearance) -> Theme:
     heading_face = FONT_FACES.get(heading_font)
     if heading_face == face:
         heading_face = None
+    # The club's own file, when it is chosen and stored with a type the pages know (Ruling 5030):
+    # the headings name it first and fall back to the text font, letter by letter. The text font
+    # stays the resolved key, so the pictures and icons draw as before (Ruling 5032). The same
+    # version as the logo's: its bytes never change with a plan.
+    own_file = None
+    if heading == Appearance.HeadingFont.OWN and appearance.heading_font_type in OWN_FONT_TYPES:
+        own_file = f"/brand/heading-font?v={base}"
+    font_stack = FONT_STACKS.get(appearance.font, FONT_STACKS["standard"])
     return Theme(
         club_name=club_name_of(appearance),
         welcome_text=appearance.welcome_text,
         welcome_style=welcome_style_of(appearance),
         light=light,
         dark=dark,
-        font_stack=FONT_STACKS.get(appearance.font, FONT_STACKS["standard"]),
+        font_stack=font_stack,
         radius=radius,
         button_radius=button_radius,
         logo_url=logo_url,
@@ -697,13 +723,17 @@ def theme_from(appearance: Appearance) -> Theme:
         layout=appearance.layout if appearance.layout in Appearance.Layout.values else "list",
         mode=MODES.get(appearance.dark_mode, "auto"),  # an unknown value follows the device
         font_faces=(font_faces_css(*face) if face else "")
-        + (font_faces_css(*heading_face) if heading_face else ""),
+        + (font_faces_css(*heading_face) if heading_face else "")
+        + (own_font_face_css(own_file) if own_file else ""),
         font_preload=font_url(face[1], "latin") if face else None,
         font=appearance.font,
         second_colour=second,
         heading_font=heading_font,
-        heading_stack=FONT_STACKS.get(heading_font, FONT_STACKS["standard"]),
-        heading_font_preload=font_url(heading_face[1], "latin") if heading_face else None,
+        heading_stack=f"{OWN_FAMILY}, {font_stack}" if own_file else FONT_STACKS.get(heading_font, FONT_STACKS["standard"]),
+        heading_font_preload=own_file or (font_url(heading_face[1], "latin") if heading_face else None),
+        heading_file=own_file,
+        heading_file_name=appearance.heading_font_name if own_file else "",
+        heading_font_preload_type=appearance.heading_font_type if own_file else "font/woff2",
         text_size="larger" if appearance.text_size == Appearance.TextSize.LARGER else "standard",
         logo_alone=bool(appearance.logo_alone),
         logo_plate=bool(logo_url and appearance.logo_dark_plate),

@@ -8,7 +8,7 @@
 {# Translators: the title of a printable page in the organiser area with the club's colours, fonts, logo and shapes, for helpers who make flyers and posters. #}
 <title>{% translate "Your look on one sheet" %} – {{ theme.club_name }}</title>
 {% if theme.font_preload %}<link rel="preload" href="{{ theme.font_preload }}" as="font" type="font/woff2" crossorigin>
-{% endif %}{% if theme.heading_font_preload %}<link rel="preload" href="{{ theme.heading_font_preload }}" as="font" type="font/woff2" crossorigin>
+{% endif %}{% if theme.heading_font_preload %}<link rel="preload" href="{{ theme.heading_font_preload }}" as="font" type="{{ theme.heading_font_preload_type }}" crossorigin>
 {% endif %}<link rel="stylesheet" href="{% static 'theming/look-thumb.css' %}">
 <style>{{ theme_css }}</style>
 {# Stand-alone, as the poster (Ruling 4129): the admin's header and site.css's layout would fight print. #}

@@ -299,8 +299,9 @@ def test_the_editor_shows_the_field_last_among_the_letters(admin_client):
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("font")
     # Round 36: "Letters" holds the two fonts and the text size (Ruling 429); round 88 adds the
-    # headings' style after their font (Ruling 4342).
-    assert names[start:start + 5] == ["font", "heading_font", "heading_style", "text_size", "corners"]
+    # headings' style after their font (Ruling 4342); round 95 the upload of their own (Ruling 5028).
+    assert names[start:start + 6] == ["font", "heading_font", "heading_font_upload", "heading_style", "text_size",
+                                      "corners"]
     assert re.search(r'<label[^>]*for="id_text_size"[^>]*>Text size:</label>', html)
     select = re.search(r'<select name="text_size"[^>]*>(.*?)</select>', html, re.S)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == [

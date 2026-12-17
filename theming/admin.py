@@ -49,7 +49,7 @@ BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAA
 _CHOICES = {
     "background": Appearance.Background.values,
     "font": Appearance.Font.values,
-    "heading_font": ["same", *Appearance.Font.values],
+    "heading_font": Appearance.HeadingFont.values,  # "own" last (Ruling 5030)
     "corners": Appearance.Corners.values,
     "card_style": Appearance.CardStyle.values,
     "buttons": Appearance.ButtonStyle.values,  # Ruling 3938
@@ -395,6 +395,9 @@ def preview_appearance(params) -> Appearance:
         logo_type=saved.logo_type,  # enough for the logo's URL; no bytes needed
         logo_dark_plate=saved.logo_dark_plate,  # its plate in the dark preview (Ruling 3201)
         logo_height=saved.logo_height,  # beside its plate (Ruling 3327)
+        # The own heading font's facts, never its bytes: enough for its address (Ruling 5030).
+        heading_font_type=saved.heading_font_type,
+        heading_font_name=saved.heading_font_name,
         # The cover's facts, never its bytes.
         cover_width=saved.cover_width,
         cover_height=saved.cover_height,

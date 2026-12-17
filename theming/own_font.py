@@ -22,7 +22,6 @@ SIGNATURES = {
     b"true": "font/ttf",
     b"OTTO": "font/otf",
 }
-TYPES = frozenset(SIGNATURES.values())
 # The packed formats' header sizes; both hold the file's length at byte 8 and the size it unpacks
 # to (totalSfntSize) at byte 16.
 HEADER_SIZES = {"font/woff": 44, "font/woff2": 48}
