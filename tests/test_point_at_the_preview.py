@@ -273,7 +273,7 @@ def editor(client) -> str:
 
 def test_the_files_keep_to_their_caps():
     assert 0 < PICK_JS.stat().st_size <= 3500  # Ruling 2162 (2150f said 3,400; 2122 2,200)
-    assert 0 < PICK_CSS.stat().st_size <= 900  # Ruling 2122
+    assert 0 < PICK_CSS.stat().st_size <= 1200  # Ruling 4826 (round 93, the mark of what changed; 2122: 900)
 
 
 def test_neither_file_reaches_out():
@@ -334,6 +334,26 @@ def test_the_sheet_draws_one_box_and_its_tag():
     assert "outline-color:Highlight" in forced and "background:Highlight" in forced
     assert "color:HighlightText" in forced
     assert ":hover" not in css  # the preview is inert: the script reads the pointer (Ruling 2121)
+
+
+def test_the_sheet_draws_the_mark_of_what_the_editor_shows():
+    """Rulings 4806, 4826 (round 93): the part the editor brought into view is ringed for 2 s, at
+    its own size, under the box, fading only for those who allow motion; a solid line in forced
+    colours."""
+    css = PICK_CSS.read_text(encoding="utf-8")
+    mark = re.search(r"#pick-shown\{([^}]*)\}", css).group(1)
+    for rule in ("position:absolute", "pointer-events:none", "border-radius:6px", "z-index:8",
+                 "box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--link),0 0 0 8px var(--bg)"):
+        assert rule in mark.split(";"), rule
+    assert "animation" not in mark and "transition" not in css
+    motion = css[css.index("@media (prefers-reduced-motion:no-preference)"):]
+    motion = motion[:motion.index("}}") + 2]
+    assert re.search(r"#pick-shown\{animation:pick-shown 2s [\w-]+ both\}", motion)
+    assert css.count("animation") == 1
+    frames = re.search(r"@keyframes pick-shown\{(.*?)\}\}", css).group(1)
+    assert frames.startswith("0%,to{opacity:0}")
+    forced = css[css.index("@media (forced-colors:active)"):]
+    assert "#pick-shown{outline:3px solid Highlight;box-shadow:none}" in forced
 
 
 # --- the editor (Rulings 2106, 2126-2128) ----------------------------------------------------------
