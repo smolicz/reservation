@@ -1,5 +1,6 @@
 """Round 96, loose ends («Lose Enden»): Rulings 5101-5108; the builder check's 5121-5137 bind
-over them, the main session's 5140-5142 over both; what the build decided is 5160a-.
+over them, the main session's 5140-5142 over both; what the build decided is 5160a-; the review's
+rulings are 5161a-5161e, and what the fix decided is 5162a-.
 
 docs/superpowers/specs/2026-12-17-loose-ends-design.md
 
@@ -236,13 +237,14 @@ def test_only_a_party_bigger_than_the_whole_session_is_refused(client):
 
 
 def test_a_pending_party_cannot_grow_past_the_whole_session(client):
-    """Ruling 5103: as a waiting party (4461g); shrinking is always allowed (Ruling 5131)."""
+    """Ruling 5103: as a waiting party (4461g); shrinking is always allowed (Ruling 5131). Its page
+    names the maximum, as the sign-up form does (Ruling 5161d)."""
     session = three_left()
     party = make_signup(session, status=Signup.Status.PENDING, adults=2, children=1)
     with pytest.raises(services.NotEnoughPlaces):
         services.change_numbers(party, 5, 3)
     response = client.post(manage_url(party), {"action": "update", "adults": 5, "children": 3}, **EN)
-    assert "There are not enough places left for that many people." in response.content.decode()
+    assert f"<span>{SEVEN}</span>" in response.content.decode()
     assert (Signup.objects.get(pk=party.pk).adults, Signup.objects.get(pk=party.pk).children) == (2, 1)
     services.change_numbers(party, 4, 3)  # the whole session: allowed, it may wait
     assert Signup.objects.get(pk=party.pk).party_size == 7
@@ -325,53 +327,70 @@ def test_the_readme_and_the_modules_guide_say_it():
             "page.") in " ".join(modules.split())
 
 
-# --- task 4: the sheet's Copy under its code (Rulings 5104, 5133) --------------------------------
+# --- task 4: the sheet's Copy under its code (Rulings 5104, 5133, 5161e) -------------------------
 
 from tests.test_appearance_admin import set_appearance  # noqa: E402
-from tests.test_look_on_one_sheet import on_sheet  # noqa: E402
+from tests.test_look_on_one_sheet import WORST, on_sheet  # noqa: E402
 
-# Each small swatch's Copy, its code and its line; and whether the page scrolls sideways.
+# Each small swatch's Copy, its code and its line; every Copy shown, its edges, its word's and its
+# swatch's right edge (Ruling 5161e); and whether the page scrolls sideways.
 SUB_COPIES = r"""() => {
   const box = (el) => el.getBoundingClientRect();
+  const word = (el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect(); };
   return {
+    width: innerWidth,
     subs: [...document.querySelectorAll(".sub")].map((dd) => {
       const copy = dd.querySelector(".copy"), code = dd.querySelector("code");
       return { shown: !copy.hidden && box(copy).width > 0, copyTop: box(copy).top, copyLeft: box(copy).left,
                copyHeight: box(copy).height, codeBottom: box(code).bottom, codeHeight: box(code).height,
                ddLeft: box(dd).left };
     }),
+    copies: [...document.querySelectorAll(".copy")].filter((copy) => !copy.hidden).map((copy) => ({
+      copy: copy.dataset.copy, left: box(copy).left, right: box(copy).right, wordLeft: word(copy).left,
+      wordRight: word(copy).right, swatchRight: box(copy.closest(".swatch")).right })),
     scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
   };
 }"""
 # Only the glow has small swatches (Ruling 5133); with the second header, outlined buttons and
-# always dark too, the sheet is at its fullest.
+# always dark too, the sheet is at its fullest; round 86's worst case adds other fonts.
 SUB_LOOKS = {
     "glow": {"background": "glow"},
     "glow and more": {"background": "glow", "header": "second", "second_colour": "#1d3557", "buttons": "outlined",
                       "dark_mode": "on"},
+    "worst": WORST,
 }
+EVERY_8_PX = list(range(320, 1281, 8))
 
 
 @needs_chromium
 @pytest.mark.parametrize("language", ["en", "de"])
 @pytest.mark.parametrize("look", SUB_LOOKS)
 def test_on_the_sheet_a_small_swatchs_copy_sits_under_its_code(admin_client, look, language):
-    """Ruling 5104: from 320 to 1280 px the glow's Copy stands at the left of its line, under its
-    code, 44 px high; the code keeps to one line and nothing scrolls sideways. Copy buttons show
-    only where there is a clipboard (Ruling 5133)."""
+    """Ruling 5104: from 320 to 1280 px, every 8 px, the glow's Copy stands at the left of its line,
+    under its code, 44 px high; the code keeps to one line and nothing scrolls sideways. Copy
+    buttons show only where there is a clipboard (Ruling 5133). Every Copy, «Kopieren» too, ends
+    inside its swatch with its word clear of its line, and the sheet still prints on one A4 page
+    (Ruling 5161e)."""
     set_appearance(**SUB_LOOKS[look])
-    visits = [{"width": width, "url": "/admin/theming/appearance/sheet/", "clipboard": True, "measure": SUB_COPIES}
-              for width in (320, 360, 390, 600, 768, 1024, 1280)]
-    for visit, found in zip(visits, on_sheet(admin_client, visits, {"HTTP_ACCEPT_LANGUAGE": language}), strict=True):
-        where = (look, language, visit["width"])
-        seen = found["measured"]
+    url = "/admin/theming/appearance/sheet/"
+    screen, paper = on_sheet(admin_client, [
+        {"width": 320, "url": url, "clipboard": True, "measure": SUB_COPIES, "widths": EVERY_8_PX},
+        {"width": 1280, "url": url, "print": True}], {"HTTP_ACCEPT_LANGUAGE": language})
+    assert [seen["width"] for seen in screen["across"]] == EVERY_8_PX
+    for seen in screen["across"]:
+        where = (look, language, seen["width"])
         shown = [sub for sub in seen["subs"] if sub["shown"]]
         assert len(shown) >= 2, (where, seen)
         for sub in shown:
             assert sub["copyTop"] >= sub["codeBottom"], (where, sub)
             assert abs(sub["copyLeft"] - sub["ddLeft"]) <= 1, (where, sub)
             assert sub["copyHeight"] >= 44 and sub["codeHeight"] < 24, (where, sub)
+        assert len(seen["copies"]) > len(shown), where
+        for copy in seen["copies"]:
+            assert copy["right"] <= copy["swatchRight"] + .5, (where, copy)
+            assert copy["wordLeft"] >= copy["left"] + 4 and copy["wordRight"] <= copy["right"] - 4, (where, copy)
         assert seen["scrollWidth"] <= seen["clientWidth"], where
+    assert paper["pages"] == 1 and paper["copy"] == "none", (look, language)
 
 
 # --- task 5: the bar's comment says «fixed» (Rulings 5105, 5134) ---------------------------------
@@ -487,3 +506,69 @@ def test_in_chromium_every_filter_link_is_24_px_high_and_the_total_is_underlined
         assert len(seen["links"]) >= 4 and all(height >= 24 for _text, height in seen["links"]), (where, seen["links"])
         assert seen["eyes"] == ["50%"], (where, seen["eyes"])
         assert seen["total"] == "underline", where
+
+
+# --- the review (Rulings 5161a, 5161d, 5161e) ----------------------------------------------------
+
+from signups import messages  # noqa: E402
+from tests.test_email_html import Tags  # noqa: E402
+
+# The words of «My sign-ups» in each language: the sentence, the button of a party too big, and a
+# party that fits, its state and its button; the waiting list's number and button. The German is
+# the catalogue's (Ruling 5132; «Change the numbers» is the page's heading).
+MY_SIGNUPS_WORDS = {
+    "en": {"sentence": SEVEN, "change": "Change the numbers", "not_yet": "Not confirmed yet",
+           "confirm": "Confirm sign-up", "number": "On the waiting list:", "leave": "Change or leave the waiting list"},
+    "de": {"sentence": "Dieser Anlass hat insgesamt 7 Plätze. Bitte geben Sie höchstens 7 Personen an.",
+           "change": "Personenzahl ändern", "not_yet": "Noch nicht bestätigt", "confirm": "Anmeldung bestätigen",
+           "number": "Auf der Warteliste:", "leave": "Ändern oder von der Warteliste abmelden"},
+}
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_my_signups_sends_a_party_too_big_to_its_page(settings, language):
+    """Ruling 5161a: a pending 4+4 and a waiting 5+3 on a session of seven. In both parts of the
+    email each says how many places the session has, and its button, «Change the numbers», opens
+    its own page: no confirmation link that only redirects, no number on a list it never leaves.
+    A party that fits keeps its entry."""
+    session = three_left()
+    pending = make_signup(session, status=Signup.Status.PENDING, adults=4, children=4)
+    waiting = make_signup(session, status=Signup.Status.WAITING, adults=5, children=3)
+    fits = make_signup(session, status=Signup.Status.PENDING, adults=2, children=1)
+    message = messages.build_my_signups([pending, waiting, fits], 0, language)
+    words = MY_SIGNUPS_WORDS[language]
+    pages = [settings.SITE_URL + manage_url(party) for party in (pending, waiting)]
+    confirm = settings.SITE_URL + reverse("confirm", args=[fits.token])
+    buttons = [(button["href"], button["text"].strip()) for button in Tags(message.html).buttons()]
+    assert buttons == [(pages[0], words["change"]), (pages[1], words["change"]), (confirm, words["confirm"])]
+    for page in pages:
+        assert f"{words['sentence']}\n{words['change']}: {page}\n" in message.body
+    assert f"{words['not_yet']}\n{words['confirm']}: {confirm}\n" in message.body
+    assert message.html.count(f">{words['sentence']}</p>") == 2
+    for part in (message.body, message.html):
+        assert part.count(words["sentence"]) == 2 and part.count(words["not_yet"]) == 1, language
+        assert words["number"] not in part and words["leave"] not in part, language
+
+
+@pytest.mark.parametrize("status", [Signup.Status.PENDING, Signup.Status.WAITING])
+def test_a_party_growing_past_the_whole_session_on_its_page_is_told_how_many_places_there_are(client, status):
+    """Ruling 5161d: a pending or waiting 2+1 asking for 5+3 on a session of seven gets the sign-up
+    form's sentence, not «not enough places left», and keeps its numbers."""
+    party = make_signup(three_left(), status=status, adults=2, children=1)
+    before = stored(party)
+    response = client.post(manage_url(party), {"action": "update", "adults": 5, "children": 3}, **EN)
+    html = response.content.decode()
+    assert response.status_code == 200 and html.count(f"<span>{SEVEN}</span>") == 1
+    assert "There are not enough places left" not in html
+    assert stored(party) == before
+
+
+def test_a_confirmed_party_growing_past_the_places_left_keeps_todays_words(client):
+    """Ruling 5161d: growing past the places left says so, as before. A confirmed party is only ever
+    refused for the places left, also past the whole session (Ruling 5162a)."""
+    party = make_signup(three_left(), adults=1, children=0)
+    for adults, children in ((2, 2), (5, 3)):
+        response = client.post(manage_url(party), {"action": "update", "adults": adults, "children": children}, **EN)
+        html = response.content.decode()
+        assert "<span>There are not enough places left for that many people.</span>" in html, (adults, children)
+        assert SEVEN not in html, (adults, children)

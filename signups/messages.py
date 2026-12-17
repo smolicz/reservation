@@ -170,10 +170,24 @@ class Entry:
 
 def _entry(signup) -> Entry:
     """Call inside the language override. A waiting sign-up costs one COUNT (Ruling 1214), a
-    pending one on a session with a maximum one SUM (Ruling 4431)."""
-    from signups.services import would_wait  # services imports this module
+    pending one on a session with a maximum one SUM (Ruling 4431); a party bigger than the whole
+    session neither."""
+    # services imports this module, and forms imports services.
+    from signups.forms import too_many
+    from signups.services import too_big, would_wait
 
     urls = signup_urls(signup)
+    session = signup.session
+    if signup.status in (Signup.Status.PENDING, Signup.Status.WAITING) and too_big(session, signup.party_size):
+        # It never gets a place: its own page, which says how many places the session has, as the
+        # entry does, and takes fewer people (Rulings 5128, 5161a).
+        return Entry(
+            signup, urls.manage,
+            # Translators: the heading above the numbers on the page to change a sign-up; in the «My sign-ups» email,
+            # the button of a sign-up whose party is bigger than the whole session, to that page.
+            gettext("Change the numbers"),
+            too_many(session.max_people),
+        )
     if signup.status == Signup.Status.PENDING:
         if would_wait(signup):
             # Confirming puts the party on the waiting list: the email says so, and its button is

@@ -43,8 +43,8 @@ const { chromium } = require(require.resolve("playwright", {
 # answers are the ones `site` collected, so no server runs. Phones up to 430 px get no
 # scrollbars, as a phone's lie over the page: Playwright's own launch, so 320 lays out at 320,
 # and the run stops if it does not. Wider visits get a desktop's scrollbars, 15 px wide, as
-# Windows and Linux show them (Rulings 3152a, 5106, 5123); a visit may ask for a phone's with
-# "overlay": true.
+# Windows and Linux show them (Rulings 3152a, 5106, 5123); a wider visit may ask for a phone's
+# with "overlay": true. A phone's width cannot be opted out of (Ruling 5161b).
 PHONES = 430
 VISIT = FIND_CHROMIUM + f"const PHONES = {PHONES};" + r"""
 const fs = require("fs");
@@ -58,7 +58,7 @@ process.stdin.on("end", async () => {
   try {
     for (const visit of visits) {
       const files = sites[visit.site];
-      const overlay = visit.overlay ?? visit.width <= PHONES;
+      const overlay = visit.width <= PHONES || visit.overlay === true;
       const browser = await browserFor(overlay);
       const context = await browser.newContext({ viewport: { width: visit.width, height: 900 } });
       await context.route("**/*", (route) => {

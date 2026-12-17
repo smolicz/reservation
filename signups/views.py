@@ -564,7 +564,17 @@ def manage(request, token):
             if not confirming and (numbers is None or numbers.is_valid()):
                 return redirect(reverse("manage", args=[signup.token]))
         except services.NotEnoughPlaces:
-            error = _("There are not enough places left for that many people.")
+            # A pending or waiting party asking for more than the whole session is told how many
+            # places it has, as the sign-up form tells it (Ruling 5161d). Past the places left, the
+            # words stay.
+            if (
+                action == "update"
+                and signup.status in (Signup.Status.PENDING, Signup.Status.WAITING)
+                and services.too_big(session, numbers.cleaned_data["adults"] + numbers.cleaned_data["children"])
+            ):
+                error = too_many(session.max_people)
+            else:
+                error = _("There are not enough places left for that many people.")
         except services.SignupClosed:
             error = _("This session can no longer be changed.")
         signup.refresh_from_db()

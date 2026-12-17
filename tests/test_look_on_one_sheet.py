@@ -764,6 +764,11 @@ process.stdin.on("end", async () => {
       }));
       found.statuses = await page.getByRole("status").count();  // in the accessibility tree, empty
       if (visit.measure) found.measured = await page.evaluate(`(${visit.measure})()`);
+      // The same page measured again at each of `widths`, resized where it stands (Ruling 5161e).
+      for (const width of visit.widths || []) {
+        await page.setViewportSize({ width, height: 900 });
+        (found.across ??= []).push(await page.evaluate(`(${visit.measure})()`));
+      }
       if (visit.clipboard) {
         await page.click("[data-copy='code-chosen']");
         await page.waitForFunction(() => document.getElementById("copy-said").textContent !== "");
