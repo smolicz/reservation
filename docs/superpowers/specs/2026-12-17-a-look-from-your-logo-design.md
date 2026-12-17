@@ -158,3 +158,36 @@ drawn colour readable. Its findings, ruled:
   undimmed while `aria-disabled` and the swallowed click hold; the tick row's appearing
   after the saved logo decodes moves the editor's fields by 52px once (as the swatch row
   already does).
+
+Decided while fixing them (Rulings 3852f–3852k):
+
+- **3852f — what a twin is held against.** `lend()` first drops the greys (chroma under 0.04)
+  and the pale creams, then holds each remaining swatch against the colours it has already
+  lent, in the row's order. A dropped grey or cream holds nothing back, so a near-grey just
+  beside a brown does not take the brown's place (`#443026` before `#462d1e` lends the brown).
+  Of two twins the first is lent: the editor orders the swatches by their share of the
+  picture, so that is the commoner one.
+- **3852g — a cream-only logo shows no tick.** The tick follows `lend()` (Ruling 3801: no
+  colour to lend, no tick), so a logo whose only colour is a pale cream now leaves it hidden.
+  The tests' `PALE` list held the cream as lendable on purpose (chroma 0.049, just above
+  0.04); it now holds the dark brown alone, and the cream (`CREAM`, lightness 0.913) is
+  expected to leave the tick hidden beside the greys, and shown once the brown joins them.
+- **3852h — the edges.** «Above .9» and «under .08» are strict: the script asks for chroma
+  0.08 and up above lightness 0.9, 0.04 and up otherwise (`C >= (L > 0.9 ? 0.08 : 0.04)`).
+  «At least 0.03 apart» is `CLOSE_COLOURS` read the other way: the square of the OKLab
+  distance, from the two OKLCH triples by the law of cosines, against 0.03². The swatches are
+  compared as written (`#rrggbb`), the values a saved look would carry to the look check.
+  Tested on both sides: 0.029 and 0.031 apart, chroma 0.078 and 0.084 above lightness 0.9,
+  and a beige of chroma 0.055 at 0.897.
+- **3852i — `draw` is unchanged.** The twins are dropped where the colours are read, so
+  `draw` takes the list as given; the seeded 1200-look digests are the same.
+- **3852j — the cap.** look-mix.js is 8047 bytes (the twin and cream tests in one filter,
+  and the comment); the cap rises from 7800 to 8050 in `tests/test_look_mix.py` and
+  `tests/test_header_edge.py`, each naming Rulings 3852a and 3852c. `appearance-admin.js` is
+  unchanged. README and the test tour stay as they are: «when the logo has colours» still
+  says it.
+- **3852k — the Chromium check can fail.** It records POSTs only from the focus on the tick
+  to 300 ms after Enter. In a scratch run outside the suite (a pytest plugin serving
+  look-mix.js through `page.route` with the Enter handler taken out) the test failed with one
+  POST to the change page; the URL check it replaces passed behind the same route, the page
+  having been sent and come back to the same address.
