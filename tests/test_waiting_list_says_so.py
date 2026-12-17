@@ -605,9 +605,10 @@ from django.test import Client  # noqa: E402
 
 from modules.identity import EmailLinkIdentity, IdentityBackend  # noqa: E402
 
-# The token in an empty paragraph, whose margin is the space above the button (Ruling 4460d).
-CONFIRM_BUTTON = re.compile(r'<form method="post" action="(/m/[^"]+/)"><p><input type="hidden" name="csrfmiddlewaretoken" '
-                            r'value="[^"]*"></p><button type="submit" name="action" value="confirm">([^<]+)</button></form>')
+# The site sheet's .way-on gives the space above the button; no empty paragraph (Ruling 4461b).
+CONFIRM_BUTTON = re.compile(r'<form class="way-on" method="post" action="(/m/[^"]+/)"><input type="hidden" '
+                            r'name="csrfmiddlewaretoken" value="[^"]*"><button type="submit" name="action" '
+                            r'value="confirm">([^<]+)</button></form>')
 COUNTS = "Your sign-up counts once you have confirmed it."
 NOT_YET = "Not confirmed yet. Please open the confirmation link in the email we sent you."
 CALENDAR = "Add to calendar"
@@ -657,6 +658,8 @@ def test_a_pending_sign_up_that_fits_can_be_confirmed_here(client):
     assert CONFIRM_BUTTON.findall(html) == [(manage_url(signup), "Confirm sign-up")]
     status_end = html.index("</div>", html.index('<div class="status">'))
     assert html.index(COUNTS) < status_end < html.index('value="confirm"') < html.index('id="numbers"')
+    form = html[html.index('<form class="way-on"'):html.index("</form>", status_end)]
+    assert "<p" not in form and "</p>" not in form  # an empty paragraph is no space (Ruling 4461b)
     assert CALENDAR in html  # a pending sign-up that fits keeps it (Ruling 4429)
 
 
