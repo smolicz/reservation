@@ -300,8 +300,8 @@ def contrast_grid(theme: Theme) -> dict:
     cards, the club colour, the second colour) and the club colour as chosen when the pages draw
     it otherwise, against the page text, the club-colour text, white and dark. The header's band
     is always one of them (the cards' white, the club colour or the second colour), so it has no
-    row of its own. A cell of one colour on itself is left out; the pair the site uses on a row is
-    marked."""
+    row of its own. A cell of one colour on itself is left out; the pairs the site uses on a row
+    are marked."""
     light = theme.light
     columns = [
         # Translators: on «Your look on one sheet», a column of the contrast table: the pages' text colour.
@@ -313,15 +313,17 @@ def contrast_grid(theme: Theme) -> dict:
         # Translators: on «Your look on one sheet», a column of the contrast table: very dark (nearly black) text.
         ("dark", _("Dark"), INK),
     ]
+    # Each row with the text colours the pages write on it: on the page and the cards the text
+    # and the links in the club colour (Ruling 4151e).
     rows = [
-        ("page", _("Page background"), light.bg, light.text),
-        ("cards", _("Cards"), light.card, light.text),
-        ("accent", _("Club colour"), light.accent, light.on_accent),
+        ("page", _("Page background"), light.bg, (light.text, light.link)),
+        ("cards", _("Cards"), light.card, (light.text, light.link)),
+        ("accent", _("Club colour"), light.accent, (light.on_accent,)),
     ]
     if theme.has_second:
-        rows.append(("second", _("Second colour"), light.second, light.on_second))
+        rows.append(("second", _("Second colour"), light.second, (light.on_second,)))
     if theme.accent_colour != light.accent:
-        rows.append(("chosen", _("Club colour as chosen"), theme.accent_colour, None))
+        rows.append(("chosen", _("Club colour as chosen"), theme.accent_colour, ()))
     grid = []
     for key, role, background, used in rows:
         cells = []
@@ -329,7 +331,7 @@ def contrast_grid(theme: Theme) -> dict:
             if text == background:
                 cells.append(None)
                 continue
-            cells.append({"pair": Pair(text, background), "used": text == used})
+            cells.append({"pair": Pair(text, background), "used": text in used})
         grid.append({"key": key, "role": role, "colour": background, "cells": cells})
     return {"columns": [(key, label, colour) for key, label, colour in columns], "rows": grid}
 

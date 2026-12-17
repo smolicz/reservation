@@ -261,8 +261,9 @@ def test_the_rows_and_the_pairs_the_site_uses():
     assert list(rows) == ["page", "cards", "accent", "second"]
     used = {key: [cell["pair"].text for cell in row["cells"] if cell and cell["used"]] for key, row in rows.items()}
     light = theme.light
-    assert used == {"page": [light.text], "cards": [light.text], "accent": [light.on_accent],
-                    "second": [light.on_second]}
+    # On the page and the cards the pages write text and links in the club colour (Ruling 4151e).
+    assert used == {"page": [light.text, light.link], "cards": [light.text, light.link],
+                    "accent": [light.on_accent], "second": [light.on_second]}
     # The cards are white: white on them is left out.
     assert rows["cards"]["cells"][2] is None
 
@@ -948,3 +949,15 @@ def test_each_copy_is_under_its_code(admin_client, name):
         code = html.index(f'<code id="code-{key}">')
         button = html.index(f'data-copy="code-{key}"')
         assert code < button and "<code" not in html[code + 5:button], key
+
+
+
+def test_the_links_on_the_page_and_the_cards_are_marked_used(admin_client):
+    """Ruling 4151e: the dot and «used on your pages» on the club-colour text of the page and cards."""
+    set_appearance(accent="#1f6f5c")
+    html = sheet(admin_client)
+    for row in ("page", "cards"):
+        cells = re.findall(r"<td([^>]*)>(.*?)</td>", re.search(rf'<tr data-row="{row}">(.*?)</tr>', html, re.S).group(1), re.S)
+        text, link = cells[0], cells[1]
+        for attributes, cell in (text, link):
+            assert "data-used" in attributes and "•" in cell and "used on your pages" in cell, row
