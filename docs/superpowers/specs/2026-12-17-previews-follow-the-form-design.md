@@ -183,3 +183,24 @@ The old `pgettext("plan", "from"/"until")` entries go obsolete.
 - **3051b.** German: «First day» «Erster Tag», «Last day» «Letzter Tag», «Choose a style»
   «Vorlage wählen» (the editor calls a style a «Vorlage»: «Eigene Vorlagen»), not 3026's
   «Stil wählen».
+
+## After the code review (Rulings 3052a–3052e)
+
+- **3052a — a file the browser kept after Back.** Chrome and Firefox keep a chosen file in its
+  box when the person comes back to the editor; the `pageshow` handler (Ruling 1343) skipped
+  file boxes, so the previews and the logo's swatches forgot the file the box still showed.
+  File boxes now count like every other field: a box whose value differs from its default
+  (empty) gets a `change` event, so the previews and swatches pick the file up again. Ruling
+  1343 is amended: «every field» includes the two file boxes.
+- **3052b — the container block's hash.** Rounds 73 and 75 together changed the block, so
+  `WIDE_SHA256` is pinned again to what both left (done before the fix wave).
+- **3052c — a real stand-in.** `BLANK` becomes a complete 1×1 transparent GIF
+  (`data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7`); the
+  shorter string was not a whole picture, and a browser may show it as a broken image.
+- **3052d — the logo's colour suggestions follow «Remove logo».** With the tick and no new
+  file there is no logo, so no swatch row, as the cover's row already did; unticking brings the
+  saved logo's row back. appearance-admin.js may grow to 17550 bytes.
+- **3052e — the colour rows' extras line up.** From 768px, where Django puts the label beside
+  the box in one column, the extras under the club colour and second colour (their swatch rows
+  and hints) start under the box, not under the label: `padding-inline-start:170px` on the
+  extras, outside the container block, which keeps its own grid.
