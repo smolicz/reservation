@@ -1,6 +1,6 @@
 /* A look's picture on the editor's style buttons (round 69, Rulings 2502-2505, 2523-2528,
-   2562-2564), in the button's --thumb-* colours. Only «Aa» is drawn in these faces: their latin
-   files alone. */
+   2562-2564, 2568), in the button's --thumb-* colours. Only «Aa» is drawn in these faces: their
+   latin files alone. */
 @font-face{font-family:"Nunito";font-display:swap;font-weight:200 1000;src:url(fonts/nunito-latin-wght-normal.woff2) format("woff2")}
 @font-face{font-family:"Literata";font-display:swap;font-weight:200 900;src:url(fonts/literata-latin-wght-normal.woff2) format("woff2")}
 @font-face{font-family:"Figtree";font-display:swap;font-weight:300 900;src:url(fonts/figtree-latin-wght-normal.woff2) format("woff2")}
@@ -18,7 +18,8 @@
 .thumb-classic .thumb-card::before{font-family:"Literata",Georgia,serif;margin-top:-1px}
 .thumb-modern .thumb-card::before{font-family:"Figtree",sans-serif}
 .thumb-legible .thumb-card::before{font-family:"Atkinson Hyperlegible Next",Verdana,sans-serif}
-.thumb-outline .thumb-card{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--thumb-text) 30%,transparent)}
+.thumb-outline .thumb-card{height:21px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--thumb-text) 30%,transparent)}
+.thumb-outline .thumb-card::before{top:1px}
 .thumb-bold .thumb-card{height:22px;box-shadow:inset 0 0 0 2px var(--thumb-text),2px 2px 0 var(--thumb-line)}
 .thumb-bold .thumb-card::before{top:2px}
 .thumb-bar{left:4px;bottom:3px;width:10px;height:4px;border-radius:2px;background:var(--thumb-accent)}

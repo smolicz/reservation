@@ -237,8 +237,8 @@ Nothing new to translate: the picture holds no words.
   said «twelve different ones» and asserted six, rightly. Changed: the comment says six, and why
   (the earlier looks differ from the own styles only in text size, which the picture does not
   show).
-- **2567 — the cap.** Not needed: the sheet is 3,590 bytes with this round's three rules and its
-  header comment, under 3,600, so the cap and its test stay (2570g).
+- **2567 — the cap.** Needed once 2568 gave the outlined card its fix: the sheet is 3,652
+  bytes, so the cap and its test rise to 3,800 (2570g).
 
 Sub-rulings:
 
@@ -264,16 +264,24 @@ Sub-rulings:
   2550e's last sentence (bold moved «Aa», the bar and the dot by 1 px).
 - **2570e — «flat» cards** are read as the soft card on a dark picture, which since 2562 has no
   shadow; measured with the others.
-- **2570f — the outlined card, measured, not changed.** «Aa» reaches 0.5 px (the system font,
-  Inter on the checking machine) and 0.33 px (Nunito) into its 1 px top line; Literata (0.83 px
-  clear), Figtree and Atkinson clear it; its bar has 2 px above the bottom line. The same before
-  and after this round. 2564 says to move nothing on the other card styles, so it stays; the
-  same method (21 px tall, grown upwards, «Aa» at 1 px) would clear it, for a later ruling.
-- **2570g — the cap stays 3,600 bytes**, as nothing needs 2567's 3,800.
+- **2570f — the outlined card, measured.** «Aa» reached 0.5 px (the system font, Inter on the
+  checking machine) and 0.33 px (Nunito) into its 1 px top line; Literata (0.83 px clear),
+  Figtree and Atkinson cleared it; its bar had 2 px above the bottom line. 2564 said to move
+  nothing on the other card styles, so it was left for a ruling: 2568 (2570j).
+- **2570g — the cap is 3,800 bytes** (2567): 3,590 after 2562–2564, 3,652 with 2568's two
+  declarations.
 - **2570h — tests changed, and why.** `CLASSES` gains `thumb-dark` (a new class, 2562).
   `test_each_picture_is_drawn_once_per_page` counted 21 drawings through `theming.admin` only;
   the ready-made ones are now drawn in `theming.thumbs` and once per process, so it counts both
   from a cleared cache: 21 on the first page, 12 on the next (2550l's «nine, six and six per
   page» becomes this). `test_the_card_styles` pinned the bold card's old rules (no height,
-  «Aa» at 1 px, the bar and dot at 2 px); it pins the new ones. No other test changed.
+  «Aa» at 1 px, the bar and dot at 2 px) and the outlined card's old rule (no height); it pins
+  the new ones. `test_the_sheet_is_within_its_cap` checks 3,800 (2567). No other test changed.
 - **2570i — no new words.** No msgid added or changed; locale/ untouched.
+- **2570j — Ruling 2568: the outlined card gets bold's fix**, by its 1 px line: 21 px tall,
+  grown upwards, «Aa» at 1 px; pinned in `test_the_card_styles` and in
+  `test_a_lined_card_has_room_inside_its_lines` (bold's room test, now for both). At 6×, «Aa»
+  clears the top line by 0.5 px (system font), 0.67 (Nunito), 1.83 (Literata, Figtree) and
+  2.33 (Atkinson), the bar has 2 px above the bottom line, «Aa», the bar and the dot are on the
+  soft card's device pixels, only the card's top 1 px changed, and soft, flat and bold are pixel
+  for pixel as before; axe clean in light and dark admin, forced colours unchanged.

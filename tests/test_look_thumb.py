@@ -568,7 +568,7 @@ FORCED = "@media (forced-colors:active)"
 
 
 def test_the_sheet_is_within_its_cap():
-    assert len(SHEET.read_bytes()) <= 3600  # Ruling 2527, the four faces included
+    assert len(SHEET.read_bytes()) <= 3800  # Ruling 2527, the four faces included; 2567 raised it
 
 
 def test_the_four_fonts_latin_only_with_their_weights():
@@ -620,7 +620,9 @@ def test_the_card_styles():
     colour and a 2px offset shadow in the club colour's edge shade. Drawn inside the card, so «Aa»,
     the bar and the dot sit alike on every card (2550e)."""
     assert rule(".thumb-outline .thumb-card") == (
-        "box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--thumb-text) 30%,transparent)")
+        "height:21px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--thumb-text) 30%,transparent)")
+    # The outlined line's 1px: the card 1px taller, «Aa» 1px lower in it (2568).
+    assert rule(".thumb-outline .thumb-card::before") == "top:1px"
     assert rule(".thumb-bold .thumb-card") == (
         "height:22px;box-shadow:inset 0 0 0 2px var(--thumb-text),2px 2px 0 var(--thumb-line)")
     # The bold line's 2px: the card 2px taller, «Aa» 2px lower in it (2564).
@@ -634,22 +636,24 @@ def px(selector, name) -> int:
     return int(re.search(rf"(?:^|;){name}:(-?\d+)(?:px)?(?:;|$)", rule(selector)).group(1))
 
 
-def test_the_bold_card_has_room_inside_its_lines():
-    """Ruling 2564: its two 2 px lines, the 13 px «Aa» and the 4 px bar came to 21 px in a 20 px
-    card. It is 2 px taller, upwards, so «Aa», the bar and the dot sit where they sit on every
-    other card, with the 2 px line above them, and a pixel of air and the 2 px line below."""
-    line, letters, bar = 2, 13, 4  # bold's line; «Aa»'s 13px/1 line; the bar's height
-    height = px(".thumb-bold .thumb-card", "height")
-    top = px(".thumb-bold .thumb-card::before", "top")
+@pytest.mark.parametrize(("style", "line"), [("outline", 1), ("bold", 2)])
+def test_a_lined_card_has_room_inside_its_lines(style, line):
+    """Ruling 2564: the bold card's two 2 px lines, the 13 px «Aa» and the 4 px bar came to 21 px
+    in a 20 px card; Ruling 2568: «Aa» reached into the outlined card's 1 px top line. Each is
+    taller by its line, upwards, so «Aa», the bar and the dot sit where they sit on the soft card,
+    with the line above them, and air and the line below."""
+    letters, bar = 13, 4  # «Aa»'s 13px/1 line; the bar's height
+    height = px(f".thumb-{style} .thumb-card", "height")
+    top = px(f".thumb-{style} .thumb-card::before", "top")
     foot = px(".thumb-bar", "bottom")
     assert top >= line and foot > line  # «Aa» under the top line, the bar clear of the bottom one
     assert top + letters + bar + foot <= height
-    # Nothing moves on the other cards, and on bold only the lines: its foot, «Aa», the bar and
-    # the dot are where every card has them.
+    # Nothing moves on the soft card, and on a lined one only the lines: its foot, «Aa», the bar
+    # and the dot are where every card has them.
     assert (px(".thumb-card", "height"), px(".thumb-card", "bottom"), px(".thumb-card::before", "top")) == (20, 5, 0)
     assert height - top == px(".thumb-card", "height") - px(".thumb-card::before", "top")
-    assert "bottom" not in rule(".thumb-bold .thumb-card") and foot == px(".thumb-dot", "bottom") == 3
-    assert ".thumb-bold .thumb-bar" not in css() and ".thumb-bold .thumb-dot" not in css()
+    assert "bottom" not in rule(f".thumb-{style} .thumb-card") and foot == px(".thumb-dot", "bottom") == 3
+    assert f".thumb-{style} .thumb-bar" not in css() and f".thumb-{style} .thumb-dot" not in css()
 
 
 def test_the_dark_pages_lines_and_shadow():
