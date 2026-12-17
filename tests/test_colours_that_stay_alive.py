@@ -534,3 +534,223 @@ def test_in_chromium_the_bar_is_filled_in_every_style(client):
         if style == "filled":
             filled[(accent, mode)] = bar
         assert bar == filled[(accent, mode)], where
+
+
+# --- task 5: the dark pages in Chromium, every pair measured (Rulings 4701-4704, 4730) -------------
+
+import json  # noqa: E402
+import subprocess  # noqa: E402
+from datetime import timedelta  # noqa: E402
+
+from django.utils import timezone  # noqa: E402
+
+from signups.models import Category  # noqa: E402
+from tests.factories import make_signup  # noqa: E402
+from tests.test_organisers_pages_tidy import VISIT  # noqa: E402
+from theming.palette import dark_header  # noqa: E402
+
+# The suite's visit in the scheme a visit names: always dark needs none, auto-dark the device's.
+NEW_PAGE = "const page = await context.newPage();"
+SCHEME_VISIT = VISIT.replace(NEW_PAGE, NEW_PAGE + " if (visit.scheme) await page.emulateMedia({ colorScheme: visit.scheme });")
+# Every pair a page draws, as Chromium computes it: each piece of text against the colours behind
+# it (4.5:1, large text 3:1), each main button's fill or line against what is around it, each focus ring (every element
+# focused as a keyboard reaches it) against what is around it or, inside, under it. A phone has no
+# classic scrollbar, so up to 430 px they are hidden first (Ruling 4371a).
+WALK = r"""() => {
+  if (innerWidth <= 430) {
+    const bars = document.createElement("style");
+    bars.textContent = "::-webkit-scrollbar{display:none}";
+    document.head.append(bars);
+  }
+  const parse = (value) => {
+    const m = /rgba?\(([^)]+)\)/.exec(value);
+    if (!m) return null;
+    const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(Number);
+    return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+  };
+  const over = (top, under) => top[3] >= 1 ? top : [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat([1]);
+  const lum = (c) => {
+    const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const hex = (c) => "#" + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+  const root = parse(getComputedStyle(document.documentElement).backgroundColor);
+  const page = parse(getComputedStyle(document.body).backgroundColor);
+  const base = page && page[3] > 0 ? over(page, root && root[3] > 0 ? root : [255, 255, 255, 1]) : (root || [255, 255, 255, 1]);
+  // The opaque colour behind an element's own content: its and its ancestors' backgrounds, composed;
+  // none under a picture (the header's pattern is drawn faint on its band: test_dark_band's 4.5).
+  const behind = (el) => {
+    const layers = [];
+    for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.backgroundImage !== "none" && !e.matches(".site-header")) return null;
+      const c = parse(s.backgroundColor);
+      if (c && c[3] > 0) { layers.push(c); if (c[3] >= 1) break; }
+    }
+    let colour = base;
+    for (const layer of layers.reverse()) colour = over(layer, colour);
+    return colour;
+  };
+  const shown = (el) => {
+    const s = getComputedStyle(el);
+    if (s.visibility !== "visible" || s.display === "none") return false;
+    const box = el.getBoundingClientRect();
+    if (box.width < 2 || box.height < 2) return false;
+    for (let e = el; e; e = e.parentElement) {
+      const t = getComputedStyle(e);
+      if (Number(t.opacity) < 1 || (t.clip !== "auto" && t.position === "absolute")) return false;
+      if (t.clipPath && t.clipPath !== "none" && t.clipPath.startsWith("inset(50%")) return false;
+    }
+    return true;
+  };
+  const kind = (el) => {
+    if (el.closest(".site-header")) return "band";
+    if (el.closest(".signup-bar")) return "bar";
+    if (el.closest(".chip, .date-state, .status-waiting, .room-chip")) return "chip";
+    if (el.closest(".date-tile")) return "tile";
+    if (el.closest(".button, button")) return el.closest(".secondary, .danger, .lang") ? "other button" : "button";
+    if (el.closest("a")) return "link";
+    if (el.closest(".notice-band")) return "notice";
+    return "text";
+  };
+  const name = (el) => el.tagName.toLowerCase() + (el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).join(".") : "");
+  const out = { texts: {}, rings: {}, edges: {}, failures: [], skipped: 0, counted: 0 };
+  const note = (table, key, value, what) => {
+    if (!(key in table) || value < table[key].ratio) table[key] = { ratio: Math.floor(value * 100) / 100, what };
+  };
+  for (const el of document.querySelectorAll("body *")) {
+    if (el.closest("svg, script, style, template, noscript, option")) continue;
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!own || !shown(el) || el.matches(":disabled")) continue;
+    const bg = behind(el);
+    if (!bg) { out.skipped += 1; continue; }
+    const s = getComputedStyle(el);
+    const colour = over(parse(s.color), bg);
+    const value = ratio(colour, bg);
+    // Large text, 3:1 (WCAG 1.4.3): 18pt, or 14pt bold.
+    const size = parseFloat(s.fontSize), large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
+    out.counted += 1;
+    const what = `${name(el)} ${hex(colour)} on ${hex(bg)}`;
+    note(out.texts, kind(el) + (large ? " (large)" : ""), value, what);
+    if (value < (large ? 3 : 4.5)) out.failures.push(`text ${what} ${value.toFixed(2)} «${el.textContent.trim().slice(0, 30)}»`);
+  }
+  // A tinted button is told by its words and its place, not its fill (Ruling 3904's 1.1).
+  for (const el of document.querySelectorAll(".button, main button[type=submit]")) {
+    if (!shown(el) || el.matches(".secondary, .danger")) continue;
+    const s = getComputedStyle(el);
+    const around = behind(el.parentElement) || base;
+    const fill = parse(s.backgroundColor);
+    const line = parseFloat(s.borderTopWidth) >= 1 ? over(parse(s.borderTopColor), around) : null;
+    const style = document.documentElement.getAttribute("data-buttons") || "filled";
+    const edge = Math.max(fill && fill[3] >= 1 ? ratio(fill, around) : 1, line ? ratio(line, around) : 1);
+    const key = el.matches(".signup-bar") ? "bar" : `button (${style})`;
+    note(out.edges, key, edge, `${name(el)} ${fill ? hex(over(fill, around)) : ""}/${line ? hex(line) : ""} on ${hex(around)}`);
+    if (edge < 3 && (style !== "tinted" || el.matches(".signup-bar"))) out.failures.push(`edge ${key} ${name(el)} ${edge.toFixed(2)}`);
+  }
+  const focusable = "a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex='-1'])";
+  for (const el of document.querySelectorAll(focusable)) {
+    if (!shown(el) || el.matches(":disabled")) continue;
+    el.focus();
+    if (document.activeElement !== el || !el.matches(":focus-visible")) continue;
+    const s = getComputedStyle(el);
+    if (s.outlineStyle === "none" || parseFloat(s.outlineWidth) === 0) { out.failures.push(`no ring ${name(el)}`); continue; }
+    const ring = parse(s.outlineColor);
+    const inside = parseFloat(s.outlineOffset) + parseFloat(s.outlineWidth) <= 0;
+    const around = inside ? behind(el) : (behind(el.parentElement) || base);
+    if (!around) { out.skipped += 1; continue; }
+    const value = ratio(over(ring, around), around);
+    note(out.rings, kind(el), value, `${name(el)} ${hex(ring)} on ${hex(around)}`);
+    if (value < 3) out.failures.push(`ring ${name(el)} ${hex(ring)} on ${hex(around)} ${value.toFixed(2)}`);
+  }
+  if (document.activeElement) document.activeElement.blur();
+  const rootStyle = getComputedStyle(document.documentElement);
+  out.vars = Object.fromEntries(["--accent", "--on-accent", "--link", "--header", "--on-header", "--bg", "--card"]
+    .map((v) => [v, rootStyle.getPropertyValue(v).trim()]));
+  const header = document.querySelector(".site-header");
+  out.header = header ? hex(parse(getComputedStyle(header).backgroundColor)) : null;
+  const bar = document.querySelector(".signup-bar");
+  out.bar = bar && shown(bar) ? { bg: hex(parse(getComputedStyle(bar).backgroundColor)), color: hex(parse(getComputedStyle(bar).color)) } : null;
+  out.dark = lum(base) < 0.2;
+  out.sideways = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  return out;
+}"""
+# The seven club colours the round is measured on and the plan's burgundy and orange, each with
+# and without a second colour (yellow; navy for the yellow club), in always dark and in auto-dark
+# on a dark device; the four button styles and backgrounds in turn, so every style is seen with a
+# light and a dark club colour.
+CLUB_COLOURS = {"#1f6f5c": "green", "#f2c400": "yellow", "#1b2a5e": "navy", "#b4462b": "red",
+                "#7b46b8": "violet", "#222222": "near-black", "#eeeeee": "near-white",
+                "#7a1f2b": "burgundy", "#ff9f1c": "orange"}
+STYLE_TURNS = ("filled", "tinted", "outlined", "bold")
+BACKGROUND_TURNS = ("plain", "tinted", "glow", "paper")
+
+
+def the_club_pages():
+    """A home page with a notice, a category, two spotlights (one nearly full, one full) and a plain
+    session; the nearly full one's page with a long description, so the phone's bar shows."""
+    category = Category.objects.create(name="Kleinkinder", colour="green")
+    soon = timezone.now() + timedelta(days=7)
+    session = make_session(title="Basteln", spotlight=True, description=LONG, max_people=10, starts_at=soon,
+                           map_link="https://example.org/map")
+    session.categories.add(category)
+    make_signup(session, adults=1, children=7)
+    full = make_session(title="Tanzen", spotlight=True, max_people=2, starts_at=soon + timedelta(days=1))
+    make_signup(full, adults=1, children=1)
+    make_session(title="Waldnachmittag", starts_at=soon + timedelta(days=8))
+    return ["/", reverse("session_detail", args=[session.public_id])]
+
+
+@needs_chromium
+@pytest.mark.django_db
+def test_in_chromium_every_dark_pair_reads(client):
+    """Rulings 4701-4704 and 4730 on the pages: for the nine colours, with and without a second
+    colour, always dark and auto-dark, the home page at 390 px and the session page at 390 and
+    1280: every text 4.5:1 on what is behind it (large text 3:1), every main button's fill or line and every focus
+    ring 3:1 (the tinted fill excepted, 3904); the page's colours are the palette's; a lifted link
+    keeps the club's hue; a light yellow's band stays light with dark words; the bar is filled."""
+    urls = the_club_pages()
+    sites, visits, keys = {}, [], []
+    for n, (accent, mode) in enumerate(product(CLUB_COLOURS, ("on", "auto"))):
+        style, background = STYLE_TURNS[n % 4], BACKGROUND_TURNS[(n // 2) % 4]
+        for second in (None, "#1b2a5e" if accent == "#f2c400" else "#f2c400"):
+            set_appearance(accent=accent, second_colour=second or "", header="second" if second else "colour",
+                           buttons=style, background=background, dark_mode=mode, notice_text="Sommerpause",
+                           links="https://example.org\nhttps://www.instagram.com/club")
+            cache.clear()
+            name = f"{accent[1:]}-{mode}-{second and second[1:]}"
+            sites[name] = site(client, urls)
+            palette = current_theme().dark
+            for url, width in ((urls[0], 390), (urls[1], 390), (urls[1], 1280)):
+                visits.append({"site": name, "url": url, "width": width, "measure": WALK,
+                               "scheme": "dark" if mode == "auto" else None})
+                keys.append((accent, mode, second, style, background, url, width, palette))
+    out = subprocess.run(["node", "-e", SCHEME_VISIT], input=json.dumps({"sites": sites, "visits": visits}),
+                         capture_output=True, text=True, timeout=1200)
+    assert out.returncode == 0, out.stderr
+    minima = {}
+    for key, seen in zip(keys, json.loads(out.stdout), strict=True):
+        accent, mode, second, style, background, url, width, palette = key
+        where = (CLUB_COLOURS[accent], mode, second, style, background, url, width)
+        assert seen["dark"] and not seen["failures"], (where, seen["failures"])
+        assert seen["counted"] > 25 and seen["sideways"] == 0, where
+        assert {name: value for name, value in seen["vars"].items()} == {
+            "--accent": palette.accent, "--on-accent": palette.on_accent, "--link": palette.link,
+            "--header": palette.header, "--on-header": palette.on_header, "--bg": palette.bg,
+            "--card": palette.card}, where
+        assert seen["header"] == palette.header, where
+        band, words = dark_header(second or accent, palette.bg)
+        assert (palette.header, palette.on_header) == (band, words), where
+        if accent == "#f2c400" and not second or second == "#f2c400":
+            assert _oklch(palette.header)[0] >= .64 and contrast(words, band) >= 7, where
+        if palette.link != accent and _oklch(accent)[1] >= GREY_CHROMA:
+            assert hue_apart(_oklch(palette.link)[2], _oklch(accent)[2]) <= 2.3, where
+        if width == 390 and url != "/":
+            assert seen["bar"] == {"bg": palette.accent, "color": palette.on_accent}, where
+        for table in ("texts", "edges", "rings"):
+            for category, found in seen[table].items():
+                if found["ratio"] < minima.get((table, category), (99,))[0]:
+                    minima[(table, category)] = (found["ratio"], found["what"], where)
+    for (table, category), (ratio, what, where) in sorted(minima.items()):
+        print(f"{table:6} {category:13} {ratio:5.2f}  {what}  {where}")
+    assert {category for table, category in minima if table == "texts"} >= {"band", "bar", "button", "link", "text", "notice"}
