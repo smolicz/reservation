@@ -461,14 +461,16 @@ def _glance_css():
     return (Path(__file__).resolve().parent.parent / "signups/static/signups/admin-glance.css").read_text()
 
 
-@pytest.mark.parametrize("css, selector", [
-    (_index_css, ".first-steps .fs-check"), (_index_css, ".first-steps .fs-bar span"),
-    # «Demnächst»'s fill bar moved to the sheet the lists share, unscoped (round 48, Ruling 779).
-    (_glance_css, ".cu-bar span"),
+@pytest.mark.parametrize("css, selector, colour", [
+    (_index_css, ".first-steps .fs-check", "var(--link-fg)"),
+    (_index_css, ".first-steps .fs-bar span", "var(--link-fg)"),
+    # «Demnächst»'s fill bar moved to the sheet the lists share, unscoped (round 48, Ruling 779);
+    # since round 90 it is Django's grey, and amber or violet when few or no places are left (Ruling 4505).
+    (_glance_css, ".cu-bar span", "var(--body-quiet-color)"),
 ])
-def test_tick_and_progress_fills_use_the_link_colour(css, selector):
+def test_tick_and_progress_fills_use_the_link_colour(css, selector, colour):
     rule = re.search(re.escape(selector) + r"\{([^}]*)\}", css()).group(1)
-    assert "var(--link-fg)" in rule and "var(--primary)" not in rule
+    assert colour in rule and "var(--primary)" not in rule
 
 
 def test_the_link_colour_is_visible_against_the_track_for_every_preset():
