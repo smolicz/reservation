@@ -96,7 +96,7 @@
     </section>
     {% endif %}
   {% endif %}
-{% elif not session.is_cancelled %}
-  <p class="notice">{% include "signups/icons/clock.svg" %}<span>{% if signup.status == "waiting" %}{% translate "The session has started. No place became free for you." %}{% else %}{% translate "The session has started, so the sign-up can no longer be changed." %}{% endif %}</span></p>
+{% elif not session.is_cancelled %}{# The flag once it has taken place, as on the session page; the clock while under way (Ruling 4561d). #}
+  <p class="notice">{% if session.has_taken_place %}{% include "signups/icons/flag.svg" %}{% else %}{% include "signups/icons/clock.svg" %}{% endif %}<span>{% if signup.status == "waiting" %}{% translate "The session has started. No place became free for you." %}{% else %}{% translate "The session has started, so the sign-up can no longer be changed." %}{% endif %}</span></p>
 {% endif %}
 {% endblock %}

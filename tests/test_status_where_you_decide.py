@@ -732,3 +732,15 @@ def test_the_manage_pages_sentence_costs_no_query_more(client, django_assert_max
     with django_assert_max_num_queries(30) as queries:
         assert TOO_FEW in manage(client, signup)
     assert len([q for q in queries.captured_queries if "SUM" in q["sql"].upper()]) == 1
+
+
+@pytest.mark.parametrize("status", [Signup.Status.CONFIRMED, Signup.Status.WAITING])
+@pytest.mark.parametrize("ended, symbol", [(True, "flag"), (False, "clock")])
+def test_the_manage_pages_notice_takes_the_flag_once_the_session_has_taken_place(client, status, ended, symbol):
+    """The flag says «has taken place», as on the session page; under way, the clock still says it
+    started (Ruling 4561d)."""
+    start = timezone.now() - timedelta(hours=3 if ended else 1)
+    session = make_session(max_people=10, starts_at=start, ends_at=start + timedelta(hours=2))
+    html = manage(client, make_signup(session, status=status))
+    notice = re.search(r'<p class="notice">(<svg .*?</svg>)<span>The session has started', html, re.S)
+    assert notice.group(1) == icon(symbol)
