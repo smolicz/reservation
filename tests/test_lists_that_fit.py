@@ -390,12 +390,19 @@ def test_each_session_column_sorts(admin_client):
     assert titles(listing(admin_client, SESSIONS + links["places_column"])) == ["Charlie", "Alpha", "Bravo"]
 
 
-def test_the_default_order_is_still_the_latest_start_first(admin_client):
+def test_the_model_keeps_its_order_and_the_list_starts_with_the_coming_sessions(admin_client):
+    """The list: coming soonest first, then past latest first (Ruling 3124, round 76); the
+    model's own order is still the latest start first."""
     starts = local(2030, 3, 14, 15, 0)
     for days, title in ((1, "Middle"), (0, "First"), (2, "Last")):
         sess(starts + timedelta(days=days), title=title)
+    for days, title in ((-3, "Past middle"), (-1, "Past latest"), (-9, "Past first")):
+        sess(at(days), title=title)
     assert Session._meta.ordering == ["-starts_at"]
-    assert titles(listing(admin_client)) == ["Last", "Middle", "First"]
+    assert list(Session.objects.values_list("title", flat=True)) == [
+        "Last", "Middle", "First", "Past latest", "Past middle", "Past first",
+    ]
+    assert titles(listing(admin_client)) == ["First", "Middle", "Last", "Past latest", "Past middle", "Past first"]
 
 
 def count_queries(client, url=SESSIONS):
@@ -460,7 +467,7 @@ def test_the_date_hierarchy_still_drills_down(admin_client, settings):
     top = listing(admin_client)
     assert "?starts_at__year=2030" in top and "?starts_at__year=2031" in top
     year = listing(admin_client, data={"starts_at__year": 2030})
-    assert titles(year) == ["May one", "March one"]
+    assert titles(year) == ["March one", "May one"]  # coming, soonest first (Ruling 3124)
     assert "starts_at__month=3" in year and "starts_at__month=5" in year
     month = listing(admin_client, data={"starts_at__year": 2030, "starts_at__month": 3})
     assert titles(month) == ["March one"] and "starts_at__day=14" in month

@@ -185,3 +185,11 @@ These amend §9; where they differ, they win.
   German, with and without the answer column; the answer box 133 px (English) and 90 px
   (German) at 1280, 252/216 px at 1440; the 52 px number boxes show two digits; at 390
   nothing changed (the table scrolls in its box, 1341/360 px, 2129/360 with the answer).
+- **3150g — no heading claims the list's own order (3124).** Django marks the column of
+  the model's ordering as sorted: «When» showed as sorted latest first while the list is in
+  3124's order. `SessionAdmin.get_changelist` returns a `SessionChangeList` that marks no
+  heading until one is clicked, so the headings link to `?o=1`, `?o=2` and `?o=3` (were
+  `?o=1.-2`, `?o=2`, `?o=3.-2`). A clicked heading's ties keep the latest start first (the
+  list adds `-starts_at` after the clicked column, as `.-2` did), so each heading gives the
+  rows it gave before; an empty `?o=` («Remove from sorting») gives 3124's order back.
+  test_lists_that_fit.py's drill-down test follows the new order within a year.

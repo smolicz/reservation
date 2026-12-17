@@ -149,3 +149,120 @@ def test_the_signup_table_is_sized_to_fit_from_768px(admin_client, question):
             and 'class="vTextField" maxlength="200"' in html)
     # The add page's table, empty until «Add another sign-up», too (Ruling 3150d).
     assert SIGNUPS_FIT_RULE in session_styles(page(admin_client, reverse("admin:signups_session_add")))
+
+
+# ---- task 4: the list's order and «No category» (Rulings 3104, 3105, 3124, 3125) ----
+
+def sessions_list(client, query="", headers=EN):
+    return page(client, reverse("admin:signups_session_changelist") + query, headers)
+
+
+def listed_titles(html):
+    rows = re.findall(r'<th class="field-session_column"><a href="[^"]+">([^<]*?) <span', html)
+    return [title.strip() for title in rows]
+
+
+def at_hours(hours, **values):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    starts = (timezone.now() + timedelta(hours=hours)).replace(microsecond=0)
+    return make_session(starts_at=starts, ends_at=starts + timedelta(hours=2), **values)
+
+
+def test_the_list_starts_with_the_coming_sessions_soonest_first_then_the_past_latest_first(admin_client):
+    """A session under way counts as coming, as `has_taken_place` has it (Ruling 3124)."""
+    at_hours(-24 * 30, title="Long ago")
+    at_hours(24 * 60, title="In two months")
+    at_hours(-1, title="Under way")  # started an hour ago, ends in an hour
+    at_hours(-24 * 2, title="Two days ago")
+    at_hours(24, title="Tomorrow")
+    at_hours(-3, title="Just over")  # ended an hour ago
+    assert listed_titles(sessions_list(admin_client)) == [
+        "Under way", "Tomorrow", "In two months", "Just over", "Two days ago", "Long ago",
+    ]
+
+
+def test_the_model_keeps_its_own_order():
+    """Other code relies on it (Ruling 3124): only the admin list changes."""
+    from signups.admin import SessionAdmin
+    from signups.models import Session
+
+    assert Session._meta.ordering == ["-starts_at"]
+    assert SessionAdmin.ordering is None
+
+
+def test_no_heading_claims_the_lists_own_order_and_each_still_sorts(admin_client):
+    """The list's order is no column's, so no heading shows as sorted until it is clicked;
+    a clicked heading sorts by its column, ties latest start first, as before (Ruling 3150g)."""
+    at_hours(24 * 3, title="Bravo", max_people=10)
+    at_hours(24 * 9, title="Alpha", max_people=10)
+    at_hours(24 * 5, title="Alpha", max_people=10)
+    at_hours(-24 * 4, title="Charlie", max_people=10)
+    html = sessions_list(admin_client)
+    assert "sorted ascending" not in html and "sorted descending" not in html
+    assert 'class="sortremove"' not in html
+    links = dict(re.findall(r'class="sortable column-(\w+)">\s*<div class="text"><a href="([^"]+)">', html))
+    assert links == {"session_column": "?o=1", "when_column": "?o=2", "places_column": "?o=3"}
+    by_title = sessions_list(admin_client, links["session_column"])
+    assert listed_titles(by_title) == ["Alpha", "Alpha", "Bravo", "Charlie"]
+    alphas = re.findall(r'href="/admin/signups/session/(\d+)/change/">Alpha', by_title)
+    from signups.models import Session
+
+    starts = [Session.objects.get(pk=pk).starts_at for pk in alphas]
+    assert starts == sorted(starts, reverse=True)  # the later Alpha first
+    assert "column-session_column sorted ascending" in by_title
+    assert listed_titles(sessions_list(admin_client, links["when_column"])) == ["Charlie", "Bravo", "Alpha", "Alpha"]
+    assert listed_titles(sessions_list(admin_client, "?o=-2")) == ["Alpha", "Alpha", "Bravo", "Charlie"]
+    # «Remove from sorting» (an empty ?o=) gives the list's own order back.
+    assert listed_titles(sessions_list(admin_client, "?o=")) == ["Bravo", "Alpha", "Alpha", "Charlie"]
+
+
+def test_the_date_hierarchy_stays(admin_client):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    for year, title in ((2030, "Spring"), (2031, "Next spring"), (2031, "Next summer")):
+        make_session(title=title, starts_at=datetime(year, 4 if "spring" in title.lower() else 7, 1, 10, tzinfo=ZoneInfo("Europe/Zurich")))
+    html = sessions_list(admin_client)
+    assert '<a href="?starts_at__year=2030">2030</a>' in html and '<a href="?starts_at__year=2031">2031</a>' in html
+    assert listed_titles(sessions_list(admin_client, "?starts_at__year=2031")) == ["Next spring", "Next summer"]
+
+
+def test_the_order_costs_no_query(admin_client, django_assert_num_queries):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    for hours in (-48, -1, 24, 72):
+        at_hours(hours)
+    sessions_list(admin_client)  # warm the caches
+    with CaptureQueriesContext(connection) as by_start:
+        sessions_list(admin_client, "?o=2")
+    with django_assert_num_queries(len(by_start)):
+        sessions_list(admin_client)
+
+
+def category_filter(html):
+    part = html[html.index('<details data-filter-title="categories"'):]
+    return part[: part.index("</details>")]
+
+
+def test_the_category_filter_ends_with_no_category(admin_client):
+    from signups.models import Category
+
+    toddlers = Category.objects.create(name="Toddlers")
+    at_hours(24, title="Gym").categories.add(toddlers)
+    at_hours(48, title="Free")
+    choices = re.findall(r'<a href="([^"]+)">([^<]+)</a>', category_filter(sessions_list(admin_client)))
+    # The query strings are Django's as before; only the last choice's words change.
+    assert choices == [("?", "All"), (f"?categories__id__exact={toddlers.pk}", "Toddlers"),
+                       ("?categories__isnull=True", "No category")]
+    assert listed_titles(sessions_list(admin_client, "?categories__isnull=True")) == ["Free"]
+
+
+@pytest.mark.xfail(reason="German written by the main session", strict=False)
+def test_the_category_filter_says_ohne_kategorie_in_german(admin_client):
+    at_hours(24, title="Free")
+    choices = re.findall(r'<a href="([^"]+)">([^<]+)</a>', category_filter(sessions_list(admin_client, headers=DE)))
+    assert choices[-1] == ("?categories__isnull=True", "Ohne Kategorie")

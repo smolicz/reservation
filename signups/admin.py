@@ -7,11 +7,12 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
+from django.contrib.admin.views.main import ORDER_VAR, ChangeList
 from django.contrib.admin.widgets import AdminRadioSelect, AdminSplitDateTime, AdminTextareaWidget
 from django.core.exceptions import PermissionDenied
 from django.core.validators import MaxLengthValidator
 from django.db import transaction
-from django.db.models import Case, Count, IntegerField, Q, Value, When
+from django.db.models import Case, Count, DateTimeField, F, IntegerField, Q, Value, When
 from django.db.models.constants import LOOKUP_SEP
 from django.forms.models import BaseInlineFormSet, InlineForeignKeyField
 from django.shortcuts import get_object_or_404, redirect
@@ -384,6 +385,33 @@ class SpotlightFilter(admin.BooleanFieldListFilter):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.title = _("spotlight")
+
+
+class CategoryFilter(admin.RelatedFieldListFilter):
+    """The categories filter: its last choice reads «No category», not Django's «-» (Ruling 3125).
+    Its query strings are Django's own."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.empty_value_display = _("No category")
+
+
+class SessionChangeList(ChangeList):
+    """The sessions list in the order an organiser needs (Ruling 3124), which is no column's."""
+
+    def get_ordering_field_columns(self):
+        """No heading shows as sorted until one is clicked: Django would mark «When» as sorted
+        latest first, from the model's own order (Ruling 3150g)."""
+        if not self.params.get(ORDER_VAR):
+            return {}
+        return super().get_ordering_field_columns()
+
+    def get_ordering(self, request, queryset):
+        """A clicked heading's ties keep the latest start first, as when the model's order
+        was the list's (Ruling 3150g)."""
+        if self.params.get(ORDER_VAR):
+            queryset = queryset.order_by("-starts_at")
+        return super().get_ordering(request, queryset)
 
 
 class CategoryBoxes(forms.CheckboxSelectMultiple):
@@ -801,10 +829,24 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         (_("When"), ["starts_at", "ends_at", "cutoff_hours"]),
         (_("Places and fee"), ["max_people", "fee_text", "question"]),  # the question last (Ruling 1621)
     ]
-    list_filter = ["categories", ("spotlight", SpotlightFilter)]
+    list_filter = [("categories", CategoryFilter), ("spotlight", SpotlightFilter)]
     readonly_fields = ["headcount_display", "cancelled_at", "cancel_reason", "picture_previews"]
     inlines = [SignupInline]
     actions = ["cancel_sessions"]
+
+    def get_ordering(self, request):
+        """The coming sessions first, soonest first, then the past ones, latest first (Ruling
+        3124). A session under way counts as coming, as `has_taken_place` has it. The model's
+        own order, the latest start first, stays: other code relies on it."""
+        coming = Q(ends_at__gte=timezone.now())
+        return [
+            Case(When(coming, then=0), default=1, output_field=IntegerField()).asc(),
+            Case(When(coming, then=F("starts_at")), output_field=DateTimeField()).asc(nulls_last=True),
+            F("starts_at").desc(),
+        ]
+
+    def get_changelist(self, request, **kwargs):
+        return SessionChangeList
 
     def get_queryset(self, request):
         queryset = super().get_queryset(request)
