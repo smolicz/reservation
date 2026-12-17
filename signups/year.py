@@ -15,7 +15,7 @@ from django.utils.translation import gettext as _
 from signups.models import Session, Signup
 from signups.penalties import _safe_cell
 from signups.poster import may_see_sessions
-from theming.palette import BLACK, UI_MIN, WHITE, contrast, mix, step_until
+from theming.palette import BLACK, UI_MIN, WHITE, contrast, lift_until, mix, step_until
 from theming.theme import ADMIN_DARK_BACKGROUNDS, ADMIN_LIGHT_BACKGROUNDS, own_theme
 
 BEST = 5
@@ -218,9 +218,10 @@ def chart_colours(theme) -> ChartColours:
     """Two tones of the club colour for the bars, children darker, in each admin mode.
 
     Not the admin's --primary: in dark mode Django's own dark blue stays, at 2:1 on
-    the page. Each tone has at least 3:1 on the card and on the track."""
+    the page. Each tone has at least 3:1 on the card and on the track. The dark adults' tone is
+    lifted in the club's hue and chroma, as the dark link is (Rulings 4701, 4761f)."""
     light_children = step_until(theme.light.accent, BLACK, LIGHT_CHART_BACKGROUNDS, 7.0)
-    dark_adults = step_until(theme.dark.accent, WHITE, DARK_CHART_BACKGROUNDS, 7.0)
+    dark_adults = lift_until(theme.dark.accent, DARK_CHART_BACKGROUNDS, 7.0)
     return ChartColours(
         light_children=light_children,
         light_adults=_furthest(light_children, WHITE, LIGHT_CHART_BACKGROUNDS),

@@ -659,7 +659,7 @@ def test_chart_colours_stand_out_and_differ(accent):
 
 
 def test_chart_colours_follow_the_formula():
-    from theming.palette import BLACK, WHITE, contrast, mix, step_until
+    from theming.palette import BLACK, WHITE, contrast, lift_until, mix, step_until
     from theming.theme import current_theme
     from signups.year import chart_colours
 
@@ -669,10 +669,35 @@ def test_chart_colours_follow_the_formula():
     lighter = [mix(WHITE, colours.light_children, 0.02 * k) for k in range(1, 51)]
     k = lighter.index(colours.light_adults)
     assert any(contrast(lighter[k + 1], bg) < 3.0 for bg in ("#ffffff", "#f8f8f8"))  # the lightest
-    assert colours.dark_adults == step_until(theme.dark.accent, WHITE, ("#121212", "#212121"), 7.0)
+    # Lifted in the club's hue and chroma, not stepped towards white (Ruling 4761f).
+    assert colours.dark_adults == lift_until(theme.dark.accent, ("#121212", "#212121"), 7.0)
     darker = [mix(BLACK, colours.dark_adults, 0.02 * k) for k in range(1, 51)]
     k = darker.index(colours.dark_children)
     assert any(contrast(darker[k + 1], bg) < 3.0 for bg in ("#121212", "#212121"))  # the darkest
+
+
+@pytest.mark.parametrize("accent, before", [("#1f3a5f", "#9aafcc"), ("#6b2d5c", "#cd9ec0"), ("#7a1f2b", "#dd9a9d"),
+                                            ("#1f6f5c", "#83b7a9"), ("#d62828", "#f88e8a")])
+def test_the_dark_bars_keep_the_club_colours_hue(accent, before):
+    """Ruling 4761f: the dark adults' bar is the club's dark colour lifted to 7:1 on the card and the
+    track in its hue and chroma, as the dark link is (Ruling 4701); a step towards white greyed it
+    (navy's #9aafcc kept two thirds of its chroma); the chroma is less only where the sRGB gamut ends
+    (a bright red at lightness .76). The children's bar steps down from it as before."""
+    from signups.year import chart_colours
+    from tests.test_dark_band import hue_apart
+    from theming.models import Appearance
+    from theming.palette import _oklch, _srgb, contrast
+    from theming.theme import ADMIN_DARK_BACKGROUNDS, theme_from
+
+    theme = theme_from(Appearance(accent=accent))
+    adults = chart_colours(theme).dark_adults
+    assert adults != before
+    assert all(contrast(adults, bg) >= 7.0 for bg in ADMIN_DARK_BACKGROUNDS[:2])
+    lightness, chroma, hue = _oklch(adults)
+    own_lightness, own_chroma, own_hue = _oklch(theme.dark.accent)
+    assert hue_apart(hue, own_hue) <= 1 and lightness > own_lightness
+    assert chroma >= 0.99 * own_chroma - 0.002 or _srgb(lightness, own_chroma, own_hue) is None
+    assert _oklch(before)[1] < 0.9 * own_chroma
 
 
 def page_css(html):
