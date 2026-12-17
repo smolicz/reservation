@@ -666,9 +666,10 @@ from tests.test_first_steps import card, progress, save_appearance  # noqa: E402
 from theming.presets import PRESETS  # noqa: E402
 
 SCRIPT = (ROOT / "theming/static/theming/appearance-admin.js").read_text(encoding="utf-8")
+# Round 95's «own» is always there; without a file it is hidden and says so (Rulings 5029, 5061b).
 OPTIONS = [("same", "Same as the text"), ("standard", "Standard"), ("rounded", "Rounded"),
            ("classic", "Classic"), ("modern", "Modern"), ("legible", "Easy to read"),
-           ("own", "Your own font")]  # round 95: always there, hidden without a file (Ruling 5029)
+           ("own", "Your own font (none uploaded)")]
 
 
 def editor(client):
@@ -686,7 +687,7 @@ def test_the_editor_shows_the_field_right_after_the_font(admin_client):
     select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == OPTIONS
     assert '<option value="same" selected>' in select.group(1)
-    assert '<option value="own" hidden>Your own font</option>' in select.group(1)  # no file (Ruling 5029)
+    assert '<option value="own" hidden>Your own font (none uploaded)</option>' in select.group(1)  # no file
     assert 'aria-describedby="id_heading_font_helptext"' in select.group(0)
     assert HELP in html
 

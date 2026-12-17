@@ -8,6 +8,7 @@ from django.db import connection
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from signups.groups import LabelWithId, NamedBoxes
 from signups.pictures import PictureError, ProcessedPicture, process_upload
@@ -40,17 +41,26 @@ class SecondColourInput(forms.TextInput):
         )
 
 
+# Translators: the choice «Your own font» in «Font for headings» while no font file is stored. It
+# is hidden, but typing its first letter in the closed list can still choose it.
+OWN_FONT_NONE_UPLOADED = pgettext_lazy("font for headings", "Your own font (none uploaded)")
+
+
 class HeadingFontSelect(forms.Select):
     """«Font for headings» with «Your own font» always among its options, hidden while no file is
     stored (Ruling 5029): look-code.js and the editor's style buttons set only a value that has an
-    option, and a hidden option is neither shown nor focusable. Chosen without a file anyway, it
-    is saved as «Same as the text» (Ruling 5028)."""
+    option. Arrows and End skip a hidden option, but typing its first letter in the closed list
+    picks it in Chromium, so without a file it says so (Ruling 5061b); not disabled, which would
+    keep its value from being posted. Chosen without a file, it is saved as «Same as the text»
+    with a message (Ruling 5028)."""
 
     own_stored = False
 
     def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
-        option = super().create_option(name, value, label, selected, index, subindex, attrs)
-        if value == Appearance.HeadingFont.OWN and not self.own_stored:
+        own_missing = value == Appearance.HeadingFont.OWN and not self.own_stored
+        option = super().create_option(name, value, OWN_FONT_NONE_UPLOADED if own_missing else label,
+                                       selected, index, subindex, attrs)
+        if own_missing:
             option["attrs"]["hidden"] = True
         return option
 

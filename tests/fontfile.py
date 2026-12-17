@@ -47,14 +47,19 @@ def _power_of_two(count: int) -> int:
     return power
 
 
-def make_ttf(chars: str, advance: int = 600, family: str = "Probe", signature: bytes = TRUETYPE) -> bytes:
+def make_ttf(chars: str, advance: int = 600, family: str = "Probe", signature: bytes = TRUETYPE,
+             notdef_like: str = "") -> bytes:
     """A TrueType file that draws each of ``chars`` (one glyph per character, in the font's
     advance width in units of 1000 per em). ``signature`` is the file's first four bytes:
-    ``\\x00\\x01\\x00\\x00`` or ``true``, both TrueType."""
+    ``\\x00\\x01\\x00\\x00`` or ``true``, both TrueType. The characters of ``notdef_like`` that are
+    among ``chars`` have a glyph of their own drawn as a copy of the missing glyph (Ruling 5061c)."""
     chars = sorted(set(chars), key=ord)
     notdef = _glyph([_box(50, 0, advance - 50, 700), _box(100, 50, advance - 100, 650)])
     glyphs = [notdef]
     for index, char in enumerate(chars):
+        if char in notdef_like:
+            glyphs.append(notdef)
+            continue
         glyphs.append(b"" if char == " " else _glyph([_box(50, 0, advance - 50, 300 + (index % 40) * 10)]))
     glyf = b"".join(glyphs)
     loca, offset = [], 0

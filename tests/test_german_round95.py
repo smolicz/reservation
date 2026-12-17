@@ -80,3 +80,19 @@ def test_the_sheet_in_german(admin_client):
     store_font(TTF, heading_font="own", font="modern")
     text = words(admin_client.get(SHEET_URL, **DE).content.decode())
     assert f"Überschriften: Probe Sans ({OWN}) {SAMPLE} {SHEET_NOTE}" in text
+
+
+# Ruling 5061b, after the catalogue was written: a new msgid the main session translates.
+NONE_UPLOADED = "Eigene Schrift (keine hochgeladen)"
+
+
+@pytest.mark.xfail(reason="German written by the main session", strict=False)
+def test_the_hidden_choice_without_a_file_says_so_in_german(admin_client):
+    assert "ß" not in NONE_UPLOADED
+    Appearance.load()
+    html = admin_client.get(CHANGE_URL, **DE).content.decode()
+    select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S).group(1)
+    assert f'<option value="own" hidden>{NONE_UPLOADED}</option>' in select
+    store_font()
+    html = admin_client.get(CHANGE_URL, **DE).content.decode()
+    assert f'<option value="own">{OWN}</option>' in html

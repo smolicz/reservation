@@ -260,6 +260,173 @@ def test_the_same_rule_holds_for_woff2(no_freetype):
         assert checked(with_header(WOFF2, total_sfnt=4 * 1024 * 1024 + 1), "club.woff2") == [NOT_A_FONT]
 
 
+# --- a WOFF2 file is measured by its table directory (Ruling 5061a) ------------------------------
+
+# Made with the review's script (node's Brotli) from TTF and one more table of 29 MB of zeros: 884
+# bytes whose header says 4,000,000. FreeType ignores that number and unpacks the whole file.
+WOFF2_BOMB = (ROOT / "tests/fixtures/woff2-says-4-mb-unpacks-29.woff2").read_bytes()
+
+
+def base128(value: int) -> bytes:
+    """A number as WOFF2's UIntBase128: seven bits a byte, the high bit set on all but the last."""
+    out = [value & 0x7F]
+    value >>= 7
+    while value:
+        out.insert(0, 0x80 | (value & 0x7F))
+        value >>= 7
+    return bytes(out)
+
+
+def woff2_file(directory: bytes, tables: int, stream: bytes = b"", stated: int = 1024,
+               flavor: bytes = b"\x00\x01\x00\x00") -> bytes:
+    """A WOFF2 file of a 48-byte header (its length the file's), the given table directory and
+    stream: enough for the checks before FreeType."""
+    length = 48 + len(directory) + len(stream)
+    header = struct.pack(">4s4sIHHIIHHIIIII", b"wOF2", flavor, length, tables, 0, stated, len(stream), 1, 0,
+                         0, 0, 0, 0, 0)
+    return header + directory + stream
+
+
+def stated_size(data: bytes) -> int:
+    return struct.unpack(">I", data[16:20])[0]
+
+
+def test_the_bomb_says_4_mb_and_freetype_would_take_it():
+    assert len(WOFF2_BOMB) < 1024 and stated_size(WOFF2_BOMB) == 4_000_000
+    assert ImageFont.truetype(io.BytesIO(WOFF2_BOMB), 64).getname() == ("Probe Sans", "Regular")
+
+
+def test_a_woff2_file_that_unpacks_to_more_than_4_mb_is_too_big_before_freetype(no_freetype):
+    """Ruling 5061a: 12 + 16 × 11 tables + each table's origLength padded to 4; and the stream as
+    FreeType unpacks it, the same tables unpadded."""
+    padded = len(TTF) - 12 - 16 * 10  # TTF's ten tables, each padded to 4
+    assert own_font.woff2_sizes(WOFF2_BOMB) == (12 + 16 * 11 + padded + 29 * 1024 * 1024, 30_413_650)
+    with translation.override("en"):
+        assert checked(WOFF2_BOMB, "club.woff2") == [TOO_LARGE]
+
+
+@pytest.mark.parametrize("path", sorted(FONTS.glob("*.woff2")), ids=lambda path: path.stem)
+def test_the_bundled_files_unpack_to_what_their_headers_say(path):
+    """Their glyf and loca are transformed, so each of those has a transformLength too."""
+    data = path.read_bytes()
+    unpacked, stream = own_font.woff2_sizes(data)
+    assert unpacked == stated_size(data) and stream < unpacked
+
+
+def test_a_header_that_understates_is_too_big_before_freetype(no_freetype):
+    with translation.override("en"):
+        assert checked(with_header(WOFF2, total_sfnt=stated_size(WOFF2) - 1), "club.woff2") == [TOO_LARGE]
+
+
+def test_a_header_that_overstates_is_harmless():
+    assert checked(with_header(WOFF2, total_sfnt=stated_size(WOFF2) + 4096), "club.woff2")[1] == "font/woff2"
+
+
+@pytest.mark.parametrize("directory", [
+    b"\x00" + base128(5 * 1024 * 1024),  # one table of 5 MB
+    b"\x0a" + base128(1000) + base128(5 * 1024 * 1024),  # a transformed glyf: 1,000 bytes from 5 MB packed
+    b"\x00" + b"\x8f\xff\xff\xff\x7f",  # the largest number five bytes hold, 4 GB
+], ids=["table", "transformed", "five-bytes"])
+def test_a_directory_that_promises_more_than_4_mb_is_too_big_before_freetype(no_freetype, directory):
+    """FreeType unpacks the stream first, each table's transformLength or else its origLength
+    (Ruling 5062a)."""
+    with translation.override("en"):
+        assert checked(woff2_file(directory, 1, stated=4 * 1024 * 1024), "club.woff2") == [TOO_LARGE]
+
+
+@pytest.mark.parametrize("directory, tables", [
+    (b"\x00" + base128(1000), 2),  # cut short: a table missing
+    (b"\x00", 1),  # cut short: its origLength missing
+    (b"\x00\x85", 1),  # cut short inside its origLength
+    (b"\x0a" + base128(1000), 1),  # a transformed glyf without its transformLength
+    (b"\x3fzz", 1),  # a tag of its own cut short
+    (b"\x00\x80\x01", 1),  # a leading zero byte
+    (b"\x00" + b"\x81" * 5 + b"\x01", 1),  # over five bytes
+    (b"\x00\x90\x80\x80\x80\x00", 1),  # past 32 bits
+], ids=["table-missing", "length-missing", "length-cut", "transform-missing", "tag-cut", "leading-zero",
+        "six-bytes", "past-32-bits"])
+def test_a_damaged_directory_is_not_a_font_before_freetype(no_freetype, directory, tables):
+    with translation.override("en"):
+        assert checked(woff2_file(directory, tables), "club.woff2") == [NOT_A_FONT]
+
+
+def test_a_woff2_collection_is_not_a_font_before_freetype(no_freetype):
+    """Its directory measures no single font (Ruling 5062b), and collections are refused (5024)."""
+    with translation.override("en"):
+        assert checked(woff2_file(b"\x00" + base128(1000), 1, bytes(64), flavor=b"ttcf"), "club.woff2") == [NOT_A_FONT]
+
+
+def directory_end(data: bytes) -> int:
+    """Where a WOFF2 file's table directory ends: tables, a tag of its own, origLength and, for a
+    transformed table, transformLength."""
+    position = 48
+    for _table in range(struct.unpack(">H", data[12:14])[0]):
+        flags = data[position]
+        position += 1 + (4 if flags & 0x3F == 0x3F else 0)
+        glyf_or_loca = flags & 0x3F in (10, 11)
+        transformed = (flags >> 6) != (3 if glyf_or_loca else 0)
+        for _number in range(2 if transformed else 1):
+            while data[position] & 0x80:
+                position += 1
+            position += 1
+    return position
+
+
+def mended(data: bytes) -> bytes:
+    """A WOFF or WOFF2 file's header with its length the file's again, so the header's check lets it on."""
+    return with_header(data, length=len(data)) if data[:4] in (b"wOFF", b"wOF2") else data
+
+
+@pytest.mark.parametrize("data", [WOFF2, WOFF2_BOMB], ids=["figtree", "bomb"])
+def test_every_cut_inside_a_woff2_directory_is_not_a_font_before_freetype(no_freetype, data):
+    end = directory_end(data)
+    assert end - 48 > 30
+    with translation.override("en"):
+        for cut in range(49, end):
+            assert checked(mended(data[:cut]), "club.woff2") == [NOT_A_FONT], cut
+
+
+def damaged_files():
+    """(name, bytes): a TrueType, a WOFF and two WOFF2 files cut short or with bytes changed (after
+    the signature, the length mended), the same seed every time; and every byte of each WOFF2
+    file's table directory set to each of five values."""
+    from random import Random
+
+    random = Random(5061)
+    bases = {"ttf": TTF, "woff": woff(TTF), "woff2": WOFF2, "bomb": WOFF2_BOMB}
+    for name, base in bases.items():
+        for index in range(60):
+            if index % 3 == 0:
+                yield name, mended(base[:random.randint(5, len(base) - 1)])
+                continue
+            changed = bytearray(base)
+            for _change in range(random.randint(1, 12)):
+                changed[random.randint(4, len(changed) - 1)] = random.randint(0, 255)
+            yield name, mended(bytes(changed))
+    for name in ("woff2", "bomb"):
+        base = bases[name]
+        for position in range(48, directory_end(base)):
+            for value in (0x00, 0x3F, 0x7F, 0x80, 0xFF):
+                changed = bytearray(base)
+                changed[position] = value
+                yield name, bytes(changed)
+
+
+def test_a_damaged_file_is_refused_never_an_error():
+    """Only Refused, never another exception (the review swept 1,200 such files), and nothing made
+    from the bomb is taken: any directory FreeType would follow unpacks its 29 MB."""
+    outcomes = {}
+    for name, data in damaged_files():
+        try:
+            own_font.read_upload(font_upload(data))
+            outcome = "taken"
+        except own_font.Refused as refused:
+            outcome = refused.code
+        outcomes.setdefault(name, set()).add(outcome)
+    assert outcomes["bomb"] <= {"not_a_font", "too_large"}
+    assert {"not_a_font", "too_large"} <= outcomes["woff2"] and outcomes.keys() == {"ttf", "woff", "woff2", "bomb"}
+
+
 @pytest.mark.parametrize("data", [
     WOFF2[:200] + bytes(len(WOFF2) - 200),  # its tables zeroed, the header as it was
     b"OTTO" + bytes(2000),
@@ -272,7 +439,7 @@ def test_a_file_freetype_refuses_is_not_a_font(data):
 
 
 def test_the_letters_are_checked_last(monkeypatch):
-    monkeypatch.setattr(own_font, "missing_letters", lambda font: pytest.fail("the letters were checked"))
+    monkeypatch.setattr(own_font, "missing_letters", lambda *args: pytest.fail("the letters were checked"))
     with translation.override("en"):
         assert checked(b"OTTO" + bytes(2000)) == [NOT_A_FONT]
 
@@ -301,20 +468,81 @@ def test_the_draft_letters_are_not_required():
     assert checked(make_ttf(REQUIRED))[1] == "font/ttf"
 
 
-@pytest.mark.parametrize("stem", ["figtree", "literata", "nunito", "atkinson-hyperlegible-next"])
-def test_the_bundled_latin_files_have_every_letter(stem):
-    font = ImageFont.truetype(str(FONTS / f"{stem}-latin-wght-normal.woff2"), 64)
+def lacks(data: bytes) -> list[str]:
+    """The required letters the font file lacks, as the upload's check finds them."""
     from theming.fonts import missing_letters
 
-    assert missing_letters(font) == []
+    return missing_letters(ImageFont.truetype(io.BytesIO(data), 64), data)
+
+
+@pytest.mark.parametrize("stem", ["figtree", "literata", "nunito", "atkinson-hyperlegible-next"])
+def test_the_bundled_latin_files_have_every_letter(stem):
+    assert lacks((FONTS / f"{stem}-latin-wght-normal.woff2").read_bytes()) == []
 
 
 def test_the_latin_ext_files_lack_the_letters():
-    from theming.fonts import missing_letters
-
-    font = ImageFont.truetype(str(FONTS / "figtree-latin-ext-wght-normal.woff2"), 64)
-    missing = missing_letters(font)
+    missing = lacks((FONTS / "figtree-latin-ext-wght-normal.woff2").read_bytes())
     assert {"B", "z", "ä", "0"} <= set(missing)
+
+
+# --- the letters check asks the font's own map (Ruling 5061c) --------------------------------------
+
+from theming import fonts  # noqa: E402
+
+
+def test_a_font_that_maps_u0378_is_still_checked():
+    """The check compared each letter's drawing with U+0378's; this font maps U+0378 to a box of
+    its own, and every letter drew the missing glyph, unlike that box."""
+    with translation.override("en"):
+        assert checked(make_ttf(string.digits + "\u0378")) == [
+            "This font is missing these characters: A B C D E F G H I J …"]
+
+
+def test_a_letter_mapped_to_a_copy_of_the_missing_glyph_is_missing():
+    """Mapped, each to a glyph of its own, but drawn as glyph 0 is. FreeType's auto-hinter draws
+    such a copy at 64 px a pixel wider than glyph 0, so it is the outlines that are compared."""
+    copies = make_ttf(ALL + "\u0378", notdef_like="ÄÖÜäöü")
+    with translation.override("en"):
+        assert checked(copies) == ["This font is missing these characters: Ä Ö Ü ä ö ü"]
+
+
+def test_glyph_0_is_drawn_directly_not_through_a_code_point():
+    """A copy of the missing glyph is refused whatever code points the font maps besides: glyph 0
+    is read by its number, never through a code point a font might map (Ruling 5062c)."""
+    unassigned = "\u0378\u0379\u0380\u0381\u0382\u0383\u038b\u038d\u03a2"
+    assert lacks(make_ttf(REQUIRED + unassigned, notdef_like="Äz")) == ["z", "Ä"]
+
+
+def test_the_map_and_the_outlines_are_freetypes():
+    """Glyph 1 onwards in the characters' order, 0 for a character the map leaves out; each outline
+    in the font's units as make_ttf draws it: glyph 0 two boxes, every other glyph one, a little
+    taller than the one before."""
+    glyph_zero, glyphs = fonts.read_glyphs(make_ttf("0A\u0378", notdef_like="\u0378"), "0AB\u0378")
+    box = lambda x0, y0, x1, y1: ((x0, y0), (x0, y1), (x1, y1), (x1, y0))  # noqa: E731
+    assert glyph_zero == (box(50, 0, 550, 700) + box(100, 50, 500, 650), bytes([1] * 8), (3, 7))
+    assert glyphs == {"0": (1, (box(50, 0, 550, 300), bytes([1] * 4), (3,))),
+                      "A": (2, (box(50, 0, 550, 310), bytes([1] * 4), (3,))),
+                      "B": (0, None), "\u0378": (3, glyph_zero)}
+
+
+def test_the_bundled_files_map_every_letter_to_a_glyph_of_its_own():
+    """A variable TrueType font with transformed tables: the map is read through WOFF2."""
+    glyph_zero, glyphs = fonts.read_glyphs(WOFF2, REQUIRED + "\u0378")
+    assert glyphs["\u0378"] == (0, None) and all(glyphs[char][0] and glyphs[char][1] for char in REQUIRED)
+    assert len({glyphs[char][1] for char in REQUIRED}) == len(REQUIRED) and glyph_zero not in {
+        glyphs[char][1] for char in REQUIRED}
+
+
+def test_without_freetypes_functions_the_drawing_alone_decides(monkeypatch):
+    """Ruling 5062d: where Pillow's FreeType is not to be had (built into Pillow's module), the
+    check is the one before, against U+0378's drawing."""
+    monkeypatch.setattr(fonts, "_freetype", lambda: None)
+    assert fonts.read_glyphs(TTF, "A") is None
+    assert lacks(NO_UMLAUTS) == list("ÄÖÜäöü") and lacks(TTF) == []
+
+
+def test_freetype_is_found_through_pillows_module():
+    assert fonts._freetype() is not None
 
 
 @pytest.mark.parametrize("family, name", [
@@ -657,10 +885,12 @@ def heading_options(html):
 
 
 def test_own_is_always_an_option_hidden_without_a_file(admin_client):
+    """Typing its first letter still picks it in Chromium, so its words say there is no file
+    (Ruling 5061b)."""
     Appearance.load()
     options = heading_options(admin_client.get(CHANGE_URL, **EN).content.decode())
     assert [value for value, _attrs, _label in options] == Appearance.HeadingFont.values
-    assert options[-1] == ("own", " hidden", "Your own font")
+    assert options[-1] == ("own", " hidden", "Your own font (none uploaded)")
     assert all("hidden" not in attrs for _value, attrs, _label in options[:-1])
 
 
@@ -1275,6 +1505,36 @@ def test_in_chromium_the_sheets_heading_sample_is_drawn_in_the_file(admin_client
     [found] = in_chromium({"sheet": site(admin_client, [url])},
                           [{"site": "sheet", "url": url, "width": 1280, "measure": SHEET_MEASURE}])
     assert found == [["sample text", "Figtree", ["loaded"]], ["sample heading", '"Club headings"', ["loaded"]]]
+
+
+from tests.test_previews_follow_the_form import in_chromium as on_live_server  # noqa: E402
+
+# The closed «Font for headings» with no file stored: its first letter typed, then Save.
+TYPE_AHEAD = r"""
+await page.goto(base + data.change);
+await page.waitForFunction(() => document.querySelector(".appearance-picker"));  // the editor's script has run
+const chosen = () => page.$eval("#id_heading_font", (select) => [select.value, select.selectedOptions[0].textContent,
+                                                                  select.selectedOptions[0].hidden]);
+await page.focus("#id_heading_font");
+await page.keyboard.press(data.letter);
+const typed = await chosen();
+await Promise.all([page.waitForNavigation(), page.locator('input[name="_save"]').last().click()]);
+return { typed, saved: await chosen(),
+         messages: await page.$$eval(".messagelist li", (items) => items.map((item) => item.textContent.trim())) };
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_in_chromium_typing_y_picks_own_which_says_none_is_uploaded_and_falls_back(live_server, admin_client):
+    """Ruling 5061b: arrows and End skip the hidden option, but its first letter picks it; its words
+    say no file is stored, and saving falls back to «Same as the text» with Ruling 5028's message."""
+    store_font(None, kind="", name="", heading_font="classic")
+    found = on_live_server(live_server, admin_client, TYPE_AHEAD, change=CHANGE_URL, letter="y")
+    assert found["typed"] == ["own", "Your own font (none uploaded)", True]
+    assert found["saved"] == ["same", "Same as the text", False]
+    assert NO_FONT in found["messages"]
+    assert Appearance.objects.values_list("heading_font", flat=True).get() == "same"
 
 
 # axe-core is no part of the project: the test runs where it is found (AXE_CORE, the path of its
