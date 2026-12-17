@@ -703,3 +703,56 @@ taken from §2 or §3.
   and the pattern show with a coloured header.», «Calm», «Friendly», «Playful», «Sporty» and «As
   before» (context feel), «Feel: %(feel)s» (context earlier look). German in
   tests/test_german_round94.py, expected to fail until the catalogue is written.
+
+## 5. Review (Rulings 4961a…)
+
+A read-only review on 3aa45a8 checked the cards with the keyboard, a screen reader's tree, forced
+colours, 200 % zoom, 320 px, dark admin and axe. It also checked every script path that read a
+select, the «Feel» row and the merged earlier-look labels. The merged labels (4861f, 4861g and
+4931 together) are right in English and German. The rulings below are binding on the fix wave.
+
+- **4961a — «As before» keeps the focus (High).** `put` in feel.js writes the five fields one at
+  a time, and each `change` runs `sync` at once. Halfway the form matches neither the kept look
+  nor the last feel, so the focused button is hidden and the focus falls to `<body>`. The next
+  Tab then lands on «Try a new look». Fix: a `busy` flag around `put`'s loop, `sync` returns
+  while it is set, and one `sync` follows the loop. No timer, since a timer would leave one frame
+  with the wrong button state. Test in Chromium: after «As before», `document.activeElement` is
+  still the button, no `blur` fired on it, and the next Tab reaches the first card of «Corners».
+  feel.js's cap may rise to 2,200 bytes if the fix needs it.
+- **4961b — The own-font card shows when it is the chosen one (Medium).** Without a file, a
+  pasted code, a style or an earlier look with `heading_font=own` checks the hidden radio. The
+  group then shows no chosen card, and the words «Your own font (none uploaded)» (Ruling 5061b)
+  are neither shown nor read out. Fix in choices.css:
+  `.look-choices .look-choice[hidden]:has(:checked){display:grid}` (or the card's own display
+  value). Test in Chromium: a pasted code with `own` and no file shows the card, checked, named
+  «Your own font (none uploaded)» in the accessibility tree; after an arrow key moves off it, it
+  is hidden again and Tab skips it.
+- **4961c — The cards keep to 4942 with a classic scrollbar (Low).** 4960d measured without a
+  scrollbar. With one (wide visits keep it, Ruling 5121's harness), the editor at 1280 grows by
+  766 px: Background, Buttons, Edge and Pattern each wrap one more row in their 280 px column.
+  The fixer narrows the cards (for example `min-width:60px` with a 52 px sample, or a 2 px gap)
+  until no group wraps more rows with a scrollbar than without, and measures again. The growth
+  must stay at most about 600 px with the scrollbar, and every card at least 44 px tall. Report
+  both numbers in §6.
+- **4961d — The «Feel» help says only what is true (Low).** The pages draw the pattern on a
+  light header too (base.html, measured), so «The edge and the pattern show with a coloured
+  header» is wrong. New text: «Corners, cards, buttons, the header's edge and pattern in one
+  click. Each can still be changed on its own below. The edge shows with a coloured header.»
+  The German is written by the main session: «Ecken, Karten, Schaltflächen, Rand der Kopfzeile
+  und Muster mit einem Klick. Jede Einstellung lässt sich unten weiterhin einzeln ändern. Der
+  Rand zeigt sich bei farbiger Kopfzeile.» test_german_round94 gets the new strings, with the
+  expected-failure mark until the catalogue has them.
+- **4961e — A click in the preview focuses the chosen card (Low).** pick.js focuses the group's
+  container, so the arrow keys scroll the page instead of choosing, as the select did. Fix:
+  `(f.querySelector("input:checked") || f).focus(...)`. The same goes for a click on a group's
+  label («Corners:»), which today does nothing: it focuses the checked radio. Put the code
+  wherever the caps allow (pick.js first) and test both cases in Chromium: ArrowRight then
+  chooses the next card and the preview follows.
+- **4961f — Ruling 4863 is built here.** Every earlier-look label names at most two settings
+  before «and N more». A style's name, «Feel: …» and a heading count as one each, as today. The
+  German 390 px label test covers a label with a style name and one without. The labels pinned
+  at three settings change with it (test_earlier_looks, test_preview_shows,
+  test_german_round93, test_german_round94 and any other test the fixer finds).
+- **4961g — Kept as is.** The Atkinson sample font now loads on every editor visit (+34 KB), and
+  the HTML grows by 11.7 KB (1.3 KB gzipped). Both are the price of showing the fonts, and
+  viewers get none of it.
