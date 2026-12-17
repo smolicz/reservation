@@ -170,11 +170,10 @@ class AppearanceForm(forms.ModelForm):
         required=False,
         help_text=_("The site shows this style on these days and then goes back to the look above by itself."),
     )
-    # Rows of their own, named as the errors name them (Ruling 3025).
     # Translators: the label of the first day a saved style is planned for, under «Plan for a while».
-    plan_from = forms.DateField(label=_("First day"), required=False, widget=AdminDateWidget)
+    plan_from = forms.DateField(label=_("First day"), required=False, widget=AdminDateWidget)  # Ruling 3025
     # Translators: the label of the last day a saved style is planned for, under «Plan for a while».
-    plan_until = forms.DateField(label=_("Last day"), required=False, widget=AdminDateWidget)
+    plan_until = forms.DateField(label=_("Last day"), required=False, widget=AdminDateWidget)  # as the errors say
     remove_plans = PlanBoxes(
         label=_("Remove plans"),
         queryset=PlannedLook.objects.none(),  # the plans of today and later, set per form

@@ -133,3 +133,44 @@ The old `pgettext("plan", "from"/"until")` entries go obsolete.
   the club colour (`var(--second, var(--accent))`). The swatch keeps showing it; the
   text box gets the placeholder «Club colour» (existing msgid, «Vereinsfarbe»), which
   shows exactly while the box is empty.
+
+### The builder's sub-rulings (3050a–3050h)
+
+- **3050a — the headings' words in the context.** Each preview keeps its `label` (the words
+  marked saved; the email's «Email») beside `labels`; the template draws the spans when there
+  are labels, else the label. `test_the_headings_change_with_the_next_save` becomes
+  `test_the_saved_words_follow_a_save` (Ruling 542 superseded). `preview_headings` returns the
+  `.saved` span's words, or the email's plain words; `heading_spans` gives every span.
+- **3050b — the chosen files go only where they are asked for.** On each load the script puts
+  a chosen file into a preview only when the frame's own loaded address asks for it
+  (`logo=new`, `cover=new`). «Show the saved look» loads the saved address, so the saved logo
+  and cover stay in it; before, a chosen cover was put into the saved look's preview too.
+- **3050c — a restored «Remove logo» tick.** Restored after a failed save, it reloads the first
+  previews, as the cover's tick does; `test_previews_follow_a_remove_tick_restored_after_a_failed_save`
+  (test_preview_home.py) is widened to both ticks.
+- **3050d — the code box's 44px.** Ruling 3024's height is given by
+  `.field-look_code .look-code-row .look-code{min-block-size:44px}` (0,3,0), right after the
+  `.look-code` rule, which stays as it was. Below 1025px Django's responsive.css, loaded after
+  the editor's styles, gives a form row's text boxes `min-height:2.25rem` with (0,2,1): on
+  `.look-code` (0,1,0) the box stayed 36px beside the 44px Copy (measured at 390).
+- **3050e — what lets the colour rows wrap (Ruling 2654).** `flex-wrap:wrap;row-gap:.5rem` on
+  the club colour's and second colour's flex containers, outside the container block, right
+  after the «No second colour» focus rule; the block's grid stays in the block and wins there.
+  The grid outside the block would put the label beside the box on phones (Django stacks them
+  below 768px) and, with Django's 20em box, still clip at 150% zoom. Measured: nothing clipped at
+  390, 700, 853 (150%, menu open and folded), 1024 and 1280. On phones the stacked parts get
+  .5rem between them.
+- **3050f — the observer (Ruling 2652).** It starts at the frame's first load (also from the
+  window's load, for a frame that loaded before the script ran): before it the frame holds an
+  empty page. It fits in the next animation frame, so the height `fit()` sets is not reported
+  in the same observation (no «ResizeObserver loop» error). It reacts to any size change, its
+  own height included; that second fit changes nothing. The window's resize listener stays.
+- **3050g — one object URL per chosen file.** The logo's swatches use the previews' URL, as
+  the cover's did; `picked()` no longer revokes, and one helper makes and revokes both files'
+  URLs. appearance-admin.js ends at 17494 bytes (cap 17500), look-code.js at 3784 (cap 3800).
+- **3050h — the stand-in logo.** `logo=new` with no saved logo gives the type `image/png`
+  (only that there is one counts; no bytes are read); with a saved logo its own type stays.
+  The preview page's head carries the transparent stand-in too (its icon, and the share
+  picture's address when there is no cover): a frame's head is never seen or shared. Below the
+  container block the frames stay 2px wider than their column, as Ruling 2650c left them; the
+  section is no scroll box there and the page does not scroll sideways.
