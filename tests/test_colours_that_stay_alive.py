@@ -178,8 +178,8 @@ def test_the_dark_pairs_of_the_seven_colours(accent, second, tinted):
 # --- task 2: a light band for light yellow and orange on dark pages (Rulings 4702, 4723) ----------
 
 from theming.palette import (  # noqa: E402
-    DARK_BAND_FLOOR, DARK_TEXT, INK, LIGHT_BAND_FROM, LIGHT_BAND_HUES, LIGHT_BAND_LIGHTNESS, dark_band,
-    dark_header, pattern_colour,
+    DARK_BAND_FLOOR, DARK_TEXT, INK, LIGHT_BAND_CHROMA, LIGHT_BAND_FROM, LIGHT_BAND_HUES, LIGHT_BAND_LIGHTNESS,
+    dark_band, dark_header, pattern_colour,
 )
 from theming.models import Appearance  # noqa: E402
 from theming.theme import theme_from  # noqa: E402
@@ -198,12 +198,13 @@ FROM_64 = ["#c98000", "#d18500", "#e07a2e", "#cf8d60"]
 
 def takes_the_light_band(colour: str) -> bool:
     lightness, chroma, hue = _oklch(colour)
-    return chroma >= GREY_CHROMA and LIGHT_BAND_HUES[0] <= hue <= LIGHT_BAND_HUES[1] and lightness >= LIGHT_BAND_FROM
+    return chroma >= LIGHT_BAND_CHROMA and LIGHT_BAND_HUES[0] <= hue <= LIGHT_BAND_HUES[1] and lightness >= LIGHT_BAND_FROM
 
 
 def test_the_light_band_constants():
-    """Ruling 4702 with the builder check's .64 (Ruling 4723) for .70."""
+    """Ruling 4702 with the builder check's .64 (Ruling 4723) for .70, from chroma .06 (Ruling 4761a)."""
     assert (LIGHT_BAND_HUES, LIGHT_BAND_FROM, LIGHT_BAND_LIGHTNESS) == ((50.0, 120.0), 0.64, 0.78)
+    assert LIGHT_BAND_CHROMA == 0.06
 
 
 @pytest.mark.parametrize("accent", list(LIGHT_BANDS))
@@ -749,3 +750,62 @@ def test_in_chromium_every_dark_pair_reads(client):
     for (table, category), (ratio, what, where) in sorted(minima.items()):
         print(f"{table:6} {category:13} {ratio:5.2f}  {what}  {where}")
     assert {category for table, category in minima if table == "texts"} >= {"band", "bar", "button", "link", "text", "notice"}
+
+
+# --- the review (Rulings 4761a-4761f) -------------------------------------------------------------
+
+from theming.palette import colour_distance  # noqa: E402
+
+
+def light_kind(colour: str) -> bool:
+    """Whether ``colour``'s dark header is a light band with ink words (Ruling 4702)."""
+    return dark_header(colour, DARK_BG)[1] == INK
+
+
+def test_the_light_band_needs_its_own_chroma():
+    """Ruling 4761a: a light band only from chroma .06, which tan (.064) passes; below it round 82's
+    dark band, with the page's text. #989888 took a light band and #989898 a dark one before, and
+    ivory a dark one but cream a light one."""
+    assert LIGHT_BAND_CHROMA == 0.06
+    assert 0.06 <= _oklch("#d2b48c")[1] < 0.065 and light_kind("#d2b48c")
+    for colour in ("#989888", "#989898", "#fffff0", "#fffdd0"):
+        band, words = dark_header(colour, DARK_BG)
+        assert (band, words) == (dark_band(colour, DARK_BG), step_until(DARK_TEXT, WHITE, [band])), colour
+
+
+# Off-whites by their CSS names: ivory, cream, beige, linen, old lace, cornsilk, lemon chiffon, floral
+# white, antique white, seashell, and a few paper and sand tones; khaki-grey and a warm grey.
+OFF_WHITES = ["#fffff0", "#fffdd0", "#f5f5dc", "#faf0e6", "#fdf5e6", "#fff8dc", "#fffacd", "#fffaf0", "#faebd7",
+              "#fff5ee", "#f5f0e1", "#faf3e0", "#fff8e0", "#e8dcc4", "#c3b091", "#989888"]
+
+
+def near_the_greys() -> list[str]:
+    """Every colour within 16 levels of a grey in red and blue (green the grey), the grey in steps of
+    four: 5,184 colours, from the greys out to chroma .07."""
+    found = []
+    for grey in range(0, 256, 4):
+        for red, blue in product(range(-16, 17, 4), repeat=2):
+            found.append("#%02x%02x%02x" % (min(255, max(0, grey + red)), grey, min(255, max(0, grey + blue))))
+    return list(dict.fromkeys(found))
+
+
+def test_near_greys_and_off_whites_keep_the_dark_band():
+    """Ruling 4761a's sweep: every off-white above and every near-grey (chroma below .04) takes
+    round 82's dark band, and so does every colour closer than ΔE .02 to one of them, so a near-grey
+    and a colour that looks almost the same never get different kinds of band."""
+    for colour in OFF_WHITES:
+        assert not light_kind(colour), colour
+    colours = [(colour, _oklch(colour), light_kind(colour)) for colour in near_the_greys()]
+    colours.sort(key=lambda item: item[1][0])
+    lightness = [item[1][0] for item in colours]
+    from bisect import bisect_left, bisect_right
+    pairs = 0
+    for colour, (lit, chroma, _hue), kind in colours:
+        if chroma >= 0.04:
+            continue
+        assert not kind, colour
+        for other, _oklch_other, other_kind in colours[bisect_left(lightness, lit - 0.02):bisect_right(lightness, lit + 0.02)]:
+            if other != colour and colour_distance(colour, other) < 0.02:
+                pairs += 1
+                assert other_kind == kind, (colour, other)
+    assert pairs > 10000

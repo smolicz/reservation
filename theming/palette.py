@@ -47,9 +47,11 @@ DARK_BAND_LIGHTNESS = 0.45
 GREY_CHROMA = 0.02
 DARK_BAND_FLOOR = 1.5
 # Light yellow to orange keep a light band on a dark page, with ink words (Rulings 4702, 4723): OKLCH
-# hues from 50° to 120°, lightness from LIGHT_BAND_FROM; the band at no more than LIGHT_BAND_LIGHTNESS.
+# hues from 50° to 120°, lightness from LIGHT_BAND_FROM, chroma from LIGHT_BAND_CHROMA (Ruling 4761a:
+# creams and warm greys keep the dark band, tan passes); the band at no more than LIGHT_BAND_LIGHTNESS.
 LIGHT_BAND_HUES = (50.0, 120.0)
 LIGHT_BAND_FROM = 0.64
+LIGHT_BAND_CHROMA = 0.06
 LIGHT_BAND_LIGHTNESS = 0.78
 # The tinted button (Rulings 3904, 3930): the club colour's share in the card colour, from 10 % to
 # 40 % in 2 % steps, the first that stands BUTTON_TINT_MIN from everything the button sits on;
@@ -300,12 +302,14 @@ def dark_band(accent: str, bg: str) -> str:
 @lru_cache(maxsize=64)  # the pages build their theme per request
 def dark_header(colour: str, bg: str) -> tuple[str, str]:
     """The (band, words) of a header in ``colour`` on a dark page whose page is ``bg`` (Rulings 4702,
-    4723). A light yellow to orange (chroma GREY_CHROMA or more, OKLCH hue within LIGHT_BAND_HUES,
-    lightness LIGHT_BAND_FROM or more) has no dark version that reads as itself, only olive or
-    brown: its band stays light, its hue and chroma at no more than LIGHT_BAND_LIGHTNESS, with ink
-    words. Every other colour's band is ``dark_band``, with the page's text stepped to 4.5:1."""
+    4723). A light yellow to orange (chroma LIGHT_BAND_CHROMA or more, OKLCH hue within
+    LIGHT_BAND_HUES, lightness LIGHT_BAND_FROM or more) has no dark version that reads as itself, only
+    olive or brown: its band stays light, its hue and chroma at no more than LIGHT_BAND_LIGHTNESS, with
+    ink words. Every other colour's band is ``dark_band``, with the page's text stepped to 4.5:1: a
+    cream or a warm grey too, which looks almost like a grey and gets a grey's kind of band (Ruling
+    4761a)."""
     lightness, chroma, hue = _oklch(colour)
-    if chroma >= GREY_CHROMA and LIGHT_BAND_HUES[0] <= hue <= LIGHT_BAND_HUES[1] and lightness >= LIGHT_BAND_FROM:
+    if chroma >= LIGHT_BAND_CHROMA and LIGHT_BAND_HUES[0] <= hue <= LIGHT_BAND_HUES[1] and lightness >= LIGHT_BAND_FROM:
         return _oklch_colour(min(lightness, LIGHT_BAND_LIGHTNESS), chroma, hue), INK
     band = dark_band(colour, bg)
     return band, step_until(DARK_TEXT, WHITE, [band])

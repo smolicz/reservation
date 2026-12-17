@@ -9,7 +9,8 @@ import pytest
 from theming import palette
 from theming.palette import (
     BLACK, DARK_BAND_FLOOR, DARK_BAND_LIGHTNESS, DARK_BG, DARK_CARD, DARK_TEXT, GREY_CHROMA, INK,
-    LIGHT_BAND_FROM, LIGHT_BAND_HUES, LIGHT_BAND_LIGHTNESS, TEXT_MIN, WHITE, _channels, _oklch, _oklch_colour,
+    LIGHT_BAND_CHROMA, LIGHT_BAND_FROM, LIGHT_BAND_HUES, LIGHT_BAND_LIGHTNESS, TEXT_MIN, WHITE, _channels, _oklch,
+    _oklch_colour,
     _srgb, build_palettes, contrast, dark_band, dark_header, pattern_colour, step_until,
 )
 from theming.presets import PRESETS
@@ -52,14 +53,15 @@ def lifted(band: str, bg: str) -> bool:
 
 def test_the_constants():
     assert (DARK_BAND_LIGHTNESS, GREY_CHROMA, DARK_BAND_FLOOR) == (0.45, 0.02, 1.5)
-    # The light band (Ruling 4702), from .64 (Ruling 4723).
+    # The light band (Ruling 4702), from .64 (Ruling 4723), from chroma .06 (Ruling 4761a).
     assert (LIGHT_BAND_FROM, LIGHT_BAND_LIGHTNESS, LIGHT_BAND_HUES) == (0.64, 0.78, (50, 120))
+    assert LIGHT_BAND_CHROMA == 0.06
 
 
 def light_band(accent: str) -> bool:
-    """A light yellow to orange, whose dark header stays light (Rulings 4702, 4723)."""
+    """A light yellow to orange, whose dark header stays light (Rulings 4702, 4723, 4761a)."""
     lightness, chroma, hue = _oklch(accent)
-    return chroma >= GREY_CHROMA and LIGHT_BAND_HUES[0] <= hue <= LIGHT_BAND_HUES[1] and lightness >= LIGHT_BAND_FROM
+    return chroma >= LIGHT_BAND_CHROMA and LIGHT_BAND_HUES[0] <= hue <= LIGHT_BAND_HUES[1] and lightness >= LIGHT_BAND_FROM
 
 
 @pytest.mark.parametrize("accent", list(PINS))
@@ -94,7 +96,8 @@ def test_the_sweep(tinted):
     gamut allows, the lightness at most the club colour's and 0.45, unless the floor (Ruling 3701b)
     lifted it, and then no more than it needs; today's text, at least 4.5:1; a grey stays grey.
     Since round 92 a light yellow to orange keeps a light band, at most .78, with ink words
-    (Rulings 4702, 4723): 73 of the 743."""
+    (Rulings 4702, 4723): 66 of the 743, from chroma .06 (Ruling 4761a; 73 before, with the creams and
+    warm greys #a0a080, #c0a080, #c0c0a0, #e0c0a0, #e0e0c0, #ffe0c0 and #ffffe0)."""
     light_bands = 0
     for accent in SWEEP:
         _light, dark = build_palettes(accent, tinted, coloured_header=True)
@@ -124,7 +127,7 @@ def test_the_sweep(tinted):
         if lightness > min(club_lightness, DARK_BAND_LIGHTNESS) + 0.005:
             # Lifted by the floor, in OKLCH (Ruling 3750a): a hundredth lower falls short.
             assert not lifted(_oklch_colour(lightness - 0.01, club_chroma, club_hue), dark.bg), accent
-    assert light_bands == 73
+    assert light_bands == 66
 
 
 def test_a_grey_stays_grey_whatever_its_shade():
