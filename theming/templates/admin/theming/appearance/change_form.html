@@ -184,7 +184,7 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
   <div class="appearance-preset-row" role="group" aria-labelledby="appearance-feel-heading" aria-describedby="appearance-feel-help">
   {% for feel in feels %}
     <button type="button" class="appearance-preset" aria-pressed="false" data-corners="{{ feel.corners }}" data-card_style="{{ feel.card_style }}" data-buttons="{{ feel.buttons }}" data-edge="{{ feel.edge }}" data-pattern="{{ feel.pattern }}">
-      {% include "admin/theming/appearance/_look_thumb.html" with thumb=feel.thumb %}<span class="appearance-preset-label">{{ feel.label }}</span>
+      {% include "admin/theming/appearance/_look_thumb.html" with thumb=feel.thumb %}{{ feel.label }}
     </button>
   {% endfor %}
     {# Translators: the last button of the row «Feel» in the Appearance editor: it puts the corners, cards, buttons, edge and pattern back as they were before a feel was pressed. #}

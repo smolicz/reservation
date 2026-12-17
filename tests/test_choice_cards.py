@@ -619,8 +619,8 @@ def test_the_feel_row_follows_the_saved_looks_with_a_picture_each(admin_client):
             'aria-describedby="appearance-feel-help">') in row
     found = re.findall(r'<button type="button" class="appearance-preset" aria-pressed="false" data-corners="(\w+)" '
                        r'data-card_style="(\w+)" data-buttons="(\w+)" data-edge="(\w+)" data-pattern="(\w+)">\s*'
-                       r'<span class="look-thumb ([^"]*)" style="([^"]*)" aria-hidden="true">.*?'
-                       r'<span class="appearance-preset-label">(\w+)</span>', row, re.S)
+                       r'<span class="look-thumb ([^"]*)" style="([^"]*)" aria-hidden="true">.*?</span></span></span>'
+                       r'(\w+)\n    </button>', row, re.S)
     saved = _look_of(Appearance.objects.get())
     expected = []
     for feel_set in FEELS:

@@ -230,7 +230,7 @@ form, and **See the previews** at the top jumps there.
     that is not saved. Only in this browser, until …» with **End preview**; a session
     page wears it too. On the computer the home page keeps the saved colour. Tap **End
     preview**: the phone shows the saved look again.
-19. Under the ready-made styles (after **Recently used**), press **Try a new look** a few
+19. Under the ready-made styles (after **Feel**), press **Try a new look** a few
     times.
     **Expect:** each press puts a new mix of colours, fonts, corners, cards, header and
     pattern into the fields and the previews, with «A new look is in the previews. Save
@@ -249,10 +249,10 @@ form, and **See the previews** at the top jumps there.
 20. Point at the header in the light home preview, then click it.
     **Expect:** a dashed outline with «Header» round it; the page jumps to **Header**,
     which has the focus and is outlined for two seconds.
-    Then, with sessions coming up, click into **Buttons** (under **Shapes and header**) and
-    choose **Outlined**; press Tab on to **Motion** and choose **Rise**.
-    **Expect:** at the click both page previews scroll to the session's button and ring it
-    for two seconds, and after the choice they show it again, outlined; the email preview,
+    Then, with sessions coming up, click the **Outlined** card under **Buttons** (under
+    **Shapes and header**); press Tab on to **Motion** and choose **Rise**.
+    **Expect:** both page previews scroll to the session's button and ring it for two
+    seconds, and after the reload they show it again, outlined; the email preview,
     the page and the preview column stay where they are. Choosing **Rise** keeps the
     previews where they were. Choose **Large picture** under **How the picture sits** while
     **Show** is on **Session page**: the switch goes to **Home page** once and the previews
@@ -295,6 +295,33 @@ form, and **See the previews** at the top jumps there.
     yellow club colour such as `#f2c400` saved, the links swatch says it is made darker,
     and white on the club colour reads «1.6 ✗ too weak». In German the numbers have a
     comma («4,5»).
+24. Look at the choices under **Colours**, **Letters** and **Shapes and header**.
+    **Expect:** **Background**, **Font**, **Font for headings**, **Headings**, **Corners**,
+    **Cards**, **Buttons**, **Pattern** and **Edge of the header** are cards, a few to a
+    row, each with a small picture in the saved colours: the page and a card for each
+    background, «Aa» in each font (**Same as the text** in the font chosen above it, and it
+    follows when you click another), corners and cards in their shapes, a button in each
+    style, the header band with each pattern and edge. The chosen card has a dark border
+    and bold words. Click **Round** under **Corners**: the cards and buttons in their
+    pictures take round corners and the previews follow. Then press Tab from **Text size**:
+    the focus is on the chosen corners card with a ring; the arrow keys choose the next
+    card (and the previews follow), Tab goes on to **Cards**. Press Enter on a card: nothing
+    is saved. Without a font of your own, **Font for headings** shows no card for it. On a
+    phone the cards wrap and nothing scrolls sideways. In Windows' high contrast (forced
+    colours) the chosen card has the system's highlight border. Someone who may only view
+    the appearance sees the choices as words.
+25. Under **Recently used** (or the ready-made styles), look at **Feel**.
+    **Expect:** **Calm**, **Friendly**, **Playful** and **Sporty**, each with a picture of
+    the saved look in its shapes, and a line of help; the one the form is in shows pressed.
+    Press **Playful**: **Corners**, **Cards**, **Buttons**, **Pattern** and **Edge of the
+    header** change to round, bold, bold, confetti and wave (pattern and edge show in the
+    previews with a coloured header), the colours and letters stay, the previews start at
+    the top, **Playful** shows pressed and **As before** appears. Press **Sporty**, then
+    **As before**: your own five shapes are back and **As before** shows pressed. Press
+    **Playful**, then a ready-made style: no feel shows pressed. Press **Playful**, tick
+    **Shapes and header** under **Keep** and press **Try a new look**: the shapes stay and
+    **Playful** stays pressed. Save with **Playful**, then change a shape and save again:
+    under **Recently used** the earlier look says «Feel: Playful».
 
 ## 3. Sessions
 

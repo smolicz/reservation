@@ -490,8 +490,19 @@ previews** at the top.
   goes well together: each pairs the club colour with a second colour, and
   the text with a different font for headings. Their buttons show both
   colours.
-- **Try a new look:** right under the ready-made styles (and **Your styles**
-  and **Recently used**, when there are some), before **Your club**, **Try a
+- **Feel:** after the ready-made styles (and **Your styles** and **Recently
+  used**, when there are some), four buttons set the corners, the cards, the
+  buttons, the header's edge and its pattern in one click: **Calm**,
+  **Friendly**, **Playful** and **Sporty**, each pictured in the saved look.
+  The colours, the letters, the header and the rest stay as they are, and
+  each of the five can still be changed on its own below. The edge and the
+  pattern show only with a coloured header. The button of the feel the form
+  is in shows pressed. After the first press, **As before** puts back the
+  five as they were before it (one step, the latest of your own); it hides
+  while the form is in neither, for example after **Back** under **Try a
+  new look**. An earlier look in one of the feels says so under **Recently
+  used**, such as "Feel: Playful".
+- **Try a new look:** right under **Feel**, before **Your club**, **Try a
   new look** mixes the colours, the letters, the shapes and the header into a
   new look whose parts go together, straight into the fields and the
   previews; press again for another. The previews then start at the top of
@@ -590,6 +601,15 @@ previews** at the top.
   second colour** removes it. It is adjusted for readability like the club
   colour, in light and in dark mode. The ready-made styles set it: Alpine,
   Meadow and Harbour their own, the others none.
+- **Choices you can see:** the background, the font, the font for headings,
+  the headings, the corners, the cards, the buttons, the pattern and the
+  header's edge are cards, each with a small picture of the choice in the
+  saved look's colours (the letters "Aa" in each font, a card in each
+  corner, the band with each pattern and edge). Click a card, or Tab to the
+  chosen one and move with the arrow keys; the previews follow. Enter on a
+  card does not save the page. In forced colours the chosen card keeps its
+  border; organisers who may only view the appearance see the choices as
+  words.
 - **Background**, **Font** and **Corners:** a plain or lightly tinted
   background, or **Soft glow** (two faint glows from the top corners, the club
   colour on the left and the second colour, or the club colour again, on the
