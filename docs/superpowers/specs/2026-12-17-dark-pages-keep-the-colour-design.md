@@ -60,3 +60,77 @@ is only dimmed to .85: mean luminance 0.375, the brightest block of the page.
   pictures and at most about 0.25 mean luminance.
 - tint.css may grow to 1400 bytes. Light pages, «always light» and forced colours are as
   before.
+
+## 4. What the builder decided (Rulings 3750a–3750g)
+
+The ten colours of the builder check, dark header on the plain page (the tinted page gives the
+same header for all ten); text is the header's text (#e7ecea for all), card #1b2225, page #121719:
+
+| Club colour | Dark header before | After | OKLCH (L C h) | Text | To the card | To the page |
+|---|---|---|---|---|---|---|
+| #b5452b rust | #43251e | #97280b | .450 .151 34.5 | 6.70 | 2.02 | 2.26 |
+| #f4a300 amber | #564112 | #754b00 | .450 .096 72.6 | 6.36 | 2.12 | 2.38 |
+| #1f6f4a green | #163128 | #106541 | .450 .097 159.1 | 5.94 | 2.27 | 2.55 |
+| #2a5bd7 blue | #192b52 | #1846c1 | .451 .198 264.1 | 6.55 | 2.06 | 2.31 |
+| #7b46b8 violet | #322549 | #6932a3 | .450 .174 302.1 | 6.80 | 1.99 | 2.22 |
+| #c2185b raspberry | #47172d | #9f0046 | .451 .181 6.0 | 6.86 | 1.97 | 2.20 |
+| #6b6b6b grey | #2d3032 | #555555 | .450 0 – | 6.24 | 2.16 | 2.42 |
+| #000000 black | #25282a | #3e3e3e | .364 0 – | 8.96 | 1.51 | 1.69 |
+| #ffffff white | #595d5e | #555555 | .450 0 – | 6.24 | 2.16 | 2.42 |
+| #0b7a75 teal | #103535 | #00635f | .451 .078 189.9 | 5.96 | 2.27 | 2.54 |
+
+Each hue is within 1.1° of the club colour's; amber, raspberry and teal lose chroma only where
+the gamut ends at L .45.
+
+- **3750a – The floor lifts in OKLCH, not towards white.** The plan's
+  `step_until(band, WHITE, [bg, DARK_CARD], 1.5)` mixes a dark club colour with white per
+  channel, the greying this round removes: over test_header_style's 743 colours, plain and
+  tinted, 46 headers turned more than 3° (navy #000020 became grey-violet #3d3d56, 20°, chroma
+  .076 → .043). `dark_band` instead raises the lightness, by bisection, to the lowest at which
+  the band is 1.5:1 from the cards and the page, in the club colour's hue and chroma: no header
+  of the sweep turns more than 2.3°. Navy #0b2545 gives #243f61 (white: #2d445f), maroon #4a0e0e
+  #682b27 (#633030), dark green #013220 #184632 (#1a4636); black a mid-dark grey, #3e3e3e. The
+  floor is the plan's 1.5:1 from both, which holds the spec's 1.2:1 from the page; 55 of the 743
+  colours are lifted. Below the cards' luminance nothing reaches 1.5:1, so the search starts at
+  the band and only goes up.
+- **3750b – How it is written and tested.** `_oklch` gives the hue in degrees; `_srgb` returns
+  None outside the gamut (a tolerance of .0005 in linear light); `_oklch_colour` bisects the
+  chroma down. `dark_band` is cached like the glow and paper palettes (the pages build their
+  theme per request). tests/test_dark_band.py pins the ten colours (header, text, pattern, plain
+  and tinted) and over the sweep checks: the hue within 3° where the club colour has chroma (at
+  most 2.3°; on the 4096-colour 17-step grid two greyish browns, #332222 and #443333, chroma .025,
+  turn 3.2° and 3.8° by one level of rounding), the chroma the club colour's unless the gamut
+  ends, the lightness at most the club colour's and .45 + .005 or, when lifted, a hundredth lower
+  falls short of the floor, the text the page's own at 4.5:1 or more, greys grey, the OKLCH round
+  trip within one level. The light palettes, and the dark ones without the header, its text and
+  its pattern, are pinned by hash as at the base commit (3008 palettes).
+- **3750c – The header stands about 2:1 from the notice band, not 2.6–3:1.** The prototype's
+  2.6–3:1 was measured without the 0.45 cap (3701a), whose darker header stands 1.97–2.27:1 from
+  the cards for nine of the ten colours, 1.79:1 for the slate ready-made colour (its own colour at L
+  .405) and 1.51:1 for black (the floor). Measured in Chromium with the wave edge on the check
+  database copy: rust 2.02:1 and blue 2.06:1 from the band in plain, tinted, glow and paper,
+  1.00–1.07:1 before; the band's computed background is --card (#1b2225) in all eight. The tests
+  ask 2.0:1 for rust and blue.
+- **3750d – The rule goes at midnight with the notice.** The notice is decided per call (Ruling
+  506) and the rule follows `theme.notice`, so after the notice's last day neither the band nor
+  the rule is on the page; nothing waits for the next save. The editor's previews show the notice
+  whatever its date (Ruling 507), and the dark preview has the rule with it.
+- **3750e – The browser checks are measurements, not suite tests.** The suite has no browser
+  (Playwright here is Node's, outside the project); the band's computed colour, the cover's
+  luminance and the forced-colour filters were measured with scratch scripts on the check
+  database copy and are written here. The suite pins the CSS: where the rule sits, that it is
+  there exactly with a notice and only in dark CSS, that site.css's `.notice-band` (0,1,0) is the
+  only other rule colouring the band, and tint.css's declarations.
+- **3750f – Forced colours keep .85.** The dark rules dim with `brightness(var(--dim, .7))`, and
+  the forced-colours block sets `.cover-duo { --dim: .85; }`: there the picture is shown as taken
+  and the wrapper's dimming stands for site.css's (Rulings 1850f, 1861), so a dark page in forced
+  colours dims it as before. In Chromium, of the twelve cases (auto, always dark, always light ×
+  light and dark device × forced colours or not) only the three dark ones without forced colours
+  compute differently. tint.css is 1386 of 1400 bytes.
+- **3750g – The deep layer is 45 %.** Mean relative luminance of the cover's box, dark, 1280 px,
+  the check database copy (rust #b4462b, paper, beside, duo): 30 % 0.178 (the builder check had
+  0.176), 35 % 0.182, 40 % 0.189, 45 % 0.196 (50 %, outside the range, 0.201); before 0.376.
+  45 % is the highest share of the range, well within 0.25. The page's other pictures on the same
+  page: the spotlight's 0.075, the session thumbnails 0.426, 0.083 and 0.427 (mean 0.253), so the
+  cover is no brighter than they are; it reads as a dimmed picture, no longer the page's brightest
+  block. Light pages are pixel-identical (rust, amber and blue at 1280).
