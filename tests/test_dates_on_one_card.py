@@ -501,7 +501,7 @@ def test_the_chips_words(client, in_2030):
         f"Thu 28 Mar, {full_date(free)}",
         f"Thu 4 Apr 1 left, {full_date(one)}, 1 place left",
     ]
-    assert '<span class="date-state chip-wait">3 left</span>' in found[0]
+    assert '<span class="date-state chip-few">3 left</span>' in found[0]  # Ruling 3521
     assert '<span class="date-state chip-wait">Waiting list</span>' in found[1]
     assert "date-state" not in found[2]
     assert roomy.title in html
@@ -511,7 +511,7 @@ def test_more_than_three_left_has_no_colour(client, in_2030):
     sessions = weekly(3, max_people=10)
     html = home(client)
     assert [visible(chip) for chip in chips(html)] == ["Thu 14 Mar 10 left", "Thu 21 Mar 10 left"]
-    assert '<span class="date-state">10 left</span>' in chips(html)[0]
+    assert '<span class="date-state chip-free">10 left</span>' in chips(html)[0]  # Ruling 3521
     assert sessions
 
 

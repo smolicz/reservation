@@ -1,4 +1,5 @@
-"""Polish after round 40: few places left, and row text that wraps well (Rulings 580-582)."""
+"""Polish after round 40: few places left, and row text that wraps well (Rulings 580-582); the
+chips' own colours and icons since round 80 (Ruling 3521)."""
 import re
 from datetime import timedelta
 from pathlib import Path
@@ -29,25 +30,30 @@ def places_chip(client):
 
 
 @pytest.mark.parametrize("max_people, taken, cls, text", [
-    (10, 0, "chip chip-ok", "10 places left"),
-    (10, 6, "chip chip-ok", "4 places left"),
-    (10, 7, "chip chip-wait", "3 places left"),  # Ruling 580: a family of four no longer fits
-    (10, 9, "chip chip-wait", "1 place left"),
-    (3, 0, "chip chip-wait", "3 places left"),
+    (10, 0, "chip chip-free", "10 places left"),  # Ruling 3521: an outline, not green
+    (10, 6, "chip chip-free", "4 places left"),
+    (10, 7, "chip chip-few", "3 places left"),  # Ruling 580: a family of four no longer fits
+    (10, 9, "chip chip-few", "1 place left"),
+    (3, 0, "chip chip-few", "3 places left"),
 ])
 def test_few_places_left_turn_the_chip_amber(client, max_people, taken, cls, text):
     a_session(max_people, taken)
     assert places_chip(client) == (cls, text)
 
 
-def test_few_places_keep_the_people_icon_not_the_clock(client):
-    """Ruling 581: the colour says «soon gone», the icon still says «places»: the clock stays
-    the full session's (waiting list)."""
-    a_session(10, 8)
+def icon(name):
+    return (Path(__file__).resolve().parent.parent / f"signups/templates/signups/icons/{name}.svg").read_text().strip()
+
+
+@pytest.mark.parametrize("max_people, taken, cls, shown", [
+    (10, 8, "chip-few", "alert"), (10, 2, "chip-free", "users"), (2, 2, "chip-wait", "clock")])
+def test_each_state_has_its_own_icon(client, max_people, taken, cls, shown):
+    """Ruling 3521 (superseding 581's «the people icon»): few left the alert, places free the
+    people, the waiting list the clock, so the three never look alike."""
+    a_session(max_people, taken)
     html = client.get("/", **EN).content.decode()
-    chip = re.search(r'<span class="chip chip-wait">(.*?)</span>', html, re.S).group(1)
-    users = (Path(__file__).resolve().parent.parent / "signups/templates/signups/icons/users.svg").read_text().strip()
-    assert chip.startswith(users) and chip.endswith("2 places left")
+    chip = re.search(rf'<span class="chip {cls}">(.*?)</span>', html, re.S).group(1)
+    assert chip.startswith(icon(shown))
 
 
 def test_a_full_session_is_unchanged(client):

@@ -120,14 +120,14 @@ def test_home_card_shows_the_word_as_first_chip(client, monkeypatch, starts, hou
     assert chips[0] == "chip chip-soon"
     assert re.search(rf'<span class="chips">\s*<span class="chip chip-soon"><svg.*?</svg>{word}</span>', html, re.S)
     if word != "Happening now":  # a running session shows no places
-        assert "chip chip-ok" in chips and chips.index("chip chip-ok") > 0
+        assert "chip chip-free" in chips and chips.index("chip chip-free") > 0
 
 
 def test_word_comes_before_the_example_chip(client, monkeypatch):
     freeze(monkeypatch, local(2026, 12, 16, 9, 0))
     sess(local(2026, 12, 16, 18, 0), max_people=10, is_example=True)
     chips = re.findall(r'<span class="(chip [^"]*)">', home(client))
-    assert chips == ["chip chip-soon", "chip chip-neutral", "chip chip-ok"]
+    assert chips == ["chip chip-soon", "chip chip-neutral", "chip chip-free"]
 
 
 @pytest.mark.parametrize("starts, icon", [

@@ -94,7 +94,7 @@ def test_home_shows_welcome_text_and_places(client):
     html = page(client, "/")
     assert "Hallo &lt;Familien&gt;<br>Willkommen" in html and "<Familien>" not in html
     assert "5 places left" in html
-    # Families can still join the waiting list: amber and a clock, not red and a cross.
+    # Families can still join the waiting list: violet and a clock, not red and a cross (Ruling 3521).
     assert re.search(r'class="chip chip-wait">.*?Full, waiting list open</span>', html, re.S)
     assert html.count('class="date-tile"') == 3
     assert html.count('class="chip ') == 2  # nothing for the session without a maximum

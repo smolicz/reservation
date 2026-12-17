@@ -114,7 +114,7 @@ def test_the_home_page_is_byte_identical(client, layout, spotlight):
     now, before = home_now_and_before(client)
     assert now == before
     assert now.count('class="card session-card"') >= 6
-    assert "chip-neutral" in now and "chip-wait" in now and "chip-ok" in now and "chip-soon" in now
+    assert "chip-neutral" in now and "chip-wait" in now and "chip-free" in now and "chip-soon" in now
     assert 'role="listitem"><span aria-hidden="true">+1</span>' in now
     if layout == "cards":  # both the eager and the lazy branch are taken
         thumbs = re.findall(r'<img class="session-thumb"[^>]*>', now)

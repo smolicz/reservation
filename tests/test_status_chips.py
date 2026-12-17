@@ -192,3 +192,37 @@ def test_every_family_page_links_it_once_after_site_css(client):
         assert html.count(STATUS_LINK) == 1, url
         assert head(html)[head(html).index(SITE_LINK) + len(SITE_LINK):].lstrip().startswith(STATUS_LINK), url
 
+
+
+# --- the chips' markup (Rulings 3521, 3525, 3526) ------------------------------------------
+
+TEMPLATES = ROOT / "signups/templates/signups"
+
+
+def test_the_families_pages_use_the_three_states_and_no_green_or_red_chip():
+    """chip-ok and chip-bad stay in site.css, unused by the families' pages (Ruling 3525)."""
+    for template in TEMPLATES.rglob("*.html"):
+        source = template.read_text(encoding="utf-8")
+        assert "chip-ok" not in source and "chip-bad" not in source, template.name
+    chips = (TEMPLATES / "_session_chips.html").read_text(encoding="utf-8")
+    assert 'chip-few">{% include "signups/icons/alert.svg" %}' in chips
+    assert 'chip-free">{% include "signups/icons/users.svg" %}' in chips
+    assert '<span class="chip chip-wait">{% include "signups/icons/clock.svg" %}' in chips
+    date = (TEMPLATES / "_date_chip.html").read_text(encoding="utf-8")
+    assert 'class="date-state chip-wait"' in date and "chip-few{% else %}chip-free" in date
+
+
+@pytest.mark.django_db
+def test_the_manage_pages_waiting_list_is_the_chips_violet(client):
+    """Ruling 3526: «On the waiting list» takes the waiting list's colour; «Waiting for
+    confirmation» stays amber (site.css)."""
+    from signups.models import Signup
+
+    session = make_session(title="Crafts", max_people=2)
+    make_signup(session, adults=1, children=1)
+    waiting = make_signup(session, status=Signup.Status.WAITING)
+    html = client.get(reverse("manage", args=[waiting.token]), **EN).content.decode()
+    assert '<span class="chip status-waiting">' in html
+    assert declarations(".chip-wait, .status-waiting")["background"] == "var(--wait-bg)"
+    site = SITE_CSS.read_text(encoding="utf-8")
+    assert ".status-pending, .status-waiting, .hero-wait, .chip-wait { color: var(--warn); background: var(--warn-bg); }" in site

@@ -205,7 +205,7 @@ def test_home_card_chips_share_one_row(client):
     body = client.get("/", **EN).content.decode()
     gym_card = body.split("Parent-and-child gym", 1)[1].split("</a>", 1)[0]
     row = gym_card.split('<span class="chips">', 1)[1]
-    assert "chip-neutral" in row and "chip-ok" in row
+    assert "chip-neutral" in row and "chip-free" in row
 
 
 # ---- Drawn pictures (round 4) ----

@@ -593,14 +593,27 @@ def session_page_before_round_74(html: str) -> str:
 
 
 STATUS_SHEET = '\n  <link rel="stylesheet" href="/static/signups/status.css">'
+ICON = {name: (ROOT / f"signups/templates/signups/icons/{name}.svg").read_text(encoding="utf-8").strip()
+        for name in ("alert", "users")}
+# Round 80's chips and their markup before (Ruling 3521): places free was chip-ok, few left
+# chip-wait with the people icon, and a date chip's roomy state had no class.
+CHIPS_BEFORE_80 = (
+    ('<span class="chip chip-free">', '<span class="chip chip-ok">'),
+    ('<span class="chip chip-few">' + ICON["alert"], '<span class="chip chip-wait">' + ICON["users"]),
+    ('<span class="date-state chip-few">', '<span class="date-state chip-wait">'),
+    ('<span class="date-state chip-free">', '<span class="date-state">'),
+)
 
 
 def before_round_80(html: str) -> str:
     """A family page (or its preview) as before round 80: the status chips' sheet, linked on a
-    line of its own right after site.css (Ruling 3521), taken out, found exactly once, so the
-    hashes still say that nothing else changed."""
+    line of its own right after site.css, taken out, found exactly once, and the chips' classes
+    and icons as they were (Ruling 3521), so the hashes still say that nothing else changed."""
     assert html.count(STATUS_SHEET) == 1
-    return html.replace(STATUS_SHEET, "")
+    html = html.replace(STATUS_SHEET, "")
+    for now, before in CHIPS_BEFORE_80:
+        html = html.replace(now, before)
+    return html
 
 
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
