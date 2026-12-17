@@ -577,9 +577,11 @@ def test_welcome_and_calendar_cards_end_at_the_grids_edge():
 
 
 def test_the_welcome_text_keeps_a_reading_measure():
-    """Ruling 3227: the card is wide, its text about 65 characters a line, the plain text and the
-    headline's words alike; the logo stays at the start (the card's flex row is site.css's)."""
+    """Rulings 3227, 3260e: the card is wide, its text about 65 characters a line, the plain text
+    and the headline's words alike; the logo stays at the start (the card's flex row is
+    site.css's). 52ch, because ch is the width of «0», wider than the average letter: 65ch gave
+    81-94 characters a line, 52ch gives about 60-75 in every font of the editor."""
     text = css()
-    measure = ".welcome > p, .welcome-words { max-width: 65ch; }"
+    measure = ".welcome > p, .welcome-words { max-width: 52ch; }"
     assert text.count(measure) == 1 and measure in top_level(text)
     assert text.index(measure) > text.index(".welcome, .subscribe { max-width: none; }")

@@ -89,7 +89,8 @@ PAPER_CSS = "html body{background:var(--grain) 0 0/200px 200px,var(--bg)}html bo
 
 # A dark logo on a dark page (Rulings 3201, 3224): the club-colour header's white plate
 # (site.css), for the header's logo and the welcome card's own (not the beside cover's picture).
-PLATE_CSS = ".brand img,.welcome>img{background:#fff;padding:4px;border-radius:min(var(--radius),8px)}"
+# On screens only (Ruling 3260c): printed from a dark device the logo keeps its size.
+PLATE_CSS = "@media screen{.brand img,.welcome>img{background:#fff;padding:4px;border-radius:min(var(--radius),8px)}}"
 
 
 def grain_url(palette: Palette) -> str:

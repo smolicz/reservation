@@ -211,3 +211,60 @@ unchanged. One new msgid, the dark mode's help (3250h).
   migration test migrates from 0029 to 0030 with the migration executor.
 - **3260g — the dead rules stay.** cards.css's 34rem and 55rem rules are pinned by Ruling
   327's tests; no change.
+- **3260h — the picture's border is not the page.** The outline is the ink with a transparent
+  pixel of the logo's own in the 5 × 5 square around it at the probe size (`PLATE_OUTLINE = 2`,
+  `MaxFilter(5)` on the transparency, `ImageChops.darker` with the ink); ink that runs into the
+  picture's border is not outline there. A tightly cropped logo's border is the same ink as its
+  outline elsewhere (the letters' tops, a disc's four points). Pinned on a 100 × 100 picture,
+  transparent above, ink below: its outline is the two rows under the transparency, 200 pixels;
+  100 of them dark gives the plate, 98 none; one white row over dark ink, half lost, the plate;
+  two white rows, none, however dark the 48 rows under them.
+- **3260i — the table, as tested.** `test_what_the_outline_tells` (13 rows) replaces 3250a's
+  known limit; slate is #475569 (2.13:1 on the dark card), orange #f97316 (5.75:1), the badge
+  and the shields as drawn in the review's scripts. One row more than the review's list: the
+  full-colour shield with an 8 px black outline gets the plate (its black edge vanishes on a
+  dark page; on the plate the crest looks as drawn). Measured, outline lost / ink lost, the
+  ink's share's decision → the outline's: the demo as the tests draw it 100 / 76.0 %, plate →
+  plate (the tour's file 100 / 79.4 %, plate → plate); navy words 100 / 100, plate → plate;
+  white words 0 / 0, none → none; white words + larger red disc 27.7 / 56.1, plate → none;
+  white words + green #1f6f5c disc 27.7 / 56.1, plate → none; black words + larger yellow disc
+  72.3 / 20.0, none → plate; the navy-ringed badge with white letters 100 / 49.7, none → plate;
+  slate words + orange disc 72.3 / 20.0, none → plate; the shield without outline 0 / 2.3,
+  none → none; the shield with a black outline 100 / 17.8, none → plate; opaque PNG and JPEG,
+  no transparency, none → none; red words 100 / 100, plate → plate. The other pins of 3250a
+  stand (2 % transparent, alpha 127/128, #6a6a6a lost and #6b6b6b kept, a little dark ink on a
+  large transparent picture: plate).
+- **3260j — time.** Best of five: 4.4–5.0 ms for the table's logos, 0.5–1.1 ms for the opaque
+  ones (they stop at the gate); a 4000 × 4000 PNG and WebP 201 and 275 ms, nearly all of it the
+  opening (the ink's share: 187 and 262 ms); the review's 511 px gradient 3.7 ms (78 ms: the
+  outline has far fewer colours than the ink); random noise with alpha, 511 × 511 (1 MB, more
+  than an upload holds), 652 ms (706 ms). Once, at save.
+- **3260k — the tests that can fail.** The large-logo test spies on `open_logo`: the probe of a
+  4000 × 1600 logo is 267 × 107 (reduced by 15), at most 511 a side; with the reduce taken out
+  it fails (4000 × 1600). The direct call of `fill_logo_dark_plate` (four cases) becomes one run
+  of the migration executor from 0029 to 0030 (`transaction=True`) over six rows saved by the
+  0029 model: the demo (plate), black words + yellow disc (plate; the ink's share said none),
+  white words (none), white words + red disc (none; the ink's share said the plate), a broken
+  PNG (none) and no logo (null), every `updated_at` unchanged; then back to the leaf.
+  `test_the_migration_needs_a_row_no_more` keeps its direct call.
+- **3260l — screens only, measured.** `PLATE_CSS` is the same rule inside `@media screen{…}`,
+  nested in the dark `@media` block of `Theme.css` and after the `:root{…}` block of
+  `css_for_mode("dark", …)`, where it was; a theme without the flag writes no `@media screen`
+  (tested). The tests keep the rule as `PLATE_RULE` and the wrapped one as `PLATE`; the new
+  `test_the_printed_page_does_not_pad_the_logo` takes every `@media screen` block out of every
+  CSS of the five looks in each dark mode and finds no `.brand img`, no `.welcome>img` and no
+  padding, and the members' pages' CSS on paper the same with and without the flag. Chromium
+  (the page CSS of «Follow the device» and «Always dark», a device in dark and in light mode,
+  screen and print): 4 px on white on every dark screen, 0 px and transparent on every print.
+  The coloured header's own plate in site.css still applies on paper (print makes the header
+  white, so only its 4 px padding shows); site.css is unchanged.
+- **3260m — the README** says the outline decides: «a logo with a transparent background whose
+  outline is mostly dark (dark words, say) gets … the plate on dark screens …; a logo with a
+  light outline does not, nor does a printout».
+- **3260n — 52ch.** cards.css stays 3278 of 3500 bytes; the measure's test is pinned to 52ch
+  and says why (`ch` is the width of «0»).
+- **3260o — the suite.** `1 failed, 9100 passed in 1004.72s (0:16:44)`. The one is
+  `test_editor_sections.py::test_the_tick_box_labels_take_the_row`: the editor template's
+  pinned hash (`WIDE_SHA256`), which fails the same on the commit this fix starts from (its
+  template hashes to 3775c214…); this fix touches neither the template nor the test.
+  `test_german_round40.py` passes.

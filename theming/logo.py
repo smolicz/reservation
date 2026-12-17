@@ -1,9 +1,9 @@
 """Checks for the uploaded club logo, its size as shown (Ruling 3327), its opening for the
-pictures the server draws, and whether it needs a plate on a dark page (Ruling 3221). Pillow
-and the palette only: the icons and two migrations import it."""
+pictures the server draws, and whether it needs a plate on a dark page (Rulings 3221, 3260a).
+Pillow and the palette only: the icons and two migrations import it."""
 import io
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageFilter
 
 from theming.palette import DARK_CARD, UI_MIN, contrast
 
@@ -24,11 +24,12 @@ ORIENTATIONS = {
     4: Image.Transpose.FLIP_TOP_BOTTOM, 5: Image.Transpose.TRANSPOSE,
     6: Image.Transpose.ROTATE_270, 7: Image.Transpose.TRANSVERSE, 8: Image.Transpose.ROTATE_90,
 }
-# The plate on dark pages (Rulings 3221, 3250a, 3250b).
+# The plate on dark pages (Rulings 3221, 3250a, 3250b, 3260a).
 PLATE_PROBE = 64  # judged as opened for a 64 px icon: shrunk to at most about 256 px
 INK_ALPHA = 128  # from this alpha a pixel is ink; below it the page shows through
 PLATE_TRANSPARENT = 0.02  # fewer of its pixels transparent: the logo has a background of its own
-PLATE_SHARE = 0.5  # the plate when at least this share of the ink is lost on the dark card
+PLATE_OUTLINE = 2  # ink this many pixels or fewer from the page is the logo's outline
+PLATE_SHARE = 0.5  # the plate when at least this share of the outline is lost on the dark card
 
 
 def sniff_image_type(data: bytes) -> str | None:
@@ -102,27 +103,32 @@ def open_logo(data: bytes, size: int, *, any_shape: bool = False) -> Image.Image
 
 
 def logo_needs_plate_on_dark(data: bytes) -> bool:
-    """Whether the logo sits on a white plate on dark pages (Rulings 3201, 3221): a logo the
-    page shows through (at least 2 % of its pixels below alpha 128) whose ink (the pixels from
-    128) reads below 3:1 on the dark card for at least half of it. False for a logo that
-    cannot be drawn, one with a background of its own (a JPEG always) and a light one. Decided
-    once, when the logo is saved."""
+    """Whether the logo sits on a white plate on dark pages (Rulings 3201, 3221, 3260a): a logo
+    the page shows through (at least 2 % of its pixels below alpha 128) whose outline reads
+    below 3:1 on the dark card for at least half of it. The outline is the ink (the pixels from
+    alpha 128) within 2 px of a transparent pixel: what the page meets. Ink inside it, a cross on
+    a disc or the letters on a badge's ring, keeps its own background on any page. False for a
+    logo that cannot be drawn, one with a background of its own (a JPEG always) and one with a
+    light outline. Decided once, when the logo is saved."""
     image = open_logo(data, PLATE_PROBE, any_shape=True)
     if image is None:
         return False
     pixels = image.width * image.height
-    colours = image.getcolors(pixels)  # (count, RGBA) for each colour, never None at this limit
-    transparent = sum(count for count, colour in colours if colour[3] < INK_ALPHA)
-    ink = pixels - transparent
-    if transparent < PLATE_TRANSPARENT * pixels or not ink:
+    page = image.getchannel("A").point(lambda alpha: 255 if alpha < INK_ALPHA else 0)
+    transparent = page.histogram()[255]
+    if transparent < PLATE_TRANSPARENT * pixels or transparent == pixels:
         return False
-    lost_by_colour: dict[tuple[int, int, int], bool] = {}  # the same colour at other alphas
-    lost = 0
-    for count, (red, green, blue, alpha) in colours:
-        if alpha < INK_ALPHA:
-            continue
-        rgb = (red, green, blue)
-        if rgb not in lost_by_colour:
-            lost_by_colour[rgb] = contrast("#%02x%02x%02x" % rgb, DARK_CARD) < UI_MIN
-        lost += count if lost_by_colour[rgb] else 0
-    return lost >= PLATE_SHARE * ink
+    # Ink with a transparent pixel in the square around it; the picture's own border is not
+    # the page (3260h).
+    near = page.filter(ImageFilter.MaxFilter(2 * PLATE_OUTLINE + 1))
+    image.putalpha(ImageChops.darker(near, ImageChops.invert(page)))  # 255 on the outline, else 0
+    outline = lost = 0
+    # (count, RGBA) for each colour, never None at this limit: each colour of the outline once.
+    for count, (red, green, blue, on_outline) in image.getcolors(pixels):
+        if on_outline:
+            outline += count
+            if contrast("#%02x%02x%02x" % (red, green, blue), DARK_CARD) < UI_MIN:
+                lost += count
+    # At 3:1 no colour is lost on both the dark card and white (16.1:1 apart, more than 3 × 3),
+    # so a plate for at least half of the outline never hides more of it than it rescues.
+    return bool(outline) and lost >= PLATE_SHARE * outline

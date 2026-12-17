@@ -1,13 +1,15 @@
-"""Round 77: a logo for every background (Rulings 3201, 3221-3225, 3250a-)."""
+"""Round 77: a logo for every background (Rulings 3201, 3221-3225, 3250a-, 3260a-)."""
 import ast
 import importlib
 import io
+import math
 from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw
 
 from theming import fonts
+from theming import logo as logo_module
 from theming.logo import PLATE_SHARE, logo_needs_plate_on_dark
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,6 +17,13 @@ ROOT = Path(__file__).resolve().parent.parent
 # cross, and dark blue words, on a transparent background.
 RED, WHITE, BLUE = (196, 30, 58), (255, 255, 255), (20, 60, 120)
 CLEAR = (0, 0, 0, 0)
+# The review's other colours (Ruling 3260a), with their contrast on the dark card (#1b2225).
+BLACK = (0, 0, 0)  # 1.30:1
+YELLOW = (250, 200, 40)  # 10.3:1
+GREEN = (31, 111, 92)  # #1f6f5c, 2.68:1
+SLATE = (71, 85, 105)  # #475569, 2.13:1
+ORANGE = (249, 115, 22)  # #f97316, 5.75:1
+NAVY = (13, 44, 84)  # 1.16:1
 
 
 def encoded(image: Image.Image, fmt: str = "PNG", **options) -> bytes:
@@ -41,6 +50,52 @@ def words_only(colour, size=(400, 160)) -> Image.Image:
     font = fonts.load("figtree", "latin", round(size[1] * 0.5), 800)
     draw.text((size[1] // 8, size[1] // 5), "FV Sonnenberg", font=font, fill=colour + (255,))
     return image
+
+
+def badge() -> Image.Image:
+    """A round club badge: a navy ring with white letters in it, a green field, a yellow ball."""
+    image = Image.new("RGBA", (260, 260), CLEAR)
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((5, 5, 255, 255), fill=NAVY + (255,))
+    draw.ellipse((45, 45, 215, 215), fill=(46, 139, 87, 255))
+    draw.ellipse((95, 95, 165, 165), fill=YELLOW + (255,))
+    font = fonts.load("figtree", "latin", 22, 800)
+    for at, letter in enumerate("FC SONNENBERG 1921 "):
+        angle = math.radians(-160 + at * 17)
+        x, y = 130 + 105 * math.cos(angle), 130 + 105 * math.sin(angle)
+        draw.text((x - 7, y - 11), letter, font=font, fill=WHITE + (255,))
+    return image
+
+
+SHIELD = [(28, 28), (212, 28), (212, 146), (120, 248), (28, 146)]
+
+
+def shield(outline=None) -> Image.Image:
+    """A full-colour crest: four coloured quarters, a white band with dark red letters; with
+    ``outline``, an 8 px border of that colour around it."""
+    image = Image.new("RGBA", (240, 280), CLEAR)
+    if outline:
+        ImageDraw.Draw(image).polygon([(20, 20), (220, 20), (220, 150), (120, 260), (20, 150)],
+                                      fill=outline + (255,))
+    quarters = Image.new("RGBA", image.size, CLEAR)
+    draw = ImageDraw.Draw(quarters)
+    draw.rectangle((0, 0, 120, 140), fill=(246, 199, 0, 255))
+    draw.rectangle((120, 0, 240, 140), fill=(46, 139, 87, 255))
+    draw.rectangle((0, 140, 120, 280), fill=(100, 181, 246, 255))
+    draw.rectangle((120, 140, 240, 280), fill=(211, 47, 47, 255))
+    draw.rectangle((28, 110, 212, 150), fill=WHITE + (255,))
+    draw.text((70, 112), "FCS", font=fonts.load("figtree", "latin", 34, 800), fill=(150, 20, 30, 255))
+    mask = Image.new("L", image.size, 0)
+    ImageDraw.Draw(mask).polygon(SHIELD, fill=255)
+    image.paste(quarters, (0, 0), mask)
+    return image
+
+
+def on_white(image: Image.Image) -> Image.Image:
+    """The logo flattened on a white background of its own: every pixel opaque."""
+    flat = Image.new("RGBA", image.size, WHITE + (255,))
+    flat.alpha_composite(image)
+    return flat
 
 
 def blocks(width, height, rows) -> Image.Image:
@@ -115,29 +170,81 @@ def test_a_logo_with_almost_no_transparency_brings_its_own_background():
 
 
 def test_a_little_dark_ink_on_much_transparency_gets_the_plate():
-    """Pinned: the share is of the ink, not of the picture. A thin dark mark on a large
-    transparent picture is all ink that a dark page loses."""
+    """Pinned: the share is of the outline, not of the picture. A thin dark mark on a large
+    transparent picture is all outline that a dark page loses."""
     image = Image.new("RGBA", (300, 200), CLEAR)
     ImageDraw.Draw(image).rectangle((140, 90, 149, 99), fill=BLUE + (255,))  # 100 of 60 000 pixels
     assert logo_needs_plate_on_dark(encoded(image)) is True
 
 
-def test_the_threshold_is_half_of_the_ink():
-    """Ruling 3250a: the plate when at least half of the ink reads below 3:1 on the dark card."""
+def halves(dark_columns: int) -> Image.Image:
+    """100 × 100: the top half transparent, the bottom half dark ink in its first
+    ``dark_columns`` columns and white in the rest. Its outline is the two rows of ink under the
+    transparency (within 2 px of it); the picture's own border is not the page (3260h)."""
+    image = Image.new("RGBA", (100, 100), CLEAR)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 50, 99, 99), fill=WHITE + (255,))
+    if dark_columns:
+        draw.rectangle((0, 50, dark_columns - 1, 99), fill=BLUE + (255,))
+    return image
+
+
+def test_the_threshold_is_half_of_the_outline():
+    """Rulings 3250a, 3260a: the plate when at least half of the outline reads below 3:1 on the
+    dark card, however much ink lies inside it."""
     assert PLATE_SHARE == 0.5
-    dark, light = BLUE + (255,), WHITE + (255,)
-    exactly = blocks(100, 100, [(5000, CLEAR), (2500, dark), (2500, light)])
-    assert logo_needs_plate_on_dark(encoded(exactly)) is True
-    just_under = blocks(100, 100, [(5000, CLEAR), (2499, dark), (2501, light)])
-    assert logo_needs_plate_on_dark(encoded(just_under)) is False
+    assert logo_needs_plate_on_dark(encoded(halves(50))) is True  # 100 of 200 outline pixels lost
+    assert logo_needs_plate_on_dark(encoded(halves(49))) is False  # 98 of 200
+    # The ink inside the outline does not count: two dark rows over 48 white ones get the plate.
+    dark_edge = halves(0)
+    ImageDraw.Draw(dark_edge).rectangle((0, 50, 99, 51), fill=BLUE + (255,))
+    assert logo_needs_plate_on_dark(encoded(dark_edge)) is True
 
 
-def test_what_the_share_of_ink_cannot_tell():
-    """Known (Ruling 3250a): pixels do not say which ink is words. White words beside a red disc
-    larger than them get the plate (the disc is 56 % of the ink), and black words beside a
-    larger yellow disc get none (20 %)."""
-    assert logo_needs_plate_on_dark(encoded(demo_logo(words=WHITE))) is True
-    assert logo_needs_plate_on_dark(encoded(demo_logo(words=(0, 0, 0), disc=(250, 200, 40)))) is False
+@pytest.mark.parametrize("white_rows, plate", [(1, True), (2, False)])
+def test_the_outline_is_the_ink_within_two_pixels_of_the_page(white_rows, plate):
+    """Ruling 3260a: the ink one and two pixels from a transparent pixel is the outline, three
+    pixels in is not. One white row over dark ink: half the outline is lost (the plate); two white
+    rows: none of it, however dark the 48 rows under them."""
+    image = halves(100)
+    ImageDraw.Draw(image).rectangle((0, 50, 99, 49 + white_rows), fill=WHITE + (255,))
+    assert logo_needs_plate_on_dark(encoded(image)) is plate
+
+
+# The review's table (Ruling 3260a): words beside an emblem, judged by the ink that meets the
+# page. Each row: the logo and its plate; in the comment, the share of its outline and of all its
+# ink lost on the dark card, measured, and «was» where the ink's share (3250a) decided otherwise.
+OUTLINES = [
+    pytest.param(lambda: encoded(demo_logo()), True, id="demo"),  # 100 %, 76 % (the tour's file: 79 %)
+    pytest.param(lambda: encoded(words_only(BLUE)), True, id="navy-words"),  # 100 %, 100 %
+    pytest.param(lambda: encoded(words_only(WHITE)), False, id="white-words"),  # 0 %, 0 %
+    pytest.param(lambda: encoded(demo_logo(words=WHITE)), False,
+                 id="white-words-red-disc"),  # 28 %, 56 %: was the plate
+    pytest.param(lambda: encoded(demo_logo(words=WHITE, disc=GREEN)), False,
+                 id="white-words-green-disc"),  # 28 %, 56 %: was the plate
+    pytest.param(lambda: encoded(demo_logo(words=BLACK, disc=YELLOW)), True,
+                 id="black-words-yellow-disc"),  # 72 %, 20 %: was none
+    pytest.param(lambda: encoded(badge()), True, id="navy-ring-white-letters"),  # 100 %, 49.7 %: was none
+    pytest.param(lambda: encoded(demo_logo(words=SLATE, disc=ORANGE)), True,
+                 id="slate-words-orange-disc"),  # 72 %, 20 %: was none
+    pytest.param(lambda: encoded(shield()), False, id="shield-without-outline"),  # 0 %, 2 %
+    pytest.param(lambda: encoded(shield(outline=BLACK)), True,
+                 id="shield-black-outline"),  # 100 %, 18 %: was none
+    pytest.param(lambda: encoded(on_white(demo_logo())), False, id="opaque-png"),  # no transparency
+    pytest.param(lambda: encoded(on_white(demo_logo()).convert("RGB"), "JPEG"), False, id="jpeg"),
+    pytest.param(lambda: encoded(words_only(RED)), True, id="red-words"),  # 100 %, 100 %
+]
+
+
+@pytest.mark.parametrize("logo, plate", OUTLINES)
+def test_what_the_outline_tells(logo, plate):
+    """Ruling 3260a (replaces 3250a's known limit): the plate follows the logo's outline, the ink
+    that meets the page. White words beside a larger red or green disc keep their white edge on
+    a dark page and get no plate, which would hide them; black or slate words beside a larger
+    light disc, and a badge in a navy ring, lose their edge and get it. At 3:1 no colour reads
+    below it on both the dark card and white, so the plate never hides more of the outline than
+    it rescues."""
+    assert logo_needs_plate_on_dark(logo()) is plate
 
 
 @pytest.mark.parametrize("ink, lost", [
@@ -166,9 +273,22 @@ def test_every_kind_of_transparency_is_read():
     assert logo_needs_plate_on_dark(encoded(paletted)) is True
 
 
-def test_a_large_logo_is_shrunk_before_it_is_judged():
+def test_a_large_logo_is_shrunk_before_it_is_judged(monkeypatch):
+    """Ruling 3260f: the plate judges the logo as opened for a 64 px icon, at most 511 px a side
+    (shrunk by a whole factor to about 256), never at its own size."""
+    probes = []
+
+    def spy(data, size, **options):
+        image = opened(data, size, **options)
+        probes.append(image.size)
+        return image
+
+    opened = logo_module.open_logo
+    monkeypatch.setattr(logo_module, "open_logo", spy)
     big = words_only(BLUE, size=(4000, 1600))
     assert logo_needs_plate_on_dark(encoded(big, compress_level=9)) is True
+    assert probes == [(267, 107)]  # reduced by 15
+    assert max(probes[0]) <= 511
 
 
 def test_the_logo_module_needs_no_app_code():
@@ -316,19 +436,42 @@ def test_the_migration_adds_the_field_and_fills_it():
     assert fill.reverse_code is not None  # the step can be undone: the field goes with it
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize("logo, logo_type, plate", [
-    (DARK_LOGO, "image/png", True), (WHITE_LOGO, "image/png", False),
-    (b"\x89PNG\r\n\x1a\n" + b"0" * 10, "image/png", False), (None, "", None),
-])
-def test_the_migration_decides_a_logo_already_saved(logo, logo_type, plate):
-    set_appearance(logo=logo, logo_type=logo_type)
-    Appearance.objects.update(logo_dark_plate=None)  # as before the migration
-    before = Appearance.objects.get().updated_at
-    migration().fill_logo_dark_plate(django_apps, None)
-    appearance = Appearance.objects.get()
-    assert appearance.logo_dark_plate is plate
-    assert appearance.updated_at == before  # nothing else changes, not even the version
+@pytest.mark.django_db(transaction=True)
+def test_the_migration_decides_the_logos_already_saved():
+    """Ruling 3260f: the real migration, from 0029 to 0030 with the migration executor, on rows
+    saved before it. It decides with the rule as it is (3260b): the outline's."""
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
+
+    def migrate(targets):
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(targets)
+        return executor.loader.project_state(targets).apps
+
+    rows = {
+        1: (DARK_LOGO, "image/png", True),
+        2: (encoded(demo_logo(words=BLACK, disc=YELLOW)), "image/png", True),  # the ink's share: none
+        3: (WHITE_LOGO, "image/png", False),
+        4: (encoded(demo_logo(words=WHITE)), "image/png", False),  # the ink's share: the plate
+        5: (b"\x89PNG\r\n\x1a\n" + b"0" * 10, "image/png", False),
+        6: (None, "", None),
+    }
+    old = migrate([("theming", "0029_celebrate")])
+    try:
+        before = old.get_model("theming", "Appearance")
+        assert "logo_dark_plate" not in {field.name for field in before._meta.get_fields()}
+        before.objects.all().delete()
+        for pk, (logo, logo_type, _plate) in rows.items():
+            before.objects.create(pk=pk, club_name=f"Verein {pk}", logo=logo, logo_type=logo_type)
+        saved = dict(before.objects.values_list("pk", "updated_at"))
+        migrate([("theming", "0030_logo_dark_plate")])
+        assert dict(Appearance.objects.values_list("pk", "logo_dark_plate")) == {
+            pk: plate for pk, (_logo, _type, plate) in rows.items()}
+        # Nothing else changes, not even the version.
+        assert dict(Appearance.objects.values_list("pk", "updated_at")) == saved
+    finally:
+        migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
 
 
 @pytest.mark.django_db
@@ -347,7 +490,8 @@ from django.urls import reverse  # noqa: E402
 
 from tests.factories import make_session  # noqa: E402
 
-PLATE = ".brand img,.welcome>img{background:#fff;padding:4px;border-radius:min(var(--radius),8px)}"
+PLATE_RULE = ".brand img,.welcome>img{background:#fff;padding:4px;border-radius:min(var(--radius),8px)}"
+PLATE = "@media screen{" + PLATE_RULE + "}"  # on screens only (Ruling 3260c)
 SITE_CSS = ROOT / "signups/static/signups/site.css"
 DARK_MEDIA = "@media (prefers-color-scheme: dark){"
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
@@ -401,9 +545,9 @@ def flag_only(value):
 
 def test_the_plate_is_the_coloured_headers_own():
     own = re.search(r"\n\.site-header-colour \.brand img \{([^}]*)\}", SITE_CSS.read_text()).group(1)
-    assert declarations(own) == declarations(PLATE.split("{", 1)[1].rstrip("}"))
+    assert declarations(own) == declarations(PLATE_RULE.split("{", 1)[1].rstrip("}"))
     # The child combinator keeps the beside cover's picture out (it sits in a div of its own).
-    assert PLATE.startswith(".brand img,.welcome>img{")
+    assert PLATE_RULE.startswith(".brand img,.welcome>img{")
 
 
 @pytest.mark.parametrize("look", LOOKS)
@@ -452,6 +596,42 @@ def test_without_the_flag_the_css_is_as_before(look, flag):
     assert every_css(plated(look, flag=flag)) == without_logo
     assert every_css(plated(look, flag=True, logo=False)) == without_logo  # no logo, no plate
     assert not any(PLATE in css for css in without_logo)
+    assert not any("@media screen" in css for css in without_logo)
+
+
+SCREEN_MEDIA = "@media screen{"
+
+
+def on_paper(css: str) -> str:
+    """What a printer reads of ``css``: every ``@media screen`` block taken out, wherever it sits.
+    The dark blocks stay: a device in dark mode prints with prefers-color-scheme dark."""
+    kept, at = [], 0
+    while (start := css.find(SCREEN_MEDIA, at)) != -1:
+        kept.append(css[at:start])
+        depth = 0
+        for end in range(start + len(SCREEN_MEDIA) - 1, len(css)):
+            depth += {"{": 1, "}": -1}.get(css[end], 0)
+            if depth == 0:
+                break
+        else:
+            raise AssertionError("unclosed")
+        at = end + 1
+    return "".join(kept) + css[at:]
+
+
+@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("dark_mode", ["auto", "on", "off"])
+def test_the_printed_page_does_not_pad_the_logo(look, dark_mode):
+    """Ruling 3260c: the plate is for screens. Printed from a device in dark mode or in «Always
+    dark», the logo keeps its size and gets no white box on the white paper; on screen the dark
+    parts keep the plate."""
+    theme = plated(look, dark_mode)
+    for css in every_css(theme):
+        paper = on_paper(css)
+        assert ".brand img" not in paper and ".welcome>img" not in paper and "padding" not in paper
+    assert on_paper(str(theme.page_css)) == on_paper(str(replace(theme, logo_plate=False).page_css))
+    if dark_mode != "off":
+        assert PLATE_RULE in str(theme.page_css)
 
 
 @pytest.mark.django_db
