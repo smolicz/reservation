@@ -125,12 +125,18 @@ def test_with_an_answer_the_flag_comes_after_it(client):
 
 
 def test_the_redirect_is_the_same_for_a_known_address_an_unknown_one_and_the_honeypot(client):
+    """Confirmed, pending, cancelled, new or caught: one address, so it tells nothing (Ruling 4461f)."""
     session = full_session()
     make_signup(session, email="anna@example.ch", status=Signup.Status.CONFIRMED, adults=1, children=0)
+    make_signup(session, email="pia@example.ch", status=Signup.Status.PENDING, adults=1, children=0)
+    make_signup(session, email="cleo@example.ch", status=Signup.Status.CANCELLED, adults=1, children=0,
+                cancelled_at=timezone.now())
     again = post(client, session)
+    pending = post(client, session, email="pia@example.ch")
+    cancelled = post(client, session, email="cleo@example.ch")
     new = post(client, session, email="bea@example.ch")
     caught = post(client, session, email="bot@example.ch", website="https://spam.example")
-    assert again.url == new.url == caught.url == sent_url(session, "?wait=2")
+    assert again.url == pending.url == cancelled.url == new.url == caught.url == sent_url(session, "?wait=2")
     assert not Signup.objects.filter(email="bot@example.ch").exists()
 
 
@@ -601,6 +607,47 @@ def test_my_signups_says_waiting_list_for_a_pending_sign_up_that_would_wait(sett
     assert "On the waiting list: 1\nChange or leave the waiting list" in message.body
 
 
+def translators_comments(msgid: str) -> list[str]:
+    """The «Translators:» comments makemessages gives ``msgid``: the comment that ends on the line
+    just before the one holding it, in the Python files, and in the templates as templatize turns
+    them into Python (a template comment then ends the line before, Ruling 4460c)."""
+    from pathlib import Path
+
+    from django.utils.translation import templatize
+
+    root = Path(__file__).resolve().parent.parent
+    found = []
+    for path in sorted(p for app in ("signups", "theming", "modules") for p in (root / app).rglob("*")):
+        if path.suffix not in (".py", ".html", ".txt") or msgid not in path.read_text(encoding="utf-8"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        lines = (text if path.suffix == ".py" else templatize(text, origin=str(path))).splitlines()
+        for i, line in enumerate(lines):
+            if f'"{msgid}"' not in line and f"'{msgid}'" not in line:
+                continue
+            above, j = [], i - 1
+            while j >= 0 and lines[j].lstrip().startswith("#"):
+                above.insert(0, lines[j].strip())
+                j -= 1
+            if not above and "#" in lines[i - 1]:
+                above = [lines[i - 1][lines[i - 1].index("#"):]]
+            if "Translators:" in " ".join(above):
+                found.append(f"{path.relative_to(root)}: {' '.join(above)}")
+    return found
+
+
+def test_the_waiting_state_keeps_one_translators_comment():
+    """messages.py's, which names both places the state shows (Ruling 4461f): a second comment
+    for the same words, from the manage page, made the .po entry carry two."""
+    found = translators_comments(WAIT_STATE)
+    assert len(found) == 1, found
+    assert found[0].startswith("signups/messages.py: # Translators: in the «My sign-ups» email and on the page to "
+                               "change a sign-up"), found
+    assert translators_comments("Your sign-up counts once you have confirmed it.") == [
+        "signups/templates/signups/manage.html: # Translators: on the page to change a sign-up not confirmed yet, "
+        "above the button that confirms it."]  # a template's comment is seen
+
+
 def test_a_pending_entry_with_a_maximum_costs_one_sum():
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
@@ -841,14 +888,23 @@ def test_a_pending_page_that_is_no_longer_editable_is_as_before(client):
     assert 'class="chip status-pending"' in html and NOT_YET in html and "Waiting list ·" not in html
 
 
-def test_would_wait_costs_a_query_only_on_a_pending_page(client, django_assert_max_num_queries):
+def test_would_wait_costs_one_query_and_only_on_a_pending_page(client, django_assert_max_num_queries):
+    """A confirmed page runs no SUM; a pending one runs one query more, would_wait's SUM (Rulings
+    4460f, 4461f)."""
     from django.db import connection
     from django.test.utils import CaptureQueriesContext
 
-    confirmed = make_signup(full_session())
-    with CaptureQueriesContext(connection) as queries:
+    session = make_session(max_people=2)
+    confirmed = make_signup(session, adults=1, children=1)
+    pending = make_signup(session, status=Signup.Status.PENDING, adults=1, children=0)
+    manage_page(client, confirmed), manage_page(client, pending)  # what a first visit reads and keeps
+    with CaptureQueriesContext(connection) as plain:
         manage_page(client, confirmed)
-    assert not any("SUM" in q["sql"].upper() for q in queries.captured_queries)
+    assert not any("SUM" in q["sql"].upper() for q in plain.captured_queries)
+    with django_assert_max_num_queries(len(plain) + 1) as queries:
+        assert "Waiting list · not confirmed yet" in manage_page(client, pending)
+    sums = [q["sql"] for q in queries.captured_queries if "SUM" in q["sql"].upper()]
+    assert len(queries) == len(plain) + 1 and len(sums) == 1
 
 
 # manage.html as it was before this round (commit bea9c12, unchanged by rounds 86-88, Ruling 4441).
