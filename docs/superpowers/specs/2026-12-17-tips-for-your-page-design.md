@@ -225,3 +225,34 @@ every script and the locale are unchanged. Eight new msgids (3350p).
   its type and plate: the chosen file's height is not known until it is saved, and a removed
   logo has none. The editor form no longer imports Pillow itself: round 78's `logo_size()`
   reads the header where round 77's check did.
+
+## After the code review (Rulings 3352a–3352g)
+
+- **3352a — a broken orientation never stops an upload.** A JPEG whose EXIF block ends inside
+  its TIFF header made `logo_size()` raise `struct.error`: the upload answered with a server
+  error (it was accepted before this round) and migration 0031 stopped. `struct.error` joins
+  the errors a logo's reading absorbs; the size stays as stored. The same fixes the older
+  crash of a PNG or WebP with a cut-short `eXIf` chunk when the pictures are drawn.
+- **3352b — the cards tip counts cards.** Three or more dates of a kind share one card on the
+  home page (Rulings 1901–1914), so counting sessions told a weekly group of ten bare dates as
+  ten coloured panels and missed three bare one-offs beside a pictured series. The tip counts
+  the cards as the home page draws them (the same gathering of rows, not a copy of it), and
+  says cards: «%(count)s card on the home page has no picture, so it shows a coloured panel.»
+  / «%(count)s of the %(total)s cards on the home page have no picture, so they show a
+  coloured panel.», each followed by the same advice. At least half of the cards, as before.
+- **3352c — the logo's largest place decides.** The welcome card shows the logo up to 72px
+  high, the email 48px, the header 40px (56px alone). On a sharp screen (two pixels per point)
+  the logo needs 144 pixels when the welcome card shows it (Ruling 2905's `welcome_logo` with
+  the card shown), else 112 with the logo alone in the header, else 96 (the emails). The tip's
+  sentence is unchanged; its number follows.
+- **3352d — the midnight test with the server's clock.** The ended-notice test passes UTC
+  times (23:30 UTC on the last day gives the tip; 22:30 does not), so a check by the server's
+  date instead of the club's would fail it.
+- **3352e — picked fields land a little lower.** The scroll margin also reaches the fields the
+  preview's pointing (Ruling 2500-series `pick.js`) scrolls to the centre: they land 24px below
+  it, with more of their label in view. Kept; 3350e's sentence that pick.js is unaffected was
+  wrong.
+- **3352f — the tips' links, measured.** The test that a tip's link lands with the field's label
+  in view measures it in the browser instead of reading the CSS.
+- **3352g — left as they are.** «1 pixels» (a one-pixel logo is no real case) and «3 of the 3
+  cards» (it reads plainly). The unused import goes.
