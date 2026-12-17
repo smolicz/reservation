@@ -15,7 +15,7 @@ from signups.views import home_cards, upcoming_sessions
 from theming.forms import AppearanceForm
 from theming.models import Appearance
 from theming.palette import colour_distance, contrast, normalize_hex
-from theming.theme import cover_style_of, header_of, second_colour_of, theme_from
+from theming.theme import cover_style_of, header_of, notice_band, notice_of, second_colour_of, theme_from
 
 # A cover is kept at up to 1600 pixels wide (signups.pictures.LARGE); below this it is soft on a
 # laptop (Ruling 3303).
@@ -29,8 +29,9 @@ LOGO_TYPES = ("image/png", "image/jpeg", "image/webp")  # what the upload takes
 # ready-made two-colour styles measure 0.300-0.329 (Ruling 3329).
 CLOSE_COLOURS = 0.03
 LONG_WELCOME = 400  # characters (Ruling 3330)
-# Below this from the light page or the cards, the band in the second colour hardly stands out
-# (Ruling 4031): gold and a light green measure 1.67 and 1.69; white, pale yellows 1.00-1.12.
+# Below this from the light page, the cards, the notice band or the glow, the band in the second
+# colour hardly stands out (Rulings 4031, 4051b): gold and a light green measure 1.67 and 1.69 from
+# the page; white, pale yellows 1.00-1.12.
 PALE_BAND = 1.3
 
 
@@ -130,13 +131,19 @@ def look_check(appearance: Appearance, now, *, sessions_link: bool = True) -> li
             "The second colour is close to the club colour, so it hardly shows. Pick one that "
             "stands apart, or leave it empty."
         ), (_field("second_colour"),)))
-    # 4031: the band in a second colour that hides, on the light page as the pages draw it; never
-    # on an always-dark site, which never shows that page (4051a). A pale club colour's band has
-    # no tip, as before.
+    # 4031: the band in a second colour that hides, on the light page as the pages draw it, from
+    # what it touches there: the page, the cards, the notice band while a notice is shown and the
+    # glow's two colours (4051b). Never on an always-dark site, which never shows that page
+    # (4051a). A pale club colour's band has no tip, as before.
     if header_of(appearance) == "second":
         theme = theme_from(appearance)
         light = theme.light
-        if theme.mode != "dark" and min(contrast(light.header, light.bg), contrast(light.header, light.card)) < PALE_BAND:
+        touched = [light.bg, light.card]
+        if notice_of(appearance, now):
+            touched.append(notice_band(light))
+        if light.glow_a:
+            touched += [light.glow_a, light.glow_b]
+        if theme.mode != "dark" and min(contrast(light.header, colour) for colour in touched) < PALE_BAND:
             found.append(Tip("header_second_pale", gettext(
                 # Translators: a tip at the top of the Appearance editor, when the header band is
                 # in a very pale second colour.

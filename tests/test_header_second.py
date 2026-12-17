@@ -622,6 +622,67 @@ def test_an_always_dark_site_gets_no_tip_about_its_light_page(dark_mode, tip):
     assert (dark.header, round(contrast(dark.header, dark.bg), 2)) == ("#555555", 2.42)
 
 
+# Ruling 4051b: what the band touches besides the page and the cards.
+from theming.look_check import PALE_BAND  # noqa: E402
+from theming.palette import mix  # noqa: E402
+
+SHOWN = {"notice_text": "Sommerpause"}
+PALE_TIP = [("header_second_pale", PALE_TEXT, PALE_LINKS)]
+
+
+def test_a_band_that_hardly_stands_out_from_the_notice_band_gets_the_tip():
+    """Light blue under navy stands 1.41:1 from the page and 1.54:1 from the cards, but 1.27:1 from
+    the notice band, 12 % of the navy in the cards' white."""
+    look = {"accent": NAVY, "second_colour": "#a8d8ea", "header": "second"}
+    assert tips(**look) == []
+    assert [(tip.key, tip.text, tip.links) for tip in tips(**look, **SHOWN)] == PALE_TIP
+    light = theme_from(Appearance(**look)).light
+    notice = mix(light.accent, light.card, 0.12)
+    assert (light.header, notice, round(contrast(light.header, notice), 2)) == ("#a8d8ea", "#e4eaf1", 1.27)
+
+
+def test_the_notice_band_is_mixed_as_site_css_mixes_it():
+    """site.css's tint, ``color-mix(in srgb, var(--accent) 12%, var(--card))``: the two colours
+    blended per channel in sRGB, as ``mix`` blends them."""
+    from theming.theme import NOTICE_TINT, notice_band
+    site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    assert f"background: color-mix(in srgb, var(--accent) {NOTICE_TINT:.0%}, var(--card));" in site
+    for accent in (CLUB, NAVY, GOLD, "#ffffff", "#000000"):
+        for tinted in (False, True):
+            for palette in build_palettes(accent, tinted):
+                assert notice_band(palette) == mix(palette.accent, palette.card, 0.12)
+
+
+@pytest.mark.parametrize("text, days, shown", [("Sommerpause", None, True), ("Sommerpause", 0, True),
+                                               ("Sommerpause", -1, False), ("  ", None, False)])
+def test_only_a_notice_the_pages_show_then_is_measured(text, days, shown):
+    """As theming.theme.notice_of decides (Ruling 506), at the look check's ``now``: the last day
+    included, in the club's time zone; a blank text is no notice."""
+    until = None if days is None else NOW.date() + timedelta(days=days)
+    found = tips(accent=NAVY, second_colour="#a8d8ea", header="second", notice_text=text, notice_until=until)
+    assert ("header_second_pale" in [tip.key for tip in found]) == shown
+
+
+def test_a_band_that_hardly_stands_out_from_the_glow_gets_the_tip():
+    """A turquoise band on a deep green club stands 1.32:1 from the page and 1.44:1 from the cards;
+    on the glow, 1.05:1 from the club colour's and 1.25:1 from the second colour's."""
+    look = {"accent": "#046136", "second_colour": "#4aeee1", "header": "second"}
+    assert tips(**look) == []
+    assert [(tip.key, tip.text, tip.links) for tip in tips(**look, background="glow")] == PALE_TIP
+    light = theme_from(Appearance(**look, background="glow")).light
+    assert [round(contrast(light.header, glow), 2) for glow in (light.glow_a, light.glow_b)] == [1.05, 1.25]
+
+
+@pytest.mark.parametrize("second", ["#ffffff", "#e0e0e0", "#c8c8c8", "#a8d8ea", "#4aeee1", GOLD, NAVY])
+@pytest.mark.parametrize("accent", [CLUB, NAVY, "#046136"])
+@pytest.mark.parametrize("background", ["plain", "tinted", "paper"])
+def test_without_a_notice_and_the_glow_the_page_and_the_cards_decide_as_before(second, accent, background):
+    look = {"accent": accent, "second_colour": second, "header": "second", "background": background}
+    light = theme_from(Appearance(**look)).light
+    pale = min(contrast(light.header, light.bg), contrast(light.header, light.card)) < PALE_BAND
+    assert ("header_second_pale" in [tip.key for tip in tips(**look)]) == pale
+
+
 @pytest.mark.django_db
 def test_the_editor_shows_it(admin_client):
     set_appearance(contact_email="club@example.ch", header="second", second_colour="#ffffff")

@@ -96,6 +96,17 @@ PLATE_CSS = "@media screen{.brand img,.welcome>img{background:#fff;padding:4px;b
 # colour's (Rulings 3702, 3752a, 4040): the cards' colour, not site.css's club-colour mix, so the
 # header and its edge stand out from it. (0,2,0) over site.css's `.notice-band`.
 NOTICE_DARK_CSS = ":root .notice-band{background:var(--card)}"
+# Elsewhere site.css tints the notice band with the club colour's share of the cards' colour:
+# `color-mix(in srgb, var(--accent) 12%, var(--card))`.
+NOTICE_TINT = 0.12
+
+
+def notice_band(palette: Palette) -> str:
+    """The notice band's colour on a page in ``palette`` as site.css mixes it (Ruling 4051b):
+    ``color-mix(in srgb, …)`` blends the club colour and the cards' colour per channel in sRGB, as
+    ``mix`` does. Not on a dark page under a coloured header, whose band is the cards' colour
+    (NOTICE_DARK_CSS)."""
+    return mix(palette.accent, palette.card, NOTICE_TINT)
 
 
 def grain_url(palette: Palette) -> str:
@@ -433,13 +444,13 @@ def second_colour_of(value: str) -> str:
         return ""
 
 
-def notice_of(appearance: Appearance) -> str:
-    """The notice as the pages show it today: the text on one line, or "" when there is none
-    or its last day has passed in the club's time zone (Rulings 483, 506). Decided per call,
-    never cached, so it goes at midnight without a save."""
+def notice_of(appearance: Appearance, now=None) -> str:
+    """The notice as the pages show it today, or on the day of ``now``: the text on one line, or
+    "" when there is none or its last day has passed in the club's time zone (Rulings 483, 506).
+    Decided per call, never cached, so it goes at midnight without a save."""
     text = " ".join((appearance.notice_text or "").split())
     until = appearance.notice_until
-    if text and (until is None or until >= timezone.localdate()):
+    if text and (until is None or until >= timezone.localdate(now)):
         return text
     return ""
 
