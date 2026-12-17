@@ -837,8 +837,8 @@ BUTTON_LABELS = {"filled": "Filled buttons", "tinted": "Tinted buttons", "outlin
 
 
 def test_the_earlier_look_labels_come_right_after_the_cards():
-    assert list(_DIFFERENCES) == ["background", "corners", "card_style", "buttons", "motion", "pattern", "edge",
-                                  "layout", "text_size", "dark_mode"]
+    assert list(_DIFFERENCES) == ["background", "heading_style", "corners", "card_style", "buttons", "motion",
+                                  "pattern", "edge", "layout", "text_size", "dark_mode"]  # the headings: Ruling 4342
     with translation.override("en"):
         assert {value: str(label) for value, label in _DIFFERENCES["buttons"].items()} == BUTTON_LABELS
     source = (ROOT / "theming/admin.py").read_text(encoding="utf-8")
@@ -848,8 +848,8 @@ def test_the_earlier_look_labels_come_right_after_the_cards():
 
 def test_after_a_styles_name_the_buttons_may_follow_the_cards():
     """Ruling 3941.1: the ready-made styles do not set them, so their names do not say them."""
-    assert _NOT_IN_A_STYLE == ("card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size",
-                               "dark_mode")
+    assert _NOT_IN_A_STYLE == ("heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout",
+                               "text_size", "dark_mode")  # the headings since round 88 (Ruling 4341)
 
 
 @pytest.mark.django_db
@@ -908,20 +908,20 @@ def test_an_own_styles_name_says_it_all(admin_client):
 # --- the editor's script (Ruling 3938) ------------------------------------------------------------
 
 EDITOR_JS = ROOT / "theming/static/theming/appearance-admin.js"
-LOOKS_LINE = ('const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", '
+LOOKS_LINE = ('const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", '
               '"layout", "text_size", "dark_mode"];')
 
 
 def test_the_editor_script_sends_the_buttons_with_the_look():
     """The one array drives the preview's address, the change listeners and the saved-style and
     earlier-look buttons; nothing else in the file changes (17544 of 17550 bytes; round 87's name made it
-    17560 of 17600, Ruling 4241)."""
+    17560 of 17600, Ruling 4241; round 88's headings 17576, Ruling 4370a)."""
     data = EDITOR_JS.read_bytes()
     text = data.decode()
     assert LOOKS_LINE in text
-    assert "// Ready-made styles set the heading font too and carry none of the other eight." in text
-    assert len(data) == 17560 <= 17600  # Ruling 4241
-    assert sha256(data).hexdigest() == "c241bcbd692538b364383eb3dfaed2d78afb8dd4de4d4dce93437cd25abc2573"  # Ruling 4241
+    assert "// Ready-made styles set the heading font too and carry none of the other nine." in text
+    assert len(data) == 17576 <= 17600  # Ruling 4370a (4241 before)
+    assert sha256(data).hexdigest() == "9ef511ccd90c520fa5d8b73f19f310adaf542c9bc624c155f246f9817c000697"  # Ruling 4370a (4241 before)
 
 
 # --- try a new look (Ruling 3939) -----------------------------------------------------------------

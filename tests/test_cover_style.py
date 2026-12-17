@@ -665,7 +665,7 @@ def test_the_script_sends_the_style_and_follows_it_at_once():
             "remove_cover: remove, cover_upload: coverUpload, logo_alone: alone } = form.elements;") in script
     assert 'for (const field of [focus, remove, alone]) {\n    field?.addEventListener("change", reloadPreviews);' in script
     # The look's list is unchanged: styles, earlier looks and ready-made styles leave the style alone.
-    assert 'const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in script
+    assert 'const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in script
 
 
 def test_the_script_stays_within_its_new_cap():

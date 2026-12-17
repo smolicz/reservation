@@ -785,7 +785,7 @@ def test_the_lines_other_rounds_pin_stay():
     assert 'for (const field of [focus, remove, alone]) {\n    field?.addEventListener("change", reloadPreviews);' in script
     assert "const month = form.elements.month_overview; // not a look (Ruling 900)" in script
     # Not a look: styles, earlier looks, ready-made styles and look codes leave it (Ruling 1802).
-    assert ('const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
+    assert ('const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
             '"text_size", "dark_mode"];') in script
     for other in ("look-mix.js", "look-code.js"):  # «Try a new look» does not draw it
         assert "cover" not in (ROOT / "theming/static/theming" / other).read_text(encoding="utf-8")

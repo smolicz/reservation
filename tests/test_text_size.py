@@ -291,7 +291,7 @@ from theming.presets import PRESETS  # noqa: E402
 
 SCRIPT = (Path(__file__).resolve().parent.parent / "theming/static/theming/appearance-admin.js").read_text(
     encoding="utf-8")
-LOOKS = 'const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];'
+LOOKS = 'const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];'
 
 
 def test_the_editor_shows_the_field_last_among_the_letters(admin_client):
@@ -401,7 +401,8 @@ def test_after_a_styles_name_the_text_size_may_follow(admin_client):
     """Styles do not set it, so a style's name does not say it (Rulings 350, 378)."""
     from theming.admin import _NOT_IN_A_STYLE
 
-    assert _NOT_IN_A_STYLE == ("card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode")
+    assert _NOT_IN_A_STYLE == ("heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout",
+                               "text_size", "dark_mode")  # the headings since round 88 (Ruling 4341)
     set_appearance(**MODERN)
     now = timezone.now()
     EarlierLook.objects.create(**{**ALPINE, "text_size": "larger"}, used_until=now)

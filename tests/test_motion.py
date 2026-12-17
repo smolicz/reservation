@@ -544,7 +544,7 @@ from tests.test_earlier_looks import MODERN, labels  # noqa: E402
 from theming.presets import PRESETS  # noqa: E402
 
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
-SCRIPT_SHA256 = "c241bcbd692538b364383eb3dfaed2d78afb8dd4de4d4dce93437cd25abc2573"  # re-pinned by Ruling 4241 (Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
+SCRIPT_SHA256 = "9ef511ccd90c520fa5d8b73f19f310adaf542c9bc624c155f246f9817c000697"  # re-pinned by Ruling 4370a (4241, Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
 
 
 def test_the_preview_takes_the_three_values():
@@ -633,14 +633,14 @@ def test_the_motion_is_named_only_when_it_differs(admin_client):
 
 def test_the_script_follows_the_motion_and_a_ready_made_style_keeps_it():
     script = SCRIPT.read_text(encoding="utf-8")
-    assert ('const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
+    assert ('const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
             '"text_size", "dark_mode"];') in script
-    assert "// Ready-made styles set the heading font too and carry none of the other eight." in script
+    assert "// Ready-made styles set the heading font too and carry none of the other nine." in script
     # Ruling 645: no note about the device's own setting, so no media query in the script.
     assert "matchMedia" not in script and "reduced-motion" not in script
 
 
 def test_the_script_is_pinned_and_within_its_cap():
     data = SCRIPT.read_bytes()
-    assert len(data) == 17560 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 4241 (Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
+    assert len(data) == 17576 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 4370a (4241, Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
     assert len(data) <= 17600  # Ruling 4241 raised it to 17600 (Ruling 3052d to 17550, Ruling 3002 to 17500, Ruling 2365 to 17000); Ruling 653: no cap moves; Rulings 915, 1425, 1347 and 1807 raised it

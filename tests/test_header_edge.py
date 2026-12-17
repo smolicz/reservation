@@ -682,8 +682,8 @@ EDITOR_JS = ROOT / "theming/static/theming/appearance-admin.js"
 
 
 def test_the_earlier_look_labels_come_right_after_the_pattern():
-    assert list(_DIFFERENCES) == ["background", "corners", "card_style", "buttons", "motion", "pattern", "edge",
-                                  "layout", "text_size", "dark_mode"]  # the buttons after the cards (Ruling 3931)
+    assert list(_DIFFERENCES) == ["background", "heading_style", "corners", "card_style", "buttons", "motion",
+                                  "pattern", "edge", "layout", "text_size", "dark_mode"]  # Rulings 3931, 4342
     with translation.override("en"):
         assert {value: str(label) for value, label in _DIFFERENCES["edge"].items()} == EDGE_LABELS
     source = (ROOT / "theming/admin.py").read_text(encoding="utf-8")
@@ -741,11 +741,11 @@ def test_the_ready_made_buttons_leave_the_edge_alone(admin_client):
 def test_the_editor_script_sends_the_edge_with_the_look():
     data = EDITOR_JS.read_bytes()
     text = data.decode()
-    assert ('const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
+    assert ('const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
             '"text_size", "dark_mode"];') in text
-    assert "// Ready-made styles set the heading font too and carry none of the other eight." in text
-    assert len(data) == 17560 <= 17600  # re-pinned by Ruling 4241, which raised the cap (Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before; 3052d and 3002 raised it before)
-    assert sha256(data).hexdigest() == "c241bcbd692538b364383eb3dfaed2d78afb8dd4de4d4dce93437cd25abc2573"  # Ruling 4241
+    assert "// Ready-made styles set the heading font too and carry none of the other nine." in text
+    assert len(data) == 17576 <= 17600  # re-pinned by Ruling 4370a; Ruling 4241 which raised the cap (Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before; 3052d and 3002 raised it before)
+    assert sha256(data).hexdigest() == "9ef511ccd90c520fa5d8b73f19f310adaf542c9bc624c155f246f9817c000697"  # Ruling 4370a (4241 before)
 
 
 def test_try_a_new_look_knows_the_edge():

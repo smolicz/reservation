@@ -843,3 +843,138 @@ def test_in_chromium_the_tracking_and_the_long_welcome_line(client):
     assert long["lead"][0]["transform"] == "none" and long["lead"][0]["weight"] == "700"
     assert long["lead"][0]["shown"] == long["lead"][0]["typed"]
     assert long["h1"][0]["transform"] == "uppercase"
+
+
+# --- the editor (Rulings 4341-4344; plan task 4) --------------------------------------------------
+
+from tests.test_earlier_looks import MODERN, labels, row_buttons  # noqa: E402
+from tests.test_earlier_looks import page as editor_page  # noqa: E402
+from tests.test_two_colour_styles import ALPINE  # noqa: E402
+from theming.admin import _CHOICES, _DIFFERENCES, _NOT_IN_A_STYLE  # noqa: E402
+
+EARLIER_LABELS = {"standard": "Standard headings", "large": "Large headings", "capitals": "Headings in capitals"}
+
+
+def test_the_previews_know_the_three_styles():
+    assert _CHOICES["heading_style"] == ["standard", "large", "capitals"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", ["home", "session"])
+def test_the_editors_previews_show_the_style(admin_client, page):
+    """Ruling 4342: the previews read it through _CHOICES; an unknown value keeps the saved one."""
+    set_appearance(heading_style="large")
+    for params, style in (({"heading_style": "capitals"}, "capitals"), ({"heading_style": "huge"}, "large"),
+                          ({}, "large"), ({"heading_style": "standard"}, None)):
+        html = get(admin_client, PREVIEW_URL, page=page, mode="dark", **params)
+        if style:
+            assert f' data-headings="{style}">' in html_tag(html) and SHEET in head(html), params
+        else:
+            assert "data-headings" not in html and "headings.css" not in html, params
+
+
+@pytest.mark.django_db
+def test_the_editor_opens_its_previews_with_the_style(admin_client):
+    set_appearance(heading_style="capitals")
+    frames = re.findall(r'<iframe[^>]*src="([^"]+)"', get(admin_client, CHANGE_URL))
+    assert len(frames) == 3 and all("heading_style=capitals" in src for src in frames)
+
+
+def test_the_earlier_look_labels_come_after_the_background():
+    """Ruling 4342: Letters come before Shapes in the form, so the headings before the corners;
+    «Headings: …» is the heading font's, so these say it the other way round."""
+    assert list(_DIFFERENCES) == ["background", "heading_style", "corners", "card_style", "buttons", "motion",
+                                  "pattern", "edge", "layout", "text_size", "dark_mode"]
+    with translation.override("en"):
+        assert {value: str(label) for value, label in _DIFFERENCES["heading_style"].items()} == EARLIER_LABELS
+    source = (ROOT / "theming/admin.py").read_text(encoding="utf-8")
+    for label in EARLIER_LABELS.values():
+        line = f'pgettext_lazy("earlier look", "{label}")'
+        assert line in source
+        before = source[:source.index(line)].rsplit("\n", 2)[-2]
+        assert before.strip().startswith("# Translators:"), label
+
+
+def test_a_ready_made_style_leaves_the_headings_alone():
+    """Ruling 4341: no ready-made style sets them, so they may follow a style's name."""
+    assert _NOT_IN_A_STYLE == ("heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout",
+                               "text_size", "dark_mode")
+
+
+@pytest.mark.django_db
+def test_a_row_that_differs_in_the_headings_says_so(admin_client):
+    set_appearance(**{**MODERN, "heading_style": "large"})
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "heading_style": "capitals"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Modern · Club-colour header · Headings in capitals · Soft corners",
+                                    "Modern · Club-colour header · Standard headings · Round corners"]
+    first, second = row_buttons(editor_page(admin_client))
+    assert 'data-heading_style="capitals"' in first and 'data-heading_style="standard"' in second
+    # Where no row differs in them, nothing is said.
+    EarlierLook.objects.filter(heading_style="capitals").delete()
+    set_appearance(**{**MODERN, "heading_style": "standard"})
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+
+
+@pytest.mark.django_db
+def test_after_a_styles_name_the_headings_follow(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**ALPINE, "heading_style": "large"}, used_until=now)
+    EarlierLook.objects.create(**ALPINE, used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Alpine · Large headings", "Alpine · Standard headings"]
+
+
+@pytest.mark.django_db
+def test_an_unknown_heading_style_in_history_is_shown_as_stored(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "heading_style": "huge"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · huge"]
+
+
+# The editor's script (Rulings 4343, 4362): the one array the preview's address, the change
+# listeners and the saved-style and earlier-look buttons loop over.
+EDITOR_JS = ROOT / "theming/static/theming/appearance-admin.js"
+LOOKS_LINE = ('const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", '
+              '"pattern", "edge", "layout", "text_size", "dark_mode"];')
+
+
+def test_the_editor_script_sends_the_headings_with_the_look():
+    """17560 + 17 - 1 = 17576 of 17600: the name fits without the fallback of Ruling 4362 (4370a)."""
+    data = EDITOR_JS.read_bytes()
+    text = data.decode()
+    assert LOOKS_LINE in text and text.count('"heading_style"') == 1
+    assert "// Ready-made styles set the heading font too and carry none of the other nine." in text
+    assert len(data) == 17576 <= 17600
+
+
+from tests.test_look_mix import CURRENT as MIX_CURRENT  # noqa: E402
+from tests.test_look_mix import GROUPS as MIX_GROUPS  # noqa: E402
+from tests.test_look_mix import OPTIONS as MIX_OPTIONS  # noqa: E402
+from tests.test_look_mix import needs_node as mix_needs_node  # noqa: E402
+from tests.test_look_mix import on_the_page  # noqa: E402
+
+MIX_JS = ROOT / "theming/static/theming/look-mix.js"
+
+
+def test_try_a_new_look_does_not_draw_the_headings():
+    """Ruling 4344: in no group, so look-mix.js never names it."""
+    assert "heading_style" not in MIX_JS.read_text(encoding="utf-8")
+    assert all("heading_style" not in names for names in MIX_GROUPS.values())
+
+
+@mix_needs_node
+@pytest.mark.parametrize("style", STYLES)
+def test_a_shuffle_of_the_letters_keeps_the_headings(style):
+    """Ruling 4344: five presses with the letters free and Back: the fonts change, the headings
+    never do, and no change event is sent for them."""
+    values = {**MIX_CURRENT, "heading_style": style}
+    options = {**MIX_OPTIONS, "heading_style": Appearance.HeadingStyle.values}
+    begin, *presses, back = on_the_page([["tick", "colours", True], ["tick", "shapes", True], *[["mix"]] * 5,
+                                         ["back"]], values=values, options=options)[2:]
+    fonts = {(pressed["values"]["font"], pressed["values"]["heading_font"]) for pressed in presses}
+    assert len(fonts) > 1
+    for snap in (begin, *presses, back):
+        assert snap["values"]["heading_style"] == style
+        assert not any(event[0] == "heading_style" for event in snap["events"])

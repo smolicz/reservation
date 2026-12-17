@@ -701,7 +701,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
 from tests.test_earlier_looks import MODERN, labels  # noqa: E402
 
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
-SCRIPT_SHA256 = "c241bcbd692538b364383eb3dfaed2d78afb8dd4de4d4dce93437cd25abc2573"  # re-pinned by Ruling 4241 (Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
+SCRIPT_SHA256 = "9ef511ccd90c520fa5d8b73f19f310adaf542c9bc624c155f246f9817c000697"  # re-pinned by Ruling 4370a (4241, Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
 
 
 def test_the_preview_takes_the_three_values():
@@ -781,9 +781,9 @@ def test_the_cards_are_named_only_when_they_differ(admin_client):
 def test_the_script_follows_the_card_style_and_a_ready_made_style_keeps_it():
     script = SCRIPT.read_text(encoding="utf-8")
     # Ruling 562: after the heading font, with the parts no ready-made style carries.
-    assert ('const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
+    assert ('const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
             '"text_size", "dark_mode"];') in script
-    assert "// Ready-made styles set the heading font too and carry none of the other eight." in script
+    assert "// Ready-made styles set the heading font too and carry none of the other nine." in script
     # A ready-made style's button has no data-card_style (test above), and the handler skips a
     # part a button does not carry, so the select keeps the club's choice (Ruling 554).
     handler = script[script.index("presets.querySelectorAll"):]
@@ -793,5 +793,5 @@ def test_the_script_follows_the_card_style_and_a_ready_made_style_keeps_it():
 
 def test_the_script_is_pinned_and_within_its_cap():
     data = SCRIPT.read_bytes()
-    assert len(data) == 17560 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 4241 (Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
+    assert len(data) == 17576 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 4370a (4241, Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
     assert len(data) <= 17600  # Ruling 4241 raised it to 17600 (Ruling 3052d to 17550, Ruling 3002 to 17500, Ruling 2365 to 17000); Ruling 575; Rulings 915, 1425, 1347 and 1807 raised the cap

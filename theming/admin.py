@@ -53,6 +53,7 @@ _CHOICES = {
     "corners": Appearance.Corners.values,
     "card_style": Appearance.CardStyle.values,
     "buttons": Appearance.ButtonStyle.values,  # Ruling 3938
+    "heading_style": Appearance.HeadingStyle.values,  # Ruling 4342
     "motion": Appearance.Motion.values,
     "header": Appearance.Header.values,
     "pattern": Appearance.Pattern.values,
@@ -73,6 +74,14 @@ _DIFFERENCES = {
         "glow": pgettext_lazy("earlier look", "Background with a soft glow"),  # Ruling 1530
         # Translators: an earlier look's page background is the plain page colour with a fine grain, like paper.
         "paper": pgettext_lazy("earlier look", "Paper background"),  # Ruling 2307
+    },
+    "heading_style": {  # Ruling 4342: Letters before Shapes, as in the form
+        # Translators: an earlier look's page titles and session names look as usual.
+        "standard": pgettext_lazy("earlier look", "Standard headings"),
+        # Translators: an earlier look's page titles and session names are larger and heavier.
+        "large": pgettext_lazy("earlier look", "Large headings"),
+        # Translators: an earlier look's page titles and session names are in capital letters.
+        "capitals": pgettext_lazy("earlier look", "Headings in capitals"),
     },
     "corners": {
         "square": pgettext_lazy("earlier look", "Square corners"),
@@ -145,8 +154,10 @@ _HEADER_LABELS = {
     "second": pgettext_lazy("earlier look", "Second-colour header"),
 }
 # Ruling 350: what no ready-made style sets, so the only parts after a style's name (the card
-# style too, Ruling 573, the motion, Ruling 584, the edge, Ruling 1711, and the buttons, 3941.1).
-_NOT_IN_A_STYLE = ("card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode")
+# style too, Ruling 573, the motion, Ruling 584, the edge, Ruling 1711, the buttons, 3941.1, and
+# the headings, 4341).
+_NOT_IN_A_STYLE = ("heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size",
+                   "dark_mode")
 
 
 def _look_of(appearance: Appearance) -> dict:
@@ -262,8 +273,8 @@ def _note_an_ended_notice(form) -> None:
 
 
 def _preset_named(values: dict, swatch: str):
-    """The label of the preset this look equals in all but card style, buttons, motion, pattern,
-    edge, layout, text size and dark mode, if any.
+    """The label of the preset this look equals in all but headings, card style, buttons, motion,
+    pattern, edge, layout, text size and dark mode, if any.
     Its second colour (normalised; none equals only none) and its heading font (in its one
     spelling) count like the rest (Ruling 332)."""
     second, heading = second_colour_of(values["second_colour"]), _heading_of(values)
@@ -296,12 +307,12 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
     A look equal to one of the club's ``styles`` (read here when not given) is labelled with
     its name alone, the first in place winning (Rulings 393, 404). Else each label names the
     preset the look equals, else its font and header, then each of
-    second colour, background, corners, card style, buttons, motion, pattern, edge, layout, text
-    size and dark mode whose value differs among the current look and the looks shown (Rulings
-    152, 285, 341, 573, 644, 1725, 3923.7); the heading font, where it differs, comes right after
-    the font (Ruling 320, §8.10). After a preset's name only the card style, the buttons, the
-    motion, the pattern, the edge, the layout, the text size and dark mode can follow: the name
-    says the rest (Rulings 350, 573, 584, 1711, 3941.1)."""
+    second colour, background, headings, corners, card style, buttons, motion, pattern, edge,
+    layout, text size and dark mode whose value differs among the current look and the looks shown
+    (Rulings 152, 285, 341, 573, 644, 1725, 3923.7, 4342); the heading font, where it differs, comes
+    right after the font (Ruling 320, §8.10). After a preset's name only the headings, the card
+    style, the buttons, the motion, the pattern, the edge, the layout, the text size and dark mode
+    can follow: the name says the rest (Rulings 350, 573, 584, 1711, 3941.1, 4341)."""
     own_names = {}
     for style in SavedStyle.objects.all() if styles is None else styles:
         own_names.setdefault(_comparable({name: getattr(style, name) for name in LOOK}), style.name)

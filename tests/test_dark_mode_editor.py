@@ -111,7 +111,7 @@ def test_the_first_preview_addresses_carry_the_choice(admin_client, saved):
 
 def test_the_script_watches_the_choice_but_presets_leave_it_alone():
     assert 'const names = ["accent", "background", "font", "corners", "header"];' in SCRIPT
-    assert 'const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in SCRIPT
+    assert 'const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in SCRIPT
     assert "looks.map(" in SCRIPT and "looks.some(" in SCRIPT
     assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
     # One handler for presets and earlier looks: a button without a value (presets
