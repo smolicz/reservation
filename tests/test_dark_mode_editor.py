@@ -113,7 +113,7 @@ def test_the_script_watches_the_choice_but_presets_leave_it_alone():
     assert 'const names = ["accent", "background", "font", "corners", "header"];' in SCRIPT
     assert 'const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in SCRIPT
     assert "looks.map(" in SCRIPT and "looks.some(" in SCRIPT
-    assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
+    assert "form.addEventListener(type, (e) => looks.includes(e.target.name) && reloadSoon());" in SCRIPT  # Ruling 4922: on the form, as a radio group has no listeners
     # One handler for presets and earlier looks: a button without a value (presets
     # carry no dark_mode) leaves that field alone.
     assert "for (const name of looks) {\n          const value = button.dataset[name];" in SCRIPT

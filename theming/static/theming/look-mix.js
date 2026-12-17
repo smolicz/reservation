@@ -68,7 +68,7 @@ const fields = box?.closest("form")?.elements;
 const names = Object.values(GROUPS).flat();
 if (!fields || !names.every((name) => fields[name])) return; // a viewer
 const options = {};
-for (const name of names) if (fields[name].options) options[name] = [...fields[name].options].map((o) => o.value);
+for (const name of names) if (fields[name].length) options[name] = [...fields[name]].map((o) => o.value);
 const [mix, back] = box.querySelectorAll("button");
 const line = box.querySelector(".look-mix-logo");
 const from = line.querySelector("input"); // «Colours from the logo», no section to keep
@@ -101,7 +101,7 @@ const put = (look) => {
     const own = fields[name];
     if (own.value !== look[name]) {
       own.value = look[name];
-      own.dispatchEvent(new Event(own.options ? "change" : "input", { bubbles: true }));
+      (own.options || !own.length ? own : [...own].find((r) => r.checked)).dispatchEvent(new Event(own.length ? "change" : "input", { bubbles: true }));
     }
   }
 };

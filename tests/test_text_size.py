@@ -351,7 +351,7 @@ def test_the_script_sends_it_after_the_layout():
     # The looks drive the preview's parameters, the listeners and the buttons' loop, which
     # skips a part a button does not carry.
     assert "new URLSearchParams(looks.map((name) => [name, fields[name].value]))" in SCRIPT
-    assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
+    assert "form.addEventListener(type, (e) => looks.includes(e.target.name) && reloadSoon());" in SCRIPT  # Ruling 4922: on the form, as a radio group has no listeners
     assert ("const value = button.dataset[name];\n          if (value === undefined) {\n"
             "            continue;") in SCRIPT
     assert len(SCRIPT.encode()) <= 17600  # Ruling 4241 raised it to 17600 (Ruling 3052d to 17550, Ruling 3002 to 17500, Ruling 2365 to 17000); Ruling 1807 (Rulings 915, 1425 and 1347 before)

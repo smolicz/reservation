@@ -428,14 +428,15 @@ def test_the_script_leaves_the_forms_handlers_alone():
 
 
 # The page as far as the script sees it: the box, its buttons, ticks and region; the form's
-# ten fields (selects with their options, two text boxes; no section since round 93). Since round 83
+# ten fields (selects with their options, or radio groups as form.elements gives them since round 94;
+# two text boxes; no section since round 93). Since round 83
 # also the tick «Colours from the logo» in its row, the club colour's row with the swatch rows the
 # editor script puts there (a «rows» step replaces them and tells the observers, unless quiet),
 # the editor script's tag with the logo row's first words, and MutationObserver.
 PAGE = r"""
 const vm = require("vm"), fs = require("fs");
 const [path, input] = process.argv.slice(1);
-const { values, options, missing, steps } = JSON.parse(input);
+const { values, options, missing, steps, widget } = JSON.parse(input);
 const events = [];
 let timers = [], prevented = null, rows = [];
 const holder = { querySelectorAll: (s) => (s === ".appearance-logo-colours" ? rows : no(s)) };
@@ -455,10 +456,24 @@ const node = (extra) => {
     fire(type, extra) { for (const fn of handlers[type] || []) fn({ type, target: this, ...extra }); },
   }, extra);
 };
+// A radio group as form.elements gives it, a RadioNodeList (Rulings 4906, 4922): its radios in order,
+// .length and .value (set: the radio of that value checked, an unknown one leaves the choice), and no
+// options, no listeners and no dispatchEvent of its own; each radio fires its own event.
+const group = (name, value, choices) => {
+  const radios = choices.map((v) => ({ name, type: "radio", value: v, checked: v === value,
+    dispatchEvent(event) { events.push([name, event.type, event.bubbles]); return true; } }));
+  return Object.defineProperty(radios, "value", {
+    get: () => radios.find((radio) => radio.checked)?.value ?? "",
+    set: (v) => radios.some((radio) => radio.value === v) && radios.forEach((radio) => (radio.checked = radio.value === v)),
+  });
+};
 const elements = {};
 for (const [name, value] of Object.entries(values)) {
   if (missing.includes(name)) continue;
-  elements[name] = node({ name, value, options: options[name] && options[name].map((v) => ({ value: v })),
+  // A select iterates its options and has their number as its length, as the browser's does.
+  const choices = options[name] && options[name].map((v) => ({ value: v }));
+  elements[name] = widget === "group" && options[name] ? group(name, value, options[name]) : node({ name, value,
+    options: choices, ...(choices && { length: choices.length, [Symbol.iterator]: () => choices.values() }),
     closest: (s) => no(s), parentNode: name === "accent" ? holder : null,  // the box stays where the page puts it (Ruling 4809)
     dispatchEvent(event) { events.push([name, event.type, event.bubbles]); return true; } });
 }
@@ -477,7 +492,12 @@ const form = { elements };
 const editor = { dataset: { swatchesLabel: "From your logo:" } };
 const document = { querySelector: (s) => (s === ".look-mix" ? box : s === "script[data-swatches-label]" ? editor : no(s)) };
 class Event { constructor(type, init = {}) { this.type = type; this.bubbles = !!init.bubbles; } }
-vm.runInNewContext(fs.readFileSync(path, "utf8"), { document, Event, MutationObserver, setTimeout: (fn) => timers.push(fn) });
+// One seeded random for both runs, so the select's and the group's draws are the same (mulberry32).
+let seed = 94;
+const random = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+vm.runInNewContext(fs.readFileSync(path, "utf8"), { document, Event, MutationObserver, setTimeout: (fn) => timers.push(fn),
+  Math: Object.assign(Object.create(Math), { random }) });
 const snap = () => ({ values: Object.fromEntries(Object.entries(elements).map(([n, f]) => [n, f.value])),
   mix: buttons[0].getAttribute("aria-disabled"), back: buttons[1].getAttribute("aria-disabled"),
   hidden: box.hidden, logo: [line.hidden, logo.checked, logo.getAttribute("aria-disabled")] });
@@ -514,10 +534,19 @@ console.log(JSON.stringify(out));
 
 
 def on_the_page(steps, missing=(), values=CURRENT, options=OPTIONS):
-    setup = {"values": values, "options": options, "missing": list(missing), "steps": steps}
-    out = subprocess.run(["node", "-e", PAGE, str(SCRIPT), json.dumps(setup)],
-                         capture_output=True, text=True, check=True, timeout=30)
-    return json.loads(out.stdout)
+    """The script on the fake page, once with selects and once with radio groups (Rulings 4906, 4922):
+    both see the same, so a test of either holds for the other. A group cannot hold a value it does
+    not offer (its value is then ""), so a test that starts so runs with selects alone."""
+    found = []
+    widgets = ["select", "group"] if all(values[name] in choices for name, choices in options.items()) else ["select"]
+    for widget in widgets:
+        setup = {"values": values, "options": options, "missing": list(missing), "steps": steps, "widget": widget}
+        out = subprocess.run(["node", "-e", PAGE, str(SCRIPT), json.dumps(setup)],
+                             capture_output=True, text=True, timeout=30)
+        assert out.returncode == 0, f"{widget}: {out.stderr}"
+        found.append(json.loads(out.stdout))
+    assert found[-1] == found[0]
+    return found[-1]
 
 
 def changed(before, after):

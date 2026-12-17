@@ -607,7 +607,7 @@ needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is no
 
 
 def test_the_script_is_small():
-    assert 0 < SCRIPT.stat().st_size <= 3900  # Ruling 878; Ruling 1012 (the phone link); Ruling 3027 («Copied» goes); Ruling 3926 (look3/); Ruling 4338 (look4/: kept)
+    assert 0 < SCRIPT.stat().st_size <= 3950  # Ruling 4922 (radio groups, 3940 bytes); Ruling 878; Ruling 1012 (the phone link); Ruling 3027 («Copied» goes); Ruling 3926 (look3/); Ruling 4338 (look4/: kept)
 
 
 @pytest.mark.django_db

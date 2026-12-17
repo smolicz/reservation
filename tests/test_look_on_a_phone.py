@@ -858,8 +858,8 @@ def test_the_editors_link_opens_the_phone_page_for_its_code(admin_client):
     assert read_token(link_on(html).split("/")[4]).code == OTHER_CODE
 
 
-def test_the_scripts_cap_is_3900_bytes():
-    assert 0 < SCRIPT.stat().st_size <= 3900  # Ruling 3926 for look3/, kept for look4/ (Ruling 4338); 3800 by 3027, 3700 by 1012
+def test_the_scripts_cap_is_3950_bytes():
+    assert 0 < SCRIPT.stat().st_size <= 3950  # Ruling 4922 for radio groups; 3900 by Ruling 3926 for look3/, kept for look4/ (Ruling 4338); 3800 by 3027, 3700 by 1012
 
 
 FAKE_DOM = r"""

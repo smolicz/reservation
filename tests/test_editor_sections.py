@@ -215,7 +215,7 @@ TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
 # appearance-admin.js as round 34 left it: this round does not change it (Rulings 427, 452).
 # Round 38 sends the notice's text to the previews (Ruling 507), so the pin is that file now.
-SCRIPT_SHA256 = "9ef511ccd90c520fa5d8b73f19f310adaf542c9bc624c155f246f9817c000697"  # re-pinned by Ruling 4370a (4241, Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
+SCRIPT_SHA256 = "de536ed65a8d6248fed70680d7e517d7e6863bed1be990c3e6b034ef5ac05f35"  # re-pinned by Ruling 4960a (4370a, 4241, Rulings 3938, 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 

@@ -496,19 +496,19 @@ def test_one_handler_serves_both_rows_and_the_earlier_looks_carry_dark_mode():
     assert "for (const name of looks) {\n          const value = button.dataset[name];" in SCRIPT
     assert "value === undefined" in SCRIPT
     assert re.search(r"name === \"accent\"", SCRIPT)
-    assert "[...fields[name].options].some(" in SCRIPT
+    assert "[...fields[name]].some(" in SCRIPT  # a select or a radio group, each its choices (Ruling 4922)
     handler = SCRIPT[SCRIPT.index("presets.querySelectorAll"):]
     assert handler.index("syncPicker()") < handler.index("syncNote()") < handler.index("reloadPreviews()")
 
 
 def test_the_handler_keeps_its_guards():
-    # Ruling 154: only a six-digit colour reaches the field, and a select takes only a
-    # value one of its options has (Ruling 143).
+    # Ruling 154: only a six-digit colour reaches the field, and a select or a radio group takes
+    # only a value one of its choices has (Rulings 143, 4922).
     assert "const sixDigits = /^#[0-9a-f]{6}$/i;" in SCRIPT
     handler = SCRIPT[SCRIPT.index("presets.querySelectorAll"):]
     assert ('if (name === "accent") {\n            if (sixDigits.test(value)) {\n'
             "              fields.accent.value = value;\n            }") in handler
-    assert "[...fields[name].options].some((option) => option.value === value)) {\n" \
+    assert "[...fields[name]].some((option) => option.value === value)) {\n" \
            "            fields[name].value = value;" in handler
 
 

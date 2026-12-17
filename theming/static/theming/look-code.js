@@ -77,7 +77,7 @@ const update = () => {
 // After the page script; its buttons fire no field events.
 form.oninput = form.onchange = form.onclick = () => setTimeout(update);
 update();
-const read = () => parse(names, apply.value, (n, v) => [...form.elements[n].options].some((o) => o.value === v));
+const read = () => parse(names, apply.value, (n, v) => [...form.elements[n]].some((o) => o.value === v));
 const mark = (error) => {
   apply.setAttribute("aria-invalid", error);
   say(note, error ? words.error : words.taken);
@@ -89,7 +89,7 @@ apply.oninput = () => {
   for (const n of names) {
     const field = form.elements[n];
     field.value = look[n];
-    field.dispatchEvent(new Event(field.options ? "change" : "input", { bubbles: true }));
+    (field.options || !field.length ? field : [...field].find((r) => r.checked)).dispatchEvent(new Event(field.length ? "change" : "input", { bubbles: true }));
   }
   apply.value = ""; // taken over once: later edits win on Save (Ruling 971)
   mark(false);

@@ -1296,4 +1296,4 @@ def test_the_script_sends_it_with_the_covers_choices():
 
 def test_the_script_within_its_new_cap():
     """Ruling 4241: raised from 17550 for the one name, 16 bytes."""
-    assert len(SCRIPT.read_bytes()) == 17576 <= 17600  # round 88's name, Ruling 4370a
+    assert len(SCRIPT.read_bytes()) == 17556 <= 17600  # round 94's radio groups, Ruling 4960a (round 88's name, 4370a)

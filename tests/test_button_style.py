@@ -299,7 +299,7 @@ def test_the_script_writes_and_reads_look3():
     text = script.read_text(encoding="utf-8")
     assert '"look4/" + names' in text and '"look2/"' not in text and '"look3/"' not in text
     assert 'if (v < 3) parts.push("filled"); // Ruling 3926' in text
-    assert script.stat().st_size <= 3900  # Ruling 3926 raised the cap (3800 before)
+    assert script.stat().st_size <= 3950  # Ruling 4922 for radio groups, 3940 bytes (3926 raised it to 3900, 3800 before)
 
 
 # --- the colours (Rulings 3904, 3905, 3922, 3928-3930; plan task 3) ----------------------------
@@ -916,13 +916,14 @@ LOOKS_LINE = ('const looks = [...names, "heading_font", "heading_style", "card_s
 def test_the_editor_script_sends_the_buttons_with_the_look():
     """The one array drives the preview's address, the change listeners and the saved-style and
     earlier-look buttons; nothing else in the file changes (17544 of 17550 bytes; round 87's name made it
-    17560 of 17600, Ruling 4241; round 88's headings 17576, Ruling 4370a)."""
+    17560 of 17600, Ruling 4241; round 88's headings 17576, Ruling 4370a; round 94's radio groups 17556,
+    Ruling 4960a)."""
     data = EDITOR_JS.read_bytes()
     text = data.decode()
     assert LOOKS_LINE in text
     assert "// Ready-made styles set the heading font too and carry none of the other nine." in text
-    assert len(data) == 17576 <= 17600  # Ruling 4370a (4241 before)
-    assert sha256(data).hexdigest() == "9ef511ccd90c520fa5d8b73f19f310adaf542c9bc624c155f246f9817c000697"  # Ruling 4370a (4241 before)
+    assert len(data) == 17556 <= 17600  # Ruling 4960a (4370a, 4241 before)
+    assert sha256(data).hexdigest() == "de536ed65a8d6248fed70680d7e517d7e6863bed1be990c3e6b034ef5ac05f35"  # Ruling 4960a (4370a, 4241 before)
 
 
 # --- try a new look (Ruling 3939) -----------------------------------------------------------------

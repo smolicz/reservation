@@ -309,12 +309,13 @@ SCRIPT = ROOT / "theming/static/theming/look-code.js"
 
 
 def test_the_script_writes_and_reads_look4():
-    """look-code.js as look_code.py (Ruling 4338), within its cap of 3900, which stays."""
+    """look-code.js as look_code.py (Ruling 4338), within its cap of 3900, which stayed; round 94's radio
+    groups raised it to 3950 (Ruling 4922)."""
     text = SCRIPT.read_text(encoding="utf-8")
     assert '"look4/" + names' in text and '"look3/"' not in text
     assert "/^look([1234])$/" in text
     assert 'if (v < 4) parts.push("standard");' in text
-    assert SCRIPT.stat().st_size <= 3900
+    assert SCRIPT.stat().st_size <= 3950  # Ruling 4922
 
 
 from tests.test_look_code import needs_node  # noqa: E402
@@ -1097,12 +1098,13 @@ LOOKS_LINE = ('const looks = [...names, "heading_font", "heading_style", "card_s
 
 
 def test_the_editor_script_sends_the_headings_with_the_look():
-    """17560 + 17 - 1 = 17576 of 17600: the name fits without the fallback of Ruling 4362 (4370a)."""
+    """17560 + 17 - 1 = 17576 of 17600: the name fits without the fallback of Ruling 4362 (4370a); round 94's
+    radio groups take 20 off, 17556 (Ruling 4960a)."""
     data = EDITOR_JS.read_bytes()
     text = data.decode()
     assert LOOKS_LINE in text and text.count('"heading_style"') == 1
     assert "// Ready-made styles set the heading font too and carry none of the other nine." in text
-    assert len(data) == 17576 <= 17600
+    assert len(data) == 17556 <= 17600
 
 
 from tests.test_look_mix import CURRENT as MIX_CURRENT  # noqa: E402

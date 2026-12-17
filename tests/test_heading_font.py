@@ -753,7 +753,7 @@ def test_the_script_sends_it_and_styles_set_it():
     assert 'const looks = [...names, "heading_font", "heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in SCRIPT
     # The looks drive the preview's parameters, the listeners and the buttons' loop.
     assert "new URLSearchParams(looks.map((name) => [name, fields[name].value]))" in SCRIPT
-    assert "for (const name of looks) {\n    fields[name].addEventListener" in SCRIPT
+    assert "form.addEventListener(type, (e) => looks.includes(e.target.name) && reloadSoon());" in SCRIPT  # Ruling 4922: on the form, as a radio group has no listeners
     assert "for (const name of looks) {\n          const value = button.dataset[name];" in SCRIPT
 
 

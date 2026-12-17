@@ -349,9 +349,8 @@
     addEventListener("resize", () => fit(frame));
   }
 
-  for (const name of looks) {
-    fields[name].addEventListener("input", reloadSoon);
-    fields[name].addEventListener("change", reloadSoon);
+  for (const type of ["input", "change"]) {
+    form.addEventListener(type, (e) => looks.includes(e.target.name) && reloadSoon());
   }
   // The note above the previews follows the choice at once, and a value the
   // browser restored on reload.
@@ -377,7 +376,7 @@
             if (sixDigits.test(value)) {
               fields.accent.value = value;
             }
-          } else if ([...fields[name].options].some((option) => option.value === value)) {
+          } else if ([...fields[name]].some((option) => option.value === value)) {
             fields[name].value = value;
           }
         }

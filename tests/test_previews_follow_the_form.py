@@ -387,7 +387,7 @@ def test_the_fallback_goes_with_a_new_code_too():
 
 
 def test_look_code_js_stays_within_its_cap():
-    assert 0 < LOOK_CODE.stat().st_size <= 3900  # Ruling 3926 raised it for look3/, kept for look4/ (Ruling 4338)
+    assert 0 < LOOK_CODE.stat().st_size <= 3950  # Ruling 4922 for radio groups; Ruling 3926 raised it for look3/, kept for look4/ (Ruling 4338)
 
 
 # --- the review of round 70 (Rulings 2651-2654; plan task 4) ------------------------------------
