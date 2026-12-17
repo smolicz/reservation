@@ -489,3 +489,61 @@ ruled:
   session's German).
 - **3954f — a stale docstring.** `tests/test_german_round84.py` no longer says its tests are
   expected to fail.
+
+## What the fixes decided (Rulings 3954g–3954l)
+
+One commit per ruling on b8c39f9, in the order 3954c, 3954a, 3954b, 3954d, then this
+section; 3954e was the main session's, 3954f needed nothing.
+
+- **3954g — the bar in forced colours (3954a).** One rule at the end of buttons.css's forced
+  block, in the sheet's own bar selector: `[data-buttons] .button.signup-bar:not(.secondary,
+  .danger) { color: ButtonText; background: ButtonFace; }`. Its (0,4,0) outweighs the tinted
+  and outlined colours (0,3,2) and, coming later, ties and beats the outlined bar's card (0,4,0);
+  signup-bar.css is untouched and still says what Filled shows. Chromium's emulated forced
+  colours resolve ButtonFace to the canvas colour, so only the words showed the fault: before,
+  the tinted and outlined bar's words were LinkText (rgb(0, 0, 159) in the light system
+  colours, yellow in the dark), now all four styles equal Filled (black on white, white on
+  black). The suite can now do this much in forced colours (3950n said it could not):
+  `test_in_forced_colours_the_bar_is_the_systems_button_in_every_style` runs the suite's
+  visit with `page.emulateMedia({ forcedColors: "active", colorScheme })` at 390 px on a
+  session page with the bar showing, the light look in the system's light colours and the dark
+  look in its dark ones, and checks the bar's words, fill and 2px line against Filled's ButtonText and
+  ButtonFace. It fails on the sheet before 3954a.
+- **3954h — the cap: 2,450.** The cap test is now `test_the_sheet_stays_within_its_cap_of_2450_bytes`.
+  The header comment became one line (193 bytes to 64): 2,384 bytes after 3954a. 3954b's 46
+  bytes and its comment took three other comments shorter (the press, the bar, the forced
+  block): 2,450 of 2,450. Nothing more fits; the next rule needs a new cap.
+- **3954i — Bold's ring (3954b) in the bold rule itself.** `outline-offset: 5px` is a declaration
+  of `[data-buttons="bold"] :is(main button[type="submit"], .button):not(.secondary, .danger)`,
+  not a rule of its own with `:focus-visible`: the site draws an outline on a button only on
+  `:focus-visible` (site.css:64), so the result is the same, and the separate rule (140 bytes)
+  did not fit beside 3954g's under 2,450. The bar needs its ring inside: the bold bar's rule
+  (0,4,0) puts back signup-bar.css's `outline-offset: -.35rem` (pinned in
+  `test_the_phone_bar_stays_a_bar`); 5px out, its `--on-accent` ring would lie on the page
+  (white on a light page) and below the screen's foot. In Chromium: the focused main button's
+  offset 5px with Bold at 390 and 1280, light and dark, 2px with the other three; the bar's
+  -5px in all four, as Filled's (-.35rem, which Chromium snaps to whole pixels at a ratio of
+  1). On the dev server (#b4462b, paper, a ratio of 2) the ring stands clear of the 3px shadow
+  with a gap, light and dark, and the sign-up card does not clip it (22px from the button to
+  the card's edge, the ring reaches 8px).
+- **3954j — the picture's tint on paper (3954c).** For a tinted bar on paper, thumbs.py builds
+  paper's palette (`build_palettes(accent, coloured_header=…, second=…, paper=True)`, light or
+  always dark) and takes the tint from it; every other colour of the picture stays the plain
+  palette's, as before. A diff of the old and new `look_thumb` over 377,408 looks (4,096 club
+  colours × the four backgrounds × both headers × auto and always dark × the four styles,
+  with and without a second colour wherever paper or a tinted bar is drawn) moved only `--thumb-fill`, only for tinted on paper, in
+  2,132 looks, and the fill equals the page's tint in every look. Of the review's 16,384 paper
+  cases, 1,066 differed before, none now. No pin of tests/test_look_thumb.py moved (none draws
+  a tinted bar on paper). In test_button_style, `test_each_style_draws_the_bar_in_its_colours`
+  takes the expected tint from paper's palette (a comment names 3954c; for #e4572e the value
+  is the same), and `test_on_paper_the_pictures_tint_is_the_pages` pins #00ff88 on paper to the
+  page's #e0ece7 (it was #dbede5), with both headers, the other colours unchanged.
+- **3954k — the words (3954d).** Print leaves out every form (site.css's print block hides
+  `form`: the sign-up form, and also «Sign up again» and the numbers on the manage page and
+  the form of «My sign-ups»), the bar and the spotlight's button; README says «the forms», the
+  tour «only the forms, the phone's bar and the spotlight's button are left out». The tour's
+  outlined comparison is on the page the confirmation link opens: «Change or deregister» has
+  a thinner line than «Add to calendar» above it. No test pinned the README's or the tour's
+  sentences.
+- **3954l — the docstring (3954f).** tests/test_german_round84.py's docstring was already
+  rewritten with 3954e and no test there is marked xfail; nothing to do.
