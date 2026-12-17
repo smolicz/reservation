@@ -496,7 +496,7 @@ def test_a_twin_under_way_still_counts():
     assert confirmation(signup).subject.endswith(f", {short_date(signup.session)}")
 
 
-@pytest.mark.parametrize("kind", ["over", "called off", "other title", "none"])
+@pytest.mark.parametrize("kind", ["over", "called off", "example", "other title", "none"])
 def test_without_a_coming_twin_the_subject_is_as_before(kind):
     signup = parties()["fits"]
     session = signup.session
@@ -504,6 +504,8 @@ def test_without_a_coming_twin_the_subject_is_as_before(kind):
         twin(session, starts_at=timezone.now() - timedelta(days=3))
     elif kind == "called off":
         twin(session, cancelled_at=timezone.now())
+    elif kind == "example":  # left out as every «coming» query leaves examples out (Ruling 4461e)
+        twin(session, is_example=True)
     elif kind == "other title":
         twin(session, title="Play afternoon!")
         twin(session, title="play afternoon")

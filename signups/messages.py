@@ -91,13 +91,16 @@ def render_html_email(
 
 def subject_title(session) -> str:
     """The title the confirmation's subject names: with its short date when another session
-    with exactly this title has not ended and is not called off, so each date of a series gets
-    its own thread in the inbox (Rulings 4404, 4425). One EXISTS query. Call inside the
-    language override: the date is the date chip's, in the email's language."""
+    with exactly this title has not ended, is not called off and is not an example (as every
+    «coming» query leaves examples out, Ruling 4461e), so each date of a series gets its own
+    thread in the inbox (Rulings 4404, 4425). One EXISTS query. Call inside the language
+    override: the date is the date chip's, in the email's language."""
     from signups.templatetags.daywords import chip_date
 
     twin = (
-        Session.objects.filter(title=session.title, cancelled_at__isnull=True, ends_at__gt=timezone.now())
+        Session.objects.filter(
+            title=session.title, cancelled_at__isnull=True, ends_at__gt=timezone.now(), is_example=False
+        )
         .exclude(pk=session.pk)
         .exists()
     )
