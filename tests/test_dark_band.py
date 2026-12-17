@@ -1,11 +1,12 @@
 """Round 82: the dark header keeps the club's colour (Rulings 3701, 3701a, 3701b; the builder's
-3750a, 3750b)."""
+3750a, 3750b; the review's 3752e)."""
 import hashlib
 from dataclasses import replace
 from itertools import product
 
 import pytest
 
+from theming import palette
 from theming.palette import (
     BLACK, DARK_BAND_FLOOR, DARK_BAND_LIGHTNESS, DARK_BG, DARK_CARD, DARK_TEXT, GREY_CHROMA, TEXT_MIN,
     WHITE, _channels, _oklch, _oklch_colour, _srgb, build_palettes, contrast, dark_band, pattern_colour,
@@ -120,6 +121,50 @@ def test_a_dark_club_colour_is_lifted_in_its_own_colour():
         assert hue_apart(_oklch(band)[2], _oklch(accent)[2]) <= 1, accent
         assert abs(_oklch(band)[1] - _oklch(accent)[1]) <= 0.003, accent
         assert 1.5 <= contrast(band, DARK_CARD) < 1.56, accent
+
+
+# --- the text's bisection (Ruling 3752e) -------------------------------------------------------
+
+def test_at_the_cap_the_text_reads_on_every_band():
+    """Ruling 3752e: at DARK_BAND_LIGHTNESS the bisection on the text never runs, since the page's
+    text stands at least 5.8:1 from every band the gamut allows there."""
+    lowest = min(contrast(DARK_TEXT, _oklch_colour(DARK_BAND_LIGHTNESS, chroma / 100, hue))
+                 for hue in range(360) for chroma in range(0, 41, 5))
+    assert lowest >= 5.8
+
+
+@pytest.fixture
+def cap_at_80(monkeypatch):
+    """The lightness cap patched to .8, where the page's text falls short on light club colours,
+    so the bisection runs; dark_band's cache emptied before and after."""
+    monkeypatch.setattr(palette, "DARK_BAND_LIGHTNESS", 0.8)
+    dark_band.cache_clear()
+    yield
+    dark_band.cache_clear()
+
+
+@pytest.mark.parametrize("accent", ["#f4a300", "#87ceeb", "#ffeb3b", "#ff69b4", "#7fffd4", "#e0c0a0", "#ffffff"])
+@pytest.mark.parametrize("tinted", [False, True])
+def test_the_text_bisection_keeps_the_text_and_the_hue(cap_at_80, accent, tinted):
+    """Ruling 3752e: the safety net works. With the cap at .8 the band at the cap is too light for
+    the page's text, so the bisection runs; the band it finds reads at 4.5:1 and is as light as
+    that allows, in the club colour's hue and its chroma as the gamut allows; a grey stays grey."""
+    club_lightness, club_chroma, club_hue = _oklch(accent)
+    chroma = club_chroma if club_chroma >= GREY_CHROMA else 0.0
+    assert contrast(DARK_TEXT, _oklch_colour(min(club_lightness, 0.8), chroma, club_hue)) < TEXT_MIN
+    _light, dark = build_palettes(accent, tinted, coloured_header=True)
+    band = dark.header
+    assert band == dark_band(accent, dark.bg)
+    lightness, band_chroma, hue = _oklch(band)
+    assert dark.on_header == DARK_TEXT and contrast(DARK_TEXT, band) >= TEXT_MIN
+    assert contrast(DARK_TEXT, _oklch_colour(lightness + 0.01, chroma, club_hue)) < TEXT_MIN
+    assert lightness < 0.7  # the text's limit, well under the patched cap and the club colour's
+    if chroma:
+        assert hue_apart(hue, club_hue) <= 3
+        assert band_chroma <= club_chroma + 0.005
+        assert band_chroma >= club_chroma - 0.005 or _srgb(lightness, club_chroma, hue) is None
+    else:
+        assert len(set(_channels(band))) == 1
 
 
 def test_oklch_round_trips_within_one_level():
