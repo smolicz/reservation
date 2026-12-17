@@ -1134,11 +1134,15 @@ for (let i = 0; i < 10; i++) {
   await page.click(".look-mix button >> nth=0");
   seen.presses.push(await state());
 }
-// Enter on the tick sends nothing; with the colours kept, Space leaves it as it is.
+// Enter on the tick sends nothing: no POST (a saved form comes back to this address, Ruling 3852b).
+seen.posts = [];
+const post = (request) => request.method() == "POST" && seen.posts.push(request.url());
+page.on("request", post);
 await page.focus("#look-mix-logo");
 await page.keyboard.press("Enter");
 await page.waitForTimeout(300);
-seen.url = page.url();
+page.off("request", post);
+// With the colours kept, Space leaves the tick as it is.
 await page.check("#look-mix-colours");
 await page.focus("#look-mix-logo");
 await page.keyboard.press("Space");
@@ -1171,7 +1175,7 @@ def test_the_logo_lends_its_colours_in_the_editor(live_server, admin_client):
     for pressed in seen["presses"]:
         assert pressed["accent"] in {RED, BLUE}, pressed
         assert pressed["second"] in {"", RED, BLUE} and pressed["second"] != pressed["accent"], pressed
-    assert seen["url"].endswith(CHANGE_URL)
+    assert seen["posts"] == []  # Ruling 3852b: the form was not sent
     kept = seen["kept"]
     assert (kept["shown"], kept["ticked"], kept["disabled"], kept["opacity"]) == (True, True, "true", "0.55")
     assert (seen["unticked"]["shown"], seen["unticked"]["ticked"]) == (True, False)
