@@ -381,3 +381,83 @@ All four styles: 52 px high, nothing scrolls sideways at 390 and 1280 px, the ph
   tinted hover the deeper tint, outlined hover filled with the tint, bold hover 4px and pressed
   1px; forced colours a 2px line in the system's text colour on every styled button, no shadow;
   printed, the form's button and the bar hidden as before.
+
+## Merged onto rounds 79–83 (Rulings 3953a–3953k)
+
+Round 84 was built on round 83 as it was first merged (31e954b), without round 82's and round
+83's review fixes, round 80 (a status that speaks), round 81 (the small things) and round 79
+(the session page). Its seven commits were picked onto them; git stopped once, on the cap of
+look-mix.js in test_look_mix and test_header_edge. For every file round 84 touched, its change
+on the merge is the change it made on 31e954b, line for line, apart from the rulings below.
+
+- **3953a — the pictures' button.** Ruling 3950f is accepted: one class, `thumb-button`, and
+  one rule in look-thumb.css, 3,790 of its 3,800 bytes. No later round touched look-thumb.css
+  or thumbs.py.
+- **3953b — the shuffle.** look-mix.js keeps round 83's code whole (the logo's colours, twin
+  swatches lent once, a pale cream not lent: 8,047 bytes) and adds round 84's 194: «buttons»
+  last in `GROUPS.shapes` and the two lines of the draw. 8,241 bytes; the cap goes to 8,250,
+  the least multiple of 50 that fits, in each test that pins it: test_look_mix
+  (`test_the_script_is_small`), test_header_edge (`test_try_a_new_look_knows_the_edge`) and
+  test_button_style (`test_try_a_new_look_knows_the_buttons`), each with a comment naming this
+  ruling. Round 83's digests of the 1,200 seeded draws hold as pinned, nothing re-pinned: as
+  3950i says, a form that offers only filled buttons draws no random number for them. Round
+  83's review tests (twins, cream) press with the letters and the shapes kept, so they draw no
+  buttons either.
+- **3953c — appearance-admin.js.** No later round changed the file, so the merged file is
+  round 84's byte for byte: the `looks` line and the comment («eight») are its only changes
+  from integration's; 17,544 bytes, SHA-256
+  `e3125c4997214a2215c73e381d6cd52053e5525ce0ddb50153e0c0ecb47a59d7`, the cap 17,550. Round 84
+  had already re-pinned every pin (test_card_style, test_motion, test_own_styles,
+  test_editor_sections, test_header_edge, test_button_style); no test of a later round pinned
+  17,533 or the old SHA, so nothing else moved.
+- **3953d — palette and theme.** Merged without a conflict. The dark block of `Theme.css`
+  reads `{_card_props(dark)}{_button_props(dark)}}}{_plate}{_notice}}}`; `_notice` keeps round
+  82's `self.notice and self.header == "colour"` (Ruling 3752a); palette.py keeps `dark_band`;
+  tint.css's dark duo `var(--second, var(--accent))` (Ruling 3752b) is untouched;
+  `button_tint`, `button_surfaces` and `_button_props` are as round 84 built them. Round 84
+  moves no palette pin: test_dark_band's 3,008 palettes and every page hash hold; the only hash
+  it moves is appearance-admin.js's (3953c).
+- **3953e — base.html.** Merged without a conflict: `data-buttons` after `data-motion` on
+  `<html>`; site.css, status.css, lines.css, then the preview's pick.css and pick.js; the page's
+  own block (with round 79's session-columns.css and signup-bar.js); edge.css; buttons.css; the
+  motion block. buttons.css does not move up between lines.css and pick.css: Ruling 3924 puts it
+  after the edge's and before motion.css, after every sheet of the page's own block, and its
+  rules are written to win from there (the bar's ring and its opaque outlined fill over
+  signup-bar.css). Round 79's `style="--col:64rem"` stays on the look-preview band, the header,
+  the notice band and the footer. A filled page has neither the attribute nor the link: the
+  pinned pages of test_card_style, test_motion and test_dates_on_one_card, all filled, keep
+  their hashes. test_button_style's order test now reads `site, status, lines, cards,
+  spotlight, month, welcome, edge, buttons, motion`.
+- **3953f — the page-hash helpers.** Round 84 adds none and changes no pinned page. In
+  test_card_style `before_round_74` (home) or `session_page_before_round_74` (session page),
+  then `before_round_80`, `before_round_81` and `before_round_79` run as the later rounds left
+  them, each finding exactly what it removes; round 84's edits of that file (`BASE` with
+  `buttons`, the fieldset order, the script's pin) are elsewhere in it.
+- **3953g — the tests.** Both sides kept. No later round added a fourteen-key look dict or a
+  `look2/` code, so none gained `buttons`; the renames of 3950l touch no test a later round
+  changed. One meeting of behaviours: round 79 hides the phone's sign-up bar while the form is
+  on screen (Ruling 3422), and on the short session page of round 84's Chromium test (390 ×
+  900) the form was on screen, so the bar could not take the keyboard's focus. That page's
+  session now has round 79's long description (`LONG` from test_the_session_page): the form
+  starts below the screen, the bar shows and is measured as a keyboard reaches it.
+- **3953h — German.** tests/test_german_round84.py stays xfail (seven); no catalogue was made
+  or compiled and locale/ is as integration has it.
+- **3953i — seen in Chromium.** The dev server on a migrated copy of the check database
+  (#b4462b, second colour #2f5d8a, paper, club-colour header with the wave and dots, bold
+  cards, the notice), at a device pixel ratio of 2: the session page (full, so the waiting
+  list's button) at 1280 and 390 px with tinted, outlined and bold buttons, light and dark, at
+  1280 also scrolled; the home page in dark with outlined buttons, at 1280 and 390, at the top
+  and at the spotlight. The colours are 3950's table for #b4462b (light: tint #f4e5e1, hover
+  #eed6d0, words #943923, line #b4462b; dark: #2c2a2b, #3a302f, #d29080, #c6725e). At 1280 the
+  sign-up card stands beside the details and stays in view when scrolled, its button 52 px with
+  the style; bold's 3px shadow is not clipped by the card's `overflow-y: auto`. At 390 the bar
+  shows at the foot when the page opens (the form is below the screen): tinted on the tint,
+  outlined on the card, bold with the bar's own shadow, the ring's colour the words' for tinted
+  and outlined. Dark under the club-colour header, the notice band is the cards' colour (round
+  82) and the spotlight's outlined button reads on the card. No sideways scroll anywhere.
+  Nothing looked wrong.
+- **3953j — README and the test tour.** Merged without a conflict. Round 84's tour step («the
+  bar at the bottom stays solid») needs no word about the bar hiding by the form: round 79's
+  own step says it.
+- **3953k — the migration.** No later round added a migration: `0032_button_style` follows
+  `0031_logo_height`, and `makemigrations --check` finds no change.
