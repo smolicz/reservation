@@ -9,6 +9,7 @@
 .answers-question{font-weight:600}
 .attendance-table .answer{margin-top:4px;color:var(--body-quiet-color)}
 .attendance-table tfoot th,.attendance-table tfoot td{padding:8px;font-size:.8125rem;font-weight:600;color:var(--body-fg)}
+.attendance-table tfoot th,.attendance-table tfoot td{border:0;border-top:1px solid var(--border-color)}
 .can-tick .tick{display:none}
 .can-tick td{vertical-align:middle}
 .can-tick td.door{padding:4px 8px}
@@ -20,6 +21,7 @@
 .arrive[aria-pressed="true"] path{stroke:var(--button-bg)}
 .arrive:disabled{cursor:progress}
 .attendance-no-shows .button{box-sizing:border-box;min-block-size:44px;max-inline-size:100%;height:auto;line-height:1.25;white-space:normal;padding:10px 15px}
+.button[data-print]{box-sizing:border-box;min-block-size:44px;height:auto;line-height:1.25;padding:10px 15px}
 @media print{
 #header,nav,#nav-sidebar,#toggle-nav-sidebar,.breadcrumbs,#footer,[data-print],.attendance-hint,.messagelist,.theme-toggle,.attendance-live,.attendance-table form,.attendance-no-shows{display:none !important}
 .main{display:block}
@@ -33,6 +35,7 @@ body,#container,#content{background:#fff;color:#000}
 .attendance-table .tick{border:1px solid #000}
 .attendance-table.can-tick .tick{display:inline-block}
 .attendance-table tfoot th,.attendance-table tfoot td{color:#000}
+.attendance-table tfoot th,.attendance-table tfoot td{border:1px solid #000}
 .attendance-table .answer{color:#000}
 }
 </style>
@@ -52,6 +55,7 @@ document.addEventListener("DOMContentLoaded", function () {
 {% block breadcrumbs %}
 <div class="breadcrumbs">
 <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
 &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
 &rsaquo; <a href="{% url opts|admin_urlname:'change' session.pk|admin_urlquote %}">{{ session.title|truncatewords:"18" }}</a>
 &rsaquo; {{ title }}
@@ -59,7 +63,6 @@ document.addEventListener("DOMContentLoaded", function () {
 {% endblock %}
 {% block content %}
 <div id="content-main">
-<h2>{% translate "Attendance list" %}</h2>
 {% if session.is_cancelled %}<p><strong>{% translate "This session is called off." %}</strong></p>{% endif %}
 <p>{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</p>
 <p>{{ session.place }}</p>

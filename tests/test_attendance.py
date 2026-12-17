@@ -94,7 +94,7 @@ def test_header_lines(admin_client):
     assert line in html
     assert "Hall" in html
     assert "Adults: 2 · Children: 1 · Total: 3" in html
-    assert "<h2>Attendance list</h2>" in html
+    assert "<h1>Attendance list</h1>" in html and "<h2>Play</h2>" in html  # Ruling 3127
 
 
 def test_names_with_accents_sort_with_their_letter(admin_client):

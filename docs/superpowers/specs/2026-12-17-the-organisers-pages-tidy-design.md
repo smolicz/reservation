@@ -193,3 +193,9 @@ These amend §9; where they differ, they win.
   list adds `-starts_at` after the clicked column, as `.-2` did), so each heading gives the
   rows it gave before; an empty `?o=` («Remove from sorting») gives 3124's order back.
   test_lists_that_fit.py's drill-down test follows the new order within a year.
+- **3150h — the call-off page for several sessions (the list's action) shares cancel.html,
+  so its crumb reads «Home › Programme › Sessions › Call off» too (3126b).**
+  Measured in Chromium (3128, 3129): the Total row's top border spans the table, 351 of
+  351 px at 1280 (464/464 with answers, 360/360 at 390, 436/436 at 1440; before, the Total
+  cell had none: 246 of 351); printed, every Total cell keeps its 1 px black frame; the
+  Print button is 44 px high, as the Here buttons (35 px before, 29 at 390).

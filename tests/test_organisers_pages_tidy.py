@@ -266,3 +266,101 @@ def test_the_category_filter_says_ohne_kategorie_in_german(admin_client):
     at_hours(24, title="Free")
     choices = re.findall(r'<a href="([^"]+)">([^<]+)</a>', category_filter(sessions_list(admin_client, headers=DE)))
     assert choices[-1] == ("?categories__isnull=True", "Ohne Kategorie")
+
+
+# ---- task 5: the attendance list (Rulings 3106-3108, 3126-3129, 3126b) ----
+
+def crumbs_text(html) -> str:
+    crumbs = re.search(r'<div class="breadcrumbs">(.*?)</div>', html, re.S).group(1)
+    return " ".join(re.sub(r"<[^>]+>", " ", crumbs).split()).replace("&rsaquo;", "›")
+
+
+def crumb_links(html) -> list[tuple[str, str]]:
+    crumbs = re.search(r'<div class="breadcrumbs">(.*?)</div>', html, re.S).group(1)
+    return re.findall(r'<a href="([^"]+)">([^<]+)</a>', crumbs)
+
+
+def attendance_page(client, session, headers=EN):
+    return page(client, reverse("admin:signups_session_attendance", args=[session.pk]), headers)
+
+
+def test_the_attendance_list_shows_the_way_back_through_the_programme(admin_client):
+    s = make_session(title="Eltern-Kind-Turnen")
+    html = attendance_page(admin_client, s)
+    assert crumbs_text(html) == "Home › Programme › Sessions › Eltern-Kind-Turnen › Attendance list"
+    assert crumb_links(html) == [
+        (reverse("admin:index"), "Home"),
+        (reverse("admin:app_list", kwargs={"app_label": "signups"}), "Programme"),
+        (reverse("admin:signups_session_changelist"), "Sessions"),
+        (reverse("admin:signups_session_change", args=[s.pk]), "Eltern-Kind-Turnen"),
+    ]
+
+
+def test_the_note_and_call_off_pages_show_the_programme_too(admin_client):
+    """Ruling 3126b; the several-sessions call-off page shares the template."""
+    from tests.factories import make_signup
+
+    s = make_session(title="Forest afternoon")
+    make_signup(s)
+    programme = (reverse("admin:app_list", kwargs={"app_label": "signups"}), "Programme")
+    note = page(admin_client, reverse("admin:signups_session_note", args=[s.pk]))
+    assert crumbs_text(note).startswith("Home › Programme › Sessions › Forest afternoon")
+    assert crumb_links(note)[1] == programme
+    cancel = page(admin_client, reverse("admin:signups_session_cancel", args=[s.pk]))
+    assert crumbs_text(cancel) == "Home › Programme › Sessions › Forest afternoon › Call off"
+    assert crumb_links(cancel)[1] == programme
+
+
+def test_the_attendance_list_says_what_it_is_once(admin_client):
+    """h1 «Attendance list», h2 the session, on screen and on paper; the tab title and the
+    last crumb follow (Ruling 3127)."""
+    s = make_session(title="Forest afternoon")
+    html = attendance_page(admin_client, s)
+    assert "<h1>Attendance list</h1>" in html and "<h2>Forest afternoon</h2>" in html
+    assert html.count("Attendance list") == 3  # the tab title, the last crumb, the h1
+    assert "<h1>Attendance</h1>" not in html and "<h2>Attendance list</h2>" not in html
+    assert re.search(r"<title>Forest afternoon \| Attendance list \| ", html)
+    assert html.index("<h1>Attendance list</h1>") < html.index("<h2>Forest afternoon</h2>")
+
+
+def test_the_attendance_list_in_german(admin_client):
+    s = make_session(title="Waldtag")
+    html = attendance_page(admin_client, s, DE)
+    assert "<h1>Anwesenheitsliste</h1>" in html and "<h2>Waldtag</h2>" in html
+    assert crumbs_text(html) == "Start › Programm › Anlässe › Waldtag › Anwesenheitsliste"
+
+
+def attendance_css(html) -> tuple[str, str]:
+    [css] = [c for c in re.findall(r"<style>(.*?)</style>", html, re.S) if ".attendance-table" in c]
+    screen, printed = css.split("@media print{", 1)
+    return screen, printed
+
+
+TOTAL_LINE = ".attendance-table tfoot th,.attendance-table tfoot td{border:0;border-top:1px solid var(--border-color)}"
+TOTAL_PRINTED = ".attendance-table tfoot th,.attendance-table tfoot td{border:1px solid #000}"
+PRINT_BUTTON = ".button[data-print]{box-sizing:border-box;min-block-size:44px;height:auto;line-height:1.25;padding:10px 15px}"
+
+
+def test_the_total_rows_line_runs_the_full_width_on_screen_and_in_print(admin_client):
+    from tests.factories import make_signup
+
+    s = make_session()
+    make_signup(s)
+    screen, printed = attendance_css(attendance_page(admin_client, s))
+    assert screen.count(TOTAL_LINE) == 1
+    # In print every cell keeps its black frame: a later rule of the same weight.
+    assert printed.count(TOTAL_PRINTED) == 1
+    assert printed.index(".attendance-table,.attendance-table th,.attendance-table td{border:1px solid #000;") \
+        < printed.index(TOTAL_PRINTED)
+    # The pinned rules stay as they were.
+    assert ".attendance-table tfoot th,.attendance-table tfoot td{padding:8px;font-size:.8125rem;font-weight:600;color:var(--body-fg)}" in screen
+    assert ".attendance-table tfoot th,.attendance-table tfoot td{color:#000}" in printed
+    assert ".attendance-no-shows .button{box-sizing:border-box;min-block-size:44px;" in screen
+
+
+def test_the_print_button_is_44px_like_the_here_buttons(admin_client):
+    s = make_session()
+    html = attendance_page(admin_client, s)
+    screen, _printed = attendance_css(html)
+    assert screen.count(PRINT_BUTTON) == 1
+    assert '<button type="button" class="button" data-print hidden>Print</button>' in html

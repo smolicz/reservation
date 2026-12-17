@@ -93,7 +93,8 @@ def attendance_view(request, pk: int):
     context = {
         **admin.site.each_context(request),
         "opts": Session._meta,
-        "title": _("Attendance"),
+        # One heading for one thing (Ruling 3127): «Attendance list», then the session.
+        "title": _("Attendance list"),
         "subtitle": session.title,
         "session": session,
         "rows": rows,

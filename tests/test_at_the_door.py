@@ -499,19 +499,22 @@ def test_when_everyone_is_here_the_step_is_disabled(admin_client):
     assert '<button type="submit" class="button" disabled>Everyone is here – nothing to mark</button>' in form
 
 
-def test_the_breadcrumb_leads_back_to_the_session_and_the_title_says_attendance(admin_client):
+def test_the_breadcrumb_leads_back_to_the_session_and_the_title_says_attendance_list(admin_client):
+    """Through the programme, as every page of the section (Ruling 3126); one heading for
+    one thing: h1 «Attendance list», h2 the session (Ruling 3127, which reverses 700's h2)."""
     s = make_session(title="Forest afternoon")
     html = page(admin_client, s)
     crumbs = re.search(r'<div class="breadcrumbs">(.*?)</div>', html, re.S).group(1)
     crumbs = " ".join(crumbs.split())
     assert crumbs == (
         f'<a href="{reverse("admin:index")}">Home</a> '
+        f'&rsaquo; <a href="{reverse("admin:app_list", kwargs={"app_label": "signups"})}">Programme</a> '
         f'&rsaquo; <a href="{reverse("admin:signups_session_changelist")}">Sessions</a> '
-        f'&rsaquo; <a href="{change_url(s)}">Forest afternoon</a> &rsaquo; Attendance'
+        f'&rsaquo; <a href="{change_url(s)}">Forest afternoon</a> &rsaquo; Attendance list'
     )
-    assert "<h1>Attendance</h1>" in html and "<h2>Forest afternoon</h2>" in html
-    assert "<h2>Attendance list</h2>" in html
-    assert re.search(r"<title>Forest afternoon \| Attendance \| ", html)
+    assert "<h1>Attendance list</h1>" in html and "<h2>Forest afternoon</h2>" in html
+    assert "<h2>Attendance list</h2>" not in html
+    assert re.search(r"<title>Forest afternoon \| Attendance list \| ", html)
 
 
 # ---- the styles ----
