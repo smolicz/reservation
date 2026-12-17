@@ -90,16 +90,18 @@ def chip_date(when):
     """A date chip's short date (Ruling 1903): "Thu 24 Dec", «Do 24.12.» in German; with the
     year only when it is a year or more away, on or after the same day next year (Ruling 4603,
     replacing 2926's «not this year's»): within the coming twelve months each day and month
-    comes once, so «Do 7.1.» seen in December is next January. A date in an earlier year keeps
-    its year (Ruling 4660a). The local date decides, of ``when`` and of today. The full date goes
-    with it for screen readers, as the date tile writes it."""
+    comes once, so «Do 7.1.» seen in December is next January. Every date before today names
+    its year too (Ruling 4661d, widening 4660a's «an earlier year»), so a chip without one means
+    exactly today or the coming twelve months: «Mi 2.12.2026» seen on 17 December. The local
+    date decides, of ``when`` and of today. The full date goes with it for screen readers, as
+    the date tile writes it."""
     if not when:
         return ""
     today = timezone.localdate()
     day = when.date() if isinstance(when, datetime) else when
-    if day >= _a_year_on(today) or day.year < today.year:
-        # Translators: the short date on a date chip for a date a year or more away, e.g. "Sat 1 Jan 2028". The
-        # letters are those of Django's date filter: D the short weekday, j the day, M the short month,
+    if day >= _a_year_on(today) or day < today:
+        # Translators: the short date on a date chip for a date a year or more away or gone by, e.g. "Sat 1 Jan
+        # 2028". The letters are those of Django's date filter: D the short weekday, j the day, M the short month,
         # n the month's number, Y the year.
         return dateformat.format(when, pgettext("date chip, another year", "D j M Y"))
     return _short_date(when)

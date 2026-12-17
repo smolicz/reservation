@@ -74,7 +74,27 @@ def test_the_local_date_decides_both_the_day_and_today():
     # (4627), but the sent page's date line may be of a date gone by, and in January «Thu 31 Dec»
     # would read as the coming one.
     assert chip(at(2026, 12, 31), at(2027, 1, 2, 9)) == "Thu 31 Dec 2026"
-    assert chip(at(2027, 1, 1), at(2027, 1, 2, 9)) == "Fri 1 Jan"
+    # Ruling 4661d: every date before today names its year, yesterday too, so a chip without one
+    # means today or the coming twelve months.
+    assert chip(at(2027, 1, 1), at(2027, 1, 2, 9)) == "Fri 1 Jan 2027"
+
+
+def test_a_date_earlier_this_year_names_its_year():
+    """Ruling 4661d: 2 December seen on 17 December is gone by; without its year it would read as
+    next December's. Today itself names none."""
+    seen = at(2026, 12, 17, 9)
+    assert chip(at(2026, 12, 2), seen) == "Wed 2 Dec 2026"
+    assert chip(at(2026, 12, 16, 23, 30), seen) == "Wed 16 Dec 2026"
+    assert chip(at(2026, 12, 17, 0, 30), seen) == "Thu 17 Dec"  # today, before now
+    # The local date decides: 23:30 on 16 December in Zurich, seen at 00:30 on the 17th (both the
+    # 16th in UTC), is yesterday.
+    assert chip(at(2026, 12, 16, 23, 30).astimezone(UTC), at(2026, 12, 17, 0, 30).astimezone(UTC)) == "Wed 16 Dec 2026"
+    from unittest import mock
+
+    with mock.patch.object(timezone, "now", lambda: seen), translation.override("de"):
+        template = engines["django"].from_string("{% load daywords %}{{ when|chip_date }}")
+        assert template.render({"when": at(2026, 12, 2)}) == "Mi 2.12.2026"
+        assert template.render({"when": at(2026, 12, 17)}) == "Do 17.12."
 
 
 def test_the_words_and_the_rule_are_where_they_were():
