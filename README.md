@@ -519,6 +519,17 @@ previews** at the top.
   changed, and can't be taken back before its two days are over; after that
   it says the preview has ended. The link is built from `SITE_URL`, so the phone must reach that
   address.
+- **Look on one sheet:** at the top of the page, beside **History**, **Look on one
+  sheet** opens, in a new tab, one A4 page to print or keep as a PDF for whoever makes
+  flyers, posters or pictures for the club elsewhere: the saved colours with their HEX
+  and RGB codes (each with **Copy**), which text reads well on which colour, the fonts
+  with where to get them and their licence, the sizes of headings and text, the logo on
+  the page, on the club colour and on a dark page, with downloads of the logo and the
+  home-screen icons, and the corners, cards, buttons and header drawn small. It shows
+  the saved look, not changes still in the form. Where the pages draw a colour darker
+  or lighter than the one chosen, both are on the sheet, with the reason. While a style
+  for a while runs, the sheet says so and still shows the club's own look. Organisers
+  who may only view the appearance can open it too.
 - **Club colour:** to choose your own, type it (for example `#1f6f5c`) or use
   the colour picker. Text always stays readable, in light and in dark mode.
   Where your colour would be hard to read as a link, the site uses a slightly

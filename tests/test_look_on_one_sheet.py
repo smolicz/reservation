@@ -582,6 +582,10 @@ def test_the_fonts_on_the_page(admin_client):
     assert "Text: Figtree" in words(html) and "Headings: Literata" in words(html)
     # The fonts' own faces are on the page, so the samples are drawn in them.
     assert '@font-face{font-family:"Figtree"' in html and '@font-face{font-family:"Literata"' in html
+    assert "With the text size" not in words(html)
+    set_appearance(text_size="larger")
+    assert ("With the text size “Larger”: heading 38 px, subheading 23 px, text 18 px."
+            in words(sheet(admin_client)))
     set_appearance(font="standard", heading_font="same")
     text = words(sheet(admin_client))
     assert "Text and headings: Standard" in text and "The device's own font. Nothing to install." in text
@@ -783,11 +787,12 @@ def on_sheet(client, visits, headers=EN) -> list:
     return json.loads(out.stdout)
 
 
-# Ruling 4144's worst case: a 60-character name, a logo, all of 4123's swatches, round corners,
-# outlined buttons, bold cards, a pattern and a wave edge, two fonts, larger text, a running plan.
+# Ruling 4144's worst case: a 60-character name, a logo, all of 4123's swatches (a second colour,
+# the glow, always dark: both section titles), round corners, outlined buttons, bold cards, a
+# pattern and a wave edge, two fonts, larger text, a running plan. In German: test_german_round86.
 WORST = {
     "club_name": "Familien- und Freizeitverein Sonnenberg-Hinterwald und Umgeb", "accent": "#cc5500",
-    "second_colour": "#777777", "background": "glow", "dark_mode": "auto", "header": "second",
+    "second_colour": "#777777", "background": "glow", "dark_mode": "on", "header": "second",
     "pattern": "waves", "edge": "wave", "corners": "round", "buttons": "outlined", "card_style": "bold",
     "font": "legible", "heading_font": "classic", "text_size": "larger",
 }

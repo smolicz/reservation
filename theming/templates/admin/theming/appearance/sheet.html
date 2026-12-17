@@ -202,7 +202,16 @@ td .aa { display: inline-block; min-width: 6mm; margin-inline-end: 1mm; padding:
   .swatches { row-gap: 1.5mm; }
   .tiles li, .legend { font-size: 6.5pt; }
   .tile { height: 13mm; }
-  .icon img { width: 10mm; height: 10mm; }
+  .icon img { flex: none; width: 10mm; height: 10mm; }
+  /* On paper the icon's name beside it, the grid's marks with the key under it, the look's
+     picture smaller: the German worst case on one A4 page (Ruling 4144). */
+  .icon { flex: 1 1 0; flex-direction: row; align-items: center; gap: 1.5mm; max-width: none; font-size: 6.5pt; }
+  td .word { display: none; }
+  thead td { width: 32%; }
+  .overview { width: 96px; height: 66px; }
+  .overview .look-thumb { transform: scale(1.5); }
+  .chips { gap: .4mm; }
+  .chips .swatch { padding-bottom: .4mm; }
   .shape { height: 14mm; }
   .fonts .sample { font-size: 10pt; }
   .fonts .sample.heading { font-size: 11pt; }
@@ -324,8 +333,8 @@ document.addEventListener("DOMContentLoaded", function () {
         <dt>{% translate "Text" %}:</dt>
         <dd>{{ sizes.text }} px</dd>
       </dl>
-      {% if sizes.larger %}{# Translators: on «Your look on one sheet» when the club chose the larger text size; the numbers are pixels. #}
-      <p class="note">{% blocktranslate with heading=sizes.larger.heading subheading=sizes.larger.subheading text=sizes.larger.text %}With “Larger text”: heading {{ heading }} px, subheading {{ subheading }} px, text {{ text }} px.{% endblocktranslate %}</p>{% endif %}
+      {% if sizes.larger %}{# Translators: on «Your look on one sheet» when the club chose the larger text size; «Larger» is the editor's choice of «Text size»; the numbers are pixels. #}
+      <p class="note">{% blocktranslate with heading=sizes.larger.heading subheading=sizes.larger.subheading text=sizes.larger.text %}With the text size “Larger”: heading {{ heading }} px, subheading {{ subheading }} px, text {{ text }} px.{% endblocktranslate %}</p>{% endif %}
     </section>
     <section aria-labelledby="logo-heading">
       {# Translators: on «Your look on one sheet», the heading over the club's logo and its home-screen icon. #}

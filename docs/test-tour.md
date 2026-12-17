@@ -243,6 +243,16 @@ form, and **See the previews** at the top jumps there.
     **Expect:** the close-colour tip gives way to «The header in the second colour hardly
     stands out from the page. …» with **Second colour (optional)** and **Header**; with
     `#f2b705` it goes.
+23. Print the look on one sheet: at the top of the editor, **Look on one sheet** (beside
+    **History**).
+    **Expect:** a new tab with the saved look on a sheet of paper: the colours with HEX and
+    RGB, the contrast table, the fonts, the logo on its backgrounds and the shapes; a colour
+    you changed in the editor without saving is not on it. **Copy** under a colour puts its
+    code on the clipboard and says «Copied». **Print** (or the browser's print preview,
+    A4): one page, with the colours printed, no toolbar and no **Copy** buttons. With a
+    yellow club colour such as `#f2c400` saved, the links swatch says it is made darker,
+    and white on the club colour reads «1.6 ✗ too weak». In German the numbers have a
+    comma («4,5»).
 
 ## 3. Sessions
 
