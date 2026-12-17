@@ -921,9 +921,10 @@ def test_try_a_new_look_knows_the_buttons():
     assert 'shapes: ["corners", "card_style", "header", "pattern", "edge", "buttons"]' in text
     assert ('      look.buttons = half("buttons", "filled");\n'
             '      if (look.buttons == "bold" && look.card_style != "bold") look.buttons = "filled";') in text
-    # Ruling 4025: 8350 with the second colour's header (round 85); Ruling 3953b: round 83's fixes took 8050, the
+    # Ruling 4051c: 8400 with a kept second colour's header (round 85's review); Ruling 4025: 8350 with the second
+    # colour's header (round 85); Ruling 3953b: round 83's fixes took 8050, the
     # buttons' draw on top (Ruling 3939: +250 on 7800).
-    assert MIX_JS.stat().st_size <= 8350
+    assert MIX_JS.stat().st_size <= 8400
 
 
 @needs_node

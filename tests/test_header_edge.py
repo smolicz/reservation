@@ -751,7 +751,8 @@ def test_try_a_new_look_knows_the_edge():
     assert 'shapes: ["corners", "card_style", "header", "pattern", "edge", "buttons"]' in text  # the buttons last (Ruling 3939)
     # Either coloured header gets an edge (round 85, Ruling 4025).
     assert 'half("edge", "straight", look.header != "light")' in text
-    # Ruling 4025 raised the cap to 8350 for the second colour's header (round 85); Ruling 3953b to 8250 for the
+    # Ruling 4051c raised the cap to 8400 for a kept second colour's header (round 85's review); Ruling 4025 to 8350
+    # for the second colour's header (round 85); Ruling 3953b to 8250 for the
     # buttons' draw (round 84) on top of Rulings 3852a and 3852c's 8050 for twin swatches and pale creams (7800 by
     # Ruling 3804, 5500 before).
-    assert script.stat().st_size <= 8350
+    assert script.stat().st_size <= 8400

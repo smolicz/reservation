@@ -41,7 +41,7 @@ function draw(current, free, options, random, logo = []) {
       const hue = own ? toLch(own)[2] : 360 * random();
       const rest = logo.filter((c) => c != own);
       look.accent = own || toHex(span(0.45, 0.62), span(0.1, 0.17), hue);
-      look.second_colour = random() < 0.5 ? "" : rest.length ? pick(rest) : toHex(span(0.6, 0.75), span(0.12, 0.17), hue + pick([30, 150, 180, 210]));
+      look.second_colour = random() < 0.5 && (free.includes("shapes") || look.header != "second") ? "" : rest.length ? pick(rest) : toHex(span(0.6, 0.75), span(0.12, 0.17), hue + pick([30, 150, 180, 210]));
       look.background = pick(options.background);
     }
     if (free.includes("letters")) {

@@ -383,11 +383,12 @@ def test_the_ticks_say_the_german_section_headings(admin_client):
 # --- the script on the page (Rulings 1311, 1314, 1322, 1326, 1328, 1333) ------------------------
 
 def test_the_script_is_small():
+    # Ruling 4051c (round 85's review, a kept second colour's header keeps a second colour, 8377 bytes): 8400;
     # Ruling 4025 (round 85, the second colour's header: two predicates and the clamp, 8321 bytes): 8350;
     # Ruling 3953b (round 84 merged onto round 83's fixes, the buttons' draw): 8250; Rulings 3852a (twin swatches
     # count once) and 3852c (no pale cream) raised it to 8050; 7800 by Ruling 3804 (round 83, the logo's colours),
     # 5500 by Ruling 1710, 1328 and 1346 before.
-    assert 0 < SCRIPT.stat().st_size <= 8350
+    assert 0 < SCRIPT.stat().st_size <= 8400
 
 
 def literals(text):
@@ -1201,7 +1202,8 @@ def test_the_logo_lends_its_colours_in_the_editor(live_server, admin_client):
 
 NAVY = "#1f4e8c"
 # The form's options with the header's third value; the rest as round 83 froze them. FROZEN's
-# 1,200-look digests above stay pinned: the two predicates and the clamp draw no random number.
+# 1,200-look digests above stay pinned: the two predicates and the clamp draw no random number, and
+# Ruling 4051c's test draws more only for a kept second colour's header.
 THREE = {**FROZEN, "header": ["light", "colour", "second"]}
 
 
@@ -1266,9 +1268,49 @@ def test_an_edge_under_the_second_header_is_seen():
 
 @needs_node
 def test_a_kept_shapes_section_keeps_the_second_header():
-    """Kept means kept: the colours drawn anew may bring no second colour, and the header stays
-    the form's; the pages then show the club colour (Ruling 4022)."""
+    """Kept means kept: the header and its edge stay the form's."""
     current = {**CURRENT, "header": "second", "second_colour": NAVY, "edge": "slant"}
     looks = draws(["colours", "letters"], current=current, options=THREE, seeds=SEEDS[:200])
     assert {(look["header"], look["edge"]) for look in looks} == {("second", "slant")}
-    assert any(not look["second_colour"] for look in looks)
+
+
+@needs_node
+@pytest.mark.parametrize("free", [["colours"], ["colours", "letters"]])
+@pytest.mark.parametrize("second", [NAVY, ""])
+@pytest.mark.parametrize("logo", [None, [RED, BLUE], [RED]])
+def test_a_kept_second_header_keeps_a_second_colour(free, second, logo):
+    """Ruling 4051c: with «Shapes and header» kept at the second colour's header, the colours drawn
+    anew always bring a second colour, so the band the form keeps is the one the pages show (a
+    stored «second» without one included: the press brings the band)."""
+    current = {**CURRENT, "header": "second", "second_colour": second}
+    looks = draws(free, current=current, options=THREE, seeds=SEEDS[:200], logo=logo)
+    assert len(looks) == 200 and all(look["header"] == "second" for look in looks)
+    assert all(re.fullmatch(HEX, look["second_colour"]) for look in looks), Counter(look["second_colour"] for look in looks)
+    # The partner of Ruling 1306, or the logo's other colour, as when the draw keeps one by chance.
+    if logo == [RED, BLUE]:
+        assert {(look["accent"], look["second_colour"]) for look in looks} == {(RED, BLUE), (BLUE, RED)}
+
+
+# Ruling 4051c: the random numbers drawn are the same, so every draw that does not keep the second
+# colour's header is as before. The sha256 of 300 seeded looks each, drawn by the script before the
+# ruling: (free sections, the form's header, its second colour, the logo's colours).
+UNKEPT = {
+    (("colours", "letters", "shapes"), "second", NAVY, None):
+        "1ff9ac5dcb7d3d3257efaf82e222943a73977a6622df3b452dd052993da72feb",
+    (("colours", "shapes"), "second", "", None): "82e8d6f9d10aa3da5ff2be2b1a0d27a0b8616bde425684ae1144588a6da0be6d",
+    (("colours", "shapes"), "second", NAVY, (RED, BLUE)):
+        "9cc11913d7a92e9963b51910c8fdc78d0ccd02e372960a2af392b013eb4048ae",
+    (("colours",), "colour", NAVY, None): "d7e7225a1b1764ddbac64a5cbdac259c2a8b05c458f208bd23eb28496bb6d274",
+    (("colours", "letters"), "light", "", None): "09d4dca55678458bdeffc0ee50e11deee1fb437cce160a15859a246f590f7f78",
+    (("colours",), "colour", "", (RED, BLUE)): "78f4d327c83fcfdd4d4dce37661ecfcbba186f2bf50fc0bc74c4a68bdc113062",
+    (("colours",), "light", "", (RED,)): "abf27adfdfbc99a34e26ac448492805309d626c3e65f86fb0a5622fa9081d002",
+    (("colours", "letters", "shapes"), "second", "", (RED,)):
+        "a47c26d8259e5ffd5f98cd1a953d6cb6beb62273fd08ed2fe2d43186f2883265",
+}
+
+
+@needs_node
+def test_a_draw_that_does_not_keep_the_second_header_is_as_before():
+    calls = [("draw", {**CURRENT, "header": header, "second_colour": second}, list(free), THREE, SEEDS[:300],
+              *([] if logo is None else [list(logo)])) for free, header, second, logo in UNKEPT]
+    assert [digest(looks) for looks in in_node(calls)] == list(UNKEPT.values())
