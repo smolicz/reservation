@@ -933,3 +933,18 @@ def test_the_status_line_is_rendered_empty_and_shows_copied(admin_client):
     assert empty["width"] <= 1 and empty["height"] <= 1  # nothing to see while it says nothing
     assert found["statuses"] == 1  # yet a screen reader's live region before anything is said
     assert found["said"] == "Copied" and found["saidBox"]["width"] > 20 and found["saidBox"]["height"] > 10
+
+
+@pytest.mark.parametrize("name", ["glow", "tinted", "second header", "outlined"])
+def test_each_copy_is_under_its_code(admin_client, name):
+    """Ruling 4151d: a swatch's Copy follows its own code before any other code, so the page
+    background's comes before its glows' and the header's before «Text on it»."""
+    set_appearance(**{**{"accent": "#1f6f5c", "second_colour": "", "background": "plain", "header": "light",
+                         "dark_mode": "auto", "buttons": "filled", "pattern": "none"}, **LOOKS[name]})
+    html = sheet(admin_client)
+    found = codes(html)
+    assert found
+    for key in found:
+        code = html.index(f'<code id="code-{key}">')
+        button = html.index(f'data-copy="code-{key}"')
+        assert code < button and "<code" not in html[code + 5:button], key
