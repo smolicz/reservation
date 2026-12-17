@@ -392,3 +392,99 @@ def test_the_bars_comment_says_it_is_fixed():
     assert line.startswith(BAR_COMMENT + "{% if show_signup_bar %}")
     assert source.count("\n") == 89
 
+
+# --- task 6: Django's lists, 24 px filter links and an underlined total (Rulings 5107, 5135) -----
+
+from django.templatetags.static import static  # noqa: E402
+
+from tests.test_organisers_pages_tidy import in_chromium  # noqa: E402
+
+LISTS_CSS = ROOT / "theming/static/theming/admin-lists.css"
+LISTS_LINK = f'<link rel="stylesheet" href="{static("theming/admin-lists.css")}">'
+GLANCE_LINK = f'<link rel="stylesheet" href="{static("signups/admin-glance.css")}">'
+
+
+def head(admin_client, url) -> str:
+    response = admin_client.get(url, **EN)
+    assert response.status_code == 200, url
+    html = response.content.decode()
+    return html[:html.index("</head>")]
+
+
+def a_session_with_signups():
+    session = make_session(title="Basteln", max_people=7)
+    make_signup(session, name="Anna")
+    make_signup(session, status=Signup.Status.PENDING, name="Ben")
+    return session
+
+
+def test_every_list_links_the_sheet_after_djangos_own(admin_client):
+    """Ruling 5107: theming's change_list.html extends Django's, so every list has it: users, groups,
+    categories, sign-ups and sessions, and their popups."""
+    a_session_with_signups()
+    lists = ["/admin/auth/user/", "/admin/auth/group/", reverse("admin:signups_category_changelist"),
+             reverse("admin:signups_signup_changelist"), reverse("admin:signups_session_changelist")]
+    for url in lists + [lists[0] + "?_popup=1&_to_field=id", lists[-1] + "?_popup=1&_to_field=id"]:
+        top = head(admin_client, url)
+        assert top.count(LISTS_LINK) == 1, url
+        assert top.index(static("admin/css/changelists.css")) < top.index(LISTS_LINK), url
+        assert top.index(LISTS_LINK) < top.index(static("admin/css/responsive.css")), url
+    # Pages that are not lists do not: the start page, a change and an add page, the attendance
+    # list and the appearance (Ruling 5135).
+    session = make_session()
+    for url in ("/admin/", reverse("admin:signups_session_change", args=[session.pk]),
+                reverse("admin:signups_session_add"), reverse("admin:signups_session_attendance", args=[session.pk]),
+                "/admin/theming/appearance/1/change/"):
+        assert "admin-lists.css" not in head(admin_client, url), url
+
+
+def test_the_glance_sheet_comes_after_it_and_before_djangos_responsive_one(admin_client):
+    """Ruling 5135: changelists.css, admin-lists.css, admin-glance.css, responsive.css."""
+    a_session_with_signups()
+    for url in (reverse("admin:signups_session_changelist"), reverse("admin:signups_signup_changelist")):
+        top = head(admin_client, url)
+        assert top.index(LISTS_LINK) < top.index(GLANCE_LINK) < top.index(static("admin/css/responsive.css")), url
+
+
+def test_the_sheet_holds_the_two_rules_within_its_cap():
+    css = LISTS_CSS.read_text(encoding="utf-8")
+    assert 0 < LISTS_CSS.stat().st_size <= 300  # Ruling 5107
+    rules = re.sub(r"/\*.*?\*/", "", css, flags=re.S).split()
+    assert rules == ["#changelist-filter", "a{display:flex;align-items:center;min-height:24px;background-position-y:center}",
+                     "#changelist-search", ".quiet", "a{text-decoration:underline}"]
+
+
+# Every filter link drawn, its text and height; the eye of «Show counts» or «Hide counts»; the
+# «N total» link's line.
+LIST_TARGETS = r"""() => {
+  const filter = [...document.querySelectorAll("#changelist-filter a")].filter((a) => a.getBoundingClientRect().width > 0);
+  const total = document.querySelector("#changelist-search .quiet a");
+  return {
+    links: filter.map((a) => [a.textContent.trim(), a.getBoundingClientRect().height]),
+    eyes: [...document.querySelectorAll("#changelist-filter :is(.viewlink, .hidelink)")].map((a) => getComputedStyle(a).backgroundPositionY),
+    total: total && getComputedStyle(total).textDecorationLine,
+    sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+}"""
+
+
+@needs_chromium
+def test_in_chromium_every_filter_link_is_24_px_high_and_the_total_is_underlined(admin_client):
+    """Ruling 5107 (WCAG 2.5.8 and 1.4.1): at 390 and 1280 px, on the sessions, sign-ups and users
+    lists, searched, every filter link is at least 24 px high, the eye beside «Show counts» sits
+    in the middle of its line (Ruling 5135) and the «N total» link is underlined: Django shows it
+    when the search leaves out some rows."""
+    from django.contrib.auth.models import User
+
+    a_session_with_signups()
+    make_session(title="Waldtag")
+    User.objects.create_user("helper", "helper@example.ch", "x", is_staff=True)
+    urls = [reverse("admin:signups_session_changelist") + "?q=Basteln",
+            reverse("admin:signups_signup_changelist") + "?q=Anna", "/admin/auth/user/?q=admin"]
+    sites = {"admin": site(admin_client, urls)}
+    visits = [{"site": "admin", "url": url, "width": width, "measure": LIST_TARGETS} for url in urls for width in (390, 1280)]
+    for visit, seen in zip(visits, in_chromium(sites, visits), strict=True):
+        where = (visit["url"], visit["width"])
+        assert len(seen["links"]) >= 4 and all(height >= 24 for _text, height in seen["links"]), (where, seen["links"])
+        assert seen["eyes"] == ["50%"], (where, seen["eyes"])
+        assert seen["total"] == "underline", where
