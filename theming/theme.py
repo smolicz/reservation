@@ -252,7 +252,8 @@ class Theme:
     # comments and tests use that word for print.
     grain: bool = False
     # The header band's lower edge as the pages draw it (Rulings 1702, 1728): "straight", or
-    # "curve", "slant" or "wave" with the club-colour header. CSS only, never in css (Ruling 1703).
+    # "curve", "slant" or "wave" with a coloured header, the club colour's or the second colour's
+    # (Ruling 4051d). CSS only, never in css (Ruling 1703).
     edge: str = "straight"
     # The families' main buttons (Rulings 3901, 3921): "filled", "tinted", "outlined" or "bold",
     # the stored style; buttons.css draws all but filled (Ruling 3924).

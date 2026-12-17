@@ -1,5 +1,5 @@
-/* An edge for the header (round 61), linked only for a shape with the header in the club
-   colour. Paper and browsers without masks keep the straight band. */
+/* An edge for the header (round 61), linked only for a shape with a coloured header, the club
+   colour's or the second colour's. Paper and browsers without masks keep the straight band. */
 @media screen {
 @supports ((mask-image: url(x)) or (-webkit-mask-image: url(x))) {
   :root { --edge: 1rem; }
