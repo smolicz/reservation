@@ -348,7 +348,7 @@ def test_the_script_reads_every_version_as_the_server_does():
 
 # --- the theme (Ruling 4337; plan task 2) -------------------------------------------------------
 
-from theming.theme import Theme, theme_from  # noqa: E402
+from theming.theme import LARGER_ROWS, LARGER_TEXT, Theme, theme_from  # noqa: E402
 
 
 def test_the_theme_is_standard_by_default():
@@ -370,15 +370,46 @@ def test_an_unknown_value_is_standard(style):
 
 @pytest.mark.parametrize("style", STYLES)
 def test_the_themes_css_is_the_same_for_every_style(style):
-    """Ruling 4337: no CSS in Theme.css, page_css or css_for_mode; headings.css draws it."""
+    """Ruling 4337: no CSS in Theme.css, page_css or css_for_mode; headings.css draws it. But with
+    Larger text, where the text's CSS goes, the rows' step-down (Rulings 4373a, 4373b)."""
     for look in ({}, {"accent": "#a23b72", "background": "paper", "text_size": "larger"},
-                 {"accent": "#f5c400", "header": "colour", "dark_mode": "on", "font": "rounded"}):
+                 {"accent": "#f5c400", "header": "colour", "dark_mode": "on", "font": "rounded"},
+                 {"text_size": "larger", "dark_mode": "on"}):
         plain, styled = theme_from(Appearance(**look)), theme_from(Appearance(**look, heading_style=style))
-        assert (plain.css, plain.page_css) == (styled.css, styled.page_css)
+        larger = look.get("text_size") == "larger"
+        assert (plain.css, plain.page_css) == (without_the_steps(styled.css, style, larger),
+                                               without_the_steps(styled.page_css, style, larger))
         for mode in ("light", "dark"):
             for options in ({}, {"text": True}, {"only": True, "text": True}):
-                assert plain.css_for_mode(mode, **options) == styled.css_for_mode(mode, **options)
-                assert "text-transform" not in styled.css_for_mode(mode, **options)
+                found = styled.css_for_mode(mode, **options)
+                assert plain.css_for_mode(mode, **options) == without_the_steps(
+                    found, style, larger and options.get("text", False))
+                assert "text-transform" not in found
+
+
+def without_the_steps(css, style, steps):
+    """``css`` without the rows' step-down for Larger text, which it has once if ``steps``."""
+    assert css.count(LARGER_ROWS[style]) == (1 if steps else 0), style
+    return css.replace(LARGER_TEXT + LARGER_ROWS[style], LARGER_TEXT)
+
+
+def test_with_larger_text_the_theme_steps_the_rows_down():
+    """Rulings 4373a, 4373b: headings.css cannot tell Larger text apart, so the theme's CSS steps
+    the rows' titles down below 22.5rem, on screen, right after the text size: Large to 1.125rem,
+    Capitals to .875rem at .025em, as measured on round 91's compact rows. ":root" outweighs
+    headings.css's own rules, which come later in the page. Standard headings and the usual text
+    size add nothing."""
+    assert LARGER_ROWS == {
+        "large": "@media screen and (max-width:22.49rem){:root[data-headings=large] .session-text strong"
+                 "{font-size:1.125rem}}",
+        "capitals": "@media screen and (max-width:22.49rem){:root[data-headings=capitals] .session-text strong"
+                    "{font-size:.875rem;letter-spacing:.025em}}",
+    }
+    for style in STYLES:
+        theme = theme_from(Appearance(heading_style=style, text_size="larger"))
+        assert theme.css.count(LARGER_TEXT + LARGER_ROWS[style]) == 1
+        assert "data-headings" not in theme_from(Appearance(heading_style=style)).css
+    assert "data-headings" not in theme_from(Appearance(text_size="larger")).css
 
 
 # --- the page: the attribute and the sheet (Rulings 4327, 4350, 4351; plan task 2) --------------
@@ -592,8 +623,8 @@ def sheet():
     return HEADINGS_CSS.read_text(encoding="utf-8")
 
 
-# Below 22.5rem the rows' titles step down (Ruling 4371a).
-NARROW = ("@media screen", "@media (max-width:22.49rem)")
+# Below 20.5rem the rows' titles in Capitals set a little tighter (Rulings 4371a, 4373b).
+NARROW = ("@media screen", "@media (max-width:20.49rem)")
 
 
 def declared(selector, at=("@media screen",)):
@@ -615,7 +646,7 @@ def test_the_sheet_stays_within_its_cap_of_1500_bytes():
 def test_every_rule_is_on_screen_and_names_a_style():
     """Ruling 4326: print as today; forced colours, dark mode and reduced motion change nothing."""
     found = rules(sheet())
-    assert len(found) == 13
+    assert len(found) == 12
     for context, selector, declarations in found:
         assert context in (("@media screen",), NARROW), selector
         assert selector.startswith((LARGE + " ", CAPITALS + " ")), selector
@@ -662,16 +693,17 @@ def test_capitals():
     assert declared(f"{CAPITALS} .brand span") == {"font-size": "1rem", "letter-spacing": ".06em"}
 
 
-def test_the_rows_step_down_on_the_narrowest_phones():
-    """Ruling 4371a: below 22.5rem the titles of the rows and of «More sessions» (and of the
-    picture cards, Ruling 4372c), not the confirmation's, step down to the floors: Large to
-    1.125rem, Capitals to .875rem at .02em (Ruling 4372a). Last in the sheet, so with the same
-    weight as the rules they follow they win."""
+def test_on_the_narrowest_phones_only_capitals_rows_set_tighter():
+    """Ruling 4373b, measured on round 91's compact rows at the usual text size: Large's 1.25rem
+    keeps the three words of 4371a whole from a true 320 px up, so its step-down is gone;
+    Capitals' 1rem at .03em breaks Literata's «Weihnachtsmarkt» with bold cards at 320 px, so
+    below 20.5rem the titles of the rows and of «More sessions» (and of the picture cards, Ruling
+    4372c), not the confirmation's, keep 1rem at .025em. Last in the sheet, so with the same
+    weight as the rule it follows it wins. Larger text steps down in the theme's CSS (4373a)."""
     narrow = [(selector, dict(declarations)) for context, selector, declarations in rules(sheet())
               if context == NARROW]
-    assert narrow == [(f"{LARGE} .session-text strong", {"font-size": "1.125rem"}),
-                      (f"{CAPITALS} .session-text strong", {"font-size": ".875rem", "letter-spacing": ".02em"})]
-    assert [context for context, _selector, _declarations in rules(sheet())][-2:] == [NARROW, NARROW]
+    assert narrow == [(f"{CAPITALS} .session-text strong", {"letter-spacing": ".025em"})]
+    assert [context for context, _selector, _declarations in rules(sheet())][-1] == NARROW
 
 
 def test_weights_never_above_800():
@@ -741,23 +773,50 @@ PHONES = 430
 HIDE_THE_SCROLLBARS = (
     'const bar = document.createElement("style"); bar.textContent = "::-webkit-scrollbar{display:none}";'
     " document.head.append(bar);")
-# Ruling 4328 at 1280 px and at 320 px, in px at the usual root: (h1, card h2, row title,
-# confirmation title, spotlight title, club name, the home list's month heading). The month
-# heading is quieter than an h2 in Standard (site.css's .month) and an h2 in the others (4370d).
-# Below 22.5rem the rows' titles step down, the confirmation's do not (Ruling 4371a).
+# Ruling 4328 at 1280 px and at 320 px, in px at the usual root: (h1, card h2, confirmation
+# title, spotlight title, club name, the home list's month heading). The month heading is
+# quieter than an h2 in Standard (site.css's .month) and an h2 in the others (4370d). The rows'
+# titles are row_title's.
 SIZES = {
-    ("standard", 1280): (33.6, 20, 18, 18, 24, 18, 16.8), ("standard", 320): (25.6, 20, 18, 18, 24, 18, 16.8),
-    ("large", 1280): (44.8, 24, 20, 20, 28, 18, 24), ("large", 320): (28, 24, 18, 20, 24, 18, 24),
-    ("capitals", 1280): (28, 17, 16, 16, 24, 16, 17), ("capitals", 320): (20, 17, 14, 16, 18, 16, 17),
+    ("standard", 1280): (33.6, 20, 18, 24, 18, 16.8), ("standard", 320): (25.6, 20, 18, 24, 18, 16.8),
+    ("large", 1280): (44.8, 24, 20, 28, 18, 24), ("large", 320): (28, 24, 20, 24, 18, 24),
+    ("capitals", 1280): (28, 17, 16, 24, 16, 17), ("capitals", 320): (20, 17, 16, 18, 16, 17),
 }
-# The rows' words of 14 and 15 letters (Ruling 4371a), and those that still break at a true
-# 320 px with the step-down at its floor: Literata's, at the usual text size (Ruling 4372a).
+# The rows' titles (and «More sessions»'), as measured on round 91's compact rows (Ruling 4373b):
+# the full size and letter-spacing in rem and em, and where a step-down is left, below which
+# width in px and to what. Large at the usual text size keeps 1.25rem at every width from a true
+# 320 px; Capitals at the usual size keeps 1rem at .025em below 328 px (headings.css); with
+# Larger text both step down below 360 px (the theme's CSS, Ruling 4373a).
+FULL_ROW = {"standard": (1.125, 0), "large": (1.25, 0), "capitals": (1, .03)}
+ROW_STEPS = {  # (style, text size): (below this width, font size, letter-spacing)
+    ("capitals", "standard"): (328, 1, .025),
+    ("large", "larger"): (360, 1.125, 0),
+    ("capitals", "larger"): (360, .875, .025),
+}
+
+
+def row_title(style, size, width):
+    """The rows' titles' font size and letter-spacing in px at ``width`` (Ruling 4373b)."""
+    root = 18 if size == "larger" else 16
+    below, rem, em = ROW_STEPS.get((style, size), (0, None, None))
+    if width >= below:
+        rem, em = FULL_ROW[style]
+    return rem * root, em * rem * root
+
+
+# The rows' words of 14 and 15 letters (Ruling 4371a), and those that break even at the
+# step-down's floor (Ruling 4373b): with Larger text at a true 320 px, in Literata and the system
+# font (as this machine has it: Inter). Standard's are round 91's own, as its headings draw them.
 ROW_WORDS = ("Waldnachmittag", "Kinderflohmarkt", "Weihnachtsmarkt")
 BREAKS = {  # (style, font, cards, text size): the words that may break there
-    ("large", "classic", "soft", "standard"): {"Weihnachtsmarkt"},
-    ("large", "classic", "bold", "standard"): {"Weihnachtsmarkt", "Kinderflohmarkt"},
-    ("capitals", "classic", "soft", "standard"): {"Weihnachtsmarkt"},
-    ("capitals", "classic", "bold", "standard"): {"Weihnachtsmarkt"},
+    ("standard", "classic", "soft", "larger"): {"Weihnachtsmarkt"},
+    ("standard", "classic", "bold", "larger"): {"Weihnachtsmarkt", "Kinderflohmarkt"},
+    ("large", "classic", "soft", "larger"): {"Weihnachtsmarkt", "Kinderflohmarkt"},
+    ("large", "classic", "bold", "larger"): {"Weihnachtsmarkt", "Kinderflohmarkt", "Waldnachmittag"},
+    ("large", "standard", "soft", "larger"): {"Weihnachtsmarkt"},
+    ("large", "standard", "bold", "larger"): {"Weihnachtsmarkt"},
+    ("capitals", "classic", "soft", "larger"): {"Weihnachtsmarkt", "Kinderflohmarkt"},
+    ("capitals", "classic", "bold", "larger"): {"Weihnachtsmarkt", "Kinderflohmarkt"},
 }
 
 
@@ -781,8 +840,8 @@ def heading_pages():
     return ["/", reverse("session_detail", args=[first.public_id]), reverse("confirm", args=[signup.token])]
 
 
-def measure_the_headings(client, looks, widths=(320, 1280)) -> dict:
-    """``looks``: name -> appearance values; every page of heading_pages at every width, a
+def measure_the_headings(client, looks, widths=(320, 1280), pages=("home", "session", "confirm")) -> dict:
+    """``looks``: name -> appearance values; the ``pages`` of heading_pages at every width, a
     phone's without scrollbars."""
     urls = heading_pages()
     on_a_phone = f"async () => {{ {HIDE_THE_SCROLLBARS} return ({MEASURE})(); }}"
@@ -794,6 +853,8 @@ def measure_the_headings(client, looks, widths=(320, 1280)) -> dict:
         cache.clear()
         sites[name] = site(client, urls)
         for url, page in zip(urls, ("home", "session", "confirm"), strict=True):
+            if page not in pages:
+                continue
             for width in widths:
                 measure = on_a_phone if width <= PHONES else MEASURE
                 visits.append({"site": name, "url": url, "width": width, "measure": measure})
@@ -805,13 +866,18 @@ def close(a, b):
     return abs(a - b) < .06
 
 
+def px(spacing):
+    """A computed letter-spacing in px."""
+    return 0 if spacing == "normal" else float(spacing.removesuffix("px"))
+
+
 @needs_chromium
 @pytest.mark.django_db
 def test_in_chromium_the_styles_with_the_four_fonts(client):
     """Rulings 4304, 4328-4334: at 320 and 1280 px, in the four fonts, with the usual and the larger
-    text: no sideways scroll; the sizes of 4328, an eighth larger with «Larger text»; capitals
-    only where 4322-4323 say, the text as typed; a 15-letter word in one line, the rows' at a
-    true 320 px (Ruling 4371a)."""
+    text: no sideways scroll; the sizes of 4328, an eighth larger with «Larger text», the rows'
+    as measured on round 91's compact rows (Ruling 4373b); capitals only where 4322-4323 say,
+    the text as typed; a 15-letter word in one line, the rows' at a true 320 px (Ruling 4371a)."""
     looks = {(style, font, size): {"heading_style": style, "font": font, "heading_font": "same", "text_size": size}
              for style in ("standard", *STYLES) for font in FONTS for size in ("standard", "larger")}
     found = measure_the_headings(client, {"-".join(key): look for key, look in looks.items()})
@@ -833,13 +899,15 @@ def test_in_chromium_the_styles_with_the_four_fonts(client):
                     assert item["transform"] == "none", (where, item)
                 for item in page["wd"]:
                     assert item["transform"] == "uppercase", where  # its own rule, as before
-            h1, h2, row, title, spot, brand, month = SIZES[(style, width)]
+            h1, h2, title, spot, brand, month = SIZES[(style, width)]
+            row, spacing = row_title(style, size, width)
             assert close(home["h1"][0]["size"], h1 * larger) and close(session["h1"][0]["size"], h1 * larger), where
             assert close(confirm["h1"][0]["size"], h1 * larger), where
             assert all(close(item["size"], h2 * larger) for item in home["h2"] + session["h2"]), (
                 where, [(item["typed"], item["size"]) for item in home["h2"] + session["h2"]])
             assert len(home["month"]) == 2 and all(close(item["size"], month * larger) for item in home["month"])
-            assert all(close(item["size"], row * larger) for item in home["row"] + session["row"]), where
+            assert all(close(item["size"], row) for item in home["row"] + session["row"]), where
+            assert all(close(px(item["spacing"]), spacing) for item in home["row"] + session["row"]), where
             assert len(confirm["title"]) == 1 and close(confirm["title"][0]["size"], title * larger), where
             assert close(home["spot"][0]["size"], spot * larger), where
             assert all(close(item["size"], brand * larger) for item in home["brand"]), where
@@ -863,48 +931,56 @@ def test_in_chromium_the_styles_with_the_four_fonts(client):
             # The welcome headline keeps its size; Large and Capitals make it heavier (Ruling 4324).
             assert home["lead"][0]["weight"] == ("800" if style != "standard" else "700"), where
             # A word of fifteen letters stays whole at the usual text size (Ruling 4329). Since round
-            # 91 a list row at 320 px is compact, its title beside the tile, 196 px wide at a true
+            # 91 a list row at 320 px is compact, its title beside the tile, 194 px wide at a true
             # 320 px (scrollbars hidden, Ruling 4371a); tests/test_a_list_that_is_a_list.py checks
             # those titles too (Ruling 4660b).
             if size == "standard":
                 words = [item for item in session["h1"] + home["spot"] if item["typed"] == "Kinderflohmarkt"]
                 assert len(words) == 2 and all(item["lines"] == 1 for item in words), (where, words)
             # So do the rows' words, on the home page and in «More sessions», at both text
-            # sizes, but for Literata's at the floor (Rulings 4371a, 4372a).
+            # sizes, but for those that break even at the floor (Rulings 4371a, 4373b).
             rows = [item for item in home["row"] + session["row"] if item["typed"] in ROW_WORDS]
             assert sorted(item["typed"] for item in session["row"] if item["typed"] in ROW_WORDS) == sorted(ROW_WORDS)
             broken = {item["typed"] for item in rows if item["lines"] > 1}
             assert broken <= BREAKS.get((style, font, "soft", size), set()), (where, broken)
 
 
+# The widths a phone has, as Ruling 4373b measures them, and 20.5rem, where Capitals' step-down
+# at the usual text size ends.
+PHONE_WIDTHS = (320, 328, 360, 375, 390, 414, 430)
+
+
 @needs_chromium
 @pytest.mark.django_db
-def test_in_chromium_the_rows_keep_their_words_on_a_true_320_px_phone(client):
-    """Ruling 4371a: on a phone a row's text beside the date tile is 166 px wide, 164 with bold
-    cards. Below 22.5rem the titles of the rows and of «More sessions» step down, Large's to
-    1.125rem and Capitals' to .875rem at .02em, so that «Waldnachmittag», «Kinderflohmarkt» and
+def test_in_chromium_the_rows_keep_their_words_on_a_phone(client):
+    """Ruling 4373b, on round 91's compact rows: at a true 320, 360, 375, 390, 414 and 430 px (and
+    328), the rows' titles beside the date tile on the home page and in «More sessions» are
+    row_title's size and letter-spacing, and «Waldnachmittag», «Kinderflohmarkt» and
     «Weihnachtsmarkt» stay whole in the four fonts and the system font (as this machine has it),
-    with soft and bold cards, at both text sizes; but for Literata's of Ruling 4372a."""
+    with soft and bold cards, at both text sizes; but for those that break even at the
+    step-down's floor (BREAKS)."""
     looks = {(style, font, cards, size): {"heading_style": style, "font": font, "heading_font": "same",
                                           "card_style": cards, "text_size": size}
              for style in STYLES for font in (*FONTS, "standard") for cards in ("soft", "bold")
              for size in ("standard", "larger")}
-    found = measure_the_headings(client, {"-".join(key): look for key, look in looks.items()}, widths=(320,))
+    found = measure_the_headings(client, {"-".join(key): look for key, look in looks.items()},
+                                 widths=PHONE_WIDTHS, pages=("home", "session"))
     for key in looks:
         style, _font, _cards, size = key
-        home, session = (found[("-".join(key), page, 320)] for page in ("home", "session"))
-        assert home["client"] == session["client"] == 320, key
-        assert home["sideways"] <= 0 and session["sideways"] <= 0, key
-        rows = [item for item in home["row"] + session["row"] if item["typed"] in ROW_WORDS]
-        for page in (home, session):
-            assert {item["typed"] for item in page["row"]} >= set(ROW_WORDS), key
-        broken = {item["typed"] for item in rows if item["lines"] > 1}
-        assert broken <= BREAKS.get(key, set()), (key, broken)
-        larger = 1.125 if size == "larger" else 1
-        for item in rows:
-            assert close(item["size"], (18 if style == "large" else 14) * larger), (key, item)
-            spacing = 0 if item["spacing"] == "normal" else float(item["spacing"].removesuffix("px"))
-            assert abs(spacing - (0 if style == "large" else .02 * 14 * larger)) < .001, (key, item)
+        for width in PHONE_WIDTHS:
+            where = (key, width)
+            home, session = (found[("-".join(key), page, width)] for page in ("home", "session"))
+            assert home["client"] == session["client"] == width, where
+            assert home["sideways"] <= 0 and session["sideways"] <= 0, where
+            rows = [item for item in home["row"] + session["row"] if item["typed"] in ROW_WORDS]
+            for page in (home, session):
+                assert {item["typed"] for item in page["row"]} >= set(ROW_WORDS), where
+            broken = {item["typed"] for item in rows if item["lines"] > 1}
+            assert broken <= BREAKS.get(key, set()), (where, broken)
+            size_px, spacing = row_title(style, size, width)
+            for item in rows:
+                assert close(item["size"], size_px), (where, item)
+                assert abs(px(item["spacing"]) - spacing) < .001, (where, item)
 
 
 @needs_chromium

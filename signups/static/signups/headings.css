@@ -1,4 +1,4 @@
-/* Round 88's headings when not standard (4328), on screen; :where() lets later rules track (4370c); rows step down below 360 px (4371a). */
+/* Round 88's headings when not standard (4328), on screen; :where() lets later rules track (4370c); Capitals' rows set tighter below 328 px (4373b). */
 @media screen{
 html[data-headings=large] h1{font-size:clamp(1.75rem,8vw,2.8rem);font-weight:800;letter-spacing:-.02em;line-height:1.1}
 html[data-headings=large] h2:not(.dates-label){font-size:1.5rem;font-weight:800;line-height:1.15}
@@ -11,8 +11,7 @@ html[data-headings=capitals] h2:not(.dates-label){font-size:1.0625rem;letter-spa
 html[data-headings=capitals] :is(.session-text strong,.title){font-size:1rem;letter-spacing:.03em}
 html[data-headings=capitals] .spotlight-title{font-size:clamp(1.125rem,4.5vw,1.5rem);letter-spacing:.03em}
 html[data-headings=capitals] .brand span{font-size:1rem;letter-spacing:.06em}
-@media (max-width:22.49rem){
-html[data-headings=large] .session-text strong{font-size:1.125rem}
-html[data-headings=capitals] .session-text strong{font-size:.875rem;letter-spacing:.02em}
+@media (max-width:20.49rem){
+html[data-headings=capitals] .session-text strong{letter-spacing:.025em}
 }
 }

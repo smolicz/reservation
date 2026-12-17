@@ -674,12 +674,14 @@ previews** at the top.
   **Capitals** (page titles, section headings, session names and the club's
   name in capital letters with a little space between them, a size smaller
   so long German words still fit). Capitals only change how the text looks:
-  it stays as you typed it, and "ß" shows as "SS". On phones narrower than
-  360 pixels the session names in the lists are a step smaller, so that long
-  words like "Waldnachmittag" stay whole. The dates and the small **Other
-  dates** and **More dates** labels keep their usual look; so does a welcome
-  first line of more than 90 characters in **Capitals** (in **Large** it
-  turns extra bold). Printed pages, emails, the poster, the programme, the
+  it stays as you typed it, and "ß" shows as "SS". With **Larger text**, on
+  phones narrower than 360 pixels the session names in the lists are a step
+  smaller, so that long words like "Waldnachmittag" stay whole; at the usual
+  size they fit as they are (in **Capitals** below 328 pixels with their
+  letters a little closer). The dates and the small **Other dates** and
+  **More dates** labels keep their usual look; so does a welcome first line
+  of more than 90 characters in **Capitals** (in **Large** it turns extra
+  bold). Printed pages, emails, the poster, the programme, the
   share pictures, the organisers' pages and the server-error page keep the
   usual headings (the page for an address that does not exist follows the
   style). The ready-made styles and **Try a new look** leave this choice as

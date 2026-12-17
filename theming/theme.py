@@ -82,6 +82,15 @@ MODES = {Appearance.DarkMode.AUTO: "auto", Appearance.DarkMode.OFF: "light",
 # Larger text (Ruling 338): 18px at the usual 16px, scaled by the member's own setting. Every
 # size on the members' pages is in rem, so this one root size scales them all.
 LARGER_TEXT = "html{font-size:112.5%}"
+# With Larger text, Large and Capitals step the rows' titles down below 22.5rem, as measured on
+# round 91's compact rows (Rulings 4373a, 4373b): headings.css cannot tell the text size apart.
+# On screen, as headings.css; ":root" outweighs its rules, which come later in the page.
+LARGER_ROWS = {
+    "large": "@media screen and (max-width:22.49rem){:root[data-headings=large] .session-text strong"
+             "{font-size:1.125rem}}",
+    "capitals": "@media screen and (max-width:22.49rem){:root[data-headings=capitals] .session-text strong"
+                "{font-size:.875rem;letter-spacing:.025em}}",
+}
 
 # Agrees with SessionPicture.position_of (a test checks it); theming cannot import signups.
 COVER_POSITIONS = {"top": "center top", "middle": "center", "bottom": "center bottom"}
@@ -453,8 +462,11 @@ class Theme:
 
     @property
     def _text(self) -> str:
-        # Nothing for Standard: the CSS stays as before round 30.
-        return LARGER_TEXT if self.text_size == "larger" else ""
+        # Nothing for Standard: the CSS stays as before round 30. With Larger text, Large and
+        # Capitals add the rows' step-down; Standard headings nothing (Ruling 4373b).
+        if self.text_size != "larger":
+            return ""
+        return LARGER_TEXT + LARGER_ROWS.get(self.heading_style, "")
 
     @property
     def _glow(self) -> str:
