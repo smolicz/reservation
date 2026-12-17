@@ -339,3 +339,327 @@ def test_the_script_reads_every_version_as_the_server_does():
     assert found["read"][4] == LOUD
     assert found["read"][5:] == [None, None]
     assert found["made"] == LOUD_CODE
+
+
+# --- the theme (Ruling 4337; plan task 2) -------------------------------------------------------
+
+from theming.theme import Theme, theme_from  # noqa: E402
+
+
+def test_the_theme_is_standard_by_default():
+    assert Theme.heading_style == "standard"
+    assert theme_from(Appearance()).heading_style == "standard"
+
+
+@pytest.mark.parametrize("style", ["standard", *STYLES])
+def test_the_theme_wears_the_stored_style_whatever_else_is_chosen(style):
+    for look in ({}, {"font": "classic", "heading_font": "rounded"}, {"text_size": "larger", "dark_mode": "on"},
+                 {"header": "colour", "buttons": "bold", "card_style": "bold"}):
+        assert theme_from(Appearance(**look, heading_style=style)).heading_style == style
+
+
+@pytest.mark.parametrize("style", ["shouting", "", "LARGE", "large ", None])
+def test_an_unknown_value_is_standard(style):
+    assert theme_from(Appearance(heading_style=style)).heading_style == "standard"
+
+
+@pytest.mark.parametrize("style", STYLES)
+def test_the_themes_css_is_the_same_for_every_style(style):
+    """Ruling 4337: no CSS in Theme.css, page_css or css_for_mode; headings.css draws it."""
+    for look in ({}, {"accent": "#a23b72", "background": "paper", "text_size": "larger"},
+                 {"accent": "#f5c400", "header": "colour", "dark_mode": "on", "font": "rounded"}):
+        plain, styled = theme_from(Appearance(**look)), theme_from(Appearance(**look, heading_style=style))
+        assert (plain.css, plain.page_css) == (styled.css, styled.page_css)
+        for mode in ("light", "dark"):
+            for options in ({}, {"text": True}, {"only": True, "text": True}):
+                assert plain.css_for_mode(mode, **options) == styled.css_for_mode(mode, **options)
+                assert "text-transform" not in styled.css_for_mode(mode, **options)
+
+
+# --- the page: the attribute and the sheet (Rulings 4327, 4350, 4351; plan task 2) --------------
+
+from django.conf import settings as django_settings  # noqa: E402
+from django.core.cache import cache  # noqa: E402
+from django.templatetags.static import static  # noqa: E402
+from django.test import override_settings  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from tests.factories import make_session, make_signup  # noqa: E402
+from tests.test_appearance_admin import PREVIEW_URL  # noqa: E402
+from tests.test_card_style import rules  # noqa: E402
+from theming.theme import current_theme  # noqa: E402
+
+BASE_HTML = ROOT / "signups/templates/signups/base.html"
+HEADINGS_CSS = ROOT / "signups/static/signups/headings.css"
+SHEET = f'<link rel="stylesheet" href="{static("signups/headings.css")}">'
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+# base.html's two lines as round 84 left them (Ruling 4350): the standard pages are rendered
+# from them too.
+OLD_HTML = (
+    '<html lang="{{ LANGUAGE_CODE }}"{% if preview_mode %} data-mode="{{ preview_mode }}"{% elif theme.mode != "auto" %}'
+    ' data-mode="{{ theme.mode }}"{% endif %}{% if theme.motion != "none" %} data-motion="{{ theme.motion }}"{% endif %}'
+    '{% if theme.buttons and theme.buttons != "filled" %} data-buttons="{{ theme.buttons }}"{% endif %}>\n'
+)
+OLD_HEAD = (
+    '  {% block scripts %}{% endblock %}{% if theme.edge and theme.edge != "straight" %}'
+    "<link rel=\"stylesheet\" href=\"{% static 'signups/edge.css' %}\">{% endif %}"
+    '{% if theme.buttons and theme.buttons != "filled" %}'
+    "<link rel=\"stylesheet\" href=\"{% static 'signups/buttons.css' %}\">{% endif %}{% block motion %}{% endblock %}\n"
+)
+ATTRIBUTE = '{% if theme.heading_style and theme.heading_style != "standard" %} data-headings="{{ theme.heading_style }}"{% endif %}'
+LINK = ('{% if theme.heading_style and theme.heading_style != "standard" %}'
+        "<link rel=\"stylesheet\" href=\"{% static 'signups/headings.css' %}\">{% endif %}")
+STANDARD_LOOKS = [
+    {"heading_style": "standard"},
+    {"heading_style": "standard", "font": "classic", "heading_font": "rounded", "buttons": "bold", "motion": "rise",
+     "text_size": "larger", "header": "colour", "edge": "wave"},
+    {"heading_style": "shouting", "background": "paper", "dark_mode": "on"},  # a value this version does not know
+]
+
+
+def line_of(source, start):
+    begin = source.index(start)
+    begin = source.rindex("\n", 0, begin) + 1
+    return source[begin:source.index("\n", begin) + 1]
+
+
+def old_base():
+    """Templates whose signups/base.html is today's with the two lines of round 84."""
+    source = BASE_HTML.read_text(encoding="utf-8")
+    source = source.replace(line_of(source, "<html lang="), OLD_HTML)
+    source = source.replace(line_of(source, "{% block scripts %}"), OLD_HEAD)
+    engine = django_settings.TEMPLATES[0]
+    loaders = [("django.template.loaders.locmem.Loader", {"signups/base.html": source}),
+               "django.template.loaders.app_directories.Loader"]
+    return override_settings(TEMPLATES=[{**engine, "APP_DIRS": False,
+                                         "OPTIONS": {**engine["OPTIONS"], "loaders": loaders}}])
+
+
+def get(client, url, status=200, **params):
+    response = client.get(url, params, **EN)
+    assert response.status_code == status, url
+    return CSRF.sub("", response.content.decode())
+
+
+def head(html):
+    return html[:html.index("</head>")]
+
+
+def html_tag(html):
+    return re.search(r"<html [^>]*>", html).group(0)
+
+
+def test_the_old_lines_are_still_round_84s_but_for_this_round():
+    """The two lines the byte-for-byte test swaps back are today's but for the attribute after
+    data-buttons and the link after buttons.css (Ruling 4327)."""
+    source = BASE_HTML.read_text(encoding="utf-8")
+    assert line_of(source, "<html lang=") == OLD_HTML.replace(">\n", ATTRIBUTE + ">\n")
+    assert line_of(source, "{% block scripts %}") == OLD_HEAD.replace("{% block motion %}", LINK + "{% block motion %}")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("look", STANDARD_LOOKS)
+def test_standard_leaves_every_page_byte_for_byte(admin_client, look):
+    """Rulings 4327, 4350: no attribute, no link: the families' pages, a 404, the editor's
+    previews and the ended preview's page, as round 84's base.html renders them."""
+    from theming.look_preview import make_token
+
+    set_appearance(notice_text="Sommerpause", welcome_text="Willkommen", welcome_style="headline", **look)
+    session = make_session(title="Kinderflohmarkt", spotlight=True)
+    signup = make_signup(session)
+    ended = reverse("look_preview", args=[make_token(LOOK4, timezone.now() - timedelta(days=3))[0]])
+    urls = {"/": 200, reverse("session_detail", args=[session.public_id]): 200, "/privacy/": 200, "/my/": 200,
+            reverse("manage", args=[signup.token]): 200, "/nowhere/": 404, ended: 410}
+    previews = [{"page": "home", "mode": "light", **look}, {"page": "session", "mode": "dark", **look}]
+
+    def render():
+        pages = [get(admin_client, url, status) for url, status in urls.items()]
+        return pages + [get(admin_client, PREVIEW_URL, **params) for params in previews]
+
+    now = render()
+    with old_base():
+        before = render()
+    assert now == before
+    for html in now:
+        assert "data-headings" not in html and "headings.css" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("style", STYLES)
+def test_a_style_adds_the_attribute_and_the_sheet(client, style):
+    """Ruling 4327: after data-buttons; on home, session, privacy, my sign-ups and the 404."""
+    set_appearance(heading_style=style, motion="fade", buttons="tinted")
+    session = make_session()
+    for url in ("/", reverse("session_detail", args=[session.public_id]), "/privacy/", "/my/"):
+        html = get(client, url)
+        assert html_tag(html) == f'<html lang="en" data-motion="fade" data-buttons="tinted" data-headings="{style}">'
+        assert html.count(SHEET) == 1 and SHEET in head(html)
+    html = get(client, "/nowhere/", 404)
+    assert SHEET in head(html) and f'data-headings="{style}"' in html_tag(html)
+
+
+@pytest.mark.django_db
+def test_the_attribute_alone_with_filled_buttons(client):
+    set_appearance(heading_style="capitals")
+    assert html_tag(get(client, "/")) == '<html lang="en" data-headings="capitals">'
+
+
+@pytest.mark.django_db
+def test_the_sheet_comes_after_the_buttons_and_before_the_motion(client):
+    """Ruling 4327: after every sheet of the page's own block, the edge's and the buttons', before
+    motion.css; tint.css stays the last of the page's own block (Ruling 1804)."""
+    set_appearance(layout="cards", month_overview=True, motion="fade", welcome_text="Hi",
+                   header="colour", edge="wave", buttons="bold", card_style="bold", heading_style="large")
+    make_session(title="Soon", spotlight=True)
+    make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
+    sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/([\w-]+)\.css">', head(get(client, "/")))
+    assert sheets[-4:] == ["edge", "buttons", "headings", "motion"]
+    assert sheets[0] == "site" and sheets.count("headings") == 1
+
+
+@pytest.mark.django_db
+def test_a_previewed_look_on_a_phone_wears_its_style(client):
+    from theming.look_preview import COOKIE, make_token
+
+    set_appearance()
+    client.cookies[COOKIE] = make_token(LOOK4.replace("/filled/standard", "/filled/capitals"))[0]
+    html = get(client, "/")
+    assert "look-preview-band" in html and ' data-headings="capitals">' in html_tag(html) and SHEET in head(html)
+
+
+@pytest.mark.django_db
+def test_the_500_page_the_poster_and_the_programme_stay_standard(admin_client):
+    """Ruling 4325: the 500 page links only site.css; the printable pages are built without it."""
+    page = (ROOT / "signups/templates/500.html").read_text(encoding="utf-8")
+    assert "headings.css" not in page and "data-headings" not in page
+    set_appearance(heading_style="standard")
+    session = make_session(title="Kinderflohmarkt")
+    urls = (f"/admin/signups/session/{session.pk}/poster/", "/admin/signups/session/programme/")
+    standard = [get(admin_client, url) for url in urls]
+    for style in STYLES:
+        # Not saved through the model: the same updated_at, so the same versions in the pages.
+        Appearance.objects.filter(pk=1).update(heading_style=style)
+        cache.clear()
+        assert [get(admin_client, url) for url in urls] == standard, style
+    assert all("headings.css" not in html and "data-headings" not in html for html in standard)
+
+
+@pytest.mark.django_db
+def test_the_organisers_pages_do_not_follow(admin_client):
+    """Ruling 4325: the organisers' area has its own headings."""
+    set_appearance(heading_style="capitals")
+    for url in ("/admin/", "/admin/signups/session/", CHANGE_URL):
+        html = get(admin_client, url)
+        assert "headings.css" not in html and "data-headings" not in html
+
+
+@pytest.mark.django_db
+def test_emails_the_manifest_and_the_pictures_ignore_the_style(client, settings):
+    """Ruling 4325: the same bytes with and without."""
+    from signups import link_card, messages
+    from signups.share_picture import share_picture_png
+    from tests.test_email_html import DEFAULT_NOTE, fixed_signup
+
+    settings.LANGUAGE_CODE = "en"
+    session = make_session(title="Basteln")
+    signup = fixed_signup()
+
+    def made():
+        theme = current_theme()
+        return (messages.build_message(messages.CONFIRM, signup, note=DEFAULT_NOTE).html,
+                client.get("/manifest.webmanifest").content,
+                share_picture_png(session), link_card.draw(session, theme, None))
+
+    set_appearance(heading_style="standard")
+    standard = made()
+    for style in STYLES:
+        # Not saved through the model: the same updated_at, so the same versions in the icons' URLs.
+        Appearance.objects.filter(pk=1).update(heading_style=style)
+        cache.clear()
+        assert current_theme().heading_style == style
+        assert made() == standard, style
+
+
+# --- headings.css (Rulings 4327-4333; plan task 2) ----------------------------------------------
+
+def sheet():
+    return HEADINGS_CSS.read_text(encoding="utf-8")
+
+
+def declared(selector):
+    found = [dict(declarations) for at, chosen, declarations in rules(sheet())
+             if chosen == selector and at == ("@media screen",)]
+    assert len(found) == 1, (selector, found)
+    return found[0]
+
+
+LARGE = 'html[data-headings=large]'
+CAPITALS = 'html[data-headings=capitals]'
+
+
+def test_the_sheet_stays_within_its_cap_of_1300_bytes():
+    """Ruling 4327."""
+    assert 0 < HEADINGS_CSS.stat().st_size <= 1300
+
+
+def test_every_rule_is_on_screen_and_names_a_style():
+    """Ruling 4326: print as today; forced colours, dark mode and reduced motion change nothing."""
+    found = rules(sheet())
+    assert len(found) == 11
+    for context, selector, declarations in found:
+        assert context == ("@media screen",), selector
+        assert selector.startswith((LARGE + " ", CAPITALS + " ")), selector
+        assert {name for name, _value in declarations} <= {
+            "font-size", "font-weight", "letter-spacing", "line-height", "text-transform"}, selector
+    css = re.sub(r"/\*.*?\*/", "", sheet(), flags=re.S)
+    assert "!important" not in css and "font-family" not in css and "print" not in css
+    assert "color" not in css and "hyphens" not in css and "forced-colors" not in css
+
+
+def test_none_of_the_excluded_headings():
+    """Rulings 4322, 4323: not the «Other dates» label, the month grid, the date tile or h3."""
+    css = re.sub(r"/\*.*?\*/", "", sheet(), flags=re.S)
+    assert css.count(".dates-label") == css.count(":not(.dates-label)") == 3
+    for selector in (".month", ".date-tile", "h3", ".wd", "caption", ".site-footer"):
+        assert selector not in css, selector
+    # The club's name only in capitals (Ruling 4322).
+    assert ".brand" not in css.split(CAPITALS)[0]
+
+
+def test_large():
+    """Ruling 4328, as measured by the builder check."""
+    assert declared(f"{LARGE} h1") == {"font-size": "clamp(1.75rem,8vw,2.8rem)", "font-weight": "800",
+                                       "letter-spacing": "-.02em", "line-height": "1.1"}
+    assert declared(f"{LARGE} h2:not(.dates-label)") == {"font-size": "1.5rem", "font-weight": "800",
+                                                          "line-height": "1.15"}
+    assert declared(f"{LARGE} :is(.session-text strong,.title)") == {"font-size": "1.25rem", "font-weight": "800"}
+    assert declared(f"{LARGE} .spotlight-title") == {"font-size": "clamp(1.5rem,6.5vw,1.75rem)", "font-weight": "800"}
+    # The welcome headline keeps its size (Ruling 4324).
+    assert declared(f"{LARGE} .welcome-lead") == {"font-weight": "800", "letter-spacing": "-.02em"}
+
+
+def test_capitals():
+    """Rulings 4328, 4331: from text-transform, tracked; the long first line stays as typed."""
+    assert declared(f"{CAPITALS} :is(h1,h2:not(.dates-label),.brand span,.session-text strong,.title,"
+                    ".spotlight-title,.welcome-lead:not(.long))") == {
+        "font-weight": "800", "letter-spacing": ".04em", "text-transform": "uppercase"}
+    assert declared(f"{CAPITALS} h1") == {"font-size": "clamp(1.25rem,5vw,1.75rem)"}
+    assert declared(f"{CAPITALS} h2:not(.dates-label)") == {"font-size": "1.0625rem", "letter-spacing": ".06em"}
+    assert declared(f"{CAPITALS} :is(.session-text strong,.title)") == {"font-size": "1rem", "letter-spacing": ".03em"}
+    assert declared(f"{CAPITALS} .spotlight-title") == {"font-size": "clamp(1.125rem,4.5vw,1.5rem)",
+                                                        "letter-spacing": ".03em"}
+    assert declared(f"{CAPITALS} .brand span") == {"font-size": "1rem", "letter-spacing": ".06em"}
+
+
+def test_weights_never_above_800():
+    """Ruling 4330: Atkinson Hyperlegible Next's files end at 800."""
+    weights = re.findall(r"font-weight:(\d+)", sheet())
+    assert weights and set(weights) == {"800"}
+
+
+def test_sizes_only_in_rem_and_vw():
+    """Ruling 4334: rem scales with «Larger text»; no px."""
+    sizes = re.findall(r"font-size:([^;}]+)", sheet())
+    assert sizes and all("px" not in size for size in sizes)
+    assert all(re.fullmatch(r"[\d.]+rem|clamp\([\d.]+rem,[\d.]+vw,[\d.]+rem\)", size) for size in sizes), sizes
+

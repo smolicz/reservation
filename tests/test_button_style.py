@@ -523,8 +523,12 @@ def test_the_old_lines_are_still_round_83s_but_for_this_round():
     attribute = '{% if theme.buttons and theme.buttons != "filled" %} data-buttons="{{ theme.buttons }}"{% endif %}'
     link = ("{% if theme.buttons and theme.buttons != \"filled\" %}"
             "<link rel=\"stylesheet\" href=\"{% static 'signups/buttons.css' %}\">{% endif %}")
-    assert line_of(source, "<html lang=") == OLD_HTML.replace(">\n", attribute + ">\n")
-    assert line_of(source, "{% block scripts %}") == OLD_HEAD.replace("{% block motion %}", link + "{% block motion %}")
+    # Round 88's headings follow the buttons on both lines (Ruling 4350): taken out here.
+    from tests.test_heading_style import ATTRIBUTE, LINK
+
+    assert line_of(source, "<html lang=").replace(ATTRIBUTE, "") == OLD_HTML.replace(">\n", attribute + ">\n")
+    assert line_of(source, "{% block scripts %}").replace(LINK, "") == OLD_HEAD.replace(
+        "{% block motion %}", link + "{% block motion %}")
 
 
 @pytest.mark.django_db
