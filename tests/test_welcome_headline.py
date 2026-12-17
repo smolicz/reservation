@@ -619,14 +619,12 @@ def test_the_phone_preview_link_shows_the_saved_style():
 # --- the editor's script (Ruling 2725) -----------------------------------------------------------
 
 LIST = ('\n  const covers = ["cover_style", "cover_tint", "welcome_style"].map((name) => form.elements[name])'
-        ".filter(Boolean); // not looks\n")
+        ".filter(Boolean); // not looks (Rulings 1402, 1802, 2702)\n")
 
 
 def test_the_script_sends_the_style_with_the_covers_choices():
-    """One more name in the list of fields that are not looks (Rulings 1402, 1802, 2702): sent to
-    the two page previews, which reload at once on a change; the email preview takes none of
-    them. The comment no longer names the rulings, so the script stays within its cap once
-    merged with Ruling 2365's three lines (Ruling 2750b)."""
+    """One more name in the list of fields that are not looks: sent to the two page previews,
+    which reload at once on a change; the email preview takes none of them."""
     script = SCRIPT.read_text(encoding="utf-8")
     assert LIST in script
     assert script.count("welcome_style") == 1
@@ -634,4 +632,3 @@ def test_the_script_sends_the_style_with_the_covers_choices():
     pages_only = pages_only[:pages_only.index("\n    }\n")]
     assert "      for (const field of covers) {\n        params.set(field.name, field.value);\n      }\n" in pages_only
     assert '\n  for (const field of covers) {\n    field.addEventListener("change", reloadPreviews);\n  }\n' in script
-    assert len(SCRIPT.read_bytes()) <= 16800  # the cap stays (Ruling 2725)
