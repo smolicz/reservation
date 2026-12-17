@@ -83,4 +83,6 @@ def test_programme_dates_in_german(admin_client, monkeypatch):
     make_session(title="Skilager", place="Hütte", starts_at=_zurich(2027, 1, 9, 14, 0), ends_at=_zurich(2027, 1, 10, 11, 0))
     html = admin_client.get(reverse("admin:signups_session_programme"), **DE).content.decode()
     assert '<span class="day" aria-hidden="true">28.11.</span>' in html
-    assert "14:00 – So 10., 11:00" in html
+    # The range as every page writes it since round 74 (Rulings 2927, 2950j).
+    assert "14:00–So 11:00" in html
+    assert "10:00–So 20.12. 16:00" in html

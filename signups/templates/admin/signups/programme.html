@@ -1,4 +1,4 @@
-{% load i18n %}<!doctype html>
+{% load i18n daywords %}<!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
@@ -220,7 +220,7 @@ document.addEventListener("DOMContentLoaded", function () {
         <time datetime="{{ s.starts_at|date:'c' }}" class="dt{% if s.since_earlier_month %} since{% endif %}"><span class="vh">{{ s.starts_at|date:"l" }}, {{ s.starts_at|date:"DATE_FORMAT" }}</span><span class="wd" aria-hidden="true">{{ s.starts_at|date:"D" }}</span><span class="day" aria-hidden="true">{% if s.since_earlier_month %}{% blocktranslate with day=s.starts_at|date:"j" month=s.starts_at|date:"n" context "programme: day and month in the date badge" %}{{ day }}/{{ month }}{% endblocktranslate %}{% else %}{{ s.starts_at|date:"j" }}{% endif %}</span></time>
         <div class="text">
           <h3>{% if s.is_example %}<span class="ex">{% translate "Example" %}</span> {% endif %}{{ s.title }}</h3>
-          <p class="meta"><span class="time">{{ s.starts_at|date:"H:i" }}{% if s.ends_another_day %} – {% blocktranslate with weekday=s.ends_at|date:"D" day=s.ends_at|date:"j" time=s.ends_at|date:"H:i" context "programme: the end of a session on another day" %}{{ weekday }} {{ day }}, {{ time }}{% endblocktranslate %}{% else %}–{{ s.ends_at|date:"H:i" }}{% endif %}</span><span class="place"> · {{ s.place }}</span>{% if s.fee_text %}<span class="fee"> · {{ s.fee_text }}</span>{% endif %}</p>
+          <p class="meta"><span class="time">{{ s.starts_at|time_range_plain:s.ends_at }}</span><span class="place"> · {{ s.place }}</span>{% if s.fee_text %}<span class="fee"> · {{ s.fee_text }}</span>{% endif %}</p>
         </div>
       </li>
       {% endfor %}

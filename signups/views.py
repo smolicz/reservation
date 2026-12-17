@@ -26,6 +26,7 @@ from signups.pictures import card_url, card_version, picture_url, picture_versio
 from signups.models import Session, SessionPicture, Signup
 from signups.month import month_overview
 from signups.spotlight import pick_spotlight
+from signups.templatetags.daywords import time_range_plain
 from theming.models import Appearance
 from theming.theme import club_name, current_theme
 
@@ -276,16 +277,17 @@ def _card_meta(session) -> dict:
             "title": session.title,
             "weekday": date_format(start, "l"),
             "date": date_format(start, "DATE_FORMAT"),
-            "start": date_format(start, "H:i"),
-            "end": date_format(end, "H:i"),
+            "times": time_range_plain(start, end),
             "place": session.place.strip(),
         }
         if values["place"]:
-            # Translators: the description of a session's link preview picture.
-            alt = pgettext("link card", "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s, %(place)s")
+            # Translators: the description of a session's link preview picture. %(times)s is the start and the
+            # end, e.g. "14:00–16:30", or "23:00–Sun 01:00" for a session that ends the next day.
+            alt = pgettext("link card", "%(title)s – %(weekday)s, %(date)s, %(times)s, %(place)s")
         else:
-            # Translators: the description of a session's link preview picture, without a place.
-            alt = pgettext("link card", "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s")
+            # Translators: the description of a session's link preview picture, without a place. %(times)s is
+            # the start and the end, e.g. "14:00–16:30", or "23:00–Sun 01:00" for a session that ends the next day.
+            alt = pgettext("link card", "%(title)s – %(weekday)s, %(date)s, %(times)s")
         alt %= values
         if session.is_example:
             # Translators: the description of an example session's link preview picture.

@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy, ngettext
 
 from signups import services
 from signups.models import Session, Signup
+from signups.templatetags.daywords import time_range_plain
 
 MAX_REASON_LENGTH = Session._meta.get_field("cancel_reason").max_length
 
@@ -35,12 +36,9 @@ def why_not(session: Session, now=None) -> str:
 
 
 def when(session: Session) -> str:
-    """The day and the time as the attendance list writes them."""
-    start, end = timezone.localtime(session.starts_at), timezone.localtime(session.ends_at)
-    return (
-        f'{date_format(start, "l")}, {date_format(start, "DATE_FORMAT")}, '
-        f'{date_format(start, "H:i")}–{date_format(end, "H:i")}'
-    )
+    """The day and the time as the attendance list writes them (Ruling 2927)."""
+    start = timezone.localtime(session.starts_at)
+    return f'{date_format(start, "l")}, {date_format(start, "DATE_FORMAT")}, {time_range_plain(start, session.ends_at)}'
 
 
 class ReasonField(forms.CharField):

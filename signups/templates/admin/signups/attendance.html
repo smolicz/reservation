@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n l10n static admin_urls %}
+{% load i18n l10n static admin_urls daywords %}
 {% block extrastyle %}{{ block.super }}
 <style>
 .attendance-hint{color:var(--body-quiet-color)}
@@ -64,7 +64,7 @@ document.addEventListener("DOMContentLoaded", function () {
 {% block content %}
 <div id="content-main">
 {% if session.is_cancelled %}<p><strong>{% translate "This session is called off." %}</strong></p>{% endif %}
-<p>{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</p>
+<p>{{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}, {{ session.starts_at|time_range_plain:session.ends_at }}</p>
 <p>{{ session.place }}</p>
 <p>{% blocktranslate with adults=adults children=children total=total %}Adults: {{ adults }} · Children: {{ children }} · Total: {{ total }}{% endblocktranslate %}</p>
 {% if waiting_count %}<p>{% blocktranslate with n=waiting_count %}On the waiting list: {{ n }}{% endblocktranslate %}</p>{% endif %}

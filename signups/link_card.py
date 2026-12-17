@@ -12,7 +12,6 @@ from dataclasses import dataclass, replace
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import translation
-from django.utils.formats import date_format
 from django.utils.timezone import localtime
 from django.utils.translation import gettext as _
 from PIL import Image, ImageDraw
@@ -21,6 +20,7 @@ from signups.share_picture import (
     TILE_EDGE, Box, _cropped, _draw_line, _fits, _radius, _rgb, _rounded, _tile, _title_advance,
     _title_options, _vertical, clean_text, cover_bytes, shorten, text_width, texts_for,
 )
+from signups.templatetags.daywords import time_range_plain
 from theming.fonts import stem_for
 from theming.palette import BLACK, UI_MIN, Palette, contrast, mix, step_until
 from theming.theme import Theme
@@ -72,7 +72,7 @@ class CardTexts:
 
     club: str
     title: str
-    hours: str  # "14:00–16:30"
+    hours: str  # "14:00–16:30", "23:00–Sun 01:00" (Ruling 2927)
     place: str
     weekday: str
     day: str
@@ -91,10 +91,7 @@ def card_texts(session, stem: str, theme: Theme, heading_stem: str | None = None
     ``stem``), with the club name of ``theme``: nothing is read from the database (Ruling 260)."""
     texts = texts_for(session, stem, club=theme.club_name, heading_stem=heading_stem)
     with translation.override(settings.LANGUAGE_CODE):
-        hours = "{start}–{end}".format(
-            start=date_format(localtime(session.starts_at), "H:i"),
-            end=date_format(localtime(session.ends_at), "H:i"),
-        )
+        hours = time_range_plain(localtime(session.starts_at), session.ends_at)  # Ruling 2927
         example = _("Example") if session.is_example else ""
     return CardTexts(
         club=texts.club,

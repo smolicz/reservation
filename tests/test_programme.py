@@ -327,10 +327,12 @@ def test_meta_line_with_and_without_fee(admin_client, freeze, english):
 
 
 def test_end_on_another_day_shows_its_weekday_and_day(admin_client, freeze, english):
-    # Ruling 230: "Sun 11:00" alone read as the same weekend's Sunday, whichever it was.
+    # Ruling 230: "Sun 11:00" alone read as the same weekend's Sunday, whichever it was. Since
+    # round 74 the programme writes the range as every page does (Rulings 2927, 2950j): the next
+    # day by its weekday, which can only be the day after the date beside it.
     freeze(2026, 12, 16, 9, 0)
     make_session(place="Hut", starts_at=local(2027, 1, 9, 14, 0), ends_at=local(2027, 1, 10, 11, 0))
-    assert meta(get(admin_client).content.decode()) == "14:00 – Sun 10, 11:00 · Hut"
+    assert meta(get(admin_client).content.decode()) == "14:00–Sun 11:00 · Hut"
 
 
 def test_a_stay_of_a_week_shows_which_saturday_it_ends(admin_client, freeze, english):
@@ -338,15 +340,15 @@ def test_a_stay_of_a_week_shows_which_saturday_it_ends(admin_client, freeze, eng
     make_session(place="Hut", starts_at=local(2027, 1, 2, 14, 0), ends_at=local(2027, 1, 9, 11, 0))
     html = get(admin_client).content.decode()
     assert '<span class="wd" aria-hidden="true">Sat</span><span class="day" aria-hidden="true">2</span>' in html
-    assert meta(html) == "14:00 – Sat 9, 11:00 · Hut"
+    assert meta(html) == "14:00–Sat 9 Jan 11:00 · Hut"  # two days or more: the end's date (Ruling 2927)
 
 
 def test_end_after_midnight_is_another_day(admin_client, freeze, settings):
     settings.LANGUAGE_CODE = "de"
     freeze(2026, 12, 16, 9, 0)
     make_session(place="Hut", starts_at=local(2027, 1, 9, 22, 0), ends_at=local(2027, 1, 10, 0, 30))
-    # The German weekday and day number, with the catalogue's "10., 00:30".
-    assert meta(get(admin_client).content.decode()) == "22:00 – So 10., 00:30 · Hut"
+    # The German short weekday (Ruling 2927).
+    assert meta(get(admin_client).content.decode()) == "22:00–So 00:30 · Hut"
 
 
 def test_example_is_marked(admin_client, freeze, english):

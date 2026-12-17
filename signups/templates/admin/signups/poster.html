@@ -1,4 +1,4 @@
-{% load i18n %}<!doctype html>
+{% load i18n daywords %}<!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
@@ -204,7 +204,7 @@ document.addEventListener("DOMContentLoaded", function () {
       {% include "signups/_date_tile.html" with when=session.starts_at %}
       <dl>
         <div><dt class="vh">{% translate "When" %}</dt>
-          <dd>{% include "signups/icons/clock.svg" %}<span class="time">{{ session.starts_at|date:"H:i" }}–{{ session.ends_at|date:"H:i" }}</span></dd></div>
+          <dd>{% include "signups/icons/clock.svg" %}<span class="time">{{ session.starts_at|time_range_plain:session.ends_at }}</span></dd></div>
         <div><dt class="vh">{% translate "Where" %}</dt><dd>{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></dd></div>
         {% if session.fee_text %}
         <div><dt class="vh">{% translate "Admission fee" %}</dt><dd>{% include "signups/icons/ticket.svg" %}<span>{{ session.fee_text }}</span></dd></div>

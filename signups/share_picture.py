@@ -22,6 +22,7 @@ from signups.links import session_url
 from signups.pictures import large_picture_bytes, picture_facts
 from signups.poster import _session_for
 from signups.qr import qr_image
+from signups.templatetags.daywords import time_range_plain
 # The font code is shared with the home-screen icons; FONT_DIR stays importable from here.
 from theming.fonts import FONT_DIR, STANDARD_STEM, SUBSET_RANGES, font_runs, has_glyph, stem_for
 from theming.fonts import load as _font
@@ -283,6 +284,9 @@ class Texts:
     example: str
     sign_up: str
     link: str  # without the scheme
+    # The date line with the short weekday, for a line too long for the picture: a stay of
+    # some days, «Do, 30. September 2027 · 10:00–Mi 13.10. 16:00» (Ruling 2950k).
+    when_short: str = ""
 
 
 def _clean_link(url: str) -> str:
@@ -296,13 +300,10 @@ def texts_for(session, stem: str = STANDARD_STEM, club: str | None = None,
     name and the title for ``heading_stem``, the headings' font (default: ``stem``). The
     club name is ``club`` when given (the link card's theme), else the saved one."""
     with translation.override(settings.LANGUAGE_CODE):
-        start, end = localtime(session.starts_at), localtime(session.ends_at)
-        when = "{weekday}, {date} · {start}–{end}".format(
-            weekday=date_format(start, "l"),
-            date=date_format(start, "DATE_FORMAT"),
-            start=date_format(start, "H:i"),
-            end=date_format(end, "H:i"),
-        )
+        start = localtime(session.starts_at)
+        date, times = date_format(start, "DATE_FORMAT"), time_range_plain(start, session.ends_at)  # Ruling 2927
+        when = "{weekday}, {date} · {times}".format(weekday=date_format(start, "l"), date=date, times=times)
+        when_short = "{weekday}, {date} · {times}".format(weekday=date_format(start, "D"), date=date, times=times)
         weekday, day, month = date_format(start, "D"), date_format(start, "j"), date_format(start, "M")
         sign_up = _("Sign up now")
         example = _("Example: this session does not take place.") if session.is_example else ""
@@ -319,6 +320,7 @@ def texts_for(session, stem: str = STANDARD_STEM, club: str | None = None,
         example=clean(example),
         sign_up=clean(sign_up),
         link=clean(_clean_link(session_url(session))),
+        when_short=clean(when_short),
     )
 
 
@@ -446,8 +448,10 @@ def layout(texts: Texts, stem: str, heading_stem: str | None = None) -> Layout:
     Pure: the same texts and fonts give the same layout."""
     heading = heading_stem or stem
     facts_fit = _fits(stem, FACTS_SIZE, FACTS_WEIGHT, CONTENT_WIDTH)
+    # The short weekday before an ellipsis, so the end of a long stay is never cut (Ruling 2950k).
+    when = texts.when if facts_fit(texts.when) or not texts.when_short else texts.when_short
     facts = {
-        "when_line": shorten(texts.when, facts_fit),
+        "when_line": shorten(when, facts_fit),
         "place_line": shorten(texts.place, facts_fit),
         "example_line": shorten(
             texts.example, _fits(stem, EXAMPLE_SIZE, EXAMPLE_WEIGHT, CONTENT_WIDTH - 2 * EXAMPLE_PAD[0])

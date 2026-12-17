@@ -108,9 +108,6 @@ def programme_view(request):
         .order_by("starts_at", "pk")
     )
     for session in sessions:
-        session.ends_another_day = (
-            timezone.localdate(session.ends_at) != timezone.localdate(session.starts_at)
-        )
         # Still running since an earlier month: listed under the first month, its badge
         # with day and month so it does not read as a day of that month (Ruling 231).
         session.since_earlier_month = timezone.localdate(session.starts_at) < first
