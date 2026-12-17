@@ -543,3 +543,11 @@ def test_the_club_name_stays_put_on_every_families_page(client):
     files = site(client, ["/"])
     [cards] = in_chromium({"en": files}, [{"site": "en", "url": "/", "width": 1280, "measure": STARTS}])
     assert cards["brand"] == cards["main"] == (cards["width"] - 1024) / 2
+
+
+# --- the code review (Rulings 3452a-3452j) ----------------------------------------------------
+
+def test_the_bars_script_runs_on_older_iphones():
+    """Ruling 3452e: Safari before 15.4 has no Array.prototype.at."""
+    js = BAR_JS.read_text(encoding="utf-8")
+    assert ".at(" not in js and "seen[seen.length - 1].isIntersecting" in js
