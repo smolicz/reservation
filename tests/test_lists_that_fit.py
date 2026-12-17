@@ -814,6 +814,11 @@ def test_the_index_is_the_same_page_but_for_the_moved_rules_and_the_link(admin_c
     html = fixed_index(admin_client)
     assert html.count(GLANCE_LINK) == 1 and ".cu-bar{" not in html and ".cu-bar span{" not in html
     restored = html.replace(GLANCE_LINK, "").replace(".coming-up .cu-links{", OLD_BAR_RULES + ".coming-up .cu-links{")
+    # Round 76's shared admin rules (Rulings 3121, 3130, 3131, 3150c) come out too.
+    from tests.test_organisers_pages_tidy import LOGO_RULE, SENTENCE_CASE_RULE, TOOLS_ROW_RULE
+
+    assert html.count(TOOLS_ROW_RULE + SENTENCE_CASE_RULE + LOGO_RULE) == 1
+    restored = restored.replace(TOOLS_ROW_RULE + SENTENCE_CASE_RULE + LOGO_RULE, "")
     assert sha256(restored.encode()).hexdigest() == INDEX_BEFORE, sha256(html.encode()).hexdigest()
 
 

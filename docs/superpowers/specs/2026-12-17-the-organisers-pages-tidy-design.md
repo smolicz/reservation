@@ -148,3 +148,21 @@ is not used. site.css is not touched.
 
 German for this round (main session): «No category» → «Ohne Kategorie». Obsolete: «Print
 attendance list», perhaps «Attendance».
+
+## Implementation notes (3150a…)
+
+These amend §9; where they differ, they win.
+
+- **3150a — the save button's selector is `form .submit-row input.default` (amends 3131).**
+  Change forms load Django's forms.css after base_site.html's style, and its
+  `.submit-row input.default{text-transform:uppercase}` weighs the same as 3131's
+  `.submit-row input.default`, so it won (measured in Chromium: the spec's selector left
+  «SAVE»). One more element in the selector outweighs it; every such button sits in a form.
+  The object tools' selectors are as 3131 has them (base.css comes before the style).
+- **3150b — the logo is 40 px, its plate 48 px (3130).** The admin keeps the browser's
+  `content-box`, so `block-size:40px` is the picture itself and the 4 px of white plate go
+  round it: 48 px in all, the bar 68 px high at 1280 (on the families' header, which is
+  `border-box`, the 40 px include the plate). At 390 the club name wraps under the logo.
+- **3150c — the start page's pin (test_lists_that_fit.py, `INDEX_BEFORE`) takes the
+  three shared rules of 3121, 3130 and 3131 out before hashing**, as it already takes out
+  round 48's moved rules; the rest of the start page is pinned as before.

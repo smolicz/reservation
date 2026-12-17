@@ -282,7 +282,7 @@ def test_organiser_area_carries_club_name_logo_and_colours(admin_client):
     assert "<title>Site administration | &lt;b&gt;&amp;&quot;Verein</title>" in html
     assert "&lt;b&gt;&amp;&quot;Verein</a>" in html
     assert "<b>&" not in html
-    assert f'<img src="{theme.logo_url}" alt="" height="32">' in html
+    assert f'<img src="{theme.logo_url}" alt="" height="40">' in html
     assert f"--header-bg:{theme.light.link};" in html
 
 
