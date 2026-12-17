@@ -123,7 +123,8 @@ h1.long ~ .signup h2 { font-size: 1.75rem; }
   color: var(--stamp); font-size: 4.5rem; font-weight: 900; line-height: 1.05;
   letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; transform: rotate(-6deg);
 }
-.cancelled p:last-child { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.cancelled p:not(.stamp){margin:0;font-size:1.5rem;font-weight:700}
+.cancelled .reason{font-weight:400;overflow-wrap:anywhere}
 .foot { margin-top: 5mm; padding-top: 4mm; border-top: 1px solid var(--border); color: var(--muted); font-size: 1rem; font-weight: 600; }
 
 @media (max-width: 40rem) {
@@ -222,6 +223,7 @@ document.addEventListener("DOMContentLoaded", function () {
   <section class="cancelled">
     <p class="stamp">{% translate "Cancelled" %}</p>
     <p>{% translate "This session has been cancelled." %}</p>
+    {% if session.cancel_reason %}<p class="reason">{{ session.cancel_reason }}</p>{% endif %}
   </section>
   {% endif %}
   <footer class="foot">{{ theme.club_name }}</footer>

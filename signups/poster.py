@@ -49,7 +49,8 @@ def poster_view(request, pk: int):
         "link_head": head + marker,
         "link_tail": tail,
         "qr": None,
-        "description": short_description(session.description),
+        # A called-off session's description no longer applies (Ruling 2902).
+        "description": "" if session.is_cancelled else short_description(session.description),
         "theme": theme,
         # Overrides the context processor's light-and-dark CSS: paper is light.
         "theme_css": theme.css_for_mode("light"),

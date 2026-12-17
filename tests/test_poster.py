@@ -194,6 +194,47 @@ def test_cancelled_poster_has_stamp_and_no_qr(admin_client, settings):
     assert "This session has been cancelled." in html
 
 
+# ---- the door notice of a called-off session (Rulings 2902, 2923) ----
+
+def cancelled_section(html):
+    return re.search(r'<section class="cancelled">(.*?)</section>', html, re.S).group(1)
+
+
+def test_the_reason_is_printed_under_the_sentence(admin_client, settings):
+    settings.LANGUAGE_CODE = "en"
+    s = make_session(cancelled_at=timezone.now(), cancel_reason="The hall is <flooded> & closed.")
+    section = cancelled_section(admin_client.get(poster_url(s), **EN).content.decode())
+    assert re.search(
+        r'<p>This session has been cancelled\.</p>\s*'
+        r'<p class="reason">The hall is &lt;flooded&gt; &amp; closed\.</p>\s*$',
+        section,
+    )
+
+
+def test_without_a_reason_only_the_sentence(admin_client, settings):
+    settings.LANGUAGE_CODE = "en"
+    s = make_session(cancelled_at=timezone.now())
+    section = cancelled_section(admin_client.get(poster_url(s), **EN).content.decode())
+    assert 'class="reason"' not in section and "This session has been cancelled." in section
+
+
+def test_the_reason_is_not_bold_and_the_sentence_is():
+    text = POSTER_TEMPLATE.read_text(encoding="utf-8")
+    assert ".cancelled p:not(.stamp){margin:0;font-size:1.5rem;font-weight:700}" in text
+    assert ".cancelled .reason{font-weight:400;overflow-wrap:anywhere}" in text
+    assert ".cancelled p:last-child" not in text
+
+
+def test_a_called_off_session_prints_no_description(admin_client, settings):
+    settings.LANGUAGE_CODE = "en"
+    s = make_session(cancelled_at=timezone.now(), description="Warme Kleider mitbringen!")
+    r = admin_client.get(poster_url(s), **EN)
+    assert r.context["description"] == "" and "Warme Kleider" not in r.content.decode()
+    s = make_session(description="Warme Kleider mitbringen!")
+    r = admin_client.get(poster_url(s), **EN)
+    assert '<p class="description">Warme Kleider mitbringen!</p>' in r.content.decode()
+
+
 def test_stamp_colour_reads_on_white():
     text = POSTER_TEMPLATE.read_text(encoding="utf-8")
     colour = re.search(r"--stamp:\s*(#[0-9a-f]{6})", text).group(1)
