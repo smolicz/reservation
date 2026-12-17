@@ -2,7 +2,7 @@
    screen only: on paper site.css hides the picture and keeps the card. */
 @media screen {
   /* Large picture: the card rests further up on it, in its own colours. */
-  .cover-tall { height: clamp(14rem, 60vw, 34rem); max-height: 70vh; max-height: 70svh; }
+  .cover-tall { height: clamp(14rem, 60vw, 34rem); max-height: 50vh; max-height: 50svh; }
   .cover-tall + main .welcome-over-cover { margin-top: -5rem; }
   /* Beside the welcome text; narrower, the card's header picture. */
   .welcome-beside { flex-wrap: wrap; overflow: hidden; }

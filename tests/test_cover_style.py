@@ -512,8 +512,9 @@ def test_every_rule_is_on_screen_only():
 
 def test_the_large_picture():
     screen = declared(lambda context: context == ("@media screen",))
-    assert screen[".cover-tall"] == [("height", "clamp(14rem, 60vw, 34rem)"), ("max-height", "70vh"),
-                                     ("max-height", "70svh")]
+    # Ruling 4831 (round 93): at most half the screen's height, so a session shows below it (70 % before).
+    assert screen[".cover-tall"] == [("height", "clamp(14rem, 60vw, 34rem)"), ("max-height", "50vh"),
+                                     ("max-height", "50svh")]
     assert screen[".cover-tall + main .welcome-over-cover"] == [("margin-top", "-5rem")]
 
 
