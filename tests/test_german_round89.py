@@ -60,6 +60,18 @@ def short(session) -> str:
     return f"{WEEKDAYS[start.weekday()]} {start.day}.{start.month}.{year}"
 
 
+MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November",
+          "Dezember"]
+WEEKDAYS_FULL = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+
+
+def full(session) -> str:
+    """The date chip's full date for screen readers, «, Donnerstag, 24. Dezember 2026» (Ruling 4461c)."""
+    start = timezone.localtime(session.starts_at)
+    return (f'<span class="vh">, {WEEKDAYS_FULL[start.weekday()]}, {start.day}. {MONTHS[start.month - 1]} '
+            f'{start.year}</span>')
+
+
 def get(client, path) -> str:
     response = client.get(path, **DE)
     assert response.status_code == 200
@@ -69,7 +81,7 @@ def get(client, path) -> str:
 def test_the_sent_page_says_waiting_list_in_german(client):
     session = full_session()
     html = get(client, reverse("signup_sent", args=[session.public_id]) + "?wait=2")
-    assert f"{short(session)} ·&nbsp;14:00\u2060\u2013\u206017:00" in html
+    assert f"{short(session)}{full(session)} ·&nbsp;14:00\u2060\u2013\u206017:00" in html
     words = text(html)
     assert "Ausgebucht, Warteliste offen" in words
     assert STEP_AUTOMATIC in words and ALREADY in words

@@ -136,12 +136,21 @@ def test_the_redirect_is_the_same_for_a_known_address_an_unknown_one_and_the_hon
 
 # --- the sent page (Rulings 4402, 4423, 4424, 4442) --------------------------------------------
 
+def full_date(start) -> str:
+    """A date chip's full date for screen readers (Ruling 1903)."""
+    from django.utils.formats import date_format
+
+    return f'<span class="vh">, {date_format(start, "l")}, {date_format(start, "DATE_FORMAT")}</span>'
+
+
 def date_line(session) -> str:
-    """The short date as on a date chip and in the subject (Ruling 4442), then the times."""
+    """The short date as on a date chip and in the subject (Ruling 4442), with the chip's full
+    date for screen readers (Ruling 4461c), then the times."""
     from signups.templatetags.daywords import chip_date, time_range
 
     start = timezone.localtime(session.starts_at)
-    return f'<p class="hint centred">{chip_date(start)} ·&nbsp;{time_range(session.starts_at, session.ends_at)}</p>'
+    return (f'<p class="hint centred">{chip_date(start)}{full_date(start)} ·&nbsp;'
+            f'{time_range(session.starts_at, session.ends_at)}</p>')
 
 
 def test_every_sent_page_names_the_date_and_the_times_under_the_title(client):
@@ -161,7 +170,23 @@ def test_the_date_line_has_the_year_when_it_is_another_years(client):
     start = start.replace(year=start.year + 1)
     session = make_session(starts_at=start, ends_at=start + timedelta(hours=2))
     html = get(client, sent_url(session))
-    assert f"{start.year} ·&nbsp;10:00" in html and date_line(session) in html
+    assert f"{start.year}{full_date(start)} ·&nbsp;10:00" in html and date_line(session) in html
+
+
+def test_screen_readers_hear_the_date_chips_full_date(client):
+    """The short date alone reads as «Thu 24 Dec»: the line adds the date chip's own hidden full
+    date, so a screen reader hears what it hears on a chip (Rulings 1903, 4461c)."""
+    from django.template.loader import render_to_string
+    from django.utils import translation
+
+    start = timezone.localtime(timezone.now() + timedelta(days=3)).replace(hour=14, minute=0, second=0, microsecond=0)
+    session = make_session(starts_at=start, ends_at=start + timedelta(hours=3))
+    with translation.override("en"):
+        chip = render_to_string("signups/_date_chip.html", {"other": session, "left": None})
+    hidden = re.search(r'<span class="vh">[^<]*</span>', chip).group(0)
+    assert hidden == full_date(start) and f", {start:%A}, " in hidden
+    line = re.search(r'<p class="hint centred">.*?</p>', get(client, sent_url(session))).group(0)
+    assert line.count('class="vh"') == 1 and line.index(hidden) < line.index("·&nbsp;14:00")
 
 
 def test_with_the_flag_the_page_says_waiting_list(client):
