@@ -10,7 +10,7 @@ from django.utils.safestring import SafeString
 from theming.links import links_of
 from theming.models import LOOK, Appearance, club_name_of, normalise_heading, version_of
 from theming.palette import (
-    BLACK, WHITE, Palette, build_palettes, button_tint, contrast, mix, normalize_hex, step_until,
+    BLACK, WHITE, Palette, build_palettes, button_tint, contrast, mix, normalize_hex, oklab_mix, step_until,
 )
 from theming.plans import planned
 
@@ -108,6 +108,21 @@ def notice_band(palette: Palette) -> str:
     (NOTICE_DARK_CSS)."""
     return mix(palette.accent, palette.card, NOTICE_TINT)
 
+# The session pictures in the club's colours (Rulings 4221-4223, 4228): tint.css's cover tints
+# as one colour matrix each, for an SVG filter on the <img> itself. CSS grayscale()'s weights;
+# the compositing spec's luminosity, which the `color` blend uses; the soft tint's opacity; the
+# cover's dimming on dark pages, of the duotone (its --dim) and of the picture under the soft tint
+# (site.css's brightness).
+GREY_WEIGHTS = (0.2126, 0.7152, 0.0722)
+BLEND_WEIGHTS = (0.3, 0.59, 0.11)
+SOFT_SHARE = 0.35
+DUO_DIM = 0.7
+PICTURE_DIM = 0.85
+PICTURE_SVG = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">'
+               "{light}{dark}</svg>")
+PICTURE_FILTER = ('<filter id="{id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">'
+                  '<feColorMatrix type="matrix" values="{values}"/></filter>')
+
 
 def grain_url(palette: Palette) -> str:
     """The grain tile for ``palette`` (Rulings 2302, 2321): dark specks on a light page,
@@ -200,6 +215,52 @@ def _rgb(colour: str, alpha: str) -> str:
     return f"rgb({red} {green} {blue} / {alpha})"
 
 
+def _number(value: float) -> str:
+    """At most four decimals, without trailing zeros; zero as 0 (Ruling 4222)."""
+    text = f"{value:.4f}".rstrip("0").rstrip(".")
+    return "0" if text in ("", "-0") else text
+
+
+def _duo_rows(palette: Palette, deep_share: float, ground: str, pale_share: float, dim: float) -> list:
+    """tint.css's duotone as rows: ``screen(deep, multiply(pale, grey))`` with the grey at
+    contrast 1.1 is ``deep + (1 - deep) * pale * (1.1 * grey - .05)``, linear in the grey; all of it
+    times ``dim`` (Ruling 4222)."""
+    deep = oklab_mix(palette.accent, BLACK, deep_share)
+    pale = oklab_mix(palette.second or palette.accent, ground, pale_share)
+    rows = []
+    for d, p in zip(deep, pale):
+        k = 1.1 * (1 - d) * p
+        rows.append([dim * k * w for w in GREY_WEIGHTS] + [0, dim * (d - 0.05 * (1 - d) * p)])
+    return rows
+
+
+def _soft_rows(palette: Palette, dim: float) -> list:
+    """tint.css's soft tint as rows: the club colour as a `color` blend at .35 over the picture,
+    ``(1 - t) * C + t * (accent + Lum(C) - Lum(accent))``; the picture dimmed first by ``dim``,
+    the layer not (Ruling 4222)."""
+    accent = [int(palette.accent[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    lum = sum(w * a for w, a in zip(BLEND_WEIGHTS, accent))
+    return [[dim * ((1 - SOFT_SHARE) * (i == c) + SOFT_SHARE * BLEND_WEIGHTS[i]) for i in range(3)]
+            + [0, SOFT_SHARE * (accent[c] - lum)] for c in range(3)]
+
+
+def picture_filters(light: Palette, dark: Palette, tint: str) -> str:
+    """The session pictures' two filters, ``pic-tint`` and ``pic-tint-dark``, in a hidden inline SVG
+    (Ruling 4223), from each mode's own club colour and second colour; "" as taken. Both always:
+    a filter that names a missing one is dropped. Not display:none, which drops the filters too."""
+    if tint == "duo":
+        rows = (_duo_rows(light, 0.65, WHITE, 0.25, 1.0), _duo_rows(dark, 0.45, "#cfccc6", 0.10, DUO_DIM))
+    elif tint == "soft":
+        rows = (_soft_rows(light, 1.0), _soft_rows(dark, PICTURE_DIM))
+    else:
+        return ""
+    light_filter, dark_filter = (
+        PICTURE_FILTER.format(id=name, values=" ".join(_number(v) for row in matrix + [[0, 0, 0, 1, 0]] for v in row))
+        for name, matrix in zip(("pic-tint", "pic-tint-dark"), rows)
+    )
+    return PICTURE_SVG.format(light=light_filter, dark=dark_filter)
+
+
 @dataclass(frozen=True)
 class Cover:
     large_url: str
@@ -264,6 +325,9 @@ class Theme:
     welcome_style: str = "plain"  # "plain" or "headline": how the home page shows the welcome text (Ruling 2723)
     # The club colour as chosen, "#rrggbb": the palettes may draw it darker or lighter (Ruling 4123).
     accent_colour: str = DEFAULT_ACCENT
+    # The session pictures' filters as the pages write them (Ruling 4223): an inline SVG with
+    # pic-tint and pic-tint-dark, or "" as taken, so the pages stay byte for byte (Ruling 4234).
+    picture_filters: str = ""
 
     @property
     def welcome_words(self) -> tuple[str, str, bool] | None:
@@ -484,6 +548,13 @@ def cover_tint_of(appearance: Appearance) -> str:
     return str(tint) if tint in Appearance.CoverTint.values else "none"
 
 
+def picture_tint_of(appearance: Appearance) -> str:
+    """The session pictures' colours as the pages draw them (Ruling 4223): the stored tint if this
+    version knows it, else as taken."""
+    tint = appearance.session_tint
+    return str(tint) if tint in Appearance.CoverTint.values else "none"
+
+
 def welcome_style_of(appearance: Appearance) -> str:
     """How the home page shows the welcome text (Ruling 2723): the stored style if this version
     knows it, else plain. Only a known value: the page's markup follows it."""
@@ -619,6 +690,7 @@ def theme_from(appearance: Appearance) -> Theme:
         edge=edge_of(appearance),
         buttons=buttons_of(appearance),
         accent_colour=normalize_hex(accent),
+        picture_filters=picture_filters(light, dark, picture_tint_of(appearance)),
     )
 
 

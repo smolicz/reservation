@@ -1,8 +1,8 @@
 """Accessible colour palettes derived from one club colour (WCAG 2.2 AA), an optional
 second colour for the date tiles and the chosen category (round 27), the soft glow's two
 colours (round 59), the colours that read on paper's grain (round 67), how far apart two
-colours look (round 78), the dark header in the club's colour (round 82), and the tinted and
-outlined buttons' colours (round 84)."""
+colours look (round 78), the dark header in the club's colour (round 82), the tinted and
+outlined buttons' colours (round 84), and colours mixed as CSS's color-mix does (round 87)."""
 
 import math
 import re
@@ -112,23 +112,40 @@ def _oklch(colour: str) -> tuple[float, float, float]:
     return lightness, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360
 
 
-def _srgb(lightness: float, chroma: float, hue: float) -> str | None:
-    """An OKLCH colour as ``#rrggbb``, or None outside the sRGB gamut (Ottosson's inverse
-    matrices, the standard sRGB transfer)."""
-    a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+def _linear_of_oklab(lightness: float, a: float, b: float) -> tuple[float, float, float]:
+    """An OKLab colour as linear sRGB, unclamped (Ottosson's inverse matrices)."""
     l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
     m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
     s = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
-    linear = (
+    return (
         4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
         -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
         -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
     )
+
+
+def _encoded(x: float) -> float:
+    """A linear channel, clamped to 0-1, with the standard sRGB transfer."""
+    x = min(1.0, max(0.0, x))
+    return 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+
+
+def _srgb(lightness: float, chroma: float, hue: float) -> str | None:
+    """An OKLCH colour as ``#rrggbb``, or None outside the sRGB gamut (Ottosson's inverse
+    matrices, the standard sRGB transfer)."""
+    a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+    linear = _linear_of_oklab(lightness, a, b)
     if not all(-0.0005 <= x <= 1.0005 for x in linear):
         return None
-    encoded = (12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
-               for x in (min(1.0, max(0.0, x)) for x in linear))
-    return "#%02x%02x%02x" % tuple(round(255 * x) for x in encoded)
+    return "#%02x%02x%02x" % tuple(round(255 * _encoded(x)) for x in linear)
+
+
+def oklab_mix(a: str, b: str, share: float) -> tuple[float, float, float]:
+    """``a`` and ``b`` (``#rrggbb``) mixed in OKLab with ``share`` of ``a``, as CSS's
+    ``color-mix(in oklab, a share, b)``: sRGB channels from 0 to 1, clamped, unrounded (the session
+    pictures' filters, Ruling 4222)."""
+    lab = (x * share + y * (1 - share) for x, y in zip(_oklab(a), _oklab(b)))
+    return tuple(_encoded(x) for x in _linear_of_oklab(*lab))
 
 
 def _oklch_colour(lightness: float, chroma: float, hue: float) -> str:
