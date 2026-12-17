@@ -210,3 +210,8 @@ These amend §9; where they differ, they win.
   (3121, 3123):** `@media (min-width:768px){ #content-main>…` and `{ #signups-group …`.
   `{#` starts a Django template comment; one not closed on its line is printed as it
   stands, and tests/test_template_comments.py refuses it in every template.
+
+## Merged (Ruling 3151a)
+
+- **3151a.** German «Ohne Kategorie». Its test needed a category: Django leaves the filter out
+  when there is nothing to choose, and the German filter's title is «Kategorien».

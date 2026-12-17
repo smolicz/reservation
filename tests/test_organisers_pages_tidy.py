@@ -262,10 +262,15 @@ def test_the_category_filter_ends_with_no_category(admin_client):
     assert listed_titles(sessions_list(admin_client, "?categories__isnull=True")) == ["Free"]
 
 
-@pytest.mark.xfail(reason="German written by the main session", strict=False)
 def test_the_category_filter_says_ohne_kategorie_in_german(admin_client):
-    at_hours(24, title="Free")
-    choices = re.findall(r'<a href="([^"]+)">([^<]+)</a>', category_filter(sessions_list(admin_client, headers=DE)))
+    from signups.models import Category
+
+    # Django leaves the filter out without a category to choose; the German title is «Kategorien».
+    at_hours(24, title="Gym").categories.add(Category.objects.create(name="Kleinkinder"))
+    at_hours(48, title="Free")
+    html = sessions_list(admin_client, headers=DE)
+    part = html[html.index('<details data-filter-title="Kategorien"'):]
+    choices = re.findall(r'<a href="([^"]+)">([^<]+)</a>', part[: part.index("</details>")])
     assert choices[-1] == ("?categories__isnull=True", "Ohne Kategorie")
 
 

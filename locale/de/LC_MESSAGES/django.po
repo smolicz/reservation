@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 02:55+0100\n"
+"POT-Creation-Date: 2026-12-17 03:08+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -68,6 +68,9 @@ msgstr "Löschen"
 
 msgid "spotlight"
 msgstr "Rampenlicht"
+
+msgid "No category"
+msgstr "Ohne Kategorie"
 
 #, python-brace-format
 msgid "The end is now on {date}."
@@ -321,8 +324,8 @@ msgstr[1] "%(n)d von %(total)d Personen"
 msgid "Here: %(families)s · %(people)s"
 msgstr "Da: %(families)s · %(people)s"
 
-msgid "Attendance"
-msgstr "Anwesenheit"
+msgid "Attendance list"
+msgstr "Anwesenheitsliste"
 
 msgid "Answers"
 msgstr "Antworten"
@@ -1293,9 +1296,6 @@ msgstr "Plakat"
 msgid "Record attendance"
 msgstr "Anwesenheit erfassen"
 
-msgid "Attendance list"
-msgstr "Anwesenheitsliste"
-
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -1514,9 +1514,6 @@ msgstr "Nicht geändert:"
 
 msgid "Cancel"
 msgstr "Abbrechen"
-
-msgid "Print attendance list"
-msgstr "Anwesenheitsliste drucken"
 
 msgid "Copy session"
 msgstr "Anlass kopieren"
