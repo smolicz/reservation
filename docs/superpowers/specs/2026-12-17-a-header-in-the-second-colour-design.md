@@ -419,3 +419,30 @@ reproduced exactly by the palette (pinned in tests/test_header_second.py).
   pictures. Screenshots (scratch, not in the repository): both looks at 390 and 1280, light and
   dark; the session page with each button style under the second band; the editor's note in its
   five states; the plate on the band.
+
+## 5. Code review (Rulings 4051a–4051e)
+
+The review of round 85 as merged (ab3c469 against e7d05eb) found no High or Medium defect beyond
+the two merge defects already repaired by Ruling 3452s. Its sweep (16 club colours × 21 second
+colours and «equal to the club colour», × four backgrounds × light and dark) kept the words on the
+band ≥ 4.60:1 light and ≥ 5.89:1 dark; a second colour equal to the club colour draws exactly the
+club colour's band. The main session rules on its Low findings:
+
+- **4051a — no light tip on an always-dark site.** `header_second_pale` is never given when the
+  site is always dark: its light palette is never shown (club #1f6f5c, second #ffffff, always
+  dark gave the tip for a band of #555555 at 2.42:1). Test: that look gives no tip.
+- **4051b — the tip measures what the band touches.** Besides the page and the cards, the tip
+  also measures the band against the notice band's colour (`color-mix(accent 12%, card)`,
+  computed in Python as the pages mix it) when a notice is shown, and against both glow colours
+  with the glow background. Same threshold 1.3. Tests: navy #1f4e8c with #a8d8ea and a notice
+  (1.27) gives the tip; #046136 with #4aeee1 on glow (1.05) gives it; a look with no notice and
+  no glow is measured as before.
+- **4051c — Try a new look keeps a second colour for a kept second header.** When «Shapes and
+  header» is kept and the kept header is «second», the draw never empties the second colour.
+  The random numbers drawn stay the same, so the seeded 1,200-look digests that do not keep
+  that header hold; the script's cap rises by what the line needs (at most 8400). Test: 200
+  seeded presses with the header kept at «second» never draw an empty second colour.
+- **4051d — two comments.** `Theme.edge` (theming/theme.py) and edge.css's first line say «with
+  a coloured header, the club colour's or the second colour's».
+- **4051e — the Chromium notice test covers the second band.** tests/test_notice_band_dark.py's
+  Chromium test adds a («second», «wave») case with second colour #f2b705.
