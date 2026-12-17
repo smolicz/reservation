@@ -626,3 +626,16 @@ def test_in_the_browser_typing_in_the_name_clears_only_the_names_error(client):
     assert typed["email"] == "id_email_error email-help mail-hint"
     assert stepped["errors"] == ["summary", "id_email_error"], stepped
     assert stepped["adults"] is None
+
+
+# ---- 6. The 500 page's link colour (Ruling 3606) ----
+
+
+def test_the_500_page_links_in_its_own_ink():
+    """It has no club, so no club colour: its links are its text colour."""
+    from django.template.loader import get_template
+
+    style = re.search(r"<style>(.*?)</style>", get_template("500.html").render(), re.S).group(1)
+    tokens = dict(re.findall(r"(--[\w-]+):([^;]+);", style))
+    assert tokens["--link"] == tokens["--text"] == "#1b2327"
+    assert tokens["--accent"] == "#1f6f5c"  # the button colour stays
