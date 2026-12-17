@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 11:30+0100\n"
+"POT-Creation-Date: 2026-12-17 11:56+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2756,6 +2756,11 @@ msgctxt "earlier look"
 msgid "Headings: Easy to read"
 msgstr "Überschriften: Gut lesbar"
 
+#. Translators: an earlier look's headings were in the font the club uploaded itself (Ruling 5033).
+msgctxt "earlier look"
+msgid "Headings: Your own font"
+msgstr "Überschriften: Eigene Schrift"
+
 msgctxt "earlier look"
 msgid "Light header"
 msgstr "Kopfzeile hell"
@@ -2889,6 +2894,15 @@ msgstr ""
 "Website – dieses Erscheinungsbild übernehmen. Er enthält nur Farben und "
 "Formen, keine Namen und keine Bilder."
 
+#. Translators: the editor's line that names the club's uploaded font for the headings.
+msgid "Current font"
+msgstr "Aktuelle Schrift"
+
+#. Translators: in the Appearance editor, a sample line written in the club's own heading font.
+#. Translators: on «Your look on one sheet», a sample line written in each of the club's fonts.
+msgid "Games afternoon for young and old"
+msgstr "Spielnachmittag für Jung und Alt"
+
 msgid "Current logo"
 msgstr "Aktuelles Logo"
 
@@ -2945,6 +2959,15 @@ msgstr ""
 "Die Vorlage «%(name)s» wurde nicht geplant: Pläne oder Vorlagen haben sich "
 "inzwischen geändert. Bitte prüfen und nochmals planen."
 
+#. Translators: a message after saving the editor when «Your own font» was chosen (for
+#. example by a pasted code) but no font file is stored.
+msgid ""
+"No font of your own is stored. The headings therefore appear in the font of "
+"the text."
+msgstr ""
+"Es ist keine eigene Schrift gespeichert. Die Überschriften erscheinen "
+"deshalb in der Schrift des Textes."
+
 msgid ""
 "Your colour was made a little darker for links, so that text stays readable."
 msgstr ""
@@ -2962,6 +2985,24 @@ msgstr "PNG, JPEG oder WebP, höchstens 300 KB."
 
 msgid "Remove logo"
 msgstr "Logo entfernen"
+
+#. Translators: the editor's field to upload the club's own font file for the headings.
+#. Translators: a choice of «Font for headings»: the font file the club uploaded; also the upload field's label.
+msgid "Your own font"
+msgstr "Eigene Schrift"
+
+#. Translators: help under «Your own font» in the editor.
+msgid ""
+"For the headings only. WOFF2, WOFF, TTF or OTF, at most 400 KB. Upload only "
+"a font whose licence allows its use on a website."
+msgstr ""
+"Nur für die Überschriften. WOFF2, WOFF, TTF oder OTF, höchstens 400 KB. "
+"Laden Sie nur eine Schrift hoch, deren Lizenz die Verwendung auf einer "
+"Website erlaubt."
+
+#. Translators: a tick box in the editor that removes the club's own font for the headings.
+msgid "Remove your own font"
+msgstr "Eigene Schrift entfernen"
 
 msgid ""
 "JPEG, PNG or WebP, up to 20 MB. It is shown on the home page. It is made "
@@ -3069,6 +3110,25 @@ msgid ""
 msgstr ""
 "Dieses Logo ist zu gross: höchstens 4096 × 4096 Pixel. Bitte speichern Sie "
 "es kleiner."
+
+#. Translators: an error under «Your own font» in the editor.
+msgid ""
+"The font can be at most 400 KB. A WOFF2 file of the same font is usually "
+"much smaller."
+msgstr ""
+"Die Schrift darf höchstens 400 KB gross sein. Eine WOFF2-Datei derselben "
+"Schrift ist meist viel kleiner."
+
+#. Translators: an error under «Your own font» in the editor; %(characters)s are the
+#. letters and digits the font lacks, such as «Ä Ö Ü ä ö ü», at most ten and then «…».
+#, python-format
+msgid "This font is missing these characters: %(characters)s"
+msgstr "In dieser Schrift fehlen diese Zeichen: %(characters)s"
+
+#. Translators: an error under «Your own font» in the editor, for a file that is no font
+#. file the site takes (also a font collection or a damaged file).
+msgid "Please choose a font file: WOFF2, WOFF, TTF or OTF."
+msgstr "Bitte wählen Sie eine Schriftdatei: WOFF2, WOFF, TTF oder OTF."
 
 #, python-format
 msgid "Line %(number)s is too long: at most 200 characters."
@@ -3360,10 +3420,6 @@ msgstr "Auf Papier und in E-Mails"
 
 msgid "On the pages"
 msgstr "Auf den Seiten"
-
-#. Translators: on «Your look on one sheet», a sample line written in each of the club's fonts.
-msgid "Games afternoon for young and old"
-msgstr "Spielnachmittag für Jung und Alt"
 
 msgid "Enter a colour as six hex digits, for example #1f6f5c."
 msgstr ""
@@ -3978,6 +4034,14 @@ msgstr "Grosse Schrift ist ab 24 px oder 19 px fett."
 #. Translators: on «Your look on one sheet», the heading over the club's fonts.
 msgid "Fonts"
 msgstr "Schriften"
+
+#. Translators: on «Your look on one sheet», about the font the club uploaded for its headings: there is no address to get it from.
+msgid ""
+"Uploaded by the club. Whether it may also be used for print depends on its "
+"licence."
+msgstr ""
+"Vom Verein hochgeladen. Ob sie auch für Drucksachen verwendet werden darf, "
+"hängt von ihrer Lizenz ab."
 
 #. Translators: on «Your look on one sheet», before the address where a font's files can be had.
 msgid "Where to get it:"
