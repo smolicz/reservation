@@ -485,10 +485,12 @@ previews** at the top.
   goes well together: each pairs the club colour with a second colour, and
   the text with a different font for headings. Their buttons show both
   colours.
-- **Try a new look:** right above **Colours**, **Try a new look** mixes the
-  colours, the letters, the shapes and the header into a new look whose
-  parts go together, straight into the fields and the previews; press again
-  for another. Under **Keep**, tick **Colours**, **Letters** or **Shapes and
+- **Try a new look:** right under the ready-made styles (and **Your styles**
+  and **Recently used**, when there are some), before **Your club**, **Try a
+  new look** mixes the colours, the letters, the shapes and the header into a
+  new look whose parts go together, straight into the fields and the
+  previews; press again for another. The previews then start at the top of
+  the page, or, when only one or two colours changed, show the button. Under **Keep**, tick **Colours**, **Letters** or **Shapes and
   header** to leave that part as it is when you press again. When the logo
   has colours, **Colours from the logo** is ticked: the club colour is then
   one of the logo's own colours, and the second colour another of them or
@@ -774,7 +776,8 @@ previews** at the top.
   or ask their parents first. **Remove cover picture** takes it away again.
   **How the picture sits** offers three ways: **Band across the page** (as
   described), **Large picture**, taller and with the welcome card resting
-  on its lower edge, but never more than 70 % of the screen's height, and
+  on its lower edge, but never more than 50 % of the screen's height, so the
+  first session starts in a laptop's first screen, and
   **Beside the welcome text**, which puts it in the welcome card: beside the
   text on wider screens, above it on a phone and in the editor's narrow
   previews. Without welcome text or a logo, beside shows the band. Like the
@@ -848,6 +851,22 @@ of a preview, such as the header, the cover or a session, and the page jumps
 to its setting and outlines it for a moment. Once you save, members see the
 new look straight away.
 
+The previews also go the other way and show what you change. Move to a
+field, with the mouse or the Tab key, and both page previews scroll to the
+part it changes and ring it for two seconds: **Buttons** or the club colour
+bring a session's button into view, **Second colour** a date tile, **Cards**
+a session card, **Font for headings** the heading; the notice and the cover
+show themselves. After a change, once the previews have reloaded, they show
+that part again (typing the club name or a text shows it without the ring).
+A change with no single part (background, font, text size, dark mode,
+motion) and **Show the saved look** keep the place you were looking at; a
+whole new look (a style, an earlier look, a pasted code, **Try a new look**)
+and the page switch start at the top. A part only the other page has, such
+as the cover while the session page shows, switches the page once, as you
+would. The email preview, the editor page and the preview column never
+move; with reduced motion set on the computer the previews jump instead of
+gliding, and the ring does not fade.
+
 **Show the saved look**, beside **Show**, appears once you have changed
 something. Press it and the three previews show the club's look as last
 saved, with a line that says so; press it again and your changes are back,
@@ -860,9 +879,14 @@ keeps it too, with the saved look of the other page, and the browser's
 still shows in the page previews while you compare, on the saved look.
 
 **Recently used**, below the ready-made styles, keeps the last six looks you
-replaced, with the date each was in use until. One click puts an earlier look
-back into the form (and the preview), to compare or to undo; nothing changes
-for members until you save.
+replaced, with the date each was in use until. Each is named by what it does
+differently from the saved look: one of your styles by its name, a
+ready-made style by its name and what it changes beyond it, any other look
+by up to three of its differences, largest first, and how many more (for
+example «Light header · Font: Classic · Round corners · and 1 more
+setting»); a look that differs only in its club colour shows that colour.
+One click puts an earlier look back into the form (and the preview), to
+compare or to undo; nothing changes for members until you save.
 
 Every style button, in the ready-made styles, your styles and **Recently
 used**, shows a small picture of its look before its name: the page in its

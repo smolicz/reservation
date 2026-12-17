@@ -151,8 +151,9 @@ form, and **See the previews** at the top jumps there.
    of greying out; the yellow club's band stays yellow with dark letters, and its
    links and buttons stay yellow. All text stays readable.
 10. Save, change something else, save again; then look under **Recently used**.
-    **Expect:** your earlier look is listed with a description of what it held (colours,
-    fonts, shapes and the rest); one click brings it back into the form.
+    **Expect:** your earlier look is listed with what it does differently from the saved
+    look, at most three settings and «and 1 more setting» (or more) after them, or its
+    colour when only the colour differs; one click brings it back into the form.
     Type a name under **Save this look as a style** (for example «Sommer») and save.
     **Expect:** it appears under **Your styles** at the top; one click brings the whole
     look back, and up to six can be kept.
@@ -162,7 +163,8 @@ form, and **See the previews** at the top jumps there.
     then **Beside the welcome text**.
     **Expect:** the previews follow each choice at once. Large: on the home page the picture
     is taller, the welcome card rests on its lower edge, and on a phone held upright the
-    heading **Upcoming sessions** is still in view. Beside: on a computer the picture sits
+    heading **Upcoming sessions** is still in view; on a laptop (1280 × 800) the picture
+    takes half the window and the first session's card starts in the first screen. Beside: on a computer the picture sits
     beside the welcome text in one card; on a phone (and in the narrow preview) it is the
     card's picture above the text. With neither welcome text nor logo it is the band.
     With a headline and two lines of text the picture reaches the card's lower edge. Paste a
@@ -227,7 +229,8 @@ form, and **See the previews** at the top jumps there.
     that is not saved. Only in this browser, until …» with **End preview**; a session
     page wears it too. On the computer the home page keeps the saved colour. Tap **End
     preview**: the phone shows the saved look again.
-19. Above **Colours**, press **Try a new look** a few times.
+19. Under the ready-made styles (after **Recently used**), press **Try a new look** a few
+    times.
     **Expect:** each press puts a new mix of colours, fonts, corners, cards, header and
     pattern into the fields and the previews, with «A new look is in the previews. Save
     to keep it.»; text size, dark mode, motion and the home page stay. Tick **Colours**
@@ -245,6 +248,14 @@ form, and **See the previews** at the top jumps there.
 20. Point at the header in the light home preview, then click it.
     **Expect:** a dashed outline with «Header» round it; the page jumps to **Header**,
     which has the focus and is outlined for two seconds.
+    Then, with sessions coming up, click into **Buttons** (under **Shapes and header**) and
+    choose **Outlined**; press Tab on to **Motion** and choose **Rise**.
+    **Expect:** at the click both page previews scroll to the session's button and ring it
+    for two seconds, and after the choice they show it again, outlined; the email preview,
+    the page and the preview column stay where they are. Choosing **Rise** keeps the
+    previews where they were. Choose **Large picture** under **How the picture sits** while
+    **Show** is on **Session page**: the switch goes to **Home page** once and the previews
+    show the picture. Click a ready-made style: the previews start at the top.
 21. Type another club colour without saving, then press **Show the saved look**, beside
     **Show** above the previews.
     **Expect:** the button appears once the previews change; pressed, the three previews show
