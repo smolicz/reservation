@@ -199,3 +199,14 @@ These amend §9; where they differ, they win.
   351 px at 1280 (464/464 with answers, 360/360 at 390, 436/436 at 1440; before, the Total
   cell had none: 246 of 351); printed, every Total cell keeps its 1 px black frame; the
   Print button is 44 px high, as the Here buttons (35 px before, 29 at 390).
+- **3150i — the session pickers follow the list (3124).** Django asks the sessions'
+  admin for its order wherever it lists sessions to choose from: the sign-ups list's
+  «By session» filter and the sign-up form's session box now start with the coming
+  sessions, soonest first, then the past ones (before: the furthest date first). Kept: it
+  is the order an organiser needs there too. Where code lists sessions itself (the
+  call-off page for several, the start page, the programme) its own order stands; the
+  model's `Meta.ordering` is unchanged.
+- **3150j — a space after the brace of the two media queries that open with an id
+  (3121, 3123):** `@media (min-width:768px){ #content-main>…` and `{ #signups-group …`.
+  `{#` starts a Django template comment; one not closed on its line is printed as it
+  stands, and tests/test_template_comments.py refuses it in every template.

@@ -228,10 +228,12 @@ form, and **See the previews** at the top jumps there.
    then **Make**.
    **Expect:** the proposed **Until** is twelve weeks on, and twelve dates are listed, all
    ticked; the button follows the ticks («Make 10 sessions»). After **Make**, the sessions
-   list shows the ten new sessions and «10 sessions made, from … to ….»; the start page's
-   recent actions list them. **Repeat** again and **Show the dates**: the ten made dates
-   are greyed out, «(already there)», and cannot be ticked. A day more than a year on
-   under **Until**: «Up to one year after the session.»
+   list, which starts with the coming sessions, soonest first, then the past ones, shows the
+   ten new sessions and «10 sessions made, from … to ….»; its category filter ends with
+   **No category** («Ohne Kategorie»). The start page's recent actions list them.
+   **Repeat** again and **Show the dates**: the ten made dates are greyed out, «(already
+   there)», and cannot be ticked. A day more than a year on under **Until**: «Up to one
+   year after the session.»
 6. Open the home page.
    **Expect:** the session and the dates **Repeat** made are one card; under it «More
    dates» and a chip for each further date with its places left, eight at most, then

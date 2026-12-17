@@ -25,8 +25,9 @@ def page(client, url, headers=EN):
 
 # Ruling 3121: from 768 px, where Django floats the tools up over the subtitle, they get a
 # row of their own under the title and subtitle, right-aligned and wrapping.
+# The space after the brace: «{#» would open a template comment (Ruling 3150j).
 TOOLS_ROW_RULE = (
-    "@media (min-width:768px){"
+    "@media (min-width:768px){ "
     "#content-main>.object-tools{float:none;position:static;display:flex;flex-wrap:wrap;"
     "justify-content:flex-end;gap:6px;margin:0 0 1rem;padding:0}"
     "#content-main>.object-tools li{float:none;height:auto;margin:0}}"
@@ -113,7 +114,7 @@ def test_the_attendance_list_is_offered_once_in_the_card(admin_client):
 # Ruling 3123 as built (3150e, 3150f): measured in Chromium, it fits at 1280 px with the menu
 # open in English and in German, the answer column included.
 SIGNUPS_FIT_RULE = (
-    "@media (min-width:768px){"
+    "@media (min-width:768px){ "
     "#signups-group td input:not([type=checkbox]),#signups-group td select,#signups-group td textarea"
     "{box-sizing:border-box}"
     "#signups-group thead th:not(.original){padding:5px 4px;white-space:normal}"

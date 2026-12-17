@@ -36,7 +36,7 @@ def test_the_page_its_toggles_and_its_live_line_are_german(admin_client):
     make_signup(s, name="Lina Roth", adults=1, children=1)
     make_signup(s, name="Bert Came", adults=1, children=2, arrived_at=TICK)
     html = page(admin_client, s)
-    assert "<title>Waldnachmittag | Anwesenheit |" in html
+    assert "<title>Waldnachmittag | Anwesenheitsliste |" in html  # Ruling 3127
     assert 'aria-label="Da: Lina Roth"' in html and 'aria-label="Da: Bert Came"' in html
     assert ">Da</button>" in html
     assert 'data-error="Nicht gespeichert – bitte nochmals tippen."' in html
