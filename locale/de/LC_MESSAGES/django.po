@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 03:36+0100\n"
+"POT-Creation-Date: 2026-12-17 03:43+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1443,11 +1443,6 @@ msgctxt "programme: day and month in the date badge"
 msgid "%(day)s/%(month)s"
 msgstr "%(day)s.%(month)s."
 
-#, python-format
-msgctxt "programme: the end of a session on another day"
-msgid "%(weekday)s %(day)s, %(time)s"
-msgstr "%(weekday)s %(day)s., %(time)s"
-
 msgid "No sessions in this period."
 msgstr "In diesem Zeitraum sind keine Anlässe geplant."
 
@@ -1776,8 +1771,8 @@ msgstr "Nicht verpassen"
 
 #. Translators: the date line of the session in the spotlight on the home page, e.g. "Saturday, 19 December 2026 · 10:00–11:30".
 #, python-format
-msgid "%(weekday)s, %(day)s · %(times)s"
-msgstr "%(weekday)s, %(day)s · %(times)s"
+msgid "%(weekday)s, %(day)s · %(times)s"
+msgstr "%(weekday)s, %(day)s · %(times)s"
 
 msgid "Join the waiting list"
 msgstr "Auf die Warteliste setzen"
@@ -1959,6 +1954,15 @@ msgid ""
 msgstr ""
 "Sie stehen für diesen Anlass bereits auf der Liste. Hier können Sie Ihre "
 "Anmeldung ansehen, ändern oder sich abmelden:"
+
+#. Translators: in the email to a family that deregistered from a session and then sent its form again; the link after it opens the form to sign up again, with the numbers just typed.
+msgid "You deregistered from this session. To sign up again, open this link:"
+msgstr ""
+"Sie haben sich von diesem Anlass abgemeldet. Um sich wieder anzumelden, "
+"öffnen Sie diesen Link:"
+
+msgid "Sign up again"
+msgstr "Wieder anmelden"
 
 msgid "Manage my sign-up"
 msgstr "Meine Anmeldung verwalten"
@@ -2142,9 +2146,6 @@ msgid "There are not enough places left, so you are on the waiting list."
 msgstr ""
 "Es sind nicht mehr genügend Plätze frei. Sie stehen deshalb auf der "
 "Warteliste."
-
-msgid "Sign up again"
-msgstr "Wieder anmelden"
 
 #. Translators: the heading above the numbers and the answer to the session's question, on the page to change a sign-up.
 msgid "Change your sign-up"
@@ -2376,9 +2377,10 @@ msgstr ""
 "Wenn Sie eine Frage haben oder Ihre Angaben früher gelöscht haben möchten, "
 "schreiben Sie uns bitte:"
 
+#. Translators: a session page's description for link previews and search engines, and the text its share button sends: the weekday, the date, the times (e.g. 14:00–16:30, or 23:00–Sun 01:00 when the session ends the next day) and the place.
 #, python-format
-msgid "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
-msgstr "%(weekday)s, %(day)s · %(start)s–%(end)s · %(place)s"
+msgid "%(weekday)s, %(day)s · %(times)s · %(place)s"
+msgstr "%(weekday)s, %(day)s · %(times)s · %(place)s"
 
 msgid "This session has taken place."
 msgstr "Dieser Anlass hat stattgefunden."
@@ -2477,6 +2479,27 @@ msgctxt "date chip"
 msgid "D j M"
 msgstr "D j.n."
 
+#. Translators: a session's times when it ends the next day, e.g. "23:00–Sun 01:00": the start, a dash,
+#. the short weekday of the end and the end. Keep it short: it fits a narrow column on a phone.
+#, python-format
+msgctxt "time range, ends the next day"
+msgid "%(start)s–%(weekday)s %(end)s"
+msgstr "%(start)s–%(weekday)s %(end)s"
+
+#. Translators: a session's times when it ends two days or more later, e.g. "10:00–Sat 8 Aug 16:00":
+#. the start, a dash, the end's short date as on a date chip, and the end.
+#, python-format
+msgctxt "time range, ends another day"
+msgid "%(start)s–%(date)s %(end)s"
+msgstr "%(start)s–%(date)s %(end)s"
+
+#. Translators: the short date on a date chip for a date in another year, e.g. "Sat 1 Jan 2028". The
+#. letters are those of Django's date filter: D the short weekday, j the day, M the short month,
+#. n the month's number, Y the year.
+msgctxt "date chip, another year"
+msgid "D j M Y"
+msgstr "D j.n.Y"
+
 msgid "Give the club its name"
 msgstr "Dem Verein einen Namen geben"
 
@@ -2497,17 +2520,19 @@ msgstr ""
 "Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es gleich noch "
 "einmal."
 
-#. Translators: the description of a session's link preview picture.
+#. Translators: the description of a session's link preview picture. %(times)s is the start and the
+#. end, e.g. "14:00–16:30", or "23:00–Sun 01:00" for a session that ends the next day.
 #, python-format
 msgctxt "link card"
-msgid "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s, %(place)s"
-msgstr "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s, %(place)s"
+msgid "%(title)s – %(weekday)s, %(date)s, %(times)s, %(place)s"
+msgstr "%(title)s – %(weekday)s, %(date)s, %(times)s, %(place)s"
 
-#. Translators: the description of a session's link preview picture, without a place.
+#. Translators: the description of a session's link preview picture, without a place. %(times)s is
+#. the start and the end, e.g. "14:00–16:30", or "23:00–Sun 01:00" for a session that ends the next day.
 #, python-format
 msgctxt "link card"
-msgid "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s"
-msgstr "%(title)s – %(weekday)s, %(date)s, %(start)s–%(end)s"
+msgid "%(title)s – %(weekday)s, %(date)s, %(times)s"
+msgstr "%(title)s – %(weekday)s, %(date)s, %(times)s"
 
 #. Translators: the description of an example session's link preview picture.
 #, python-format
