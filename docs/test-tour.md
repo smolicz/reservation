@@ -299,14 +299,19 @@ form, and **See the previews** at the top jumps there.
    year after the session.»
 6. Open the home page.
    **Expect:** the session and the dates **Repeat** made are one card; under it «More
-   dates» and a chip for each further date with its places left, eight at most, then
-   «+2 more», which opens the first date's page at **Other dates**. A month with no card
+   dates» and a chip for each further date with its places left, three at most; with more,
+   the first two and then «All 11 dates», which opens the card's page at **Other dates**
+   with every date shown. No chip names the year unless the date is a year or more away.
+   On a phone (390 px wide) the list is one compact row per session: the date beside the
+   title, the time, place and chips below, no picture; the series' three chips fit on one
+   line. A wide window shows the pictures again. A month with no card
    left has no heading of its own. On a date's page, **Other dates** comes after the
    description, above the places, and **More sessions** at the end leaves that afternoon out.
    With more than four further dates (make a weekly series up to a year ahead), a date's
-   page shows the next four chips in one row (three on a phone, two on a very narrow one),
-   then **All N dates** (N depends on today's date, about 51); open it: in place of the row,
-   every further date, each a chip, in date order. Printed, the home page shows no chips.
+   page shows the next four chips in one row (three on a tablet, two on a phone, one on a
+   very narrow one), with **All N dates** (N depends on today's date, about 51) at the row's
+   end, as a chip of up to two lines; open it: in place of the row, every further date,
+   each a chip, in date order. Printed, the home page shows no chips.
 7. **Print programme** (on the start page).
    **Expect:** an A4 page with the coming sessions grouped by month and a QR code.
 8. **Categories**: open one and pick a **Colour** (for example Sky blue), then another
@@ -339,10 +344,11 @@ form, and **See the previews** at the top jumps there.
    with a smaller line for the whole club calendar.
 2. On a phone, open a session that takes sign-ups and scroll slowly down.
    **Expect:** a **Sign up · … places left** bar (**Join the waiting list** when full)
-   at the bottom of the screen; as soon as the top of the form comes into view the bar
-   disappears (its room stays, so nothing jumps), and it comes back when you scroll up
-   until the form is out of view again. It never sits just above the form. Tapping the
-   bar jumps to the form. There is no bar on a wide screen, nor on a session that is
+   fixed at the bottom of the screen, within the page's column; the page has no empty band
+   above the form, and the bar takes no room of its own. As soon as the top of the form
+   comes into view the bar disappears, nothing moves, and it comes back when you scroll up
+   until the form is out of view again, or on past the form to the page's end, where the
+   footer's links stay above it. Tapping the bar jumps to the form. There is no bar on a wide screen, nor on a session that is
    cancelled or has taken place. In the home list a session with a fee shows it under
    the place.
    On a computer (a window 960 px wide or more), the same page has two columns: the

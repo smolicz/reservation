@@ -19,8 +19,11 @@ language (`LANGUAGE_CODE`), except the **My sign-ups** email, which is in
 the language of the page it was asked on. Members can add a session to the
 phone's calendar with **Add to calendar** and pass it on with
 **Tell others**. On a phone, a **Sign up** bar with the places left stays
-at the bottom of a session's page until the form comes into view, then steps
-aside, and one tap takes the family to the form. On a computer the details
+at the bottom of the screen on a session's page, over the page and within its
+column, until the form comes into view, then steps aside; one tap takes the
+family to the form. It takes no room of its own, so the description runs
+straight on to the form, and at the page's end the footer's links stay
+above it. On a computer the details
 stand on the left and the sign-up form beside them stays in view while the
 family scrolls.
 
@@ -158,8 +161,9 @@ The site is now reachable at your domain, with HTTPS set up automatically.
    below).
 
 A session can also have a **Picture**: a JPEG, PNG or WebP file of up to
-20 MB, straight from a phone. It appears in the session list, at the top of
-the session's page and in the preview WhatsApp shows for the link. The site
+20 MB, straight from a phone. It appears in the session list on larger
+screens and on picture cards, at the top of the session's page and in the
+preview WhatsApp shows for the link; the list on a phone leaves it out. The site
 makes it smaller and removes its location and camera data; the original file
 is not kept, and a panorama keeps its middle part, three times as wide as it
 is tall. Under
@@ -418,9 +422,11 @@ Dates of a kind share one card. When three or more coming sessions have the
 same title, place, fee, times of day and categories, as **Repeat** and **Copy
 session** make them, the home page shows the first as its card and the others
 right under it as small date chips, each with its places left or «Waiting
-list»; after eight chips, «+3 more» leads to the session's page, where
-**Other dates**, under the description, shows the next four in one row (fewer
-on a phone), and «All 20 dates» opens every one.
+list». Up to three further dates show as chips; with more, the first two show
+and a third chip, «All 11 dates», leads to the session's page, where **Other
+dates**, under the description, shows the next four in one row (fewer on a
+phone) with «All 11 dates» at its end, which opens every one. A chip names the
+year only for a date a year or more away.
 **More sessions** on another session's page shows such a kind once, at its
 first coming date with a place left, or at its next date when every one is
 full. Two sessions of the same name stay two cards, a date moved to another
@@ -678,7 +684,9 @@ previews** at the top.
   style). The ready-made styles and **Try a new look** leave this choice as
   it is; your styles, plans, **Recently used** and the look's code keep it.
 - **Layout of the home page:** **List** (the default) shows the sessions one
-  below the other. **Picture cards** shows each session's picture large,
+  below the other. On phones the list shows each session as a compact row,
+  without its picture: the date beside the title, the details below; picture
+  cards show the pictures. **Picture cards** shows each session's picture large,
   with the date on its edge and the details below it, in up to three columns
   on wide screens and one on phones. A session without a picture gets a
   quiet panel in a tone of the club colour, with the header's pattern if one
