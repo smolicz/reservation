@@ -1,7 +1,7 @@
-/* Dates on one card (round 63): the chips under a card on the home page and a
-   session page's «Other dates», only where they show; theme properties only. */
+/* Dates on one card (round 63): chips under a home page's card and a session page's
+   «Other dates», only where they show; theme properties only. */
 .more-dates { margin-top: .5rem; }
-#other-dates { margin: 0 0 1.25rem; }
+#other-dates { margin: 0 0 1.25rem; container-type: inline-size; }
 .dates-label { margin: 0 0 .25rem; color: var(--muted); font-family: inherit; font-size: .875rem; font-weight: 600; line-height: 1.4; }
 .dates { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .date-chip {
@@ -12,12 +12,16 @@
 }
 .date-chip:hover, .date-chip:focus-visible { border-color: var(--link); }
 .date-state { padding: 0 .4rem; border-radius: .6em; font-size: .8125rem; }
-/* A month overview's day lands 1rem below the top, also after Rise's 1.25rem; the
-   sign-up bar never covers a chip with focus. */
+/* An overview's day lands 1rem below the top, after Rise's 1.25rem too; the bar
+   never covers a focused chip. */
 .date-chip, .dates span { scroll-margin-top: 2.25rem; scroll-margin-bottom: 5.5rem; }
 .date-chip:target, .dates :target ~ a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }
-/* «All N dates» (Ruling 1963) */
+/* Picture cards: chips are the <li>'s second row. */
+.session-cards > li { grid-template-rows: 1fr auto; }
+/* «All N dates» (Rulings 1963, 3423) */
 .all-dates summary { display: list-item; width: fit-content; margin: .5rem 0; line-height: 2.3; cursor: pointer; }
 .more-dates:has(.all-dates[open]) > .dates { display: none; }
+@container (max-width: 30rem) { #other-dates:has(details) > ul > :nth-child(4) { display: none; } }
+@container (max-width: 20rem) { #other-dates:has(details) > ul > :nth-child(3) { display: none; } }
 @media (forced-colors: active) { .date-chip { border-color: LinkText; } }
 @media print { .more-dates { display: none; } }

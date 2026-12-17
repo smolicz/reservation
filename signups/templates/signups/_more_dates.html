@@ -7,9 +7,9 @@ each a link to its date's page, in a list labelled by its own words. ``rows`` ar
   (the next date's when the first is under way). With the month overview each chip carries
   the id its <li> would have had, but the spotlight keeps its own; the dates past the eighth
   land on «+N more».
-- On a session's page (page=True): its «Other dates», chosen in the view, at most twelve.
-  With more, ``every`` holds all of them, in date order, behind «All N dates»: open, its list
-  takes the twelve's place (Ruling 1963).
+- On a session's page (page=True): its «Other dates», chosen in the view, at most four
+  (dates.PAGE_DATES, Ruling 3423). With more, ``every`` holds all of them, in date order,
+  behind «All N dates»: open, its list takes the four's place (Ruling 1963).
 {% endcomment %}<div class="more-dates"{% if page %} id="other-dates"{% endif %}>
   {% if page %}{# Translators: the heading above the chips with the other dates of the same session, on its page. #}
   <h2 class="dates-label" id="dates-{{ session.public_id }}">{% translate "Other dates" %}</h2>{% else %}{# Translators: the label above the chips with the further dates of the same session, under its card on the home page. #}
@@ -19,7 +19,7 @@ each a link to its date's page, in a list labelled by its own words. ``rows`` ar
     <li>{% if overview %}{% for other, left in rows|slice:"8:" %}{% if other != spotlight.0 %}<span id="s-{{ other.public_id }}"></span>{% endif %}{% endfor %}{% endif %}{# Translators: the last chip under a session's card on the home page when it has more dates than chips, e.g. "+3 more". #}
       <a class="date-chip date-more" href="{% if session.has_started %}{% url 'session_detail' rows.0.0.public_id %}{% else %}{% url 'session_detail' session.public_id %}{% endif %}#other-dates">{% blocktranslate context "date chip" count count=rows|length|add:"-8" %}+{{ count }} more{% plural %}+{{ count }} more{% endblocktranslate %}</a></li>{% endif %}
   </ul>{% if every %}
-  <details class="all-dates">{# Translators: on a session's page, under «Other dates» when it shows only twelve: opens every other date, e.g. "All 51 dates". #}
+  <details class="all-dates">{# Translators: on a session's page, under «Other dates» when it shows only the first four: opens every other date, e.g. "All 51 dates". #}
     <summary class="date-chip" id="all-dates-{{ session.public_id }}">{% blocktranslate context "date chip" count count=every|length %}All {{ count }} dates{% plural %}All {{ count }} dates{% endblocktranslate %}</summary>
     <ul class="dates" role="list" aria-labelledby="all-dates-{{ session.public_id }}">{% for other, left in every %}
       <li>{% include "signups/_date_chip.html" %}</li>{% endfor %}

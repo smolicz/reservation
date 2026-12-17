@@ -7,7 +7,7 @@ so they cost no query (Ruling 1909)."""
 from django.utils import timezone
 
 LEAST = 3  # three dates or more share a card; two stay two cards (Ruling 1901)
-PAGE_DATES = 12  # «Other dates» on a session's page (Ruling 1905)
+PAGE_DATES = 4  # «Other dates» on a session's page, one row (Rulings 1905, 3423)
 
 
 def kind_key(session) -> tuple:

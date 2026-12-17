@@ -241,7 +241,7 @@ def session_detail(request, public_id):
     state = _session_state(session, timezone.now())
     rows = upcoming_sessions(now)  # once, for «Other dates» and «More sessions» (Ruling 1905)
     others, every = dates.other_dates(session, rows, now)
-    # The whole kind, not only the twelve shown (Ruling 1961).
+    # The whole kind, not only the four shown (Rulings 1961, 3423).
     more = more_sessions(session, now, categories=categories, rows=rows, leave_out=[other for other, _left in every])
     places = {other.pk: left for other, left in rows}
     context = {
@@ -249,7 +249,7 @@ def session_detail(request, public_id):
         "session": session,
         "session_categories": categories,
         "other_dates": others,
-        # With more than twelve, every one behind «All N dates» (Ruling 1963).
+        # With more than four, every one behind «All N dates» (Ruling 1963).
         "all_other_dates": every if len(every) > len(others) else [],
         "more_sessions": more,
         # Each with its places left from the rows above, for its chips: no query (Ruling 3523).

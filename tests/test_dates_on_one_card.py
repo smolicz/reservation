@@ -310,23 +310,26 @@ def test_no_other_dates_for_a_page_under_way_cancelled_or_over():
         assert dates.other_dates(page, found, now) == ([], [])
 
 
-def test_at_most_twelve_the_following_ones_first():
+def test_at_most_page_dates_the_following_ones_first():
+    # dates.PAGE_DATES of them: twelve until round 79, four since (Ruling 3423).
+    most = dates.PAGE_DATES
     sessions = weekly(20)
     first, every = dates.other_dates(sessions[0], rows(), timezone.now())
-    assert pks(first) == [s.pk for s in sessions[1:13]] and pks(every) == [s.pk for s in sessions[1:]]
-    middle, every = dates.other_dates(sessions[12], rows(), timezone.now())
-    # The seven that follow, then the five nearest before, shown in date order.
-    assert pks(middle) == [s.pk for s in sessions[7:12] + sessions[13:20]]
+    assert pks(first) == [s.pk for s in sessions[1:1 + most]] and pks(every) == [s.pk for s in sessions[1:]]
+    at = 19 - most // 2  # fewer follow it than there is room for
+    middle, every = dates.other_dates(sessions[at], rows(), timezone.now())
+    # Those that follow, then the nearest before, shown in date order.
+    assert pks(middle) == [s.pk for s in sessions[at - (most - most // 2):at] + sessions[at + 1:20]]
     # Every one of them, in date order (Rulings 1961, 1963).
-    assert pks(every) == [s.pk for s in sessions[:12] + sessions[13:]]
+    assert pks(every) == [s.pk for s in sessions[:at] + sessions[at + 1:]]
     last, _every = dates.other_dates(sessions[19], rows(), timezone.now())
-    assert pks(last) == [s.pk for s in sessions[7:19]]
+    assert pks(last) == [s.pk for s in sessions[19 - most:19]]
 
 
-def test_twelve_others_are_not_cut():
-    sessions = weekly(13)
-    found, every = dates.other_dates(sessions[5], rows(), timezone.now())
-    assert len(found) == 12 and found == every
+def test_page_dates_others_are_not_cut():
+    sessions = weekly(dates.PAGE_DATES + 1)
+    found, every = dates.other_dates(sessions[dates.PAGE_DATES // 2], rows(), timezone.now())
+    assert len(found) == dates.PAGE_DATES and found == every
 
 
 # --- «More sessions» (Ruling 1905, amending Rulings 495 and 496) -----------------------------
@@ -399,7 +402,7 @@ def test_the_session_page_fetches_the_list_once(client):
     client.get(url, **EN)  # the appearance is read once per process
     with CaptureQueriesContext(connection) as queries:
         response = client.get(url, **EN)
-    assert response.status_code == 200 and len(response.context["other_dates"]) == 5
+    assert response.status_code == 200 and len(response.context["other_dates"]) == min(5, dates.PAGE_DATES)
     assert len(queries.captured_queries) <= 8
     category_queries = [q["sql"] for q in queries.captured_queries if 'FROM "signups_category"' in q["sql"]]
     assert len(category_queries) == 2  # the page's own, once, and the list's
@@ -632,7 +635,7 @@ def test_the_sheet_is_linked_only_with_chips(client, layout):
 
 def test_the_sheet_is_small_and_has_its_rules():
     css = DATES_CSS.read_text()
-    assert len(DATES_CSS.read_bytes()) <= 1800
+    assert len(DATES_CSS.read_bytes()) <= 2000  # 1800 until round 79's container rules (Ruling 3423)
     assert re.search(r"@media print \{ \.more-dates \{ display: none; \} \}", css)
     assert re.search(r"@media \(forced-colors: active\) \{ \.date-chip \{ border-color: LinkText; \} \}", css)
     assert ".date-chip:target, .dates :target ~ a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }" in css
@@ -710,13 +713,14 @@ def page(client, session):
     return response.content.decode()
 
 
-def test_other_dates_follow_the_calendar_line_before_the_places(client, in_2030):
+def test_other_dates_follow_the_description_before_the_places(client, in_2030):
+    # Below the description since round 79 (Ruling 3423, amending 1950g).
     sessions = weekly(4, max_people=10, description="Bring boots.")
     html = page(client, sessions[1])
     found = re.search(r'<div class="more-dates" id="other-dates">.*?</ul>\s*</div>', html, re.S).group(0)
-    assert re.search(r'</p>\n<div class="more-dates" id="other-dates">', html)
-    assert html.index('class="add-to-calendar"') < html.index('id="other-dates"') \
-        < html.index('class="description"') < html.index('class="capacity"') < html.index('class="button signup-bar"')
+    assert re.search(r'</p></div>\n<div class="more-dates" id="other-dates">', html)
+    assert html.index('class="add-to-calendar"') < html.index('class="description"') \
+        < html.index('id="other-dates"') < html.index('class="capacity"') < html.index('class="button signup-bar"')
     pid = sessions[1].public_id
     assert f'<h2 class="dates-label" id="dates-{pid}">Other dates</h2>' in found
     assert f'<ul class="dates" role="list" aria-labelledby="dates-{pid}">' in found
@@ -735,14 +739,14 @@ def test_the_headings_with_other_dates(client):
     assert headings == [("1", "Forest afternoon"), ("2", "Other dates"), ("2", "Sign up"), ("2", "More sessions")]
 
 
-def test_twelve_at_most_then_all_dates(client):
+def test_page_dates_at_most_then_all_dates(client):
     # Ruling 1963: «All N dates» takes the place of the link to the home page.
     sessions = weekly(14)
     html = page(client, sessions[0])
     block = re.search(r'<div class="more-dates" id="other-dates">.*?</details>\s*</div>', html, re.S).group(0)
-    assert len(chips(first_list(block))) == 12 and len(chips(block)) == 12 + 13
+    assert len(chips(first_list(block))) == dates.PAGE_DATES and len(chips(block)) == dates.PAGE_DATES + 13
     assert "way-on" not in block and "All dates on the home page" not in html
-    assert "all-dates" not in page(client, weekly(13, first=(9, 5), title="Singing")[0])
+    assert "all-dates" not in page(client, weekly(dates.PAGE_DATES + 1, first=(9, 5), title="Singing")[0])
 
 
 @pytest.mark.parametrize("state", ["closed", "cancelled", "over"])
@@ -807,7 +811,7 @@ def test_more_sessions_leaves_out_every_date_of_the_pages_kind(client, count, wh
             session.categories.set([music])
     own = sessions[0] if where == "first" else sessions[count // 2]
     response = client.get(url(own), **EN)
-    assert len(response.context["other_dates"]) == 12  # «Other dates» shows only twelve of them
+    assert len(response.context["other_dates"]) == dates.PAGE_DATES  # «Other dates» shows only these
     more = [s.pk for s in response.context["more_sessions"]]
     assert not set(more) & {s.pk for s in sessions}
     assert more == ([singing.pk, lantern.pk] if shared else [lantern.pk, singing.pk])
@@ -877,7 +881,7 @@ ALL_DATES = re.compile(r'<details class="all-dates">.*?</details>', re.S)
 
 
 def first_list(block):
-    """«Other dates»' own list of chips: the twelve."""
+    """«Other dates»' own list of chips: the first dates.PAGE_DATES."""
     return re.search(r'<ul class="dates".*?</ul>', block, re.S).group(0)
 
 
@@ -886,28 +890,28 @@ def hrefs(html):
 
 
 @pytest.mark.parametrize("count, at", [(14, 0), (30, 15), (30, 29)])
-def test_more_than_twelve_others_open_behind_all_dates(client, count, at):
+def test_more_than_page_dates_others_open_behind_all_dates(client, count, at):
     sessions = weekly(count, max_people=10)
     others = sessions[:at] + sessions[at + 1:]
     html = page(client, sessions[at])
     block = re.search(r'<div class="more-dates" id="other-dates">.*?</details>\s*</div>', html, re.S).group(0)
-    twelve = first_list(block)
-    # The twelve stay as they were (Ruling 1950f): the following dates first, in date order.
-    following = sessions[at + 1:at + 13]
-    shown = sessions[at - (12 - len(following)):at] + following
-    assert hrefs(twelve) == [url(s) for s in shown]
+    row = first_list(block)
+    # The first ones stay as they were (Ruling 1950f): the following dates first, in date order.
+    following = sessions[at + 1:at + 1 + dates.PAGE_DATES]
+    shown = sessions[at - (dates.PAGE_DATES - len(following)):at] + following
+    assert hrefs(row) == [url(s) for s in shown]
     # Under them, instead of the link to the home page, every other date behind «All N dates».
     disclosure = ALL_DATES.search(block).group(0)
-    assert block.index(twelve) + len(twelve) < block.index(disclosure)
+    assert block.index(row) + len(row) < block.index(disclosure)
     assert "way-on" not in block and "All dates on the home page" not in html
     pid = sessions[at].public_id
     assert re.match(
         rf'<details class="all-dates">\s*<summary class="date-chip" id="all-dates-{pid}">All {count - 1} dates</summary>'
         rf'\s*<ul class="dates" role="list" aria-labelledby="all-dates-{pid}">', disclosure)
     assert hrefs(disclosure) == [url(s) for s in others]
-    # The same chips as the twelve's, words and hidden words alike.
+    # The same chips as the first ones', words and hidden words alike.
     by_href = dict(zip(hrefs(disclosure), chips(disclosure)))
-    assert [by_href[href] for href in hrefs(twelve)] == chips(twelve)
+    assert [by_href[href] for href in hrefs(row)] == chips(row)
 
 
 def test_all_dates_counts_the_other_dates_not_started(client):
@@ -924,10 +928,10 @@ def test_all_dates_counts_the_other_dates_not_started(client):
     assert hrefs(disclosure) == [url(s) for s in later[1:]] and url(under_way) not in html
 
 
-def test_twelve_others_need_no_disclosure(client):
-    sessions = weekly(13)
-    html = page(client, sessions[6])
-    assert len(chips(html)) == 12 and "all-dates" not in html and "<details" not in html
+def test_page_dates_others_need_no_disclosure(client):
+    sessions = weekly(dates.PAGE_DATES + 1)
+    html = page(client, sessions[dates.PAGE_DATES // 2])
+    assert len(chips(html)) == dates.PAGE_DATES and "all-dates" not in html and "<details" not in html
 
 
 def test_every_date_of_a_year_of_weeks_can_be_reached(client):
@@ -966,7 +970,7 @@ def test_all_dates_words():
 
 def test_the_sheet_opens_all_dates_in_place_of_the_twelve():
     css = DATES_CSS.read_text()
-    # Open, the full list stands in for the twelve; without :has() both show.
+    # Open, the full list stands in for the first ones; without :has() both show.
     assert ".more-dates:has(.all-dates[open]) > .dates { display: none; }" in css
     # The summary keeps the browser's own marker, which turns when open: it stays a list item.
     assert re.search(r"\.all-dates summary \{ display: list-item;[^}]*\}", css)

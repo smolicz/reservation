@@ -323,3 +323,128 @@ def test_after_a_failed_sign_up_the_page_lands_on_the_form_without_the_bar(clien
     visits = [{"site": "en", "url": url + "#signup", "width": 390, "measure": SCROLLED}]
     [seen] = in_chromium({"en": files}, visits)
     assert seen["landing"]["form"]["top"] < seen["height"] and not seen["landing"]["shown"]
+
+
+# --- task 3: four other dates, after the description (Rulings 3403, 3423) ---------------------
+
+DATES_CSS = STATIC / "dates.css"
+OTHER_DATES = re.compile(r'<div class="more-dates" id="other-dates">.*?</ul>\s*(?:<details.*?</details>)?\s*</div>', re.S)
+
+
+@pytest.fixture
+def in_2030(monkeypatch, settings):
+    """March 2030, the year of the dates below, so their chips name no year (Ruling 2926)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from django.utils import timezone
+
+    settings.TIME_ZONE = "Europe/Zurich"
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2030, 3, 1, 8, 0, tzinfo=ZoneInfo("Europe/Zurich")))
+
+
+def weekly(count, **values):
+    from tests.test_dates_on_one_card import weekly as of_a_kind
+
+    return of_a_kind(count, max_people=10, **values)
+
+
+def test_a_session_page_shows_four_other_dates():
+    from signups import dates
+
+    assert dates.PAGE_DATES == 4
+
+
+def test_the_four_are_the_following_dates_first_then_the_nearest_before(client):
+    sessions = weekly(9)
+    shown = client.get(reverse("session_detail", args=[sessions[6].public_id]), **EN).context["other_dates"]
+    assert [row[0].pk for row in shown] == [s.pk for s in sessions[4:6] + sessions[7:9]]  # Ruling 1950f's order
+    shown = client.get(reverse("session_detail", args=[sessions[0].public_id]), **EN).context["other_dates"]
+    assert [row[0].pk for row in shown] == [s.pk for s in sessions[1:5]]
+
+
+@pytest.mark.parametrize("count, disclosure", [(3, None), (5, None), (6, "All 5 dates"), (12, "All 11 dates")])
+def test_all_dates_from_five_others_on(client, count, disclosure):
+    html = page(client, weekly(count)[0])
+    block = OTHER_DATES.search(html).group(0)
+    first = re.search(r'<ul class="dates".*?</ul>', block, re.S).group(0)
+    assert first.count('class="date-chip"') == min(count - 1, 4)
+    if disclosure:
+        assert f">{disclosure}</summary>" in block and block.count('class="date-chip"') == 4 + count - 1 + 1
+    else:
+        assert "<details" not in block
+
+
+def test_other_dates_follow_the_description_above_the_places(client):
+    html = page(client, weekly(5, description="Bring boots.")[1])
+    assert re.search(r'<div class="description"><p>Bring boots.</p></div>\n<div class="more-dates" id="other-dates">',
+                     html)
+    assert html.index('class="add-to-calendar"') < html.index('class="description"') \
+        < html.index('id="other-dates"') < html.index('class="capacity"') < html.index('class="button signup-bar"')
+
+
+def test_without_a_description_they_follow_the_calendar_line(client):
+    html = page(client, weekly(5)[1])
+    assert 'class="description"' not in html
+    assert re.search(r'</p>\n\n<div class="more-dates" id="other-dates">', html)
+    assert html.index('class="add-to-calendar"') < html.index('id="other-dates"') < html.index('class="capacity"')
+
+
+def test_the_two_template_lines_moved_unchanged():
+    """The include and its condition moved together, below the description (Ruling 3423)."""
+    source = (ROOT / "signups/templates/signups/session_detail.html").read_text(encoding="utf-8")
+    moved = ('{% if session.description %}<div class="description">{{ session.description|linebreaks }}</div>'
+             '{% endif %}{% if other_dates and not preview_mode %}\n'
+             '{% include "signups/_more_dates.html" with rows=other_dates page=True every=all_other_dates %}'
+             '{% endif %}\n'
+             '{% if state != "cancelled" and state != "over" %}{% include "signups/_capacity.html" %}{% endif %}\n')
+    assert source.count(moved) == 1
+
+
+def test_the_dates_sheet_keeps_a_narrow_row_to_one_line():
+    css = DATES_CSS.read_text(encoding="utf-8")
+    assert len(DATES_CSS.read_bytes()) <= 2000  # Ruling 3423 (1800 before)
+    assert "#other-dates { margin: 0 0 1.25rem; container-type: inline-size; }" in css
+    # With «All N dates», the fourth chip waits behind it below 30rem, the third too below 20rem.
+    assert "@container (max-width: 30rem) { #other-dates:has(details) > ul > :nth-child(4) { display: none; } }" in css
+    assert "@container (max-width: 20rem) { #other-dates:has(details) > ul > :nth-child(3) { display: none; } }" in css
+
+
+# Where each chip of «Other dates»' own row is drawn, and after opening «All N dates».
+ROW = r"""async () => {
+  const shown = (list) => [...list.querySelectorAll(":scope > li")].filter((li) => li.getClientRects().length)
+    .map((li) => { const { left, top, right } = li.getBoundingClientRect(); return { left, top, right }; });
+  const block = document.getElementById("other-dates"), row = block.querySelector(":scope > .dates");
+  const label = block.querySelector(".dates-label").getBoundingClientRect();
+  const seen = { box: block.clientWidth, row: shown(row), sideways: document.documentElement.scrollWidth > innerWidth };
+  const summary = block.querySelector("summary");
+  if (summary) {
+    seen.summaryTop = summary.getBoundingClientRect().top;
+    summary.click();
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    seen.openRow = shown(row);
+    seen.all = shown(block.querySelector("details .dates"));
+    seen.allTop = block.querySelector("details .dates").getBoundingClientRect().top;
+    seen.labelBottom = label.bottom;
+    seen.description = document.querySelector(".description").getBoundingClientRect().bottom;
+  }
+  return seen;
+}"""
+
+
+@needs_chromium
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_other_dates_take_one_row_and_open_the_rest_in_place(client, in_2030, language):
+    sessions = weekly(9, description="Bring boots.")
+    url = reverse("session_detail", args=[sessions[0].public_id])
+    headers = {"HTTP_ACCEPT_LANGUAGE": language}
+    visits = [{"site": language, "url": url, "width": width, "measure": ROW} for width in (320, 360, 390, 960, 1280)]
+    found = in_chromium({language: site(client, [url], headers)}, visits)
+    for visit, seen in zip(visits, found):
+        width = visit["width"]
+        assert not seen["sideways"], width
+        assert len({round(chip["top"]) for chip in seen["row"]}) == 1, (width, seen["row"])  # one row
+        assert len(seen["row"]) == (2 if seen["box"] <= 320 else 3 if seen["box"] <= 480 else 4), width
+        # Open, «All 8 dates» stands in for the row, under the label, above the description.
+        assert seen["openRow"] == [] and len(seen["all"]) == 8, width
+        assert seen["labelBottom"] <= seen["allTop"] < seen["summaryTop"] + 60, width
