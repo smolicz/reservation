@@ -225,5 +225,87 @@ Port of the draft built in `bc92/work`; targeted run of 60 theming/hash test fil
 
 ## 4. Built (Rulings 4760a…)
 
-Filled in by the builder once the round has landed: what was decided while building, the
-re-pinned values with the sweep that proves each, and every test that moved.
+Built test-first in six commits on 358c0e0, one per plan task (the seventh is this section).
+Every pin, digest and cap the builder check quotes was re-measured on this tree; where it
+differs, a ruling below says so.
+
+- **4760a — the dark link (4701), measured.** `lift_until` and `_reach` as 4701; `_dark`,
+  `_with_glow` and `_with_paper` use them. Round 82's 743 colours × plain and tinted × plain,
+  glow and paper (4,458 dark palettes): the link 4.5000 at worst, the edge 3.0006, the hue
+  2.29° at worst, 2,419 lifted. Where the gamut allows, the chroma kept is at least 97.05 % of
+  the club's, not 99 %: a hex's 8-bit rounding takes up to .002 off a low chroma, so the test
+  asks for `.99 × club − .002`; the gamut's limit goes down to 48.2 % (pure blues and violets).
+  `LIGHT_BEFORE` (3,008, `45e5b149…`) unchanged; `DARK_REST_BEFORE` re-pinned from the code,
+  `39202681a5b6ded7a12d9a9ce0f0ba76a569c2f2e65f2edb0f181b644a282414`, the prototype's.
+- **4760b — test_soft_glow's tables re-derived, dark lines only.** A script wrote the dark lines
+  from the code and left every light line: of the plain and tinted table 36 of 52
+  link/accent/edge values, 24 second/second-edge and 18 patterns moved; of the glow table 18 of
+  26, 12 and 9. Task 2 then moved the sunshine and pure yellow headers to their light bands
+  (#e6ad00 with pattern #bd8e00; #bfbf00 with #9d9d00), ink words.
+- **4760c — the digests and page hashes, each proved by a diff.** Every one was taken at
+  358c0e0 and on this tree and the two compared declaration by declaration: the theme's CSS
+  differs only in the dark `--accent`, `--accent-edge`, `--link` (and `--pattern` under a
+  light header, a tone of the link); the organiser area only in the dark `--link-fg`,
+  `--link-selected-fg` and the four `--button-*bg`. Re-pinned: test_card_style `CSS_BEFORE`
+  default `ebde79a8…`, berry `0cda8b23…`, alpine `81c8a632…`, `DARK_BOLD` #599486 → #499580,
+  the dark pattern #263736 → #233735; test_paper's nine `BEFORE` and three `ADMIN_BEFORE`
+  digests, its links #7daba0 → #63ae98 and #8ba3c3 → #70a2e6; test_dates_on_one_card's three
+  page pins (`023abc33…`, `aa773a01…`, `92b5d39a…`); test_lists_that_fit `INDEX_BEFORE`
+  (`3cee12af…`); test_always_dark's, test_second_colour's (#499580, #233735) and
+  test_session_picture_colours' dark accent (4729). test_motion and test_heading_font (4727)
+  read test_card_style's `CSS_BEFORE` and have no pin of their own. test_text_size reads
+  test_second_colour's CSS; test_button_style's TABLE took interim dark pairs in task 1
+  (#202e2e/#6aa897, #2f2826/#eb7755) before task 3's final ones.
+- **4760d — the light band (4702, 4723).** `dark_header` is cached like the palettes (64
+  entries); test_dark_band's fixture that caps the band clears that cache too. 4723's #f57c00
+  has OKLCH L .712, so it took the light band at .70 already; the tests' «from .64» oranges are
+  #c98000, #d18500, #e07a2e and #cf8d60. On the gamut grid the ink on a light band is 5.38 at
+  worst (L .64, hue 51°; 4723 rounded it to 5.40), so the test's floor is 5.3. Measured: 73 of
+  743 colours take the light band, ink ≥ 5.81 on them, the band ≥ 4.86 from page and cards
+  (4723 said 5.45; ≥ 1.5 is the rule), light words on a deep band ≥ 5.81. A gold second colour
+  (#f2b705) now draws #e6ad00 with ink words, #6d5000 before (test_header_second,
+  test_notice_band_dark, the browser bar, the manifest).
+- **4760e — the OKLCH tint (4703).** From the card's OKLCH lightness, steps of .01 towards white
+  (dark) or black (light) until the tint stands 1.1 from every surface; the hover .04 further
+  from the card than the tint, clamped to 0–1; chroma half the club's (none below
+  GREY_CHROMA), its hue, `_oklch_colour` keeping it in gamut. On light pages the share rule
+  comes first, from the club colour only: where none stands out the OKLCH rule replaces the
+  link's share. Pins: TABLE's dark pairs as 4705; the share test's dark half #362900/#423200;
+  white's tint #e8e8e8, hover #dbdbdb (#dddddd before); the paper picture #a9fbc0. 672 cases:
+  tint ≥ 1.1000, words ≥ 4.5016, edge ≥ 3.0000; the hue within 1.77° where the tint's chroma is
+  .02 or more (2.72° at .018, the hex); 72 light fallbacks.
+- **4760f — round 84's dense sweep rerun (3950c).** 4,096 colours (each channel 00, 11, … ff)
+  and test_button_style's 21 named ones × 4 backgrounds × both headers × light and dark: 65,872
+  palettes (3950c's 65,840 counted 19 named). No failure; closest calls: tint 1.10000, words on
+  the tint 4.59512, on the hover 4.50003, on a surface 4.50000, the edge 3.00001. 4,814 light
+  palettes take the OKLCH tint (3950c: the link's share 4,806 times), all 32,936 dark ones. Of
+  the 36,198 OKLCH tints with chroma .02 or more, 466 are more than 2° from the club's hue,
+  4.61° at worst (#ccaaaa with glow, chroma .020), 2.49° from chroma .04: a dark, nearly grey
+  tint's hex. This is 4703's «where its chroma allows»; the code is as 4703 says.
+- **4760g — buttons.css (4704, 4725).** 2,035 bytes, not 2,030: its two comments name Ruling
+  4704. Cap 2100. Its selectors in test_look_on_one_sheet (4151g) follow the new `:not()`
+  (missing from 4732–4739's list). test_button_style's bar tests became
+  `test_the_phone_bar_is_always_filled` and `test_forced_colours_leave_the_bar_to_its_own_sheet`;
+  its Chromium tests see the bar filled in every style, and in forced colours ButtonText on
+  ButtonFace with a 2px line in every style, unchanged.
+- **4760h — screenshots.** Dark, at 390 and 1280, home and session page, device scale 2, before
+  and after, in `/tmp/claude-0/s/869182837240/scratchpad/r92/shots/`:
+  `{before,after}-{navy,yellow,green-second}-{home,session}-{390,1280}.png` (navy tinted, yellow outlined with dots, green with a yellow second colour's band, glow,
+  tinted, bold cards).
+- **4760i — every dark pair in Chromium.** test_colours_that_stay_alive's walk: the seven
+  colours of the round with burgundy and orange, with and without a second colour, always dark
+  and auto-dark, home at 390 and the session page at 390 and 1280, the scrollbars hidden up to
+  430 px (4371a); 108 pages. Lowest found: words on the band 5.94, on the bar 5.38, on tinted
+  buttons 5.27, chips 8.83, date tiles 5.38, links and other buttons 4.50, body text 6.96;
+  fills and lines: the bar 5.04, filled 4.50, outlined 4.52, bold 13.5 (the tinted fill 1.11,
+  3904); focus rings: band 5.94, bar 5.38, the rest 4.50. Large text is held to 3:1 (WCAG): the
+  spotlight's date in a navy second colour's `--second-edge` reads 3.21 on the card, as before
+  this round.
+- **4760j — not done.** The second colour's dark edge (`--second-edge`) is still stepped in sRGB,
+  so a navy second's spotlight date greys a little (#646e92); lifting it in its hue as 4701
+  lifts the link is left for a later round. No new words, no German test file (4706).
+
+The full suite on this tree, once, without `-n`: «2 failed, 11346 passed in 1813.68s»; the two are
+test_heading_style's `test_in_chromium_the_styles_with_the_four_fonts` and
+`test_in_chromium_the_rows_keep_their_words_on_a_true_320_px_phone`, failing before this round
+and fixed in another worktree.
