@@ -11,10 +11,10 @@ from theming.models import Appearance
 pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 
-LABEL = "Eine kleine Feier, wenn eine Anmeldung bestätigt ist"
+LABEL = "Eine kleine Feier, wenn eine Anmeldung bestätigt wird"  # the moment (Ruling 2865)
 HELP = (
     "Wenn eine Familie ihre Anmeldung bestätigt, zeichnet sich das Häkchen von selbst, und einige "
-    "Konfettistücke in den Vereinsfarben fliegen einmal auf. Nie auf Handys und Computern mit "
+    "Konfettischnipsel in den Vereinsfarben fliegen einmal heraus. Nie auf Handys und Computern mit "
     "«Bewegung reduzieren»."
 )
 

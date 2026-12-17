@@ -261,3 +261,25 @@ pieces are drawn on the circle from the first frames (2850a).
   zeichnet sich das Häkchen von selbst, und einige Konfettistücke in den Vereinsfarben fliegen
   einmal auf. Nie auf Handys und Computern mit «Bewegung reduzieren».», the last words as the
   motion's help says them. The catalogue has 862 messages, none fuzzy.
+
+## 8. The review (Rulings 2862–2865)
+
+- **2862 — the words about high contrast.** In forced colours only the pieces are hidden (2803);
+  the circle still settles and the tick still draws. The README now says so («high-contrast
+  colours show no confetti»), and joy.css's comment too (1,994 bytes). `prefers-contrast: more`
+  keeps the confetti: it asks for contrast, not for less motion.
+- **2863 — the pasted code, both ways.** `test_a_pasted_code_leaves_the_tick_alone` now runs with
+  the tick off and on (posting `celebrate=on` as the page does); before, it could not have seen
+  a code clearing the tick.
+- **2864 — accepted: an editor opened before the update.** A page loaded before migration 0029
+  sends no `celebrate`, so saving it turns the celebration off (and says so in the admin's
+  history). One save, once, by whoever kept the editor open over an update; the box is in plain
+  sight afterwards.
+- **2865 — German, closer to the moment.** «Eine kleine Feier, wenn eine Anmeldung bestätigt
+  wird» (the moment, not the state) and «… einige Konfettischnipsel in den Vereinsfarben fliegen
+  einmal heraus» (they fly out, not up; «auffliegen» also means being found out). Supersedes the
+  wording of 2861; the test was changed first and seen failing.
+
+Nothing else was found: every confirm outcome, the ten-minute window, no caching, reduced motion
+pixel-identical, the stacking on paper and «always dark», and the look's paths that never touch
+the tick.

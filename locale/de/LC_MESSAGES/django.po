@@ -3255,7 +3255,7 @@ msgstr ""
 #. Translators: a tick box in the appearance editor. The celebration is a short
 #. animation on the page a family sees when it confirms its sign-up.
 msgid "A small celebration when a sign-up is confirmed"
-msgstr "Eine kleine Feier, wenn eine Anmeldung bestätigt ist"
+msgstr "Eine kleine Feier, wenn eine Anmeldung bestätigt wird"
 
 msgid ""
 "When a family confirms their sign-up, the tick draws itself and a few pieces "
@@ -3263,8 +3263,8 @@ msgid ""
 "device asks for less motion."
 msgstr ""
 "Wenn eine Familie ihre Anmeldung bestätigt, zeichnet sich das Häkchen von "
-"selbst, und einige Konfettistücke in den Vereinsfarben fliegen einmal auf. "
-"Nie auf Handys und Computern mit «Bewegung reduzieren»."
+"selbst, und einige Konfettischnipsel in den Vereinsfarben fliegen einmal "
+"heraus. Nie auf Handys und Computern mit «Bewegung reduzieren»."
 
 msgid "Logo only in the header"
 msgstr "Nur das Logo in der Kopfzeile"

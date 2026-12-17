@@ -131,12 +131,15 @@ def test_a_saved_style_does_not_carry_it(admin_client):
     assert "data-celebrate" not in editor(admin_client)
 
 
-def test_a_pasted_code_leaves_the_tick_alone(admin_client):
-    set_appearance(celebrate=False)
+@pytest.mark.parametrize("tick", [False, True])
+def test_a_pasted_code_leaves_the_tick_alone(admin_client, tick):
+    """Ruling 2863: both ways, the tick as the page sends it stays as it was."""
+    set_appearance(celebrate=tick)
     other = "look1/e4572e/2e86ab/tinted/classic/modern/round/bold/rise/colour/confetti/cards/larger/on"
-    assert admin_client.post(CHANGE_URL, form_data(apply_code=other)).status_code == 302
+    data = form_data(apply_code=other, **({"celebrate": "on"} if tick else {}))
+    assert admin_client.post(CHANGE_URL, data).status_code == 302
     appearance = Appearance.objects.get()
-    assert appearance.layout == "cards" and appearance.celebrate is False
+    assert appearance.layout == "cards" and appearance.celebrate is tick
 
 
 @pytest.mark.parametrize("tick", [False, True])

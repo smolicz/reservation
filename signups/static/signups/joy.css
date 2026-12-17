@@ -1,6 +1,6 @@
 /* A moment of joy (round 72), where a confirmation celebrates: the circle settles in, the
-   tick draws itself, ten pieces fly out from behind it and fade, once. Not with reduced
-   motion, forced colours or on paper (Rulings 2801-2807, 2821-2826, 2850). */
+   tick draws itself, ten pieces fly out and fade, once. Not with reduced
+   motion or on paper; no pieces in forced colours (Rulings 2801-7, 2821-6, 2850, 2862). */
 .joy{display:none}
 @media screen and (prefers-reduced-motion: no-preference){
 .hero-ok{position:relative;isolation:isolate;background:none;animation:joy-pop .35s cubic-bezier(.3,1.5,.6,1) both}

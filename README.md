@@ -548,8 +548,9 @@ previews** at the top.
   about a second; nothing waits for it and nothing is covered. Opening the
   same link again within ten minutes celebrates too (a mail program may
   have opened it first); later visits, the waiting list and the full and
-  closed pages stay quiet. Phones and computers set to reduce motion,
-  high-contrast colours and printed pages get the plain page. Untick it for
+  closed pages stay quiet. Phones and computers set to reduce motion and
+  printed pages get the plain page; high-contrast colours show no confetti
+  (the tick still draws itself). Untick it for
   the plain page for everyone. It is a page setting, not part of the look:
   styles, plans, earlier looks, codes and **Try a new look** leave it as it
   is, and the previews do not show it.
