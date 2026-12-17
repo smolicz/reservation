@@ -95,6 +95,14 @@ form, and **See the previews** at the top jumps there.
    **Expect:** the band's lower edge takes the shape in every preview, and a notice or a
    cover right under it tucks in beneath the shape. With a **Light** header the edge stays
    straight, whatever is chosen (the help says so). Printing shows a straight band.
+   Then choose **Second colour** under **Header** (a second colour chosen in step 5).
+   **Expect:** the band, its pattern and its edge take the second colour, the club name in
+   white or dark letters, whichever reads better; in dark mode a deep shade of it (an ochre
+   band under a gold date tile); buttons and links keep the club colour; on an Android
+   phone the browser bar takes the band's colour. Click **No second colour**.
+   **Expect:** «Choose a second colour first.» shows under **Header**, and the previews show
+   the band in the club colour; type a second colour and the note goes and the band comes
+   back. Saved without one, the choice is kept and the pages show the club colour.
    Then **Cards** (after **Corners**): try **Outlined**, then **Bold**.
    **Expect:** every box in both previews (the welcome, each session, the spotlight, the
    sign-up form) gets a thin line, then a thick outline in the text colour with a solid shadow in the
@@ -230,7 +238,11 @@ form, and **See the previews** at the top jumps there.
     links (the cards' tip also with **Sessions**). Nothing stops a save, and an unsaved change
     does not change the box. Remove a cause and save: its tip goes, and with the last one the
     box. On a laptop the previews stay beside the form. Someone who may only view the
-    appearance sees no box.
+    appearance sees no box. Then save **Second colour** under **Header** with the second
+    colour `#fff3b0`.
+    **Expect:** the close-colour tip gives way to «The header in the second colour hardly
+    stands out from the page. …» with **Second colour (optional)** and **Header**; with
+    `#f2b705` it goes.
 
 ## 3. Sessions
 

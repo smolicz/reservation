@@ -444,7 +444,8 @@ previews** at the top.
 
 - **Tips for your page:** at the top, a box lists what could look better on the
   saved page (no contact address, a soft cover picture or logo, picture cards
-  without pictures, a second colour that hardly shows, a long welcome text, a
+  without pictures, a second colour that hardly shows, a header in a second
+  colour so pale it hardly stands out from the page, a long welcome text, a
   notice that ended), each with a link to its field; a tip goes when its cause
   does, and nothing stops you saving.
 - **Ready-made styles:** nine styles set the colours, background, letters,
@@ -493,7 +494,9 @@ previews** at the top.
   that, the text is selected for you to copy). Like a style, the code holds
   the colours, fonts, background, corners, cards, motion, header, pattern,
   layout, text size, dark mode, edge and buttons, and nothing else: no club
-  name, no texts, no logo and no pictures. Older codes still work: one
+  name, no texts, no logo and no pictures. The header is `light`, `colour`
+  or `second`; a site from before the second colour's header refuses a code
+  with `second` rather than misread it. Older codes still work: one
   starting `look2/` with filled buttons, one starting `look1/` also with the
   straight edge. Another club, or you on a second site, pastes it
   into **Paste a code**: the fields and the previews take the look at once,
@@ -530,7 +533,8 @@ previews** at the top.
   skies and dark shadows make poor club colours).
 - **Second colour (optional):** many logos have two colours. A second colour
   is used sparingly, for the date of each session and the chosen category;
-  buttons, links and the header stay in the club colour. Below the field are
+  buttons and links stay in the club colour, and so does the header unless
+  you choose **Second colour** for it (see **Header**). Below the field are
   suggestions: colours from the logo and the cover picture that differ
   clearly from the club colour, and colours computed to go with it. **No
   second colour** removes it. It is adjusted for readability like the club
@@ -581,16 +585,27 @@ previews** at the top.
   is, and the previews do not show it.
 - **Header:** the band at the top of every page is either light, or in the
   club colour with the club name in white or dark letters, whichever reads
-  better. In dark mode the band is a deep shade of the club colour. A logo
-  sits on a small white plate there, so dark logos stay legible. On Android
-  phones the browser bar takes the same colour.
+  better, or in the **Second colour**, for a club whose second colour is the
+  one it is known by (navy over gold buttons, say). In dark mode a coloured
+  band is a deep shade of its colour, so under a gold date tile a second
+  colour's band is ochre. A logo sits on a small white plate on a coloured
+  band, so dark logos stay legible; a logo drawn in white letters only
+  disappears on its plate, more often on a dark band. On Android phones the
+  browser bar, and the bar of the app added to the home screen, take the
+  band's colour; the home-screen icon keeps the club colour. Buttons, links,
+  emails and the share pictures keep the club colour whatever the header.
+  Without a second colour, **Second colour** shows the club colour's band and
+  a note under the field says to choose one first; the choice is kept, so a
+  second colour chosen later brings the band back. A very pale second colour
+  (white, a pale yellow) hardly stands out from the page: a tip says so.
 - **Pattern:** a quiet pattern (**Dots**, **Waves** or **Confetti**) at the
   end of the header band, in a tone of the band's own colour. It fades out
   before the club name, which always stays readable, and it is left out when
   printing and for visitors who use high-contrast colours.
-- **Edge of the header:** with the header in the club colour, the band can
-  end in a **Curve** (one shallow arc), a **Slant** (lower at the right) or a
-  **Wave** (a row of soft waves) instead of a **Straight** line. The club
+- **Edge of the header:** with the header in the club colour or the second
+  colour, the band can end in a **Curve** (one shallow arc), a **Slant**
+  (lower at the right) or a **Wave** (a row of soft waves) instead of a
+  **Straight** line. The club
   name stays where it was, and a notice or cover picture right below the band
   starts under the shape. Printed pages, browsers that cannot cut shapes and
   visitors who use high-contrast colours see the straight band; with the
@@ -754,7 +769,7 @@ for members until you save.
 Every style button, in the ready-made styles, your styles and **Recently
 used**, shows a small picture of its look before its name: the page in its
 colour (with the soft glow's corners, if it has them), the header band in the
-club colour or light, with its edge, a card with the look's corners and card
+club colour, the second colour or light, with its edge, a card with the look's corners and card
 style, «Aa» in the font for headings, and the club colour as a small button
 with the second colour as a dot beside it. The colours are the readable
 shades the site would use, and a look kept dark is drawn dark. A ready-made
