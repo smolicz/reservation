@@ -298,3 +298,86 @@ New (`tests/test_button_style.py`): field + four choices + pinned help; migratio
 11. 3910: the live preview needs no work beyond `_CHOICES` + `looks` (3938); the thumbnails need CSS in look-thumb.css (3933). The preview's submit button has `data-pick="accent"` (session_detail.html:59): leave it (club colour still decides the colours).
 12. Bold's offset shadow is not clipped anywhere on the families' pages (spotlight card has `overflow:hidden` but 1.25rem padding); scrollWidth = innerWidth at 390 px in all 32 test pages.
 13. Merge points: r82 edits the same `Theme.css` dark lines; r83 raises look-mix.js to 7,742 (cap 7,800). Build after both, or expect trivial conflicts in theme.py and test_look_mix.py.
+
+## 4. What the builder decided (Rulings 3950a–3950n)
+
+Measured in Chromium (the suite's `test_in_chromium_the_four_styles_light_and_dark`, and the
+dev server on a copy of the check database), the colours the pages showed equal the ones
+`button_tint` computes; the contrasts are the least over every surface the button sits on
+(card, page, glow corners, paper grain):
+
+| Look | Tint | Hover | Ink | Ink : tint | Ink : hover | Ink : surfaces | Tint : surfaces | Outlined line : surfaces |
+|---|---|---|---|---|---|---|---|---|
+| #e4572e light, glow, club-colour header | #f7cdc0 | #f5bfb0 | #95381e | 5.05 | 4.53 | 5.59 | 1.11 | #db542c 3.01 |
+| #e4572e dark, paper, light header | #2f2827 | #3f2d28 | #ec8669 | 5.63 | 5.06 | 4.61 | 1.12 | #e55e36 3.38 |
+| #b4462b light, paper, club-colour header | #f4e5e1 | #eed6d0 | #943923 | 5.98 | 5.29 | 4.60 | 1.12 | #b4462b 3.42 |
+| #b4462b dark, paper, club-colour header | #2c2a2b | #3a302f | #d29080 | 5.46 | 4.89 | 4.54 | 1.13 | #c6725e 3.37 |
+
+All four styles: 52 px high, nothing scrolls sideways at 390 and 1280 px, the phone bar opaque
+(tinted: the tint, outlined: the card) with its 3px ring at 5.05–7.34 : 1 on it.
+
+- **3950a – The look code came with the field.** A fifteenth value in `LOOK` breaks every
+  look code at once (tests build codes at import), so plan tasks 1 and 2 were built and
+  committed together, as round 61 did (Ruling 1750a).
+- **3950b – Where `buttons` stands.** Right after `card_style` wherever this round chooses an
+  order: the fieldset (3931), `_CHOICES`, `_DIFFERENCES`, `_NOT_IN_A_STYLE` and `looks` in
+  appearance-admin.js (where the order only orders the preview's address). Last where the order
+  is the stored one: the model field and `LOOK` after `edge`, `Meta.fields` after `edge`, the
+  look code's fifteenth value, `data-buttons` after `data-edge` on the style buttons,
+  `GROUPS.shapes` in look-mix.js. On `<html>` the attribute comes after `data-motion`.
+- **3950c – `button_tint` as 3930 wrote it, no further fallback.** Over 7,520 palettes (a
+  216-colour grid and 19 named colours × the four backgrounds × both headers × with and without
+  a second colour × light and dark) and a dense sweep of 65,840 (4,096 colours), the club
+  colour's tint or else the link's always passed: the link was needed 762 and 4,806 times,
+  neither never. The closest calls: tint to a surface 1.10000, ink to the tint 4.595, to the
+  hover 4.50004, to a surface 4.50007, the outlined line 3.00001. `button_surfaces` builds the
+  surfaces (card, page, both glows' `_box` corners, paper's `mix(towards, bg, PAPER_ALPHA)`),
+  `button_tint(palette, towards, paper)` is cached like the palettes.
+- **3950d – No `--btn-*` in print.** `page_css`'s print block stays as it was: the sheet is
+  screen-only, so print shows the buttons as before (3924).
+- **3950e – The bar keeps its shadow on hover and press too.** The bold hover and press rules
+  leave out `.signup-bar` (3925a gave the bar its own shadow; a 4px or 1px offset would replace
+  it under a finger or a mouse).
+- **3950f – The pictures' bar in one rule, inside look-thumb.css's cap.** 3933's three rules
+  would take look-thumb.css from 3,652 to 3,900 bytes; its cap is 3,800 (test_look_thumb,
+  Rulings 2527, 2567 — the builder check thought there was none), not one this round may raise.
+  So one class, `thumb-button`, and one rule,
+  `.thumb-button .thumb-bar{background:var(--thumb-fill);box-shadow:inset 0 0 0 1px var(--thumb-ring,#0000),1px 1px var(--thumb-drop,#0000)}`
+  (3,790 bytes), with thumbs.py giving the colours: tinted the pages' own tint (`button_tint`
+  with the picture's palette, light or always dark, paper counted); outlined the card through it
+  and a line in `--thumb-line` (the pages' `--accent-edge`); bold the club colour, a line in the
+  text colour and a 1px shadow in `--thumb-line`. Filled and unknown values add nothing, so the
+  ready-made pictures and every filled one are as before. Should the three classes of 3933 be
+  wanted after all, the cap has to go to 3,900.
+- **3950g – Unknown stored values.** An earlier look with a value the form does not offer is
+  named as stored (as the edge, Ruling 1725); the pages, the pictures and the shuffle read it
+  as filled.
+- **3950h – The bold press beats the hover.** On the dev server Chromium showed the 4px hover
+  shadow while a mouse pressed: the hover rule, listing `.spotlight-card:hover .button`, was
+  (0,5,0), the press (0,4,2). The press now lists the same three, each `:active`, and follows
+  the hover: (0,5,0) both, the later wins; pressed, the shadow is 1px (2,375 of 2,400 bytes).
+- **3950i – The shuffle.** 3939's line as two statements on two lines (7,936 of 8,050
+  bytes). Round 83's pin of 1,200 seeded draws stays as it was rather than being re-pinned: a
+  form that offers only filled buttons draws no random number for them (`half` stops at an
+  empty rest), so with `"buttons": ["filled"]` in the frozen options and the new key set aside
+  the digests are round 83's exactly. The four styles are tested by how often they come:
+  filled about 61 %, tinted and outlined about 17 % each, bold about 6 % and only with the bold
+  cards. Where a test held every other shape to the form's, it holds the buttons too.
+- **3950j – `_CHOICES` in task 4.** The editor's previews are the page with `buttons=` in the
+  address, so the sheet's tests needed it before the editor task.
+- **3950k – appearance-admin.js's cap stays 17,550.** 3938 allowed 17,600; the file is 17,544
+  bytes, the two lines of 3938 and nothing else, so six bytes remain for the next round.
+- **3950l – Tests renamed with their meaning.** In test_header_edge,
+  `test_codes_are_written_as_look2_with_the_edge_last` became
+  `test_codes_are_written_with_the_edge_after_dark_mode` and `test_look2_round_trips`
+  `test_the_edge_round_trips`; test_look_on_a_phone's refused prefix moved to `look4/` and its
+  cap test is `test_the_scripts_cap_is_3900_bytes`. The `look2/` codes pasted in test_cover_tint
+  and test_welcome_headline stay: they still read, now with filled buttons.
+- **3950m – In Chromium at a device pixel ratio of 1** the site's 1.5px line is drawn 1px wide,
+  so the suite compares lines as Chromium reports them: outlined's main line 2px against the
+  secondary's 1px; the other styles' secondary as the filled page draws it.
+- **3950n – What the suite cannot do, the scratch run did.** The suite's Chromium has no pointer
+  and no forced colours, so hover, press and forced colours were measured on the dev server:
+  tinted hover the deeper tint, outlined hover filled with the tint, bold hover 4px and pressed
+  1px; forced colours a 2px line in the system's text colour on every styled button, no shadow;
+  printed, the form's button and the bar hidden as before.
