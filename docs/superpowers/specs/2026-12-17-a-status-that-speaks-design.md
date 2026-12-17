@@ -157,3 +157,29 @@ every background. Its findings, ruled:
   «Happening now» with a clock.
 - **3552e — tidy tests.** `tests/test_status_chips.py` has its imports at the top and its
   lines and blank lines as the other test files.
+
+What the fixes decided:
+
+- **3552f — a series sits where its shown date does.** «More sessions» keeps its order (the
+  page's categories first, then by start), and a kind's start is that of the date it shows:
+  a series shown at a later date with room moves down among the rows, so their dates stay
+  in order. `dates.firsts_with_room` picks the date from the rows the page has, so the page
+  still asks the database 8 times (a test with such a series pins it too); `dates.firsts`
+  stays the home page's, whose card keeps its next date, full, with its «More dates» chips
+  showing the room. No pinned page changes: the pinned programmes (`a_fixed_programme`,
+  round 63's 1964 programme) have no kind of three, and every hash holds. The README says
+  it under «Dates of a kind».
+- **3552g — what has room.** A date with a place left, or without a maximum (a kind's dates
+  may differ in their limit): it can always be signed up for. A past, under-way or
+  called-off date is never the one shown (the list has no past or called-off date, and
+  «More sessions» leaves out what has started), whether the page is another session's or
+  one of those dates' own.
+- **3552h — violet needs nothing more.** With #7b46b8 among the tests' club colours the set
+  is 76 light and 73 dark backgrounds; every text keeps 6:1 on its fill and every edge 3:1
+  (on the violet looks alone the lowest edges are 3.31 for few left and 3.87 for the
+  waiting list, light, and 4.65 and 4.30 dark). Screenshots at 390, light and dark (paper,
+  bold cards, the list, no second colour, so the date tile takes the club colour): the tile
+  is a solid violet block with white numerals (dark: near-black on #9d76ca) and no icon;
+  the waiting-list chip is a pale pill (dark: #2c2140) with a 1px edge, the clock and its
+  words. They share a hue but not a shape, a fill or an icon, and read as different
+  things; status.css stays as it is. With a second colour the tile takes that colour.
