@@ -395,8 +395,10 @@ def preview_appearance(params) -> Appearance:
     # with a logo; the views draw it transparent and the editor's script puts the file in.
     if params.get("logo") == "new":
         preview.logo_type = preview.logo_type or "image/png"
+        preview.logo_dark_plate = False  # decided when the file is saved (Ruling 3051a)
     elif params.get("logo") == "none":  # «Remove logo» ticked, no file chosen
         preview.logo_type = ""
+        preview.logo_dark_plate = False
     return preview
 
 

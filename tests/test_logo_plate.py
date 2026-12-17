@@ -289,6 +289,17 @@ def test_a_planned_look_and_the_previews_keep_the_plate():
     assert theme_from(preview_appearance({"dark_mode": "on"})).logo_plate is True
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("logo", ["new", "none"])
+def test_a_chosen_or_removed_logo_previews_without_the_saved_plate(logo):
+    # Ruling 3051a: a chosen file never reaches the server, so its plate is decided when it
+    # is saved (README); the saved logo's plate must not land on it, nor on «Remove logo».
+    set_appearance(logo=DARK_LOGO, logo_type="image/png", logo_dark_plate=True)
+    cache.clear()
+    assert theme_from(preview_appearance({"dark_mode": "on"})).logo_plate is True
+    assert theme_from(preview_appearance({"dark_mode": "on", "logo": logo})).logo_plate is False
+
+
 # --- the migration (Ruling 3222) ------------------------------------------------------------------
 
 def migration():

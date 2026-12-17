@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 02:51+0100\n"
+"POT-Creation-Date: 2026-12-17 02:55+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2924,15 +2924,13 @@ msgstr ""
 "Die Website zeigt diese Vorlage an diesen Tagen und kehrt danach von selbst "
 "zum Erscheinungsbild oben zurück."
 
-#. Translators: the first day a saved style is planned for, as in "from 1 December".
-msgctxt "plan"
-msgid "from"
-msgstr "vom"
+#. Translators: the label of the first day a saved style is planned for, under «Plan for a while».
+msgid "First day"
+msgstr "Erster Tag"
 
-#. Translators: the last day a saved style is planned for, as in "until 26 December".
-msgctxt "plan"
-msgid "until"
-msgstr "bis"
+#. Translators: the label of the last day a saved style is planned for, under «Plan for a while».
+msgid "Last day"
+msgstr "Letzter Tag"
 
 msgid "Remove plans"
 msgstr "Pläne entfernen"
@@ -2950,6 +2948,10 @@ msgid ""
 msgstr ""
 "Im dunklen Modus verwenden die Seiten wo nötig einen helleren Ton dieser "
 "Farbe, damit der Text gut lesbar bleibt."
+
+#. Translators: the empty choice of «Plan for a while», before a saved style is chosen.
+msgid "Choose a style"
+msgstr "Vorlage wählen"
 
 msgid "The logo can be at most 300 KB."
 msgstr "Das Logo darf höchstens 300 KB gross sein."

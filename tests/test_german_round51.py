@@ -37,9 +37,9 @@ def test_the_fields_and_the_boxes_are_german(admin_client, on_the_13th):
     plan("Neujahr", day(31), day(31))
     html = admin_client.get(CHANGE_URL).content.decode()
     assert ">Für eine Zeit planen:</label>" in html
-    # Rulings 3025, 3026: needs the main session's German («vom»/«bis» before).
+    # Rulings 3025, 3026 («vom»/«bis» before); 3051b: a style is a «Vorlage».
     assert ">Erster Tag:</label>" in html and ">Letzter Tag:</label>" in html
-    assert '<option value="" selected>Stil wählen</option>' in html
+    assert '<option value="" selected>Vorlage wählen</option>' in html
     assert ("Die Website zeigt diese Vorlage an diesen Tagen und kehrt danach von selbst zum "
             "Erscheinungsbild oben zurück.") in html
     assert "Pläne entfernen" in html

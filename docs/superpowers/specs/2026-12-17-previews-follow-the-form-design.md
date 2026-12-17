@@ -174,3 +174,12 @@ The old `pgettext("plan", "from"/"until")` entries go obsolete.
   picture's address when there is no cover): a frame's head is never seen or shared. Below the
   container block the frames stay 2px wider than their column, as Ruling 2650c left them; the
   section is no scroll box there and the page does not scroll sideways.
+
+## Merged with round 77 (Rulings 3051a–3051b)
+
+- **3051a.** With a chosen logo file (`logo=new`) or «Remove logo» ticked (`logo=none`) the
+  previews show no plate: the saved logo's plate must not land on a file the server has not
+  seen; the plate is decided when the file is saved (round 77's README line).
+- **3051b.** German: «First day» «Erster Tag», «Last day» «Letzter Tag», «Choose a style»
+  «Vorlage wählen» (the editor calls a style a «Vorlage»: «Eigene Vorlagen»), not 3026's
+  «Stil wählen».
