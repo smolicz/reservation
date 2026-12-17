@@ -301,7 +301,7 @@ def test_sign_ups_is_still_the_list():
 # Ruling 801, 820: a family's numbers, in plain words.
 
 NUMBER = {
-    "de": "Bitte eine Zahl von 0 bis 20 eingeben.",
+    "de": "Bitte geben Sie eine Zahl von 0 bis 20 ein.",  # Ruling 3654e
     "en": "Please enter a number from 0 to 20.",
 }
 WRONG = ["-1", "21", "x"]

@@ -711,7 +711,7 @@ msgstr "Mehr Kinder"
 
 #, python-format
 msgid "Please enter a number from 0 to %(max)s."
-msgstr "Bitte eine Zahl von 0 bis %(max)s eingeben."
+msgstr "Bitte geben Sie eine Zahl von 0 bis %(max)s ein."
 
 msgid ""
 "Optional. Only the club's organising team sees your answer, and it is "
