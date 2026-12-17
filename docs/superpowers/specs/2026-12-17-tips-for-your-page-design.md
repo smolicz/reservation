@@ -263,3 +263,18 @@ every script and the locale are unchanged. Eight new msgids (3350p).
   itself while opening, which sets the error aside, so that logo is drawn as stored. Its
   upload and both migrations (0030's plate, 0031's height) pass it, the height as stored.
   `logo.py` now imports `struct`; round 77's test that the module needs no app code allows it.
+- **3352i — the cards as the home page draws them.** `signups.views.home_cards(rows, now)` is
+  the home page's own step from its list to its cards: the spotlight takes its row (the list's
+  first only, Ruling 457), then the dates of a kind are gathered (Rulings 1902, 1904). The
+  home page and the tip both call it on `upcoming_sessions(now)` (the tip without a category
+  chosen), so they cannot count differently. A card is bare when its own session, the first
+  date of a kind, has no picture (`pic_at`, which the card's template reads): a kind whose
+  first date is bare is a coloured panel whatever its later dates have. The spotlight is not
+  counted: it is not one of the list's cards and its panel shows with the list too, so the
+  tip's advice would not take it away. Cost: the editor with picture cards reads the home
+  page's list, two queries (its sessions, their categories) where the aggregate was one,
+  whatever the number of sessions (pinned against the list layout: two more). The singular
+  says «%(count)s card on the home page has no picture, so it shows a coloured panel. Add a
+  picture, or choose the list.»; the plural «%(count)s of the %(total)s cards on the home
+  page have no picture, so they show a coloured panel. Add pictures, or choose the list.».
+  The old pair goes; the German tests of the new pair wait for the main session.

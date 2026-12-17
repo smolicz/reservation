@@ -208,7 +208,7 @@ form, and **See the previews** at the top jumps there.
     **Expect:** with the demo and no contact address yet (before step 13), one tip: «Families
     cannot write to the club: there is no contact address. …» and **Email for questions**;
     the click lands on that field with its label in view. Then save a few causes: **Picture
-    cards** with the picture removed from half of the coming sessions, a logo under 80 pixels
+    cards** with the picture removed from half of the cards (dates of a kind share one), a logo under 80 pixels
     high (112 with **Logo only in the header**), a cover picture under 1200 pixels wide across
     the top, a second colour almost the club colour (`#2a6f4e` with `#2e7553`), a welcome text
     over 400 characters, a notice whose **Show until** has passed.

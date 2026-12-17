@@ -4,7 +4,6 @@ blocks saving and nothing judges taste (Ruling 321): a tip goes when its cause d
 Appearance editor shows them, about the saved look."""
 from dataclasses import dataclass
 
-from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -12,6 +11,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext, ngettext
 
 from signups.models import Session
+from signups.views import home_cards, upcoming_sessions
 from theming.forms import AppearanceForm
 from theming.models import Appearance
 from theming.palette import colour_distance, normalize_hex
@@ -48,8 +48,9 @@ def _field(name: str) -> tuple[str, str]:
 
 def look_check(appearance: Appearance, now, *, sessions_link: bool = True) -> list[Tip]:
     """The tips for ``appearance`` as saved, at ``now``, in the order of Rulings 3302-3308. No
-    query unless the layout is picture cards, then one. ``sessions_link`` adds the sessions
-    list to the cards' tip, for a user who may see it."""
+    query unless the layout is picture cards, then the home page's list: one for its sessions
+    and one for their categories. ``sessions_link`` adds the sessions list to the cards' tip,
+    for a user who may see it."""
     found = []
     # 3302, 3325: families cannot write to the club.
     if not (appearance.contact_email or "").strip():
@@ -79,12 +80,14 @@ def look_check(appearance: Appearance, now, *, sessions_link: bool = True) -> li
             "The logo is %(height)s pixels high, so it looks soft on sharp screens. Use one at "
             "least %(need)s pixels high."
         ) % {"height": appearance.logo_height, "need": need}, (_field("logo_upload"),)))
-    # 3305, 3328: picture cards, at least half of the coming sessions without a picture. The
-    # sessions on the page: not over and not called off, examples included.
+    # 3305, 3328, 3352b: picture cards, at least half of the home page's cards without a
+    # picture. Its own list, gathered as it gathers it (not over, not called off, examples
+    # included; dates of a kind on their first date's card, which shows that date's picture).
+    # The spotlight leaves the list as there; its panel shows with the list too (3352i).
     if appearance.layout == Appearance.Layout.CARDS:
-        counts = Session.objects.filter(ends_at__gte=now, cancelled_at__isnull=True).aggregate(
-            total=Count("pk"), bare=Count("pk", filter=Q(picture__isnull=True)))
-        bare, total = counts["bare"], counts["total"]
+        _spotlight, cards = home_cards(upcoming_sessions(now), now)
+        total = len(cards)
+        bare = sum(1 for session, _places_left in cards if not session.pic_at)
         if bare >= 1 and bare * 2 >= total:
             links = (_field("layout"),)
             if sessions_link:
@@ -92,10 +95,11 @@ def look_check(appearance: Appearance, now, *, sessions_link: bool = True) -> li
                           reverse("admin:signups_session_changelist")), *links)
             found.append(Tip("cards", ngettext(
                 # Translators: a tip at the top of the Appearance editor when the home page shows
-                # picture cards. The list is the other layout of the home page.
-                "%(count)s coming session has no picture, so its card shows a coloured panel. Add a "
-                "picture, or choose the list.",
-                "%(count)s of the %(total)s coming sessions have no picture, so their cards show a "
+                # picture cards. Dates of a kind share one card there. The list is the other
+                # layout of the home page.
+                "%(count)s card on the home page has no picture, so it shows a coloured panel. Add "
+                "a picture, or choose the list.",
+                "%(count)s of the %(total)s cards on the home page have no picture, so they show a "
                 "coloured panel. Add pictures, or choose the list.",
                 bare,
             ) % {"count": bare, "total": total}, links))

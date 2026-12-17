@@ -320,13 +320,14 @@ def test_the_height_migration_needs_no_row():
 # --- look_check (Task 3; Rulings 3302-3308, 3323-3331) --------------------------------------------
 
 import dataclasses  # noqa: E402
+import itertools  # noqa: E402
 from datetime import date, datetime, timedelta  # noqa: E402
 from zoneinfo import ZoneInfo  # noqa: E402
 
 from django.utils import timezone, translation  # noqa: E402
 from django.utils.formats import date_format  # noqa: E402
 
-from signups.models import SessionPicture  # noqa: E402
+from signups.models import Session, SessionPicture  # noqa: E402
 from tests.factories import make_session  # noqa: E402
 from theming.look_check import Tip, look_check  # noqa: E402
 
@@ -445,13 +446,33 @@ def test_a_sharp_unknown_or_missing_logo_is_no_tip(logo_type, height, alone):
     assert "logo" not in keys(tips(a_look(logo_type=logo_type, logo_height=height, logo_alone=alone)))
 
 
-# 3305 / 3328 — cards without pictures
+# 3305 / 3328, 3352b — cards without pictures, counted as the home page draws them
+
+_titles = itertools.count(1)
+
 
 def sessions(with_pictures, without, **values):
+    """Sessions that are each a card of their own: their own titles."""
     for _ in range(with_pictures):
-        give_picture(make_session(**values))
+        give_picture(make_session(title=f"Session {next(_titles)}", **values))
     for _ in range(without):
-        make_session(**values)
+        make_session(title=f"Session {next(_titles)}", **values)
+
+
+def dates_of_a_kind(title, count, pictured=(), first=None, **values):
+    """``count`` weekly dates of one kind (Ruling 1901), from ``first`` (in two days); those whose
+    numbers are in ``pictured`` (0 the first) have a picture."""
+    first = first or (timezone.now() + timedelta(days=2)).replace(microsecond=0)
+    made = [make_session(title=title, starts_at=first + timedelta(weeks=week), **values) for week in range(count)]
+    for number in pictured:
+        give_picture(made[number])
+    return made
+
+
+CARDS_PLURAL = ("{count} of the {total} cards on the home page have no picture, so they show a coloured "
+                "panel. Add pictures, or choose the list.")
+CARDS_SINGULAR = ("1 card on the home page has no picture, so it shows a coloured panel. Add a picture, "
+                  "or choose the list.")
 
 
 @pytest.mark.django_db
@@ -462,23 +483,22 @@ def test_with_the_list_the_sessions_are_not_counted(django_assert_num_queries):
 
 
 @pytest.mark.django_db
-def test_with_picture_cards_one_query_counts_them(django_assert_num_queries):
+def test_with_picture_cards_the_home_pages_list_counts_them(django_assert_num_queries):
+    """3352b: the home page's own list, one query for the sessions and one for their categories."""
     sessions(1, 3)
-    with django_assert_num_queries(1):
+    with django_assert_num_queries(2):
         found = tips(a_look(layout="cards"), timezone.now())
     tip = one(found, "cards")
-    assert tip.text == ("3 of the 4 coming sessions have no picture, so their cards show a coloured "
-                        "panel. Add pictures, or choose the list.")
+    assert tip.text == CARDS_PLURAL.format(count=3, total=4)
     assert tip.links == (("Sessions", SESSIONS), ("Layout of the home page", "#id_layout"))
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("with_pictures, without", [(0, 1), (1, 1)])
-def test_one_session_without_a_picture_is_said_in_the_singular(with_pictures, without):
+def test_one_card_without_a_picture_is_said_in_the_singular(with_pictures, without):
     sessions(with_pictures, without)
     tip = one(tips(a_look(layout="cards"), timezone.now()), "cards")
-    assert tip.text == ("1 coming session has no picture, so its card shows a coloured panel. "
-                        "Add a picture, or choose the list.")
+    assert tip.text == CARDS_SINGULAR
 
 
 @pytest.mark.django_db
@@ -493,12 +513,12 @@ def test_cards_are_a_tip_when_at_least_half_have_no_picture(with_pictures, witho
 def test_only_the_sessions_on_the_page_count_examples_included():
     now = timezone.now()
     sessions(1, 0)
-    make_session(starts_at=now - timedelta(days=3))  # over
-    make_session(cancelled_at=now)  # called off
-    make_session(starts_at=now - timedelta(hours=1))  # under way: still on the page
-    make_session(is_example=True)  # an example counts until it is removed
+    make_session(title="Over", starts_at=now - timedelta(days=3))
+    make_session(title="Called off", cancelled_at=now)
+    make_session(title="Under way", starts_at=now - timedelta(hours=1))  # still on the page
+    make_session(title="Example", is_example=True)  # an example counts until it is removed
     tip = one(tips(a_look(layout="cards"), now), "cards")
-    assert tip.text.startswith("2 of the 3 coming sessions have no picture")
+    assert tip.text == CARDS_PLURAL.format(count=2, total=3)
 
 
 @pytest.mark.django_db
@@ -506,6 +526,103 @@ def test_without_the_sessions_list_the_layout_alone():
     sessions(0, 1)
     tip = one(tips(a_look(layout="cards"), timezone.now(), sessions_link=False), "cards")
     assert tip.links == (("Layout of the home page", "#id_layout"),)
+
+
+@pytest.mark.django_db
+def test_a_weekly_kind_without_pictures_is_one_card():
+    """3352b, the review's first case: ten bare dates of a kind share one card, beside eight
+    pictured one-offs: one coloured panel among nine cards, no tip."""
+    first = dates_of_a_kind("Krabbelgruppe", 10)[0].starts_at
+    for number in range(8):
+        give_picture(make_session(title=f"Ausflug {number}", starts_at=first + timedelta(days=number, hours=3)))
+    assert "cards" not in keys(tips(a_look(layout="cards"), timezone.now()))
+
+
+@pytest.mark.django_db
+def test_bare_one_offs_beside_a_pictured_series_are_a_tip():
+    """3352b, the review's second case: ten pictured dates of a kind are one card; three bare
+    one-offs beside it are three of the four cards."""
+    first = dates_of_a_kind("Waldspielgruppe", 10, pictured=range(10))[0].starts_at
+    for number in range(3):
+        make_session(title=f"Lotto {number}", starts_at=first + timedelta(days=number + 1))
+    tip = one(tips(a_look(layout="cards"), timezone.now()), "cards")
+    assert tip.text == CARDS_PLURAL.format(count=3, total=4)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("pictured, bare", [((), True), ((1, 2), True), ((0,), False), ((0, 1, 2), False)])
+def test_a_shared_card_shows_its_first_dates_picture(pictured, bare):
+    """The card of a kind is its first date's (Ruling 1902): its picture or its panel."""
+    dates_of_a_kind("Turnen", 3, pictured=pictured)
+    assert ("cards" in keys(tips(a_look(layout="cards"), timezone.now()))) is bare
+
+
+@pytest.mark.django_db
+def test_two_dates_of_a_kind_stay_two_cards():
+    dates_of_a_kind("Basteln", 2)
+    sessions(2, 0)
+    tip = one(tips(a_look(layout="cards"), timezone.now()), "cards")
+    assert tip.text == CARDS_PLURAL.format(count=2, total=4)
+
+
+@pytest.mark.django_db
+def test_the_spotlight_takes_its_row_from_the_list_first():
+    """3352i: as on the home page, the spotlight takes the list's first row before the dates of a
+    kind are gathered, so the two dates left are two cards; the spotlight is not one of the
+    list's cards. Without the spotlight the three dates would be one bare card of three."""
+    made = dates_of_a_kind("Musik", 3)
+    Session.objects.filter(pk=made[0].pk).update(spotlight=True)
+    for number in range(2):
+        give_picture(make_session(title=f"Kochen {number}", starts_at=made[2].starts_at + timedelta(days=number + 1)))
+    tip = one(tips(a_look(layout="cards"), timezone.now()), "cards")
+    assert tip.text == CARDS_PLURAL.format(count=2, total=4)
+
+
+def drawn_cards(client) -> tuple[int, int]:
+    """The home page's cards in the list as drawn, and those of them with a coloured panel."""
+    html = client.get("/", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert "session-cards" in html
+    return html.count('<a class="card session-card"'), html.count('<span class="session-panel"')
+
+
+@pytest.mark.django_db
+def test_the_tip_counts_the_cards_the_home_page_draws(client):
+    """3352b: the same gathering of rows as the page, not a copy of it: kinds with a bare or a
+    pictured first date, two dates that stay two cards, an example, and a spotlight that leaves
+    the list."""
+    set_appearance(contact_email="club@example.ch", layout="cards")
+    start = (timezone.now() + timedelta(days=1)).replace(microsecond=0)
+    give_picture(make_session(title="Fest", starts_at=start, spotlight=True))  # first: leaves the list
+    dates_of_a_kind("Krabbeln", 4, first=start + timedelta(hours=1))  # one bare card
+    dates_of_a_kind("Malen", 3, pictured=(0,), first=start + timedelta(hours=2))  # one pictured card
+    dates_of_a_kind("Singen", 3, pictured=(1, 2), first=start + timedelta(hours=3))  # one bare card
+    dates_of_a_kind("Tanzen", 2, first=start + timedelta(hours=4))  # two bare cards
+    make_session(title="Beispiel", starts_at=start + timedelta(hours=5), is_example=True)  # one bare card
+    cards, panels = drawn_cards(client)
+    assert (cards, panels) == (6, 5)
+    tip = one(tips(Appearance.objects.get(), timezone.now()), "cards")
+    assert tip.text == CARDS_PLURAL.format(count=panels, total=cards)
+
+
+@pytest.mark.django_db
+def test_the_editor_counts_the_cards_with_two_queries_however_many_sessions(admin_client):
+    """3352b: the editor page reads the home page's list once more with picture cards: its
+    sessions and their categories, whatever their number, kinds or pictures."""
+    def queries():
+        admin_client.get(CHANGE_URL)  # the caches filled
+        with CaptureQueriesContext(connection) as captured:
+            assert admin_client.get(CHANGE_URL).status_code == 200
+        return len(captured.captured_queries)
+
+    set_appearance(contact_email="club@example.ch")
+    sessions(1, 1)
+    listed = queries()
+    set_appearance(layout="cards")
+    few = queries()
+    dates_of_a_kind("Krabbeln", 10, pictured=(0, 3))
+    sessions(4, 4)
+    many = queries()
+    assert few == many == listed + 2
 
 
 # 3306 / 3329 — a second colour that hides

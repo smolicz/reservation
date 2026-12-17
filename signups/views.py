@@ -132,6 +132,15 @@ def more_sessions(session, now, limit=3, categories=None, rows=None, leave_out=(
     return others[:limit]
 
 
+def home_cards(rows, now) -> tuple:
+    """``(spotlight, cards)`` for the home page's ``rows``: the row in the spotlight, or None,
+    and the rows that keep a card in the list below it. The editor's tip about cards without a
+    picture counts these (Ruling 3352b), so the two never count differently."""
+    spotlight, rows = pick_spotlight(rows, now)
+    # Dates of a kind share one card, formed from what the list keeps (Rulings 1902, 1904).
+    return spotlight, dates.gather(rows)
+
+
 @require_safe
 def home(request):
     now = timezone.now()
@@ -141,9 +150,7 @@ def home(request):
     overview = None
     if Appearance.load().month_overview:
         overview = month_overview(shown["sessions"], timezone.localtime(now).date())
-    spotlight, shown["sessions"] = pick_spotlight(shown["sessions"], now)
-    # Dates of a kind share one card, formed from what the list keeps (Rulings 1902, 1904).
-    shown["sessions"] = dates.gather(shown["sessions"])
+    spotlight, shown["sessions"] = home_cards(shown["sessions"], now)
     chosen = shown["chosen_category"]
     return render(
         request,
