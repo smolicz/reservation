@@ -13,7 +13,7 @@ from tests.factories import jpeg_bytes
 
 pytestmark = pytest.mark.django_db
 
-BLOBS = ("logo", "cover_large", "cover_small")
+BLOBS = ("logo", "cover_large", "cover_small", "heading_font_file")  # the club's own font too (Ruling 5060c)
 
 
 @pytest.fixture(autouse=True)

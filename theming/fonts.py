@@ -1,5 +1,6 @@
 """The club's self-hosted fonts for the pictures the server draws (the share picture,
 the home-screen icons): which file holds which characters, loaded at a weight (§8.3)."""
+import string
 import unicodedata
 from functools import lru_cache
 from pathlib import Path
@@ -14,6 +15,12 @@ STANDARD_STEM = FONT_FACES["modern"][1]
 # A private-use character: no file here has it, so it draws the file's missing-glyph box.
 NO_GLYPH = "\ue000"
 GLYPH_PROBE_SIZE = 64
+# The letters a club's own heading font must draw (Ruling 5026). Anything else it lacks, «» or a
+# dash, the browser draws in the next family of the heading stack, the text font.
+REQUIRED_LETTERS = string.ascii_uppercase + string.ascii_lowercase + "ÄÖÜäöü" + string.digits
+# An unassigned code point, so no font maps it: it draws an uploaded file's missing glyph. Not
+# NO_GLYPH, which icon fonts map (Ruling 5026).
+UNASSIGNED = "\u0378"
 
 
 def stem_for(font_key: str) -> str:
@@ -101,3 +108,25 @@ def has_glyph(stem: str, char: str) -> bool:
     except RuntimeError:  # the layout engine refuses a few characters (U+2029 in one file)
         return False
     return not _same(drawn, ink_mask(font, NO_GLYPH))
+
+
+def _ink_or_none(font: ImageFont.FreeTypeFont, char: str) -> Image.Image | None:
+    """``ink_mask``, or None for a character the file cannot draw at all."""
+    try:
+        return ink_mask(font, char)
+    except (OSError, RuntimeError, ValueError):  # a broken glyph, or one the layout engine refuses
+        return None
+
+
+def missing_letters(font: ImageFont.FreeTypeFont) -> list[str]:
+    """The required letters an uploaded font does not draw, in REQUIRED_LETTERS' order (Ruling
+    5026): those it draws as its missing glyph, and those it draws as nothing at all. Takes a font
+    FreeType opened from the upload, not a stem: ``load`` sets a weight, which a static file
+    refuses."""
+    missing_glyph = _ink_or_none(font, UNASSIGNED)
+    missing = []
+    for char in REQUIRED_LETTERS:
+        drawn = _ink_or_none(font, char)
+        if drawn is None or _same(drawn, missing_glyph):
+            missing.append(char)
+    return missing

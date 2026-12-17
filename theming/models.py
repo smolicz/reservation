@@ -16,7 +16,8 @@ if TYPE_CHECKING:  # signups imports theming, never the other way round at run t
 CACHE_KEY = "theming.appearance"
 CACHE_SECONDS = 60
 # Columns that pages never read: only the views that serve them do.
-BLOB_FIELDS = ("logo", "cover_large", "cover_small")
+# The club's own heading font among them (Ruling 5022): /brand/heading-font serves it.
+BLOB_FIELDS = ("logo", "cover_large", "cover_small", "heading_font_file")
 # The fields that make a look, in the form's order: the edge after dark mode, then the buttons and
 # the headings' style last, where the look code writes them (Rulings 1708, 1723, 3921, 3926, 4336).
 LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "card_style",
@@ -99,13 +100,17 @@ class Appearance(models.Model):
         LEGIBLE = "legible", _("Easy to read")
 
     class HeadingFont(models.TextChoices):
-        """The text font's choices, after "same" (Ruling 311)."""
+        """The text font's choices, after "same" (Ruling 311); the club's own file last (Ruling 5022)."""
         SAME = "same", _("Same as the text")
         STANDARD = "standard", _("Standard")
         ROUNDED = "rounded", _("Rounded")
         CLASSIC = "classic", _("Classic")
         MODERN = "modern", _("Modern")
         LEGIBLE = "legible", _("Easy to read")
+        # The club's uploaded file (Rulings 5003, 5022): offered once one is stored; without one the
+        # pages show the text font.
+        # Translators: a choice of «Font for headings»: the font file the club uploaded; also the upload field's label.
+        OWN = "own", _("Your own font")
 
     class CoverFocus(models.TextChoices):
         TOP = "top", _("Top")
@@ -387,6 +392,12 @@ class Appearance(models.Model):
     # The logo's height in pixels as shown, upright, read from its header when it is saved
     # (Ruling 3327); 0: no logo, or a header that cannot be read. For the tips (look_check).
     logo_height = models.PositiveIntegerField(default=0, editable=False)
+    # The club's own font for the headings, as uploaded and checked (Rulings 5022, 5024): served at
+    # /brand/heading-font with its type; the name FreeType reports, cleaned, for the editor and the
+    # sheet only, never for CSS (Ruling 5027). The club's, like the logo: not in LOOK.
+    heading_font_file = models.BinaryField(null=True, editable=False)
+    heading_font_type = models.CharField(max_length=20, blank=True, editable=False)
+    heading_font_name = models.CharField(max_length=100, blank=True, editable=False)
     cover_large = models.BinaryField(null=True, editable=False)
     cover_small = models.BinaryField(null=True, editable=False)
     cover_width = models.PositiveIntegerField(default=0, editable=False)

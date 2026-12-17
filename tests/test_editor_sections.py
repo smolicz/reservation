@@ -22,7 +22,9 @@ READ_ONLY = set(AppearanceAdmin.readonly_fields)
 FORM_ONLY = set(AppearanceForm.declared_fields) - {"welcome_style", "session_tint"}
 
 COLOURS = ("Colours", ["accent", "second_colour", "background", "dark_mode"])
-LETTERS = ("Letters", ["font", "heading_font", "heading_style", "text_size"])  # Ruling 4342
+LETTERS = ("Letters", ["font", "heading_font", "heading_style", "text_size"])  # Ruling 4342; a viewer's
+# An editor's, with the upload of the club's own font right after the font for headings (Ruling 5028).
+EDITORS_LETTERS = ("Letters", ["font", "heading_font", "heading_font_upload", "heading_style", "text_size"])
 SHAPES = ("Shapes and header", ["corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern",
                                "edge"])  # Rulings 1701, 2827, 3931
 HOME = ("Home page", ["layout", "month_overview", "session_tint"])  # Rulings 915, 4233
@@ -56,7 +58,7 @@ def test_an_editor_without_logo_cover_or_styles(admin_client):
     assert sections(editor(admin_client)) == [
         ("Your club", ["club_name", "logo_upload", "logo_alone", "home_screen_icons", "welcome_text",
                        "welcome_style"]),  # Ruling 2727
-        NOTICE, COLOURS, LETTERS, SHAPES, HOME,
+        NOTICE, COLOURS, EDITORS_LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_upload", "cover_focus", "cover_style", "cover_tint"]),  # re-pinned by Ruling 1801
         CONTACT,
         ("Your styles", ["look_code", "apply_code", "save_style_as"]),
@@ -70,7 +72,7 @@ def test_an_editor_with_logo_cover_and_styles(admin_client):
     assert sections(editor(admin_client)) == [
         ("Your club", ["club_name", "current_logo", "logo_upload", "remove_logo", "logo_alone",
                        "home_screen_icons", "welcome_text", "welcome_style"]),  # Ruling 2727
-        NOTICE, COLOURS, LETTERS, SHAPES, HOME,
+        NOTICE, COLOURS, EDITORS_LETTERS, SHAPES, HOME,
         ("Cover picture", ["cover_previews", "cover_upload", "cover_focus", "cover_style", "cover_tint",
                            "remove_cover"]),  # re-pinned by Ruling 1801 (Ruling 1422 before)
         CONTACT,
@@ -122,7 +124,7 @@ def test_every_form_field_is_in_exactly_one_place(admin_client, logo, cover, sty
     assert [name for name, count in Counter(names).items() if count > 1] == []
     form = response.context["adminform"].form
     assert set(names) - READ_ONLY <= set(form.fields)
-    unshown = {"remove_logo": not logo, "remove_cover": not cover}
+    unshown = {"remove_logo": not logo, "remove_cover": not cover, "remove_heading_font": True}  # Ruling 5028
     assert set(form.fields) - set(names) == {name for name, left_out in unshown.items() if left_out}
     assert set(LOOK) <= set(names)
 
@@ -145,6 +147,7 @@ def test_the_form_follows_the_sections_and_meta_keeps_the_look_first(admin_clien
     give_a_cover()
     make_styles("Summer")
     today_plan()  # round 51: with a plan to remove too, every form field is shown
+    set_appearance(heading_font_type="font/ttf", heading_font_name="Probe")  # and a font to remove (Ruling 5060d)
     response = editor(admin_client)
     form = response.context["adminform"].form
     assert list(form.fields) == [name for name in flat(sections(response)) if name not in READ_ONLY]
@@ -159,7 +162,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
         "club_name", "logo_upload", "logo_alone", "welcome_text", "welcome_style",  # Ruling 2727
         "notice_text", "notice_until",
         "accent", "second_colour", "background", "dark_mode",
-        "font", "heading_font", "heading_style", "text_size",  # round 88 (Ruling 4342)
+        "font", "heading_font", "heading_font_upload", "heading_style", "text_size",  # round 88 (Ruling 4342), 95 (5028)
         "corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern", "edge",  # round 61 (Ruling 1701), 72 (2827), 84 (3931)
         "layout", "month_overview", "session_tint",  # Ruling 4233
         "cover_upload", "cover_focus", "cover_style", "cover_tint",  # re-pinned by Ruling 1801

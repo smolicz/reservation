@@ -4,6 +4,7 @@
 docs/superpowers/specs/2026-12-17-a-font-of-your-own-design.md
 """
 import io
+import re
 import string
 
 import pytest
@@ -11,6 +12,7 @@ from PIL import ImageFont
 
 from tests.fontfile import make_ttf, woff
 
+pytestmark = pytest.mark.django_db
 # The letters every uploaded font must draw (Ruling 5026), and a few more the files carry.
 REQUIRED = string.ascii_uppercase + string.ascii_lowercase + "ÄÖÜäöü" + string.digits
 ALL = REQUIRED + " «»–—’?!&ÉéÈèÀàÇç"
@@ -33,3 +35,451 @@ def test_a_wide_font_draws_wider():
     narrow = ImageFont.truetype(io.BytesIO(make_ttf(ALL)), 100)
     wide = ImageFont.truetype(io.BytesIO(make_ttf(ALL, advance=1400)), 100)
     assert (narrow.getlength("Aa"), wide.getlength("Aa")) == (120, 280)
+
+
+# --- stored like the logo (Rulings 5022, 5004) ------------------------------------------------
+
+import importlib  # noqa: E402
+import struct  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
+from django.db import models  # noqa: E402
+from django.utils import translation  # noqa: E402
+
+from tests.fontfile import with_header  # noqa: E402
+from theming import own_font  # noqa: E402
+from theming.forms import AppearanceForm  # noqa: E402
+from theming.models import BLOB_FIELDS, Appearance  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+FONTS = ROOT / "theming/static/theming/fonts"
+WOFF2 = (FONTS / "figtree-latin-wght-normal.woff2").read_bytes()
+TTF = make_ttf(ALL, family="Probe Sans")
+WIDE = make_ttf(ALL, advance=1400, family="Probe Wide")
+NO_UMLAUTS = make_ttf(ALL.translate({ord(char): None for char in "ÄÖÜäöü"}))
+FONT_FIELDS = ("heading_font_file", "heading_font_type", "heading_font_name")
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+TOO_LARGE = "The font can be at most 400 KB. A WOFF2 file of the same font is usually much smaller."
+NOT_A_FONT = "Please choose a font file: WOFF2, WOFF, TTF or OTF."
+
+
+def test_three_fields_follow_the_logos_height_and_none_is_editable():
+    names = [field.name for field in Appearance._meta.concrete_fields]
+    start = names.index("logo_height") + 1
+    assert names[start:start + 4] == [*FONT_FIELDS, "cover_large"]
+    data, kind, name = (Appearance._meta.get_field(field) for field in FONT_FIELDS)
+    assert isinstance(data, models.BinaryField) and data.null and not data.editable
+    assert isinstance(kind, models.CharField) and (kind.max_length, kind.blank, kind.editable) == (20, True, False)
+    assert isinstance(name, models.CharField) and (name.max_length, name.blank, name.editable) == (100, True, False)
+    appearance = Appearance.load()
+    assert (appearance.heading_font_type, appearance.heading_font_name) == ("", "")
+
+
+def test_own_is_the_last_heading_font():
+    assert Appearance.HeadingFont.values == ["same", *Appearance.Font.values, "own"]
+    assert Appearance.HeadingFont.OWN == "own"
+    with translation.override("en"):
+        assert Appearance.HeadingFont.OWN.label == "Your own font"
+    field = Appearance._meta.get_field("heading_font")
+    assert len("own") <= field.max_length and field.choices[-1][0] == "own"
+
+
+def test_the_font_bytes_are_a_blob_no_page_reads():
+    assert BLOB_FIELDS == ("logo", "cover_large", "cover_small", "heading_font_file")
+    appearance = Appearance.load()
+    appearance.heading_font_file, appearance.heading_font_type = TTF, "font/ttf"
+    appearance.save()
+    cached = Appearance.load()
+    assert "heading_font_file" in cached.get_deferred_fields()
+    assert "heading_font_file" not in cached.__dict__  # the cache never holds the bytes
+    assert cached.heading_font_type == "font/ttf"
+
+
+def test_saving_the_cached_appearance_keeps_the_file():
+    appearance = Appearance.load()
+    appearance.heading_font_file, appearance.heading_font_type = TTF, "font/ttf"
+    appearance.save()
+    cached = Appearance.load()
+    cached.club_name = "Sonnenberg"
+    cached.save()
+    assert bytes(Appearance.objects.get().heading_font_file) == TTF
+
+
+def test_the_migration_adds_the_three_fields_and_offers_own():
+    migration = importlib.import_module("theming.migrations.0036_heading_font_file").Migration
+    assert migration.dependencies == [("theming", "0035_heading_style")]
+    operations = [(type(op).__name__, op.model_name, op.name) for op in migration.operations]
+    assert operations == [("AlterField", "appearance", "heading_font"),
+                          *(("AddField", "appearance", name) for name in FONT_FIELDS)]
+    altered = migration.operations[0].field
+    assert [value for value, _label in altered.choices] == Appearance.HeadingFont.values
+    field = Appearance._meta.get_field("heading_font")
+    with translation.override("en"):
+        assert (altered.verbose_name, altered.help_text) == (str(field.verbose_name), str(field.help_text))
+
+
+# --- what counts as a font file (Rulings 5024-5027) --------------------------------------------
+
+def font_upload(data, name="club.ttf"):
+    return SimpleUploadedFile(name, data, content_type="application/octet-stream")
+
+
+def checked(data, name="club.ttf"):
+    """The upload field's cleaned value, or its errors."""
+    form = AppearanceForm(files={"heading_font_upload": font_upload(data, name)})
+    form.is_valid()
+    if "heading_font_upload" in form.errors:
+        return form.errors["heading_font_upload"]
+    return form.cleaned_data["heading_font_upload"]
+
+
+@pytest.fixture
+def no_freetype(monkeypatch):
+    """FreeType must not see the file: a check before it refuses it."""
+    def refuse(*args, **kwargs):
+        raise AssertionError("FreeType was asked to open the file")
+
+    monkeypatch.setattr(own_font.ImageFont, "truetype", refuse)
+
+
+@pytest.mark.parametrize("data, kind", [
+    (WOFF2, "font/woff2"),
+    (woff(TTF), "font/woff"),
+    (TTF, "font/ttf"),
+    (make_ttf(ALL, family="Probe Sans", signature=b"true"), "font/ttf"),
+], ids=["woff2", "woff", "ttf", "ttf-true"])
+def test_each_format_is_accepted_with_its_type_and_name(data, kind):
+    stored, stored_kind, name = checked(data)
+    assert (stored, stored_kind) == (data, kind)
+    assert name == ("Figtree Light" if kind == "font/woff2" else "Probe Sans")  # a variable font's default (5027)
+
+
+def test_otf_is_known_by_its_signature(monkeypatch):
+    real = ImageFont.truetype
+    opened = []
+    monkeypatch.setattr(own_font.ImageFont, "truetype",
+                        lambda file, size: opened.append(file.read()) or real(io.BytesIO(TTF), size))
+    otf = b"OTTO" + TTF[4:]
+    assert checked(otf, "club.otf") == (otf, "font/otf", "Probe Sans")
+    assert opened == [otf]
+
+
+def test_an_empty_file_is_refused_by_django():
+    with translation.override("en"):
+        assert checked(b"") == ["The submitted file is empty."]
+
+
+def test_the_cap_is_400_kb():
+    assert own_font.MAX_FONT_BYTES == 400 * 1024
+    with translation.override("en"):
+        assert checked(TTF + bytes(400 * 1024 + 1 - len(TTF))) == [TOO_LARGE]
+    stored, kind, _name = checked(TTF + bytes(400 * 1024 - len(TTF)))  # a TrueType file may end in padding
+    assert (len(stored), kind) == (400 * 1024, "font/ttf")
+
+
+def test_only_the_cap_and_one_byte_are_read(no_freetype):
+    """A file whose size says less than it holds is still read only to the cap and one byte."""
+    sizes = []
+
+    class Counted(io.BytesIO):
+        def read(self, size=-1):
+            sizes.append(size)
+            return super().read(size)
+
+    upload = font_upload(b"")
+    upload.file, upload.size = Counted(b"wOF2" + bytes(500 * 1024)), 1000
+    form = AppearanceForm(files={"heading_font_upload": upload})
+    with translation.override("en"):
+        assert form.errors["heading_font_upload"] == [TOO_LARGE]
+    assert sizes == [400 * 1024 + 1]
+
+
+def test_the_size_is_checked_before_the_signature(no_freetype):
+    with translation.override("en"):
+        assert checked(b"<svg onload=alert(1)>" + bytes(400 * 1024)) == [TOO_LARGE]
+
+
+def png():
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 64), "red").save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize("data", [
+    png(),
+    b"ttcf" + TTF[4:],  # a collection
+    b"<svg onload=alert(1)>",
+    b"wOF",
+    b"\x00\x01\x00",
+], ids=["png", "collection", "svg", "short-woff", "short-ttf"])
+def test_anything_else_is_not_a_font_and_freetype_never_sees_it(no_freetype, data):
+    with translation.override("en"):
+        assert checked(data, "club.woff2") == [NOT_A_FONT]
+
+
+@pytest.mark.parametrize("data", [
+    WOFF2[:len(WOFF2) // 2],  # its header's length is no longer the file's
+    with_header(woff(TTF), length=len(woff(TTF)) + 4),
+    with_header(WOFF2, length=len(WOFF2) - 1),
+    woff(TTF)[:43],  # shorter than a WOFF header
+    WOFF2[:47],
+], ids=["woff2-cut", "woff-longer", "woff2-shorter", "woff-header-cut", "woff2-header-cut"])
+def test_a_woff_header_that_lies_about_the_length_is_refused_before_freetype(no_freetype, data):
+    with translation.override("en"):
+        assert checked(data, "club.woff") == [NOT_A_FONT]
+
+
+def test_the_inflation_guard_refuses_more_than_4_mb_unpacked_before_freetype(no_freetype):
+    """Ruling 5025: FreeType does not limit how far a WOFF file's zlib tables inflate. Here one
+    extra table of 5 MB of zeros packs into a few kilobytes, and the header says so honestly."""
+    bomb = woff(TTF, extra={b"ZZZZ": bytes(5 * 1024 * 1024)})
+    assert len(bomb) < 20 * 1024
+    assert struct.unpack(">I", bomb[16:20])[0] > 4 * 1024 * 1024
+    with translation.override("en"):
+        assert checked(bomb, "club.woff") == [NOT_A_FONT]
+
+
+def test_without_the_guard_freetype_would_take_that_file():
+    bomb = woff(TTF, extra={b"ZZZZ": bytes(5 * 1024 * 1024)})
+    assert ImageFont.truetype(io.BytesIO(bomb), 64).getname() == ("Probe Sans", "Regular")
+
+
+def test_the_guard_lets_4_mb_through():
+    fits = woff(TTF, extra={b"ZZZZ": bytes(4 * 1024 * 1024 - 12 - 16 * 11 - 8 * 1024)})
+    assert struct.unpack(">I", fits[16:20])[0] <= 4 * 1024 * 1024
+    assert checked(fits, "club.woff")[1] == "font/woff"
+
+
+def test_the_same_rule_holds_for_woff2(no_freetype):
+    """FreeType ignores a WOFF2 file's totalSfntSize (it caps its own output); the header rule
+    applies all the same."""
+    with translation.override("en"):
+        assert checked(with_header(WOFF2, total_sfnt=4 * 1024 * 1024 + 1), "club.woff2") == [NOT_A_FONT]
+
+
+@pytest.mark.parametrize("data", [
+    WOFF2[:200] + bytes(len(WOFF2) - 200),  # its tables zeroed, the header as it was
+    b"OTTO" + bytes(2000),
+    b"\x00\x01\x00\x00" + bytes(2000),
+    b"true" + TTF[4:40],
+], ids=["woff2-zeroed", "otf-zeros", "ttf-zeros", "ttf-cut"])
+def test_a_file_freetype_refuses_is_not_a_font(data):
+    with translation.override("en"):
+        assert checked(data) == [NOT_A_FONT]
+
+
+def test_the_letters_are_checked_last(monkeypatch):
+    monkeypatch.setattr(own_font, "missing_letters", lambda font: pytest.fail("the letters were checked"))
+    with translation.override("en"):
+        assert checked(b"OTTO" + bytes(2000)) == [NOT_A_FONT]
+
+
+def test_a_font_without_umlauts_names_them():
+    with translation.override("en"):
+        assert checked(NO_UMLAUTS) == ["This font is missing these characters: Ä Ö Ü ä ö ü"]
+
+
+def test_at_most_ten_missing_characters_are_named():
+    digits_only = make_ttf(string.digits + "«»")
+    with translation.override("en"):
+        assert checked(digits_only) == ["This font is missing these characters: A B C D E F G H I J …"]
+
+
+def test_a_font_that_maps_the_private_use_area_is_still_checked():
+    """Icon fonts map U+E000, which the bundled files' probe uses for the missing glyph (5026)."""
+    icons = make_ttf(string.digits + "\ue000\ue001")
+    with translation.override("en"):
+        [message] = checked(icons)
+    assert message.startswith("This font is missing these characters: A B C")
+
+
+def test_the_draft_letters_are_not_required():
+    """«», dashes, the apostrophe and the French letters fall back per character (Ruling 5026)."""
+    assert checked(make_ttf(REQUIRED))[1] == "font/ttf"
+
+
+@pytest.mark.parametrize("stem", ["figtree", "literata", "nunito", "atkinson-hyperlegible-next"])
+def test_the_bundled_latin_files_have_every_letter(stem):
+    font = ImageFont.truetype(str(FONTS / f"{stem}-latin-wght-normal.woff2"), 64)
+    from theming.fonts import missing_letters
+
+    assert missing_letters(font) == []
+
+
+def test_the_latin_ext_files_lack_the_letters():
+    from theming.fonts import missing_letters
+
+    font = ImageFont.truetype(str(FONTS / "figtree-latin-ext-wght-normal.woff2"), 64)
+    missing = missing_letters(font)
+    assert {"B", "z", "ä", "0"} <= set(missing)
+
+
+@pytest.mark.parametrize("family, name", [
+    ("Club\x7f Sans", "Club Sans"),  # the one control character FreeType passes on
+    ("  Two   Words ", "Two Words"),
+    ("x" * 120, "x" * 100),
+])
+def test_the_name_is_freetypes_family_cleaned(family, name):
+    assert checked(make_ttf(ALL, family=family))[2] == name
+
+
+def test_freetype_gives_other_characters_as_question_marks():
+    """Ruling 5060b: FreeType reports the family name in ASCII."""
+    font = ImageFont.truetype(io.BytesIO(make_ttf(ALL, family="Grünberg\u202e Sans")), 64)
+    assert font.getname()[0] == "Gr?nberg? Sans"
+
+
+@pytest.mark.parametrize("family, file_name, name", [
+    ("Grünberg Sans", "GruenbergSans-Regular.ttf", "GruenbergSans-Regular"),
+    ("Club\u202e Sans", "Vereins\u202eschrift.ttf", "Vereinsschrift"),  # the file name cleaned too
+    ("Grünberg Sans", "\u202e.ttf", "Gr?nberg Sans"),  # no better name
+    ("Is it?", "club.ttf", "club"),
+    ("", "Vereinsschrift.ttf", "Vereinsschrift"),  # no family name at all
+])
+def test_a_name_freetype_could_not_give_is_the_file_name(family, file_name, name):
+    assert checked(make_ttf(ALL, family=family), file_name)[2] == name
+
+
+def test_the_name_cleaning_alone():
+    assert own_font.clean_name("A\x00B\tC\u2066D") == "ABCD"
+    assert own_font.clean_name("") == ""
+
+
+# --- the form keeps the file (Rulings 5022, 5028) ----------------------------------------------
+
+from tests.test_appearance_admin import form_data  # noqa: E402
+
+
+def save_form(**changes):
+    files = {"heading_font_upload": changes.pop("upload")} if "upload" in changes else {}
+    form = AppearanceForm(form_data(**changes), files, instance=Appearance.load())
+    assert form.is_valid(), form.errors
+    return form.save()
+
+
+def test_the_form_stores_the_file_its_type_and_name():
+    save_form(upload=font_upload(woff(TTF), "club.woff"))
+    row = Appearance.objects.values_list(*FONT_FIELDS).get()
+    assert (bytes(row[0]), row[1], row[2]) == (woff(TTF), "font/woff", "Probe Sans")
+
+
+def test_the_remove_tick_clears_all_three():
+    save_form(upload=font_upload(TTF))
+    save_form(remove_heading_font="on")
+    assert Appearance.objects.values_list(*FONT_FIELDS).get() == (None, "", "")
+
+
+def test_a_new_file_wins_over_the_remove_tick():
+    save_form(upload=font_upload(TTF))
+    save_form(upload=font_upload(WIDE), remove_heading_font="on")
+    row = Appearance.objects.values_list(*FONT_FIELDS).get()
+    assert (bytes(row[0]), row[2]) == (WIDE, "Probe Wide")
+
+
+def test_a_save_without_an_upload_keeps_the_file():
+    save_form(upload=font_upload(TTF))
+    save_form(club_name="Sonnenberg")
+    assert bytes(Appearance.objects.get().heading_font_file) == TTF
+
+
+# --- the editor's Letters (Ruling 5028) --------------------------------------------------------
+
+from tests.test_appearance_admin import CHANGE_URL, staff_client  # noqa: E402
+
+
+def store_font(data=TTF, kind="font/ttf", name="Probe Sans", **values):
+    appearance = Appearance.load()
+    appearance.heading_font_file, appearance.heading_font_type, appearance.heading_font_name = data, kind, name
+    for key, value in values.items():
+        setattr(appearance, key, value)
+    appearance.save()
+    return appearance
+
+
+def letters(response):
+    with translation.override("en"):
+        return next(list(options["fields"]) for name, options in response.context["adminform"].fieldsets
+                    if str(name) == "Letters")
+
+
+def test_an_editor_without_a_font_gets_the_upload_after_the_font_for_headings(admin_client):
+    Appearance.load()
+    response = admin_client.get(CHANGE_URL, **EN)
+    assert letters(response) == ["font", "heading_font", "heading_font_upload", "heading_style", "text_size"]
+    html = response.content.decode()
+    field = re.search(r'<input type="file" name="heading_font_upload"[^>]*>', html).group(0)
+    assert 'accept=".woff2,.woff,.ttf,.otf"' in field
+    assert 'aria-describedby="id_heading_font_upload_helptext"' in field
+    assert ('For the headings only. WOFF2, WOFF, TTF or OTF, at most 400 KB. Upload only a font whose licence '
+            'allows its use on a website.') in html
+    assert '<label for="id_heading_font_upload">Your own font:</label>' in html
+    assert 'name="remove_heading_font"' not in html and "Current font" not in html
+
+
+def test_an_editor_with_a_font_sees_it_and_can_remove_it(admin_client):
+    store_font()
+    response = admin_client.get(CHANGE_URL, **EN)
+    assert letters(response) == ["font", "heading_font", "current_heading_font", "heading_font_upload",
+                                 "remove_heading_font", "heading_style", "text_size"]
+    html = response.content.decode()
+    assert re.search(r'<input type="checkbox" name="remove_heading_font" id="id_remove_heading_font">\s*'
+                     r'<label class="vCheckboxLabel" for="id_remove_heading_font">Remove your own font</label>', html)
+    assert re.search(r'<label>Current font:</label>\s*<div class="readonly"><span class="heading-font-name">'
+                     r'Probe Sans</span>', html)
+
+
+@pytest.mark.parametrize("stored", [False, True])
+def test_a_viewer_sees_the_current_font_only(client, stored):
+    if stored:
+        store_font()
+    else:
+        Appearance.load()
+    response = staff_client(client, "view_appearance").get(CHANGE_URL, **EN)
+    assert letters(response) == ["font", "heading_font", *(["current_heading_font"] if stored else []),
+                                 "heading_style", "text_size"]
+    html = response.content.decode()
+    assert 'name="heading_font_upload"' not in html and 'name="remove_heading_font"' not in html
+
+
+def test_the_editor_saves_an_uploaded_font(admin_client):
+    Appearance.load()
+    response = admin_client.post(CHANGE_URL, form_data(heading_font_upload=font_upload(woff(TTF), "club.woff")))
+    assert response.status_code == 302
+    row = Appearance.objects.values_list(*FONT_FIELDS).get()
+    assert (bytes(row[0]), row[1], row[2]) == (woff(TTF), "font/woff", "Probe Sans")
+
+
+def test_the_editor_says_what_is_wrong_beside_the_field(admin_client):
+    Appearance.load()
+    response = admin_client.post(CHANGE_URL, form_data(heading_font_upload=font_upload(NO_UMLAUTS)), **EN)
+    assert response.status_code == 200
+    html = response.content.decode()
+    error = re.search(r'<ul class="errorlist" id="id_heading_font_upload_error"><li>([^<]*)</li></ul>', html)
+    assert error.group(1) == "This font is missing these characters: Ä Ö Ü ä ö ü"
+    assert Appearance.objects.values_list(*FONT_FIELDS).get() == (None, "", "")
+
+
+def test_a_view_only_organiser_cannot_upload(client):
+    Appearance.load()
+    response = staff_client(client, "view_appearance").post(
+        CHANGE_URL, form_data(heading_font_upload=font_upload(TTF)))
+    assert response.status_code == 403
+    assert Appearance.objects.values_list(*FONT_FIELDS).get() == (None, "", "")
+
+
+def test_the_editor_and_the_pages_read_no_font_bytes(admin_client, client):
+    """Ruling 5022: with the font in BLOB_FIELDS, the editor's row, its tips and the cached
+    appearance leave the bytes in the database."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from tests.test_cover import selected_blobs
+
+    store_font(heading_font="own")
+    with CaptureQueriesContext(connection) as queries:
+        assert admin_client.get(CHANGE_URL, **EN).status_code == 200
+        assert client.get("/", **EN).status_code == 200
+    assert selected_blobs(queries) == set()

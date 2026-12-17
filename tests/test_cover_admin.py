@@ -18,7 +18,8 @@ from theming.theme import current_theme
 
 pytestmark = pytest.mark.django_db
 BOTH = "Choose a new cover picture or remove it, not both."
-INPUTS = ("cover_upload", "cover_focus", "remove_cover", "logo_upload", "remove_logo")
+INPUTS = ("cover_upload", "cover_focus", "remove_cover", "logo_upload", "remove_logo", "heading_font_upload",
+          "remove_heading_font")  # round 95 (Ruling 5028)
 
 
 @pytest.fixture(autouse=True)

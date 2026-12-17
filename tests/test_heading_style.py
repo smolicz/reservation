@@ -142,7 +142,7 @@ def test_the_select_follows_the_font_for_headings_in_letters(admin_client):
     with translation.override("en"):
         sections = {str(name): list(options["fields"])
                     for name, options in response.context["adminform"].fieldsets}
-    assert sections["Letters"] == ["font", "heading_font", "heading_style", "text_size"]
+    assert sections["Letters"] == ["font", "heading_font", "heading_font_upload", "heading_style", "text_size"]  # Ruling 5028
     html = response.content.decode()
     select = re.search(r'<select name="heading_style"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == CHOICES

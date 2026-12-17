@@ -561,7 +561,7 @@ def email_preview_view(request):
 @admin.register(Appearance)
 class AppearanceAdmin(admin.ModelAdmin):
     form = AppearanceForm
-    readonly_fields = ["current_logo", "cover_previews", "home_screen_icons", "look_code"]
+    readonly_fields = ["current_logo", "current_heading_font", "cover_previews", "home_screen_icons", "look_code"]
     save_on_top = True
 
     def get_queryset(self, request):
@@ -579,10 +579,15 @@ class AppearanceAdmin(admin.ModelAdmin):
     def get_fieldsets(self, request, obj=None):
         has_logo = obj is not None and bool(obj.logo_type)
         has_cover = obj is not None and bool(obj.cover_width)
+        has_font = obj is not None and bool(obj.heading_font_type)
         if self.has_change_permission(request, obj):
             logo = ["logo_upload"]
             if has_logo:
                 logo = ["current_logo", "logo_upload", "remove_logo"]
+            # The club's own font right after the font for headings, as the logo's fields (Ruling 5028).
+            heading_file = ["heading_font_upload"]
+            if has_font:
+                heading_file = ["current_heading_font", "heading_font_upload", "remove_heading_font"]
             cover = ["cover_upload", "cover_focus", "cover_style", "cover_tint"]  # Rulings 1422, 1801
             if has_cover:
                 cover = ["cover_previews", *cover, "remove_cover"]
@@ -600,6 +605,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         else:
             # Viewing only: what members see, not a form's empty fields.
             logo = ["current_logo"] if has_logo else []
+            heading_file = ["current_heading_font"] if has_font else []
             cover = ["cover_previews"] if has_cover else []
             # The styles are no field of the appearance: a read-only page cannot show them. The
             # code is how a committee member passes the look on (Rulings 863, 875).
@@ -612,8 +618,8 @@ class AppearanceAdmin(admin.ModelAdmin):
                                          "welcome_text", "welcome_style"]}),  # Ruling 2727
             (_("Notice"), {"fields": ["notice_text", "notice_until"]}),  # Ruling 490
             (_("Colours"), {"fields": ["accent", "second_colour", "background", "dark_mode"]}),
-            # The headings' style right after their font (Ruling 4342).
-            (_("Letters"), {"fields": ["font", "heading_font", "heading_style", "text_size"]}),
+            # The headings' style right after their font (Ruling 4342), and their own file (Ruling 5028).
+            (_("Letters"), {"fields": ["font", "heading_font", *heading_file, "heading_style", "text_size"]}),
             # The edge right after the pattern (Ruling 1701), the buttons right after the cards (Ruling 3931).
             (_("Shapes and header"), {"fields": ["corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern", "edge"]}),  # Ruling 2827
             (_("Home page"), {"fields": ["layout", "month_overview", "session_tint"]}),  # Rulings 423, 900, 4233
@@ -735,6 +741,12 @@ class AppearanceAdmin(admin.ModelAdmin):
             _("With this code another club – or you on another site – can take over this look. "
               "It holds only colours and shapes, no names and no pictures."),
         )
+
+    # Translators: the editor's line that names the club's uploaded font for the headings.
+    @admin.display(description=_("Current font"))
+    def current_heading_font(self, obj):
+        """The stored font's name (Rulings 5008, 5027), autoescaped."""
+        return format_html('<span class="heading-font-name">{}</span>', obj.heading_font_name)
 
     @admin.display(description=_("Current logo"))
     def current_logo(self, obj):

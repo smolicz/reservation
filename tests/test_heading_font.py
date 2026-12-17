@@ -37,16 +37,17 @@ def set_appearance(**values):
 # --- the field (Ruling 311) ---------------------------------------------------
 
 def test_the_field_offers_same_then_the_five_fonts():
+    """And, since round 95, the club's own file last (Ruling 5022)."""
     field = Appearance._meta.get_field("heading_font")
     assert (field.max_length, field.default) == (10, "same")
-    assert Appearance.HeadingFont.values == ["same", *Appearance.Font.values] == ["same", *FONTS]
-    assert [value for value, _label in field.choices] == ["same", *FONTS]
+    assert Appearance.HeadingFont.values == ["same", *Appearance.Font.values, "own"] == ["same", *FONTS, "own"]
+    assert [value for value, _label in field.choices] == ["same", *FONTS, "own"]
     with translation.override("en"):
         assert str(field.verbose_name) == "Font for headings"
         assert str(field.help_text) == HELP
         labels = [str(label) for label in Appearance.HeadingFont.labels]
-        assert labels == ["Same as the text", *(str(label) for label in Appearance.Font.labels)]
-        assert labels[1:] == ["Standard", "Rounded", "Classic", "Modern", "Easy to read"]
+        assert labels == ["Same as the text", *(str(label) for label in Appearance.Font.labels), "Your own font"]
+        assert labels[1:-1] == ["Standard", "Rounded", "Classic", "Modern", "Easy to read"]
     assert Appearance.load().heading_font == "same"
 
 
@@ -666,7 +667,8 @@ from theming.presets import PRESETS  # noqa: E402
 
 SCRIPT = (ROOT / "theming/static/theming/appearance-admin.js").read_text(encoding="utf-8")
 OPTIONS = [("same", "Same as the text"), ("standard", "Standard"), ("rounded", "Rounded"),
-           ("classic", "Classic"), ("modern", "Modern"), ("legible", "Easy to read")]
+           ("classic", "Classic"), ("modern", "Modern"), ("legible", "Easy to read"),
+           ("own", "Your own font")]  # round 95: always there, hidden without a file (Ruling 5029)
 
 
 def editor(client):
@@ -677,8 +679,9 @@ def test_the_editor_shows_the_field_right_after_the_font(admin_client):
     html = editor(admin_client)
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("font")
-    # Round 36: "Letters"; round 88's headings' style right after the font for them (Ruling 4342).
-    assert names[start:start + 4] == ["font", "heading_font", "heading_style", "text_size"]
+    # Round 36: "Letters"; round 88's headings' style right after the font for them (Ruling 4342), round
+    # 95's upload between them (Ruling 5028).
+    assert names[start:start + 5] == ["font", "heading_font", "heading_font_upload", "heading_style", "text_size"]
     assert re.search(r'<label[^>]*for="id_heading_font"[^>]*>Font for headings:</label>', html)
     select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == OPTIONS
@@ -690,7 +693,7 @@ def test_the_editor_shows_the_field_right_after_the_font(admin_client):
 def test_the_font_select_offers_the_same_names_in_the_same_order(admin_client):
     html = editor(admin_client)
     font = re.search(r'<select name="font"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', font) == OPTIONS[1:]
+    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', font) == OPTIONS[1:-1]
 
 
 def test_save_reload_and_one_spelling(admin_client):

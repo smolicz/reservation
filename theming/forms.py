@@ -11,6 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from signups.groups import LabelWithId, NamedBoxes
 from signups.pictures import PictureError, ProcessedPicture, process_upload
+from theming import own_font
 from theming.links import MAX_LENGTH, MAX_LINKS, is_web_address
 from theming.logo import MAX_LOGO_BYTES, logo_needs_plate_on_dark, logo_size, sniff_image_type
 from theming.look_code import read_look_code
@@ -20,6 +21,7 @@ from theming.plans import make_plan, plan_label
 MAX_LOGO_SIDE = 4096  # pixels; a logo is drawn at 512 at most
 MAX_STYLES = 6  # the limit's message says "six" (Ruling 390)
 MAX_PLANS = 6  # as many as the styles; the message says "six" (Ruling 809)
+MAX_MISSING_SHOWN = 10  # the letters a font lacks, named in its error, then «…» (Ruling 5026)
 PLAN_FIELDS = ("plan_style", "plan_from", "plan_until")
 # The editor shows these only when there is something to choose or remove (Rulings 401, 834);
 # its page leaves out the ones it does not show (Ruling 972).
@@ -96,6 +98,19 @@ class AppearanceForm(forms.ModelForm):
         widget=forms.FileInput(attrs={"accept": "image/png,image/jpeg,image/webp"}),
     )
     remove_logo = forms.BooleanField(label=_("Remove logo"), required=False)
+    # The club's own font for the headings (Rulings 5001, 5028): checked once, here, in Ruling 5024's
+    # order; kept like the logo. The extensions only: browsers know no common type for all four.
+    heading_font_upload = forms.FileField(
+        # Translators: the editor's field to upload the club's own font file for the headings.
+        label=_("Your own font"),
+        required=False,
+        # Translators: help under «Your own font» in the editor.
+        help_text=_("For the headings only. WOFF2, WOFF, TTF or OTF, at most 400 KB. Upload only a font "
+                    "whose licence allows its use on a website."),
+        widget=forms.FileInput(attrs={"accept": ".woff2,.woff,.ttf,.otf"}),
+    )
+    # Translators: a tick box in the editor that removes the club's own font for the headings.
+    remove_heading_font = forms.BooleanField(label=_("Remove your own font"), required=False)
     cover_upload = forms.FileField(
         label=_("Cover picture"),
         required=False,
@@ -303,6 +318,36 @@ class AppearanceForm(forms.ModelForm):
             )
         return data, content_type
 
+    def clean_heading_font_upload(self) -> tuple[bytes, str, str] | None:
+        """The new heading font as (bytes, type, name), or None without an upload: the first of
+        Ruling 5024's checks that fails is the field's one error, in plain words (Ruling 5037)."""
+        upload = self.cleaned_data.get("heading_font_upload")
+        if not upload:
+            return None
+        try:
+            return own_font.read_upload(upload)
+        except own_font.Refused as refused:
+            if refused.code == "too_large":
+                raise forms.ValidationError(
+                    # Translators: an error under «Your own font» in the editor.
+                    _("The font can be at most 400 KB. A WOFF2 file of the same font is usually much smaller."),
+                    code="too_large",
+                ) from None
+            if refused.code == "missing_letters":
+                shown = refused.missing[:MAX_MISSING_SHOWN]
+                characters = " ".join(shown) + (" …" if len(refused.missing) > len(shown) else "")
+                raise forms.ValidationError(
+                    # Translators: an error under «Your own font» in the editor; %(characters)s are the
+                    # letters and digits the font lacks, such as «Ä Ö Ü ä ö ü», at most ten and then «…».
+                    _("This font is missing these characters: %(characters)s"),
+                    code="missing_letters", params={"characters": characters},
+                ) from None
+            raise forms.ValidationError(
+                # Translators: an error under «Your own font» in the editor, for a file that is no font
+                # file the site takes (also a font collection or a damaged file).
+                _("Please choose a font file: WOFF2, WOFF, TTF or OTF."), code="not_a_font",
+            ) from None
+
     def clean_links(self) -> str:
         """At most three http or https addresses, one per line, blank lines dropped and each
         line stripped (Rulings 361, 376). An error names the line, counted as typed."""
@@ -497,6 +542,12 @@ class AppearanceForm(forms.ModelForm):
         elif self.cleaned_data.get("remove_logo"):
             appearance.logo, appearance.logo_type, appearance.logo_dark_plate = None, "", None
             appearance.logo_height = 0
+        # A new font wins over the remove tick, as a new logo does (Ruling 5028).
+        new_font = self.cleaned_data.get("heading_font_upload")
+        if new_font:
+            appearance.heading_font_file, appearance.heading_font_type, appearance.heading_font_name = new_font
+        elif self.cleaned_data.get("remove_heading_font"):
+            appearance.heading_font_file, appearance.heading_font_type, appearance.heading_font_name = None, "", ""
         self._apply_cover(appearance)
         if commit:
             appearance.save()
