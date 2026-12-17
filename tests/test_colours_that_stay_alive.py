@@ -781,7 +781,7 @@ OFF_WHITES = ["#fffff0", "#fffdd0", "#f5f5dc", "#faf0e6", "#fdf5e6", "#fff8dc", 
 
 def near_the_greys() -> list[str]:
     """Every colour within 16 levels of a grey in red and blue (green the grey), the grey in steps of
-    four: 5,184 colours, from the greys out to chroma .07."""
+    four: 4,940 colours, from the greys out to chroma .056."""
     found = []
     for grey in range(0, 256, 4):
         for red, blue in product(range(-16, 17, 4), repeat=2):
@@ -790,9 +790,11 @@ def near_the_greys() -> list[str]:
 
 
 def test_near_greys_and_off_whites_keep_the_dark_band():
-    """Ruling 4761a's sweep: every off-white above and every near-grey (chroma below .04) takes
-    round 82's dark band, and so does every colour closer than ΔE .02 to one of them, so a near-grey
-    and a colour that looks almost the same never get different kinds of band."""
+    """Ruling 4761a's sweep: every off-white above and every near-grey (chroma below .04: 4,908 of
+    the 4,940) takes round 82's dark band, and so does every colour closer than ΔE .02 to one of them
+    (280,767 pairs), so a near-grey and a colour that looks almost the same never get different kinds
+    of band. Before, 217 near-greys took the light band, 15,282 of these pairs differed, and 12 of the 16
+    off-whites (all but ivory, linen, floral white and seashell) had a light band."""
     for colour in OFF_WHITES:
         assert not light_kind(colour), colour
     colours = [(colour, _oklch(colour), light_kind(colour)) for colour in near_the_greys()]
@@ -808,7 +810,7 @@ def test_near_greys_and_off_whites_keep_the_dark_band():
             if other != colour and colour_distance(colour, other) < 0.02:
                 pairs += 1
                 assert other_kind == kind, (colour, other)
-    assert pairs > 10000
+    assert pairs == 280767
 
 
 def test_the_second_colours_dark_edge_keeps_its_hue():
