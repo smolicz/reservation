@@ -125,9 +125,10 @@ form, and **See the previews** at the top jumps there.
     heading **Upcoming sessions** is still in view. Beside: on a computer the picture sits
     beside the welcome text in one card; on a phone (and in the narrow preview) it is the
     card's picture above the text. With neither welcome text nor logo it is the band.
-    Paste a long welcome text (several paragraphs): on a computer the picture keeps its
-    shape at the top of the card and the text runs on beside it, never a thin stretched
-    strip. Printing shows no picture in any of the three.
+    With a headline and two lines of text the picture reaches the card's lower edge. Paste a
+    long welcome text (several paragraphs): on a computer the picture grows only until it is
+    a little taller than wide (4 : 5), stays at the top of the card, and the text runs on
+    below it, never a thin stretched strip. Printing shows no picture in any of the three.
     Then, under **Colours of the picture**, choose **Soft tint**: the picture takes on a
     breath of the club colour. **Club colours**: its darks become a deep shade of
     the club colour and its lights a pale one, like a two-tone poster. Try it with a dark

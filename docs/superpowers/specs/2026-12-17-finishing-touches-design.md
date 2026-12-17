@@ -101,3 +101,84 @@ forced colours; axe clean.
 
 - Ruling 2067 (round 64's review) for the separator; Ruling 1442 (round 58's review) for the
   stretch it amends.
+
+## 6. What was built (Rulings 2080a–2080k)
+
+Three commits, one per task, test first; site.css is byte for byte (20,190 bytes, its SHA as
+pinned). signs.css is 1,438 bytes of 1,500, cover.css 1,498 of 1,600. No new words.
+
+- **2080a — the round-64 spec gets two lines.** As 1442's spec gets one, Ruling 2024 there
+  says that 2068 amends it (`any_mark`; pages with neither a sign nor a colour get no new
+  bytes) and 2067 that 2068 does the same before a dot.
+- **2080b — the «·» before «+N» stays, even where «+N» wraps.** Ruling 2071 keeps it, as the
+  «+N» label has no mark. At 320 px a «More sessions» card on the session page ends a line
+  with «Draussen im Wald ·» and starts the next with «+1», as between two labels without a
+  mark. Accepted.
+- **2080c — two more tests re-stated (beyond 2074's list).** Both are byte-for-byte tests
+  whose fixtures have colours, so their coloured pages now link signs.css.
+  `test_category_colours.py::test_no_colour_gives_the_markup_as_before` takes the link out
+  along with the dots (on the session page with its line break), and checks that the plain
+  pages have none. `test_dates_on_one_card.py::test_the_pages_without_kinds_are_served_as_before_round_63`
+  takes the one link out with `without_round_73` before hashing, as `without_round_66` does
+  for round 66, so the round-63 hashes stand unchanged.
+- **2080d — how 2074's tests were re-stated.** `test_the_link_only_where_a_sign_shows` is now
+  `…_where_a_sign_or_a_dot_shows`: a colour-less club for «neither», then the same club with
+  a colour this version does not know («mauve»: no dot, no link), then one dot in the row is
+  enough, as one sign was. The byte-for-byte page test now has two halves. Signs removed and
+  colours kept, the badges become dots and the link stays. With neither (or only unknown
+  values), the marks and the link go. New: `test_a_colour_alone_brings_the_link` (the home
+  page, a category's page whose chosen category has no colour, a session page, the editor's
+  home preview) and `test_any_mark_is_a_sign_or_a_colour_of_the_table`. The «+N» case
+  (`four_and_plain`) loses Bbb's red, because a drawn dot would bring the link and make the
+  «+N» and one-count tests prove nothing. `test_a_sign_or_a_colour_behind_the_plus_brings_no_link`
+  and the editor's counterpart now run once for a sign and once for a colour behind «+1».
+  `test_signs_cost_no_query` only renames the stub to `any_mark`. The two caps only loosen,
+  so they cannot fail first: the old 1,400 is below the new 1,438 bytes. The «+N» tests also
+  pass before (they guard against counting labels that are not drawn).
+- **2080e — the tick-box line's place.** It goes right after
+  `.aligned [role=group] label{width:auto;min-width:0}`, the radio groups' label rule: top
+  level and before the container's two lines. The container block's text is now pinned by
+  its SHA-256. Below 768 px Django's responsive.css comes later and its `flex: 1 0` wins.
+  The labels are then as before: 347 px wide at 390, and only «Eine kleine Feier, wenn eine
+  Anmeldung bestätigt wird» takes two lines.
+- **2080f — `sizes` for beside stays (Ruling 1443).** It gives the width a 16:9 photo is drawn
+  at in the 4 / 3 box, which is still the least the box is. A taller box crops the photo by
+  its height and draws it up to 5 / 3 as wide. With the two files (640 and 1,600 px), the
+  worst case is the 640 px file where the larger would be sharper. One such case: one pixel
+  per point, picture cards at 800 px, a very long text, a 465 px high box, a photo drawn
+  827 px wide. Accepted, as 1443 accepted the portrait photo. Changing `sizes` would send
+  the large file for every short welcome.
+- **2080g — the stretch, as built.** In the 48rem block: `container-type: inline-size` on
+  `.welcome-beside`; on its `.cover`: `place-self: stretch; aspect-ratio: auto;` the
+  `min-height` and `max-height` of 2073, and `position: relative`. Then
+  `.welcome-beside .cover img { position: absolute; inset: 0; }`. tint.css's overlay still
+  paints over the photo (it comes later in the tree), and its duotone blend still works
+  inside the isolated cover.
+- **2080h — measured in Chromium, 1,280 px.** The list layout has W = 500 and P = 260;
+  picture cards have W = 980 and P = 500. Plain welcome: card 199, picture 260 × 195 (0.75),
+  as before. Headline with two lines: before, the card was 215 and the picture 195, leaving
+  a 16 px strip. Now the picture is 260 × 211 (0.81) and meets the card's lower edge (0 px).
+  1,003-character welcome: the picture is 260 × 325 (1.25) at the top and the text runs on.
+  With picture cards it is 500 × 573 (1.15), filling a 577 px card; at 800 px it is
+  372 × 465 (1.25). Card heights are unchanged in every case. Below 48rem (390, 320) every
+  number is as before. 1,440 matches 1,280, as both layouts have reached their widest.
+- **2080i — the focus and a portrait photo.** I put a 900 × 1,600 striped photo in the
+  picture and measured the box's colours (red at the top, green in the middle, blue at the
+  bottom). Focus top shows red, middle green and bottom blue, both at 1,280 and at 390. With
+  it, the cards stay 199 / 215 px as with a landscape photo, so the photo's own height
+  never drives the row.
+- **2080j — no dangling «·», measured.** With three coloured categories that wrap, at 320,
+  390, 1,280 and 1,440: before, at 390, five «·» ended a line on the home page and five on
+  the session page. After, none at any width, and signs.css is linked. Where two labels with a dot share a
+  line, the gap is 13.9 px, as with signs. Signs alone, and signs mixed with dots, are as
+  before (no «·» at a line's end). Neither signs nor colours: no signs.css, and the «·»
+  between plain labels as before. The check database's stored raw colours («#f4b6c2») are
+  not known to this version: no dot, no link. The editor's home preview links the sheet with
+  colours and not without them.
+- **2080k — light, dark, forced colours, axe.** On the home page, the session page and the
+  Appearance editor, at 390 and 1,280, and for the picture beside in both layouts, with no
+  tint, soft and duo, at 320, 390 and 1,280: axe found nothing and nothing scrolls sideways.
+  The one exception is the editor in forced colours at 1,280. There axe reports the
+  sidebar's current link (`a[aria-current="page"]`) for contrast. Django's category list
+  reports the same in the same mode, so it predates this round.
+
