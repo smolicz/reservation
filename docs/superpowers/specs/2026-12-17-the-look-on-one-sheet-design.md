@@ -312,3 +312,101 @@ Follow `tests/test_poster.py` (urls, 403, anonymous redirect), `tests/test_year.
 ### 4139 - Port and server
 
 No dev server was started; nothing was run on 8734 or 8262. The only scripts run were `bc86/calc.py` (pure Python on `theming.palette`).
+
+## 4. What the builder decided (Rulings 4150a–4150t)
+
+Built on ab3c469 with the coordinator's merge repair f0801e8 cherry-picked first, test-first, one
+commit per plan task. Measured in Chromium on the dev server (a migrated copy of the check
+database, a 400 × 200 px PNG logo with its dark plate), at a device pixel ratio of 2. «Height» is
+the sheet's printed content at A4's 180 mm width; the page holds 267 mm:
+
+| Look | Language | Height | A4 pages | Sideways at 1280 / 390 | axe |
+|---|---|---|---|---|---|
+| default green, follow the device | en | 203.9 mm | 1 | none / none | 0 |
+| yellow `#f2c400`, club-colour header, second `#1d3557`, glow, dots, tinted | en | 225.6 mm | 1 | none / none | 0 |
+| `#1f4e8c` always dark, outlined, bold cards, round, Nunito | en | 207.3 mm | 1 | none / none | 0 |
+| 4144's worst case (below) | en | 240.4 mm | 1 | none / none | 0 |
+| 4144's worst case | de (the spec's German) | 260.0 mm | 1 | none / none | 0 |
+
+The worst case: a 60-character club name, a logo, `#cc5500` (drawn darker as button, link and
+outline), second `#777777` (drawn darker), the glow, always dark, a header in the second colour
+with waves and the wave edge, round corners, outlined buttons, bold cards, Atkinson Hyperlegible
+Next with Literata headings, larger text, and a planned style running. The German was checked
+with a scratch catalogue outside `locale/` (never staged) holding the spec's German and the
+builder's where the spec gives none (all in `tests/test_german_round86.py`); with it the 69 German
+tests pass, the A4 one included.
+
+- **4150a – The base.** Round 84's fix met round 85's rename in `theming/thumbs.py` (a NameError
+  `coloured`, four failing tests in test_button_style.py) and round 79's sticky button hid bold's
+  shadow at 1280 px; the builder's own identical repair was dropped for the coordinator's f0801e8.
+- **4150b – The row.** `Appearance.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]`, as
+  `Appearance.load` does without its cache: a site whose look was never saved gets the sheet of
+  the default look, not a 404. The logo's bytes are read alone, fresh, for its size and weight.
+- **4150c – The chosen colour.** `Theme.accent_colour` is `normalize_hex(accent)`: lower case, six
+  digits; a row written outside `save()` with an unreadable colour shows the default, as the
+  palettes take it. Shown in capitals (`#1F6F5C`), as design tools write codes.
+- **4150d – Notes by role.** «Made darker so the text on it stays readable.» on the buttons only
+  where they draw the club colour (filled and bold) and on the header in the club colour; tinted
+  and outlined buttons draw a tint or a line, so no note. The second colour and its header say
+  darker or lighter (a new msgid, «Made lighter so the text on it stays readable.»: a dark
+  second colour can be lightened). «The pages draw this colour as chosen.» only when the light
+  buttons and links and, with dark pages, the dark ones all equal it.
+- **4150e – The buttons' swatch by style.** Filled and bold: the club colour as drawn with its
+  text colour. Tinted: the tint with its words («Text on it»). Outlined: the outline colour drawn
+  as a line on the card colour, with its words; the code is the line's.
+- **4150f – Extra codes.** «Text on it» (header, second colour, tinted and outlined buttons),
+  «Outline» (the second colour's edge) and «Pattern» (when the header draws one; a stripe on the
+  block shows it).
+- **4150g – The glows** are two small swatches inside «Page background», each with its code,
+  channels and Copy: a row less on A4.
+- **4150h – The grid.** Rows: the page, the cards, the club colour, the second colour, and «Club
+  colour as chosen» only when drawn otherwise; no header row (the band is always the cards', the
+  club colour or the second colour). Columns: page text, club-colour text, white, dark (the
+  palette's ink); quiet text is not a column. A colour on itself is «–». The dot marks the text
+  colour the pages put on that background.
+- **4150i – The grid on paper.** Each cell prints its ratio and mark; the words («good» …) stay on
+  screen and for screen readers, and the key under the table names the marks in words. This, the
+  icons' names beside them and the look's picture at 1.5× on paper (2× on screen, not 2.5×) put
+  the German worst case on one page.
+- **4150j – The dark section** sits beside the grid as one row per colour (chip, role, code,
+  channels; on screen Copy on a second line), with the three pairs' ratios under it. Titles per
+  mode as 4131: «On the pages and on paper» / «On dark screens»; always dark: «On paper and in
+  emails» / «On the pages»; always light: no section, and the editor's own line «Dark mode is off:
+  devices in dark mode get the light page too.» (already German).
+- **4150k – Copy.** Outlined in the link colour, 44 px high, so twenty buttons do not outshout the
+  colours. The status is a visible line at the bottom of the window (`role="status"`, emptied
+  first), not `class="vh"` as 4130 says: a sighted helper who clicks Copy should see it worked,
+  as admin-share.js's status is visible.
+- **4150l – Fonts.** One row «Text and headings» when they are the same, else «Text» and
+  «Headings»; each with a sample («Games afternoon for young and old», a new msgid, plus the
+  digits for the text font), «Where to get it:» with the OFL's address and the licence file on
+  one line. Standard: «The device's own font. Nothing to install. For print, a similar plain font
+  such as Arial.» The samples are in the page's language, so no `lang` of their own.
+- **4150m – Sizes** on one line («Heading: 34 px, bold (26 px on phones) · Subheading: 20 px,
+  bold · Text: 16 px»); with larger text a note in the editor's words: «With the text size
+  “Larger”: heading 38 px, subheading 23 px, text 18 px.»
+- **4150n – Logo tiles.** «On the page», then the band: the second colour with that header, else
+  the club colour (as the header draws it, or as the buttons do with a light header), always on
+  the white plate; «On a dark page» only with dark pages, on the plate only with
+  `logo_dark_plate`. Download «Download the logo (PNG, 400 × 200 px, 1 KB)», named
+  `<club-slug>-logo.png|jpg|webp`; no logo: «No logo uploaded yet. → Logo», to the editor's field.
+- **4150o – Icons.** 512 px and Apple's 180 px, downloaded as `<club-slug>-icon-512.png` and
+  `-icon-180.png`; while a plan runs «As the site shows it today.» under them.
+- **4150p – Shapes.** Corners drawn as a card holding a «Sign up» button; the cards drawn with
+  their real line and shadow, soft cards by name only; the button in its style with round 84's
+  colours; the header as a strip with its pattern (site.css's tile sizes, pinned) and its edge
+  (edge.css's masks without `@media screen`, so they print). A straight edge is «Straight edge».
+- **4150q – The editor's link** is in the tools row after «History», for viewers too, with the
+  «(opens in a new tab)» words already German.
+- **4150r – The overview picture** links look-thumb.css; round 69's test that no other template
+  names it now names the sheet too (tests/test_look_thumb.py, Ruling 4128).
+- **4150s – No byte cap moved.** site.css, signup-bar.css, appearance-admin.js, look-code.js,
+  admin-share.js, look-mix.js and tint.css untouched; the sheet's CSS and script live in its
+  template. Every theme's CSS is byte for byte (the hash pins hold).
+- **4150t – Not done.** No CMYK (4124); no designer names (4141); the German is the main
+  session's (4148): the builder's proposals for strings the spec does not give are «Heller
+  gemacht, damit der Text darauf gut lesbar bleibt.», «Text darauf», «Umrandung», «Mit feiner
+  Papierstruktur.», «Seitentext», «Text in Vereinsfarbe», «Auf Papier und in E-Mails», «Auf den
+  Seiten», «Spielnachmittag für Jung und Alt», «Für den Druck eine ähnlich schlichte Schrift wie
+  Arial.», «%(size)s px, fett (%(phone)s px auf Handys)», «Mit der Schriftgrösse «Grösser»: …»,
+  «Auf der zweiten Farbe», «Text und Überschriften» and «Überschriften».
