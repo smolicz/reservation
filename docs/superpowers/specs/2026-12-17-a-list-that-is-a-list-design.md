@@ -1,0 +1,298 @@
+# Round 91: a list that is a list («Eine Liste, die eine Liste ist»)
+
+Date: 2026-12-17. Rulings 4601–4609; builder check 4621… (§3); main session 4640…;
+built 4660a… (§4).
+
+## 1. Why
+
+«List» is the default layout of the home page (Ruling 239) and is meant to be the compact
+one. On a phone it is not. Measured in Chromium at 390 × 844, German, the r15check data, the
+green default look, list layout, DPR 1 (the critique's findings 3, 4, 8 and 9, each checked
+against the code):
+
+- **Rows as tall as picture cards.** The three rows measure 461, 370 and 399 px (Larger text
+  576, 451, 487); picture cards on the same page measure 434–480. Below 32rem site.css puts the
+  session picture across the top of the row as a 3:1 strip (316 × 105 px, Ruling 19), then the
+  4rem date tile beside a text column of 236 px (217 px with Larger text), where title, time,
+  place, fee, categories and chips each take a line or two. The home page is 3,686 px tall
+  (4,352 Larger).
+- **The series row is a block.** Under a card with eleven further dates, eight chips and
+  «+3 weitere» take four rows: 233 px at 390 in either layout (the critique measured 179 on
+  another day, with fewer year chips) and 285 px in a 320–331 px card column at 1024–1280. In December every January chip
+  carries the year («Do 7.1.2027», 111–121 px wide against 75–92 px without it, Ruling 2926).
+- **«Weitere Termine» takes two rows on the session page** at every width from 320 to 1280:
+  the chips, then «Alle 11 Termine» on a line of its own (Ruling 1963's `<summary>`,
+  `display:list-item`, `line-height:2.3`), 130 px in all.
+- **A blank band above the form.** The sign-up bar is `position:sticky` inside
+  `.before-signup`; signup-bar.js hides it with `visibility:hidden` while the form is in view,
+  and the hidden bar keeps its slot (Rulings 3422, 3450c: «about 100 px stay blank … the price
+  of nothing jumping»). Measured: 92 px between the capacity line and the form.
+
+Where this round departs from the critique:
+
+- **No picture at all in a compact row**, not a 56 px square: at 320 px with Larger text a
+  3rem tile and a square leave the title under 7.5rem (Ruling 19's own argument, still true).
+- **Two chips and «Alle N Termine» on the home page, decided on the server**, not «three or
+  four by container width»: with the month overview each chip carries the id a day in the
+  calendar links to, and a chip hidden by a container query would swallow that jump.
+- **The year on a chip only when it is a year or more away**, so turn-of-year chips stay
+  narrow; the critique left the year rule alone and asked for one row anyway.
+
+## 2. Rulings
+
+- **4601 — a compact row on a phone.** A new sheet, `signups/static/signups/rows.css`
+  (screen only; cap 1000 bytes; 937 as drafted), turns each list row below 32rem (the width at
+  which site.css switches from the strip to the square) into one flex row: the date tile, 3rem
+  wide, beside the title; time, place, fee and categories flowing after them on one or two
+  lines at .9375rem; the chips on a line of their own. The markup of `_session_row.html` does
+  not change: `.session-text` becomes `display:contents`, so its parts join the card's own flex
+  row in source order (a `<span>` has no role, so the reading order and the accessible name of
+  the card's link stay as they are). From 32rem up, and in print, rows are as today. The
+  sheet, exactly (the builder may only format it):
+
+  ```css
+  @media screen and (max-width: 31.99rem) {
+    .session-list .session-card { align-items: center; gap: .125rem .75rem; padding: 1rem; }
+    .session-list .session-text { display: contents; }
+    .session-list .date-tile { width: 3rem; padding: .3rem 0 .35rem; margin-bottom: .25rem; }
+    .session-list .date-tile .wd { font-size: .6875rem; }
+    .session-list .date-tile .day { font-size: 1.375rem; }
+    .session-list .date-tile .mon { font-size: .75rem; }
+    .session-list .session-text > strong { flex: 1 1 calc(100% - 3.75rem); margin: 0 0 .25rem; }
+    .session-list .session-text > .meta { font-size: .9375rem; gap: .375rem; }
+    .session-list .session-text > .chips { flex: 1 1 100%; margin-top: .375rem; }
+    .session-list .session-thumb { display: none; }
+  }
+  ```
+
+  Linked where list rows are: on the home page in the slot cards.css has today,
+  `{% if theme.layout == "cards" %}…cards.css…{% elif sessions %}<link … rows.css>{% endif %}`
+  (picture-card pages and pages without sessions keep their bytes); on the session page, on a
+  line of its own right after the dates.css line, `{% if more_sessions and not preview_mode %}`
+  («More sessions» uses the same partial and measures 339 and 248 px today).
+
+  Measured with the sheet (cards are the `.session-card` links; the series row is separate):
+
+  | width | Standard, px | Larger text, px |
+  |---|---|---|
+  | 320 | 281, 225, 219 | 370, 279, 301 |
+  | 360 | 259, 219, 219 | 316, 253, 246 |
+  | 390 | 233, 219, 194 (was 461, 370, 399) | 316, 253, 246 (was 576, 451, 487) |
+  | 430 | 233, 194, 194 | 291, 246, 246 |
+  | 600, 1280 | as today | as today |
+
+  At 390 the home page is 2,942 px (was 3,686), 3,420 with Larger text (was 4,352); «More
+  sessions» 233 and 219 (was 339, 248). The 233 px row is the one with three chips on two
+  lines (Heute, Beispiel, Ausgebucht – Warteliste offen); every row with one line of chips is
+  under 220 px. No sideways scrolling at any width.
+- **4602 — no picture in a compact row.** The thumb is `display:none` below 32rem; a lazy
+  image that is not displayed is not fetched, so phones also save the download. Reasons: the
+  list is for scanning dates and times; a club that wants its pictures large on phones has
+  «Bildkarten» (picture cards are unchanged); the session page's own picture is unchanged; and
+  a square beside the title costs the title its width (4601's 320 px Larger-text row). Ruling
+  19's 3:1 strip is withdrawn for the list. The session editor's crop preview «In the list on
+  phones» (`signups/admin.py` `FRAMES`, the `strip` frame, 12rem × 3:1) shows a crop families
+  no longer see: it goes, with its `.picture-frame-strip` rule in
+  `admin/signups/session/change_form.html`; the preview keeps «On the session page» and «In
+  the list on larger screens». Its msgid becomes unused (no new words).
+- **4603 — the year on a chip when it is a year or more away.** `chip_date` writes the year
+  only when the local date is on or after the same day of next year (seen on 29 February,
+  that day is 1 March), so within the coming twelve months each day and month happens once
+  and needs no year; «Do 7.1.» seen on 17 December means next January. Farther dates keep «Sa 1.1.2028»
+  (the msgid and its context «date chip, another year» stay). The screen-reader text keeps the
+  full date with the year. Replaces Ruling 2926's «not this year's» and the year cases of
+  2952d.
+- **4604 — the home page's series row: two chips and «Alle N Termine».** With up to three
+  further dates every date is a chip, as today. With more, the first two are chips and the
+  third chip is a link «Alle N Termine» to the page «+N more» links to today (the first date's
+  page, the next date's when the first is under way) with `?dates=all#other-dates` (Ruling
+  3452d), where «Alle N Termine» opens. N is the number that page's own «Alle N Termine» shows:
+  the further dates, one fewer when the card's session is under way. The words are the
+  existing msgid «All %(count)s dates» (context «date chip»; German «Alle %(count)s Termine»);
+  «+%(count)s more» goes. With the month overview, the dates from the third on keep their ids
+  as empty spans in that chip's `<li>` (as dates past the eighth do today), and dates.css's
+  `.dates :target ~ a` outlines the chip. The chip wraps to two lines like a date chip (4605's
+  rule). Both layouts (the row is the same under a list row and a picture card). Replaces
+  1902's «at most eight chips … +N more». Measured: one row, 73 px, at every width from 320 to
+  1280 (Standard), 81 px with Larger text from 360 up; at 320 with Larger text it wraps to two
+  rows (142 px), the fallback.
+- **4605 — the session page's «Weitere Termine» in one row.** «Alle N Termine» (the existing
+  `<details>`) ends the chips' row as a chip of at most two lines; opened, its list takes the
+  row's place as today. dates.css, the «All N dates» block replaced by:
+
+  ```css
+  #other-dates:has(details) { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+  #other-dates:has(details) > .dates-label, .all-dates[open] { flex: 1 0 100%; margin: 0; }
+  .date-more, .all-dates summary { max-width: 6.5rem; white-space: normal; text-align: center; }
+  .all-dates summary { display: list-item; align-content: center; cursor: pointer; }
+  .all-dates[open] summary { margin: .25rem 0 .5rem; }
+  .more-dates:has(.all-dates[open]) > .dates { display: none; }
+  @container (width < 40rem) { #other-dates:has(details) > ul > :nth-child(4) { display: none; } }
+  @container (width < 30rem) { #other-dates:has(details) > ul > :nth-child(3) { display: none; } }
+  @container (width < 17.5rem) { #other-dates:has(details) > ul > :nth-child(2) { display: none; } }
+  ```
+
+  The new 17.5rem step is for Larger text at 320 px (a container rem is the root's 18 px
+  there). The summary keeps its marker and is 44 px tall at least (`.date-chip`); one English
+  line («All 11 dates» fits in 6.5rem at some counts) is centred by `align-content`. dates.css
+  grows from 1,918 to 2,394 bytes: its cap goes from 2000 to 2400. Measured: one row (73 px;
+  81 with Larger text) at 320, 360, 375, 390, 412, 430, 600 and 1280, Standard and Larger
+  (was 130); two chips and «Alle» below 30rem, three to 40rem, four above. Amends 1963 (the
+  summary below the chips), 3423 and 3450d (the steps' room), 3452c (steps measured with a
+  year: a chip a year or more away may still push «Alle» onto a second line; accepted).
+- **4606 — the bar is fixed, and leaves no band.** signup-bar.css: the bar is
+  `position:fixed` at the screen's foot, inset like the page's column
+  (`inset:auto max(1rem, (100% - var(--col)) / 2) 0; width:auto`), so hidden it takes no
+  room; `.before-signup`'s 1rem bottom padding (the parking space) goes; the footer gains
+  `padding-bottom: calc(5rem + env(safe-area-inset-bottom))` on narrow screens, so the page
+  ends above the bar (padding on `body` would leave a band of page colour under the footer).
+  Kept: `scroll-padding-bottom:5rem` (a focused field never under the bar, WCAG 2.4.11), the
+  safe-area padding, the radius, the shadow (`0 -2px 12px rgb(0 0 0 / .12)`, test_button_style
+  counts it), the focus ring, forced colours, «hidden from 48rem and in print», the script.
+  Exactly:
+
+  ```css
+  @media (max-width: 47.99rem) {
+    html { scroll-padding-bottom: 5rem; }
+    .site-footer { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+    .signup-bar {
+      --r: min(var(--radius-button), var(--radius));
+      position: fixed; inset: auto max(1rem, (100% - var(--col)) / 2) 0; z-index: 1; width: auto;
+      padding-bottom: calc(.625rem + env(safe-area-inset-bottom));
+      border-radius: var(--r) var(--r) 0 0;
+      box-shadow: 0 -2px 12px rgb(0 0 0 / .12);
+    }
+  }
+  ```
+
+  The sheet is SHA-pinned (test_the_session_page.py
+  `test_the_bars_sheet_stays_as_it_was`): the pin goes, replaced by a cap of 1100 bytes (1,036
+  as drafted) and tests of these declarations. Measured at 390 (and 320, both text sizes): the
+  gap above the form 24 px (27 Larger; it was 92), which is the capacity line's own margin; the
+  bar 358 × 52 at the bottom, visible at the top of the page, hidden with the form in view,
+  visible again at the page's end, where the footer's last link ends 64 px above it; nothing
+  moves when it hides (the form's top is the same before and after). Without script the bar
+  always shows and the footer's padding keeps the page's end clear. Tab order is unchanged
+  (the bar is still before the form in the source). Replaces 3422's «its space stays» and
+  3450c's «about 100 px stay blank»; 627/630/721's «settles above the form» stays amended.
+- **4607 — what stays byte for byte, and the proof.** site.css, cards.css,
+  `_session_row.html` and the templates' other lines are untouched. Pages that change:
+  - a home page in the list layout with sessions, and a session page with «More sessions»:
+    one `<link>` to rows.css;
+  - a home page with a kind of four or more further dates (either layout): its series row;
+  - any page with a chip less than a year away in the next calendar year: that chip's text.
+
+  A new helper `before_round_91(html)` in tests/test_card_style.py takes the rows.css link
+  out, asserting it is there exactly once on list home pages with sessions and session pages
+  with «More sessions» and nowhere else; every byte-for-byte page test applies it after the
+  earlier helpers (test_card_style, test_dates_on_one_card, test_heading_font, and the ones
+  rounds 85–88 added). A pinned page whose fixture has a series of more than three further
+  dates or a near next-year chip is re-pinned only with its diff, limited to that row, in §4.
+  Picture-card pages without such a series, list pages without sessions and session pages
+  without «More sessions» keep their pins as they are. The static sheets (dates.css,
+  signup-bar.css) change no page's bytes.
+- **4608 — the tests.** In tests/test_a_list_that_is_a_list.py unless named:
+  - rows.css: the declarations above, cap 1000, linked exactly where 4601 says (both
+    layouts, with and without sessions, preview included, session pages with and without
+    «More sessions»);
+  - Chromium at 320, 360, 390 and 430, German, both text sizes, and with round 88's Large and
+    Capitals headings: every list row with one line of chips ≤ 220 px at 390 Standard, ≤ 320
+    with Larger text, the title's left edge right of the tile, no thumb displayed and no image
+    request for it, no sideways scrolling; at 600 the row is as today (the square shows);
+  - `chip_date` at 17 December 2026: 7 January 2027 without the year, 17 December 2027 with
+    it, 16 December 2027 without; seen on 29 February 2028, 28 February 2029 without it and
+    1 March 2029 with it; the local date decides (2952d's 00:30 on New Year's Day);
+  - the series row: 3 further dates give 3 chips and no «Alle»; 11 give 2 chips and «Alle 11
+    Termine» linking to `?dates=all#other-dates`; under way gives «Alle 10 Termine» and the
+    next date's page; with the overview the ids of the third to eleventh date are in the
+    «Alle» chip's `<li>`; Chromium: one row at 320–1280 Standard;
+  - «Weitere Termine»: one row (all items share one top within 2 px) at the widths of 4605
+    in German and English, both text sizes; opened, the list replaces the chips;
+  - the bar: the gap above the form ≤ 28 px at 390 both text sizes; the bar's rectangle at
+    the viewport's bottom, inside the column; hidden with the form in view and the form's top
+    unchanged; at the page's end the footer's links above the bar; with focus on the bar it
+    stays (3452 tests keep passing);
+  - test_admin_pictures: two frames.
+- **4609 — the words.** No new strings. The home chip reuses «All %(count)s dates»; give it a
+  `# Translators:` comment («on the home page, the last chip under a card when it shows only
+  the first two further dates: a link to every date, e.g. "All 11 dates"»). «+%(count)s more»
+  (context «date chip») and «In the list on phones» become unused; the main session drops
+  them from the .po. No `test_german_round91.py` is needed: a test renders the German home page
+  and finds «Alle 11 Termine». README («Layout of the home page»): «On phones the list shows
+  each session as a compact row, without its picture; picture cards show the pictures.» and
+  the series row's two chips; docs/test-tour.md: the home page at 390 (rows, series row), the
+  session page (one row of dates, no gap above the form).
+
+## 3. Builder check (Rulings 4621–4639) and what the main session decided
+
+The read-only builder check binds over §2 where they differ; the main session's rulings bind over both.
+
+
+Measured in Chromium on a copy of the integ checkout with the draft applied (work copy `bc91/work`), full suite run on it: 40 failed, 10277 passed. The checkout was not touched.
+
+**4621 — Measured numbers stand, test limits do not.** The draft's row-height table reproduces exactly with the draft rows.css (390 S: 233/219/194; 390 L 316/253/246; 320 S 281/225/219; 320 L 370/279/301; baseline 461/370/399; page 3102 vs 3686). Hidden thumbs are not fetched (0 image requests). But with round 88 headings simulated, «≤220 px at 390 S for a row with one line of chips» fails: Large 233/259/194 (long German title 259), 390 L 331/291/262; Capitals 233/238/194, 390 L 316/268/246. Ruling: pin the limits as ≤265 at 390 S, ≤340 at 390 L, ≤330 at 320 S, ≤400 at 320 L (all with headings Large or Capitals), and test with Standard headings only; the Large/Capitals numbers go in the spec as a comment, not as a test. A 79-character German compound title: 317 at 320 S, 247 at 390 S, no sideways scroll.
+
+**4622 — `display:contents` on `.session-text` is safe.** Applied only to `<span class="session-text">` (no role, no tabindex, not a landmark). Chromium accessibility snapshot of the list is identical before and after. Add one test: the rule selects `.session-text` only, nothing with a role.
+
+**4623 — Ruling 4640 is overturned by measurement: no picture in compact rows.** A 3.5rem square at the end of the title row adds height: 390 S long-title row 225 vs 219 (title wraps to 3 lines, column 196 vs 264 px); 390 L 316/279 vs 316/253; 320 S 287/249/225 vs 281/225/219; 320 L 403/358/334 vs 370/279/301 with the title column down to 102 px (4–7 lines) — it breaks. 3rem square: still 390 S 223 vs 219 and 320 L 330 vs 279. So below 32rem the picture stays hidden (`display:none`; lazy hidden images are not fetched). The admin preview «In the list on phones» (the `.picture-frame-strip`) is removed as the draft says; the msgid «In the list on phones» and «+%(count)s more» become unused (no test checks .po for unused ids; leave them, do not compile-clean).
+
+**4624 — Fixed sign-up bar: keep the draft CSS, three facts to state.** (a) No `viewport-fit=cover` in base, so `env(safe-area-inset-bottom)` is 0: keep the `env()` padding as harmless, do not add `viewport-fit`. (b) Keyboard: JS hides the bar whenever any part of the form is within 16 px of the viewport, so it cannot cover a focused field (2.4.11); mobile browsers put fixed bars behind the keyboard; no-JS keeps `scroll-padding-bottom:5rem`. (c) No script: bar always shown, overlays the form bottom, page end reachable thanks to the footer padding (last footer link 76 px above bar at S, 81 at L). Print: bar `display:none`. Forced colours: the bar is ButtonFace/ButtonText with 2 px border (measured). Bar 358×52 at 390, 288 wide at 320, 59 high at Larger text. Gap above the form: 92 → 24 px for an open session.
+
+**4625 — The draft's «3452 tests keep passing» is wrong.** With a fixed bar, focus on the bar does not scroll the page. `test_the_session_page::test_on_a_phone_tab_onto_the_bar_keeps_it_and_enter_brings_the_form` fails (y stays 0). Ruling: Enter or click on the bar must scroll the form into view by script (`form.scrollIntoView({block:"start"})` on click of the bar link, keeping the href `#anmelden` as no-script fallback); update the test to press Enter and expect the form in view. `test_on_a_phone_the_bar_shows_only_while_the_form_is_out_of_view` must restrict its «never just above the form» check to `step["form"]["top"] > 0` (after passing the form the bar shows again).
+
+**4626 — signup-bar.css: the SHA pin becomes a cap.** `test_the_session_page::test_the_bars_sheet_stays_as_it_was` is replaced by declaration checks (`position:fixed`, `bottom:0`, no `sticky`) plus size cap 1100 B (measured 1036). `test_within_reach::test_the_sheet_is_small` cap 900 → 1100. `test_within_reach::test_below_48rem_the_bar_sticks_to_the_bottom`: `sticky` → `fixed`, drop the `.before-signup{padding-bottom:1rem}` assertion, assert the footer padding instead. site.css is untouched and its pin stays. Round 90 claims signup-bar.css unchanged and may add its own SHA pin: that pin must also become the same cap.
+
+**4627 — 4603 (year only when a year or more away): accepted.** Rule: year shown if date ≥ same day next year (29 Feb → 1 March). Chips are future-only (`other_dates` returns only not-started sessions), month headings already read «Januar 2027», screen-reader text keeps the full date. December/January with a German family: in December «Do 7.1.» is read as next January, which is correct; there is no ambiguity inside the year window. It also removes new-year flakiness from date-dependent tests. Round 89 emails (4404/4425 subject via `chip_date`) now omit the year for dates under a year away: update r89 text/tests that pin a year.
+
+**4628 — 4604 «Alle N Termine» chip: accepted; N counts all further dates** (rows, minus 1 when the card's own session is under way). Threshold >3 kept. For N ≤ 4 the target page shows chips without `<details>`; the label is still true. GET `?dates=all` is read-only; no CSRF or token change; no email change.
+
+**4629 — 4605 session-page «Weitere Termine» in one row: the draft step fails; use `<20rem`.** With the draft's 17.5rem step English gives 123 px at 320 S and 138 px at 360/375/390 L (117+103+8+117+8 = 353 vs container 354: zero slack). Ruling: replace the step by `@container (width < 20rem) { … :nth-child(2){display:none} }`. Measured then: 73 px (S) / 81 px (L) one row at all widths 320–1280, German and English; cost: one chip + «Alle» at 320 S and ≤390 L. dates.css stays under the 2400 B cap. Home series row (German): 73 px at 320–1280 S, 81 px L from 360, 142 px (two rows) at 320 L; English home series 127 at 320 S and 142 at 320/360 L (wrap fallback, accepted).
+
+**4630 — Called-off, past and series sessions.** Called-off and past sessions appear in no list row (views filter `cancelled_at__isnull=True`), but their own pages show «Weitere Termine» rows and load rows.css; no bar there. No change needed; add no test.
+
+**4631 — Page-hash helper `before_round_91`.** Strips the `rows.css` link (home: scripts block; session page: after dates.css) and nothing else. Apply it in: `test_card_style` (the two list pages; cards page unchanged), `test_dates_on_one_card` (`VARYING_1964` does not blank `<style>`: re-pin), `test_motion` (PAGES_NONE), and **`test_cover_style::test_the_band_page_is_byte_identical` (5 pages; missed by the draft)**. `test_heading_font` does NOT need the helper (draft wrong).
+
+**4632 — Admin strip removal.** Remove `strip` from FRAMES and `.picture-frame-strip` from change_form.html; update tests expecting three frames/captions.
+
+**4633 — German.** «Alle %(count)s Termine», «Weitere Termine» in Swiss spelling (no «ß»), formal «Sie» unaffected; the chip's visible text and aria-label both carry the count.
+
+**4634 — Accessibility.** Targets: chips and «Alle» link keep min 24×24 px (WCAG 2.5.8); focus ring unchanged; reduced motion — no animation added; forced colours — nothing relies on colour alone.
+
+**4635 — Fixture fragility.** Several Chromium tests have 1 px slack at 320 S; give those assertions 2 px tolerance and do not tune the CSS to the fixture.
+
+**4636 — Docs.** README «Layout of the home page» (~line 628) and docs/test-tour.md updated: compact rows, no picture below 32rem, fixed bar.
+
+**4637 — Round overlaps.** r88 (headings) see 4621; r89 4408 moves the full-session notice into the card, changing the full-state gap in 4624; r89 subject years see 4627; r90 SHA see 4626; r92 re-pins the same `test_dates_on_one_card` page hashes: build r91 first.
+
+**4638 — Security.** No state change on GET, no new token, no prefetch effect; the bar is a plain link.
+
+**4639 — Test update list** (existing tests to change):
+- test_admin_pictures: `test_change_page_with_picture_shows_frames_script_and_remove` (3 → 2 frames/captions)
+- test_copy_session: `test_a_failed_save_keeps_the_note_and_the_preview`, `test_the_add_form_previews_the_source_picture_and_offers_remove` (missed by draft)
+- test_german_round4: `test_previews_and_remove_in_german`
+- test_card_style: `test_soft_renders_the_pages_byte_for_byte_as_before[home-list-auto]`, `[session-list-off]` (use before_round_91)
+- test_cover_style: `test_the_band_page_is_byte_identical[fields0..4-list]` (5)
+- test_motion: `test_no_motion_renders_the_pages_byte_for_byte_as_before[home-list-auto-none/slide, preview-list-auto-none/slide, session-cards-auto-none/slide, session-list-off-none/slide]` (8)
+- test_dates_on_one_card: `test_a_chip_in_another_year_adds_the_year`, `test_the_chips_under_a_card_name_the_year_when_it_is_another`, `test_at_most_eight_chips_then_more`, `test_every_date_of_a_year_of_weeks_can_be_reached`, `test_more_dates_land_on_the_more_chip_with_the_overview`, `test_one_more_is_singular`, `test_the_chips_words`, `test_the_overview_s_hint_stays_and_more_says_how_many`, `test_the_pages_without_kinds_are_served_as_before_round_63[home, list, overview, session page]`, `test_the_sheet_is_small_and_has_its_rules` (cap 2000 → 2400)
+- test_german_round63: `test_the_card_s_chips_are_german`, `test_one_more_date_is_german_too` (missed by draft)
+- test_the_session_page: `test_more_on_the_home_card_asks_for_every_date`, `test_the_bars_sheet_stays_as_it_was`, `test_the_dates_sheet_keeps_a_narrow_row_to_one_line` (cap 2000 + container rules), `test_the_other_dates_take_one_row_and_open_the_rest_in_place[de]/[en]`, `test_four_dates_with_a_year_never_wrap_between_the_steps`, `test_on_a_phone_tab_onto_the_bar_keeps_it_and_enter_brings_the_form`, `test_on_a_phone_the_bar_shows_only_while_the_form_is_out_of_view`
+- test_within_reach (missed by draft): `test_the_sheet_is_small`, `test_below_48rem_the_bar_sticks_to_the_bottom`
+
+### What the main session decided
+
+- **4640 — (struck by 4623).** The main session had asked for a small square picture in a
+  compact row. The builder check measured that it adds height at 390 px (225 against 219 px) and
+  leaves a 102 px title column at 320 px with Larger text; compact rows show no picture, as the
+  draft said.
+- **4641 — the builder check stands.** Rulings 4621–4639 are accepted in full: the row limits of
+  4621 (≤ 265 px at 390 px Standard text, ≤ 340 px Larger, with Standard headings), the fixed bar
+  with the script and test changes of 4625 (a tap or Enter on the bar scrolls to the form; the
+  bar shows only while the form's top is below the window), the `<20rem` step of 4629, and
+  `before_round_91` where 4631 lists it.
+- **4642 — order.** Round 91 is built after round 90 and before round 92, which re-pins the same
+  page hashes in tests/test_dates_on_one_card.py.
+
+## 4. Built (Rulings 4660a…)
+
+Filled in by the builder once the round has landed: what was decided while building, every
+re-pinned page with its diff, and every test that moved.
