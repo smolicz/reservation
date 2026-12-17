@@ -167,8 +167,8 @@ def request_signup(session, *, name, email, adults, children, answer=None, now=N
 
     ``answer`` is the answer to the session's question; None when the form had no box. A
     pending sign-up sent again takes the new name, numbers and answer; without a box it
-    keeps its answer. A confirmed or waiting one only gets its link: nothing of it changes
-    (Rulings 1624, 1650e).
+    keeps its answer. A confirmed, waiting or cancelled one only gets its link: nothing of it
+    changes (Rulings 1624, 1650e); a cancelled one's carries the numbers (Ruling 2922).
 
     Returns (signup, created). NotificationError from the sender propagates.
     """
@@ -198,7 +198,10 @@ def request_signup(session, *, name, email, adults, children, answer=None, now=N
             signup.save(update_fields=fields)
         get_identity().start(signup)
     else:
-        get_notifier().send(signup, messages.build_message(messages.MANAGE_LINK, signup))
+        # A deregistered family is sent to the form to sign up again, with the numbers it
+        # just typed (Rulings 2901b, 2922).
+        rejoin = (adults, children) if signup.status == Signup.Status.CANCELLED else None
+        get_notifier().send(signup, messages.build_message(messages.MANAGE_LINK, signup, rejoin=rejoin))
     return signup, created
 
 
@@ -263,7 +266,10 @@ def cancel_signup(signup, now=None) -> int:
     return send_moved_up(moved)
 
 
-def rejoin_signup(signup, now=None) -> Signup.Status:
+def rejoin_signup(
+    signup, now=None, *, adults: int | None = None, children: int | None = None,
+    answer: str | None = None,
+) -> Signup.Status:
     """Undo a deregistration: a place when the party fits, else the end of the
     waiting list. Returns the new status.
 
@@ -271,6 +277,11 @@ def rejoin_signup(signup, now=None) -> Signup.Status:
     had a place returns to PENDING: the confirmation link gives it a place, and
     takes the payment first (Ruling 51). Getting a place clears the late flag;
     on the waiting list or unconfirmed it stays until then.
+
+    ``adults``, ``children`` and ``answer``, when given, are the form's: written with the
+    new status, so a party too big writes nothing; None keeps what is there, as an old
+    tab's post without numbers sends (Ruling 2921). A larger party that had a place gets
+    it without a new checkout, as ``change_numbers`` gives it (Ruling 2931).
     """
     now = now or timezone.now()
     with transaction.atomic():
@@ -279,8 +290,18 @@ def rejoin_signup(signup, now=None) -> Signup.Status:
             raise SignupClosed
         if signup.status != Signup.Status.CANCELLED:
             return Signup.Status(signup.status)
-        if _too_big(session, signup.party_size):
+        given = {
+            name: value
+            for name, value in (("adults", adults), ("children", children), ("answer", answer))
+            if value is not None
+        }
+        size = given.get("adults", signup.adults) + given.get("children", signup.children)
+        if _too_big(session, size):
             raise NotEnoughPlaces
+        if given:
+            for name, value in given.items():
+                setattr(signup, name, value)
+            signup.save(update_fields=list(given))
         if signup.confirmed_at is None:
             signup.status = Signup.Status.PENDING
             signup.cancelled_at = None

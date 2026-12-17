@@ -88,16 +88,21 @@ def render_html_email(
     return subject, html
 
 
-def build_message(kind: str, signup, *, note: str = "") -> Message:
-    """The email of this kind for one sign-up. ``note`` is the organiser's text (only NOTE reads it)."""
+def build_message(kind: str, signup, *, note: str = "", rejoin: tuple[int, int] | None = None) -> Message:
+    """The email of this kind for one sign-up. ``note`` is the organiser's text (only NOTE reads it).
+
+    ``rejoin`` is (adults, children) from the form a deregistered family sent again: the
+    manage link then carries them to the form to sign up again (Rulings 2901b, 2922). Numbers
+    only: private text never goes into an address."""
     # services imports this module, so these come in here.
     from signups.services import moves_up_automatically, would_wait
 
     theme = current_theme()
+    urls = signup_urls(signup)
     context = {
         "signup": signup,
         "session": signup.session,
-        "urls": signup_urls(signup),
+        "urls": urls,
         "club_name": theme.club_name,
         "moves_up": moves_up_automatically(),
         "note": note,
@@ -105,6 +110,9 @@ def build_message(kind: str, signup, *, note: str = "") -> Message:
     }
     if kind == CONFIRM:
         context["full_now"] = would_wait(signup)
+    if rejoin is not None:
+        adults, children = rejoin
+        context["rejoin_url"] = f"{urls.manage}?adults={int(adults)}&children={int(children)}#rejoin"
     with translation.override(settings.LANGUAGE_CODE):
         subject, html = render_html_email(
             kind, context, theme,

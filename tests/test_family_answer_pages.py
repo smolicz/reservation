@@ -104,10 +104,14 @@ def test_without_a_question_the_page_is_as_before(client):
     assert "id_answer" not in html and "answer.css" not in html and SECRET not in html
 
 
-def test_a_cancelled_signup_has_no_box_and_shows_no_answer(client):
+def test_a_cancelled_signup_shows_no_answer_as_text_but_the_box_to_sign_up_again(client):
+    # Ruling 2921: «Sign up again» asks for the numbers and the answer, which starts with the
+    # earlier one (it was no box at all before).
     signup = make_signup(make_session(question=QUESTION), status=CANCELLED, answer=SECRET)
     html = manage(client, signup).content.decode()
-    assert "id_answer" not in html and SECRET not in html and "answer.css" not in html
+    assert "answer-given" not in html and SHEET in html
+    box = re.search(r'<section id="rejoin">.*?<textarea name="answer"[^>]*>\s*(.*?)</textarea>', html, re.S)
+    assert box.group(1) == SECRET
 
 
 def test_changing_only_the_answer_writes_only_the_answer(client):

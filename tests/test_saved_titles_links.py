@@ -98,15 +98,18 @@ def test_no_notice_on_a_page_that_comes_back_from_a_post(client):
         assert response.status_code == 200 and "notice-ok" not in response.content.decode(), data
 
 
-def test_signing_up_again_is_a_plain_post(client):
+def test_signing_up_again_posts_to_its_own_section(client):
     su = make_signup(make_session(), status=Signup.Status.CANCELLED, confirmed_at=timezone.now())
     html = get(client, manage_url(su))
     # To the page's own path: the address it is on still ends in #deregister after the
     # redirect that deregistered, and the page signed up again would land there (Ruling 626n).
+    # Since Ruling 2921 the form has the numbers, so it lands at its own section, as
+    # «Change the numbers» does at #numbers.
     assert re.search(
-        rf'<form method="post" action="{manage_url(su)}"><input type="hidden" name="csrfmiddlewaretoken"[^>]*>\s*'
+        rf'<form class="card" method="post" action="{manage_url(su)}#rejoin" novalidate>'
+        r'<input type="hidden" name="csrfmiddlewaretoken"[^>]*>.*?'
         r'<button type="submit" name="action" value="rejoin">Sign up again</button>',
-        html,
+        html, re.S,
     )
     response = client.post(manage_url(su), {"action": "rejoin"}, **EN)
     assert response.url == manage_url(su)
@@ -143,13 +146,15 @@ def test_a_failed_change_says_error_in_the_title_and_shows_its_error_in_the_form
 
 
 def test_an_error_without_the_numbers_keeps_its_place_at_the_top(client):
-    su = make_signup(make_session(), status=Signup.Status.CANCELLED, confirmed_at=timezone.now())
-    with mock.patch.object(services, "rejoin_signup", side_effect=services.NotEnoughPlaces):
-        html = client.post(manage_url(su), {"action": "rejoin"}, **EN).content.decode()
+    # «Sign up again» has the numbers since Ruling 2921, and shows its error in its own
+    # section (tests/test_sign_up_again.py); deregistering has none, and its error stays on top.
+    su = make_signup(make_session())
+    with mock.patch.object(services, "cancel_signup", side_effect=services.SignupClosed):
+        html = client.post(manage_url(su), {"action": "cancel", "confirm": "1"}, **EN).content.decode()
     assert title(html).startswith("Error: ")
     page = main(html)
-    assert "There are not enough places left for that many people." in page
-    assert page.index("data-error") < page.index("Sign up again")
+    assert "This session can no longer be changed." in page and page.count("data-error") == 1
+    assert page.index("data-error") < page.index('<section id="numbers">')
 
 
 def test_a_session_closed_meanwhile_says_so(client):

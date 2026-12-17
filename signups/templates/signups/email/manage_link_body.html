@@ -1,7 +1,8 @@
 {% extends "signups/email/base.html" %}{% load i18n %}
 {% block content %}
 <p style="margin:0 0 16px;">{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}</p>
-<p style="margin:0;">{% if signup.status == "waiting" %}{% translate "You are already on the waiting list for this session. View, change or cancel your sign-up here:" %}{% else %}{% translate "You are already on the list for this session. View, change or cancel your sign-up here:" %}{% endif %}</p>
-{% translate "Manage my sign-up" as label %}{% include "signups/email/_button.html" with href=urls.manage label=label %}
+<p style="margin:0;">{% if signup.status == "waiting" %}{% translate "You are already on the waiting list for this session. View, change or cancel your sign-up here:" %}{% elif signup.status != "cancelled" %}{% translate "You are already on the list for this session. View, change or cancel your sign-up here:" %}{% else %}{# Translators: in the email to a family that deregistered from a session and then sent its form again; the link after it opens the form to sign up again, with the numbers just typed. #}
+{% translate "You deregistered from this session. To sign up again, open this link:" %}{% endif %}</p>
+{% if signup.status == "cancelled" %}{% translate "Sign up again" as label %}{% include "signups/email/_button.html" with href=rejoin_url|default:urls.manage label=label %}{% else %}{% translate "Manage my sign-up" as label %}{% include "signups/email/_button.html" with href=urls.manage label=label %}{% endif %}
 {% include "signups/email/_facts.html" %}
 {% endblock %}

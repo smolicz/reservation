@@ -2,7 +2,7 @@
 {% load i18n static %}{# Translators: put before the page's title (followed by a space) while the page asks whether to deregister or leave the waiting list. #}
 {% block title %}{% if confirming %}{% translate "Deregister?" %} {% elif numbers.errors or error %}{% translate "Error:" %} {% endif %}{% translate "Your sign-up" %} – {{ session.title }} – {{ club_name }}{% endblock %}
 {% block scripts %}{% if answer_box or answer_text %}<link rel="stylesheet" href="{% static 'signups/answer.css' %}">
-{% endif %}{% if editable and signup.status != "cancelled" %}<script src="{% static 'signups/steppers.js' %}" defer></script>{% endif %}{% endblock %}
+{% endif %}{% if editable %}<script src="{% static 'signups/steppers.js' %}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 <h1>{% translate "Your sign-up" %}</h1>
 {% if saved_people %}{# Translators: after changing the numbers of a sign-up. %(people)s is the new numbers, for example "2 adults · 1 child". #}
@@ -40,23 +40,20 @@
 
 {% if editable %}
   {% if signup.status == "cancelled" %}
-    {# To the path alone: after deregistering, the address ends in #deregister (Ruling 626n). #}
-    <form method="post" action="{% url 'manage' signup.token %}">{% csrf_token %}
+    <section id="rejoin">
+    <h2>{% translate "Sign up again" %}</h2>
+    {# To the path and its own fragment: after deregistering, the address ends in #deregister (Rulings 626n, 2921). #}
+    <form class="card" method="post" action="{% url 'manage' signup.token %}#rejoin" novalidate>{% csrf_token %}
+      {% include "signups/_manage_fields.html" %}
       <button type="submit" name="action" value="rejoin">{% translate "Sign up again" %}</button>
     </form>
+    </section>
   {% else %}
     <section id="numbers">
     {# Translators: the heading above the numbers and the answer to the session's question, on the page to change a sign-up. #}
     <h2>{% if answer_box %}{% translate "Change your sign-up" %}{% else %}{% translate "Change the numbers" %}{% endif %}</h2>
     <form class="card" method="post" action="#numbers" novalidate>{% csrf_token %}
-      {% if error_at_numbers %}<p class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}<span>{{ error }}</span></p>{% endif %}
-      {% if numbers.non_field_errors %}<div class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}{{ numbers.non_field_errors }}</div>{% endif %}
-      <div class="numbers">
-        <div class="field number">{{ numbers.adults.label_tag }}{{ numbers.adults }}{{ numbers.adults.errors }}</div>
-        <div class="field number">{{ numbers.children.label_tag }}{{ numbers.children }}{{ numbers.children.errors }}</div>
-      </div>{% if answer_box %}
-      <div class="field answer">{{ numbers.answer.label_tag }}{{ numbers.answer }}{{ numbers.answer.errors }}
-        <p class="hint" id="answer-help">{{ numbers.answer.help_text }}</p></div>{% endif %}
+      {% include "signups/_manage_fields.html" %}
       <button type="submit" name="action" value="update" class="secondary">{% translate "Save" %}</button>
     </form>
     </section>

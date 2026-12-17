@@ -1,0 +1,11 @@
+{% comment %}
+The numbers and the answer box of the manage page's form: to change a sign-up (#numbers) or
+to sign up again (#rejoin, Ruling 2921), with the form's error first.
+{% endcomment %}{% if error_at_numbers %}<p class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}<span>{{ error }}</span></p>{% endif %}
+      {% if numbers.non_field_errors %}<div class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}{{ numbers.non_field_errors }}</div>{% endif %}
+      <div class="numbers">
+        <div class="field number">{{ numbers.adults.label_tag }}{{ numbers.adults }}{{ numbers.adults.errors }}</div>
+        <div class="field number">{{ numbers.children.label_tag }}{{ numbers.children }}{{ numbers.children.errors }}</div>
+      </div>{% if answer_box %}
+      <div class="field answer">{{ numbers.answer.label_tag }}{{ numbers.answer }}{{ numbers.answer.errors }}
+        <p class="hint" id="answer-help">{{ numbers.answer.help_text }}</p></div>{% endif %}

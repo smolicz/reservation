@@ -18,7 +18,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 from modules.loader import get_identity, get_payments
 from modules.notifications import NotificationError
 from signups import dates, link_card, mine, ratelimit, services
-from signups.forms import ManageForm, MySignupsForm, SignupForm
+from signups.forms import ManageForm, MySignupsForm, NumbersForm, SignupForm
 from signups.calendar import club_ics, session_ics
 from signups.categories import any_mark, category_for_feed, drawn_labels, home_filter
 from signups.links import club_calendar_links, signup_urls
@@ -443,11 +443,23 @@ def manage(request, token):
                 else:
                     confirming = True
             elif action == "rejoin":
-                rejoined = services.rejoin_signup(signup)
-                if rejoined == Signup.Status.PENDING:  # never had a place: the link asks for payment
-                    return redirect(reverse("confirm", args=[signup.token]))
-                if rejoined == Signup.Status.WAITING:
-                    return redirect(reverse("manage", args=[signup.token]) + "?waiting=1")
+                # The form to sign up again sends the numbers (and the answer); a post without
+                # them, from an old tab, keeps the sign-up's own (Ruling 2921).
+                given = {}
+                if "adults" in request.POST or "children" in request.POST:
+                    numbers = ManageForm(request.POST, session=session)
+                    if numbers.is_valid():
+                        given = {
+                            "adults": numbers.cleaned_data["adults"],
+                            "children": numbers.cleaned_data["children"],
+                            "answer": numbers.cleaned_data.get("answer"),  # None without a question
+                        }
+                if numbers is None or numbers.is_valid():
+                    rejoined = services.rejoin_signup(signup, **given)
+                    if rejoined == Signup.Status.PENDING:  # never had a place: the link asks for payment
+                        return redirect(reverse("confirm", args=[signup.token]))
+                    if rejoined == Signup.Status.WAITING:
+                        return redirect(reverse("manage", args=[signup.token]) + "?waiting=1")
             elif action == "update" and signup.status != Signup.Status.CANCELLED:
                 # A cancelled sign-up has no form to change: an old tab's post is stale, and
                 # writes nothing (Ruling 1665).
@@ -476,19 +488,23 @@ def manage(request, token):
     moves_up = services.moves_up_automatically()
     editable = session.is_open(now)
     cancelled = signup.status == Signup.Status.CANCELLED
-    # The box while the page can be changed; after that the answer as text until it
-    # expires; never for a cancelled sign-up, nor once the question is removed (Rulings
-    # 1626, 1627, 1634).
-    answer_box = editable and not cancelled and bool(session.question)
+    # The box while the page can be changed, also to sign up again, with the earlier answer
+    # (Ruling 2921); after that the answer as text until it expires, but not for a cancelled
+    # sign-up; neither once the question is removed (Rulings 1626, 1627, 1634).
+    answer_box = editable and bool(session.question)
     answer_text = (
         signup.answer
         if not editable and not cancelled and session.question and not session.answers_expired(now)
         else ""
     )
-    numbers = numbers or ManageForm(
-        initial={"adults": signup.adults, "children": signup.children, "answer": signup.answer},
-        session=session,
-    )
+    initial = {"adults": signup.adults, "children": signup.children, "answer": signup.answer}
+    if cancelled and numbers is None:
+        # The numbers the family just typed, from the link in the email, when the form would
+        # take them (Rulings 2901b, 2922). Only read: nothing is written until it is sent.
+        typed = NumbersForm(request.GET)
+        if typed.is_valid():
+            initial.update(adults=typed.cleaned_data["adults"], children=typed.cleaned_data["children"])
+    numbers = numbers or ManageForm(initial=initial, session=session)
     # Never on a page that comes back from a POST (the question, an error), whose
     # address still carries ?saved=1 from the page it was sent from (Ruling 626g).
     saved = (
@@ -509,9 +525,11 @@ def manage(request, token):
         "editable": editable,
         "late_warning": _would_be_late(signup, now),
         "error": error,
-        # A failed change shows its error in the numbers form, where the page lands (Ruling 626i).
-        "error_at_numbers": bool(error) and action == "update" and editable
-        and signup.status != Signup.Status.CANCELLED,
+        # A failed change shows its error in the numbers form, where the page lands (Ruling
+        # 626i); a failed «Sign up again» in its own form (Ruling 2921).
+        "error_at_numbers": bool(error) and editable and (
+            (action == "update" and not cancelled) or (action == "rejoin" and cancelled)
+        ),
         "position": signup.position(),
         "moves_up": moves_up,
         "joined_waiting_list": bool(request.GET.get("waiting"))
