@@ -334,3 +334,23 @@ tried. Its findings, ruled:
 - **2952g — a privacy contact of spaces is no contact (nit).** `PRIVACY_CONTACT` is
   stripped, so a value of only spaces falls back to the club's address and then the
   sender.
+
+Decided while fixing them:
+
+- **2952h — the emails' party line keeps its msgid.** Its dot is inside the msgid
+  «Adults: %(adults)s · Children: %(children)s», which the text emails share. `_facts.html`
+  takes the translated line with `asvar` and passes it through `dot_keeps_with_next`
+  (`signups/templatetags/separators.py`), which writes `·&nbsp;` after each « · »: German
+  keeps its msgstr, and no new msgid is made. The text emails keep the plain space. A new
+  msgid with its German msgstr, as the spotlight's line had (2930), would do the same.
+- **2952i — the pinned pages and emails.** The session pages pinned by hash
+  (`test_card_style`, `test_motion`, `test_dates_on_one_card`) go through
+  `session_page_before_round_74`, and the 21 pinned emails (`test_heading_font`,
+  `test_reach_the_club`) through `email_before_round_74`. Each turns exactly the one new
+  no-break space back into a space (the sign-up bar's; the party line's in the confirmation,
+  moved-up and reminder emails, and none in the others), so the hashes still say that nothing
+  else changed (as 2950e).
+- **2952j — what counts as midnight.** The end's local time is exactly 00:00: 00:01 stays
+  «Sun 00:01», and midnight in UTC (01:00 in Zurich) is not midnight. A session from one
+  midnight to the next reads «00:00–24:00». The organisers' lists that use `time_range` follow,
+  as it is one filter.
