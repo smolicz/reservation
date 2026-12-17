@@ -683,6 +683,21 @@ previews** at the top.
   usual headings (the page for an address that does not exist follows the
   style). The ready-made styles and **Try a new look** leave this choice as
   it is; your styles, plans, **Recently used** and the look's code keep it.
+- **Your own font for headings:** right after **Font for headings**, upload one
+  font file (WOFF2, WOFF, TTF or OTF, at most 400 KB) and the club name, page
+  titles and session names use it on the families' pages, the poster, the
+  printed programme and **Look on one sheet**; the upload chooses **Your own
+  font** by itself. The editor checks that the file really is a font in one of
+  these formats (a file that only looks like one is refused before anything
+  opens it), that it is not too large, and that it has every letter A–Z and
+  a–z, Ä Ö Ü ä ö ü and the digits; if not, it names what is missing. Under
+  **Current font** it shows the font's name and a line in it. Choosing another
+  font keeps the file; **Remove your own font** deletes it, and headings that
+  used it go back to **Same as the text**. The share picture, link previews,
+  the home-screen icons and emails keep the text font, and a style or look
+  code with **Your own font** shows the text font where no file is stored.
+  Upload only a font whose licence allows its use on a website; **Look on one
+  sheet** offers no download of it, as many web fonts may not be used for print.
 - **Layout of the home page:** **List** (the default) shows the sessions one
   below the other. On phones the list shows each session as a compact row,
   without its picture: the date beside the title, the details below; picture

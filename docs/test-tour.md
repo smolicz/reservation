@@ -95,6 +95,14 @@ form, and **See the previews** at the top jumps there.
    Turnhalle Schulstraße» and open it on a phone (or a window 320 px wide): the title wraps,
    no word is cut, nothing runs off the side, and «ß» shows as «SS». A ready-made style and
    **Try a new look** keep your choice; printed, the headings are as before.
+   Then **Your own font** (after **Font for headings**): upload one of the app's own files,
+   `theming/static/theming/fonts/literata-latin-wght-normal.woff2`, and save.
+   **Expect:** **Font for headings** shows **Your own font**, **Current font** names «Literata»
+   with a line in it, and the previews' club name, page titles and session names change while
+   the text does not. A picture renamed to `.woff2` or a file over 400 KB is refused with a
+   plain message. Tick **Remove your own font** and save.
+   **Expect:** the headings are in the text's font again (**Same as the text**), and **Your
+   own font** is no longer offered until a file is uploaded.
 7. **Header pattern** (dots, waves, confetti) and **Layout of the home page** (list or
    picture cards).
    **Expect:** the home preview changes; the pattern sits at the right end of the band.
