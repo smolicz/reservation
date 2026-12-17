@@ -466,6 +466,26 @@ def test_no_heading_claims_the_lists_own_order_and_each_still_sorts(admin_client
     assert listed_titles(sessions_list(admin_client, "?o=")) == ["Bravo", "Alpha", "Alpha", "Charlie"]
 
 
+def test_an_o_that_names_no_sortable_column_leaves_the_lists_own_order(admin_client):
+    """The tick-box column (0), a stale number (9) or a word sort nothing: Django skips them,
+    and the list keeps the organiser's order, not the latest start first (Ruling 3152e)."""
+    at_hours(24 * 3, title="Bravo")
+    at_hours(24 * 9, title="Alpha")
+    at_hours(-24 * 4, title="Charlie")
+    at_hours(-24 * 40, title="Delta")
+    own = listed_titles(sessions_list(admin_client))
+    assert own == ["Bravo", "Alpha", "Charlie", "Delta"]
+    for query in ("?o=0", "?o=-0", "?o=9", "?o=0.9", "?o=x"):
+        html = sessions_list(admin_client, query)
+        assert listed_titles(html) == own, query
+        assert "sorted ascending" not in html and "sorted descending" not in html, query
+    # A sortable column among them still sorts, ties latest start first, as before.
+    for query in ("?o=2", "?o=0.2", "?o=9.2"):
+        assert listed_titles(sessions_list(admin_client, query)) == ["Delta", "Charlie", "Bravo", "Alpha"], query
+    assert listed_titles(sessions_list(admin_client, "?o=-2")) == ["Alpha", "Bravo", "Charlie", "Delta"]
+    assert listed_titles(sessions_list(admin_client, "?o=1")) == ["Alpha", "Bravo", "Charlie", "Delta"]
+
+
 def test_the_date_hierarchy_stays(admin_client):
     from datetime import datetime
     from zoneinfo import ZoneInfo

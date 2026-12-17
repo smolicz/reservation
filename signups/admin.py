@@ -408,10 +408,22 @@ class SessionChangeList(ChangeList):
 
     def get_ordering(self, request, queryset):
         """A clicked heading's ties keep the latest start first, as when the model's order
-        was the list's (Ruling 3150g)."""
-        if self.params.get(ORDER_VAR):
+        was the list's (Ruling 3150g). A `?o=` that names no sortable column (the tick-box
+        column, a stale number) sorts nothing, so the list keeps its own order (Ruling 3152e)."""
+        if self._sorts_by_a_column():
             queryset = queryset.order_by("-starts_at")
         return super().get_ordering(request, queryset)
+
+    def _sorts_by_a_column(self) -> bool:
+        """Whether a part of `?o=` names a column Django will sort by; it skips the others."""
+        for part in self.params.get(ORDER_VAR, "").split("."):
+            try:
+                name = self.list_display[int(part.rpartition("-")[2])]
+            except (IndexError, ValueError):
+                continue
+            if self.get_ordering_field(name):
+                return True
+        return False
 
 
 class CategoryBoxes(forms.CheckboxSelectMultiple):
