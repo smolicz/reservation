@@ -46,6 +46,13 @@
 .appearance-preview-row{display:flex;flex-wrap:wrap;gap:1rem}
 .appearance-preview{flex:1 1 320px;margin:0}
 .appearance-preview p{margin:0 0 .25rem;font-weight:600}
+.appearance-preview .pv:not(.saved){display:none}
+#appearance_form:has(#id_dark_mode option[value=auto]:checked) .appearance-preview .pv{display:none}
+#appearance_form:has(#id_dark_mode option[value=auto]:checked) .appearance-preview .pv-auto{display:inline}
+#appearance_form:has(#id_dark_mode option[value=off]:checked) .appearance-preview .pv{display:none}
+#appearance_form:has(#id_dark_mode option[value=off]:checked) .appearance-preview .pv-off{display:inline}
+#appearance_form:has(#id_dark_mode option[value=on]:checked) .appearance-preview .pv{display:none}
+#appearance_form:has(#id_dark_mode option[value=on]:checked) .appearance-preview .pv-on{display:inline}
 .appearance-dark-note p{margin:0 0 1rem;font-size:.8125rem;color:var(--body-quiet-color)}
 .appearance-pattern-note{margin:.25rem 0 0;padding:0;font-size:.8125rem;color:var(--body-fg)}
 .appearance-fields p.appearance-plan-notice{margin:0 0 1rem;padding:.5rem .75rem;border-inline-start:3px solid var(--primary);background:var(--darkened-bg);font-size:.8125rem;color:var(--body-fg)}
@@ -170,7 +177,7 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
   <div class="appearance-preview-row">
   {% for preview in previews %}
     <div class="appearance-preview{% if preview.css_class %} {{ preview.css_class }}{% endif %}">
-      <p>{{ preview.label }}</p>
+      <p>{% for choice, words, saved in preview.labels %}<span class="pv pv-{{ choice }}{% if saved %} saved{% endif %}">{{ words }}</span>{% empty %}{{ preview.label }}{% endfor %}</p>
       <iframe src="{{ preview.url }}" title="{{ preview.title }}" data-preview-url="{{ preview.base_url }}" data-preview-mode="{{ preview.mode }}"{% if preview.sandbox %} sandbox="{{ preview.sandbox }}" data-fit-height{% endif %}></iframe>
     </div>
   {% endfor %}

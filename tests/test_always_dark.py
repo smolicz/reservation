@@ -341,8 +341,28 @@ def test_site_css_stays_within_the_caps():
 
 # --- the editor (Rulings 533, 534, 542, 543; 545a) ---------------------------------------------
 
-def preview_headings(html):
+def heading_paragraphs(html):
     return re.findall(r'<div class="appearance-preview[^"]*">\s*<p>(.*?)</p>', html, re.S)
+
+
+SPAN = re.compile(r'<span class="pv pv-(\w+)( saved)?">(.*?)</span>')
+
+
+def preview_headings(html):
+    """Each preview's heading as the saved choice words it: a page preview's `.saved` span, the
+    words shown without CSS `:has` and to a viewer (Ruling 3021); the email's plain words."""
+    headings = []
+    for heading in heading_paragraphs(html):
+        saved = [words for _choice, mark, words in SPAN.findall(heading) if mark]
+        assert len(saved) <= 1, heading
+        headings.append(saved[0] if saved else heading)
+    return headings
+
+
+def heading_spans(html):
+    """Each preview's heading as (choice, words, saved) spans; the email's has none."""
+    return [[(choice, words, bool(mark)) for choice, mark, words in SPAN.findall(heading)]
+            for heading in heading_paragraphs(html)]
 
 
 @pytest.mark.parametrize("stored, light, dark", [
@@ -361,7 +381,9 @@ def test_the_preview_headings_say_which_mode_families_get(admin_client, client, 
     assert preview_headings(viewer) == [light, dark, "Email"]
 
 
-def test_the_headings_change_with_the_next_save(admin_client):
+def test_the_saved_words_follow_a_save(admin_client):
+    # The words marked saved, shown where the form's choice cannot be read (Ruling 3021); in the
+    # editor the form's choice shows its words at once (Ruling 542 superseded).
     set_appearance()
     assert admin_client.post(CHANGE_URL, form_data(dark_mode="on"), **EN).status_code == 302
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
@@ -374,6 +396,69 @@ def test_a_failed_save_heads_the_previews_by_the_typed_choice(admin_client):
     response = admin_client.post(CHANGE_URL, form_data(dark_mode="on", accent="nonsense"), **EN)
     assert response.status_code == 200
     assert preview_headings(response.content.decode()) == ["Light mode: shows the dark page", "Dark mode", "Email"]
+
+
+# --- the headings follow the form's choice before saving (Rulings 3001, 3021) -------------------
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "theming/templates/admin/theming/appearance/change_form.html"
+HEADINGS = {  # each page preview's words for each choice (Rulings 542, 656)
+    "light": [("auto", "Light mode"), ("off", "Light mode"), ("on", "Light mode: shows the dark page")],
+    "dark": [("auto", "Dark mode"), ("off", "Dark mode: shows the light page"), ("on", "Dark mode")],
+}
+# Right after the headings' own rule, outside the container block: at every width (Ruling 3021).
+HEADING_RULES = [
+    ".appearance-preview p{margin:0 0 .25rem;font-weight:600}",
+    ".appearance-preview .pv:not(.saved){display:none}",
+    *(rule for choice in ("auto", "off", "on") for rule in (
+        f"#appearance_form:has(#id_dark_mode option[value={choice}]:checked) .appearance-preview .pv"
+        "{display:none}",
+        f"#appearance_form:has(#id_dark_mode option[value={choice}]:checked) .appearance-preview .pv-{choice}"
+        "{display:inline}",
+    )),
+]
+
+
+@pytest.mark.parametrize("stored", ["auto", "off", "on"])
+def test_each_heading_holds_its_words_for_every_choice(admin_client, client, stored):
+    """Every choice's words in each page preview's heading, the stored choice's marked saved;
+    the email's heading is its own word. A viewer gets the same, with no select to follow."""
+    from tests.test_appearance_admin import staff_client
+    set_appearance(dark_mode=stored)
+    expected = [[(choice, words, choice == stored) for choice, words in HEADINGS[mode]] for mode in ("light", "dark")]
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert heading_spans(html) == [*expected, []]
+    assert heading_paragraphs(html)[2] == "Email"
+    assert re.search(r'<select name="dark_mode"[^>]*id="id_dark_mode"', html)
+    viewer = staff_client(client, "view_appearance").get(CHANGE_URL, **EN).content.decode()
+    assert heading_spans(viewer) == [*expected, []]
+    assert 'id="id_dark_mode"' not in viewer  # nothing for the rules to follow: the saved words
+
+
+def test_after_a_failed_save_the_typed_choice_is_marked_saved(admin_client):
+    set_appearance(dark_mode="off")
+    response = admin_client.post(CHANGE_URL, form_data(dark_mode="on", accent="nonsense"), **EN)
+    assert response.status_code == 200
+    spans = heading_spans(response.content.decode())
+    assert [[choice for choice, _words, saved in heading if saved] for heading in spans] == [["on"], ["on"], []]
+
+
+def test_the_form_s_choice_shows_its_words_by_css():
+    """Ruling 3021: the saved words by default (and without `:has`); with the select's choice
+    read by `:has`, that choice's words and no others. Hidden words are display:none, so screen
+    readers read only the shown ones."""
+    from tests.test_editor_sections import wide_rules
+    template = TEMPLATE.read_text(encoding="utf-8")
+    lines = template.split("\n")
+    start = lines.index(HEADING_RULES[0])
+    assert lines[start:start + len(HEADING_RULES)] == HEADING_RULES
+    assert not any(rule in wide_rules(template) for rule in HEADING_RULES)
+    assert template.count(":has(#id_dark_mode") == 6
+
+
+def test_the_page_carries_the_heading_rules(admin_client):
+    set_appearance()
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert "\n".join(HEADING_RULES) in html
 
 
 def test_an_earlier_look_names_always_dark(admin_client):

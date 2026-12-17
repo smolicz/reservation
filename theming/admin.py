@@ -774,29 +774,31 @@ class AppearanceAdmin(admin.ModelAdmin):
                 "logo_alone": "1" if obj.logo_alone else "0",
                 "month_overview": "1" if obj.month_overview else "0"}
         # Each preview shows what a device in its mode gets; the one that shows the other mode's
-        # page says so (Rulings 542, 656). From the form's value, like the note: it changes on
-        # the next save.
+        # page says so (Rulings 542, 656). Each page preview's heading holds its words for every
+        # choice, and the editor's CSS shows the form's choice at once (Rulings 3001, 3021); the
+        # words of the form's value are marked saved, for a viewer and a browser without :has.
         dark_mode = obj.dark_mode
-        light_label = (_("Light mode: shows the dark page") if dark_mode == Appearance.DarkMode.ON
-                       else _("Light mode"))
-        dark_label = (_("Dark mode: shows the light page") if dark_mode == Appearance.DarkMode.OFF
-                      else _("Dark mode"))
+        light_labels = [(choice, _("Light mode: shows the dark page") if choice == Appearance.DarkMode.ON
+                         else _("Light mode"), choice == dark_mode) for choice in Appearance.DarkMode.values]
+        dark_labels = [(choice, _("Dark mode: shows the light page") if choice == Appearance.DarkMode.OFF
+                        else _("Dark mode"), choice == dark_mode) for choice in Appearance.DarkMode.values]
         context["previews"] = [
             {
                 "mode": mode,
-                "label": label,
+                "labels": labels,
+                "label": next((words for _choice, words, saved in labels if saved), label),
                 "title": title,
                 "base_url": base_url,
                 "url": _preview_src(base_url, {**look, **extra}),
                 "css_class": css_class,
                 "sandbox": sandbox,
             }
-            for mode, label, title, base_url, extra, css_class, sandbox in (
-                ("light", light_label, _("Preview, light mode"), preview_url,
+            for mode, labels, label, title, base_url, extra, css_class, sandbox in (
+                ("light", light_labels, _("Light mode"), _("Preview, light mode"), preview_url,
                  {"mode": "light", "page": "home", **text}, "", None),
-                ("dark", dark_label, _("Preview, dark mode"), preview_url,
+                ("dark", dark_labels, _("Dark mode"), _("Preview, dark mode"), preview_url,
                  {"mode": "dark", "page": "home", **text}, "", None),
-                ("light", _("Email"), _("Preview, confirmation email"), email_url,
+                ("light", [], _("Email"), _("Preview, confirmation email"), email_url,
                  {"club_name": obj.club_name}, "appearance-preview-email", "allow-same-origin"),
             )
         ]
