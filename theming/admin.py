@@ -942,6 +942,12 @@ class AppearanceAdmin(admin.ModelAdmin):
                 "The style “%(name)s” was not planned: the plans or styles changed meanwhile. "
                 "Check them and plan it again."
             ) % {"name": form.plan_refused})
+        if form.own_font_missing:  # Ruling 5028: «Your own font» without a file
+            messages.info(request, _(
+                # Translators: a message after saving the editor when «Your own font» was chosen (for
+                # example by a pasted code) but no font file is stored.
+                "No font of your own is stored. The headings therefore appear in the font of the text."
+            ))
         look_changed = {"accent", "background"} & set(form.changed_data)
         if look_changed and theme_from(obj).light.adjusted:
             messages.info(

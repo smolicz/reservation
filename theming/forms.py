@@ -40,6 +40,21 @@ class SecondColourInput(forms.TextInput):
         )
 
 
+class HeadingFontSelect(forms.Select):
+    """«Font for headings» with «Your own font» always among its options, hidden while no file is
+    stored (Ruling 5029): look-code.js and the editor's style buttons set only a value that has an
+    option, and a hidden option is neither shown nor focusable. Chosen without a file anyway, it
+    is saved as «Same as the text» (Ruling 5028)."""
+
+    own_stored = False
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex, attrs)
+        if value == Appearance.HeadingFont.OWN and not self.own_stored:
+            option["attrs"]["hidden"] = True
+        return option
+
+
 class PasteCodeInput(AdminTextInputWidget):
     """The paste box and, right after it, an empty live region where look-code.js says what a
     pasted code did (Ruling 866): there from the start, so screen readers follow it."""
@@ -210,7 +225,8 @@ class AppearanceForm(forms.ModelForm):
         field_classes = {"notice_text": OneLineField}
         # The email box as wide as a web address box: the admin's 20em cut a club address off.
         # So is the notice's, for a line of up to 160 characters.
-        widgets = {"second_colour": SecondColourInput, "links": AdminTextareaWidget(attrs={"rows": 3}),
+        widgets = {"second_colour": SecondColourInput, "heading_font": HeadingFontSelect,
+                   "links": AdminTextareaWidget(attrs={"rows": 3}),
                    "contact_email": AdminEmailInputWidget(attrs={"class": "vURLField"}),
                    "notice_text": AdminTextInputWidget(attrs={"class": "vURLField"})}
         help_texts = {
@@ -252,6 +268,11 @@ class AppearanceForm(forms.ModelForm):
             self.fields["remove_plans"].bound_field_class = LabelWithId
         self.plan_refused = ""  # a style save_plans could not plan after all (Ruling 834)
         # The name in use while the field is blank.
+        # Whether the club has a font of its own (Rulings 5028, 5029): the stored row's, never the post's.
+        self.has_own_font = bool(self.instance.heading_font_type)
+        self.own_font_missing = False  # "own" chosen with no file: saved as "same", and the editor says so
+        if "heading_font" in self.fields:
+            self.fields["heading_font"].widget.own_stored = self.has_own_font
         if "club_name" in self.fields:  # a view-only user's form has no editable fields
             self.fields["club_name"].widget.attrs["placeholder"] = settings.CLUB_NAME
         if "second_colour" in self.fields:
@@ -411,6 +432,7 @@ class AppearanceForm(forms.ModelForm):
         # One spelling of each look (§8.8): the text font as heading font is "same".
         if cleaned.get("font") and cleaned.get("heading_font"):
             cleaned["heading_font"] = normalise_heading(cleaned["font"], cleaned["heading_font"])
+        self._choose_the_own_font(cleaned)
         if cleaned.get("cover_upload") and cleaned.get("remove_cover"):
             self.add_error(
                 "cover_upload",
@@ -421,6 +443,23 @@ class AppearanceForm(forms.ModelForm):
         self._check_room_for_the_style(cleaned)
         self._check_the_plan(cleaned)
         return cleaned
+
+    def _choose_the_own_font(self, cleaned) -> None:
+        """Ruling 5028: a valid upload chooses the file, whatever else is posted, and wins over the
+        remove tick. Removing the chosen file falls back to «Same as the text». «Your own font»
+        posted with no file kept or coming (a pasted code, a style or a plan from elsewhere) is saved
+        as «Same as the text» too, and the editor says why. Here, before the instance is built, so
+        the change of look is recorded as any other."""
+        if "heading_font" not in cleaned:
+            return
+        own = Appearance.HeadingFont.OWN
+        if cleaned.get("heading_font_upload"):
+            cleaned["heading_font"] = own
+        elif cleaned["heading_font"] == own and cleaned.get("remove_heading_font"):
+            cleaned["heading_font"] = Appearance.HeadingFont.SAME
+        elif cleaned["heading_font"] == own and not self.has_own_font:
+            cleaned["heading_font"] = Appearance.HeadingFont.SAME
+            self.own_font_missing = True
 
     def _check_room_for_the_style(self, cleaned) -> None:
         """At most six styles (Rulings 390, 403): the ticked ones count as gone, so a name

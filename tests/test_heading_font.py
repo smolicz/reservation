@@ -686,6 +686,7 @@ def test_the_editor_shows_the_field_right_after_the_font(admin_client):
     select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == OPTIONS
     assert '<option value="same" selected>' in select.group(1)
+    assert '<option value="own" hidden>Your own font</option>' in select.group(1)  # no file (Ruling 5029)
     assert 'aria-describedby="id_heading_font_helptext"' in select.group(0)
     assert HELP in html
 

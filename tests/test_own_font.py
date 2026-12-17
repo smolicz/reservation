@@ -562,3 +562,119 @@ def test_the_view_reads_the_three_columns_alone(client):
     selected = query.split(" FROM ")[0]
     assert all(f'"{name}"' in selected for name in ("heading_font_file", "heading_font_type", "updated_at"))
     assert '"logo"' not in selected and '"cover_large"' not in selected
+
+
+# --- the choice (Rulings 5003, 5028, 5029, 5033) -----------------------------------------------
+
+from django.contrib.messages import get_messages  # noqa: E402
+
+from theming.look_code import look_code, read_look_code  # noqa: E402
+from theming.models import EarlierLook  # noqa: E402
+
+NO_FONT = "No font of your own is stored. The headings therefore appear in the font of the text."
+OWN_CODE = "look4/1f6f5c/-/plain/standard/own/soft/soft/none/light/none/list/standard/auto/straight/filled/standard"
+
+
+def post(client, files=None, **changes):
+    data = form_data(**changes)
+    data.update(files or {})
+    response = client.post(CHANGE_URL, data, **EN)
+    assert response.status_code == 302, response.context["adminform"].form.errors
+    return [str(message) for message in get_messages(response.wsgi_request)]
+
+
+def chosen():
+    return Appearance.objects.values_list("heading_font", flat=True).get()
+
+
+@pytest.mark.parametrize("posted", ["same", "classic", "own"])
+def test_an_upload_also_chooses_it(admin_client, posted):
+    Appearance.load()
+    notes = post(admin_client, {"heading_font_upload": font_upload(TTF)}, heading_font=posted)
+    assert chosen() == "own" and NO_FONT not in notes
+
+
+def test_another_font_can_be_chosen_and_the_file_kept(admin_client):
+    store_font(heading_font="own")
+    post(admin_client, heading_font="classic")
+    assert chosen() == "classic" and bytes(Appearance.objects.get().heading_font_file) == TTF
+    post(admin_client, heading_font="own")
+    assert chosen() == "own"
+
+
+def test_removing_the_chosen_file_falls_back_to_same(admin_client):
+    store_font(heading_font="own")
+    notes = post(admin_client, heading_font="own", remove_heading_font="on")
+    assert chosen() == "same" and Appearance.objects.values_list(*FONT_FIELDS).get() == (None, "", "")
+    assert NO_FONT not in notes  # the organiser removed it: nothing to explain
+
+
+def test_removing_a_file_not_chosen_keeps_the_choice(admin_client):
+    store_font(heading_font="classic")
+    post(admin_client, heading_font="classic", remove_heading_font="on")
+    assert chosen() == "classic" and Appearance.objects.get().heading_font_type == ""
+
+
+def test_a_new_file_wins_over_the_remove_tick_and_stays_chosen(admin_client):
+    store_font(heading_font="own")
+    post(admin_client, {"heading_font_upload": font_upload(WIDE)}, heading_font="own", remove_heading_font="on")
+    assert chosen() == "own" and Appearance.objects.get().heading_font_name == "Probe Wide"
+
+
+def test_own_without_a_file_is_saved_as_same_and_says_so(admin_client):
+    Appearance.load()
+    notes = post(admin_client, heading_font="own")
+    assert chosen() == "same"
+    assert notes.count(NO_FONT) == 1 and notes[0] == NO_FONT
+
+
+def test_a_code_from_a_club_with_its_own_font(admin_client):
+    """Codes carry no file (Ruling 5033): the code stays look4/, and without a file here the
+    headings are the text's, said once on saving (Ruling 5028)."""
+    Appearance.load()
+    assert read_look_code(OWN_CODE)["heading_font"] == "own"
+    assert look_code(read_look_code(OWN_CODE)) == OWN_CODE
+    notes = post(admin_client, apply_code=OWN_CODE)
+    assert chosen() == "same" and notes.count(NO_FONT) == 1
+
+
+def test_a_code_with_own_where_a_file_is_stored_chooses_it(admin_client):
+    store_font()
+    notes = post(admin_client, apply_code=OWN_CODE)
+    assert chosen() == "own" and NO_FONT not in notes
+
+
+def test_choosing_the_file_keeps_the_look_before_as_an_earlier_look(admin_client):
+    store_font(font="modern", heading_font="classic")
+    post(admin_client, {"heading_font_upload": font_upload(WIDE)}, font="modern", heading_font="classic")
+    [earlier] = EarlierLook.objects.all()
+    assert (earlier.font, earlier.heading_font) == ("modern", "classic")
+
+
+def heading_options(html):
+    select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S).group(1)
+    return re.findall(r'<option value="(\w+)"([^>]*)>([^<]*)</option>', select)
+
+
+def test_own_is_always_an_option_hidden_without_a_file(admin_client):
+    Appearance.load()
+    options = heading_options(admin_client.get(CHANGE_URL, **EN).content.decode())
+    assert [value for value, _attrs, _label in options] == Appearance.HeadingFont.values
+    assert options[-1] == ("own", " hidden", "Your own font")
+    assert all("hidden" not in attrs for _value, attrs, _label in options[:-1])
+
+
+def test_with_a_file_own_is_offered_and_shows_chosen(admin_client):
+    store_font(heading_font="own")
+    options = heading_options(admin_client.get(CHANGE_URL, **EN).content.decode())
+    assert options[-1] == ("own", " selected", "Your own font")
+
+
+def test_ready_made_styles_never_choose_own():
+    from theming.presets import PRESETS
+
+    assert all(preset["heading_font"] != "own" for preset in PRESETS)
+    mix = (ROOT / "theming/static/theming/look-mix.js").read_text()
+    pairs = re.search(r'PAIRS = "([^"]*)"', mix).group(1)
+    assert "own" not in {font for pair in pairs.split("/") for font in pair.split("-")}
+
