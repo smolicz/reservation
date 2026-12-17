@@ -235,19 +235,20 @@ def test_the_attendance_list_is_offered_once_in_the_card(admin_client):
 
 # ---- task 3: the sign-ups of a session fit the page (Rulings 3103, 3123) ----
 
-# Ruling 3123 as built (3150e, 3150f): measured in Chromium, it fits at 1280 px with the menu
-# open in English and in German, the answer column included.
+# Ruling 3123 as built (3150e, 3150f) and amended (3152a): the status list as wide as its
+# longest choice, the room taken from the name and email boxes and the answer's minimum;
+# measured in Chromium (test_the_signup_table_fits_with_the_scrollbars_shown).
 SIGNUPS_FIT_RULE = (
     "@media (min-width:768px){ "
     "#signups-group td input:not([type=checkbox]),#signups-group td select,#signups-group td textarea"
     "{box-sizing:border-box}"
     "#signups-group thead th:not(.original){padding:5px 4px;white-space:normal}"
     "#signups-group .form-row td:not(.original){padding-inline:4px}"
-    "#signups-group .field-name input{width:9rem}"
-    "#signups-group .field-email input{width:9.5rem}"
+    "#signups-group .field-name input{width:7.25rem}"
+    "#signups-group .field-email input{width:7.75rem}"
     "#signups-group .field-adults input,#signups-group .field-children input{width:3.25rem}"
-    "#signups-group .field-status select{width:7rem}"
-    "#signups-group .field-answer textarea{width:100%;min-width:5rem}}"
+    "#signups-group .field-status select{width:auto}"
+    "#signups-group .field-answer textarea{width:100%;min-width:4rem}}"
 )
 
 
@@ -276,6 +277,74 @@ def test_the_signup_table_is_sized_to_fit_from_768px(admin_client, question):
             and 'class="vTextField" maxlength="200"' in html)
     # The add page's table, empty until «Add another sign-up», too (Ruling 3150d).
     assert SIGNUPS_FIT_RULE in session_styles(page(admin_client, reverse("admin:signups_session_add")))
+
+
+# The page, the sign-ups' box and the first row's status list. What the longest choice needs
+# is measured twice: its words in the list's font, and a copy of the list left at its own
+# width, which Chromium makes as wide as its longest choice, the arrow included.
+SIGNUP_TABLE = r"""() => {
+  const page = document.scrollingElement;
+  const group = document.getElementById("signups-group");
+  const select = group.querySelector("tbody tr.form-row:not(.empty-form) .field-status select");
+  const style = getComputedStyle(select);
+  const words = document.createElement("span");
+  words.style.cssText = "position:absolute;visibility:hidden;white-space:pre";
+  for (const name of ["fontFamily", "fontSize", "fontWeight", "fontStyle", "letterSpacing"]) words.style[name] = style[name];
+  document.body.append(words);
+  const longest = Math.max(...Array.from(select.options, (option) => {
+    words.textContent = option.text;
+    return words.getBoundingClientRect().width;
+  }));
+  words.remove();
+  const copy = select.cloneNode(true);
+  copy.removeAttribute("id");
+  copy.removeAttribute("name");
+  Object.assign(copy.style, { width: "auto", minWidth: "0", maxWidth: "none" });
+  select.after(copy);
+  const needs = copy.getBoundingClientRect().width;
+  copy.remove();
+  return {
+    scrollbar: innerWidth - page.clientWidth,
+    page: { scroll: page.scrollWidth, client: page.clientWidth },
+    group: { scroll: group.scrollWidth, client: group.clientWidth, overflow: getComputedStyle(group).overflowX },
+    answers: group.querySelector("thead th.column-answer") !== null,
+    status: {
+      width: select.getBoundingClientRect().width, needs, longest,
+      room: select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    },
+  };
+}"""
+
+
+@needs_chromium
+def test_the_signup_table_fits_with_the_scrollbars_shown(admin_client):
+    """Ruling 3152a, in German and English, with and without the answer column, the menu open
+    and a desktop's scrollbar shown: the status list shows its longest choice whole at every
+    width from 768 px; at 1280 and wider the table fits its column; narrower, it scrolls in its
+    own box if it must. The page never scrolls sideways."""
+    from tests.factories import make_signup
+
+    asks = make_session(title="Waldtag", question="What do you bring?")
+    plain = make_session(title="Basteln")
+    for s in (asks, plain):
+        for status in ("pending", "confirmed", "waiting", "cancelled"):
+            make_signup(s, status=status, name="Alexandra Musterfrau-Beispiel", adults=2, children=3,
+                        email=f"alexandra.{status}@example-verein.ch", answer="Kuchen und Tee" if s is asks else "")
+    urls = {reverse("admin:signups_session_change", args=[s.pk]): s is asks for s in (asks, plain)}
+    sites = {"en": site(admin_client, list(urls), EN), "de": site(admin_client, list(urls), DE)}
+    visits = [{"site": language, "url": url, "width": width, "measure": SIGNUP_TABLE}
+              for language in sites for url in urls for width in (768, 1024, 1280, 1440)]
+    for visit, seen in zip(visits, in_chromium(sites, visits)):
+        where = (visit["site"], "answers" if urls[visit["url"]] else "no answers", visit["width"], seen)
+        assert seen["scrollbar"] > 0, where
+        assert seen["answers"] is urls[visit["url"]], where
+        assert seen["status"]["width"] >= seen["status"]["needs"] - 0.01, where
+        assert seen["status"]["longest"] <= seen["status"]["room"], where
+        assert seen["page"]["scroll"] <= seen["page"]["client"], where
+        if visit["width"] >= 1280:
+            assert seen["group"]["scroll"] <= seen["group"]["client"], where
+        else:
+            assert seen["group"]["overflow"] == "auto", where
 
 
 # ---- task 4: the list's order and «No category» (Rulings 3104, 3105, 3124, 3125) ----
