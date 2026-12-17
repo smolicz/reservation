@@ -41,4 +41,8 @@ def test_earlier_look_layout_in_german(admin_client):
     EarlierLook.objects.create(**{**MODERN, "layout": "list", "corners": "round"},
                                used_until=now - timedelta(hours=1))
     first, second = row_buttons(editor(admin_client).replace("Zuletzt verwendet", "Recently used"))
-    assert "Startseite mit Bildkarten" in first and "Startseite als Liste" in second  # Ruling 328
+    assert "Startseite mit Bildkarten" in first and "Startseite als Liste" not in second  # Ruling 328
+    # Round 93 names only what differs from the saved look (Ruling 4810).
+    set_appearance(**{**MODERN, "layout": "cards"})
+    (only,) = row_buttons(editor(admin_client).replace("Zuletzt verwendet", "Recently used"))
+    assert "Ecken rund · Startseite als Liste" in only

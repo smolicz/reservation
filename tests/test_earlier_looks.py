@@ -287,7 +287,7 @@ def test_a_different_zurich_year_shows_the_year(zurich_client):
 def test_a_font_that_is_gone_shows_its_raw_key(admin_client):
     EarlierLook.objects.create(**look(font="comic", accent="#a23b72"), used_until=timezone.now())
     html = page(admin_client)
-    assert "comic · Light" in html and 'data-font="comic"' in html
+    assert "Font: comic" in html and 'data-font="comic"' in html  # Ruling 4810 (round 93)
 
 
 def test_view_only_users_see_no_row(client):
@@ -322,7 +322,7 @@ def test_the_row_reads_the_saved_look_fresh_not_from_the_cache(admin_client):
 def test_a_look_that_differs_only_in_dark_mode_says_so(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "dark_mode": "off"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Always light"]
+    assert labels(admin_client) == ["Always light"]  # only what differs from the saved look (Ruling 4810)
 
 
 def test_every_button_names_each_field_that_differs_in_order(admin_client):
@@ -332,12 +332,11 @@ def test_every_button_names_each_field_that_differs_in_order(admin_client):
     EarlierLook.objects.create(**{**MODERN, "accent": "#445566", "dark_mode": "off",
                                   "second_colour": "#e07a2e"},
                                used_until=now - timedelta(hours=1))
-    # Round 27: the second colour comes right after the colour, in the field order.
+    # Ruling 4810 (round 93): each names what it does differently from the saved look, in
+    # _EARLIER_ORDER; the colour is in the picture and, hidden, in the words.
     assert labels(admin_client) == [
-        "Modern · Club-colour header · No second colour · Tinted background · Round corners · "
-        "Dark mode follows the device",
-        "Modern · Club-colour header · Second colour #E07A2E · Plain background · Soft corners · "
-        "Always light",
+        "Tinted background · Round corners",
+        "Second colour #E07A2E · Always light",
     ]
 
 
@@ -346,8 +345,7 @@ def test_a_value_the_row_shares_but_the_current_look_does_not_is_named(admin_cli
     now = timezone.now()
     EarlierLook.objects.create(**{**MODERN, "corners": "square", "font": "classic"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "corners": "square"}, used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Classic · Club-colour header · Square corners",
-                                    "Modern · Club-colour header · Square corners"]
+    assert labels(admin_client) == ["Font: Classic · Square corners", "Square corners"]  # Ruling 4810
 
 
 def test_a_look_equal_to_a_preset_carries_its_name(admin_client):
@@ -359,22 +357,110 @@ def test_a_look_equal_to_a_preset_carries_its_name(admin_client):
     # A colour written from code in capitals still matches: it is compared normalised.
     EarlierLook.objects.filter(dark_mode="off").update(accent="#1F6F5C")
     assert labels(admin_client) == [
-        "Forest · Dark mode follows the device",
+        "Forest",  # nothing a style leaves out differs from the saved look (Ruling 4810)
         "Forest · Always light",  # dark mode is never part of a preset
-        "Classic · Light header · Dark mode follows the device",  # one field off: not Forest
+        "Light header · Font: Classic",  # one field off: not Forest
     ]
 
 
 def test_each_button_names_its_colour_for_screen_readers(admin_client):
+    # Ruling 4810: with another difference; a look apart only in its colour shows it instead.
     now = timezone.now()
-    EarlierLook.objects.create(**look(accent="#a23b72"), used_until=now)
-    EarlierLook.objects.create(**look(accent="#445566"), used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**look(accent="#a23b72", corners="round"), used_until=now)
+    EarlierLook.objects.create(**look(accent="#445566", corners="round"), used_until=now - timedelta(hours=1))
     first, second = row_buttons(page(admin_client))
     assert '<span class="visually-hidden">, colour #A23B72</span>' in first
     assert '<span class="visually-hidden">, colour #445566</span>' in second
-    assert labels(admin_client) == ["Standard · Light header", "Standard · Light header"]
+    assert labels(admin_client) == ["Round corners", "Round corners"]
     # The admin's own stylesheet hides the text from sight.
     assert ".visually-hidden {" in Path(finders.find("admin/css/base.css")).read_text()
+
+
+# --- round 93: only what differs from the saved look (Rulings 4810, 4830) ----------------------
+
+def test_the_order_runs_from_the_largest_areas_down():
+    """Ruling 4810: its own tuple; with the colour, named alone, it covers every look field."""
+    from theming.admin import _EARLIER_ORDER
+    assert _EARLIER_ORDER == ("header", "background", "font", "heading_font", "heading_style", "card_style",
+                              "buttons", "corners", "second_colour", "pattern", "edge", "layout", "text_size",
+                              "dark_mode", "motion")
+    assert set(_EARLIER_ORDER) | {"accent"} == set(LOOK) and len(_EARLIER_ORDER) == len(LOOK) - 1
+
+
+def test_a_style_s_look_is_its_name_and_the_others_name_only_their_own_differences(admin_client):
+    """A style's name alone (Rulings 393, 404); each other row against the saved look only."""
+    from theming.models import SavedStyle
+    set_appearance(**MODERN)
+    SavedStyle.objects.create(name="Summer", **{**BASE, "accent": "#e4572e", "pattern": "dots"})
+    now = timezone.now()
+    EarlierLook.objects.create(**{**BASE, "accent": "#e4572e", "pattern": "dots"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**MODERN, "dark_mode": "off"}, used_until=now - timedelta(hours=2))
+    assert labels(admin_client) == ["Summer", "Round corners", "Always light"]
+
+
+def test_a_preset_is_followed_by_at_most_three_of_what_it_does_not_set(admin_client):
+    set_appearance(**LAKE)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**BASE, "heading_style": "large", "card_style": "bold", "buttons": "outlined",
+                                  "pattern": "dots"}, used_until=now)
+    EarlierLook.objects.create(**{**BASE, "motion": "rise"}, used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**BASE, used_until=now - timedelta(hours=2))
+    assert labels(admin_client) == ["Forest · Large headings · Bold cards · Outlined buttons · and 1 more setting",
+                                    "Forest · Rise", "Forest"]
+
+
+def test_four_differences_name_three_and_the_number_of_the_rest(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    four = {**MODERN, "header": "light", "background": "tinted", "font": "classic", "corners": "round"}
+    EarlierLook.objects.create(**four, used_until=now)
+    EarlierLook.objects.create(**{**four, "accent": "#445566", "motion": "fade"}, used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**MODERN, "font": "classic", "text_size": "larger", "edge": "wave"},
+                               used_until=now - timedelta(hours=2))
+    assert labels(admin_client) == ["Light header · Tinted background · Font: Classic · and 1 more setting",
+                                    "Light header · Tinted background · Font: Classic · and 2 more settings",
+                                    "Font: Classic · Wavy edge · Larger text"]
+
+
+def test_a_look_apart_only_in_its_colour_shows_the_colour(admin_client):
+    """Ruling 4810: visible, today's words with a capital, and no longer hidden as well."""
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "accent": "#1a7f5a"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Colour #1A7F5A"]
+    (button,) = row_buttons(page(admin_client))
+    assert "visually-hidden" not in button
+    assert '<span class="appearance-preset-label">Colour #1A7F5A <small>' in button
+
+
+def test_a_look_apart_only_in_its_second_colour_names_it_and_hides_the_club_colour(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "second_colour": "#e07a2e"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "accent": "#445566", "second_colour": "#E07A2E"},
+                               used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Second colour #E07A2E", "Second colour #E07A2E"]
+    first, second = row_buttons(page(admin_client))
+    assert '<span class="visually-hidden">, colour #A23B72</span>' in first
+    assert '<span class="visually-hidden">, colour #445566</span>' in second
+
+
+def test_the_heading_font_is_compared_in_its_one_spelling(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "accent": "#A23B72", "heading_font": "modern"}, used_until=now)  # the saved look
+    EarlierLook.objects.create(**{**MODERN, "heading_font": "modern", "corners": "round"},
+                               used_until=now - timedelta(hours=1))
+    EarlierLook.objects.create(**{**MODERN, "heading_font": "classic"}, used_until=now - timedelta(hours=2))
+    EarlierLook.objects.create(**{**MODERN, "font": "classic", "heading_font": "modern"},
+                               used_until=now - timedelta(hours=3))
+    assert labels(admin_client) == ["Round corners", "Headings: Classic", "Font: Classic · Headings: Modern"]
+
+
+def test_a_font_this_version_does_not_know_is_named_as_stored(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "font": "comic"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Font: comic"]
 
 
 # --- the script ---------------------------------------------------------------
@@ -431,22 +517,21 @@ def test_a_look_that_differs_only_in_its_pattern_says_so(admin_client):
     now = timezone.now()
     EarlierLook.objects.create(**MODERN, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "pattern": "confetti"}, used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Modern · Club-colour header · No pattern",
-                                    "Modern · Club-colour header · Confetti"]
+    assert labels(admin_client) == ["No pattern", "Confetti"]  # Ruling 4810
 
 
 def test_the_pattern_is_named_only_when_patterns_differ(admin_client):
     set_appearance(**{**MODERN, "pattern": "waves"})
     EarlierLook.objects.create(**{**MODERN, "pattern": "waves", "corners": "round"},
                                used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+    assert labels(admin_client) == ["Round corners"]  # Ruling 4810
 
 
 def test_the_pattern_comes_before_dark_mode(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "pattern": "waves", "dark_mode": "off"},
                                used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Waves · Always light"]
+    assert labels(admin_client) == ["Waves · Always light"]  # Ruling 4810
 
 
 def test_a_preset_look_with_a_pattern_keeps_the_preset_name(admin_client):
@@ -458,6 +543,6 @@ def test_a_preset_look_with_a_pattern_keeps_the_preset_name(admin_client):
 def test_a_pattern_this_version_does_not_know_is_shown_as_stored(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "pattern": "stripes"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · stripes"]
+    assert labels(admin_client) == ["stripes"]  # Ruling 4810
     (button,) = row_buttons(page(admin_client))
     assert 'data-pattern="stripes"' in button  # the script sets only a value the select offers

@@ -42,5 +42,4 @@ def test_an_earlier_look_names_its_motion_in_german(admin_client):
     EarlierLook.objects.create(**{**MODERN, "motion": "rise"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "motion": "none"}, used_until=now - timedelta(hours=1))
     found = re.findall(r'class="appearance-preset-label">(.*?)\s*<(?:span|small)', page(admin_client), re.S)
-    assert any(" · Hochgleiten" in label for label in found), found
-    assert any(" · Ohne Bewegung" in label for label in found), found
+    assert found == ["Hochgleiten", "Ohne Bewegung"]  # only what differs from the saved look (Ruling 4810)

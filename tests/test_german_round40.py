@@ -55,4 +55,5 @@ def test_an_earlier_look_names_always_dark_in_german(admin_client):
     EarlierLook.objects.create(**{**MODERN, "dark_mode": "on"}, used_until=now)
     EarlierLook.objects.create(**{**BASE, "dark_mode": "on"}, used_until=now - timedelta(hours=1))
     found = re.findall(r'class="appearance-preset-label">(.*?)\s*<(?:span|small)', page(admin_client), re.S)
-    assert len(found) == 2 and all(label.endswith(" · Immer dunkel") for label in found)
+    assert len(found) == 2 and all(label.endswith("Immer dunkel") for label in found)
+    assert found[0] == "Immer dunkel"  # only what differs from the saved look (Ruling 4810, round 93)

@@ -860,14 +860,14 @@ def test_a_row_that_differs_in_the_buttons_says_so(admin_client):
     EarlierLook.objects.create(**{**MODERN, "buttons": "tinted"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "corners": "round", "buttons": "outlined"},
                                used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Modern · Club-colour header · Soft corners · Tinted buttons",
-                                    "Modern · Club-colour header · Round corners · Outlined buttons"]
+    # Ruling 4810 (round 93): only what differs from the saved look, the buttons before the corners.
+    assert labels(admin_client) == ["Tinted buttons", "Outlined buttons · Round corners"]
     first, second = row_buttons(editor_page(admin_client))
     assert 'data-buttons="tinted"' in first and 'data-buttons="outlined"' in second
-    # Where no row differs in them, nothing is said.
+    # Where the saved look has them too, nothing is said.
     EarlierLook.objects.filter(buttons="tinted").delete()
     set_appearance(**{**MODERN, "buttons": "outlined"})
-    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+    assert labels(admin_client) == ["Round corners"]
 
 
 @pytest.mark.django_db
@@ -875,7 +875,7 @@ def test_the_buttons_follow_the_cards_in_a_label(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "card_style": "bold", "buttons": "bold", "motion": "rise"},
                                used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Bold cards · Bold buttons · Rise"]
+    assert labels(admin_client) == ["Bold cards · Bold buttons · Rise"]  # Ruling 4810
 
 
 @pytest.mark.django_db
@@ -884,7 +884,7 @@ def test_after_a_styles_name_the_buttons_follow(admin_client):
     now = timezone.now()
     EarlierLook.objects.create(**{**ALPINE, "buttons": "tinted"}, used_until=now)
     EarlierLook.objects.create(**ALPINE, used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Alpine · Tinted buttons", "Alpine · Filled buttons"]
+    assert labels(admin_client) == ["Alpine · Tinted buttons", "Alpine"]  # the saved look's buttons: Ruling 4810
     first, _second = row_buttons(editor_page(admin_client))
     for name, value in {**ALPINE, "buttons": "tinted"}.items():
         assert f'data-{name}="{value}"' in first
@@ -894,7 +894,7 @@ def test_after_a_styles_name_the_buttons_follow(admin_client):
 def test_an_unknown_button_style_in_history_is_shown_as_stored(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "buttons": "glossy"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · glossy"]
+    assert labels(admin_client) == ["glossy"]  # Ruling 4810
 
 
 @pytest.mark.django_db

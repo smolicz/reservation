@@ -35,13 +35,15 @@ def test_recently_used_in_german(admin_client):
 
 def test_what_differs_in_german(admin_client):
     """Ruling 152 in German: the fields that differ and the colour for screen readers."""
-    set_appearance(accent="#a23b72", font="rounded", corners="soft", dark_mode="auto")
+    # The font is the saved one: round 93 names only what differs from the saved look (Ruling 4810),
+    # and its «Schrift: …» is tested in test_german_round93.
+    set_appearance(accent="#a23b72", font="modern", corners="soft", dark_mode="auto")
     EarlierLook.objects.create(**OLD, used_until=NOW - timedelta(hours=1))
     EarlierLook.objects.create(**{**OLD, "corners": "round", "dark_mode": "off"}, used_until=NOW - timedelta(hours=2))
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
     # Ruling 195: each part names its field in the form's own words.
-    assert "Modern · Kopfzeile in Vereinsfarbe · Ecken sanft · Dunkler Modus wie Gerät" in html
-    assert "Modern · Kopfzeile in Vereinsfarbe · Ecken rund · Immer hell" in html
+    assert 'class="appearance-preset-label">Kopfzeile in Vereinsfarbe<span' in html
+    assert 'class="appearance-preset-label">Kopfzeile in Vereinsfarbe · Ecken rund · Immer hell<span' in html
     assert '<span class="visually-hidden">, Farbe #1F6F5C</span>' in html
 
 

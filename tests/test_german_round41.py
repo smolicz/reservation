@@ -43,5 +43,4 @@ def test_an_earlier_look_names_its_cards_in_german(admin_client):
     set_appearance(**{**MODERN, "card_style": "outline"})
     EarlierLook.objects.create(**{**MODERN, "card_style": "soft"}, used_until=now - timedelta(hours=3))
     found = re.findall(r'class="appearance-preset-label">(.*?)\s*<(?:span|small)', page(admin_client), re.S)
-    assert any(" · Karten kräftig" in label for label in found), found
-    assert any(" · Karten sanft" in label for label in found), found
+    assert found == ["Karten kräftig", "Karten sanft"]  # only what differs from the saved look (Ruling 4810)

@@ -380,22 +380,19 @@ def test_an_earlier_look_names_its_text_size_only_where_the_rows_differ(admin_cl
     EarlierLook.objects.create(**{**MODERN, "text_size": "larger", "dark_mode": "off"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "layout": "cards"}, used_until=now - timedelta(hours=1))
     # After the layout and before dark mode, as in the form.
-    assert labels(admin_client) == [
-        "Modern · Club-colour header · List · Larger text · Always light",
-        "Modern · Club-colour header · Picture cards · Standard text size · Dark mode follows the device",
-    ]
+    assert labels(admin_client) == ["Larger text · Always light", "Picture cards"]  # the saved look's: Ruling 4810
     first, second = row_buttons(editor_page(admin_client))
     assert 'data-text_size="larger"' in first and 'data-text_size="standard"' in second
     assert first.index("data-layout=") < first.index("data-text_size=") < first.index("data-dark_mode=")
-    # Where no row differs in it, nothing is said.
+    # Where the saved look has it too, nothing is said.
     EarlierLook.objects.filter(text_size="larger").delete()
-    assert labels(admin_client) == ["Modern · Club-colour header · Picture cards"]
+    assert labels(admin_client) == ["Picture cards"]
 
 
 def test_with_larger_text_now_a_standard_row_says_so(admin_client):
     set_appearance(**{**MODERN, "text_size": "larger"})
     EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Round corners · Standard text size"]
+    assert labels(admin_client) == ["Round corners · Standard text size"]  # Ruling 4810
 
 
 def test_after_a_styles_name_the_text_size_may_follow(admin_client):
@@ -408,7 +405,7 @@ def test_after_a_styles_name_the_text_size_may_follow(admin_client):
     now = timezone.now()
     EarlierLook.objects.create(**{**ALPINE, "text_size": "larger"}, used_until=now)
     EarlierLook.objects.create(**ALPINE, used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Alpine · Larger text", "Alpine · Standard text size"]
+    assert labels(admin_client) == ["Alpine · Larger text", "Alpine"]  # the saved look's size: Ruling 4810
     first, _second = row_buttons(editor_page(admin_client))
     for name, value in {**ALPINE, "text_size": "larger"}.items():
         assert f'data-{name}="{value}"' in first
@@ -417,4 +414,4 @@ def test_after_a_styles_name_the_text_size_may_follow(admin_client):
 def test_an_unknown_text_size_in_history_is_shown_as_stored(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "text_size": "huge"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · huge"]
+    assert labels(admin_client) == ["huge"]  # Ruling 4810

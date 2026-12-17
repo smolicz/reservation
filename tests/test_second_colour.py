@@ -478,24 +478,21 @@ def test_an_earlier_look_button_carries_its_second_colour(admin_client):
     first, second = row_buttons(editor_page(admin_client))
     assert 'data-second_colour="#e07a2e"' in first
     assert 'data-second_colour=""' in second
-    # Named where it differs, right after the font and header, before the other differences.
-    assert labels(admin_client) == [
-        "Modern · Club-colour header · Second colour #E07A2E · Soft corners",
-        "Modern · Club-colour header · No second colour · Round corners",
-    ]
+    # Named where it differs from the saved look (Ruling 4810, round 93).
+    assert labels(admin_client) == ["Second colour #E07A2E", "Round corners"]
 
 
 def test_the_second_colour_is_named_only_where_it_differs(admin_client):
     set_appearance(**{**MODERN, "second_colour": "#e07a2e"})
     EarlierLook.objects.create(**{**MODERN, "second_colour": "#E07A2E", "corners": "round"},
                                used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+    assert labels(admin_client) == ["Round corners"]  # Ruling 4810
 
 
 def test_a_second_colour_that_is_not_one_counts_as_none_in_the_row(admin_client):
     set_appearance(**{**MODERN, "second_colour": "#e07a2e"})
     EarlierLook.objects.create(**{**MODERN, "second_colour": "red;x"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · No second colour"]
+    assert labels(admin_client) == ["No second colour"]  # Ruling 4810
     (button,) = row_buttons(editor_page(admin_client))
     assert 'data-second_colour=""' in button
 
@@ -508,7 +505,7 @@ def test_a_preset_look_with_a_second_colour_is_not_the_preset(admin_client):
     # Ruling 350: a style's name includes its (absent) second colour.
     assert labels(admin_client) == [
         "Forest",
-        "Standard · Light header · Second colour #E07A2E",
+        "Light header · Font: Standard · Second colour #E07A2E",  # what differs from the saved look: Ruling 4810
     ]
 
 

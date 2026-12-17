@@ -513,9 +513,9 @@ def test_an_earlier_look_names_the_second_colours_header(admin_client):
     EarlierLook.objects.create(**{**modern, "header": "second"}, used_until=timezone.now())
     EarlierLook.objects.create(**{**modern, "header": "second", "second_colour": "#e07a2e"},
                                used_until=timezone.now() - timedelta(hours=1))
-    assert labels(admin_client) == [
-        "Modern · Second-colour header · No second colour",
-        "Modern · Second-colour header · Second colour #E07A2E",
+    assert labels(admin_client) == [  # only what differs from the saved look (Ruling 4810, round 93)
+        "Second-colour header",
+        "Second-colour header · Second colour #E07A2E",
     ]
 
 

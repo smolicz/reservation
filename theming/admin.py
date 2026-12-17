@@ -15,7 +15,8 @@ from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext, pgettext_lazy
+from django.utils.text import capfirst
+from django.utils.translation import npgettext, pgettext, pgettext_lazy
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_safe
 
@@ -43,7 +44,8 @@ from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
 from theming.presets import PRESETS
 from theming.theme import (
-    COVER_POSITIONS, Cover, cover_style_of, cover_tint_of, header_of, own_font_face_css, second_colour_of,
+    COVER_POSITIONS, DEFAULT_ACCENT, Cover, cover_style_of, cover_tint_of, header_of, own_font_face_css,
+    second_colour_of,
     theme_from,
 )
 from theming.thumbs import look_thumb, preset_thumbs
@@ -164,6 +166,11 @@ _HEADER_LABELS = {
 # the headings, 4341).
 _NOT_IN_A_STYLE = ("heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size",
                    "dark_mode")
+# Ruling 4810: the order in which an earlier look's label names what differs from the saved look, from
+# the largest areas down; at most three, then how many more. The colour is named only when it is all
+# that differs. A tuple of its own: _DIFFERENCES keeps its order (test_header_edge pins it).
+_EARLIER_ORDER = ("header", "background", "font", "heading_font", "heading_style", "card_style", "buttons",
+                  "corners", "second_colour", "pattern", "edge", "layout", "text_size", "dark_mode", "motion")
 
 
 def _look_of(appearance: Appearance) -> dict:
@@ -209,6 +216,23 @@ def _second_label(second: str):
     if second:
         return pgettext_lazy("earlier look", "Second colour %(colour)s") % {"colour": second.upper()}
     return pgettext_lazy("earlier look", "No second colour")
+
+
+def _setting_words(name: str, value: str, fonts: dict):
+    """What an earlier look's label says for one setting: the words the row has used since its
+    rounds, the text font with its own word (Ruling 4810); a value this version does not know as
+    stored."""
+    if name == "header":
+        return _HEADER_LABELS.get(value, value)
+    if name == "font":
+        # Translators: in «Recently used» in the Appearance editor, an earlier look's font for the
+        # page's text, not the headings' (those read «Headings: …»), e.g. «Font: Rounded».
+        return pgettext("earlier look", "Font: %(font)s") % {"font": fonts.get(value, value)}
+    if name == "heading_font":
+        return _HEADING_FONT_LABELS.get(value, value)
+    if name == "second_colour":
+        return _second_label(value)
+    return _DIFFERENCES[name].get(value, value)
 
 
 def _until(moment) -> str:
@@ -308,64 +332,60 @@ def _comparable(look: dict) -> tuple:
 
 
 def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
-    """The earlier looks to offer: every entry but the ``current`` look, newest first.
+    """The earlier looks to offer: every entry but the ``current`` look (the saved one), newest first.
 
     A look equal to one of the club's ``styles`` (read here when not given) is labelled with
-    its name alone, the first in place winning (Rulings 393, 404). Else each label names the
-    preset the look equals, else its font and header, then each of
-    second colour, background, headings, corners, card style, buttons, motion, pattern, edge,
-    layout, text size and dark mode whose value differs among the current look and the looks shown
-    (Rulings 152, 285, 341, 573, 644, 1725, 3923.7, 4342); the heading font, where it differs, comes
-    right after the font (Ruling 320, §8.10). After a preset's name only the headings, the card
-    style, the buttons, the motion, the pattern, the edge, the layout, the text size and dark mode
-    can follow: the name says the rest (Rulings 350, 573, 584, 1711, 3941.1, 4341)."""
+    its name alone, the first in place winning (Rulings 393, 404). Every other label names only
+    what the look does differently from ``current``, compared as ``_look_changed`` compares
+    (Ruling 4810): a look equal to a preset gets the preset's name, then those of its differing
+    settings that no style sets (Rulings 350, 573, 584, 1711, 3941.1, 4341); any other look its
+    differing settings. At most three, in ``_EARLIER_ORDER``, then «and N more settings». A look
+    apart only in its colour is labelled with the colour, visibly."""
     own_names = {}
     for style in SavedStyle.objects.all() if styles is None else styles:
         own_names.setdefault(_comparable({name: getattr(style, name) for name in LOOK}), style.name)
     fonts = dict(Appearance.Font.choices)
-    shown = []
+    # The saved look as the buttons give theirs: the second colour as the pages show it, the
+    # heading font in its one spelling.
+    saved = {**current, "second_colour": second_colour_of(current["second_colour"]),
+             "heading_font": _heading_of(current)}
+    rows = []
     for entry in EarlierLook.objects.all():
         values = {name: getattr(entry, name) for name in LOOK}
-        if _look_changed(current, values):
-            # The second colour as the pages showed it and the heading font in its one
-            # spelling: that is what the button restores.
-            shown.append((entry, {**values, "second_colour": second_colour_of(entry.second_colour),
-                                  "heading_font": _heading_of(values)}))
-    seconds = {second_colour_of(current["second_colour"]),
-               *(values["second_colour"] for _entry, values in shown)}
-    headings = {_heading_of(current), *(values["heading_font"] for _entry, values in shown)}
-    differing = [
-        name for name in _DIFFERENCES
-        if len({current[name], *(values[name] for _entry, values in shown)}) > 1
-    ]
-    rows = []
-    for entry, values in shown:
+        if not _look_changed(current, values):
+            continue
+        # The second colour as the pages showed it and the heading font in its one
+        # spelling: that is what the button restores.
+        values = {**values, "second_colour": second_colour_of(entry.second_colour), "heading_font": _heading_of(values)}
         try:
             swatch = normalize_hex(entry.accent)
         except ValueError:
             swatch = ""  # an entry written from code can hold anything: no colour named
         own = own_names.get(_comparable(values)) if swatch else None
         preset = _preset_named(values, swatch) if swatch and not own else None
+        named = [name for name in _EARLIER_ORDER if values[name] != saved[name]]
+        if preset:
+            named = [name for name in named if name in _NOT_IN_A_STYLE]
+        colour = pgettext("earlier look", "colour %(hex)s") % {"hex": (swatch or DEFAULT_ACCENT).upper()}
         if own:
-            parts, named = [own], []  # the style sets every field: nothing follows its name
-        elif preset:
-            parts = [preset]
-            named = [name for name in differing if name in _NOT_IN_A_STYLE]
+            parts = [own]  # the style sets every field: nothing follows its name
+        elif preset or named:
+            parts = [*([preset] if preset else []), *(_setting_words(name, values[name], fonts) for name in named[:3])]
+            if len(named) > 3:
+                more = len(named) - 3
+                # Translators: at the end of an earlier look's label in «Recently used», after three of the
+                # settings in which it differs from the saved look, e.g. «… · and 2 more settings».
+                parts.append(npgettext("earlier look", "and %(count)s more setting", "and %(count)s more settings",
+                                       more) % {"count": more})
         else:
-            parts = [fonts.get(entry.font, entry.font), _HEADER_LABELS.get(entry.header, entry.header)]
-            if len(headings) > 1:
-                heading = values["heading_font"]
-                parts.insert(1, _HEADING_FONT_LABELS.get(heading, heading))
-            if len(seconds) > 1:
-                parts.append(_second_label(values["second_colour"]))
-            named = differing
-        parts += [_DIFFERENCES[name].get(values[name], values[name]) for name in named]
-        colour = pgettext("earlier look", "colour %(hex)s") % {"hex": swatch.upper()} if swatch else ""
+            # Apart only in its colour (or in nothing the row names): the colour, as the picture
+            # shows it, visible and so no longer hidden as well.
+            parts, swatch = [capfirst(colour)], ""
         rows.append({
             **values,
             "thumb": look_thumb(values),  # the default colour's for one that is not a colour (Ruling 2522)
             "label": " · ".join(str(part) for part in parts),
-            "colour": colour,
+            "colour": colour if swatch else "",
             "until": _until(entry.used_until),
         })
     return rows

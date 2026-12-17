@@ -797,26 +797,22 @@ def test_an_earlier_look_button_carries_and_names_its_heading_font(admin_client)
     first, second = row_buttons(editor_page(admin_client))
     assert 'data-heading_font="classic"' in first and 'data-heading_font="same"' in second
     assert first.index("data-font=") < first.index("data-heading_font=") < first.index("data-corners=")
-    # Named where it differs, right after the font, before the header and the other differences.
-    assert labels(admin_client) == [
-        "Modern · Headings: Classic · Club-colour header · Soft corners",
-        "Modern · Same font for headings · Club-colour header · Round corners",
-    ]
+    # Named where it differs from the saved look, after the header and the font (Ruling 4810, round 93).
+    assert labels(admin_client) == ["Headings: Classic", "Round corners"]
 
 
 def test_the_heading_font_is_named_only_where_it_differs(admin_client):
     set_appearance(**{**MODERN, "heading_font": "classic"})
     EarlierLook.objects.create(**{**MODERN, "heading_font": "classic", "corners": "round"},
                                used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+    assert labels(admin_client) == ["Round corners"]  # Ruling 4810
 
 
 def test_it_comes_before_the_second_colour(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "heading_font": "rounded", "second_colour": "#e07a2e"},
                                used_until=timezone.now())
-    assert labels(admin_client) == [
-        "Modern · Headings: Rounded · Club-colour header · Second colour #E07A2E"]
+    assert labels(admin_client) == ["Headings: Rounded · Second colour #E07A2E"]  # Ruling 4810
 
 
 @pytest.mark.parametrize("heading,label", [
@@ -827,7 +823,7 @@ def test_it_comes_before_the_second_colour(admin_client):
 def test_each_heading_font_has_its_label(admin_client, heading, label):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "heading_font": heading}, used_until=timezone.now())
-    assert labels(admin_client) == [f"Modern · {label} · Club-colour header"]
+    assert labels(admin_client) == [label]  # only what differs from the saved look (Ruling 4810)
 
 
 def test_seven_labels_in_the_context_of_earlier_looks():
@@ -847,7 +843,7 @@ def test_an_entry_in_the_other_spelling_reads_as_same(admin_client):
     entry = EarlierLook.objects.create(**{**MODERN, "font": "classic", "corners": "round"},
                                        used_until=timezone.now())
     EarlierLook.objects.filter(pk=entry.pk).update(heading_font="classic")  # written outside save()
-    assert labels(admin_client) == ["Classic · Club-colour header · Round corners"]
+    assert labels(admin_client) == ["Font: Classic · Round corners"]  # no heading named: Ruling 4810
     (button,) = row_buttons(editor_page(admin_client))
     assert 'data-heading_font="same"' in button
 
@@ -860,7 +856,7 @@ def test_a_ready_made_look_with_a_heading_font_is_not_the_style(admin_client):
     # Ruling 350: a style's name includes its heading font, so no heading part follows it.
     assert labels(admin_client) == [
         "Forest",
-        "Standard · Headings: Classic · Light header",
+        "Light header · Font: Standard · Headings: Classic",  # what differs from the saved look: Ruling 4810
     ]
 
 

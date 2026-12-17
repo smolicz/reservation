@@ -593,11 +593,9 @@ def test_an_earlier_look_equal_to_a_style_carries_its_name_alone(admin_client):
     summer = {**BASE, "accent": "#e4572e", "pattern": "dots", "layout": "cards", "dark_mode": "off"}
     make_styles("Summer", **summer)
     earlier(summer, {**MODERN, "corners": "round"})
-    # Pattern, layout and dark mode differ in the row, yet nothing follows the name: the style sets them.
-    assert labels(admin_client) == [
-        "Summer",
-        "Modern · Club-colour header · Round corners · No pattern · List · Dark mode follows the device",
-    ]
+    # Pattern, layout and dark mode differ from the saved look, yet nothing follows the name: the
+    # style sets them. The other names only its own difference (Ruling 4810, round 93).
+    assert labels(admin_client) == ["Summer", "Round corners"]
     first, _second = row_buttons(editor(admin_client))
     assert '<span class="visually-hidden">, colour #E4572E</span>' in first  # as every earlier look
     for name, value in summer.items():
@@ -608,7 +606,7 @@ def test_one_field_apart_is_not_the_style(admin_client):
     set_appearance(**MODERN)
     make_styles("Summer", **{**BASE, "accent": "#e4572e"})
     earlier({**BASE, "accent": "#e4572e", "text_size": "larger"})
-    assert labels(admin_client) == ["Standard · Light header · Larger text"]
+    assert labels(admin_client) == ["Light header · Font: Standard · Larger text"]  # Ruling 4810
 
 
 def test_a_style_comes_before_a_ready_made_style_of_the_same_look(admin_client):
@@ -640,7 +638,7 @@ def test_an_earlier_look_without_a_valid_colour_is_not_compared(admin_client):
     make_styles("Odd")
     SavedStyle.objects.update(accent="red;x")
     earlier({**BASE, "accent": "red;x"})
-    assert labels(admin_client) == ["Standard · Light header"]
+    assert labels(admin_client) == ["Light header · Font: Standard"]  # Ruling 4810
 
 
 def test_the_name_is_escaped_in_the_row(admin_client):

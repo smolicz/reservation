@@ -190,10 +190,10 @@ def test_a_look_equal_to_a_new_style_is_named_after_it(admin_client):
     EarlierLook.objects.create(**{**ALPINE, "heading_font": "modern"}, used_until=now - timedelta(hours=2))
     # Written outside save() in capitals: still Alpine, the colour is compared normalised.
     EarlierLook.objects.filter(used_until=now).update(second_colour="#D52B1E")
-    assert labels(admin_client) == [
+    assert labels(admin_client) == [  # only what differs from the saved look (Ruling 4810, round 93)
         "Alpine",
-        "Modern · Headings: Classic · Club-colour header · No second colour",  # the red removed
-        "Modern · Same font for headings · Club-colour header · Second colour #D52B1E",
+        "Headings: Classic",  # the red removed: the saved look has none either
+        "Second colour #D52B1E",
     ]
 
 
@@ -208,7 +208,7 @@ def test_the_other_new_styles_are_named_too(admin_client):
 
 def test_after_a_styles_name_only_what_styles_do_not_set(admin_client):
     # Ruling 350: the colours, fonts, background and corners are in the name; the pattern,
-    # the layout and dark mode follow where the row differs in them.
+    # the layout and dark mode follow where they differ from the saved look (Ruling 4810).
     set_appearance(**MODERN)
     now = timezone.now()
     EarlierLook.objects.create(**ALPINE, used_until=now)
@@ -217,10 +217,9 @@ def test_after_a_styles_name_only_what_styles_do_not_set(admin_client):
     EarlierLook.objects.create(**{**MODERN, "corners": "round", "background": "tinted"},
                                used_until=now - timedelta(hours=2))
     assert labels(admin_client) == [
-        "Alpine · No pattern · List · Dark mode follows the device",
+        "Alpine",
         "Alpine · Dots · Picture cards · Always light",
-        "Modern · Same font for headings · Club-colour header · No second colour"
-        " · Tinted background · Round corners · No pattern · List · Dark mode follows the device",
+        "Tinted background · Round corners",
     ]
 
 

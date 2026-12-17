@@ -697,14 +697,14 @@ def test_a_row_that_differs_in_the_edge_says_so(admin_client):
     now = timezone.now()
     EarlierLook.objects.create(**{**MODERN, "edge": "curve"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "corners": "round", "edge": "wave"}, used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Modern · Club-colour header · Soft corners · Curved edge",
-                                    "Modern · Club-colour header · Round corners · Wavy edge"]
+    # Ruling 4810 (round 93): only what differs from the saved look.
+    assert labels(admin_client) == ["Curved edge", "Round corners"]
     first, second = row_buttons(editor_page(admin_client))
     assert 'data-edge="curve"' in first and 'data-edge="wave"' in second
     assert first.index("data-pattern=") < first.index("data-edge=")
-    # Where no row differs in it, nothing is said.
+    # Where the saved look has it too, nothing is said.
     EarlierLook.objects.filter(edge="curve").delete()
-    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+    assert labels(admin_client) == ["Round corners"]
 
 
 @pytest.mark.django_db
@@ -715,14 +715,14 @@ def test_after_a_styles_name_the_edge_may_follow(admin_client):
     now = timezone.now()
     EarlierLook.objects.create(**{**ALPINE, "edge": "slant"}, used_until=now)
     EarlierLook.objects.create(**ALPINE, used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Alpine · Slanted edge", "Alpine · Straight edge"]
+    assert labels(admin_client) == ["Alpine · Slanted edge", "Alpine"]  # the saved look's edge: Ruling 4810
 
 
 @pytest.mark.django_db
 def test_an_unknown_edge_in_history_is_shown_as_stored(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "edge": "zigzag"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · zigzag"]
+    assert labels(admin_client) == ["zigzag"]  # Ruling 4810
 
 
 @pytest.mark.django_db

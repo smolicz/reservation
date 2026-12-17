@@ -933,4 +933,4 @@ def test_an_earlier_look_with_a_glow_says_so(admin_client):
     from tests.test_earlier_looks import MODERN, labels
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "background": "glow"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Background with a soft glow"]
+    assert labels(admin_client) == ["Background with a soft glow"]  # Ruling 4810 (round 93)

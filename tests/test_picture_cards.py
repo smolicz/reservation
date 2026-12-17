@@ -128,9 +128,9 @@ def test_earlier_look_keeps_and_labels_layout(admin_client):
                                used_until=now)
     EarlierLook.objects.create(**{**MODERN, "layout": "list", "corners": "round"},
                                used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == [
-        "Modern · Club-colour header · Soft corners · Dots · Picture cards · Always light",
-        "Modern · Club-colour header · Round corners · No pattern · List · Dark mode follows the device",
+    assert labels(admin_client) == [  # only what differs from the saved look (Ruling 4810, round 93)
+        "Dots · Picture cards · Always light",
+        "Round corners",
     ]
     first, second = row_buttons(page(admin_client))
     assert 'data-layout="cards"' in first and 'data-layout="list"' in second
@@ -139,7 +139,7 @@ def test_earlier_look_keeps_and_labels_layout(admin_client):
 def test_an_unknown_layout_in_history_is_shown_as_stored(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "layout": "masonry"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · masonry"]
+    assert labels(admin_client) == ["masonry"]  # Ruling 4810
     (button,) = row_buttons(page(admin_client))
     assert 'data-layout="masonry"' in button  # the script sets only a value the select offers
 

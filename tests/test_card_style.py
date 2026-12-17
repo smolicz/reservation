@@ -814,10 +814,10 @@ def test_an_earlier_look_names_its_cards_when_they_differ(admin_client):
     EarlierLook.objects.create(**{**MODERN, "card_style": "outline", "corners": "round", "pattern": "waves"},
                                used_until=now - timedelta(hours=1))
     EarlierLook.objects.create(**{**BASE, "card_style": "bold"}, used_until=now - timedelta(hours=2))
-    assert labels(admin_client) == [
-        "Modern · Club-colour header · Soft corners · Bold cards · No pattern",
-        "Modern · Club-colour header · Round corners · Outlined cards · Waves",
-        "Forest · Bold cards · No pattern",  # never part of a ready-made style: it follows the name
+    assert labels(admin_client) == [  # only what differs from the saved look (Ruling 4810, round 93)
+        "Bold cards",
+        "Outlined cards · Round corners · Waves",
+        "Forest · Bold cards",  # never part of a ready-made style: it follows the name
     ]
 
 
@@ -825,9 +825,9 @@ def test_the_cards_are_named_only_when_they_differ(admin_client):
     set_appearance(**{**MODERN, "card_style": "bold"})
     EarlierLook.objects.create(**{**MODERN, "card_style": "bold", "corners": "round"},
                                used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+    assert labels(admin_client) == ["Round corners"]  # Ruling 4810
     set_appearance(**{**MODERN, "card_style": "soft"})
-    assert labels(admin_client) == ["Modern · Club-colour header · Round corners · Bold cards"]
+    assert labels(admin_client) == ["Bold cards · Round corners"]
 
 
 def test_the_script_follows_the_card_style_and_a_ready_made_style_keeps_it():

@@ -1069,14 +1069,14 @@ def test_a_row_that_differs_in_the_headings_says_so(admin_client):
     now = timezone.now()
     EarlierLook.objects.create(**{**MODERN, "heading_style": "capitals"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Modern · Club-colour header · Headings in capitals · Soft corners",
-                                    "Modern · Club-colour header · Standard headings · Round corners"]
+    # Ruling 4810 (round 93): only what differs from the saved look.
+    assert labels(admin_client) == ["Headings in capitals", "Standard headings · Round corners"]
     first, second = row_buttons(editor_page(admin_client))
     assert 'data-heading_style="capitals"' in first and 'data-heading_style="standard"' in second
-    # Where no row differs in them, nothing is said.
+    # Where the saved look has them too, nothing is said.
     EarlierLook.objects.filter(heading_style="capitals").delete()
     set_appearance(**{**MODERN, "heading_style": "standard"})
-    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+    assert labels(admin_client) == ["Round corners"]
 
 
 @pytest.mark.django_db
@@ -1085,14 +1085,14 @@ def test_after_a_styles_name_the_headings_follow(admin_client):
     now = timezone.now()
     EarlierLook.objects.create(**{**ALPINE, "heading_style": "large"}, used_until=now)
     EarlierLook.objects.create(**ALPINE, used_until=now - timedelta(hours=1))
-    assert labels(admin_client) == ["Alpine · Large headings", "Alpine · Standard headings"]
+    assert labels(admin_client) == ["Alpine · Large headings", "Alpine"]  # the saved look's: Ruling 4810
 
 
 @pytest.mark.django_db
 def test_an_unknown_heading_style_in_history_is_shown_as_stored(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "heading_style": "huge"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · huge"]
+    assert labels(admin_client) == ["huge"]  # Ruling 4810
 
 
 # The editor's script (Rulings 4343, 4362): the one array the preview's address, the change

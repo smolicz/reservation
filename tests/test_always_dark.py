@@ -475,9 +475,9 @@ def test_an_earlier_look_names_always_dark(admin_client):
     EarlierLook.objects.create(**{**MODERN, "dark_mode": "on"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "dark_mode": "off"}, used_until=now - timedelta(hours=1))
     EarlierLook.objects.create(**{**BASE, "dark_mode": "on"}, used_until=now - timedelta(hours=2))
-    assert labels(admin_client) == [
-        "Modern · Club-colour header · Always dark",
-        "Modern · Club-colour header · Always light",
+    assert labels(admin_client) == [  # only what differs from the saved look (Ruling 4810, round 93)
+        "Always dark",
+        "Always light",
         "Forest · Always dark",  # dark mode is never part of a preset: it follows the name
     ]
 

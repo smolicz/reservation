@@ -80,7 +80,7 @@ def test_an_earlier_look_on_paper_says_so(admin_client):
     from tests.test_earlier_looks import MODERN, labels
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "background": "paper"}, used_until=timezone.now())
-    assert labels(admin_client) == ["Modern · Club-colour header · Paper background"]
+    assert labels(admin_client) == ["Paper background"]  # Ruling 4810 (round 93)
 
 
 def test_the_look_code_writes_and_reads_paper():

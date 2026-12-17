@@ -41,4 +41,8 @@ def test_earlier_look_second_colour_in_german(admin_client):
     EarlierLook.objects.create(**{**MODERN, "second_colour": "#e07a2e"}, used_until=now)
     EarlierLook.objects.create(**{**MODERN, "corners": "round"}, used_until=now - timedelta(hours=1))
     first, second = row_buttons(editor(admin_client).replace("Zuletzt verwendet", "Recently used"))
-    assert "Zweite Farbe #E07A2E" in first and "Keine zweite Farbe" in second  # Ruling 346
+    assert "Zweite Farbe #E07A2E" in first and "Keine zweite Farbe" not in second  # Ruling 346
+    # Round 93 names only what differs from the saved look (Ruling 4810).
+    set_appearance(**{**MODERN, "second_colour": "#e07a2e"})
+    (only,) = row_buttons(editor(admin_client).replace("Zuletzt verwendet", "Recently used"))
+    assert "Ecken rund · Keine zweite Farbe" in only
