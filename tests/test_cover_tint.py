@@ -522,8 +522,9 @@ PALE = "color-mix(in oklab, var(--second, var(--accent)) 25%, #fff)"
 GREY = "grayscale(1) contrast(1.1)"
 DARK_ROOTS = (':root:not([data-mode="light"])', ':root[data-mode="dark"]')
 # On dark pages (Rulings 3703, 3703a, 3703b): an off-white ground with a hint of the club colour,
-# the deep layer the club colour at 45 % in black, the whole cover dimmed to .7.
-DARK_GROUND = "color-mix(in oklab, var(--accent) 10%, #cfccc6)"
+# the second colour when there is one, as the light ground (Ruling 3752b); the deep layer the club
+# colour at 45 % in black, the whole cover dimmed to .7.
+DARK_GROUND = "color-mix(in oklab, var(--second, var(--accent)) 10%, #cfccc6)"
 DARK_DEEP = "color-mix(in oklab, var(--accent) 45%, #000)"
 DIMMED = "brightness(var(--dim, .7))"
 
@@ -607,6 +608,54 @@ def test_the_duotone_on_dark_pages():
     css = tint_css()
     assert "--grey" not in css and "brightness(.85)" not in css
     assert css.count(DARK_GROUND) == css.count(DARK_DEEP) == css.count(DIMMED) == 2
+
+
+def test_the_dark_ground_keeps_the_second_colour():
+    """Ruling 3752b: the dark ground mixes the colour the light ground mixes, the second colour
+    when there is one, else the club colour; the deep layer stays the club colour's, as in light."""
+    colour_of = re.compile(r"color-mix\(in oklab, (.*) \d+%, #\w+\)")
+    light, dark = colour_of.fullmatch(PALE).group(1), colour_of.fullmatch(DARK_GROUND).group(1)
+    assert light == dark == "var(--second, var(--accent))"
+    assert colour_of.fullmatch(DEEP).group(1) == colour_of.fullmatch(DARK_DEEP).group(1) == "var(--accent)"
+    css = tint_css()
+    assert css.count("var(--second, var(--accent))") == 3 and css.count("--second") == 3
+
+
+from tests.test_notice_band_dark import in_chromium, needs_chromium, site  # noqa: E402
+
+# The duo's ground, and the dark ground of each colour the page has, drawn by the same browser.
+GROUND = r"""() => {
+  const root = getComputedStyle(document.documentElement);
+  const drawn = (name) => {
+    const colour = root.getPropertyValue(name).trim();
+    if (!colour) return null;
+    const probe = document.body.appendChild(document.createElement("div"));
+    probe.style.background = `color-mix(in oklab, ${colour} 10%, #cfccc6)`;
+    const found = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return found;
+  };
+  return { ground: getComputedStyle(document.querySelector(".cover-duo")).backgroundColor,
+           second: drawn("--second"), accent: drawn("--accent") };
+}"""
+
+
+@needs_chromium
+def test_in_chromium_the_dark_ground_mixes_the_second_colour(client):
+    """Ruling 3752b, measured: on a dark page, a dark device's and «always dark» on a light one,
+    the ground is the second colour at 10 % in the off-white; without one, the club colour's."""
+    sites, visits = {}, []
+    for second in ("#d52b1e", ""):
+        for dark_mode, scheme in (("auto", "dark"), ("on", "light")):
+            with_cover(cover_tint="duo", accent="#1f4e8c", second_colour=second, dark_mode=dark_mode)
+            name = f"{second or 'one colour'}, {dark_mode}"
+            sites[name] = site(client, ["/"])
+            visits.append({"site": name, "url": "/", "width": 1280, "scheme": scheme, "measure": GROUND})
+    for visit, seen in zip(visits, in_chromium(sites, visits)):
+        if visit["site"].startswith("#"):
+            assert seen["ground"] == seen["second"] != seen["accent"], visit["site"]
+        else:
+            assert seen["second"] is None and seen["ground"] == seen["accent"], visit["site"]
 
 
 def test_the_dark_rules_win_on_dark_pages_and_never_reach_a_light_one():

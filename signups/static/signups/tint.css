@@ -1,4 +1,4 @@
-/* The cover in club colours (round 62); on dark pages (round 82). */
+/* The cover in club colours (rounds 62, 82). */
 @media screen {
 @supports (color: color-mix(in oklab, red, red)) {
 .cover-soft, .cover-duo { position: relative; isolation: isolate; }
@@ -7,9 +7,9 @@
 .cover-duo { background: color-mix(in oklab, var(--second, var(--accent)) 25%, #fff); }
 :root .cover.cover-duo img { filter: grayscale(1) contrast(1.1); mix-blend-mode: multiply; }
 .cover-duo::after { background: color-mix(in oklab, var(--accent) 65%, #000); mix-blend-mode: screen; }
-:root[data-mode="dark"] .cover-duo { background: color-mix(in oklab, var(--accent) 10%, #cfccc6); filter: brightness(var(--dim, .7)); }
+:root[data-mode="dark"] .cover-duo { background: color-mix(in oklab, var(--second, var(--accent)) 10%, #cfccc6); filter: brightness(var(--dim, .7)); }
 :root[data-mode="dark"] .cover-duo::after { background: color-mix(in oklab, var(--accent) 45%, #000); }
-@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) .cover-duo { background: color-mix(in oklab, var(--accent) 10%, #cfccc6); filter: brightness(var(--dim, .7)); }
+@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) .cover-duo { background: color-mix(in oklab, var(--second, var(--accent)) 10%, #cfccc6); filter: brightness(var(--dim, .7)); }
 :root:not([data-mode="light"]) .cover-duo::after { background: color-mix(in oklab, var(--accent) 45%, #000); } }
 @media (forced-colors: active) { .cover::after { content: none; } :root .cover.cover-duo img { filter: none; mix-blend-mode: normal; } .cover-duo { --dim: .85; } }
 }
