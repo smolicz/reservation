@@ -1,7 +1,7 @@
 # Round 88: headings with character
 
 Date: 2026-12-17. Rulings 4301–4310; builder check 4321–4352 (§3); main session 4360–4366;
-built 4370a… (§4).
+built 4370a… (§4); the review's 4371a–4371e and the fixer's 4372a–4372f (§5).
 
 ## 1. Why
 
@@ -624,3 +624,70 @@ the German all sound. One claim of §3 is not true on a phone.
 - **4371e – Unchanged.** Standard pages, look codes, saved looks, plans, «Try a new look», the
   sheet's sizes after 4370m, emails, poster, programme, share picture, link cards and the
   server-error page stay as built.
+
+### What the fixer decided (Rulings 4372a–4372f)
+
+- **4372a – The rows stop at the floors, and Literata is the exception.** No size above the
+  floors keeps the three words whole in all five fonts, so both styles stop there: below
+  22.5rem the rows' titles are **1.125rem** (18 px, still 800) in Large and **.875rem at .02em**
+  (14 px) in Capitals. Literata cannot meet it even at the floor; the test lists it
+  (`BREAKS` in tests/test_heading_style.py). Measured at a true 320 px, usual text size, the
+  word's width on one line against the 166 px beside the date tile (164 with bold cards):
+
+  | font | Large: Waldnachmittag / Kinderflohmarkt / Weihnachtsmarkt | Capitals: the same |
+  |---|---|---|
+  | Nunito | 141.8 / 141.9 / 151.0 | 143.4 / 145.6 / 152.8 |
+  | Literata | 158.5 / **165.6** / **172.3** | 153.1 / 161.7 / **166.2** |
+  | Figtree | 138.8 / 138.8 / 149.2 | 137.8 / 142.5 / 148.8 |
+  | Atkinson Hyperlegible Next | 141.2 / 142.6 / 151.0 | 137.0 / 143.5 / 147.4 |
+  | system font (the suite's: Inter) | 146.3 / 147.8 / 159.4 | 143.8 / 147.3 / 155.6 |
+
+  So in Literata «Weihnachtsmarkt» breaks in both styles with soft and bold cards, and
+  «Kinderflohmarkt» in Large with bold cards only (165.6 of 164). Standard itself breaks
+  «Weihnachtsmarkt» in Literata with bold cards (166.0 of 164). With «Larger text» the row's
+  text no longer fits beside the tile at 320 px and wraps under it (237 px, 235 with bold
+  cards): every word is whole, the widest Literata's Large «Weihnachtsmarkt» at 193.9 px.
+  Had Literata been left out, the four other fonts would have allowed 1.15625rem in Large
+  (Inter's «Weihnachtsmarkt» 163.9 of 164) and .90625rem at .03em in Capitals; 4371a asks
+  for all five, so the floors it is.
+- **4372b – How 320 means 320.** tests/test_heading_style.py adds
+  `::-webkit-scrollbar{display:none}` to the page before it measures at a phone's width (up
+  to 430 px, `PHONES`) and checks `clientWidth` is the width asked; at 1280 px the desktop's
+  scrollbar stays, as tidy's `VISIT` gives it. `VISIT` and its other users are not touched.
+  The test pages gain «Waldnachmittag», «Weihnachtsmarkt» and a second «Kinderflohmarkt» at
+  another place (a kind of its own, so «More sessions» of the first one's page shows it): the
+  three words are on the home page and in «More sessions». The four-font test checks the
+  rows' sizes at 320 (18 / 14 px; the confirmation's title keeps 20 / 16) and the words; a new
+  test runs Large and Capitals in the five fonts × soft and bold cards × both text sizes.
+- **4372c – The step-down's selector and place.** `@media (max-width:22.49rem)` (as
+  cards.css's `36.99rem` and signup-bar.css's `47.99rem`), nested in the sheet's `@media screen` and last, so
+  `html[data-headings=…] .session-text strong` wins over the `:is(.session-text strong,.title)`
+  rules by order at the same weight. It names `.session-text strong`, as the rest of the sheet
+  does, so below 360 px the picture cards' names step down with the rows (their text is
+  246 px wide and did not need it): leaving them out costs 38–46 bytes the cap does not have.
+  The confirmation pages' `.title` does not step down. headings.css is **1,487 of 1,500
+  bytes**; its first-line comment drops the word «Ruling» to make room for «(4371a)».
+- **4372d – Left for the main session: «Larger text» from 360 to about 400 px.** At 22.5rem
+  and up the rows keep 1.25rem / 1rem, and with «Larger text» (22.5 / 18 px) the row's text
+  sits beside the tile again, 185–215 px wide. Measured at a true width: at 360 px Large
+  breaks «Weihnachtsmarkt» in every font but Figtree with soft cards (Literata all three
+  words), Capitals breaks «Weihnachtsmarkt» in all five (Literata, Inter and Nunito with bold
+  cards all three words); at 375 px Literata in both styles and Inter in Capitals; at 390 px
+  Literata with bold cards; at 412 px nothing. At 359 px, under the step, Literata breaks
+  there too, as Standard does. 4371a asks only for a true 320 px; a rule for «Larger text»
+  has no hook in the sheet (the text size is the theme's `html{font-size:112.5%}`, no
+  attribute) and no bytes left.
+- **4372e – README and German.** The README's «Headings» says capitals only change the look
+  (the text stays as typed, «ß» as «SS»), that the rows step down on phones under 360 px,
+  that a long welcome line keeps its look in Capitals and turns extra bold in Large, and that
+  the server-error page keeps the usual headings while the not-found page follows.
+  `test_no_sharp_s` asks `gettext`/`pgettext` under `de` for the ten new msgids: each is
+  translated, all differ, none has «ß» (a «Groß» put into the loaded catalogue fails it; the
+  old test passed).
+- **4372f – The other «320 px» checks.** Four other Chromium tests visit 320 px through tidy's
+  `VISIT`, so they lay out at 305 px: test_organisers_pages_tidy's
+  `test_a_wide_logo_keeps_its_shape_on_a_phone` (an organisers' page, desktop scrollbars on
+  purpose, Ruling 3152a), test_small_things' `test_on_a_phone_the_next_month_fades_…[320]`,
+  test_the_session_page's `test_the_other_dates_take_one_row_…[en, de]` (also 360 and 390) and
+  `test_the_club_name_stays_put_on_every_families_page`. Rerun with the scrollbars hidden all
+  six cases pass, so their claims hold at a true 320 px too. They are left as they are.
