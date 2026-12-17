@@ -7,7 +7,7 @@ import pytest
 from django.urls import reverse
 
 from tests.factories import make_signup
-from tests.test_dates_on_one_card import weekly
+from tests.test_dates_on_one_card import in_2030, weekly  # noqa: F401 (in_2030: a fixture, Ruling 2950i)
 
 pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
@@ -26,7 +26,7 @@ def chips(html: str) -> list[str]:
     return [text(chip) for chip in re.findall(r'<a class="date-chip[^"]*"[^>]*>(.*?)</a>', html, re.S)]
 
 
-def test_the_card_s_chips_are_german(client):
+def test_the_card_s_chips_are_german(client, in_2030):
     sessions = weekly(14, max_people=20)
     make_signup(sessions[1], adults=1, children=18)  # 1 left on Thursday 14 March
     html = client.get(reverse("home"), **DE).content.decode()
@@ -43,7 +43,7 @@ def test_one_more_date_is_german_too(client):
     assert chips(html)[-1] == "+1 weitere"
 
 
-def test_the_session_page_s_other_dates_are_german(client):
+def test_the_session_page_s_other_dates_are_german(client, in_2030):
     sessions = weekly(14, max_people=20)
     html = client.get(reverse("session_detail", args=[sessions[0].public_id]), **DE).content.decode()
     assert re.search(r'<h2 class="dates-label"[^>]*>Weitere Termine</h2>', html)

@@ -258,9 +258,10 @@ A read-only pass over the code before the plan. No migration is needed.
   An end two days or more later («10:00–Wed 13 Oct 16:00») may go to the next line after
   the dash, and only there: at 320 pixels the facts column otherwise broke it inside
   «16:00». The end's date never names a year.
-- **2950i — chips in the year of their sessions.** Four existing chip tests use sessions
-  in 2030; with 2926 their chips would name the year, so they now run with today in
-  March 2030 (a fixture), and the year has its own tests.
+- **2950i — chips in the year of their sessions.** Six existing chip tests (four in
+  `test_dates_on_one_card`, two in `test_german_round63`) use sessions in 2030; with 2926
+  their chips would name the year, so they now run with today in March 2030 (a fixture),
+  and the year has its own tests.
 - **2950j — the programme writes the range as every page does.** Its own other-day words
   («14:00 – Sun 10, 11:00», msgid «programme: the end of a session on another day»,
   now unused) give way to the filter: «14:00–Sun 11:00» the next day,
