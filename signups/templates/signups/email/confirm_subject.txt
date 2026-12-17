@@ -1,1 +1,2 @@
-{% load i18n %}{% autoescape off %}{% blocktranslate with title=session.title %}Please confirm your sign-up: {{ title }}{% endblocktranslate %}{% endautoescape %}
+{% load i18n %}{% autoescape off %}{% if full_now %}{# Translators: the subject of the confirmation email when the party does not fit the places left, so confirming puts it on the waiting list. The session's title goes at the end, with its short date when another session has the same title. #}
+{% blocktranslate with title=subject_title|default:session.title %}Waiting list – please confirm your sign-up: {{ title }}{% endblocktranslate %}{% else %}{% blocktranslate with title=subject_title|default:session.title %}Please confirm your sign-up: {{ title }}{% endblocktranslate %}{% endif %}{% endautoescape %}

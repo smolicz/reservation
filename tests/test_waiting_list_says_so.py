@@ -305,3 +305,222 @@ def test_with_the_flag_the_sent_page_gains_the_chip_step_two_and_the_hint_only(c
     if hint:
         back = back.replace(f'\n<p class="hint">{ALREADY}</p>\n', "", 1)  # as the answer's hint comes
     assert back == old
+
+
+# --- the confirmation email (Rulings 4403, 4404, 4425, 4426) -----------------------------------
+
+from signups import messages  # noqa: E402
+from signups.models import Session  # noqa: E402
+from signups.templatetags.daywords import chip_date  # noqa: E402
+
+FULL_LINE = "The session is full at the moment. When you confirm, you are put on the waiting list."
+LEAD_IN = "Please confirm your sign-up by opening this link:"
+
+# The confirmation email's three templates as they were before this round (commit bea9c12),
+# so the email of a party that fits can be compared with them, byte for byte (Ruling 4426).
+OLD_SUBJECT = """{% load i18n %}{% autoescape off %}{% blocktranslate with title=session.title %}Please confirm your sign-up: {{ title }}{% endblocktranslate %}{% endautoescape %}
+"""
+OLD_BODY_HTML = """{% extends "signups/email/base.html" %}{% load i18n %}
+{% block content %}
+<p style="margin:0 0 16px;">{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}</p>
+<p style="margin:0;">{% translate "Please confirm your sign-up by opening this link:" %}</p>
+{% translate "Confirm sign-up" as label %}{% include "signups/email/_button.html" with href=urls.confirm label=label %}{% if full_now %}
+<p style="margin:0 0 16px;">{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}</p>{% endif %}
+{% include "signups/email/_facts.html" with party=True %}
+<p style="margin:0 0 16px;">{% translate "If your plans change, deregister or change the numbers here:" %}<br>
+<a href="{{ urls.manage }}" style="color:{{ palette.link }};text-decoration:underline;">{% translate "Change or deregister" %}</a></p>
+{% if session.cutoff_hours %}<p style="margin:0 0 16px;">{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}</p>{% endif %}
+<p style="margin:0;">{% translate "If you did not sign up, you can ignore this email." %}</p>
+{% endblock %}
+"""
+OLD_BODY_TEXT = """{% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
+
+{% translate "Please confirm your sign-up by opening this link:" %}
+{{ urls.confirm }}{% if full_now %}
+
+{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}{% endif %}
+
+{% include "signups/email/_session.txt" %}
+{% translate "Your sign-up" %}: {% include "signups/_people.html" %}
+
+{% translate "If your plans change, deregister or change the numbers here:" %}
+{{ urls.manage }}
+
+{% if session.cutoff_hours %}{% blocktranslate with hours=session.cutoff_hours %}Please note: deregistering less than {{ hours }} hours before the start, or not turning up, is recorded.{% endblocktranslate %}
+
+{% endif %}{% translate "If you did not sign up, you can ignore this email." %}
+
+{% include "signups/email/_questions.txt" %}{{ club_name }}{% endautoescape %}
+"""
+OLD_EMAIL = {
+    "signups/email/confirm_subject.txt": OLD_SUBJECT,
+    "signups/email/confirm_body.html": OLD_BODY_HTML,
+    "signups/email/confirm_body.txt": OLD_BODY_TEXT,
+}
+
+
+def test_the_old_email_templates_are_the_ones_before_this_round():
+    assert blob_id(OLD_SUBJECT) == "4af562c51b1765f80bb07acd6d7ad18e887acc8d"
+    assert blob_id(OLD_BODY_HTML) == "663056309e27f502bf1f6b0669fb03ad1f0551e4"
+    assert blob_id(OLD_BODY_TEXT) == "edbbc345e6baa1283d1a967329addb845b70f477"
+
+
+def confirmation(signup):
+    return messages.build_message(messages.CONFIRM, signup)
+
+
+def old_confirmation(settings, signup):
+    with override_settings(TEMPLATES=with_old_templates(settings.TEMPLATES, OLD_EMAIL)):
+        return confirmation(signup)
+
+
+def parties():
+    """A session with two of four places taken, and a pending party of each kind."""
+    session = make_session(max_people=4)
+    make_signup(session, adults=2, children=0)
+    return {
+        "fits": make_signup(session, status=Signup.Status.PENDING, adults=1, children=1),
+        "waits": make_signup(session, status=Signup.Status.PENDING, adults=2, children=1),
+        "too big": make_signup(session, status=Signup.Status.PENDING, adults=3, children=2),
+        "unlimited": make_signup(make_session(title="Forest morning"), status=Signup.Status.PENDING,
+                                 adults=5, children=5),
+    }
+
+
+BUTTON = re.compile(r'<a href="([^"]+)" style="display:inline-block;[^"]*">([^<]+)</a>')
+
+
+@pytest.mark.parametrize("kind", ["fits", "too big", "unlimited"])
+def test_the_email_of_a_party_that_does_not_wait_is_byte_for_byte_as_before(settings, kind):
+    signup = parties()[kind]
+    new, old = confirmation(signup), old_confirmation(settings, signup)
+    assert (new.subject, new.body, new.html) == (old.subject, old.body, old.html)
+    assert new.subject == f"Please confirm your sign-up: {signup.session.title}"
+    assert BUTTON.findall(new.html) == [(f"{settings.SITE_URL}/c/{signup.token}/", "Confirm sign-up")]
+    assert FULL_LINE not in new.body and FULL_LINE not in new.html
+
+
+def test_the_email_of_a_party_that_would_wait_says_so_first(settings):
+    signup = parties()["waits"]
+    message = confirmation(signup)
+    link = f"{settings.SITE_URL}/c/{signup.token}/"
+    assert message.subject == "Waiting list – please confirm your sign-up: Play afternoon"
+    assert f"<title>{message.subject}</title>" in message.html
+    # The HTML part: the sentence, the lead-in, then the button, named as the form's button.
+    html = message.html
+    assert html.count(FULL_LINE) == 1 and html.count(LEAD_IN) == 1
+    assert html.index("Hello ") < html.index(FULL_LINE) < html.index(LEAD_IN) < html.index(link)
+    assert BUTTON.findall(html) == [(link, "Join the waiting list")]
+    assert f'<p style="margin:0 0 16px;">{FULL_LINE}</p>\n<p style="margin:0;">{LEAD_IN}</p>\n<table' in html
+    assert "Confirm sign-up" not in html
+    # The text part, in the same order.
+    body = message.body
+    assert body.startswith(f"Hello {signup.name},\n\n{FULL_LINE}\n\n{LEAD_IN}\n{link}\n\nPlay afternoon\n")
+    assert body.count(FULL_LINE) == 1 and body.count(link) == 1
+
+
+def test_apart_from_the_subject_the_sentence_and_the_button_the_waiting_email_is_as_before(settings):
+    signup = parties()["waits"]
+    new, old = confirmation(signup), old_confirmation(settings, signup)
+    assert old.subject == "Please confirm your sign-up: Play afternoon"
+    sentence = f'<p style="margin:0 0 16px;">{FULL_LINE}</p>'
+    back = (new.html.replace(new.subject, old.subject)
+            .replace(sentence + "\n", "", 1)
+            .replace(">Join the waiting list</a>", ">Confirm sign-up</a>", 1)
+            .replace("</table>\n\n", "</table>\n\n" + sentence + "\n", 1))  # under the button, as before
+    assert back == old.html
+    assert new.body.replace(f"{FULL_LINE}\n\n", "", 1) == old.body.replace(f"\n\n{FULL_LINE}", "", 1)
+
+
+def twin(session, **overrides):
+    """Another session with the same title, a week later unless told otherwise."""
+    starts_at = overrides.pop("starts_at", session.starts_at + timedelta(days=7))
+    values = {"title": session.title, "starts_at": starts_at, "ends_at": starts_at + timedelta(hours=2)}
+    return make_session(**{**values, **overrides})
+
+
+def short_date(session) -> str:
+    return chip_date(timezone.localtime(session.starts_at))
+
+
+def test_with_a_coming_twin_the_subject_names_the_date(settings):
+    signup = parties()["fits"]
+    session = signup.session
+    twin(session)
+    subject = f"Please confirm your sign-up: Play afternoon, {short_date(session)}"
+    message = confirmation(signup)
+    assert message.subject == subject and f"<title>{subject}</title>" in message.html
+    assert re.fullmatch(r"Please confirm your sign-up: Play afternoon, [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?",
+                        message.subject)
+    old = old_confirmation(settings, signup)
+    assert message.body == old.body  # the date is in the subject only
+    assert message.html.replace(subject, old.subject) == old.html
+
+
+def test_a_waiting_party_with_a_twin_gets_both(settings):
+    signup = parties()["waits"]
+    twin(signup.session, starts_at=timezone.now() + timedelta(days=30))
+    assert confirmation(signup).subject == (
+        f"Waiting list – please confirm your sign-up: Play afternoon, {short_date(signup.session)}")
+
+
+def test_a_twin_under_way_still_counts():
+    signup = parties()["fits"]
+    start = timezone.now() - timedelta(hours=1)
+    twin(signup.session, starts_at=start)
+    assert confirmation(signup).subject.endswith(f", {short_date(signup.session)}")
+
+
+@pytest.mark.parametrize("kind", ["over", "called off", "other title", "none"])
+def test_without_a_coming_twin_the_subject_is_as_before(kind):
+    signup = parties()["fits"]
+    session = signup.session
+    if kind == "over":
+        twin(session, starts_at=timezone.now() - timedelta(days=3))
+    elif kind == "called off":
+        twin(session, cancelled_at=timezone.now())
+    elif kind == "other title":
+        twin(session, title="Play afternoon!")
+        twin(session, title="play afternoon")
+    assert confirmation(signup).subject == "Please confirm your sign-up: Play afternoon"
+    twin(session)  # the same, with a coming twin
+    assert confirmation(signup).subject == f"Please confirm your sign-up: Play afternoon, {short_date(session)}"
+
+
+def test_the_date_has_the_year_when_it_is_another_years():
+    start = timezone.localtime(timezone.now()).replace(month=1, day=1, hour=10, minute=0, second=0, microsecond=0)
+    start = start.replace(year=start.year + 1)
+    session = make_session(starts_at=start, ends_at=start + timedelta(hours=2))
+    twin(session)
+    signup = make_signup(session, status=Signup.Status.PENDING)
+    subject = confirmation(signup).subject
+    assert subject.endswith(f" {start.year}") and subject.endswith(short_date(session))
+    assert subject == f"Please confirm your sign-up: Play afternoon, {start:%a} {start.day} {start:%b} {start.year}"
+
+
+def test_the_subject_costs_one_exists_query():
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    signup = parties()["fits"]
+    with CaptureQueriesContext(connection) as queries:
+        confirmation(signup)
+    twins = [q["sql"] for q in queries.captured_queries
+             if 'FROM "signups_session"' in q["sql"] and '"title" =' in q["sql"]]
+    assert len(twins) == 1 and "LIMIT 1" in twins[0].upper()
+
+
+def test_only_the_confirmation_email_names_the_date():
+    signup = parties()["fits"]
+    twin(signup.session)
+    for kind in (messages.MANAGE_LINK, messages.REMINDER, messages.SESSION_CHANGED):
+        assert short_date(signup.session) not in messages.build_message(kind, signup).subject, kind
+
+
+def test_the_editors_preview_without_the_title_given_falls_back_to_the_title():
+    from theming.theme import current_theme
+
+    signup = parties()["fits"]
+    context = {"signup": signup, "session": signup.session, "urls": None, "club_name": "Club"}
+    subject, _html = messages.render_html_email(messages.CONFIRM, context, current_theme(), None)
+    assert subject == "Please confirm your sign-up: Play afternoon"

@@ -374,7 +374,8 @@ def test_confirmation_email_mentions_the_waiting_list_only_when_the_party_does_n
         assert (FULL_LINE in message.body) is expected, signup
         assert (FULL_LINE in message.html) is expected, signup
     body = messages.build_message(messages.CONFIRM, waits).body
-    assert body.index(f"/c/{waits.token}/") < body.index(FULL_LINE) < body.index("Play afternoon")
+    # The sentence comes first, then the link (Ruling 4426).
+    assert body.index(FULL_LINE) < body.index(f"/c/{waits.token}/") < body.index("Play afternoon")
 
 
 def contexts_of(kind, signup) -> list[dict]:

@@ -1,9 +1,9 @@
 {% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
 
-{% translate "Please confirm your sign-up by opening this link:" %}
-{{ urls.confirm }}{% if full_now %}
+{% if full_now %}{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}
 
-{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}{% endif %}
+{% endif %}{% translate "Please confirm your sign-up by opening this link:" %}
+{{ urls.confirm }}
 
 {% include "signups/email/_session.txt" %}
 {% translate "Your sign-up" %}: {% include "signups/_people.html" %}

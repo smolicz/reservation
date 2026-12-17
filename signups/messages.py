@@ -3,14 +3,14 @@ from dataclasses import dataclass
 
 from django.conf import settings
 from django.template.loader import render_to_string
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.text import Truncator
 from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
 from modules.notifications import Message
 from signups.links import signup_urls
-from signups.models import Signup
+from signups.models import Session, Signup
 from theming.theme import FONT_STACKS, current_theme
 
 CONFIRM = "confirm"
@@ -65,7 +65,8 @@ def render_html_email(
 
     ``context`` needs ``session``, ``signup``, ``urls`` and ``club_name`` (and
     ``note`` for NOTE); the templates read ``moves_up`` and ``full_now`` as
-    false when they are missing. MY_SIGNUPS needs ``entries`` and ``club_name``.
+    false when they are missing, and the confirmation's subject the plain title
+    without ``subject_title``. MY_SIGNUPS needs ``entries`` and ``club_name``.
     ``lang`` is the HTML's language, the installation's unless given (Ruling 1215).
     """
     # Joining makes a plain str again, so the HTML template escapes the
@@ -86,6 +87,23 @@ def render_html_email(
         "contact_email": theme.contact_email,
     })
     return subject, html
+
+
+def subject_title(session) -> str:
+    """The title the confirmation's subject names: with its short date when another session
+    with exactly this title has not ended and is not called off, so each date of a series gets
+    its own thread in the inbox (Rulings 4404, 4425). One EXISTS query. Call inside the
+    language override: the date is the date chip's, in the email's language."""
+    from signups.templatetags.daywords import chip_date
+
+    twin = (
+        Session.objects.filter(title=session.title, cancelled_at__isnull=True, ends_at__gt=timezone.now())
+        .exclude(pk=session.pk)
+        .exists()
+    )
+    if not twin:
+        return session.title
+    return f"{session.title}, {chip_date(timezone.localtime(session.starts_at))}"
 
 
 def build_message(kind: str, signup, *, note: str = "", rejoin: tuple[int, int] | None = None) -> Message:
@@ -114,6 +132,8 @@ def build_message(kind: str, signup, *, note: str = "", rejoin: tuple[int, int] 
         adults, children = rejoin
         context["rejoin_url"] = f"{urls.manage}?adults={int(adults)}&children={int(children)}#rejoin"
     with translation.override(settings.LANGUAGE_CODE):
+        if kind == CONFIRM:
+            context["subject_title"] = subject_title(signup.session)
         subject, html = render_html_email(
             kind, context, theme,
             settings.SITE_URL + theme.logo_url if theme.logo_url else None,
