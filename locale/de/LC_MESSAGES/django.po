@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 13:14+0100\n"
+"POT-Creation-Date: 2026-12-17 14:34+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2783,6 +2783,13 @@ msgctxt "earlier look"
 msgid "No second colour"
 msgstr "Keine zweite Farbe"
 
+#. Translators: in «Recently used» in the Appearance editor, an earlier look's font for the
+#. page's text, not the headings' (those read «Headings: …»), e.g. «Font: Rounded».
+#, python-format
+msgctxt "earlier look"
+msgid "Font: %(font)s"
+msgstr "Schrift: %(font)s"
+
 msgctxt "date format"
 msgid "j M, H:i"
 msgstr "j. N, H:i"
@@ -2817,6 +2824,15 @@ msgstr ""
 msgctxt "earlier look"
 msgid "colour %(hex)s"
 msgstr "Farbe %(hex)s"
+
+#. Translators: at the end of an earlier look's label in «Recently used», after three of the
+#. settings in which it differs from the saved look, e.g. «… · and 2 more settings».
+#, python-format
+msgctxt "earlier look"
+msgid "and %(count)s more setting"
+msgid_plural "and %(count)s more settings"
+msgstr[0] "und %(count)s weitere Einstellung"
+msgstr[1] "und %(count)s weitere Einstellungen"
 
 msgid "Your club"
 msgstr "Ihr Verein"

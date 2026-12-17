@@ -12,7 +12,7 @@ from tests.test_appearance_admin import CHANGE_URL, set_appearance
 from tests.test_earlier_looks import MODERN
 from theming.models import EarlierLook
 
-pytestmark = [pytest.mark.django_db, pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 
 
