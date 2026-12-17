@@ -3,6 +3,7 @@
 
 docs/superpowers/specs/2026-12-17-the-session-page-design.md
 """
+import base64
 import json
 import re
 import subprocess
@@ -664,3 +665,54 @@ def test_without_all_dates_the_question_changes_nothing(client):
     url = reverse("session_detail", args=[weekly(5)[0].public_id])  # four others: no «All N dates»
     asked = served(client, url, "?dates=all")
     assert 'class="all-dates"' not in asked and asked == served(client, url)
+
+
+# Ruling 3452g: from 60rem, where there is a card, the picture asks for the left column's width:
+# 640 px drawn, 720 px with larger text, and less in a narrower window. Lengths in sizes are the
+# browser's own rem, not the page's larger one, so 45rem is the larger text's 720 px.
+WIDE_SIZES = "(min-width: 60rem) min(45rem, calc(100vw - 26rem)), "
+ONE_COLUMN_SIZES = "(min-width: 36rem) 34rem, calc(100vw - 2rem)"
+
+
+@pytest.mark.parametrize("state", ["open", "full", "closed", "over", "cancelled"])
+def test_the_picture_asks_for_the_left_column_where_there_is_a_card(client, state):
+    session = every_state()[state]
+    make_picture(session)
+    img = re.search(r'<img class="session-hero[^>]*>', page(client, session)).group(0)
+    sizes = (WIDE_SIZES if state in ("open", "full") else "") + ONE_COLUMN_SIZES
+    assert f'sizes="{sizes}"' in img
+
+
+# The picture's drawn width, the file Chromium chose, and the width it asked for (a srcset
+# picture's natural width is its file's width over the density the sizes gave it).
+HERO = r"""() => {
+  const hero = document.querySelector(".session-hero");
+  return { drawn: hero.getBoundingClientRect().width, chosen: new URL(hero.currentSrc).pathname, asked: hero.naturalWidth };
+}"""
+
+
+@needs_chromium
+def test_from_60rem_the_browser_never_stretches_a_smaller_file(client):
+    """The picture's drawn width never exceeds the file Chromium chose (one pixel a CSS pixel),
+    at normal and larger text: with 34rem asked, the larger text's 720 px drew the 640 px file."""
+    from signups.pictures import picture_url
+
+    session = a_long_page()
+    picture = make_picture(session, size=(1600, 900))
+    url = reverse("session_detail", args=[session.public_id])
+    small = picture_url(session.public_id, "small", picture.updated_at)  # in srcset only: served too
+    response = client.get(small)
+    small_file = {"body": base64.b64encode(response.content).decode(), "type": response["Content-Type"]}
+    sites = {"standard": {**site(client, [url]), small: small_file}}
+    set_appearance(text_size="larger")
+    sites["larger"] = {**site(client, [url]), small: small_file}
+    visits = [{"site": text, "url": url, "width": width, "measure": HERO}
+              for text in sites for width in (960, 1100, 1280, 1440)]
+    files = {small.split("?")[0]: picture.small_width, reverse("session_picture", args=[session.public_id, "large"]): 1600}
+    drawn = {}
+    for visit, seen in zip(visits, in_chromium(sites, visits)):
+        assert files[seen["chosen"]] >= seen["drawn"] - 0.5, (visit, seen)
+        # What it asked for: the left column or more, never less (100vw holds the scrollbar).
+        assert seen["drawn"] - 0.5 <= seen["asked"] == min(720, visit["width"] - 26 * 16), (visit, seen)
+        drawn[visit["site"], visit["width"]] = seen["drawn"]
+    assert drawn["standard", 1440] == 640 and drawn["larger", 1440] == 720

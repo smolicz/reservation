@@ -112,7 +112,8 @@ def test_hero_has_description_srcset_and_sizes(client):
     large = picture_url(s.public_id, "large", p.updated_at).replace("&", "&amp;")
     assert f'src="{large}"' in img
     assert f'srcset="{small} {p.small_width}w, {large} {p.width}w"' in img
-    assert 'sizes="(min-width: 36rem) 34rem, calc(100vw - 2rem)"' in img
+    # From 60rem the left column's width, where there is a card (Ruling 3452g).
+    assert 'sizes="(min-width: 60rem) min(45rem, calc(100vw - 26rem)), (min-width: 36rem) 34rem, calc(100vw - 2rem)"' in img
     assert f'width="{p.width}" height="{p.height}"' in img
     assert 'alt="Children building a tower"' in img
     assert 'fetchpriority="high"' in img and "lazy" not in img
