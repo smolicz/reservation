@@ -1,0 +1,16 @@
+/* The session page in two columns (round 79, Ruling 3421), after site.css, only where the
+   page has a sign-up card: from 60rem on a screen the card stays in view beside the details.
+   The markup keeps its order; paper and narrower screens keep the one column. */
+@media screen and (min-width: 60rem) {
+  body:has(main > #signup) { --col: 64rem; }
+  main:has(> #signup) {
+    display: grid; grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-template-rows: repeat(9, auto) 1fr; column-gap: 2rem; align-content: start;
+  }
+  main:has(> #signup) > * { grid-column: 1; }
+  main:has(> #signup) > #signup {
+    grid-column: 2; grid-row: 1 / -1; align-self: start; margin-block: 1rem 0;
+    position: sticky; top: 1rem; scroll-margin-top: 1rem;
+    max-block-size: calc(100vh - 2rem); max-block-size: calc(100dvh - 2rem); overflow-y: auto;
+  }
+}

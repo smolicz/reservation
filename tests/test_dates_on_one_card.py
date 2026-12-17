@@ -1058,7 +1058,7 @@ def test_ids_stay_unique_and_every_date_of_a_kind_is_reached(client, seed):
 from hashlib import sha256  # noqa: E402
 
 from tests.test_card_style import (  # noqa: E402
-    before_round_74, before_round_80, before_round_81, session_page_before_round_74,
+    before_round_74, before_round_79, before_round_80, before_round_81, session_page_before_round_74,
 )
 
 PAGES_BEFORE_ROUND_63 = {
@@ -1162,6 +1162,7 @@ def test_the_pages_without_kinds_are_served_as_before_round_63(client, monkeypat
         assert "month-nav" not in html and "month.js" not in html
     html = before_round_80(html)  # Ruling 3521
     html = before_round_81(html, kept=())  # Ruling 3605: no title or place here has a dash or a short number
+    html = before_round_79(html)  # Ruling 3421
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE_ROUND_63[page]
 
 

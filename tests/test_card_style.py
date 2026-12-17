@@ -649,6 +649,19 @@ def before_round_81(html: str, kept=(ROOM_KEPT,)) -> str:
     return html
 
 
+# Round 79's session page (Ruling 3421): the two-column sheet, first in the page's scripts block
+# on a line of its own, where the page has a sign-up card (the editor's preview included).
+COLUMNS_SHEET = '<link rel="stylesheet" href="/static/signups/session-columns.css">\n'
+
+
+def before_round_79(html: str) -> str:
+    """A family page (or its preview) as before round 79: the session page's two-column sheet
+    taken out, found exactly once on a page with a sign-up card and nowhere else, so the hashes
+    still say that nothing else changed."""
+    assert html.count(COLUMNS_SHEET) == ('<section class="card" id="signup"' in html)
+    return html.replace(COLUMNS_SHEET, "")
+
+
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
 def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, layout, dark_mode):
     settings.TIME_ZONE = "Europe/Zurich"
@@ -664,6 +677,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
         html = session_page_before_round_74(html)  # Ruling 2952f
     html = before_round_80(html)  # Ruling 3521
     html = before_round_81(html)
+    html = before_round_79(html)  # Ruling 3421
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
 
 
