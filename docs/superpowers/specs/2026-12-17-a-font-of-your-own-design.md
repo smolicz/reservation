@@ -383,6 +383,12 @@ Checked and not breaking:
   change, remove it).
 - **5043 — German.** The implementer writes 5037's English with xfail tests holding 5037's German;
   the main session writes the catalogue.
+- **5044 — merged after round 91 (found on merge).** The round was built beside round 91, so two
+  of its tests met round 91 only when merged. The byte-for-byte page test undoes round 91 too
+  (`before_round_91`, as test_card_style does). The wide-font test counted the «Sign up» heading
+  as covered by a control when round 91's fixed sign-up bar sat over it at 320 px with Large
+  headings and Larger text; a bar fixed at the screen's foot lies over the page as it scrolls by
+  design (4606), so fixed controls are left out of that overlap check. Nothing else changed.
 
 ## 4. Built (Rulings 5060a…)
 

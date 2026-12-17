@@ -854,7 +854,7 @@ def test_bundled_heading_fonts_preload_as_before(client):
 # undone round by round as test_card_style undoes them, have the same hashes.
 from tests.test_card_style import (  # noqa: E402
     PAGES_BEFORE, a_fixed_programme, before_round_74, before_round_79, before_round_80, before_round_81,
-    before_round_90, masked, session_page_before_round_74,
+    before_round_90, before_round_91, masked, session_page_before_round_74,
 )
 
 
@@ -867,7 +867,7 @@ def test_a_stored_file_not_chosen_leaves_the_pages_byte_for_byte(client, setting
     cache.clear()
     url = "/" if page == "home" else "/s/cardstyle01/"
     raw = client.get(url, **EN).content.decode()
-    html = before_round_90(masked(raw), session_page=page == "session")
+    html = before_round_90(before_round_91(masked(raw)), session_page=page == "session")
     html = before_round_74(html) if page == "home" else session_page_before_round_74(html)
     html = before_round_81(before_round_80(html), session_page=page == "session")
     html = before_round_79(html)
@@ -1115,7 +1115,9 @@ WIDE_MEASURE = "async () => {" + TRUE_WIDTH + r"""
   const root = document.documentElement;
   const past = [];
   const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 1 && r.height > 1; };
-  const controls = [...document.querySelectorAll("a, button, input, select, textarea")].filter(shown);
+  // Round 91's sign-up bar is fixed at the screen's foot over the page as it scrolls (Ruling 5044).
+  const controls = [...document.querySelectorAll("a, button, input, select, textarea")]
+    .filter((el) => shown(el) && getComputedStyle(el).position !== "fixed");
   const meets = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
   for (const el of document.querySelectorAll("body *")) {
     const style = getComputedStyle(el);
