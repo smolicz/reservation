@@ -3,7 +3,7 @@
 {# The small celebration only for the moment itself (Rulings 2802, 2821, 2823). #}
 {% block motion %}{% if celebrate %}<link rel="stylesheet" href="{% static 'signups/joy.css' %}">{% endif %}{% endblock %}
 {# The tab says where you are: the heading, then the session (Ruling 607). #}
-{% block title %}{% if ok %}{% translate "You are signed up" %}{% elif outcome == "waiting" %}{% translate "You are on the waiting list" %}{% elif outcome == "full" %}{% translate "This session is full" %}{% else %}{% translate "Sign-up is closed" %}{% endif %} – {{ session.title }} – {{ club_name }}{% endblock %}
+{% block title %}{% if ok %}{% translate "You are signed up" %}{% elif outcome == "waiting" %}{% translate "You are on the waiting list" %}{% else %}{% translate "Sign-up is closed" %}{% endif %} – {{ session.title }} – {{ club_name }}{% endblock %}
 {% block content %}
 <div data-outcome="{{ outcome }}">
 {% if ok %}
@@ -30,11 +30,6 @@
   {# Another session first: this one has no place yet (Rulings 4409, 4433). #}<p><a class="button" href="{% url 'home' %}">{% translate "See other sessions" %}</a></p>
   <p><a class="button secondary" href="{{ manage_path }}">{% translate "Change or leave the waiting list" %}</a></p>
   <p class="hint">{% translate "The same link is in the email we sent you." %}</p>
-{% elif outcome == "full" %}
-  <div class="hero hero-bad">{% include "signups/icons/circle-x.svg" %}</div>
-  <h1 class="centred">{% translate "This session is full" %}</h1>
-  <p>{% translate "Unfortunately there are not enough places left for your sign-up, so it was not confirmed." %}</p>
-  <p><a class="button secondary" href="{% url 'home' %}">{% translate "See other sessions" %}</a></p>
 {% else %}
   <div class="hero hero-bad">{% include "signups/icons/circle-x.svg" %}</div>
   <h1 class="centred">{% translate "Sign-up is closed" %}</h1>

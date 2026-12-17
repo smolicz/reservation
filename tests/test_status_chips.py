@@ -258,7 +258,8 @@ def test_the_confirmation_pages_waiting_list_hero_is_the_violet_too(client):
     confirm = (TEMPLATES / "confirm_result.html").read_text(encoding="utf-8")
     assert '<div data-outcome="{{ outcome }}">' in confirm
     content = confirm[confirm.index("{% block content %}"):]
-    waiting = content[content.index('{% elif outcome == "waiting" %}'):content.index('{% elif outcome == "full" %}')]
+    start = content.index('{% elif outcome == "waiting" %}')
+    waiting = content[start:content.index("{% else %}", start)]  # the «full» branch is gone (Ruling 5130)
     assert '<div class="hero hero-wait">{% include "signups/icons/list-numbered.svg" %}</div>' in waiting
     assert "data-outcome" not in (TEMPLATES / "csrf_failure.html").read_text(encoding="utf-8")
 

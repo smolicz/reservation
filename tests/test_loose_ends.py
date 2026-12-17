@@ -142,3 +142,186 @@ def test_the_forced_rules_come_last_and_hold_only_the_edge_and_the_fill():
     assert re.search(r"@media \(forced-colors:active\)\{[^@]*\.cu-bar\[class\] span,\.first-steps \.fs-bar\[class\] span"
                      r"\{background:Highlight\}", glance)
 
+
+# --- task 3: a party bigger than the whole session (Rulings 5103, 5128-5131) ---------------------
+
+from django.core import mail  # noqa: E402
+
+from signups import services  # noqa: E402
+
+FORM = {"name": "Anna", "email": "anna@example.ch", "website": ""}
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+SEVEN = "This session has 7 places in all. Please enter at most 7 people."
+ONE = "This session has 1 place in all. Please enter at most 1 person."
+NOT_YET = "Not confirmed yet. Please open the confirmation link in the email we sent you."
+NUMBER_ONE = "You are number 1 on the waiting list."
+CALENDAR = "Add to calendar"
+CONFIRM_BUTTON = re.compile(r'<form class="way-on" method="post" action="(/m/[^"]+/)"><input type="hidden" '
+                            r'name="csrfmiddlewaretoken" value="[^"]*"><button type="submit" name="action" '
+                            r'value="confirm">([^<]+)</button></form>')
+
+
+@pytest.fixture(autouse=True)
+def _english(settings):
+    settings.LANGUAGE_CODE = "en"
+
+
+def three_left():
+    """A session of seven with four places taken: three are left."""
+    session = make_session(title="Waldtag", max_people=7)
+    make_signup(session, adults=2, children=2)
+    return session
+
+
+def sign_up(client, session, **numbers):
+    return client.post(reverse("session_detail", args=[session.public_id]), {**FORM, **numbers}, **EN)
+
+
+def manage_url(signup):
+    return reverse("manage", args=[signup.token])
+
+
+def manage_page(client, signup) -> str:
+    response = client.get(manage_url(signup), **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def stored(signup) -> dict:
+    """Every field of the sign-up as the database holds it."""
+    return {field.name: getattr(Signup.objects.get(pk=signup.pk), field.attname) for field in Signup._meta.concrete_fields}
+
+
+@pytest.mark.parametrize("max_people, adults, children, sentence", [(7, 5, 3, SEVEN), (1, 1, 1, ONE)])
+def test_the_form_refuses_a_party_bigger_than_the_whole_session(client, max_people, adults, children, sentence):
+    """Ruling 5103: under the numbers, in #people-error, and in the summary, linked to the adults;
+    nothing is stored and no email is sent (Ruling 5129)."""
+    session = make_session(max_people=max_people)
+    response = sign_up(client, session, adults=adults, children=children)
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert f'<div id="people-error"><ul class="errorlist nonfield"><li>{sentence}</li></ul></div>' in html
+    assert f'<li><a href="#id_adults">{sentence}</a></li>' in html
+    adults_field = re.search(r'<input type="number" name="adults"[^>]*>', html).group(0)
+    assert 'aria-describedby="people-error"' in adults_field
+    assert not Signup.objects.exists() and not mail.outbox
+
+
+def test_the_form_gives_the_same_answer_to_a_known_address_and_the_honeypot(client):
+    """The refusal rests on the public maximum alone (Ruling 5129)."""
+    session = three_left()
+    make_signup(session, email="anna@example.ch", status=Signup.Status.PENDING, adults=1, children=0)
+    pages = []
+    for changes in ({}, {"email": "new@example.ch"}, {"website": "https://spam.example"}):
+        response = sign_up(client, session, adults=5, children=3, **changes)
+        assert response.status_code == 200
+        pages.append(response.content.decode().count(SEVEN))
+    assert pages == [2, 2, 2] and not mail.outbox
+
+
+def test_only_a_party_bigger_than_the_whole_session_is_refused(client):
+    """Ruling 5129: the sum of two valid numbers against a set maximum; the whole session still
+    signs up (and waits, as before), a number out of range gets its own error only, a session
+    without a maximum and the editor's preview (no session) count nothing."""
+    from signups.forms import SignupForm
+
+    session = three_left()
+    assert sign_up(client, session, adults=4, children=4).status_code == 200
+    sent = reverse("signup_sent", args=[session.public_id])
+    assert sign_up(client, session, adults=4, children=3, email="b@example.ch").url == sent + "?wait=7"
+    assert sign_up(client, session, adults=2, children=1, email="c@example.ch").url == sent
+    html = sign_up(client, session, adults=99, children=3).content.decode()
+    assert "Please enter a number from 0 to" in html and "in all" not in html
+    assert sign_up(client, make_session(max_people=None), adults=9, children=9).status_code == 302
+    assert SignupForm({**FORM, "adults": 9, "children": 9}).is_valid()
+
+
+def test_a_pending_party_cannot_grow_past_the_whole_session(client):
+    """Ruling 5103: as a waiting party (4461g); shrinking is always allowed (Ruling 5131)."""
+    session = three_left()
+    party = make_signup(session, status=Signup.Status.PENDING, adults=2, children=1)
+    with pytest.raises(services.NotEnoughPlaces):
+        services.change_numbers(party, 5, 3)
+    response = client.post(manage_url(party), {"action": "update", "adults": 5, "children": 3}, **EN)
+    assert "There are not enough places left for that many people." in response.content.decode()
+    assert (Signup.objects.get(pk=party.pk).adults, Signup.objects.get(pk=party.pk).children) == (2, 1)
+    services.change_numbers(party, 4, 3)  # the whole session: allowed, it may wait
+    assert Signup.objects.get(pk=party.pk).party_size == 7
+
+
+@pytest.mark.parametrize("status", [Signup.Status.PENDING, Signup.Status.WAITING])
+def test_the_confirmation_link_of_a_party_too_big_opens_its_page_and_changes_nothing(client, status):
+    """Ruling 5103: a pending 4+4 and a waiting 5+3 (the maximum lowered since) on a session of
+    seven: the link answers 302 to the sign-up's page, for GET and HEAD alike."""
+    session = three_left()
+    adults, children = (4, 4) if status == Signup.Status.PENDING else (5, 3)
+    party = make_signup(session, status=status, adults=adults, children=children)
+    before = stored(party)
+    for method in (client.get, client.head):
+        response = method(reverse("confirm", args=[party.token]), **EN)
+        assert response.status_code == 302 and response.url == manage_url(party)
+    assert stored(party) == before
+
+
+def test_the_confirmation_page_lost_its_full_branches():
+    """Ruling 5130: with the waiting list, «full» means a party too big and nothing else, and that
+    now goes to its page."""
+    template = (ROOT / "signups/templates/signups/confirm_result.html").read_text(encoding="utf-8")
+    assert 'outcome == "full"' not in template
+    assert "This session is full" not in template and "Unfortunately there are not enough places" not in template
+
+
+def test_the_page_of_a_pending_party_too_big_says_how_many_places_there_are(client):
+    """Ruling 5103: the sentence in place of «Not confirmed yet…», no «Add to calendar», no button.
+    Only a pending or waiting party, only while the page can be changed."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    session = three_left()
+    party = make_signup(session, status=Signup.Status.PENDING, adults=4, children=4)
+    html = manage_page(client, party)
+    status = html[html.index('<div class="status">'):html.index("</div>", html.index('<div class="status">'))]
+    assert 'class="chip status-pending"' in status and f"<p>{SEVEN}</p>" in status
+    assert NOT_YET not in html and CALENDAR not in html and 'value="confirm"' not in html
+    assert "Waiting list ·" not in html
+    for status in (Signup.Status.CONFIRMED, Signup.Status.CANCELLED):
+        assert SEVEN not in manage_page(client, make_signup(session, status=status, adults=4, children=4)), status
+    started = make_session(max_people=7, starts_at=timezone.now() - timedelta(minutes=5))
+    assert SEVEN not in manage_page(client, make_signup(started, status=Signup.Status.PENDING, adults=4, children=4))
+
+
+def test_the_page_of_a_waiting_party_too_big_promises_no_place(client):
+    """Ruling 5128: the sentence replaces «You are number 1…»: move_up skips this party for good.
+    The chip, the name and the numbers stay."""
+    session = three_left()
+    party = make_signup(session, status=Signup.Status.WAITING, name="Lea", adults=5, children=3)
+    html = manage_page(client, party)
+    status = html[html.index('<div class="status">'):html.index("</div>", html.index('<div class="status">'))]
+    assert 'class="chip status-waiting"' in status and "<p>Lea</p>" in status and "5 adults" in status
+    assert f"<p>{SEVEN}</p>" in status and NUMBER_ONE not in html and CALENDAR not in html
+
+
+def test_fewer_people_bring_the_button_back(client):
+    """Ruling 5103: the numbers form is the way on; once the party fits, round 89's button is back."""
+    session = three_left()
+    party = make_signup(session, status=Signup.Status.PENDING, adults=4, children=4)
+    html = manage_page(client, party)
+    assert CONFIRM_BUTTON.findall(html) == [] and SEVEN in html
+    response = client.post(manage_url(party), {"action": "update", "adults": 2, "children": 1}, **EN)
+    assert response.status_code == 302
+    html = manage_page(client, party)
+    assert CONFIRM_BUTTON.findall(html) == [(manage_url(party), "Confirm sign-up")]
+    assert SEVEN not in html and CALENDAR in html
+
+
+def test_the_readme_and_the_modules_guide_say_it():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert ("A party larger than the whole session cannot sign up: the form says how many places the session "
+            "has. If the maximum is lowered below a party that has signed up, its confirmation link opens its "
+            "page, which says the same and lets it change the numbers.") in " ".join(readme.split())
+    assert "the full and closed pages stay quiet" not in " ".join(readme.split())
+    modules = (ROOT / "docs/modules.md").read_text(encoding="utf-8")
+    assert ("A party bigger than the whole session still gets `FULL`, and the page then opens the sign-up's own "
+            "page.") in " ".join(modules.split())
+

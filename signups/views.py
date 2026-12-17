@@ -19,7 +19,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 from modules.loader import get_identity, get_payments
 from modules.notifications import NotificationError
 from signups import dates, link_card, mine, ratelimit, services
-from signups.forms import ManageForm, MySignupsForm, NumbersForm, SignupForm
+from signups.forms import ManageForm, MySignupsForm, NumbersForm, SignupForm, too_many
 from signups.calendar import club_ics, session_ics
 from signups.categories import any_mark, category_for_feed, drawn_labels, home_filter
 from signups.links import club_calendar_links, signup_urls
@@ -450,6 +450,11 @@ def confirm(request, token):
     outcome = services.confirm_signup(
         signup, waiting_list=True, give_place=fits or services.moves_up_automatically()
     )
+    if outcome == services.ConfirmOutcome.FULL:
+        # With the waiting list, only a party bigger than the whole session: nothing was stored,
+        # and its own page says how many places there are and lets it change the numbers
+        # (Rulings 5103, 5128).
+        return redirect(manage_path)
     # The moment itself (Rulings 2802, 2821): this visit gave the place, or one a moment ago did
     # (a mail scanner may have opened the link first). A later visit stays quiet.
     just_now = outcome == services.ConfirmOutcome.CONFIRMED or (
@@ -584,6 +589,15 @@ def manage(request, token):
         services.places_left_if_waiting(session, signup.party_size, exclude=signup) if pending else None
     )
     would_wait = waiting_left is not None
+    # A party bigger than the whole session never gets a place: its page says how many there are
+    # (Rulings 5103, 5128).
+    too_big = (
+        too_many(session.max_people)
+        if editable
+        and signup.status in (Signup.Status.PENDING, Signup.Status.WAITING)
+        and services.too_big(session, signup.party_size)
+        else ""
+    )
     initial = {"adults": signup.adults, "children": signup.children, "answer": signup.answer}
     if cancelled and numbers is None:
         # The numbers the family just typed, from the link in the email, when the form would
@@ -612,6 +626,7 @@ def manage(request, token):
         "editable": editable,
         "would_wait": would_wait,
         "full_now": waiting_left == 0,
+        "too_big": too_big,
         # Never beside the question before deregistering: two opposite actions (Ruling 4428).
         "confirm_here": pending and not confirming and _confirms_here(signup, now),
         "late_warning": _would_be_late(signup, now),

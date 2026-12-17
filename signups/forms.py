@@ -1,14 +1,23 @@
 from django import forms
 from django.utils.functional import lazy
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
 from signups.notes import normalise_note
 from signups.services import MAX_PARTY
 
-# The code of the "at least one person" error, which the session page shows under the
-# numbers rather than at the top of the form (Rulings 600, 615).
+# The code of the people errors: at least one, at most the session's places. The session page
+# shows them under the numbers rather than at the top of the form (Rulings 600, 615, 5103).
 NO_PEOPLE = "no_people"
+
+
+def too_many(max_people: int) -> str:
+    """The sentence for a party bigger than the whole session, in the active language: under the
+    numbers on the sign-up form, and on the sign-up's own page (Rulings 5103, 5128)."""
+    # Translators: under the numbers on the sign-up form, and on the page of a sign-up, when the party is bigger than the whole session. %(max)s is the session's number of places.
+    return ngettext("This session has %(max)s place in all. Please enter at most %(max)s person.",
+                    "This session has %(max)s places in all. Please enter at most %(max)s people.",
+                    max_people) % {"max": max_people}
 
 # Labels for the − and + buttons that steppers.js puts around each number field.
 STEPPER_LABELS = {
@@ -165,6 +174,18 @@ class SignupForm(NumbersForm):
         self.fields["name"].widget.attrs["autocomplete"] = "name"
         _address_attributes(self)
         add_answer(self, session)
+        self.session = session
+
+    def clean(self):
+        """A party bigger than the whole session could never get a place: refused here, from
+        the public maximum alone, so a known address, a new one and the honeypot get the same
+        answer (Rulings 5103, 5129). The editor's preview passes no session."""
+        cleaned = super().clean()
+        adults, children = cleaned.get("adults"), cleaned.get("children")
+        most = self.session.max_people if self.session is not None else None
+        if most is not None and adults is not None and children is not None and adults + children > most:
+            raise forms.ValidationError(too_many(most), code=NO_PEOPLE)
+        return cleaned
 
     def full_clean(self):
         super().full_clean()

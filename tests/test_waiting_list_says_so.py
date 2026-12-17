@@ -109,13 +109,19 @@ def test_party_would_wait_is_would_waits_rule_for_a_party_not_yet_signed_up():
     (2, 2, 1, 1, "?wait=2"),  # full
     (4, 2, 2, 1, "?wait=3"),  # places left, but too few for this party
     (4, 2, 1, 1, ""),  # fits
-    (4, 0, 3, 2, ""),  # bigger than the whole session: never waits
+    (4, 0, 3, 2, None),  # bigger than the whole session: refused (Ruling 5103)
     (None, 2, 5, 5, ""),  # no maximum
 ])
 def test_the_form_adds_the_partys_size_when_it_would_wait(client, max_people, taken, adults, children, query):
     session = make_session(max_people=max_people)
     if taken:
         make_signup(session, adults=taken - 1, children=1)
+    if query is None:
+        response = client.post(reverse("session_detail", args=[session.public_id]),
+                               {**FORM, "adults": adults, "children": children}, **EN)
+        assert response.status_code == 200 and "Please enter at most 4 people." in response.content.decode()
+        assert not Signup.objects.filter(email="anna@example.ch").exists()
+        return
     response = post(client, session, adults=adults, children=children)
     assert response.url == sent_url(session, query)
     assert Signup.objects.get(email="anna@example.ch").status == Signup.Status.PENDING
@@ -862,12 +868,14 @@ def test_no_button_and_no_effect_where_the_gate_fails(client, settings, case):
 
 
 def test_a_party_bigger_than_the_whole_session_is_promised_nothing(client):
-    """It can never be confirmed, the confirmation answers «full»: no button, today's sentence (Ruling 4461a)."""
+    """It can never be confirmed, the confirmation answers «full»: no button, and in place of today's
+    sentence how many places the session has (Rulings 4461a, 5103)."""
     session = make_session(max_people=3)
     big = make_signup(session, status=Signup.Status.PENDING, adults=2, children=2)
     assert services.too_big(session, big.party_size)  # what the confirmation itself asks
     html = manage_page(client, big)
-    assert 'value="confirm"' not in html and COUNTS not in html and NOT_YET in html
+    assert 'value="confirm"' not in html and COUNTS not in html and NOT_YET not in html
+    assert "This session has 3 places in all. Please enter at most 3 people." in html
     assert 'class="chip status-pending"' in html and "Waiting list ·" not in html
     response = client.post(manage_url(big), {"action": "confirm"}, **EN)
     assert response.status_code == 302 and response.url == manage_url(big)

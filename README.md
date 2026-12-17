@@ -244,6 +244,11 @@ the waiting list by hand in the sign-up table. If your installation takes
 payments online, families are not moved up automatically; see
 `docs/modules.md`.
 
+A party larger than the whole session cannot sign up: the form says how many
+places the session has. If the maximum is lowered below a party that has signed
+up, its confirmation link opens its page, which says the same and lets it change
+the numbers.
+
 The organiser area's start page shows what is **coming up**: the next five
 sessions, how full each one is, sign-ups not yet confirmed, and links to
 **Share**, the **Poster**, the **Attendance list** and **Copy**. A session the
@@ -621,8 +626,8 @@ previews** at the top.
   confetti in the club's colours fly out from behind it and fade, once, in
   about a second; nothing waits for it and nothing is covered. Opening the
   same link again within ten minutes celebrates too (a mail program may
-  have opened it first); later visits, the waiting list and the full and
-  closed pages stay quiet. Phones and computers set to reduce motion and
+  have opened it first); later visits, the waiting list and the closed page
+  stay quiet. Phones and computers set to reduce motion and
   printed pages get the plain page; high-contrast colours show no confetti
   (the tick still draws itself). Untick it for
   the plain page for everyone. It is a page setting, not part of the look:

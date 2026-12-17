@@ -181,8 +181,7 @@ def test_the_sent_page_title_and_its_session_link(client):
 @pytest.mark.parametrize("outcome, heading", [
     ("confirmed", "You are signed up"),
     ("waiting", "You are on the waiting list"),
-    ("full", "This session is full"),
-    ("closed", "Sign-up is closed"),
+    ("closed", "Sign-up is closed"),  # a party bigger than the session lands on its page (Ruling 5103)
 ])
 def test_the_confirm_page_title_is_its_heading_and_the_session(client, outcome, heading):
     now = timezone.now()
@@ -192,8 +191,6 @@ def test_the_confirm_page_title_is_its_heading_and_the_session(client, outcome, 
         s = make_session(title="Gym", max_people=2)
         make_signup(s, adults=1, children=1)
         su = make_signup(s, status=Signup.Status.PENDING)
-    elif outcome == "full":  # a party bigger than the whole session
-        su = make_signup(make_session(title="Gym", max_people=2), status=Signup.Status.PENDING, adults=3)
     else:
         su = make_signup(make_session(title="Gym", starts_at=now - timedelta(minutes=5)), status=Signup.Status.PENDING)
     html = get(client, reverse("confirm", args=[su.token]))

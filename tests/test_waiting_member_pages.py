@@ -114,10 +114,11 @@ def test_second_click_on_the_link_keeps_the_number(client):
 
 
 def test_party_bigger_than_the_session_is_not_put_on_the_list(client):
+    """Its link opens its own page, which says how many places there are (Ruling 5103)."""
     s = make_session(max_people=2)
     su = make_signup(s, status=Signup.Status.PENDING, adults=2, children=1)
-    html = get(client, confirm_url(su))
-    assert 'data-outcome="full"' in html
+    response = client.get(confirm_url(su), **EN)
+    assert response.status_code == 302 and response.url == manage_url(su)
     su.refresh_from_db()
     assert su.status == Signup.Status.PENDING
 

@@ -347,7 +347,8 @@ def change_numbers(signup, adults: int, children: int, now=None, *, answer: str 
             return 0
         new_size = adults + children
         if new_size > signup.party_size:
-            if signup.status == Signup.Status.WAITING and too_big(session, new_size):
+            # Never past the whole session while waiting for a place (Rulings 4461g, 5103).
+            if signup.status in (Signup.Status.PENDING, Signup.Status.WAITING) and too_big(session, new_size):
                 raise NotEnoughPlaces
             if signup.status == Signup.Status.CONFIRMED and not _fits(session, signup, new_size):
                 raise NotEnoughPlaces

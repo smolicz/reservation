@@ -211,10 +211,13 @@ def test_the_waiting_list_does_not_celebrate(client):
     assert response.context["outcome"] == "waiting" and response.context["celebrate"] is False
 
 
-def test_a_full_session_does_not_celebrate(client):
-    signup = pending(max_people=1)  # a party of two never fits
-    response = confirm(client, signup)
-    assert response.context["outcome"] == "full" and response.context["celebrate"] is False
+def test_the_link_of_a_party_bigger_than_the_session_lands_on_its_page_and_nothing_celebrates(client):
+    """Ruling 5103: a party of two never fits a session of one; its link opens its own page."""
+    signup = pending(max_people=1)
+    response = client.get(reverse("confirm", args=[signup.token]), **EN)
+    assert response.status_code == 302 and response.url == reverse("manage", args=[signup.token])
+    page = client.get(response.url, **EN)
+    assert "celebrate" not in page.context and "joy" not in page.content.decode()
 
 
 def test_a_closed_session_does_not_celebrate(client):
@@ -321,7 +324,6 @@ def a_waiting_signup():
 OUTCOMES = {
     "confirmed": pending,
     "waiting": a_waiting_signup,
-    "full": lambda: pending(max_people=1),
     "closed": lambda: pending(starts_at=timezone.now() - timedelta(minutes=5)),
 }
 
@@ -378,7 +380,7 @@ def test_without_the_celebration_the_page_is_byte_for_byte_as_before(client, set
     assert "joy" not in new
 
 
-@pytest.mark.parametrize("outcome", ["waiting", "full", "closed"])
+@pytest.mark.parametrize("outcome", ["waiting", "closed"])
 def test_with_the_setting_on_the_other_outcomes_are_as_before(client, settings, outcome):
     signup = OUTCOMES[outcome]()
     assert before_round_89(before_round_90(page(client, signup))) == page(client, signup, settings)
