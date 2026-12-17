@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 03:08+0100\n"
+"POT-Creation-Date: 2026-12-17 03:36+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3003,6 +3003,74 @@ msgstr "Das überschneidet sich mit «%(name)s»."
 msgid "Up to six plans. Remove one first."
 msgstr "Höchstens sechs Pläne. Bitte zuerst einen entfernen."
 
+#. Translators: a tip at the top of the Appearance editor. %(line)s is the line every
+#. email from the club ends with once there is a contact address, already translated:
+#. «Questions? Just reply to this email.»
+#, python-format
+msgid ""
+"Families cannot write to the club: there is no contact address. With one, "
+"every email says “%(line)s”"
+msgstr ""
+"Familien können dem Verein nicht schreiben: Es gibt keine Kontaktadresse. "
+"Mit einer Adresse steht in jeder E-Mail «%(line)s»"
+
+#. Translators: a tip at the top of the Appearance editor; %(width)s is a number.
+#, python-format
+msgid ""
+"The cover picture is %(width)s pixels wide, so it looks soft on a laptop. A "
+"landscape picture at least 1600 pixels wide stays sharp."
+msgstr ""
+"Das Titelbild ist %(width)s Pixel breit und wirkt deshalb auf einem Laptop "
+"unscharf. Ein Bild im Querformat mit mindestens 1600 Pixel Breite bleibt "
+"scharf."
+
+#. Translators: a tip at the top of the Appearance editor; both are numbers of pixels.
+#. Sharp screens are those of most phones and laptops, which draw each pixel of a
+#. picture with two or more of their own.
+#, python-format
+msgid ""
+"The logo is %(height)s pixels high, so it looks soft on sharp screens. Use "
+"one at least %(need)s pixels high."
+msgstr ""
+"Das Logo ist %(height)s Pixel hoch und wirkt deshalb auf scharfen "
+"Bildschirmen unscharf. Verwenden Sie eines mit mindestens %(need)s Pixel "
+"Höhe."
+
+#. Translators: a tip at the top of the Appearance editor when the home page shows
+#. picture cards. The list is the other layout of the home page.
+#, python-format
+msgid ""
+"%(count)s coming session has no picture, so its card shows a coloured panel. "
+"Add a picture, or choose the list."
+msgid_plural ""
+"%(count)s of the %(total)s coming sessions have no picture, so their cards "
+"show a coloured panel. Add pictures, or choose the list."
+msgstr[0] ""
+"%(count)s kommender Anlass hat kein Bild, deshalb zeigt seine Karte eine "
+"farbige Fläche. Fügen Sie ein Bild hinzu oder zeigen Sie die Startseite als "
+"Liste."
+msgstr[1] ""
+"%(count)s der %(total)s kommenden Anlässe haben kein Bild, deshalb zeigen "
+"ihre Karten eine farbige Fläche. Fügen Sie Bilder hinzu oder zeigen Sie die "
+"Startseite als Liste."
+
+#. Translators: a tip at the top of the Appearance editor.
+msgid ""
+"The second colour is close to the club colour, so it hardly shows. Pick one "
+"that stands apart, or leave it empty."
+msgstr ""
+"Die zweite Farbe liegt nahe an der Vereinsfarbe und fällt deshalb kaum auf. "
+"Wählen Sie eine, die sich abhebt, oder lassen Sie das Feld leer."
+
+#. Translators: a tip at the top of the Appearance editor; %(count)s is a number.
+#, python-format
+msgid ""
+"The welcome text is %(count)s characters long; on a phone the sessions start "
+"further down. Two or three sentences read best."
+msgstr ""
+"Der Begrüssungstext ist %(count)s Zeichen lang; auf dem Handy beginnen die "
+"Anlässe dadurch weiter unten. Zwei oder drei Sätze lesen sich am besten."
+
 msgid "Enter a colour as six hex digits, for example #1f6f5c."
 msgstr ""
 "Geben Sie die Farbe als sechsstelligen Hex-Code ein, zum Beispiel #1f6f5c."
@@ -3429,6 +3497,14 @@ msgstr "%%s als zweite Farbe verwenden"
 
 msgid "Suggestions:"
 msgstr "Vorschläge:"
+
+#. Translators: the heading of a box of tips at the top of the Appearance editor, about the club's saved look and coming sessions.
+msgid "Tips for your page"
+msgstr "Tipps für Ihre Seite"
+
+#. Translators: under «Tips for your page»: the tips speak of the look as saved, not of the changes in the form.
+msgid "About the saved look."
+msgstr "Zum gespeicherten Erscheinungsbild."
 
 msgid "Ready-made styles"
 msgstr "Vorlagen"

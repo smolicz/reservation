@@ -1,6 +1,6 @@
 """Round 78: the German of the tips for your page (Ruling 3333). The new sentences are written by
-the main session after the round; until then their tests are expected to fail. The link labels
-and the ended notice reuse msgids that are translated already."""
+the main session after the round. The link labels and the ended notice reuse msgids that are
+translated already."""
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -11,7 +11,6 @@ from django.utils.translation import gettext, ngettext
 from theming.look_check import look_check
 from theming.models import Appearance
 
-WAITING = pytest.mark.xfail(reason="German written by the main session", strict=False)
 NOW = datetime(2026, 12, 17, 10, 0, tzinfo=ZoneInfo("Europe/Zurich"))
 
 NEW = {
@@ -45,14 +44,12 @@ CARDS = (
 )
 
 
-@WAITING
 @pytest.mark.parametrize("english, german", NEW.items())
 def test_each_new_sentence_in_german(english, german):
     with translation.override("de"):
         assert gettext(english) == german
 
 
-@WAITING
 @pytest.mark.parametrize("count, german", [
     (1, "1 kommender Anlass hat kein Bild, deshalb zeigt seine Karte eine farbige Fläche. Fügen Sie ein Bild "
         "hinzu oder zeigen Sie die Startseite als Liste."),
@@ -64,7 +61,6 @@ def test_the_cards_tip_in_both_forms(count, german):
         assert ngettext(*CARDS, count) % {"count": count, "total": 4} == german
 
 
-@WAITING
 def test_the_contact_tip_quotes_the_emails_own_line_in_swiss_quotes():
     with translation.override("de"):
         [tip] = look_check(Appearance(), NOW)
