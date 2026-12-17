@@ -741,4 +741,5 @@ def test_try_a_new_look_knows_the_edge():
     text = script.read_text(encoding="utf-8")
     assert 'shapes: ["corners", "card_style", "header", "pattern", "edge"]' in text
     assert 'half("edge", "straight", look.header == "colour")' in text
-    assert script.stat().st_size <= 8000  # Ruling 3852a raised the cap for twin swatches (7800 by Ruling 3804, 5500 before)
+    # Rulings 3852a and 3852c raised the cap for twin swatches and pale creams (7800 by Ruling 3804, 5500 before).
+    assert script.stat().st_size <= 8050

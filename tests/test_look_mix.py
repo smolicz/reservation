@@ -376,9 +376,9 @@ def test_the_ticks_say_the_german_section_headings(admin_client):
 # --- the script on the page (Rulings 1311, 1314, 1322, 1326, 1328, 1333) ------------------------
 
 def test_the_script_is_small():
-    # Ruling 3852a (twin swatches count once) raised the cap to 8000; 7800 by Ruling 3804 (round 83, the logo's
-    # colours), 5500 by Ruling 1710, 1328 and 1346 before.
-    assert 0 < SCRIPT.stat().st_size <= 8000
+    # Rulings 3852a (twin swatches count once) and 3852c (no pale cream) raised the cap to 8050; 7800 by Ruling
+    # 3804 (round 83, the logo's colours), 5500 by Ruling 1710, 1328 and 1346 before.
+    assert 0 < SCRIPT.stat().st_size <= 8050
 
 
 def literals(text):
@@ -908,8 +908,10 @@ LABEL, COVER = "From your logo:", "From your cover picture:"
 RED_RGB, BLUE_RGB, GREEN_RGB = "rgb(200, 30, 40)", "rgb(30, 60, 200)", "rgb(20, 150, 90)"
 # OKLCH chroma below 0.04: a grey, a greige, a near-black brown and a cream.
 GREYS = ["rgb(128, 128, 128)", "rgb(150, 140, 120)", "rgb(60, 40, 30)", "rgb(235, 225, 200)"]
-# Just above it: a pale cream (0.049) and a dark brown (0.045).
-PALE = ["rgb(240, 225, 190)", "rgb(70, 45, 30)"]
+# Just above it: a dark brown (0.045), lent. A pale cream (0.049) was lent too until Ruling 3852c:
+# at OKLCH lightness 0.913, above 0.9 with chroma under 0.08, it is a badge's fill and lends nothing.
+PALE = ["rgb(70, 45, 30)"]
+CREAM = "rgb(240, 225, 190)"
 
 
 def row(*colours, label=LABEL):
@@ -926,8 +928,10 @@ def test_the_script_watches_the_club_colours_row():
 
 @needs_node
 def test_without_a_logo_colour_the_tick_stays_hidden():
-    """Ruling 3801: no logo row, the cover's row alone, or a logo of greys: nothing to lend."""
-    out = on_the_page([["rows", []], ["rows", [row(RED_RGB, label=COVER)]], ["rows", [row(*GREYS)]]])
+    """Ruling 3801: no logo row, the cover's row alone, or a logo of greys: nothing to lend. Since
+    Ruling 3852c also a logo of greys and a pale cream (Ruling 3852f)."""
+    out = on_the_page([["rows", []], ["rows", [row(RED_RGB, label=COVER)]], ["rows", [row(*GREYS)]],
+                       ["rows", [row(*GREYS, CREAM)]]])
     for step in out:
         assert step["logo"] == [True, False, "false"], step["logo"]
 
@@ -936,7 +940,7 @@ def test_without_a_logo_colour_the_tick_stays_hidden():
 def test_a_logo_row_with_colour_shows_the_tick_ticked():
     _start, shown = on_the_page([["rows", [row(RED_RGB, BLUE_RGB), row(GREEN_RGB, label=COVER)]]])
     assert shown["logo"] == [False, True, "false"]
-    _start, pale = on_the_page([["rows", [row(*GREYS, *PALE)]]])
+    _start, pale = on_the_page([["rows", [row(*GREYS, CREAM, *PALE)]]])
     assert pale["logo"] == [False, True, "false"]
 
 
@@ -1021,7 +1025,7 @@ def test_back_restores_the_colour_a_logo_press_replaced():
     assert back["values"] == start["values"] and back["said"] == "B"
 
 
-# --- the review: twins count once (Rulings 3852a, 3852f) -----------------------------------------
+# --- the review: twins count once, a pale cream is not lent (Rulings 3852a, 3852c, 3852f) -------
 
 from theming.look_check import CLOSE_COLOURS  # noqa: E402
 from theming.palette import colour_distance  # noqa: E402
@@ -1087,6 +1091,21 @@ def test_a_twin_is_held_against_every_colour_kept_before_it():
     looks = pressed(grey, brown)
     assert {look["accent"] for look in looks} == {brown}
     none_or_partners(brown, looks)
+
+
+@needs_node
+def test_a_pale_cream_is_not_lent():
+    """Ruling 3852c: above OKLCH lightness 0.9 with chroma under 0.08 is a badge's fill, not a club
+    colour (it stays in the swatch row to click). A light yellow of more chroma, and a beige just
+    below 0.9, are lent."""
+    cream, pale, yellow, beige = "#f0e1be", "#f4e3a8", "#f5e4a4", "#ebdcb4"
+    assert [round(n, 3) for n in oklch(pale)[:2]] == [0.916, 0.078]
+    assert [round(n, 3) for n in oklch(yellow)[:2]] == [0.918, 0.084]
+    assert [round(n, 3) for n in oklch(beige)[:2]] == [0.897, 0.055]
+    for skipped in (cream, pale):  # each first in its row, so the twin rule has nothing to hold it against
+        assert {look["accent"] for look in pressed(skipped, RED)} == {RED}, skipped
+    assert {look["accent"] for look in pressed(cream, pale, yellow)} == {yellow}
+    assert {look["accent"] for look in pressed(cream, beige)} == {beige}
 
 
 # --- colours from the logo in Chromium (round 83; plan task 3) -----------------------------------
