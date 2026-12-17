@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 09:51+0100\n"
+"POT-Creation-Date: 2026-12-17 10:02+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -152,6 +152,18 @@ msgstr ""
 msgid "Enter a name, or leave this box empty."
 msgstr "Geben Sie einen Namen ein, oder lassen Sie dieses Feld leer."
 
+msgid "Full, waiting list open"
+msgstr "Ausgebucht, Warteliste offen"
+
+#, python-format
+msgid "%(n)s place left"
+msgid_plural "%(n)s places left"
+msgstr[0] "Noch %(n)s Platz frei"
+msgstr[1] "Noch %(n)s Plätze frei"
+
+msgid "Has taken place"
+msgstr "Hat stattgefunden"
+
 msgid "The families were not told (only a correction)."
 msgstr "Die Familien wurden nicht benachrichtigt (nur eine Korrektur)."
 
@@ -223,9 +235,6 @@ msgid "%(n)s on the waiting list"
 msgid_plural "%(n)s on the waiting list"
 msgstr[0] "%(n)s auf der Warteliste"
 msgstr[1] "%(n)s auf der Warteliste"
-
-msgid "Has taken place"
-msgstr "Hat stattgefunden"
 
 #, python-format
 msgid "Called off on %(date)s"
@@ -1725,15 +1734,6 @@ msgid "%(count)s left"
 msgid_plural "%(count)s left"
 msgstr[0] "%(count)s frei"
 msgstr[1] "%(count)s frei"
-
-msgid "Full, waiting list open"
-msgstr "Ausgebucht, Warteliste offen"
-
-#, python-format
-msgid "%(n)s place left"
-msgid_plural "%(n)s places left"
-msgstr[0] "Noch %(n)s Platz frei"
-msgstr[1] "Noch %(n)s Plätze frei"
 
 #. Translators: the editor's choice of how the boxes on the families' pages look.
 msgid "Cards"
