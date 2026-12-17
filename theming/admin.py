@@ -398,9 +398,11 @@ def preview_appearance(params) -> Appearance:
     if params.get("logo") == "new":
         preview.logo_type = preview.logo_type or "image/png"
         preview.logo_dark_plate = False  # decided when the file is saved (Ruling 3051a)
+        preview.logo_height = 0  # unknown until then too (Ruling 3351a)
     elif params.get("logo") == "none":  # «Remove logo» ticked, no file chosen
         preview.logo_type = ""
         preview.logo_dark_plate = False
+        preview.logo_height = 0
     return preview
 
 

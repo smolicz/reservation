@@ -218,3 +218,10 @@ every script and the locale are unchanged. Eight new msgids (3350p).
   and the ended notice reuse translated msgids («E-Mail für Fragen», «Titelbild», «Logo»,
   «Anlässe», «Darstellung der Startseite», «Zweite Farbe (optional)», «Begrüssungstext»,
   «Anzeigen bis»); those tests pass now.
+
+## Merged with rounds 75 and 77 (Ruling 3351a)
+
+- **3351a.** The previews' «chosen logo» and «Remove logo» set the logo's height to 0 beside
+  its type and plate: the chosen file's height is not known until it is saved, and a removed
+  logo has none. The editor form no longer imports Pillow itself: round 78's `logo_size()`
+  reads the header where round 77's check did.
