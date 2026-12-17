@@ -24,10 +24,11 @@ def picture(size=(200, 100), fmt="PNG", orientation=None, mode="RGB") -> bytes:
     return out.getvalue()
 
 
-def cut_short_exif(fmt="JPEG", size=(120, 40)) -> bytes:
+def cut_short_exif(fmt="JPEG", size=(80, 40)) -> bytes:
     """A picture whose EXIF block ends inside its TIFF header (3352a): the byte order and 42,
     then two of the four bytes that say where its first directory starts. In a JPEG's APP1, a
-    PNG's eXIf before its pixels, a WebP's EXIF chunk."""
+    PNG's eXIf before its pixels, a WebP's EXIF chunk. 2:1, the widest shape the icons still
+    draw since Ruling 3607, so the logo's EXIF is read (Ruling 3653e)."""
     out = io.BytesIO()
     Image.new("RGB", size, "#1f6f5c").save(out, format=fmt, exif=b"Exif\x00\x00II*\x00\x08\x00")
     return out.getvalue()
@@ -121,7 +122,7 @@ def test_a_broken_orientation_keeps_the_size_as_stored():
 def test_an_exif_block_cut_short_keeps_the_size_as_stored(fmt):
     """3352a: Pillow reads it with a struct.error, which the logo's reading absorbs as it does
     the other errors of a broken EXIF block."""
-    assert logo_size(cut_short_exif(fmt)) == (120, 40)
+    assert logo_size(cut_short_exif(fmt)) == (80, 40)
 
 
 @pytest.mark.parametrize("fmt, drawn", [("JPEG", True), ("PNG", False), ("WEBP", False)])
@@ -136,7 +137,7 @@ def test_a_logo_whose_exif_is_cut_short_never_stops_its_pictures(fmt, drawn):
     image = open_logo(data, 64)
     assert (image is not None) is drawn
     if drawn:
-        assert image.size == (120, 40)
+        assert image.size == (80, 40)
     assert logo_needs_plate_on_dark(data) is False  # a JPEG has a background; the others: not drawn
 
 
