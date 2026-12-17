@@ -342,6 +342,9 @@ class Appearance(models.Model):
     # Whether the logo sits on a white plate on dark pages, decided when it is saved
     # (Rulings 3221, 3222); None: no logo, or not known, and no plate. The logo's, not the look's.
     logo_dark_plate = models.BooleanField(null=True, editable=False)
+    # The logo's height in pixels as shown, upright, read from its header when it is saved
+    # (Ruling 3327); 0: no logo, or a header that cannot be read. For the tips (look_check).
+    logo_height = models.PositiveIntegerField(default=0, editable=False)
     cover_large = models.BinaryField(null=True, editable=False)
     cover_small = models.BinaryField(null=True, editable=False)
     cover_width = models.PositiveIntegerField(default=0, editable=False)

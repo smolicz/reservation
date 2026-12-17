@@ -129,3 +129,136 @@ def test_a_turned_logo_over_4096_pixels_is_still_refused():
     form = AppearanceForm(files={"logo_upload": SimpleUploadedFile("l.jpg", data)})
     assert not form.is_valid()
     assert [error.code for error in form.errors.as_data()["logo_upload"]] == ["too_many_pixels"]
+
+
+# --- the stored logo height (Task 2; Ruling 3327) -------------------------------------------------
+
+import importlib  # noqa: E402
+import re  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.apps import apps as django_apps  # noqa: E402
+from django.db import models  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, form_data, set_appearance, upload  # noqa: E402
+from theming.admin import preview_appearance  # noqa: E402
+from theming.models import LOOK, Appearance  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+HEIGHT_MIGRATION = "theming.migrations.0031_logo_height"
+GARBAGE_PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 10
+
+
+def stored_height() -> int:
+    return Appearance.objects.values_list("logo_height", flat=True).get()
+
+
+def test_the_height_is_the_servers_own():
+    field = Appearance._meta.get_field("logo_height")
+    assert isinstance(field, models.PositiveIntegerField)
+    assert field.default == 0 and not field.editable and not field.null
+    assert Appearance().logo_height == 0
+    assert "logo_height" not in LOOK  # the logo's, not the look's
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("data, height", [
+    (picture((300, 90)), 90),
+    (picture((90, 300), "JPEG"), 300),
+    (picture((200, 60), "JPEG", 6), 200),  # upright it is 60 wide and 200 high
+    (picture((64, 64), "WEBP"), 64),
+    (GARBAGE_PNG, 0),  # accepted, as before; its height is not known
+])
+def test_saving_a_logo_stores_its_height(admin_client, data, height):
+    Appearance.load()
+    assert admin_client.post(CHANGE_URL, form_data(logo_upload=upload(data))).status_code == 302
+    assert stored_height() == height
+
+
+@pytest.mark.django_db
+def test_the_height_stays_until_the_logo_changes_or_goes(admin_client):
+    Appearance.load()
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(picture((300, 90)))))
+    admin_client.post(CHANGE_URL, form_data(accent="#a23b72"))
+    assert stored_height() == 90
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(picture((300, 120)))))
+    assert stored_height() == 120
+    admin_client.post(CHANGE_URL, form_data(remove_logo="on"))
+    appearance = Appearance.objects.get()
+    assert appearance.logo is None and appearance.logo_height == 0
+
+
+@pytest.mark.django_db
+def test_a_new_logo_wins_over_remove_and_brings_its_height(admin_client):
+    set_appearance(logo=picture((300, 90)), logo_type="image/png", logo_height=90)
+    admin_client.post(CHANGE_URL, form_data(logo_upload=upload(picture((300, 150))), remove_logo="on"))
+    assert stored_height() == 150
+
+
+@pytest.mark.django_db
+def test_the_cached_appearance_and_the_previews_carry_it():
+    from django.core.cache import cache
+
+    set_appearance(logo=picture((300, 90)), logo_type="image/png", logo_height=90)
+    cache.clear()
+    appearance = Appearance.load()
+    assert "logo_height" not in appearance.get_deferred_fields()
+    assert Appearance.load().logo_height == 90
+    assert preview_appearance({}).logo_height == 90  # beside logo_dark_plate
+
+
+def test_every_line_that_sets_a_logo_sets_its_height():
+    """Every path that stores a logo (or removes it) sets its height beside its type and its
+    plate: a scan of the app's code for an assignment to either, the fields' own declarations
+    and the migrations left out."""
+    found = set()
+    for path in [*ROOT.glob("theming/*.py"), *ROOT.glob("signups/**/*.py")]:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for number, line in enumerate(lines):
+            if re.search(r"\blogo_(type|dark_plate)\s*=(?!=)", line) and "models." not in line:
+                found.add(str(path.relative_to(ROOT)))
+                nearby = "\n".join(lines[max(0, number - 2):number + 3])
+                assert "logo_height" in nearby, (path, number + 1, line)
+    assert found == {"theming/forms.py", "theming/admin.py"}  # the form and the previews
+
+
+# --- the migration (Ruling 3327) ------------------------------------------------------------------
+
+def height_migration():
+    return importlib.import_module(HEIGHT_MIGRATION)
+
+
+def test_the_migration_comes_after_round_77s_and_fills_the_height():
+    module = height_migration()
+    assert module.Migration.dependencies == [("theming", "0030_logo_dark_plate")]
+    add, fill = module.Migration.operations
+    assert (type(add).__name__, add.model_name, add.name) == ("AddField", "appearance", "logo_height")
+    assert isinstance(add.field, models.PositiveIntegerField) and add.field.default == 0
+    assert not add.field.editable
+    assert type(fill).__name__ == "RunPython" and fill.code is module.fill_logo_height
+    assert fill.reverse_code is not None  # the step can be undone: the field goes with it
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("logo, logo_type, height", [
+    (picture((300, 90)), "image/png", 90),
+    (picture((200, 60), "JPEG", 6), "image/jpeg", 200),  # turned: 200 high as shown
+    (picture((200, 60), "JPEG", 3), "image/jpeg", 60),  # turned half way: as stored
+    (GARBAGE_PNG, "image/png", 0),
+    (None, "", 0),
+])
+def test_the_migration_measures_a_logo_already_saved(logo, logo_type, height):
+    set_appearance(logo=logo, logo_type=logo_type)
+    Appearance.objects.update(logo_height=0)  # as before the migration
+    before = Appearance.objects.get().updated_at
+    height_migration().fill_logo_height(django_apps, None)
+    appearance = Appearance.objects.get()
+    assert appearance.logo_height == height
+    assert appearance.updated_at == before  # nothing else changes, not even the version
+
+
+@pytest.mark.django_db
+def test_the_height_migration_needs_no_row():
+    Appearance.objects.all().delete()
+    height_migration().fill_logo_height(django_apps, None)
+    assert not Appearance.objects.exists()

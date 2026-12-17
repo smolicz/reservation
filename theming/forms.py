@@ -485,8 +485,10 @@ class AppearanceForm(forms.ModelForm):
         if new_logo:
             appearance.logo, appearance.logo_type = new_logo
             appearance.logo_dark_plate = logo_needs_plate_on_dark(new_logo[0])  # Ruling 3222
+            appearance.logo_height = (logo_size(new_logo[0]) or (0, 0))[1]  # Ruling 3327
         elif self.cleaned_data.get("remove_logo"):
             appearance.logo, appearance.logo_type, appearance.logo_dark_plate = None, "", None
+            appearance.logo_height = 0
         self._apply_cover(appearance)
         if commit:
             appearance.save()
