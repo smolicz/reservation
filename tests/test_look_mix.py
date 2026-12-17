@@ -1017,3 +1017,74 @@ def test_back_restores_the_colour_a_logo_press_replaced():
     assert pressed["values"]["accent"] == RED
     assert removed["logo"][0] is True and removed["values"] == pressed["values"]
     assert back["values"] == start["values"] and back["said"] == "B"
+
+
+# --- colours from the logo in Chromium (round 83; plan task 3) -----------------------------------
+
+from tests.test_appearance_admin import set_appearance  # noqa: E402
+from tests.test_previews_follow_the_form import in_chromium, needs_chromium, two_colour_png  # noqa: E402
+
+FROM_THE_LOGO = r"""
+await page.goto(base + data.change);
+const shown = (yes) => document.querySelector(".look-mix-logo").hidden !== yes;
+const state = () => page.evaluate(() => {
+  const tick = document.getElementById("look-mix-logo");
+  const label = tick.closest("label");
+  return { shown: tick.checkVisibility(), ticked: tick.checked, disabled: tick.getAttribute("aria-disabled"),
+    height: label.getBoundingClientRect().height, opacity: getComputedStyle(label).opacity,
+    accent: document.querySelector("[name=accent]").value, second: document.querySelector("[name=second_colour]").value };
+});
+const seen = {};
+await settle(shown, true);
+seen.first = await state();
+// The letters and the shapes kept: ten presses draw the colours alone.
+await page.check("#look-mix-letters");
+await page.check("#look-mix-shapes");
+seen.presses = [];
+for (let i = 0; i < 10; i++) {
+  await page.click(".look-mix button >> nth=0");
+  seen.presses.push(await state());
+}
+// Enter on the tick sends nothing; with the colours kept, Space leaves it as it is.
+await page.focus("#look-mix-logo");
+await page.keyboard.press("Enter");
+await page.waitForTimeout(300);
+seen.url = page.url();
+await page.check("#look-mix-colours");
+await page.focus("#look-mix-logo");
+await page.keyboard.press("Space");
+seen.kept = await state();
+await page.uncheck("#look-mix-colours");
+// Unticked by hand, then «Remove logo» and back: ticked again.
+await page.uncheck("#look-mix-logo");
+seen.unticked = await state();
+await page.check("#id_remove_logo");
+await settle(shown, false);
+seen.removed = await state();
+await page.uncheck("#id_remove_logo");
+await settle(shown, true);
+seen.back = await state();
+return seen;
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_the_logo_lends_its_colours_in_the_editor(live_server, admin_client):
+    """Rulings 3801-3804 in Chromium, with a saved red and blue logo: the tick shows ticked, ten
+    presses take the club colour from the logo only, Enter sends nothing, kept colours dim the
+    tick and hold it, and «Remove logo» hides it until unticked, when it comes back ticked."""
+    set_appearance(logo=two_colour_png(), logo_type="image/png", accent="#1f6f5c", second_colour="")
+    seen = in_chromium(live_server, admin_client, FROM_THE_LOGO, change=CHANGE_URL)
+    first = seen["first"]
+    assert (first["shown"], first["ticked"], first["disabled"], first["opacity"]) == (True, True, "false", "1")
+    assert first["height"] >= 44
+    for pressed in seen["presses"]:
+        assert pressed["accent"] in {RED, BLUE}, pressed
+        assert pressed["second"] in {"", RED, BLUE} and pressed["second"] != pressed["accent"], pressed
+    assert seen["url"].endswith(CHANGE_URL)
+    kept = seen["kept"]
+    assert (kept["shown"], kept["ticked"], kept["disabled"], kept["opacity"]) == (True, True, "true", "0.55")
+    assert (seen["unticked"]["shown"], seen["unticked"]["ticked"]) == (True, False)
+    assert seen["removed"]["shown"] is False
+    assert (seen["back"]["shown"], seen["back"]["ticked"]) == (True, True)
