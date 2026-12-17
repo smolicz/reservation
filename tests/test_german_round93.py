@@ -20,9 +20,9 @@ def test_the_two_strings_in_german():
     with translation.override("de"):
         assert pgettext("earlier look", "Font: %(font)s") % {"font": "Klassisch"} == "Schrift: Klassisch"
         assert npgettext("earlier look", "and %(count)s more setting", "and %(count)s more settings", 1) \
-            % {"count": 1} == "und 1 weitere Einstellung"
+            % {"count": 1} == "und 1 weitere"
         assert npgettext("earlier look", "and %(count)s more setting", "and %(count)s more settings", 2) \
-            % {"count": 2} == "und 2 weitere Einstellungen"
+            % {"count": 2} == "und 2 weitere"
 
 
 def test_recently_used_in_german(admin_client):
@@ -33,5 +33,5 @@ def test_recently_used_in_german(admin_client):
     EarlierLook.objects.create(**{**MODERN, "font": "classic"}, used_until=now - timedelta(hours=1))
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
     found = re.findall(r'class="appearance-preset-label">(.*?)\s*<(?:span|small)', html, re.S)
-    assert found == ["Kopfzeile hell · Hintergrund leicht getönt · und 2 weitere Einstellungen",  # Ruling 4863
+    assert found == ["Kopfzeile hell · Hintergrund leicht getönt · und 2 weitere",  # Ruling 4863
                      "Schrift: Klassisch"]

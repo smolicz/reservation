@@ -834,3 +834,14 @@ Built on 4651d2a. Every size and height below was measured on that tree and afte
   Muster mit einem Klick. Jede Einstellung lässt sich unten weiterhin einzeln ändern. Der Rand zeigt
   sich bei farbiger Kopfzeile.»). The old help's entry goes stale in the catalogue. The «and N
   more» translators' note changes (two settings); its msgid does not.
+
+## 7. The main session after the fixes (Ruling 4963)
+
+- **4963 — «und N weitere».** In German, the end of an earlier-look label drops the noun:
+  «und 2 weitere» rather than «und 2 weitere Einstellungen». The list before it already names
+  settings, and every German label gets 14 characters shorter. The English stays «and 2 more
+  settings». Measured at 390 px (test_every_german_label_keeps_to_two_lines_at_390_px): the
+  label with the two longest German settings, «Kopfzeile in zweiter Farbe · Hintergrund mit
+  sanftem Leuchten · und 3 weitere», still takes three lines. It is accepted: the thumbnail
+  beside it tells the looks apart, and shortening the settings' own words would change them
+  on the look sheet and in «Compare» too.

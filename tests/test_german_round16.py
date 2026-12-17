@@ -45,7 +45,7 @@ def test_what_differs_in_german(admin_client):
     # Ruling 195: each part names its field in the form's own words.
     assert 'class="appearance-preset-label">Kopfzeile in Vereinsfarbe<span' in html
     # Two settings, then the rest (Ruling 4863).
-    assert ('class="appearance-preset-label">Kopfzeile in Vereinsfarbe · Ecken rund · und 1 weitere Einstellung<span'
+    assert ('class="appearance-preset-label">Kopfzeile in Vereinsfarbe · Ecken rund · und 1 weitere<span'
             in html)
     assert 'class="appearance-preset-label">Kopfzeile in Vereinsfarbe · Immer hell<span' in html
     assert '<span class="visually-hidden">, Farbe #1F6F5C</span>' in html

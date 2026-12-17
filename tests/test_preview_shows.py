@@ -771,12 +771,12 @@ def test_every_german_label_keeps_to_two_lines_at_390_px(live_server, admin_clie
         EarlierLook.objects.create(**look, used_until=now - timedelta(hours=hours))
     found = in_chromium(live_server, admin_client, LINES, change=CHANGE_URL)
     assert found == [
-        ["Wald · Karten sanft · Konfettimuster · und 2 weitere Einstellungen", 2],
-        ["Beere · Karten sanft · Kein Muster · und 2 weitere Einstellungen", 2],
+        ["Wald · Karten sanft · Konfettimuster · und 2 weitere", 2],
+        ["Beere · Karten sanft · Kein Muster · und 2 weitere", 2],
         # Three settings and the rest took three lines at 390 px (Ruling 4862b); two settings, two.
-        ["Kopfzeile hell · Hintergrund schlicht · und 2 weitere Einstellungen", 2],
-        ["Kopfzeile hell · Schrift: Klassisch · und 2 weitere Einstellungen", 2],
+        ["Kopfzeile hell · Hintergrund schlicht · und 2 weitere", 2],
+        ["Kopfzeile hell · Schrift: Klassisch · und 2 weitere", 2],
         # The two longest German settings still take three (Ruling 4962f): two settings is 4863's rule.
-        ["Kopfzeile in zweiter Farbe · Hintergrund mit sanftem Leuchten · und 3 weitere Einstellungen", 3],
+        ["Kopfzeile in zweiter Farbe · Hintergrund mit sanftem Leuchten · und 3 weitere", 3],
         ["Hintergrund mit sanftem Leuchten · Wirkung: Verspielt", 2],
     ]
