@@ -96,6 +96,14 @@ def test_a_chip_with_an_edge_keeps_its_size():
         "padding": "calc(.35rem - 1px) calc(.75rem - 1px)"}
 
 
+def test_a_date_chip_with_an_edged_state_is_as_tall_as_its_neighbours():
+    """Ruling 3550c: a date chip's state has no padding above or below to give the border's
+    pixel, so a negative margin does: measured in Chromium, every date chip 46.4px high, few
+    left and waiting list too (48.4px without it). The roomy state draws no edge."""
+    assert declarations(".date-state:is(.chip-few, .chip-wait)") == {"margin-block": "-1px"}
+    assert not [head for _where, head, _body in rules(status_css()) if "date-state" in head and "chip-free" in head]
+
+
 # --- the colours on every background any look can give (Rulings 3501, 3521) ---------------
 
 ACCENTS = ("#1f6f5c", "#f4a300", "#2e7d32", "#d52b1e", "#1f4e8c", "#6b6b6b", "#ffffff", "#000000")

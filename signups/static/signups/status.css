@@ -14,5 +14,6 @@
 .chip-wait, .status-waiting { color: var(--wait); background: var(--wait-bg); border: 1px solid var(--wait-edge); }
 /* The border's pixel comes from site.css's padding: a chip keeps its size. */
 .chip:is(.chip-free, .chip-few, .chip-wait, .status-waiting) { padding: calc(.35rem - 1px) calc(.75rem - 1px); }
+.date-state:is(.chip-few, .chip-wait) { margin-block: -1px; }
 /* The day words (Ruling 3522): a label in the ink colour, never a button. */
 .chip.chip-soon { color: var(--text); background: none; box-shadow: none; padding-inline: 0; font-weight: 700; }
