@@ -7,7 +7,7 @@
 <h1 class="centred">{% translate "Check your email" %}</h1>
 <p class="title centred"><a href="{% url 'session_detail' session.public_id %}">{{ session.title|nobreak }}</a></p>
 {# Which date: the short date the email's subject names, with the date chip's full date for screen readers, then the times (Rulings 1903, 4402, 4424, 4442, 4461c). #}<p class="hint centred">{{ session.starts_at|chip_date }}<span class="vh">, {{ session.starts_at|date:"l" }}, {{ session.starts_at|date:"DATE_FORMAT" }}</span> ·&nbsp;{{ session.starts_at|time_range:session.ends_at }}</p>
-{% if waiting %}{# A fact about the session, true for every party that typed this (Ruling 4423). #}<p class="centred"><span class="chip chip-wait">{% include "signups/icons/clock.svg" %}{% translate "Full, waiting list open" %}</span></p>
+{% if waiting %}{# A fact about the session, true for every party that typed this (Ruling 4423). #}<p class="centred"><span class="chip chip-wait">{% include "signups/icons/list-numbered.svg" %}{% translate "Full, waiting list open" %}</span></p>
 {% endif %}{# Shown by address.js, only in the tab where the address was just typed (Rulings 270-272). #}
 <div class="sent-to centred" data-session="{{ session.public_id }}" hidden>
   {# Translators: on the "Check your email" page. Keep {address}: the address the email went to goes there, in bold. #}

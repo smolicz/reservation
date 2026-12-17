@@ -3,6 +3,7 @@ everywhere the family looks before the click (Rulings 4401-4442, 4460a-)."""
 import re
 from datetime import timedelta
 from hashlib import sha1
+from pathlib import Path
 
 import pytest
 from django.core import mail
@@ -1016,20 +1017,38 @@ def old_manage_page(client, settings, signup, path=None) -> str:
     return old_page(client, settings, path or manage_url(signup), {"signups/manage.html": OLD_MANAGE})
 
 
+ICONS = Path(__file__).resolve().parent.parent / "signups/templates/signups/icons"
+# Round 90's icons on the manage page (Ruling 4504): the waiting list's chip and notice the
+# numbered list, «Waiting for confirmation» the hourglass; the clock before.
+ICONS_90 = (('<span class="chip status-waiting">', "list-numbered"), ('<span class="chip status-pending">', "hourglass"),
+            ('<p class="notice" data-waiting-notice>', "list-numbered"))
+
+
+def before_round_90(html: str) -> str:
+    """The manage page as before round 90: each of those icons the clock again, so the comparisons
+    still say that nothing else changed."""
+    clock = (ICONS / "clock.svg").read_text(encoding="utf-8")
+    for opening, name in ICONS_90:
+        icon = (ICONS / f"{name}.svg").read_text(encoding="utf-8")
+        assert html.count(opening) == html.count(opening + icon)
+        html = html.replace(opening + icon, opening + clock)
+    return html
+
+
 @pytest.mark.parametrize("status", ["confirmed", "waiting", "cancelled"])
 @pytest.mark.parametrize("full", [False, True])
 def test_the_other_manage_pages_are_byte_for_byte_as_before(client, settings, status, full):
     session = full_session() if full else make_session(max_people=10)
     signup = make_signup(session, status=status, adults=1, children=0)
-    assert manage_page(client, signup) == old_manage_page(client, settings, signup)
+    assert before_round_90(manage_page(client, signup)) == old_manage_page(client, settings, signup)
     for query in ("?saved=1", "?waiting=1"):
         path = manage_url(signup) + query
-        assert get(client, path) == old_manage_page(client, settings, signup, path)
+        assert before_round_90(get(client, path)) == old_manage_page(client, settings, signup, path)
 
 
 def test_a_pending_page_that_fits_gains_the_sentence_and_the_form_only(client, settings):
     signup = pending_that_fits()
-    new, old = manage_page(client, signup), old_manage_page(client, settings, signup)
+    new, old = before_round_90(manage_page(client, signup)), old_manage_page(client, settings, signup)
     form = CONFIRM_BUTTON.search(new).group(0)
     assert new.count(form) == 1
     back = new.replace(f"\n  {form}", "", 1).replace(f"<p>{COUNTS}</p>", f"<p>{NOT_YET}</p>", 1)

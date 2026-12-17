@@ -1,5 +1,5 @@
 {% load i18n %}{% if places_left == 0 %}
-        <span class="chip chip-wait">{% include "signups/icons/clock.svg" %}{% translate "Full, waiting list open" %}</span>
+        <span class="chip chip-wait">{% include "signups/icons/list-numbered.svg" %}{% translate "Full, waiting list open" %}</span>
         {% elif places_left is not None %}
         <span class="chip {% if places_left <= 3 %}chip-few">{% include "signups/icons/alert.svg" %}{% else %}chip-free">{% include "signups/icons/users.svg" %}{% endif %}{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</span>
         {% endif %}

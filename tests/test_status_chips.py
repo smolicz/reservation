@@ -92,7 +92,10 @@ def test_each_state_has_its_own_rule_with_an_edge_drawn_as_a_border():
     # Ruling 3526: the manage page's «On the waiting list» looks as the chip does.
     assert declarations(".chip-wait, .status-waiting") == {
         "color": "var(--wait)", "background": "var(--wait-bg)", "border": "1px solid var(--wait-edge)"}
-    assert "box-shadow: inset" not in status_css()
+    # Round 90's grey date tile (Ruling 4503) keeps site.css's inset edge, so the tile keeps its
+    # size; no chip has one (Ruling 4560f).
+    assert [head for _where, head, body in rules(status_css())
+            if any(name == "box-shadow" and value.startswith("inset") for name, value in body)] == [".date-tile.is-off"]
 
 
 def test_a_chip_with_an_edge_keeps_its_size():
@@ -224,7 +227,7 @@ def test_the_families_pages_use_the_three_states_and_no_green_or_red_chip():
     chips = (TEMPLATES / "_room_chip.html").read_text(encoding="utf-8")
     assert 'chip-few">{% include "signups/icons/alert.svg" %}' in chips
     assert 'chip-free">{% include "signups/icons/users.svg" %}' in chips
-    assert '<span class="chip chip-wait">{% include "signups/icons/clock.svg" %}' in chips
+    assert '<span class="chip chip-wait">{% include "signups/icons/list-numbered.svg" %}' in chips  # Ruling 4504
     date = (TEMPLATES / "_date_chip.html").read_text(encoding="utf-8")
     assert 'class="date-state chip-wait"' in date and "chip-few{% else %}chip-free" in date
 
@@ -246,15 +249,16 @@ def test_the_manage_pages_waiting_list_is_the_chips_violet(client):
 
 @pytest.mark.django_db
 def test_the_confirmation_pages_waiting_list_hero_is_the_violet_too(client):
-    """Ruling 3550d: the clock on «You are on the waiting list» takes the waiting list's colours,
-    as the manage page's chip does; the hero of a failed check (csrf_failure) stays amber."""
+    """Ruling 3550d: the hero on «You are on the waiting list» takes the waiting list's colours,
+    as the manage page's chip does, and its icon, the numbered list since round 90 (Ruling 4504);
+    the hero of a failed check (csrf_failure) stays amber."""
     assert declarations('[data-outcome="waiting"] .hero-wait') == {
         "color": "var(--wait)", "background": "var(--wait-bg)"}
     confirm = (TEMPLATES / "confirm_result.html").read_text(encoding="utf-8")
     assert '<div data-outcome="{{ outcome }}">' in confirm
     content = confirm[confirm.index("{% block content %}"):]
     waiting = content[content.index('{% elif outcome == "waiting" %}'):content.index('{% elif outcome == "full" %}')]
-    assert '<div class="hero hero-wait">{% include "signups/icons/clock.svg" %}</div>' in waiting
+    assert '<div class="hero hero-wait">{% include "signups/icons/list-numbered.svg" %}</div>' in waiting
     assert "data-outcome" not in (TEMPLATES / "csrf_failure.html").read_text(encoding="utf-8")
 
 

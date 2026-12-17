@@ -17,13 +17,13 @@
     <p>{{ signup.name }}</p>
     <p>{% include "signups/_people.html" %}</p>
     {% elif signup.status == "pending" %}{% if would_wait %}{# The state's comment for translators is messages.py's, which names this page too: one per .po entry (Ruling 4461f). #}
-    <span class="chip status-waiting">{% include "signups/icons/clock.svg" %}{% translate "Waiting list · not confirmed yet" %}</span>
+    <span class="chip status-waiting">{% include "signups/icons/list-numbered.svg" %}{% translate "Waiting list · not confirmed yet" %}</span>
     <p>{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}</p>{% else %}
-    <span class="chip status-pending">{% include "signups/icons/clock.svg" %}{% translate "Waiting for confirmation" %}</span>{% endif %}{% if confirm_here and not would_wait %}{# Translators: on the page to change a sign-up not confirmed yet, above the button that confirms it. #}
+    <span class="chip status-pending">{% include "signups/icons/hourglass.svg" %}{% translate "Waiting for confirmation" %}</span>{% endif %}{% if confirm_here and not would_wait %}{# Translators: on the page to change a sign-up not confirmed yet, above the button that confirms it. #}
     <p>{% translate "Your sign-up counts once you have confirmed it." %}</p>{% elif not confirm_here %}
     <p>{% translate "Not confirmed yet. Please open the confirmation link in the email we sent you." %}</p>{% endif %}
     {% elif signup.status == "waiting" %}
-    <span class="chip status-waiting">{% include "signups/icons/clock.svg" %}{% translate "On the waiting list" %}</span>
+    <span class="chip status-waiting">{% include "signups/icons/list-numbered.svg" %}{% translate "On the waiting list" %}</span>
     <p>{{ signup.name }}</p>
     <p>{% include "signups/_people.html" %}</p>
     <p>{% include "signups/_waiting_number.html" %}</p>
@@ -40,7 +40,7 @@
 {% if session.is_cancelled %}
   {% include "signups/_cancel_reason.html" %}
 {% endif %}
-{% if joined_waiting_list %}<p class="notice" data-waiting-notice>{% include "signups/icons/clock.svg" %}<span>{% translate "There are not enough places left, so you are on the waiting list." %}</span></p>{% endif %}
+{% if joined_waiting_list %}<p class="notice" data-waiting-notice>{% include "signups/icons/list-numbered.svg" %}<span>{% translate "There are not enough places left, so you are on the waiting list." %}</span></p>{% endif %}
 {% if error and not error_at_numbers %}<p class="notice notice-bad" role="alert" data-error>{% include "signups/icons/alert.svg" %}<span>{{ error }}</span></p>{% endif %}
 
 {% if editable %}

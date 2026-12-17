@@ -1,6 +1,7 @@
 """Round 72: a moment of joy (Rulings 2801-2809; the builder check 2821-2831 binds; 2850a…)."""
 import re
 from io import StringIO
+from pathlib import Path
 
 import pytest
 from django.core.management import call_command
@@ -349,24 +350,38 @@ def before_round_89(html: str) -> str:
                         f'<a class="button" href="{secondary[0]}">', 1)
 
 
+ICONS = Path(__file__).resolve().parent.parent / "signups/templates/signups/icons"
+WAIT_HERO = '<div class="hero hero-wait">'
+
+
+def before_round_90(html: str) -> str:
+    """The waiting outcome as before round 90: its hero's numbered list the clock again (Ruling
+    4504), found exactly once; other outcomes pass unchanged."""
+    if 'data-outcome="waiting"' not in html:
+        return html
+    listed, clock = ((ICONS / f"{name}.svg").read_text(encoding="utf-8") for name in ("list-numbered", "clock"))
+    assert html.count(WAIT_HERO + listed) == html.count(WAIT_HERO) == 1
+    return html.replace(WAIT_HERO + listed, WAIT_HERO + clock)
+
+
 @pytest.mark.parametrize("outcome", list(OUTCOMES))
 def test_without_the_celebration_the_page_is_byte_for_byte_as_before(client, settings, outcome):
     """The setting off: every outcome, the visit that confirms and the next one (Ruling 2823);
-    the waiting outcome with round 89's buttons swapped back."""
+    the waiting outcome with round 89's buttons and round 90's hero icon swapped back."""
     set_appearance(celebrate=False)
     signup = OUTCOMES[outcome]()
-    new = before_round_89(page(client, signup))
+    new = before_round_89(before_round_90(page(client, signup)))
     old = page(client, signup, settings)
     assert f'<div data-outcome="{outcome}">' in new
     assert new == old
-    assert before_round_89(page(client, signup)) == old
+    assert before_round_89(before_round_90(page(client, signup))) == old
     assert "joy" not in new
 
 
 @pytest.mark.parametrize("outcome", ["waiting", "full", "closed"])
 def test_with_the_setting_on_the_other_outcomes_are_as_before(client, settings, outcome):
     signup = OUTCOMES[outcome]()
-    assert before_round_89(page(client, signup)) == page(client, signup, settings)
+    assert before_round_89(before_round_90(page(client, signup))) == page(client, signup, settings)
 
 
 def test_a_later_visit_is_as_before(client, settings, monkeypatch):

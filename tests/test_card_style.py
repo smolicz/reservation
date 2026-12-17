@@ -595,7 +595,7 @@ def session_page_before_round_74(html: str) -> str:
 
 STATUS_SHEET = '\n  <link rel="stylesheet" href="/static/signups/status.css">'
 ICON = {name: (ROOT / f"signups/templates/signups/icons/{name}.svg").read_text(encoding="utf-8").strip()
-        for name in ("alert", "users")}
+        for name in ("alert", "users", "clock", "list-numbered")}
 # Round 80's chips and their markup before (Ruling 3521): places free was chip-ok, few left
 # chip-wait with the people icon, and a date chip's roomy state had no class.
 CHIPS_BEFORE_80 = (
@@ -683,11 +683,17 @@ ROOM_CHIP = re.compile(r'<p class="room-chip">\n        <span class="chip [^"]+"
                        r'\n        </p>')
 
 
+WAIT_CHIP = '<span class="chip chip-wait">'
+
+
 def before_round_90(html: str, session_page=False) -> str:
-    """A family page (or its preview) as before round 90: on an open session's page with a
+    """A family page (or its preview) as before round 90: the violet chip's numbered list the
+    clock again (Ruling 4504), wherever a full session shows it; on an open session's page with a
     maximum, the chip under the facts taken out with its line, and the card's chip the grey hint
     again, each found exactly once; no other page has one. So the hashes still say that nothing
     else changed."""
+    assert html.count(WAIT_CHIP) == html.count(WAIT_CHIP + ICON["list-numbered"])
+    html = html.replace(WAIT_CHIP + ICON["list-numbered"], WAIT_CHIP + ICON["clock"])
     found = ROOM_CHIP.findall(html)
     assert html.count('class="room-chip"') == len(found) == (2 if session_page else 0)
     if session_page:

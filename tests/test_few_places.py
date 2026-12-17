@@ -46,10 +46,11 @@ def icon(name):
 
 
 @pytest.mark.parametrize("max_people, taken, cls, shown", [
-    (10, 8, "chip-few", "alert"), (10, 2, "chip-free", "users"), (2, 2, "chip-wait", "clock")])
+    (10, 8, "chip-few", "alert"), (10, 2, "chip-free", "users"), (2, 2, "chip-wait", "list-numbered")])
 def test_each_state_has_its_own_icon(client, max_people, taken, cls, shown):
     """Ruling 3521 (superseding 581's «the people icon»): few left the alert, places free the
-    people, the waiting list the clock, so the three never look alike."""
+    people, the waiting list the numbered list (Ruling 4504; the clock before round 90), so the
+    three never look alike."""
     a_session(max_people, taken)
     html = client.get("/", **EN).content.decode()
     chip = re.search(rf'<span class="chip {cls}">(.*?)</span>', html, re.S).group(1)

@@ -19,7 +19,7 @@
   <p><a class="button secondary" href="{{ manage_path }}">{% translate "Change or deregister" %}</a></p>
   <p class="hint">{% translate "The same link is in the email we sent you." %}</p>
 {% elif outcome == "waiting" %}
-  <div class="hero hero-wait">{% include "signups/icons/clock.svg" %}</div>
+  <div class="hero hero-wait">{% include "signups/icons/list-numbered.svg" %}</div>
   <h1 class="centred">{% translate "You are on the waiting list" %}</h1>
   <p>{% include "signups/_waiting_number.html" %}</p>
   <div class="card">

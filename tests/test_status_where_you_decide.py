@@ -272,3 +272,130 @@ def test_the_grey_tiles_words_and_edge_read_in_every_look():
     for _dark, palette, drawn in drawn_backgrounds():
         assert min(contrast(palette.muted, colour) for colour in drawn) >= TEXT_MIN
         assert min(contrast(palette.border, colour) for colour in drawn) >= UI_MIN
+
+
+# --- the clock is for time; pending, waiting list and past get their own icons (4504, 4524) ------
+
+ICONS = TEMPLATES / "icons"
+PREFIX = ('<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" '
+          'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">')
+DRAWINGS = {
+    "hourglass": ('<path d="M5 22h14M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 '
+                  '7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/>'),
+    "list-numbered": '<path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
+    "flag": '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+}
+ARGS = {"m": 2, "l": 2, "h": 1, "v": 1, "c": 6, "s": 4, "q": 4, "t": 2, "a": 7, "z": 0}
+
+
+def points(d: str):
+    """Every end and control point a path names, in absolute units (enough for these drawings)."""
+    tokens = re.findall(r"[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)", d)
+    x = y = start_x = start_y = 0.0
+    found, index, command = [], 0, None
+    while index < len(tokens):
+        if tokens[index].isalpha():
+            command, index = tokens[index], index + 1
+            if command in "zZ":
+                x, y = start_x, start_y
+                continue
+        lower, relative = command.lower(), command.islower()
+        values = [float(value) for value in tokens[index:index + ARGS[lower]]]
+        index += ARGS[lower]
+        if lower in "hv":
+            if lower == "h":
+                x = values[0] + (x if relative else 0)
+            else:
+                y = values[0] + (y if relative else 0)
+            found.append((x, y))
+        else:
+            pairs = values[5:] if lower == "a" else values
+            base_x, base_y = (x, y) if relative else (0.0, 0.0)
+            for px, py in zip(pairs[0::2], pairs[1::2]):
+                found.append((base_x + px, base_y + py))
+            x, y = found[-1]
+        if lower == "m":
+            start_x, start_y = x, y
+            command = "l" if relative else "L"
+    return found
+
+
+@pytest.mark.parametrize("name", list(DRAWINGS))
+def test_the_new_icons_are_drawn_as_the_others(name):
+    svg = (ICONS / f"{name}.svg").read_text(encoding="utf-8")
+    assert svg == PREFIX + DRAWINGS[name] + "</svg>"  # one line, no newline at the end
+    found = [point for d in re.findall(r' d="([^"]+)"', svg) for point in points(d)]
+    assert len(found) > 6 and all(2 <= value <= 22 for point in found for value in point), found
+
+
+def test_the_points_helper_reads_relative_and_absolute_commands():
+    assert points("M4 6h1v4M4 10h2") == [(4, 6), (5, 6), (5, 10), (4, 10), (6, 10)]
+    assert points("M4 15s1-1 4-1z") == [(4, 15), (5, 14), (8, 14)]
+    assert [round(value, 2) for point in points("M17 22v-4.17a2 2 0 0 0-.59-1.42") for value in point] == [
+        17, 22, 17, 17.83, 16.41, 16.41]
+
+
+def includes(template: str, icon: str) -> int:
+    return template.count('{% include "signups/icons/' + icon + '.svg" %}')
+
+
+def all_templates():
+    for folder in (ROOT / "signups/templates", ROOT / "theming/templates"):
+        for path in sorted(folder.rglob("*.html")):
+            yield path.relative_to(ROOT).as_posix(), path.read_text(encoding="utf-8")
+
+
+def test_the_icon_follows_the_chips_family():
+    """Every violet chip and the waiting list's hero carry the numbered list, every amber
+    «Waiting for confirmation» the hourglass (Ruling 4504; scoped by 4524: a date chip's state
+    has no icon, and a failed check's amber hero keeps its alert)."""
+    family = {
+        '<span class="chip chip-wait">': "list-numbered",
+        '<span class="chip status-waiting">': "list-numbered",
+        '<span class="chip status-pending">': "hourglass",
+        '<div class="hero hero-wait">': "list-numbered",
+    }
+    seen = {opening: 0 for opening in family}
+    for name, template in all_templates():
+        for opening, icon in family.items():
+            for found in re.finditer(re.escape(opening), template):
+                after = template[found.end():found.end() + 60]
+                if name.endswith("csrf_failure.html"):
+                    assert after.startswith('{% include "signups/icons/alert.svg" %}'), name
+                    continue
+                assert after.startswith('{% include "signups/icons/' + icon + '.svg" %}'), (name, opening)
+                seen[opening] += 1
+    assert seen == {'<span class="chip chip-wait">': 2, '<span class="chip status-waiting">': 2,
+                    '<span class="chip status-pending">': 1, '<div class="hero hero-wait">': 1}
+    assert '<span class="date-state chip-wait">{% translate' in source("_date_chip.html")
+
+
+def test_the_joined_notice_and_the_past_session_have_their_icons():
+    manage = source("manage.html")
+    assert ('<p class="notice" data-waiting-notice>{% include "signups/icons/list-numbered.svg" %}'
+            in manage)
+    detail = source("session_detail.html")
+    assert ('{% elif state == "over" %}<p class="notice">{% include "signups/icons/flag.svg" %}'
+            '<span>{% translate "This session has taken place." %}') in detail
+
+
+CLOCKS = {
+    "signups/templates/admin/signups/poster.html": 1,  # the poster's time
+    "signups/templates/signups/_session_chips.html": 1,  # the day word of a session under way
+    "signups/templates/signups/_session_facts.html": 1,  # «When»
+    "signups/templates/signups/_session_row.html": 1,  # a row's time
+    "signups/templates/signups/manage.html": 1,  # «The session has started»: closed because it started
+    "signups/templates/signups/session_detail.html": 1,  # «Sign-up is closed»: it started
+    "theming/templates/theming/look_ended.html": 1,  # the look plan that ended
+}
+
+
+def test_the_clock_is_for_time_only():
+    """Every include of the clock, by file: a new one must be added here on purpose."""
+    found = {name: includes(template, "clock") for name, template in all_templates() if includes(template, "clock")}
+    assert found == CLOCKS
+
+
+@pytest.mark.parametrize("icon", ["hourglass", "list-numbered", "flag"])
+def test_each_new_icon_is_used(icon):
+    assert sum(includes(template, icon) for _name, template in all_templates()) >= 1
