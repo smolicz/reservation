@@ -72,11 +72,12 @@ const from = line.querySelector("input"); // «Colours from the logo», no secti
 const ticks = [...box.querySelectorAll("input")].filter((tick) => tick != from);
 const holder = fields.accent.parentNode; // the swatch rows are put here
 const label = document.querySelector("script[data-swatches-label]")?.dataset.swatchesLabel;
-// The swatches of the logo row (by its first words) with some colour, as #rrggbb: OKLCH chroma 0.04 and up (Ruling 3804).
-const lend = () => [...holder.querySelectorAll(".appearance-logo-colours")].filter((row) => row.textContent == label)
+// The swatches of the logo row (matched by its whole text) as #rrggbb: OKLCH chroma 0.04 and up (Ruling 3804), each
+// 0.03 or more in OKLab from those kept before it, so twins count once (3852a).
+const lend = (kept = []) => [...holder.querySelectorAll(".appearance-logo-colours")].filter((row) => row.textContent == label)
   .flatMap((row) => [...row.querySelectorAll("button")])
   .map((b) => "#" + b.style.backgroundColor.match(/\d+/g).map((v) => (+v).toString(16).padStart(2, "0")).join(""))
-  .filter((c) => toLch(c)[1] >= 0.04);
+  .filter((c, i, a, [L, C, h] = toLch(c)) => C >= 0.04 && kept.every(([M, D, g]) => (L - M) ** 2 + C * C + D * D - 2 * C * D * Math.cos((h - g) * Math.PI / 180) >= 0.03 ** 2) && kept.push([L, C, h]));
 const region = box.querySelector("[role=status]");
 const words = box.dataset;
 const stack = []; // per press: its free fields as they were

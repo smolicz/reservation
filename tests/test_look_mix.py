@@ -376,7 +376,9 @@ def test_the_ticks_say_the_german_section_headings(admin_client):
 # --- the script on the page (Rulings 1311, 1314, 1322, 1326, 1328, 1333) ------------------------
 
 def test_the_script_is_small():
-    assert 0 < SCRIPT.stat().st_size <= 7800  # Ruling 3804 (round 83, the logo's colours); 5500 by Ruling 1710, 1328 and 1346 before
+    # Ruling 3852a (twin swatches count once) raised the cap to 8000; 7800 by Ruling 3804 (round 83, the logo's
+    # colours), 5500 by Ruling 1710, 1328 and 1346 before.
+    assert 0 < SCRIPT.stat().st_size <= 8000
 
 
 def literals(text):
@@ -1017,6 +1019,74 @@ def test_back_restores_the_colour_a_logo_press_replaced():
     assert pressed["values"]["accent"] == RED
     assert removed["logo"][0] is True and removed["values"] == pressed["values"]
     assert back["values"] == start["values"] and back["said"] == "B"
+
+
+# --- the review: twins count once (Rulings 3852a, 3852f) -----------------------------------------
+
+from theming.look_check import CLOSE_COLOURS  # noqa: E402
+from theming.palette import colour_distance  # noqa: E402
+
+# Near-twins of one colour, as JPEG noise across a lightness band gives them: closer than the look
+# check's 0.03 in OKLab (0.006, 0.020 and 0.027).
+TWINS = [("#669935", "#689732"), ("#0133cd", "#0331c1"), ("#cc0002", "#bf0503")]
+
+
+def rgb(colour):
+    """A #rrggbb as the swatch's style gives it back."""
+    return "rgb({}, {}, {})".format(*bytes.fromhex(colour[1:]))
+
+
+def pressed(*colours, presses=40):
+    """The looks of presses with only the colours free, a logo row of these swatches on the page."""
+    keep = [["tick", "letters", True], ["tick", "shapes", True]]
+    out = on_the_page(keep + [["rows", [row(*map(rgb, colours))]]] + [["mix"]] * presses)
+    assert out[3]["logo"] == [False, True, "false"]
+    return [step["values"] for step in out[4:]]
+
+
+def none_or_partners(club, looks):
+    """Ruling 3802 for a logo of one colour: the second colour none, or a partner (lightness
+    0.60-0.75, chroma up to 0.17) whose hue is the club colour's plus 30, 150, 180 or 210."""
+    hue = oklch(club)[2]
+    seconds = [look["second_colour"] for look in looks]
+    assert "" in seconds and {*seconds} != {""}
+    for partner in filter(None, seconds):
+        L2, C2, h2 = oklch(partner)
+        assert 0.595 < L2 < 0.755 and C2 < 0.175, partner
+        if C2 >= 0.06:
+            assert any(apart((h2 - hue) % 360, step) < 3 for step in (30, 150, 180, 210)), (club, partner)
+
+
+@needs_node
+@pytest.mark.parametrize("twins", TWINS + [pair[::-1] for pair in TWINS])
+def test_twin_swatches_lend_one_colour(twins):
+    """Ruling 3852a: the first of two swatches closer than 0.03 is lent, the other not; the badge
+    then has one colour, so the second colour is Ruling 3802's partner or none, never the twin
+    that the look check would call «close to the club colour, so it hardly shows»."""
+    first, twin = twins
+    assert colour_distance(first, twin) < CLOSE_COLOURS
+    looks = pressed(first, twin)
+    assert {look["accent"] for look in looks} == {first}
+    assert twin not in {look["second_colour"] for look in looks}
+    none_or_partners(first, looks)
+
+
+@needs_node
+def test_a_twin_is_held_against_every_colour_kept_before_it():
+    """Ruling 3852a: in the row's order, a twin after another colour is dropped too; 0.031 apart are
+    two colours, 0.029 apart one. Ruling 3852f: only colours kept count, so a grey just beside a
+    brown does not take the brown's place."""
+    red, blue, near, far = "#cc0002", "#0133cd", "#be0503", "#bd0503"
+    assert colour_distance(red, near) < CLOSE_COLOURS <= colour_distance(red, far)
+    looks = pressed(red, blue, near)
+    assert {look["accent"] for look in looks} == {red, blue}
+    assert {look["second_colour"] for look in looks} == {"", red, blue}
+    assert {look["accent"] for look in pressed(red, far)} == {red, far}
+    grey, brown = "#443026", "#462d1e"  # OKLCH chroma 0.034 and 0.045, 0.012 apart
+    assert colour_distance(grey, brown) < CLOSE_COLOURS
+    looks = pressed(grey, brown)
+    assert {look["accent"] for look in looks} == {brown}
+    none_or_partners(brown, looks)
 
 
 # --- colours from the logo in Chromium (round 83; plan task 3) -----------------------------------
