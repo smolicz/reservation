@@ -200,3 +200,75 @@ def test_every_fill_reads_at_3_to_1_on_every_background_light_and_dark():
             worst = min(contrast(fill, colour) for colour in drawn)
             lowest[name, dark] = min(lowest.get((name, dark), 99), worst)
     assert len(lowest) == 6 and min(lowest.values()) >= UI_MIN, lowest
+
+
+# --- a called-off or past session's tile turns grey (Rulings 4503, 4523) -------------------------
+
+TILE = re.compile(r'<time datetime="[^"]+" class="(date-tile[^"]*)"')
+
+
+def tiles(html: str) -> list:
+    """The date tiles before «More sessions», whose rows keep theirs."""
+    return TILE.findall(html.split('<section class="more-sessions"')[0])
+
+
+def started(minutes):
+    return {"starts_at": timezone.now() - timedelta(minutes=minutes)}
+
+
+@pytest.mark.parametrize("values, off", [
+    ({}, False),
+    (started(30), False),  # under way: closed, not over
+    (started(180), True),  # it has taken place
+    ({"cancelled_at": timezone.now()}, True),
+    ({**started(180), "cancelled_at": timezone.now() - timedelta(days=1)}, True),
+], ids=["coming", "under way", "over", "called off", "called off and past"])
+def test_is_off_says_called_off_or_over(values, off):
+    session = make_session(**values)
+    assert session.is_off is off
+
+
+@pytest.mark.parametrize("values, cls", [
+    ({}, "date-tile"), (started(30), "date-tile"), (started(180), "date-tile is-off"),
+    ({"cancelled_at": timezone.now()}, "date-tile is-off"),
+], ids=["open", "closed", "over", "called off"])
+def test_the_session_pages_tile(client, values, cls):
+    assert tiles(page(client, make_session(max_people=10, **values))) == [cls]
+
+
+@pytest.mark.parametrize("values, cls", [
+    ({}, "date-tile"), (started(180), "date-tile is-off"), ({"cancelled_at": timezone.now()}, "date-tile is-off"),
+], ids=["open", "over", "called off"])
+def test_the_manage_pages_tile_follows(client, values, cls):
+    signup = make_signup(make_session(max_people=10, **values))
+    html = client.get(reverse("manage", args=[signup.token]), **EN).content.decode()
+    assert tiles(html) == [cls]
+
+
+def test_the_confirmed_page_of_a_live_session_keeps_its_tile(client):
+    signup = make_signup(make_session(max_people=10), status=Signup.Status.PENDING)
+    html = client.get(reverse("confirm", args=[signup.token]), **EN).content.decode()
+    assert 'data-outcome="confirmed"' in html and tiles(html) == ["date-tile"]
+
+
+def test_the_home_rows_and_the_poster_never_pass_it():
+    assert "off=" not in source("_session_row.html")
+    assert "off=" not in (ROOT / "signups/templates/admin/signups/poster.html").read_text(encoding="utf-8")
+    assert '{% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id ' \
+           'off=session.is_off %}' in source("_session_facts.html")
+
+
+def test_the_grey_tile_is_an_outline_in_the_pages_grey():
+    from tests.test_status_chips import declarations
+
+    assert declarations(".date-tile.is-off") == {
+        "color": "var(--muted)", "background": "none", "box-shadow": "inset 0 0 0 1.5px var(--border)"}
+
+
+def test_the_grey_tiles_words_and_edge_read_in_every_look():
+    """Words 4.5:1 and the edge 3:1 on every page and card any look draws, light and dark."""
+    from theming.palette import TEXT_MIN, UI_MIN, contrast
+
+    for _dark, palette, drawn in drawn_backgrounds():
+        assert min(contrast(palette.muted, colour) for colour in drawn) >= TEXT_MIN
+        assert min(contrast(palette.border, colour) for colour in drawn) >= UI_MIN

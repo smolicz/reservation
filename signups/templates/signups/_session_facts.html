@@ -1,7 +1,7 @@
 {% load i18n daywords typography %}{# A dot between two parts keeps what follows: it never ends a line (Ruling 2930). #}
 {% day_word session as word %}
 <div class="facts">
-  {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}
+  {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id off=session.is_off %}
   <dl>
     <div><dt class="vh">{% translate "When" %}</dt>
       <dd>{% include "signups/icons/clock.svg" %}<span>{% if word %}<strong>{{ word }}</strong> ·&nbsp;{% endif %}{{ session.starts_at|time_range:session.ends_at }}</span></dd></div>

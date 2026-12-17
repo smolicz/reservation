@@ -152,6 +152,11 @@ class Session(models.Model):
         a snow day noticed five minutes in (Ruling 702)."""
         return (now or timezone.now()) >= self.ends_at
 
+    @property
+    def is_off(self) -> bool:
+        """Called off or over: its date tile turns grey (Rulings 4503, 4523)."""
+        return self.is_cancelled or self.has_taken_place()
+
     def is_open(self, now=None) -> bool:
         """True while people may still sign up, change or deregister."""
         return not self.is_cancelled and not self.has_started(now)
