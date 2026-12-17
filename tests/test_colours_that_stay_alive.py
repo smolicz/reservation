@@ -809,3 +809,107 @@ def test_near_greys_and_off_whites_keep_the_dark_band():
                 pairs += 1
                 assert other_kind == kind, (colour, other)
     assert pairs > 10000
+
+
+def test_the_second_colours_dark_edge_keeps_its_hue():
+    """Ruling 4761b: on a dark page the second colour's edge (the date tiles' ring, the spotlight's
+    date) is lifted in its own hue and chroma to 3:1 against the cards and the page, as 4701 lifts the
+    link; on a light page it steps towards black as before. Yellow with a navy second colour on a
+    plain dark page drew #5f6a8e before: 3.02:1, chroma .058 of navy's .095."""
+    light, dark = build_palettes("#f2c400", second="#1b2a5e")
+    assert dark.second_edge == lift_until("#1b2a5e", [dark.card, dark.bg], UI_MIN) == "#5469a2"
+    assert reads(dark.second_edge, [dark.card, dark.bg], UI_MIN)
+    lightness, chroma, hue = _oklch(dark.second_edge)
+    navy_lightness, navy_chroma, navy_hue = _oklch("#1b2a5e")
+    assert hue_apart(hue, navy_hue) <= 0.5 and chroma >= 0.99 * navy_chroma - 0.002 and lightness > navy_lightness
+    assert light.second_edge == step_until("#1b2a5e", BLACK, [light.card, light.bg], UI_MIN)
+
+
+def edge_backgrounds(palette, background: str) -> list[str]:
+    """What the second colour's edge is checked against (Rulings 1542, 2322): the cards and the page,
+    with the glow the corners of both glows' boxes, on paper the grain's strongest pixel."""
+    if background == "glow":
+        return [palette.card, *dict.fromkeys(_box(palette.glow_a, palette.bg) + _box(palette.glow_b, palette.bg))]
+    found = [palette.card, palette.bg]
+    if background == "paper":
+        found.append(mix(WHITE, palette.bg, PAPER_ALPHA[1]))
+    return found
+
+
+@pytest.mark.parametrize("background", ["plain", "tinted", "glow", "paper"])
+def test_the_second_colours_dark_edge_sweep(background):
+    """Ruling 4761b over round 82's 743 colours as the second colour of a yellow club, on a plain,
+    tinted, glow and paper page: the dark edge is the second colour lifted to 3:1 against what it is
+    checked on, in its hue where it was lifted (within 2.5°: slate #3d4a5c, chroma .035, is 2.34° off
+    on the tinted page, the hex's rounding; chroma as 4760a's link keeps it); a grey stays grey; the light edge is the sRGB step towards black, as before; and without a second colour
+    the edge is still the club colour's."""
+    kinds = {"tinted": background == "tinted", "glow": background == "glow", "paper": background == "paper"}
+    worst_hue = 0.0
+    for second in SWEEP:
+        light, dark = build_palettes("#f2c400", second=second, **kinds)
+        plain_light = build_palettes("#f2c400", second=second, tinted=kinds["tinted"])[0]
+        backgrounds = edge_backgrounds(dark, background)
+        assert dark.second_edge == lift_until(dark.second, backgrounds, UI_MIN), second
+        assert reads(dark.second_edge, backgrounds, UI_MIN), second
+        if background in ("glow", "paper"):
+            light_backgrounds = ([light.card, *dict.fromkeys(_box(light.glow_a, light.bg) + _box(light.glow_b, light.bg))]
+                                 if background == "glow" else [light.card, light.bg, mix(BLACK, light.bg, PAPER_ALPHA[0])])
+        else:
+            light_backgrounds = [light.card, light.bg]
+        assert light.second_edge == step_until(plain_light.second, BLACK, light_backgrounds, UI_MIN), second
+        if dark.second_edge != dark.second:
+            lightness, chroma, hue = _oklch(dark.second_edge)
+            own_lightness, own_chroma, own_hue = _oklch(dark.second)
+            assert lightness >= own_lightness - 0.002, second
+            if own_chroma < GREY_CHROMA:
+                assert chroma < 0.005, second
+                continue
+            worst_hue = max(worst_hue, hue_apart(hue, own_hue))
+            if _srgb(lightness, own_chroma, own_hue) is not None:
+                assert chroma >= 0.99 * own_chroma - 0.002, second
+    assert worst_hue <= 2.5
+    for accent in ("#f2c400", "#1b2a5e", "#1f6f5c"):
+        for palette in build_palettes(accent, **kinds):
+            assert palette.second_edge == palette.edge, accent
+
+
+# The walk, and the colour Chromium draws the spotlight's date in, with what is behind it.
+SPOTLIGHT_WALK = (
+    "() => { const out = (" + WALK + ")();"
+    " out.when = [...document.querySelectorAll('.spotlight-when')].map((el) => getComputedStyle(el).color);"
+    " return out; }"
+)
+
+
+@needs_chromium
+@pytest.mark.django_db
+def test_in_chromium_a_navy_second_colour_keeps_its_hue_on_a_plain_dark_page(client):
+    """Ruling 4761b's walk: a yellow club with a navy second colour on a plain dark page (4761b's
+    worst case, 3.02:1 in the grey #5f6a8e before), always dark and auto-dark, the home page at 390 and
+    1280 px and the session page at 390: every pair reads (large text 3:1: the spotlight's date is 19 px
+    and bold), and the spotlight's date is the lifted edge, in navy's hue."""
+    urls = the_club_pages()
+    sites, visits, palettes = {}, [], []
+    for mode in ("on", "auto"):
+        set_appearance(accent="#f2c400", second_colour="#1b2a5e", header="second", buttons="filled",
+                       background="plain", dark_mode=mode, notice_text="Sommerpause")
+        cache.clear()
+        sites[mode] = site(client, urls)
+        palette = current_theme().dark
+        for url, width in ((urls[0], 390), (urls[0], 1280), (urls[1], 390)):
+            visits.append({"site": mode, "url": url, "width": width, "measure": SPOTLIGHT_WALK,
+                           "scheme": "dark" if mode == "auto" else None})
+            palettes.append((mode, url, width, palette))
+    out = subprocess.run(["node", "-e", SCHEME_VISIT], input=json.dumps({"sites": sites, "visits": visits}),
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr
+    navy_hue = _oklch("#1b2a5e")[2]
+    for (mode, url, width, palette), seen in zip(palettes, json.loads(out.stdout), strict=True):
+        where = (mode, url, width)
+        assert seen["dark"] and not seen["failures"], (where, seen["failures"])
+        assert palette.second_edge == lift_until("#1b2a5e", [palette.card, palette.bg], UI_MIN), where
+        if url == "/":
+            assert seen["when"] and {hex_of(colour) for colour in seen["when"]} == {palette.second_edge}, where
+            assert contrast(palette.second_edge, palette.card) >= UI_MIN, where
+            assert hue_apart(_oklch(palette.second_edge)[2], navy_hue) <= 0.5, where
+

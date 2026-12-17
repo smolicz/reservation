@@ -352,12 +352,16 @@ def test_links_lines_and_edges_are_stepped_against_the_glows(accent, second):
             for line in (palette.border, palette.edge, palette.second_edge):
                 assert contrast(line, background) >= UI_MIN, (line, background)
         # The same rule as without a glow, with the boxes' corners as backgrounds too (Rulings
-        # 1523, 1542); on a dark page the link is lifted in the club's hue (Ruling 4701).
+        # 1523, 1542); on a dark page the link is lifted in the club's hue (Ruling 4701), and so is a
+        # second colour's edge in its own (Ruling 4761b).
         reach = lift_until(accent, backgrounds) if towards == WHITE else step_until(accent, towards, backgrounds)
         assert palette.link == reach
         assert palette.border == step_until(plain.border, towards, backgrounds, UI_MIN)
         assert palette.edge == step_until(plain.accent, towards, backgrounds, UI_MIN)
-        assert palette.second_edge == step_until(plain.second, towards, backgrounds, UI_MIN)
+        if towards == WHITE and second:
+            assert palette.second_edge == lift_until(plain.second, backgrounds, UI_MIN)
+        else:
+            assert palette.second_edge == step_until(plain.second, towards, backgrounds, UI_MIN)
 
 
 @pytest.mark.parametrize("accent, second", GLOW_COLOURS)

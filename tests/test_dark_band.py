@@ -231,8 +231,10 @@ def test_out_of_gamut_is_none_and_the_colour_takes_chroma_off():
 # the glow and with paper: taken at the round's base commit by a script and pasted in.
 LIGHT_BEFORE = "45e5b1494e1d79139484ba82e5abd38aff080cb7c20f5f89f286c6d75fee66aa"
 # The dark rest re-pinned for Ruling 4701 (round 92): the lifted link, accent and edge, and what
-# follows them; the prototype's digest and the code's agree (Ruling 4760c). 83f2105d… before.
-DARK_REST_BEFORE = "39202681a5b6ded7a12d9a9ce0f0ba76a569c2f2e65f2edb0f181b644a282414"
+# follows them; the prototype's digest and the code's agree (Ruling 4760c). 83f2105d… before. Then for
+# Ruling 4761b: Alpine's red second colour's dark edge on paper, lifted in its hue (#dd5146 → #ea4232),
+# the one field that moved; 39202681… before.
+DARK_REST_BEFORE = "354351bf6de48625cfd5706b7efd2a4523d8f270cb37db4bfea1f472ff1cb26d"
 
 
 def test_the_light_palettes_and_the_rest_of_the_dark_ones_are_as_before():

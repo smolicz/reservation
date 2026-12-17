@@ -252,8 +252,9 @@ def lift_until(colour: str, backgrounds, minimum: float = TEXT_MIN) -> str:
 
 
 def _reach(colour: str, towards: str, backgrounds, minimum: float = TEXT_MIN) -> str:
-    """The link on a page whose colours step ``towards`` (Ruling 4701): lifted in its own hue and
-    chroma on a dark page (``towards`` white), stepped towards black in sRGB on a light one."""
+    """The link (Ruling 4701) and the second colour's edge (Ruling 4761b) on a page whose colours step
+    ``towards``: lifted in its own hue and chroma on a dark page (``towards`` white), stepped towards
+    black in sRGB on a light one."""
     if towards == WHITE:
         return lift_until(colour, backgrounds, minimum)
     return step_until(colour, towards, backgrounds, minimum)
@@ -385,7 +386,8 @@ def _dark(accent: str, tinted: bool, coloured_header: bool) -> Palette:
 def _with_second(palette: Palette, second: str | None, edge_towards: str) -> Palette:
     """``palette`` with the second colour's fields (§8.10). The text is whichever of white
     and ink reads better on it; if even that is below 4.5:1 the colour is nudged away from
-    the text. Its edge follows the club colour's rule, on this palette's backgrounds."""
+    the text. Its edge has 3:1 on this palette's backgrounds: stepped towards black on a light page,
+    on a dark one lifted in its own hue and chroma as the link is (``_reach``, Ruling 4761b)."""
     if second is None:
         return replace(palette, second=palette.accent, on_second=palette.on_accent,
                        second_edge=palette.edge)
@@ -394,7 +396,7 @@ def _with_second(palette: Palette, second: str | None, edge_towards: str) -> Pal
         second = step_until(second, BLACK if on_second == WHITE else WHITE, [on_second])
     return replace(
         palette, second=second, on_second=on_second,
-        second_edge=step_until(second, edge_towards, [palette.card, palette.bg], UI_MIN),
+        second_edge=_reach(second, edge_towards, [palette.card, palette.bg], UI_MIN),
     )
 
 
@@ -432,8 +434,9 @@ def _with_glow(
     colour (else the club colour again) mixed into ``base`` at the first of ``percents`` that
     the text and the muted text keep 4.5:1 against, both glows at one strength. Then the link
     (4.5:1), the lines and the edges (3:1) are stepped towards ``towards`` against the cards and
-    the glows, by the rule they follow without one; on a dark page the link is lifted in the club's
-    hue and chroma instead (``_reach``, Ruling 4701). Against a glow means against both corners
+    the glows, by the rule they follow without one; on a dark page the link and the second colour's
+    edge are lifted in their own hue and chroma instead (``_reach``, Rulings 4701, 4761b); without a
+    second colour its edge is the club colour's. Against a glow means against both corners
     of its box (``_box``), which hold the page, the glow and every colour drawn between them: for
     a pale, very bright colour a colour in between can be darker than both ends, and a dithered
     pixel darker than every exact mix. No glow's box spans more than about 1.5:1 between its
@@ -451,12 +454,13 @@ def _with_glow(
         return palette
     backgrounds = [palette.card, *corners]  # the page and the glows lie in their boxes
     link = _reach(accent, towards, backgrounds)
+    edge = step_until(palette.accent, towards, backgrounds, UI_MIN)
     return replace(
         palette,
         link=link,
         border=step_until(palette.border, towards, backgrounds, UI_MIN),
-        edge=step_until(palette.accent, towards, backgrounds, UI_MIN),
-        second_edge=step_until(palette.second, towards, backgrounds, UI_MIN),
+        edge=edge,
+        second_edge=edge if second is None else _reach(palette.second, towards, backgrounds, UI_MIN),
         # Today's meaning with the glow's link (Ruling 1540b): only light is read, by the editor.
         adjusted=palette.accent != accent or link != accent,
         glow_a=glow_a,
@@ -465,26 +469,28 @@ def _with_glow(
 
 
 @lru_cache(maxsize=64)  # the pages build their theme per request
-def _with_paper(palette: Palette, accent: str, towards: str, alpha: float) -> Palette:
+def _with_paper(palette: Palette, accent: str, second: str | None, towards: str, alpha: float) -> Palette:
     """``palette`` on paper (Rulings 2305, 2322): the grain's specks, ``towards`` at up to
     ``alpha`` over the page, make every pixel of it lie between the page and its strongest pixel,
     ``mix(towards, bg, alpha)``. So the colours drawn on the page, the text, the muted text and
     the link (4.5:1), the border and both edges (3:1), are checked against the cards, the page and
     that pixel, and stepped towards ``towards`` by the rule they follow on a plain page if they fall
-    short: the link from the club colour, the edges from theirs; on a dark page the link is lifted in
-    the club's hue and chroma instead (``_reach``, Ruling 4701). The page, the cards, the buttons,
+    short: the link from the club colour, the edges from theirs; on a dark page the link and the
+    second colour's edge are lifted in their own hue and chroma instead (``_reach``, Rulings 4701,
+    4761b), and without a second colour its edge is the club colour's. The page, the cards, the buttons,
     the header and its pattern keep their colours: the page is under the grain, the rest opaque
     above it."""
     backgrounds = [palette.card, palette.bg, mix(towards, palette.bg, alpha)]
     link = _reach(accent, towards, backgrounds)
+    edge = step_until(palette.accent, towards, backgrounds, UI_MIN)
     return replace(
         palette,
         text=step_until(palette.text, towards, backgrounds),
         muted=step_until(palette.muted, towards, backgrounds),
         link=link,
         border=step_until(palette.border, towards, backgrounds, UI_MIN),
-        edge=step_until(palette.accent, towards, backgrounds, UI_MIN),
-        second_edge=step_until(palette.second, towards, backgrounds, UI_MIN),
+        edge=edge,
+        second_edge=edge if second is None else _reach(palette.second, towards, backgrounds, UI_MIN),
         # The meaning it has on a plain page, with paper's link, as for the glow (Ruling 1540b).
         adjusted=palette.accent != accent or link != accent,
     )
@@ -566,6 +572,6 @@ def build_palettes(
         light = _with_glow(light, accent, second, light.bg, BLACK, GLOW_LIGHT_PERCENTS)
         dark = _with_glow(dark, accent, second, dark.bg, WHITE, GLOW_DARK_PERCENTS)
     if paper:  # applied last too, so plain, tinted and glow palettes are as before (Ruling 2322)
-        light = _with_paper(light, accent, BLACK, PAPER_ALPHA[0])
-        dark = _with_paper(dark, accent, WHITE, PAPER_ALPHA[1])
+        light = _with_paper(light, accent, second, BLACK, PAPER_ALPHA[0])
+        dark = _with_paper(dark, accent, second, WHITE, PAPER_ALPHA[1])
     return light, dark

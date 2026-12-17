@@ -246,7 +246,8 @@ def test_every_colour_on_the_page_reads_on_the_grain(accent, second):
         assert short_of_the_grain(palette, towards, alpha) == []
         # The rule each follows on a plain page, with the grain's strongest pixel as a background
         # too (Ruling 2322): the link from the club colour, the edges from theirs. On a dark page
-        # the link is lifted in the club's hue and chroma (Ruling 4701).
+        # the link is lifted in the club's hue and chroma (Ruling 4701), and a second colour's edge in
+        # its own (Ruling 4761b).
         backgrounds = [palette.card, palette.bg, extreme(palette, towards, alpha)]
         reach = lift_until(accent, backgrounds) if towards == WHITE else step_until(accent, towards, backgrounds)
         assert palette.link == reach
@@ -254,7 +255,10 @@ def test_every_colour_on_the_page_reads_on_the_grain(accent, second):
         assert palette.muted == step_until(plain.muted, towards, backgrounds)
         assert palette.border == step_until(plain.border, towards, backgrounds, UI_MIN)
         assert palette.edge == step_until(plain.accent, towards, backgrounds, UI_MIN)
-        assert palette.second_edge == step_until(plain.second, towards, backgrounds, UI_MIN)
+        if towards == WHITE and second:
+            assert palette.second_edge == lift_until(plain.second, backgrounds, UI_MIN)
+        else:
+            assert palette.second_edge == step_until(plain.second, towards, backgrounds, UI_MIN)
 
 
 @pytest.mark.parametrize("red", range(0, 256, 17))
@@ -295,7 +299,8 @@ def test_the_default_colour_on_paper():
     light, dark = build_palettes("#1f4e8c", second="#d52b1e", paper=True)
     plain_light, plain_dark = build_palettes("#1f4e8c", second="#d52b1e")
     assert light == replace(plain_light, muted="#4d595f", border="#6a7478")
-    assert dark == replace(plain_dark, link="#70a2e6", second_edge="#dd5146")  # #8ba3c3 before 4701
+    # #8ba3c3 before 4701; the red second colour's edge lifted in its hue, #dd5146 before 4761b.
+    assert dark == replace(plain_dark, link="#70a2e6", second_edge="#ea4232")
 
 
 def test_how_many_grid_colours_change():
