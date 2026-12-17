@@ -130,3 +130,118 @@ Nothing new to translate.
   it.
 - Shopify's theme editor: settings beside the preview; stacked on narrow screens.
 - MDN, CSS container queries and `@container`.
+
+## 7. What was built (Rulings 2650a–2650j)
+
+**Files.** `theming/templates/admin/theming/appearance/change_form.html` (first `<style>` block:
+`#appearance_form{container:appearance / inline-size}` and the `@container appearance
+(min-width: 54rem){…}` block in place of `@media (min-width: 1400px){…}`, the grid of 2629, the
+rules of 2624, one rule for the frames (2650c); `padding:10px 15px` in `.look-mix .button` and
+`.look-code-row .button`); `signups/templates/admin/signups/attendance.html` (the padding in
+`.attendance-no-shows .button`); `docs/test-tour.md` (§2's opening paragraph). Tests:
+`tests/test_editor_sections.py` (the wide-layout tests rewritten, four new),
+`tests/test_look_mix.py` (one, for both buttons), `tests/test_at_the_door.py` (one). site.css,
+appearance-admin.js, every script, the members' pages, the README and the locale are unchanged.
+No new or changed translatable string.
+
+- **2650a — the container is the form.** The rendered editor's `<form>` is
+  `id="appearance_form"` (Django's `{{ opts.model_name }}_form`) and holds `.appearance-editor`,
+  so 2621 applies as written; the browser reports `container-type: inline-size` and
+  `container-name: appearance` on it. The section is numbered 7 because §6 is the sources.
+- **2650b — the overflow rules.** 2624's four rules, each on its own line after the accent's
+  9em rule, then the textarea's as a fifth line (not folded into the second rule); the cover
+  frames' rule and the textarea's are spelled as 2650j says, the other three as 2624 wrote
+  them. Measured at 448 px of fields (a 1,258 px window with the menu open, form 864) before
+  them: the logo's file input 465 > 448, the second colour's row 452 > 448 (its picker 4 px
+  past), the cover's previews 502 > 448 and the cover's file input 465 > 448; after them none.
+  The plan's select, with a 40-character style name, is 307 px wide and now shrinks to the
+  258 px it has. Chromium already shrinks the welcome text's box (258 px), so its rule is the
+  insurance 2624 asked for (the links' box, the column's other textarea, gets it too). The wide
+  cover frame is 258 px plus its 1 px border: the border sits 2 px into the row's 10 px padding,
+  nothing is clipped and nothing scrolls.
+- **2650c — the frames fit the preview column.** Beside the fields the previews' section is a
+  scroll box (2603), and each frame (`inline-size:100%` plus a 1 px border) was 2 px wider than
+  it, so the section scrolled sideways by 2 px and showed a horizontal scrollbar under the
+  previews wherever scrollbars take room (seen at 1,280 and 1,440; with the old style block put
+  back, the section at 1,440 was 494 px of content in 492, so from 1,400 px it was so before).
+  One line in the container block, `.appearance-preview iframe{box-sizing:border-box}`, ends it;
+  below 54rem the frames are as they were (there the section does not scroll and the page has
+  no sideways scroll). Measured after: the section's scrollWidth equals its clientWidth at 1,280,
+  1,440 and 1,920.
+- **2650d — the labels stay beside their fields (2605 decided).** At the narrowest fields column
+  (448 px) the field beside a 160 px label has 258 px. Looked at the whole column at that width
+  with a logo, a cover and two styles: every field, help text, the style buttons, the colour
+  suggestions, the look code row and the textareas fit; what is too wide wraps inside the column
+  (the look code's «Copy» goes under the code at 1,280 and less with the menu open; the fifth
+  second colour suggestion takes a second line at 448 px). «Paste a code» puts its box under its
+  label below about 590 px of fields, by the earlier
+  `.field-apply_code .flex-container{flex-wrap:wrap}` (so it did at 1,440 before this round,
+  with 507 px). No label-above rule is needed.
+- **2650e — the tests.** `test_editor_sections.py`: `CONTAINER`, `WIDE` (the container header)
+  and `GRID` (2629); `test_the_form_is_the_container_of_the_wide_layout` (no
+  `@media (min-width: 1400px)`, one container declaration, on the form, directly before the block,
+  one `@container`); `test_the_editors_own_style_block_holds_the_container_and_its_block` (the
+  rendered page, with a cover so both style blocks are there: the rules are in the editor's first
+  block, the form is `appearance_form`); `test_from_54rem_of_form_a_grid_with_the_previews_sticky`
+  (each rule of the block on its own line, the block closed by `\n}`, the grid, the sticky rule,
+  the hidden link and Ruling 550's rules; outside the block nothing is sticky or a grid);
+  `test_nothing_overflows_the_narrower_fields_column` (2624's rules and the textarea's, in order,
+  right after the accent's rule, only in the block, and neither «cover-frame» nor
+  «field-welcome_text» in it, 2650j); `test_the_frames_fit_the_preview_column`
+  (2650c). `test_look_mix.py`: `test_the_buttons_have_room_at_their_sides` for `.look-mix .button`
+  and `.look-code-row .button`, through `rule()`, which still finds exactly one rule each.
+  `test_at_the_door.py`: `test_the_no_show_button_has_room_at_its_sides` (the rendered page's own
+  style block). Each new test was seen to fail before its change.
+- **2650f — the test tour, not the README.** `docs/test-tour.md` now says the previews stay beside
+  the form wherever there is room, on most laptops too, and that folding the admin menu away («)
+  gives more room. The README's editor paragraph says «on a wide screen» and names no width, so
+  it stays as it is (Task 4).
+- **2650g — the browser check** (own server, Chromium 158 through Playwright 1.63, device scale 1,
+  scrollbars shown: 15 px; a logo, a cover and two own styles). The window's height was 800
+  (1,024: 768; 1,366: 768; 1,440: 900; 1,536: 864; 1,920: 1,080).
+
+  | Window | Menu | Form | Fields / preview | Preview x | Scrolled to the colours | «See the previews» |
+  |---|---|---|---|---|---|---|
+  | 1,024 | open | 670 | one column | below | previews below | shown |
+  | 1,024 | folded | 946 | 508 / 406 | 583 | sticky, top 16 | hidden |
+  | 1,280 | open | 886 | 470 / 384 | 841 | sticky, top 16 | hidden |
+  | 1,280 | folded | 1,162 | 628 / 502 | 723 | sticky, top 16 | hidden |
+  | 1,366 | open | 972 | 522 / 418 | 893 | sticky, top 16 | hidden |
+  | 1,440 | open | 1,046 | 563 / 451 | 934 | sticky, top 16 | hidden |
+  | 1,536 | open | 1,142 | 617 / 493 | 988 | sticky, top 16 | hidden |
+  | 1,920 | open | 1,526 | 830 / 664 | 1,201 | sticky, top 16 | hidden |
+
+  Before this round the same page had the previews below up to 1,366 and equal columns from 1,440
+  (507 / 507, 555 / 555, 747 / 747). At every window no `.form-row` has scrollWidth > clientWidth,
+  nothing in the fields column reaches past its right edge, and the page does not scroll sideways;
+  so too without logo, cover or styles, and with a 40-character style name. With a 17 px scrollbar
+  (emulated) the form is 884 at 1,280 (two columns, 468 / 384) and the switch falls between a
+  1,258 px window (form 862: one column, link shown) and 1,260 (form 864: 448 / 384), as 2623
+  reckoned. The notice's date pop-up opens beside its calendar link at «Show until», above the
+  previews, in the same place as before the change (1,280: box at 724, 322; link at 707, 392). axe
+  4.14 on the editor at 1,280, menu open and folded: no violations before the change and none
+  after. The four buttons: computed padding 10px 15px (was 2px 3px), 44 px high as before;
+  «Try a new look» 96 → 120 px wide, «Back» 36 → 60, «Copy» 38 → 62, the attendance page's
+  button 375 → 399. Screenshots at 1,280 and 1,440 scrolled to the colours (and 1,280 folded, and
+  the whole fields column at 448 px) were looked at: the previews sit beside the colours, nothing
+  is cut off, no scrollbar under the previews.
+- **2650h — seen, not changed: the email preview at the narrowest column.** The email's own table
+  needs about 373 px; in the 384 px preview column (1,280 with the menu open, and windows down to
+  1,260) its frame shows 352–367 px, so the email scrolls sideways inside its frame. From 1,366 (or
+  with the menu folded) it fits. The frames' content is unchanged by this round (2606).
+- **2650i — the full suite** in the worktree (`DEBUG=1 … pytest tests/ -q -p no:cacheprovider`):
+  «8594 passed in 837.44s». A run before 2650j had «6 failed, 8588 passed», the six in
+  test_cover_admin and test_home_screen.
+- **2650j — two of 2624's selectors respelled.** The container block is in every editor page,
+  with or without a cover. As 2624 wrote them, `.appearance-fields .cover-frame,…` put
+  «cover-frame» on a page without a cover, which test_cover_admin forbids (no trace of the cover's
+  frames without a cover), and `.appearance-fields .field-welcome_text textarea` put the welcome
+  text's row class in the page before the row, so test_home_screen, which finds the rows' order
+  by their classes, read the style block instead. Now
+  `.appearance-fields .field-cover_previews figure,.appearance-fields .field-cover_previews figure>div{max-inline-size:100%}`
+  (the same figures and frames: the cover's previews are `figure > div.cover-frame` in that row)
+  and `.appearance-fields textarea{min-inline-size:0}` (the welcome text's box and the links').
+  Found by the full suite (six failures in those two files); the other tests were left as they
+  were. Measured again after the change: the wide frame 260 px and the phone frame 178 px in the
+  258 px beside the label, both textareas 258 px, nothing clipped at any window of 2650g; axe at
+  1,280 again without violations.
