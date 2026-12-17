@@ -228,6 +228,15 @@ def test_the_pattern_follows_the_new_band_by_its_own_rule():
         assert dark.pattern == pattern_colour(dark.header, dark.on_header, (dark.on_header, BLACK, WHITE))
 
 
+@pytest.mark.parametrize("second", list(PINS))
+def test_a_second_colours_band_is_deepened_as_the_club_colours(second):
+    """Round 85 (Ruling 4029): the band in the second colour is ``dark_band`` of it on the club
+    colour's page, so on a plain page the ten colours give their own pins whatever the club colour."""
+    for accent in ("#1f6f5c", "#f2b705", "#1f4e8c"):
+        _light, dark = build_palettes(accent, coloured_header=True, second=second, second_header=True)
+        assert (dark.header, dark.on_header, dark.pattern) == PINS[second], accent
+
+
 def test_the_light_header_is_still_the_card():
     for accent in PINS:
         _light, dark = build_palettes(accent)

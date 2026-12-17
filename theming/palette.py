@@ -315,6 +315,21 @@ def _with_second(palette: Palette, second: str | None, edge_towards: str) -> Pal
     )
 
 
+def _second_header(palette: Palette, second: str, dark: bool) -> Palette:
+    """``palette`` with its header band in the second colour (Rulings 4028, 4029): on a light page
+    the second colour as the date tile wears it, nudged if its text needed it, with that text; on
+    a dark page ``dark_band`` of the chosen colour on this palette's page, as round 82 deepens the
+    club colour, with the page's text stepped to 4.5:1. The pattern by the coloured band's own
+    rule. Nothing else changes: the date tile keeps its colours (a gold tile on an ochre band)."""
+    if dark:
+        header = dark_band(second, palette.bg)
+        on_header = step_until(DARK_TEXT, WHITE, [header])
+    else:
+        header, on_header = palette.second, palette.on_second
+    return replace(palette, header=header, on_header=on_header,
+                   pattern=pattern_colour(header, on_header, (on_header, BLACK, WHITE)))
+
+
 def _box(glow: str, base: str) -> tuple[str, str]:
     """The two corners of the box between ``glow`` and ``base`` (Ruling 1542): per channel the
     lower of the two, then the higher. Every colour a browser draws for a gradient from one to
@@ -428,15 +443,20 @@ def button_tint(palette: Palette, towards: str, paper: bool = False) -> tuple[st
 
 def build_palettes(
     accent: str, tinted: bool = False, coloured_header: bool = False, second: str | None = None,
-    glow: bool = False, paper: bool = False,
+    glow: bool = False, paper: bool = False, second_header: bool = False,
 ) -> tuple[Palette, Palette]:
     """Return the (light, dark) palettes for a club colour and an optional second colour,
     with the soft glow's colours when ``glow`` and the colours that read on the grain when
-    ``paper`` (one background: never both). The backgrounds come from the club colour only."""
+    ``paper`` (one background: never both). The backgrounds come from the club colour only.
+    ``second_header`` draws the header band in the second colour, if there is one (Ruling 4028);
+    without one the band is as ``coloured_header`` makes it. Last, so every caller is as before."""
     accent = normalize_hex(accent)
     second = normalize_hex(second) if second else None
     light = _with_second(_light(accent, tinted, coloured_header), second, BLACK)
     dark = _with_second(_dark(accent, tinted, coloured_header), second, WHITE)
+    if second_header and second:  # before the glow and paper, which keep the band
+        light = _second_header(light, second, dark=False)
+        dark = _second_header(dark, second, dark=True)
     if glow:  # applied last, so a palette without a glow is as before (Ruling 1524)
         light = _with_glow(light, accent, second, light.bg, BLACK, GLOW_LIGHT_PERCENTS)
         dark = _with_glow(dark, accent, second, dark.bg, WHITE, GLOW_DARK_PERCENTS)

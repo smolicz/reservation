@@ -34,6 +34,10 @@ LOOKS = {
     "berry-paper": {"accent": "#a23b72", "header": "colour", "edge": "slant", "background": "paper",
                     "text_size": "larger", "card_style": "bold"},
     "plate": {"accent": "#2e7d32", "header": "colour", "logo_type": "image/png", "logo_dark_plate": True},
+    # Round 85: the second colour's band is a coloured header too (Ruling 4040).
+    "second-gold-wave": {"accent": "#1f4e8c", "second_colour": "#f2b705", "header": "second", "edge": "wave"},
+    "second-navy-glow": {"accent": "#f2b705", "second_colour": "#1f4e8c", "header": "second",
+                         "background": "glow", "pattern": "dots"},
 }
 # The light header, the default style, in looks that reach the same parts (a stored edge and a
 # pattern too): its dark band is the cards' colour, so there the rule made the notice band a second
@@ -130,6 +134,17 @@ def test_the_rule_follows_the_header(header, has):
     assert (RULE in str(theme.css)) == has
     assert (RULE in str(theme.css_for_mode("dark", only=True, text=True))) == has
     assert (RULE in str(with_notice(look, dark_mode="on").page_css)) == has
+
+
+@pytest.mark.parametrize("second", ["#1f4e8c", ""])
+def test_the_rule_follows_the_second_colours_header(second):
+    """Ruling 4040: the band in the second colour, or the club colour's when there is none
+    (Ruling 4022), takes the rule; the light header with a second colour does not."""
+    theme = with_notice({"accent": "#b5452b", "second_colour": second, "header": "second"})
+    assert theme.dark.header != DARK_CARD
+    assert RULE in str(theme.css)
+    assert RULE in str(theme.css_for_mode("dark", only=True, text=True))
+    assert RULE not in str(with_notice({"accent": "#b5452b", "second_colour": "#1f4e8c"}).css)
 
 
 def test_a_notice_past_its_last_day_takes_the_rule_with_it():

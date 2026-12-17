@@ -92,9 +92,9 @@ PAPER_CSS = "html body{background:var(--grain) 0 0/200px 200px,var(--bg)}html bo
 # On screens only (Ruling 3260c): printed from a dark device the logo keeps its size.
 PLATE_CSS = "@media screen{.brand img,.welcome>img{background:#fff;padding:4px;border-radius:min(var(--radius),8px)}}"
 
-# The notice band on a dark page under the club-colour header (Rulings 3702, 3752a): the cards'
-# colour, not site.css's club-colour mix, so the header and its edge stand out from it. (0,2,0)
-# over site.css's `.notice-band`.
+# The notice band on a dark page under a coloured header, the club colour's or the second
+# colour's (Rulings 3702, 3752a, 4040): the cards' colour, not site.css's club-colour mix, so the
+# header and its edge stand out from it. (0,2,0) over site.css's `.notice-band`.
 NOTICE_DARK_CSS = ":root .notice-band{background:var(--card)}"
 
 
@@ -355,8 +355,9 @@ class Theme:
     def _notice(self) -> str:
         # Nothing without a notice today: every other theme stays byte for byte (Ruling 3702).
         # Nothing under the light header either, whose dark band is the cards' colour: there the
-        # notice band keeps site.css's tint of the club colour (Ruling 3752a).
-        return NOTICE_DARK_CSS if self.notice and self.header == "colour" else ""
+        # notice band keeps site.css's tint of the club colour (Ruling 3752a). The second colour's
+        # band is a coloured header too (Ruling 4040).
+        return NOTICE_DARK_CSS if self.notice and self.header != "light" else ""
 
     @property
     def css(self) -> SafeString:
@@ -520,6 +521,7 @@ def theme_from(appearance: Appearance) -> Theme:
         "tinted": appearance.background == Appearance.Background.TINTED,
         "coloured_header": header != "light",
         "second": second or None,
+        "second_header": header == "second",  # the band in the second colour (Rulings 4028, 4029)
     }
     light, dark = build_palettes(accent, **colours, glow=glow, paper=paper)
     radius, button_radius = RADII.get(appearance.corners, RADII["soft"])

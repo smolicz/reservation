@@ -154,3 +154,160 @@ def test_the_light_header_has_no_class(client):
     set_appearance(header="light", second_colour=NAVY, edge="wave")
     html = client.get("/").content.decode()
     assert '<header class="site-header" style=' in html
+
+
+# --- the palette (Rulings 4028-4031; plan task 2) ---------------------------------------------
+
+import inspect  # noqa: E402
+from dataclasses import fields, replace  # noqa: E402
+
+from theming.theme import NOTICE_DARK_CSS  # noqa: E402
+from theming.palette import (  # noqa: E402
+    BLACK, DARK_BG, DARK_CARD, DARK_TEXT, INK, LIGHT_BG, LIGHT_CARD, TEXT_MIN, WHITE, build_palettes,
+    contrast, dark_band, pattern_colour,
+)
+
+CLUB = "#1f6f5c"
+# The seven colours of the builder check (Ruling 4030), on the plain page of the club colour
+# #1f6f5c: (band, its text, its pattern) in light and in dark, worked out by the builder check's
+# own script and checked against it here. White and #ff0000 are below.
+LIGHT_BANDS = {
+    "#f2b705": ("#f2b705", INK, "#c69604"),  # gold
+    "#1f4e8c": ("#1f4e8c", WHITE, "#476ea1"),  # navy
+    "#111111": ("#111111", WHITE, "#3c3c3c"),
+    "#ffffff": ("#ffffff", INK, "#d1d1d1"),  # stands out from neither page nor cards (Ruling 4031)
+    "#8fd14f": ("#8fd14f", INK, "#75ab41"),
+    "#c2185b": ("#c2185b", WHITE, "#9f144b"),
+    "#6b6b6b": ("#6b6b6b", WHITE, "#585858"),
+}
+DARK_BANDS = {
+    "#f2b705": ("#6d5000", "#806721"),  # an ochre band under a gold tile
+    "#1f4e8c": ("#1f4e8c", "#456ca0"),
+    "#111111": ("#3e3e3e", "#616161"),  # the floor
+    "#ffffff": ("#555555", "#696a6a"),
+    "#8fd14f": ("#396300", "#50751e"),
+    "#c2185b": ("#9f0046", "#b02e67"),
+    "#6b6b6b": ("#555555", "#696a6a"),
+}
+BAND = ("header", "on_header", "pattern")
+
+
+def test_the_flag_is_the_last_keyword_and_off_by_default():
+    """So every caller, positional or by keyword, and round 82's 3008-palette pins are unchanged."""
+    parameters = list(inspect.signature(build_palettes).parameters.values())
+    assert parameters[-1].name == "second_header" and parameters[-1].default is False
+
+
+@pytest.mark.parametrize("second", list(LIGHT_BANDS))
+def test_the_light_band_is_the_second_colour_as_the_date_tile_wears_it(second):
+    light, _dark = build_palettes(CLUB, coloured_header=True, second=second, second_header=True)
+    assert (light.header, light.on_header, light.pattern) == LIGHT_BANDS[second]
+    assert (light.header, light.on_header) == (light.second, light.on_second)
+    assert contrast(light.on_header, light.header) >= TEXT_MIN
+    assert light.pattern == pattern_colour(light.header, light.on_header, (light.on_header, BLACK, WHITE))
+    assert contrast(light.on_header, light.pattern) >= TEXT_MIN and contrast(light.pattern, light.header) >= 1.15
+
+
+@pytest.mark.parametrize("second", list(DARK_BANDS))
+def test_the_dark_band_is_the_second_colour_deepened_as_round_82_deepens_the_club_colour(second):
+    _light, dark = build_palettes(CLUB, coloured_header=True, second=second, second_header=True)
+    band, pattern = DARK_BANDS[second]
+    assert (dark.header, dark.on_header, dark.pattern) == (band, DARK_TEXT, pattern)
+    assert dark.header == dark_band(second, dark.bg)
+    assert contrast(dark.on_header, dark.header) >= TEXT_MIN
+    assert contrast(dark.header, DARK_CARD) >= 1.5 and contrast(dark.header, DARK_BG) >= 1.5
+    assert dark.pattern == pattern_colour(dark.header, dark.on_header, (dark.on_header, BLACK, WHITE))
+    # The date tile keeps the chosen colour: a gold tile on an ochre band (Ruling 4029).
+    assert dark.second == build_palettes(CLUB, second=second)[1].second
+
+
+def test_a_colour_its_text_needs_nudged_is_the_band_nudged():
+    light, _dark = build_palettes(CLUB, coloured_header=True, second="#777777", second_header=True)
+    assert (light.header, light.on_header) == ("#757575", WHITE) == (light.second, light.on_second)
+
+
+def test_a_bright_red_band_leaves_its_pattern_out():
+    """Ruling 4030: no blend stands out 1.15:1; the pattern note's second sentence says so."""
+    light, _dark = build_palettes(CLUB, coloured_header=True, second="#ff0000", second_header=True)
+    assert light.pattern == light.header
+
+
+@pytest.mark.parametrize("second", [*LIGHT_BANDS, "#777777", "#ff0000", "#ffff00", "#fff3b0", "#a8d8ea",
+                                    "#2b1b4b", "#0000ff", "#e07a2e", "#cc5500"])
+@pytest.mark.parametrize("tinted", [False, True])
+@pytest.mark.parametrize("background", [{}, {"glow": True}, {"paper": True}])
+def test_only_the_band_changes(second, tinted, background):
+    """Ruling 4004: buttons, links, the edges, the page, the cards and the date tile keep their
+    colours; the glow and paper keep the band (they never touch it)."""
+    plain = build_palettes(CLUB, tinted, True, second, **background)
+    banded = build_palettes(CLUB, tinted, True, second, **background, second_header=True)
+    keep = [field.name for field in fields(plain[0]) if field.name not in BAND]
+    for before, after in zip(plain, banded):
+        assert {name: getattr(before, name) for name in keep} == {name: getattr(after, name) for name in keep}
+    light, dark = banded
+    assert light.header == light.second and dark.header == dark_band(second, dark.bg)
+    assert contrast(light.on_header, light.header) >= TEXT_MIN and contrast(dark.on_header, dark.header) >= TEXT_MIN
+    assert contrast(dark.header, DARK_CARD) >= 1.5 and contrast(dark.header, dark.bg) >= 1.5
+
+
+@pytest.mark.parametrize("accent", [CLUB, "#f2b705", "#1f4e8c", "#ffffff"])
+@pytest.mark.parametrize("tinted", [False, True])
+def test_without_a_second_colour_the_flag_is_the_club_colours_band(accent, tinted):
+    assert build_palettes(accent, tinted, True, None, second_header=True) == build_palettes(accent, tinted, True)
+    assert build_palettes(accent, tinted, True, "", second_header=True) == build_palettes(accent, tinted, True)
+
+
+def test_the_light_header_palettes_ignore_the_flag_only_through_the_theme():
+    """theme_from passes the flag only for the effective second header (Ruling 4022)."""
+    light_header = theme_from(Appearance(accent=CLUB, second_colour="#f2b705"))
+    assert (light_header.light.header, light_header.dark.header) == (LIGHT_CARD, DARK_CARD)
+    without = theme_from(Appearance(accent=CLUB, header="second"))
+    coloured = theme_from(Appearance(accent=CLUB, header="colour"))
+    assert (without.light, without.dark) == (coloured.light, coloured.dark)
+
+
+def test_on_a_tinted_page_the_light_band_is_the_same():
+    light, _dark = build_palettes(CLUB, True, True, "#f2b705", second_header=True)
+    assert light.header == "#f2b705" and light.bg != LIGHT_BG
+    assert round(contrast(light.header, light.bg), 2) == 1.67  # Ruling 4030: about 0.01 off the plain page's
+
+
+# --- the theme's CSS (Ruling 4021.3: no CSS change, the variables carry the band) ---------------
+
+def test_every_css_carries_the_second_band():
+    theme = theme_from(Appearance(accent=CLUB, second_colour="#1f4e8c", header="second"))
+    light, dark = theme.light, theme.dark
+    assert (light.header, dark.header) == ("#1f4e8c", "#1f4e8c")
+    css = str(theme.css)
+    light_block, dark_block = css.split("@media", 1)
+    for block, palette in ((light_block, light), (dark_block, dark)):
+        assert f"--header:{palette.header};--on-header:{palette.on_header};--pattern:{palette.pattern};" in block
+    for mode, palette in (("light", light), ("dark", dark)):
+        for only in (False, True):
+            for text in (False, True):
+                assert f"--header:{palette.header};" in str(theme.css_for_mode(mode, only=only, text=text))
+    page = str(theme_from(Appearance(accent=CLUB, second_colour="#1f4e8c", header="second", dark_mode="on")).page_css)
+    assert f"--header:{dark.header};" in page.split("@media print")[0]
+    # On paper the print block keeps the light palette, as for the club colour's band.
+    assert f"--header:{light.header};" in page.split("@media print")[1]
+
+
+def test_the_glow_and_paper_keep_the_band_in_the_theme():
+    for background in ("glow", "paper"):
+        theme = theme_from(Appearance(accent=CLUB, second_colour="#f2b705", header="second", background=background))
+        assert theme.light.header == "#f2b705" and theme.dark.header == "#6d5000", background
+        assert theme.admin_palettes is not None
+
+
+# --- the dark notice band (Ruling 4040) ---------------------------------------------------------
+
+@pytest.mark.parametrize("second", ["#1f4e8c", "#f2b705", ""])
+def test_the_dark_notice_band_takes_the_cards_colour_under_the_second_band(second):
+    """The second colour's band is a coloured header too: Theme._notice tests != "light"."""
+    theme = theme_from(Appearance(accent=CLUB, second_colour=second, header="second", notice_text="Derby"))
+    assert theme.header == ("second" if second else "colour")
+    assert NOTICE_DARK_CSS in str(theme.css)
+    assert NOTICE_DARK_CSS in str(theme.css_for_mode("dark", only=True, text=True))
+    assert NOTICE_DARK_CSS not in str(theme.css_for_mode("light", only=True, text=True))
+    # Round 82's numbers hold: the band stands 1.5:1 or more from the notice band (the cards).
+    assert contrast(theme.dark.header, theme.dark.card) >= 1.5

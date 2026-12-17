@@ -286,7 +286,9 @@ def test_the_date_tile_and_the_chosen_chip_use_it_with_the_club_colour_as_fallba
         assert "color: var(--on-second, var(--on-accent))" in rule
         assert "var(--second-edge, var(--accent-edge))" in rule
         assert not re.search(r"(?<!, )var\(--(accent|on-accent|accent-edge)\)", rule)
-    # Nowhere else (Ruling 280): buttons, the steps, the bar and the header keep the club colour.
+    # Nowhere else (Ruling 280): buttons, the steps and the bar keep the club colour. The header
+    # band takes the second colour only when chosen (round 85, Ruling 4028), and then through the
+    # palette's --header, never through --second.
     assert len(re.findall(r"var\(--second, ", css)) == 2
     assert len(re.findall(r"var\(--on-second, ", css)) == 2
     assert len(re.findall(r"var\(--second-edge, ", css)) == 2
