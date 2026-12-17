@@ -149,10 +149,11 @@ SENTENCE_CASE_RULE = (
     "{text-transform:none;letter-spacing:0}"
     ".object-tools a:link,.object-tools a:visited{font-size:.8125rem}"
 )
-# Ruling 3130: the logo 40 px high on a white plate, as the families' coloured header has it.
+# Ruling 3130: the logo 40 px high on a white plate, as the families' coloured header has it;
+# the plate within the 40 px and a wide logo fitted whole, as there too (Ruling 3152b).
 LOGO_RULE = (
     "#site-name img{block-size:40px;inline-size:auto;max-inline-size:100%;"
-    "background:#fff;padding:4px;border-radius:8px}"
+    "background:#fff;padding:4px;border-radius:8px;object-fit:contain;box-sizing:border-box}"
 )
 
 
@@ -213,6 +214,56 @@ def test_the_header_logo_is_40px_high(admin_client):
     assert 'height="32"' not in html
     # The name stays beside the logo, in the same link.
     assert re.search(r'<div id="site-name"><a href="/admin/"><img [^>]+>[^<]+</a></div>', html)
+
+
+# The header's logo: the picture's own shape, the shape of the box it is drawn in, how it is
+# fitted there, its white plate and the header around it.
+LOGO_PLACE = r"""() => {
+  const img = document.querySelector("#site-name img");
+  const style = getComputedStyle(img);
+  const px = (name) => parseFloat(style[name]);
+  const plate = img.getBoundingClientRect();
+  const header = document.getElementById("header").getBoundingClientRect();
+  return {
+    natural: img.naturalWidth / img.naturalHeight,
+    box: (img.clientWidth - px("paddingLeft") - px("paddingRight")) / (img.clientHeight - px("paddingTop") - px("paddingBottom")),
+    fit: style.objectFit,
+    sizing: style.boxSizing,
+    plate: { height: plate.height, left: plate.left, right: plate.right },
+    header: { left: header.left, right: header.right },
+    page: { scroll: document.scrollingElement.scrollWidth, client: document.scrollingElement.clientWidth },
+  };
+}"""
+
+
+@needs_chromium
+def test_a_wide_logo_keeps_its_shape_on_a_phone(admin_client):
+    """A 10:1 logo on a phone is drawn whole at its own shape, never squashed: where the header
+    holds its box narrower (at 320 px), the picture is fitted into it. The 40 px include the
+    white plate, as on the families' header, and it stays in the header (Ruling 3152b)."""
+    import io
+
+    from PIL import Image
+
+    from theming.models import Appearance
+
+    out = io.BytesIO()
+    Image.new("RGB", (800, 80), "#c00").save(out, format="PNG")
+    appearance = Appearance.load()
+    appearance.logo, appearance.logo_type = out.getvalue(), "image/png"
+    appearance.save()
+    url = reverse("admin:index")
+    visits = [{"site": "en", "url": url, "width": width, "measure": LOGO_PLACE} for width in (320, 390)]
+    for visit, seen in zip(visits, in_chromium({"en": site(admin_client, [url])}, visits)):
+        where = (visit["width"], seen)
+        assert seen["natural"] == 10, where
+        if visit["width"] == 320:
+            assert seen["box"] < 9, where  # the header holds it in
+        # At its own shape: its box has that shape, or the picture is fitted into it whole.
+        assert seen["fit"] in ("contain", "scale-down") or seen["box"] == pytest.approx(10, rel=0.01), where
+        assert seen["sizing"] == "border-box" and seen["plate"]["height"] == 40, where
+        assert seen["header"]["left"] <= seen["plate"]["left"] < seen["plate"]["right"] <= seen["header"]["right"], where
+        assert seen["page"]["scroll"] <= seen["page"]["client"], where
 
 
 # ---- task 2: one way to the attendance list (Rulings 3102, 3122) ----
