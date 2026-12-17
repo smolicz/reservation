@@ -232,3 +232,319 @@ def test_with_the_setting_off_nothing_celebrates(client, monkeypatch):
     assert confirm(client, signup).context["celebrate"] is False
     later(monkeypatch, start, minutes=1)
     assert confirm(client, signup).context["celebrate"] is False
+
+
+# --- the page (Rulings 2801, 2804, 2807, 2823; plan task 3) ------------------------------------
+
+from django.test import override_settings  # noqa: E402
+
+# confirm_result.html as it was before this round (commit 7fd96a3), kept here so the page without
+# the celebration can be compared with what that template gives, byte for byte (Ruling 2823).
+OLD_TEMPLATE = """{% extends "signups/base.html" %}
+{% load i18n %}
+{# The tab says where you are: the heading, then the session (Ruling 607). #}
+{% block title %}{% if ok %}{% translate "You are signed up" %}{% elif outcome == "waiting" %}{% translate "You are on the waiting list" %}{% elif outcome == "full" %}{% translate "This session is full" %}{% else %}{% translate "Sign-up is closed" %}{% endif %} – {{ session.title }} – {{ club_name }}{% endblock %}
+{% block content %}
+<div data-outcome="{{ outcome }}">
+{% if ok %}
+  <div class="hero hero-ok">{% include "signups/icons/check.svg" %}</div>
+  <h1 class="centred">{% translate "You are signed up" %}</h1>
+  <div class="card">
+    <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title }}</a></p>
+    {% include "signups/_session_facts.html" %}
+    <p class="party">{% include "signups/icons/users.svg" %}<span>{% include "signups/_people.html" %}</span></p>
+  </div>
+  {# Adding the date is the next step; changing it the exception (Ruling 611). #}
+  <p><a class="button" href="{% url 'session_calendar' session.public_id %}">{% include "signups/icons/calendar.svg" %}{% translate "Add to calendar" %}</a></p>
+  <p><a class="button secondary" href="{{ manage_path }}">{% translate "Change or deregister" %}</a></p>
+  <p class="hint">{% translate "The same link is in the email we sent you." %}</p>
+{% elif outcome == "waiting" %}
+  <div class="hero hero-wait">{% include "signups/icons/clock.svg" %}</div>
+  <h1 class="centred">{% translate "You are on the waiting list" %}</h1>
+  <p>{% include "signups/_waiting_number.html" %}</p>
+  <div class="card">
+    <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title }}</a></p>
+    {% include "signups/_session_facts.html" %}
+    <p class="party">{% include "signups/icons/users.svg" %}<span>{% include "signups/_people.html" %}</span></p>
+  </div>
+  <p><a class="button" href="{{ manage_path }}">{% translate "Change or leave the waiting list" %}</a></p>
+  <p class="hint">{% translate "The same link is in the email we sent you." %}</p>
+{% elif outcome == "full" %}
+  <div class="hero hero-bad">{% include "signups/icons/circle-x.svg" %}</div>
+  <h1 class="centred">{% translate "This session is full" %}</h1>
+  <p>{% translate "Unfortunately there are not enough places left for your sign-up, so it was not confirmed." %}</p>
+  <p><a class="button secondary" href="{% url 'home' %}">{% translate "See other sessions" %}</a></p>
+{% else %}
+  <div class="hero hero-bad">{% include "signups/icons/circle-x.svg" %}</div>
+  <h1 class="centred">{% translate "Sign-up is closed" %}</h1>
+  <p>{% translate "This session has already started or was cancelled, so the sign-up could not be confirmed." %}</p>
+  <p><a class="button secondary" href="{% url 'home' %}">{% translate "See other sessions" %}</a></p>
+{% endif %}
+</div>
+{% endblock %}
+"""
+JOY = '<span class="joy" aria-hidden="true">' + "<i></i>" * 10 + "</span>"
+LINK = '<link rel="stylesheet" href="/static/signups/joy.css">'
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+
+
+def with_the_old_template(templates):
+    """The project's template settings, the old confirmation template served first."""
+    engine = {**templates[0], "APP_DIRS": False}
+    engine["OPTIONS"] = {**engine["OPTIONS"], "loaders": [
+        ("django.template.loaders.locmem.Loader", {"signups/confirm_result.html": OLD_TEMPLATE}),
+        "django.template.loaders.app_directories.Loader",
+    ]}
+    return [engine]
+
+
+def page(client, signup, settings=None):
+    """The confirmation page, the varying CSRF token blanked; from the old template with settings."""
+    if settings is None:
+        html = confirm(client, signup).content.decode()
+    else:
+        with override_settings(TEMPLATES=with_the_old_template(settings.TEMPLATES)):
+            html = confirm(client, signup).content.decode()
+    return CSRF.sub('name="csrfmiddlewaretoken" value=""', html)
+
+
+def a_waiting_signup():
+    session = make_session(max_people=3)
+    make_signup(session, adults=1, children=1)
+    return make_signup(session, status=Signup.Status.PENDING, adults=1, children=1)
+
+
+OUTCOMES = {
+    "confirmed": pending,
+    "waiting": a_waiting_signup,
+    "full": lambda: pending(max_people=1),
+    "closed": lambda: pending(starts_at=timezone.now() - timedelta(minutes=5)),
+}
+
+
+def test_the_old_template_is_the_one_before_this_round():
+    """The string is that file to the byte: its git blob id is the one in commit 7fd96a3."""
+    from hashlib import sha1
+
+    data = OLD_TEMPLATE.encode("utf-8")
+    assert sha1(b"blob %d\0" % len(data) + data).hexdigest() == "6812de95230f7742e681fbcf7d09e6b451589f74"
+    assert "celebrate" not in OLD_TEMPLATE and "joy" not in OLD_TEMPLATE
+    assert '  <div class="hero hero-ok">{% include "signups/icons/check.svg" %}</div>\n' in OLD_TEMPLATE
+
+
+@pytest.mark.parametrize("outcome", list(OUTCOMES))
+def test_without_the_celebration_the_page_is_byte_for_byte_as_before(client, settings, outcome):
+    """The setting off: every outcome, the visit that confirms and the next one (Ruling 2823)."""
+    set_appearance(celebrate=False)
+    signup = OUTCOMES[outcome]()
+    new = page(client, signup)
+    old = page(client, signup, settings)
+    assert f'<div data-outcome="{outcome}">' in new
+    assert new == old
+    assert page(client, signup) == old
+    assert "joy" not in new
+
+
+@pytest.mark.parametrize("outcome", ["waiting", "full", "closed"])
+def test_with_the_setting_on_the_other_outcomes_are_as_before(client, settings, outcome):
+    signup = OUTCOMES[outcome]()
+    assert page(client, signup) == page(client, signup, settings)
+
+
+def test_a_later_visit_is_as_before(client, settings, monkeypatch):
+    start = timezone.now()
+    signup = pending()
+    monkeypatch.setattr(timezone, "now", lambda: start)
+    assert JOY in page(client, signup)
+    later(monkeypatch, start, minutes=11)
+    assert page(client, signup) == page(client, signup, settings)
+
+
+def test_with_the_celebration_the_page_gains_the_link_and_the_pieces_only(client, settings, monkeypatch):
+    start = timezone.now()
+    signup = pending()
+    monkeypatch.setattr(timezone, "now", lambda: start)
+    new = page(client, signup)  # the visit that confirms
+    old = page(client, signup, settings)  # a minute later from the old template: the same context
+    later(monkeypatch, start, minutes=1)
+    again = page(client, signup)  # «already confirmed» a minute later: glad too
+    assert new == again
+    assert new.count(LINK) == 1 and new.count(JOY) == 1 and new.count('class="joy"') == 1
+    assert new.replace(LINK, "", 1).replace(JOY, "", 1) == old
+
+
+def test_the_link_comes_last_in_the_head(client):
+    html = page(client, pending())
+    head = html[:html.index("</head>")]
+    assert head.rstrip().endswith(LINK)
+    assert head.index('href="/static/signups/site.css"') < head.index(LINK)
+
+
+def test_the_pieces_sit_in_the_hero_after_the_tick(client):
+    from tests.test_editor_sections import find, outline
+
+    html = page(client, pending())
+    assert re.search(r'<div class="hero hero-ok"><svg class="icon" [^>]*><path d="M20 6 9 17l-5-5"/></svg>'
+                     + re.escape(JOY) + "</div>", html)
+    elements = outline(html)
+    [(_s, span, span_at)] = find(elements, lambda node: node[0] == "span" and "joy" in node[2])
+    assert span[3] == {"class": "joy", "aria-hidden": "true"}
+    assert span_at[-1][2] == ("hero", "hero-ok")
+    pieces = find(elements, lambda node: node[0] == "i")
+    assert len(pieces) == 10 and all(at[-1] == span and node[3] == {} for _i, node, at in pieces)
+    # Nothing the page says moves: the heading, the card and the buttons follow the hero as before.
+    assert html.index(JOY) < html.index('<h1 class="centred">You are signed up</h1>')
+
+
+# --- the sheet (Rulings 2801, 2803, 2805, 2807, 2824-2826) -------------------------------------
+
+from hashlib import sha256  # noqa: E402
+from math import hypot, isclose, sqrt  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from django.contrib.staticfiles import finders  # noqa: E402
+
+from tests.test_card_style import rules  # noqa: E402
+from tests.test_month_overview import SITE_CSS_SHA256  # noqa: E402
+from tests.test_motion import tree  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+JOY_CSS = ROOT / "signups/static/signups/joy.css"
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+CHECK_SVG = ROOT / "signups/templates/signups/icons/check.svg"
+MOVING = "@media screen and (prefers-reduced-motion: no-preference)"
+NEVER = "@media (forced-colors: active), print"
+
+
+def joy_sheet() -> str:
+    """The sheet without its comments."""
+    return re.sub(r"/\*.*?\*/", "", JOY_CSS.read_text(encoding="utf-8"), flags=re.S)
+
+
+def moving() -> list:
+    """What the one reduced-motion block holds, as (prelude, children or declarations)."""
+    [(first, hidden), (media, inner), (last, _never)] = tree(joy_sheet())
+    assert (first, hidden, media, last) == (".joy", [("display", "none")], MOVING, NEVER)
+    return inner
+
+
+def keyframes() -> dict:
+    return {prelude: frames for prelude, frames in moving() if prelude.startswith("@keyframes")}
+
+
+def declared() -> dict:
+    """Each rule in the block by its selector, its declarations as a dict."""
+    found = {}
+    for selector, declarations in moving():
+        if not selector.startswith("@"):
+            found.setdefault(selector, {}).update(dict(declarations))
+    return found
+
+
+def test_the_sheet_is_found_and_within_its_cap():
+    assert finders.find("signups/joy.css") == str(JOY_CSS)
+    assert len(JOY_CSS.read_bytes()) <= 2000
+    assert "url(" not in joy_sheet() and "//" not in joy_sheet()
+
+
+def test_the_pieces_are_hidden_outside_the_one_block_and_in_forced_colours_and_print():
+    assert tree(joy_sheet())[2] == (NEVER, [(".joy", [("display", "none")])])
+    assert joy_sheet().count("@media") == 2 and "@supports" not in joy_sheet()
+    outside = [(context, selector, declarations) for context, selector, declarations in rules(joy_sheet())
+               if context[:1] != (MOVING,)]
+    assert outside == [((), ".joy", [("display", "none")]), ((NEVER,), ".joy", [("display", "none")])]
+
+
+def test_every_animation_is_in_the_block_and_none_repeats():
+    text = joy_sheet()
+    assert text.count("@keyframes") == len(keyframes()) == 3
+    for context, selector, declarations in rules(text):
+        if any(name.startswith("animation") for name, _value in declarations):
+            assert context == (MOVING,), selector
+    animations = {selector: values["animation"] for selector, values in declared().items() if "animation" in values}
+    # The circle in 350 ms, the tick from 150 to 600 ms, the pieces gone by 1,000 ms (Ruling 2801).
+    assert animations == {
+        ".hero-ok": "joy-pop .35s cubic-bezier(.3,1.5,.6,1) both",
+        ".hero-ok .icon path": "joy-tick .45s .15s ease-out both",
+        ".joy i": "joy-fly 1s cubic-bezier(.2,.6,.3,1) both",
+    }
+    assert "infinite" not in text and "transition" not in text and "will-change" not in text
+
+
+def test_only_transforms_opacity_and_the_ticks_dash_move():
+    moved = {name for frames in keyframes().values() for _step, declarations in frames
+             for name, _value in declarations}
+    assert moved == {"transform", "opacity", "stroke-dashoffset"}
+    frames = keyframes()
+    assert frames["@keyframes joy-pop"] == [("from", [("transform", "scale(.6)")]),
+                                            ("to", [("transform", "scale(1)")])]
+    # From the end of the path back to its start: the short arm first, as a hand writes it (2850d).
+    assert frames["@keyframes joy-tick"] == [("from", [("stroke-dashoffset", "-23")]),
+                                             ("to", [("stroke-dashoffset", "0")])]
+    [(start, first), (middle, held), (end, last)] = frames["@keyframes joy-fly"]
+    assert (start, middle, end) == ("from", "55%", "to")
+    assert first == [("transform", "rotate(var(--a)) translateX(0) rotate(0)")]
+    assert held == [("opacity", "1")]
+    assert last == [("transform", "rotate(var(--a)) translateX(var(--d)) rotate(200deg)"), ("opacity", "0")]
+
+
+def test_the_tick_is_whole_without_animations():
+    """2824, 2850d: the dash is longer than the path, so a browser that ignores the keyframes
+    draws the tick as today; the shared icon does not change."""
+    assert CHECK_SVG.read_text(encoding="utf-8").count('<path d="M20 6 9 17l-5-5"/>') == 1
+    assert sha256(CHECK_SVG.read_bytes()).hexdigest() == (
+        "e7cfb157448e3d010a1e69faadb3f3e60b961ec9c5bbbe29df051aaddac9f115")
+    length = hypot(20 - 9, 6 - 17) + hypot(5, 5)
+    assert isclose(length, 16 * sqrt(2)) and length < 23
+    assert declared()[".hero-ok .icon path"]["stroke-dasharray"] == "23"
+
+
+def test_the_pieces_sit_behind_the_circle_and_never_in_the_way():
+    """2824, 2850b: the hero is a stacking context, the circle's colour a layer of its own at
+    -1 and the pieces at -2 behind it; site.css stays as it is."""
+    rule = declared()
+    assert rule[".hero-ok"] | {"animation": ""} == {"position": "relative", "isolation": "isolate",
+                                                    "background": "none", "animation": ""}
+    assert rule[".hero-ok::before"] == {"content": '""', "position": "absolute", "inset": "0", "z-index": "-1",
+                                        "border-radius": "50%", "background": "var(--ok-bg)"}
+    assert ".hero-ok { color: var(--ok); background: var(--ok-bg); }" in SITE_CSS.read_text(encoding="utf-8")
+    assert sha256(SITE_CSS.read_bytes()).hexdigest() == SITE_CSS_SHA256
+    assert rule[".joy"] == {"display": "block", "position": "absolute", "inset": "0", "z-index": "-2",
+                            "pointer-events": "none"}
+
+
+def rem(value: str) -> float:
+    assert value.endswith("rem")
+    return float(value[:-3])
+
+
+def test_ten_pieces_at_even_angles_within_the_box():
+    """2801, 2824, 2850c: 36° apart; each ends outside the circle (2rem) and, with its 9 px,
+    inside 6rem of the centre (the 12rem box); the two nearest straight down stop short of the
+    heading."""
+    rule = declared()
+    pieces = [rule[f".joy i:nth-child({n})"] for n in range(1, 11)]
+    angles = [float(piece["--a"].removesuffix("deg")) for piece in pieces]
+    assert [b - a for a, b in zip(angles, angles[1:])] == [36] * 9
+    distances = [rem(piece["--d"]) for piece in pieces]
+    assert all(2.5 <= distance <= 5 for distance in distances)
+    assert distances == distances[::-1]  # the same on both sides
+    below = [distance for angle, distance in zip(angles, distances) if 54 < angle < 126]
+    assert below == [2.5, 2.5]
+
+
+def test_the_colours_take_turns():
+    """2805, 2825: the club colour, the second (else the club colour's edge) and the green."""
+    rule = declared()
+    assert rule[".joy i"]["background"] == "var(--accent)"
+    assert rule[".joy i:nth-child(3n+2)"] == {"background": "var(--second,var(--accent-edge))"}
+    assert rule[".joy i:nth-child(3n)"] == {"background": "var(--ok)"}
+
+
+def test_dots_bars_and_one_triangle_of_6_to_9_px():
+    rule = declared()
+    assert (rule[".joy i"]["width"], rule[".joy i"]["height"], rule[".joy i"]["border-radius"]) == ("7px", "7px", "50%")
+    assert (rule[".joy i:nth-child(even)"]["width"], rule[".joy i:nth-child(even)"]["height"]) == ("4px", "9px")
+    triangle = rule[".joy i:nth-child(5)"]
+    assert (triangle["width"], triangle["height"]) == ("9px", "8px")
+    assert triangle["clip-path"] == "polygon(50% 0,100% 100%,0 100%)"

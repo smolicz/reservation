@@ -1,0 +1,29 @@
+/* A moment of joy (round 72), where a confirmation celebrates: the circle settles in, the
+   tick draws itself, ten pieces fly out from behind it and fade, once. Not with reduced
+   motion, forced colours or on paper (Rulings 2801-2807, 2821-2826, 2850). */
+.joy{display:none}
+@media screen and (prefers-reduced-motion: no-preference){
+.hero-ok{position:relative;isolation:isolate;background:none;animation:joy-pop .35s cubic-bezier(.3,1.5,.6,1) both}
+.hero-ok::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:50%;background:var(--ok-bg)}
+.hero-ok .icon path{stroke-dasharray:23;animation:joy-tick .45s .15s ease-out both}
+.joy{display:block;position:absolute;inset:0;z-index:-2;pointer-events:none}
+.joy i{position:absolute;top:50%;left:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:var(--accent);animation:joy-fly 1s cubic-bezier(.2,.6,.3,1) both}
+.joy i:nth-child(3n+2){background:var(--second,var(--accent-edge))}
+.joy i:nth-child(3n){background:var(--ok)}
+.joy i:nth-child(even){width:4px;height:9px;margin:-4.5px -2px;border-radius:2px}
+.joy i:nth-child(5){width:9px;height:8px;margin:-4px -4.5px;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.joy i:nth-child(1){--a:-72deg;--d:3.75rem}
+.joy i:nth-child(2){--a:-36deg;--d:4.75rem}
+.joy i:nth-child(3){--a:0deg;--d:5rem}
+.joy i:nth-child(4){--a:36deg;--d:4rem}
+.joy i:nth-child(5){--a:72deg;--d:2.5rem}
+.joy i:nth-child(6){--a:108deg;--d:2.5rem}
+.joy i:nth-child(7){--a:144deg;--d:4rem}
+.joy i:nth-child(8){--a:180deg;--d:5rem}
+.joy i:nth-child(9){--a:216deg;--d:4.75rem}
+.joy i:nth-child(10){--a:252deg;--d:3.75rem}
+@keyframes joy-pop{from{transform:scale(.6)}to{transform:scale(1)}}
+@keyframes joy-tick{from{stroke-dashoffset:-23}to{stroke-dashoffset:0}}
+@keyframes joy-fly{from{transform:rotate(var(--a)) translateX(0) rotate(0)}55%{opacity:1}to{transform:rotate(var(--a)) translateX(var(--d)) rotate(200deg);opacity:0}}
+}
+@media (forced-colors: active), print{.joy{display:none}}

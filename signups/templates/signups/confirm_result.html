@@ -1,11 +1,13 @@
 {% extends "signups/base.html" %}
-{% load i18n %}
+{% load i18n static %}
+{# The small celebration only for the moment itself (Rulings 2802, 2821, 2823). #}
+{% block motion %}{% if celebrate %}<link rel="stylesheet" href="{% static 'signups/joy.css' %}">{% endif %}{% endblock %}
 {# The tab says where you are: the heading, then the session (Ruling 607). #}
 {% block title %}{% if ok %}{% translate "You are signed up" %}{% elif outcome == "waiting" %}{% translate "You are on the waiting list" %}{% elif outcome == "full" %}{% translate "This session is full" %}{% else %}{% translate "Sign-up is closed" %}{% endif %} – {{ session.title }} – {{ club_name }}{% endblock %}
 {% block content %}
 <div data-outcome="{{ outcome }}">
 {% if ok %}
-  <div class="hero hero-ok">{% include "signups/icons/check.svg" %}</div>
+  <div class="hero hero-ok">{% include "signups/icons/check.svg" %}{% if celebrate %}<span class="joy" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>{% endif %}</div>
   <h1 class="centred">{% translate "You are signed up" %}</h1>
   <div class="card">
     <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title }}</a></p>
