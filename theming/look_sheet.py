@@ -379,7 +379,6 @@ def logo_facts(theme: Theme, appearance: Appearance) -> dict | None:
     kind, extension = LOGO_FILES.get(appearance.logo_type, ("", "png"))
     width, height = logo_size(data) or (0, 0)
     light = theme.light
-    coloured = theme.header in ("colour", "second")
     return {
         "url": theme.logo_url,
         "download": f"{file_stem(theme)}-logo.{extension}",
@@ -388,10 +387,11 @@ def logo_facts(theme: Theme, appearance: Appearance) -> dict | None:
         "page": light.bg,
         # The coloured band's plate is unconditional (site.css, Ruling 4032); without a coloured
         # header the tile shows the club colour as the buttons draw it.
-        "band": light.header if coloured else light.accent,
+        "band": light.header if theme.coloured_header else light.accent,
         "band_is_second": theme.header == "second",
-        "dark": theme.dark.bg if theme.mode != "light" else None,
-        "dark_plate": theme.logo_plate,
+        # The band as dark pages draw it, the logo on its plate where they put it (Ruling 4151b).
+        "dark": theme.dark.header if theme.mode != "light" else None,
+        "dark_plate": theme.logo_on_plate("dark"),
     }
 
 

@@ -612,11 +612,9 @@ def test_the_logo_downloads_and_tiles(admin_client):
     assert f'<a href="{theme.logo_url}" download="spielgruppe-sonnenberg-logo.png">' in html
     assert re.search(r"Download the logo \(PNG, 400 × 200 px, \d+ KB\)", words(html))
     tiles = re.findall(r'<div class="tile" style="background:(#\w+)">(.*?)</div>', html, re.S)
-    assert [colour for colour, _img in tiles] == [theme.light.bg, theme.light.header, theme.dark.bg]
-    # On the band always on the white plate; on the dark page only with the logo's own plate.
-    assert ['class="plate"' in img for _colour, img in tiles] == [False, True, False]
-    Appearance.objects.filter(pk=1).update(logo_dark_plate=True)
-    tiles = re.findall(r'<div class="tile" style="background:(#\w+)">(.*?)</div>', sheet(admin_client), re.S)
+    # The dark one on the dark band (Ruling 4151b).
+    assert [colour for colour, _img in tiles] == [theme.light.bg, theme.light.header, theme.dark.header]
+    # On the coloured band always on the white plate, on dark pages too (Ruling 4151b).
     assert ['class="plate"' in img for _colour, img in tiles] == [False, True, True]
     # The logo link answers with the file.
     response = admin_client.get(theme.logo_url)
@@ -846,3 +844,56 @@ def test_on_screen_and_the_copy_buttons(admin_client):
     assert copying["copyShown"] == copying["copies"]
     assert copying["copied"] == theme_from(Appearance.objects.defer("logo").get(pk=1)).accent_colour.upper()
     assert copying["said"] == "Copied"
+
+
+# ---- round 86's review (Rulings 4151b-4151h) ----
+
+from theming.theme import PLATE_CSS  # noqa: E402
+
+# Where the pages put the header's logo on its white plate (Ruling 4151b): the coloured band
+# always (site.css's .site-header-colour .brand img), dark pages also a logo that needs it
+# (PLATE_CSS). (the header, the logo's own plate) -> (on the light band, on dark pages).
+PLATE_CASES = {
+    ("light", False): (False, False),
+    ("light", True): (False, True),
+    ("colour", False): (True, True),
+    ("colour", True): (True, True),
+    ("second", False): (True, True),
+    ("second", True): (True, True),
+}
+
+
+def plate_look(header: str, plate: bool, **values) -> dict:
+    return {"header": header, "second_colour": "#1f4e8c" if header == "second" else "",
+            "logo_dark_plate": plate, **values}
+
+
+@pytest.mark.parametrize("header, plate", PLATE_CASES)
+def test_the_theme_says_where_the_pages_plate_the_logo(header, plate):
+    theme = theme_from(Appearance(logo_type="image/png", **plate_look(header, plate)))
+    assert (theme.logo_on_plate("light"), theme.logo_on_plate("dark")) == PLATE_CASES[header, plate]
+
+
+@pytest.mark.parametrize("dark_mode", ["auto", "on"])
+@pytest.mark.parametrize("header, plate", PLATE_CASES)
+def test_the_pages_plate_the_logo_as_the_theme_says(client, header, plate, dark_mode):
+    """The families' pages decide it with the same code: base.html's coloured band and the dark
+    CSS's PLATE_CSS."""
+    with_logo(**plate_look(header, plate, dark_mode=dark_mode))
+    theme = theme_from(Appearance.objects.defer("logo").get(pk=1))
+    html = client.get("/").content.decode()
+    band = re.search(r'<header class="([^"]+)"', html).group(1).split()
+    assert ("site-header-colour" in band) == theme.coloured_header == PLATE_CASES[header, plate][0]
+    assert ("site-header-colour" in band or PLATE_CSS in html) == theme.logo_on_plate("dark")
+
+
+@pytest.mark.parametrize("dark_mode", ["auto", "on"])
+@pytest.mark.parametrize("header, plate", PLATE_CASES)
+def test_the_dark_tile_is_the_dark_band_with_the_pages_plate(admin_client, header, plate, dark_mode):
+    """Ruling 4151b: the logo on the band as dark pages draw it (dark.header), on the white plate
+    exactly where the pages put it there."""
+    with_logo(**plate_look(header, plate, dark_mode=dark_mode))
+    theme = theme_from(Appearance.objects.defer("logo").get(pk=1))
+    tiles = re.findall(r'<div class="tile" style="background:(#\w+)">(.*?)</div>', sheet(admin_client), re.S)
+    assert len(tiles) == 3 and tiles[2][0] == theme.dark.header
+    assert ('class="plate"' in tiles[2][1]) == theme.logo_on_plate("dark") == PLATE_CASES[header, plate][1]

@@ -438,6 +438,22 @@ class Theme:
         # Nothing without a dark logo: every other theme stays byte for byte (Ruling 3224).
         return PLATE_CSS if self.logo_plate else ""
 
+    def _plate_in(self, mode: str) -> str:
+        # The dark logo's plate in ``mode``'s CSS: never on a light page (Ruling 3224).
+        return self._plate if mode == "dark" else ""
+
+    @property
+    def coloured_header(self) -> bool:
+        """The band in a colour, the club colour's or the second colour's: base.html marks it
+        site-header-colour, whose logo site.css always sets on the white plate (Rulings 3224, 4032)."""
+        return self.header != "light"
+
+    def logo_on_plate(self, mode: str) -> bool:
+        """Whether the pages draw the header's logo on its white plate in ``mode`` ("light" or
+        "dark"), from the code they draw it with (Ruling 4151b): on a coloured band always, on
+        a dark page also a logo that needs it (PLATE_CSS)."""
+        return self.coloured_header or bool(self._plate_in(mode))
+
     @property
     def _notice(self) -> str:
         # Nothing without a notice today: every other theme stays byte for byte (Ruling 3702).
@@ -454,7 +470,7 @@ class Theme:
             f"{self._card_props(light)}{self._button_props(light)}{self._shape()}}}"
             f"{self._text}{self._glow}{self._paper}"
             f"@media (prefers-color-scheme: dark){{:root{{{_colours(dark, self.has_second, self.glow, self.grain)}"
-            f"{self._card_props(dark)}{self._button_props(dark)}}}{self._plate}{self._notice}}}"
+            f"{self._card_props(dark)}{self._button_props(dark)}}}{self._plate_in('dark')}{self._notice}}}"
             f"{self.font_faces}"
         )
 
@@ -498,7 +514,7 @@ class Theme:
         palette = self.dark if mode == "dark" else self.light
         scheme = f"only {mode}" if only else mode
         cards = self._card_props(palette) + self._button_props(palette) if text else ""
-        plate = self._plate if mode == "dark" else ""  # never on a light page (Ruling 3224)
+        plate = self._plate_in(mode)
         notice = self._notice if mode == "dark" else ""  # nor the band's card colour (Ruling 3702)
         return SafeString(
             f":root{{color-scheme:{scheme};{_colours(palette, self.has_second, self.glow, self.grain and text)}"
