@@ -1,6 +1,5 @@
 """German for round 84, a style for the buttons: the editor's field, its four styles, its help and
-an earlier look's label (Ruling 3932). The German is written by the main session; until then these
-tests are expected to fail."""
+an earlier look's label (Ruling 3932), the labels noun first like the cards' (Ruling 3954e)."""
 import re
 from html import unescape
 
@@ -15,8 +14,8 @@ from theming.models import Appearance, EarlierLook
 pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 STYLES = [("filled", "Gefüllt"), ("tinted", "Getönt"), ("outlined", "Umrandet"), ("bold", "Kräftig")]
-LABELS = {"filled": "Gefüllte Schaltflächen", "tinted": "Getönte Schaltflächen",
-          "outlined": "Umrandete Schaltflächen", "bold": "Kräftige Schaltflächen"}
+LABELS = {"filled": "Schaltflächen gefüllt", "tinted": "Schaltflächen getönt",
+          "outlined": "Schaltflächen umrandet", "bold": "Schaltflächen kräftig"}
 
 
 def text(html: str) -> str:

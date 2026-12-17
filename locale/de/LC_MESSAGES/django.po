@@ -2589,20 +2589,20 @@ msgstr "Karten kräftig"
 
 msgctxt "earlier look"
 msgid "Filled buttons"
-msgstr "Gefüllte Schaltflächen"
+msgstr "Schaltflächen gefüllt"
 
 #. Translators: an earlier look's main buttons are a light shade of the club colour.
 msgctxt "earlier look"
 msgid "Tinted buttons"
-msgstr "Getönte Schaltflächen"
+msgstr "Schaltflächen getönt"
 
 msgctxt "earlier look"
 msgid "Outlined buttons"
-msgstr "Umrandete Schaltflächen"
+msgstr "Schaltflächen umrandet"
 
 msgctxt "earlier look"
 msgid "Bold buttons"
-msgstr "Kräftige Schaltflächen"
+msgstr "Schaltflächen kräftig"
 
 msgctxt "earlier look"
 msgid "No motion"
