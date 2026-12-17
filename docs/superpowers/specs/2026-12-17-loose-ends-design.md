@@ -559,3 +559,41 @@ Django 5.2, Playwright 1.63.0 and axe-core 4.14.1 (the builder check's copy in t
   most %(max)s person.» / «This session has %(max)s places in all. Please enter at most %(max)s
   people.». The obsolete pair is «This session is full» and «Unfortunately there are not enough
   places left for your sign-up, so it was not confirmed.». Neither catalogue is touched (5142).
+
+## 5. Code review (Rulings 5161a…)
+
+A read-only review of 2652a2b found no High finding, one Medium and four Low. It ran 9,373
+non-Chromium and 2,244 Chromium tests on an exported copy, and confirmed the following:
+- **The too-big party, end to end:** the refusal in both languages and numbers; a 302 for GET,
+  HEAD and prefetch with nothing stored; the party's page; and the way back to confirming once
+  the party fits.
+- **The harness:** 921 phone visits lay out at their stated width, and 284 tall wide visits keep
+  their bars.
+- **Forced colours:** every bar, on members' pages and in the admin.
+- **The admin lists:** no recursion, the right sheet order, 24 px filter links, and axe-core clean.
+
+The main session rules:
+
+- **5161a — «My sign-ups» keeps no promise the page took back (M1).** `_entry` in
+  `signups/messages.py` still gave a too-big waiting party its number and a too-big pending party
+  «Confirm sign-up», whose link now only redirects. When `services.too_big(session, party_size)`
+  holds for a pending or waiting sign-up, the entry:
+  - links to its own page (`urls.manage`);
+  - says `forms.too_many(max)` as its status;
+  - offers «Change the numbers» (the existing msgid, «Personenzahl ändern»).
+
+  This holds in both parts of the email and in both languages. §2's «Emails are unchanged» is
+  corrected to «the confirmation email is unchanged».
+- **5161b — No phone visit opts out (L1).** VISIT reads
+  `const overlay = visit.width <= PHONES || visit.overlay === true;`, so `"overlay": False` at a
+  phone width no longer removes the true width. The guard rejects `"overlay": False`.
+- **5161c — The guard reads everything (L2).** It scans `tests/**/*.py`, including conftest.py and
+  the helpers, and the whole of tidy's file apart from VISIT. It asserts that each anchor's
+  replacement is present, not just one of the two.
+- **5161d — The party's page names the maximum (L3).** When a pending or waiting party grows past
+  the whole session on its own page, the error is `too_many(max)`, as on the sign-up form.
+  Growing past the places left keeps today's words.
+- **5161e — «Kopieren» stays inside its swatch (L4).** In German the Copy button was 1–13 px wider
+  than its swatch at 320–343 and 648–656 px. The button gets `max-width: 100%`, with less inline
+  padding where it needs it, so the one word fits. The test measures the right edge too, every
+  8 px from 320 to 1280, in both languages.
