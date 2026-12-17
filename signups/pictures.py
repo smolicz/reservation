@@ -265,7 +265,9 @@ def large_picture_bytes(session: Session) -> bytes | None:
 # ---- The link card's address (Ruling 181) ----
 
 # Raised whenever signups/link_card.py draws differently, so chat apps fetch the new card.
-CARD_RENDERER = 2  # 2: the place on its own line (Ruling 259)
+# 2: the place on its own line (Ruling 259). 3: an end on a later day names its day (Ruling
+# 2927), an end at midnight is 24:00 (Ruling 2952c); raised by Ruling 2952b.
+CARD_RENDERER = 3
 
 
 def card_version(session: Session, theme: Theme) -> str:

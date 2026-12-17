@@ -699,6 +699,13 @@ def test_the_new_place_line_comes_with_a_new_renderer():
     assert CARD_RENDERER >= 2
 
 
+def test_an_end_on_another_day_comes_with_a_new_renderer():
+    """The card names the day of an end on a later day (Ruling 2927) and writes an end at
+    midnight as 24:00 (Ruling 2952c); the server's cache and the chat apps fetch it anew
+    (Ruling 2952b)."""
+    assert CARD_RENDERER >= 3
+
+
 @pytest.mark.django_db
 def test_a_short_title_keeps_the_largest_size_and_sits_beside_the_tile(settings):
     settings.LANGUAGE_CODE = "en"
