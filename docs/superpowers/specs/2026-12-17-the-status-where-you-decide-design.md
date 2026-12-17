@@ -454,4 +454,7 @@ inset rule), test_few_places (the numbered list), test_moment_of_joy (the waitin
 test_waiting_list_says_so (the open card's chip; the manage page's icons), test_lists_that_fit (full
 bar, «Cancelled» red in English and German, cap 4700, the grey `.cu-bar span`, the violet
 `--gl-list`), test_session_at_a_glance (full bar), test_programme (`items[:3]` with the add link
-first). New: tests/test_status_where_you_decide.py and tests/test_german_round90.py.
+first). Two that §3 did not list, found by the full suite: test_first_steps
+(`test_tick_and_progress_fills_use_the_link_colour`: the «Demnächst» bar is the grey now) and
+test_year (`test_session_list_object_tool_after_penalties`: `items[:4]`, the add link first). New:
+tests/test_status_where_you_decide.py and tests/test_german_round90.py.
