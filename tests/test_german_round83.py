@@ -8,7 +8,6 @@ from django.utils import translation
 from tests.test_appearance_admin import CHANGE_URL
 from theming.models import Appearance
 
-pytestmark = pytest.mark.xfail(reason="German written by the main session", strict=False)
 
 
 def test_the_tick_is_german():

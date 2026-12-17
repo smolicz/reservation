@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 04:10+0100\n"
+"POT-Creation-Date: 2026-12-17 04:29+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3569,6 +3569,10 @@ msgstr "Zurück"
 
 msgid "Keep:"
 msgstr "Behalten:"
+
+#. Translators: a tick in the Appearance editor, under «Try a new look»: the new club colour and second colour are taken from the colours of the club's logo.
+msgid "Colours from the logo"
+msgstr "Farben aus dem Logo"
 
 msgid "See the previews"
 msgstr "Vorschau ansehen"
