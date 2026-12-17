@@ -583,3 +583,44 @@ programme, share pictures, link cards, icons.
   the standard sizes the note («With the text size “Standard”: …»). `font_sizes` keeps both: the
   chosen heading style's steps, at the club's own text size, with the standard ones under
   `standard`. tests/test_heading_style.py expects 17 px text and that note.
+
+## 5. Code review (Rulings 4371a–4371e)
+
+The review rendered 3,135 pages (3 styles × 5 fonts × both text sizes × list and cards, light,
+dark and always dark, 320/390/1280 px): no sideways scroll, no heading out of its box, Standard
+pages byte for byte, look codes, saved looks, plans, the sheet after the merge (4370m), axe and
+the German all sound. One claim of §3 is not true on a phone.
+
+- **4371a – Row titles fit a real 320 px phone (Medium).** The suite's Chromium shows 15 px
+  scrollbars, so its «320» is a 305 px layout where the row text wraps under the date tile and
+  has 231 px; on a phone (no classic scrollbar) the text beside the tile has 166 px (164 with
+  bold cards). There «Waldnachmittag» (in the example data) breaks in Capitals with Nunito,
+  Literata and the system font and in Large with Literata; «Kinderflohmarkt» breaks in Capitals
+  in four fonts. 4329's «no 15-letter word breaks at 320» and 4370e are not true. Fix:
+  1. The phone-width checks use a true layout width: viewport widths are set with the
+     scrollbars hidden (`::-webkit-scrollbar{display:none}` in the test page or Chromium's
+     `--hide-scrollbars`), and 320 means 320.
+  2. The test pages gain list rows titled «Waldnachmittag», «Kinderflohmarkt» and
+     «Weihnachtsmarkt», also in «More sessions» on a session page.
+  3. Below `22.5rem` the list rows' and «More sessions»' titles step down: Large to the largest
+     size, not below `1.125rem`, and Capitals to the largest size and letter-spacing, not below
+     `.875rem` and `.02em`, at which those three words stay whole in all five fonts with soft
+     and bold cards at a true 320 px, Standard and Larger text. If a font cannot meet it at the
+     floor, that font and word are named in a Ruling 4372a… and the test lists the exception.
+  4. `headings.css` may grow to 1,500 bytes (this ruling's number by the cap's test).
+  4329 and 4370e are read with «at a true 320 px layout» from now on.
+- **4371b – The README says what the pages do (Low).** In «Headings»: a welcome's first line
+  over 90 characters keeps its usual look **in Capitals** (in Large it turns extra bold, 4324);
+  the sentence that screen readers read words because the text stays as typed goes (4333 struck
+  that reasoning: the accessibility tree reads the capitals); the error page that keeps the usual
+  headings is **the server-error page** (the 404 follows the style).
+- **4371c – «on phones» is the smallest size (Low, wording).** The sheet's «28 px on phones»
+  for Large is the size from 320 to 350 px; the title grows to 34 px at 430 px. Kept: a range
+  would need new words in four msgids for a detail a designer reads off the page anyway. Read
+  4347's «on phones» as «on the narrowest phones».
+- **4371d – The German test reads the catalogue (Low).** `test_no_sharp_s` in
+  tests/test_german_round88.py checks the ten new translations as the catalogue has them (through
+  `gettext` under `de`), not the test file's own text.
+- **4371e – Unchanged.** Standard pages, look codes, saved looks, plans, «Try a new look», the
+  sheet's sizes after 4370m, emails, poster, programme, share picture, link cards and the
+  server-error page stay as built.
