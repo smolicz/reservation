@@ -75,8 +75,19 @@ def test_the_dates_sheet_no_longer_makes_the_card_fill_the_item():
     assert "1fr auto" not in css and ".session-cards" not in css
 
 
-def test_cards_css_may_grow_to_3700_bytes():
-    assert len(CARDS_CSS.read_bytes()) <= 3700
+def test_cards_css_may_grow_to_3800_bytes():
+    assert len(CARDS_CSS.read_bytes()) <= 3800  # Ruling 3654b: the chosen card's outline (3601: 3700)
+
+
+def test_a_chosen_card_is_outlined_and_its_item_is_not():
+    """Ruling 3654b: the item spans two rows (3601), so the overview's outline goes on the card."""
+    css = CARDS_CSS.read_text(encoding="utf-8")
+    assert "ul.session-cards > li:target { outline: 0; }" in css  # outweighs month.css, which comes later
+    assert (".session-cards > :target > a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }"
+            in css)
+    month = (STATIC / "month.css").read_text(encoding="utf-8")
+    assert (".session-list > li:target, .spotlight-card:target { outline: 3px solid var(--accent-edge); "
+            "outline-offset: 3px;") in month  # the list's rows keep theirs
 
 
 ROW_OF_CARDS = """() => {
@@ -109,6 +120,53 @@ def test_at_1280_a_series_card_does_not_stretch_its_row(client, in_march_2030):
         assert card["height"] <= card["content"] + 100, cards
     assert cards[0]["chips"] is None and cards[1]["chips"] is None
     assert 0 <= cards[2]["chips"] <= 12, cards  # below the card, .5rem away
+
+
+# What the day's link outlines: every element with an outline, the item and its card.
+OUTLINED = """() => {
+  const item = document.querySelector(":target");
+  const card = item.querySelector(".session-card");
+  const drawn = (el) => getComputedStyle(el).outlineStyle !== "none" && parseFloat(getComputedStyle(el).outlineWidth) > 0;
+  return {
+    id: item.id,
+    item: item.getBoundingClientRect().height,
+    card: card.getBoundingClientRect().height,
+    outlined: [...document.querySelectorAll("*")].filter(drawn).map((el) => {
+      const style = getComputedStyle(el);
+      return {card: el === card, item: el === item, height: el.getBoundingClientRect().height,
+              outline: [style.outlineWidth, style.outlineStyle, style.outlineColor, style.outlineOffset].join(" ")};
+    }),
+  };
+}"""
+
+
+@needs_chromium
+def test_at_1280_a_chosen_card_in_a_row_with_a_series_is_outlined_round_the_card(client, in_march_2030):
+    """Ruling 3654b: the overview's outline hugs the card, not its item with the chips' row below."""
+    set_appearance(layout="cards", pattern="dots", month_overview=True)
+    lantern = make_session(title="Lantern evening", place="Hall", starts_at=at(3, 4))
+    make_picture(lantern)
+    make_session(title="Singing for families", place="Community hall, room 2", starts_at=at(3, 5))
+    series = [make_session(title="Forest afternoon", place="Forest hut", starts_at=at(3, 6) + timedelta(weeks=n))
+              for n in range(10)]
+    make_picture(series[0])
+    cards = site(client, ["/"])
+    set_appearance(layout="list")
+    rows = site(client, ["/"])
+    chosen = [lantern, series[0]]
+    visits = [{"site": "cards", "url": f"/#s-{session.public_id}", "width": 1280, "measure": OUTLINED}
+              for session in chosen]
+    visits.append({"site": "list", "url": f"/#s-{lantern.public_id}", "width": 1280, "measure": OUTLINED})
+    *on_cards, on_rows = in_chromium({"cards": cards, "list": rows}, visits)
+    for session, seen in zip(chosen, on_cards):
+        assert seen["id"] == f"s-{session.public_id}", seen
+        assert seen["item"] > seen["card"] + 40, seen  # the chips' row is part of the item
+        (outlined,) = seen["outlined"]
+        assert outlined["card"] and abs(outlined["height"] - seen["card"]) <= 1, seen
+    # The list's rows keep the outline on the row, with the same width, colour and offset.
+    (row,) = on_rows["outlined"]
+    assert row["item"] and row["outline"] == outlined["outline"], (row, outlined)
+    assert outlined["outline"].startswith("3px solid rgb(") and outlined["outline"].endswith(" 3px"), outlined
 
 
 # ---- 2. The month overview on a phone (Ruling 3602) ----

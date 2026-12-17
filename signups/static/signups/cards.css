@@ -25,6 +25,9 @@ body:has(.session-cards) { --col: 64rem; }
     .session-cards > li { grid-row: span 2; grid-template-rows: subgrid; margin-bottom: 1.25rem; }
   }
 }
+/* The chosen card's outline (Ruling 3654b) */
+ul.session-cards > li:target { outline: 0; }
+.session-cards > :target > a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }
 /* One column: wider crops, so a phone shows the first name without scrolling. */
 @media (max-width: 36.99rem) {
   .session-cards .session-thumb { aspect-ratio: 2 / 1; }
@@ -51,7 +54,7 @@ body:has(.session-cards) { --col: 64rem; }
   .session-cards .session-panel::before { content: none; }
   .session-cards .date-tile { outline: 2px solid CanvasText; }
 }
-/* On paper: one card under the other, laid out as in the list. */
+/* On paper: one card under the other, as in the list. */
 @media print {
   .session-cards { display: block; }
   .session-cards > li + li { margin-top: .875rem; }
