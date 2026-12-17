@@ -501,3 +501,50 @@ The main session rules:
   glyph 0 *and* its drawing differs from glyph 0 (.notdef) drawn directly. There is no unassigned
   code point to rely on. A test font mapping only digits and U+0378 is refused with the existing
   «these characters are missing» words.
+
+## 6. What the fixer decided (Rulings 5062a…)
+
+- **5062a — the stream is measured too.** FreeType unpacks a WOFF2 file's Brotli stream before it
+  rebuilds the font: each table's `transformLength` when the table is transformed, else its
+  `origLength`. A transformed glyf can give 1,000 bytes as `origLength` and 5 MB as
+  `transformLength`, which 5061a's sum would let through. So the stream is held to
+  `MAX_UNPACKED_BYTES` as well, with the same «too big» words. The header's own `totalSfntSize`
+  over 4 MB stays «not a font» (5025, 5037); the directory's measure gives «too big» (5061a). The
+  eight bundled WOFF2 files unpack exactly to what their headers say (tested), so none is refused.
+- **5062b — a WOFF2 collection is not a font.** A WOFF2 file whose flavor is `ttcf` is refused
+  before FreeType: its directory measures no single font, and 5024 refuses collections.
+- **5062c — glyph 0 drawn directly is its outline.** Pillow names no glyph numbers and draws no
+  glyph by its number, so the map and the glyphs are read through FreeType's own functions on a
+  face it opens from the bytes. `FT_Get_Char_Index` reads the Unicode map FreeType chooses on
+  opening, which Pillow's drawing uses too. `FT_Load_Glyph` with `FT_LOAD_NO_SCALE` loads glyph 0
+  and each letter's glyph: the points in the font's units, the kind of each point and where each
+  contour ends, neither scaled nor hinted. The functions are found through Pillow's own module
+  (`ctypes.CDLL` on `PIL._imagingft`, which links the FreeType it draws with: the bundled one in
+  the wheels, the system's in a distribution's Pillow). No other library is loaded and no path is
+  guessed. Comparing drawings does not work: FreeType's auto-hinter hints the glyphs the map
+  reaches from Latin letters unlike glyph 0. A letter mapped to a copy of the missing glyph drew
+  33 × 45 px at 64 px against glyph 0's 32 × 45 (measured with an unhinted TrueType file, as many
+  are). FreeType's records are read as its public headers lay them out. A slot that does not point
+  back at its face, or holds no outline, gives no outline, and the map alone decides for that glyph.
+  A letter that draws nothing at all is still missing. One consequence: a file that draws «Ä» only
+  as «A» with a combining diaeresis (as the bundled latin-ext subsets do) now lacks «Ä», because
+  the map is what 5061c asks about. The check was measured on the 8 bundled files, one OTF (CFF)
+  and about 80 system and display TrueType files. It agreed with the earlier check on every file
+  but the latin-ext subsets' «Ä», and it took at most 62 ms a file.
+- **5062d — without FreeType's functions, the check is the one before.** Where Pillow has FreeType
+  built into its module (as on Windows), a letter that draws as U+0378 draws counts as missing.
+  This is tested by taking the functions away.
+- **5062e — 5061b's words and test.** The words are
+  `pgettext_lazy("font for headings", "Your own font (none uploaded)")`, with a translators'
+  comment. The hidden option takes them in `create_option` while no file is stored. The German
+  test is a separate xfail test in tests/test_german_round95.py, whose other tests pass with the
+  committed catalogue. The Chromium test runs the editor on the live server (the helper of
+  test_previews_follow_the_form), with «Classic» chosen and no file: «y» picks «own» (hidden,
+  «Your own font (none uploaded)»), and Save stores «same» and shows 5028's message.
+- **5062f — the fixture and the sweep.** tests/fixtures/woff2-says-4-mb-unpacks-29.woff2 (884
+  bytes) was made with the review's script from the tests' TrueType file and a table of 29 MB of
+  zeros. Its header says 4,000,000, and FreeType alone opens it. The sweep makes 60 damaged copies
+  each of a TrueType, a WOFF and two WOFF2 files (cut short or with bytes changed, the length
+  mended), and sets every byte of each WOFF2 file's directory to five values: 605 files in 0.6 s.
+  It finds only `Refused` and takes nothing made from the bomb. Every cut inside a WOFF2
+  directory is «not a font» before FreeType.
