@@ -521,6 +521,11 @@ DEEP = "color-mix(in oklab, var(--accent) 65%, #000)"
 PALE = "color-mix(in oklab, var(--second, var(--accent)) 25%, #fff)"
 GREY = "grayscale(1) contrast(1.1)"
 DARK_ROOTS = (':root:not([data-mode="light"])', ':root[data-mode="dark"]')
+# On dark pages (Rulings 3703, 3703a, 3703b): an off-white ground with a hint of the club colour,
+# the deep layer the club colour at 45 % in black, the whole cover dimmed to .7.
+DARK_GROUND = "color-mix(in oklab, var(--accent) 10%, #cfccc6)"
+DARK_DEEP = "color-mix(in oklab, var(--accent) 45%, #000)"
+DIMMED = "brightness(var(--dim, .7))"
 
 
 def tint_css():
@@ -537,7 +542,7 @@ def declared(*inner):
 
 
 def test_the_sheet_stays_within_its_cap_and_its_name():
-    assert 0 < TINT_CSS.stat().st_size <= 1000
+    assert 0 < TINT_CSS.stat().st_size <= 1400  # Ruling 3703 raised it from 1000
     assert "cover.css" not in TINT_CSS.name  # tests assert that this name is absent from pages
 
 
@@ -585,24 +590,62 @@ def test_site_css_dims_the_picture_as_the_spec_says():
     assert ':root[data-mode="dark"] .cover img { filter: brightness(.85); }' in screen[:screen.index("\n}\n")]
 
 
-def test_the_duotone_is_dimmed_whole_in_dark_mode():
-    """Ruling 1861 (was 1805): in dark mode the wrapper is dimmed, so the pale ground, the grey
-    picture and the deep layer all are, as site.css dims a picture as taken; in the same two
-    media as site.css's rules."""
-    dimmed = [("filter", "brightness(.85)")]
-    assert declared()[':root[data-mode="dark"] .cover-duo'] == dimmed
-    assert declared("@media (prefers-color-scheme: dark)") == {':root:not([data-mode="light"]) .cover-duo': dimmed}
+def test_the_duotone_on_dark_pages():
+    """Rulings 3703, 3703a, 3703b (amend 1861): on a dark page the ground is an off-white with a
+    hint of the club colour, the deep layer the club colour at 45 % in black, and the wrapper is
+    dimmed whole to .7, so the ground, the grey picture and the layer all are; in the same two
+    media as site.css's rules. The dimming is read from --dim, which only forced colours set."""
+    wrapper = [("background", DARK_GROUND), ("filter", DIMMED)]
+    layer = [("background", DARK_DEEP)]
+    screen = declared()
+    assert screen[':root[data-mode="dark"] .cover-duo'] == wrapper
+    assert screen[':root[data-mode="dark"] .cover-duo::after'] == layer
+    assert declared("@media (prefers-color-scheme: dark)") == {
+        ':root:not([data-mode="light"]) .cover-duo': wrapper,
+        ':root:not([data-mode="light"]) .cover-duo::after': layer,
+    }
     css = tint_css()
-    assert "--grey" not in css and css.count("brightness(.85)") == 2
+    assert "--grey" not in css and "brightness(.85)" not in css
+    assert css.count(DARK_GROUND) == css.count(DARK_DEEP) == css.count(DIMMED) == 2
+
+
+def test_the_dark_rules_win_on_dark_pages_and_never_reach_a_light_one():
+    """(0,3,0) and (0,3,1) over the light rules' (0,1,0) and (0,1,1); each starts at a dark root,
+    so «always light» (data-mode="light") and a light device keep the light duotone."""
+    for context, selector, _declarations in rules(tint_css()):
+        if selector.startswith(":root[data-mode") or selector.startswith(":root:not"):
+            assert selector.startswith(DARK_ROOTS), selector
+            assert ".cover-duo" in selector and (context[-1] == GUARD) == selector.startswith(DARK_ROOTS[1])
+    css = tint_css()
+    assert css.index(":root[data-mode=\"dark\"] .cover-duo {") > css.index(".cover-duo::after { background: " + DEEP)
+
+
+def test_the_light_rules_are_as_before():
+    """Light pages are as before (Ruling 3703): the rules outside the dark and forced media, but
+    the two dark ones, are round 62's, in its order."""
+    light = [(selector, declarations) for selector, declarations in declared().items()
+             if not selector.startswith(DARK_ROOTS[1])]
+    assert light == [
+        (".cover-soft, .cover-duo", [("position", "relative"), ("isolation", "isolate")]),
+        (".cover-soft::after, .cover-duo::after", [("content", '""'), ("position", "absolute"), ("inset", "0"),
+                                                   ("pointer-events", "none")]),
+        (".cover-soft::after", [("background", "var(--accent)"), ("mix-blend-mode", "color"), ("opacity", ".35")]),
+        (".cover-duo", [("background", PALE)]),
+        (":root .cover.cover-duo img", [("filter", GREY), ("mix-blend-mode", "multiply")]),
+        (".cover-duo::after", [("background", DEEP), ("mix-blend-mode", "screen")]),
+    ]
 
 
 def test_forced_colours_show_the_picture_as_taken():
     """Ruling 1804: no layer, no grey and no blend; at the img rule's specificity and after it.
-    In dark mode the wrapper's dimming stands for site.css's (Rulings 1850f, 1861). The system
-    colours replace the wrapper's background either way (Ruling 1850f)."""
+    In dark mode the wrapper's dimming stands for site.css's (Rulings 1850f, 1861): .85 as
+    before, not the duotone's .7, through --dim (Ruling 3750f). The system colours replace the
+    wrapper's background either way (Ruling 1850f), the dark ground too."""
     forced = declared("@media (forced-colors: active)")
     assert forced == {".cover::after": [("content", "none")],
-                      ":root .cover.cover-duo img": [("filter", "none"), ("mix-blend-mode", "normal")]}
+                      ":root .cover.cover-duo img": [("filter", "none"), ("mix-blend-mode", "normal")],
+                      ".cover-duo": [("--dim", ".85")]}
+    assert re.findall(r"--dim\b", tint_css()) == ["--dim"] * 3  # set there only, read by the two dark rules
     css = tint_css()
     assert css.index("@media (forced-colors: active)") > css.index("@media (prefers-color-scheme: dark)")
 
