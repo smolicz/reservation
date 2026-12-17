@@ -446,3 +446,39 @@ club colour's band. The main session rules on its Low findings:
   a coloured header, the club colour's or the second colour's».
 - **4051e — the Chromium notice test covers the second band.** tests/test_notice_band_dark.py's
   Chromium test adds a («second», «wave») case with second colour #f2b705.
+
+### What the fixes decided (Rulings 4051f–4051j)
+
+- **4051f — «Always dark» is the theme's mode.** The tip is left out when `theme_from` gives the
+  mode "dark" (the stored «Always dark»); «Follow the device», «Always light» and a value this
+  version does not know (which follows the device) show the light page and are measured.
+- **4051g — the notice band as the pages show it, on the look check's day.** `notice_of` takes an
+  optional `now` (the pages call it without one, as before), and the tip measures the notice band
+  only when `notice_of(appearance, now)` gives a notice: the last day included, in the club's time
+  zone, a blank text none, the day the ended-notice tip also reads. The colour is
+  `theming.theme.notice_band(palette)`, `mix(accent, card, NOTICE_TINT)` with `NOTICE_TINT = 0.12`,
+  pinned against site.css's declaration; Chromium draws exactly that pixel for 1,000 pairs (600 of
+  the palettes' own accent and card pairs, 400 random).
+- **4051h — the glow at its two colours.** Measured against `glow_a` and `glow_b` as the palette
+  holds them (the glows' full strength, at the top corners under the band), only when the palette
+  has a glow (a glow no strength fits draws none). Not the corners of their boxes with the page
+  (`_box`, which the text's checks use): over 4,761 pairs (69 colours each way) the two differ for
+  one pair at the line (#30f90e with #c7dd01: 1.294 against 1.303). In that sweep the notice band
+  adds the tip for 273 looks and the glow for 647; an always-dark site gets none. The sentence
+  stays «… hardly stands out from the page»: the notice band and the glow are the page's; no new
+  msgid.
+- **4051i — Try a new look's line.** `random() < 0.5 && (free.includes("shapes") || look.header !=
+  "second") ? "" : …`: the coin is drawn first as before; on a kept «second» its «none» side draws
+  the colour instead (the logo's other colour, else the partner of Ruling 1306), so only those
+  presses draw more numbers after it. A stored «second» without a second colour is a kept «second»
+  too: the press brings a second colour, so the band the form keeps appears. 4050j's assertion that
+  a kept second header may come back without a second colour is gone. Proof that nothing else
+  moved: round 83's two 1,200-look digests hold; eight new digests (300 seeds each: «second» with
+  the shapes free, «colour» and «light» with them kept, with and without a logo) were taken from
+  the script before the change and pinned; and in node the scripts before and after drew the same
+  looks for all 114 combinations that do not keep «second» (sections, header, second colour, logo;
+  600 seeds each), while the 12 that keep it drew no empty second colour. 8,321 → 8,377 bytes; the
+  cap 8,350 → 8,400.
+- **4051j — the comments and the Chromium case.** 4051d has no test of its own (comments only;
+  edge.css 1,526 → 1,556 bytes, cap 1,600). 4051e's case also measures the header's colour, gold's
+  dark band, so the case is the second colour's band; with Ruling 4040 undone it fails.
