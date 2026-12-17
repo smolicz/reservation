@@ -309,3 +309,40 @@ The full suite on this tree, once, without `-n`: «2 failed, 11346 passed in 181
 test_heading_style's `test_in_chromium_the_styles_with_the_four_fonts` and
 `test_in_chromium_the_rows_keep_their_words_on_a_true_320_px_phone`, failing before this round
 and fixed in another worktree.
+
+## 5. Code review (Rulings 4761a…)
+
+A read-only review of 6cae641 (the full suite there: 11551 passed, 1 skipped) found no High
+finding, one Medium and five Low. It confirmed:
+- light palettes unchanged (48,114 compared);
+- a dark sweep of 87,480 palettes at every floor;
+- bounded loops, and a pure cache key;
+- 432 Chromium visits and axe-core, with no contrast failure;
+- the light band, the phone bar in every style and in forced colours, every re-pinned hash, and
+  the README and tour.
+
+The main session rules:
+
+- **4761a — Creams and warm greys keep the dark band (M1).** `dark_header` gave the light band to
+  any colour of chroma ≥ .02 in hues 50–120°, so `#989888` got a light band while `#989898` got a
+  dark one, and so did ivory against cream. The light band needs its own floor:
+  `LIGHT_BAND_CHROMA = .06`, which tan `#d2b48c` (C .064) still passes. Below it the dark band of
+  round 82 applies. A sweep case covers near-greys and off-whites, and pairs closer than ΔE .02
+  get the same kind of band. 4723's lemon cap at L .78 stands.
+- **4761b — The second colour's dark edge keeps its hue (L1, and 4760j).** On dark pages
+  `second_edge` is lifted in its own hue with the same function as 4701's link
+  (`_reach(second, WHITE, [card, bg], UI_MIN)`, or the round's own name for it). It is no longer
+  stepped towards white in sRGB. The floor stays 3:1: the spotlight date (19 px, weight 700) is
+  large text. The spec's 3.21 is corrected to the measured worst case, 3.02 (yellow with a navy
+  second colour on a plain dark page). The test walks that combination. Dark page pins move
+  only in `--second-edge`.
+- **4761c — §4 names its true base (L2).** The commits sit on eef1f93 (round 95 included), not
+  358c0e0, and the suite line is the reviewer's, 11551 passed.
+- **4761d — thumbs.py tidied (L3).** The stale «the tint's fallback» comment and the paper
+  palette that now equals the plain one go.
+- **4761e — The look sheet names the phone bar (L4).** Under «Buttons», one line with the two colours
+  the bar uses:
+  - English: «On phones the sign-up button at the foot of the screen is always filled.»
+  - German: «Auf dem Handy ist die Schaltfläche zum Anmelden unten am Bildschirm immer gefüllt.»
+- **4761f — The year chart keeps the hue too (L5).** `signups/year.py` lifts with
+  `lift_until(club, backgrounds, 7.0)` instead of stepping towards white.
