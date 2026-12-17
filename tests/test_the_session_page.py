@@ -626,3 +626,41 @@ def test_on_a_phone_tab_onto_the_bar_keeps_it_and_enter_brings_the_form(client):
         assert -1 < entered["form"]["top"] < entered["height"] / 2 and entered["y"] > on_the_bar["y"], (url, entered)
         in_the_form = seen["inTheForm"]
         assert in_the_form["focus"] == "form" and not in_the_form["shown"], (url, in_the_form)
+
+
+# Ruling 3452d: the home card's «+N more» opens every date on the page it leads to. Each page
+# without its form's token, and the language switch's way back (the page's own address, its
+# question included) the same.
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+OPENED = '<details class="all-dates" open>'
+
+
+def served(client, url, query=""):
+    html = CSRF.sub("", client.get(url + query, **EN).content.decode())
+    way_back = f'<input type="hidden" name="next" value="{url}{query}">'
+    assert html.count(way_back) == 1
+    return html.replace(way_back, "")
+
+
+def test_more_on_the_home_card_asks_for_every_date(client):
+    sessions = weekly(12)
+    html = client.get("/", **EN).content.decode()
+    more = re.search(r'<a class="date-chip date-more" href="([^"]+)">\+3 more</a>', html).group(1)
+    assert more == reverse("session_detail", args=[sessions[0].public_id]) + "?dates=all#other-dates"
+
+
+@pytest.mark.parametrize("query, opened", [
+    ("", False), ("?dates=all", True), ("?dates=All", False), ("?dates=1", False), ("?dates=", False),
+    ("?date=all", False), ("?dates=all+", False),
+])
+def test_all_dates_open_only_for_dates_all_and_nothing_else_changes(client, query, opened):
+    url = reverse("session_detail", args=[weekly(12)[0].public_id])
+    asked, plain = served(client, url, query), served(client, url)
+    assert asked.count(OPENED) == opened and asked.count('<details class="all-dates"') == 1
+    assert asked.replace(OPENED, '<details class="all-dates">') == plain
+
+
+def test_without_all_dates_the_question_changes_nothing(client):
+    url = reverse("session_detail", args=[weekly(5)[0].public_id])  # four others: no «All N dates»
+    asked = served(client, url, "?dates=all")
+    assert 'class="all-dates"' not in asked and asked == served(client, url)

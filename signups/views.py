@@ -249,8 +249,10 @@ def session_detail(request, public_id):
         "session": session,
         "session_categories": categories,
         "other_dates": others,
-        # With more than four, every one behind «All N dates» (Ruling 1963).
+        # With more than four, every one behind «All N dates» (Ruling 1963), open where the home
+        # card's «+N more» asks for them all (Ruling 3452d); any other value is ignored.
         "all_other_dates": every if len(every) > len(others) else [],
+        "all_dates_open": request.GET.get("dates") == "all",
         "more_sessions": more,
         # Each with its places left from the rows above, for its chips: no query (Ruling 3523).
         "more_rows": [(other, places[other.pk]) for other in more],

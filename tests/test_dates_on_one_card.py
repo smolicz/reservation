@@ -563,7 +563,8 @@ def test_at_most_eight_chips_then_more(client, in_2030):
     assert len(found) == 9
     assert [visible(chip) for chip in found[:8]] == [
         f"Thu {d}" for d in ("14 Mar", "21 Mar", "28 Mar", "4 Apr", "11 Apr", "18 Apr", "25 Apr", "2 May")]
-    assert found[8] == f'<a class="date-chip date-more" href="{url(sessions[0])}#other-dates">+3 more</a>'
+    # «All N dates» open there (Ruling 3452d).
+    assert found[8] == f'<a class="date-chip date-more" href="{url(sessions[0])}?dates=all#other-dates">+3 more</a>'
     assert 'id="s-' not in html
 
 
@@ -588,7 +589,7 @@ def test_with_the_first_under_way_more_leads_to_the_next_date(client):
     sessions = [make_session(title="Forest afternoon", place="Forest hut", starts_at=start + timedelta(weeks=n),
                              ends_at=start + timedelta(weeks=n, hours=2)) for n in range(11)]
     more = chips(home(client))[-1]
-    assert f'href="{url(sessions[1])}#other-dates"' in more
+    assert f'href="{url(sessions[1])}?dates=all#other-dates"' in more
     # That page has «Other dates».
     assert 'id="other-dates"' in client.get(url(sessions[1]), **EN).content.decode()
 
@@ -877,7 +878,7 @@ def test_more_sessions_elsewhere_keeps_the_real_dates(admin):
 
 # --- code review: every date can be reached (Ruling 1963) -------------------------------------
 
-ALL_DATES = re.compile(r'<details class="all-dates">.*?</details>', re.S)
+ALL_DATES = re.compile(r'<details class="all-dates"(?: open)?>.*?</details>', re.S)  # open: Ruling 3452d
 
 
 def first_list(block):
@@ -940,11 +941,11 @@ def test_every_date_of_a_year_of_weeks_can_be_reached(client):
     sessions = weekly(52)
     home_html = home(client)
     more = re.search(r'<a class="date-chip date-more" href="([^"]+)">\+43 more</a>', home_html).group(1)
-    assert more == f"{url(sessions[0])}#other-dates"
+    assert more == f"{url(sessions[0])}?dates=all#other-dates"
     html = client.get(more, **EN).content.decode()
     assert 'id="other-dates"' in html
     disclosure = ALL_DATES.search(html).group(0)
-    assert ">All 51 dates</summary>" in disclosure
+    assert ">All 51 dates</summary>" in disclosure and disclosure.startswith('<details class="all-dates" open>')
     reached = {url(sessions[0])} | set(hrefs(disclosure))
     assert reached == {url(s) for s in sessions}
 
@@ -985,7 +986,7 @@ def test_the_overview_s_hint_stays_and_more_says_how_many(client):
     html = home(client)
     assert "More months are in the list below." in html
     more = re.search(r'<a class="date-chip date-more" href="([^"]+)">\+21 more</a>', html).group(1)
-    assert more == f"{url(sessions[0])}#other-dates"
+    assert more == f"{url(sessions[0])}?dates=all#other-dates"
 
 
 def test_a_spotlight_first_of_three_with_the_overview_keeps_ids_unique(client):
@@ -1041,9 +1042,9 @@ def test_ids_stay_unique_and_every_date_of_a_kind_is_reached(client, seed):
                 continue
             block = card_block(html, session)
             reached = {url(session), *hrefs(block)}
-            more = re.search(r'class="date-chip date-more" href="([^"#]+)#other-dates"', block)
+            more = re.search(r'class="date-chip date-more" href="([^"?#]+)\?dates=all#other-dates"', block)
             if more:
-                page_html = client.get(more.group(1), **EN).content.decode()
+                page_html = client.get(more.group(1) + "?dates=all", **EN).content.decode()
                 assert 'id="other-dates"' in page_html, (seed, query)
                 page_ids = re.findall(r' id="([^"]+)"', page_html)
                 assert len(page_ids) == len(set(page_ids)), (seed, query)
