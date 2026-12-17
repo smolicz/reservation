@@ -989,7 +989,9 @@ def test_each_style_draws_the_bar_in_its_colours(background, dark_mode):
     light, dark = build_palettes("#e4572e", tinted=background == "tinted", coloured_header=True,
                                  glow=background == "glow")
     palette, towards = (dark, WHITE) if dark_mode == "on" else (light, BLACK)
-    tint, _hover, _ink = button_tint(palette, towards, background == "paper")
+    # The tint from the page's own palette, paper's on paper (Ruling 3954c); the rest as before.
+    on_paper = build_palettes("#e4572e", coloured_header=True, paper=True)[1 if dark_mode == "on" else 0]
+    tint, _hover, _ink = button_tint(on_paper if background == "paper" else palette, towards, background == "paper")
     expected = {"tinted": {"fill": tint},
                 "outlined": {"fill": palette.card, "ring": palette.edge},
                 "bold": {"fill": palette.accent, "ring": palette.text, "drop": palette.edge}}
@@ -999,6 +1001,21 @@ def test_each_style_draws_the_bar_in_its_colours(background, dark_mode):
         drawn = properties(found)
         assert {name: drawn[name] for name in ("fill", "ring", "drop") if name in drawn} == colours
         assert drawn["accent"] == palette.accent  # the club colour itself as before
+
+
+@pytest.mark.parametrize("header", ["light", "colour"])
+def test_on_paper_the_pictures_tint_is_the_pages(header):
+    """Ruling 3954c: where no share of the club colour stands out, the tint is the link's, and on
+    paper the page's link is stepped for the grain; the picture takes the tint from that palette.
+    Before, #00ff88 was drawn #dbede5 against the page's #e0ece7 (1,066 of 16,384 cases)."""
+    look = {**THUMB_BASE, "accent": "#00ff88", "background": "paper", "header": header}
+    assert properties(look_thumb({**look, "buttons": "tinted"}))["fill"] == "#e0ece7"
+    light, _dark = build_palettes("#00ff88", coloured_header=header == "colour", paper=True)
+    assert button_tint(light, BLACK, True)[0] == "#e0ece7"
+    # Only the tint: the picture's other colours are the plain palette's, as before.
+    plain = properties(look_thumb({**look, "buttons": "filled"}))
+    assert {name: value for name, value in properties(look_thumb({**look, "buttons": "tinted"})).items()
+            if name != "fill"} == plain
 
 
 def test_the_ready_made_pictures_are_filled():

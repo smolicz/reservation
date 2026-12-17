@@ -55,8 +55,12 @@ def look_thumb(values: dict) -> dict:
                 ("text", palette.text), ("accent", palette.accent)]
     buttons = values.get("buttons")
     if buttons == Appearance.ButtonStyle.TINTED:  # the pages' own tint (Ruling 3930)
-        tint, _hover, _ink = button_tint(palette, WHITE if always_dark else BLACK,
-                                         background == Appearance.Background.PAPER)
+        paper = background == Appearance.Background.PAPER
+        # On paper from the page's palette, whose link (the tint's fallback) is stepped for the
+        # grain; the picture's other colours stay plain (Ruling 3954c).
+        pages = build_palettes(accent, coloured_header=coloured, second=second or None,
+                               paper=True)[1 if always_dark else 0] if paper else palette
+        tint, _hover, _ink = button_tint(pages, WHITE if always_dark else BLACK, paper)
         colours.append(("fill", tint))
     elif buttons == Appearance.ButtonStyle.OUTLINED:  # the card through it, a line as the pages'
         colours += [("fill", palette.card), ("ring", palette.edge)]
