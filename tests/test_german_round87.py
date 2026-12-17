@@ -11,7 +11,7 @@ from tests.test_appearance_admin import CHANGE_URL, set_appearance
 from theming.forms import AppearanceForm
 from theming.models import Appearance
 
-pytestmark = [pytest.mark.django_db, pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 LABEL = "Farben der Bilder bei den Anlässen"
 HELP = ("Vom Browser gezeichnet: Die Dateien bleiben, wie sie sind. Linkvorschauen, E-Mails, Plakat und Programm "

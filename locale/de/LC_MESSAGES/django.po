@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 08:18+0100\n"
+"POT-Creation-Date: 2026-12-17 08:28+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3641,6 +3641,18 @@ msgstr ""
 "Mit «Erste Zeile als Überschrift» erscheint die erste Zeile des "
 "Begrüssungstexts gross, in der Schrift für Überschriften; die weiteren "
 "Zeilen folgen in der üblichen Grösse. Eine kurze erste Zeile wirkt am besten."
+
+#. Translators: the editor's choice of how the sessions' pictures are coloured on the members' pages.
+msgid "Colours of the session pictures"
+msgstr "Farben der Bilder bei den Anlässen"
+
+#. Translators: help for that choice; "as taken" means as the photos were taken, untouched.
+msgid ""
+"Drawn by the browser: the files stay as they are. Link previews, emails, the "
+"poster and the programme show the pictures as taken."
+msgstr ""
+"Vom Browser gezeichnet: Die Dateien bleiben, wie sie sind. Linkvorschauen, E-"
+"Mails, Plakat und Programm zeigen die Bilder wie aufgenommen."
 
 msgid "appearance"
 msgstr "Erscheinungsbild"
