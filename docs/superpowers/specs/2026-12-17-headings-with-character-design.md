@@ -519,3 +519,62 @@ shuffle decision (4344); the 100-character club name test (4329).
 Untouched on purpose: look-mix.js, look-thumb.css, thumbs.py, look_check.py, plans.py, history.py,
 compare.js, pick.js, context.py, views.py, presets.py, site.css, every email, the poster, the
 programme, share pictures, link cards, icons.
+
+## 4. What the builder decided (Rulings 4370a–4370l)
+
+- **4370a — the name stays `heading_style`.** `, "heading_style"` is 17 bytes, not 16 as 4343
+  counted; with «eight» → «nine» (−1) appearance-admin.js is **17,576 of 17,600**, 24 bytes left.
+  Round 87 left 40 bytes, more than 4362's 25, so the fallback `headings` does not apply and the
+  cap stays. The file's length and sha256 are re-pinned where pinned (test_button_style,
+  test_card_style, test_editor_sections, test_header_edge, test_motion, test_own_styles,
+  test_session_picture_colours), and every literal `const looks = […]` line.
+- **4370b — order of building.** `Theme.heading_style` and `theme_from`, the Letters fieldset and
+  the change form's `data-heading_style` came with task 1: the sixteen-value tests of saved
+  styles and earlier looks need them. Task 4 added the rest of the editor.
+- **4370c — `:where()` in the shared capitals rule.** In Chromium, 4328's `:is(h1, h2…,
+  .welcome-lead:not(.long))` took the weight of its heaviest argument (0,3,1) and beat the rules
+  after it, so section headings, session names and the club's name all got .04em. With `:where()`
+  the shared rule weighs only `html[data-headings=capitals]`, and each later rule keeps its own
+  tracking (h2 and the club's name .06em, titles .03em) as 4328 means. headings.css is **1,269 of
+  1,300 bytes** with its one-line comment; the cap is pinned in test_heading_style.py.
+- **4370d — the home list's month headings follow `h2`.** site.css's `.month` (1.05rem, muted)
+  loses to `html[data-headings=…] h2:not(.dates-label)`, so in Large they are 24 px at 800 and in
+  Capitals 17 px in capitals at .06em; their muted colour stays. 4322–4323 except only
+  `.dates-label`, so this is their reading. Standard keeps 16.8 px. The Chromium test measures
+  them on their own.
+- **4370e — what Chromium checks.** Three styles × the four fonts × both text sizes at 320 and
+  1280 px, on the home page (a 100-character club name in text, a welcome headline, the spotlight,
+  the month overview, a logo), a session page with «Other dates» and «More sessions», and the
+  confirmation page of «Fest in der Schulstraße»; a 200-character title is in the list. No page
+  scrolls sideways; sizes, weights and tracking are 4328's; capitals only where 4322–4323 say;
+  «Kinderflohmarkt» stays on one line wherever it shows (three times or more). Large leaves the
+  club's name at its usual 700, as 4322 says.
+- **4370f — the earlier looks.** `heading_style` stands first in `_NOT_IN_A_STYLE`, as in
+  `_DIFFERENCES` (the tuple is only asked «in or not»; labels follow `_DIFFERENCES`). Each of the
+  three labels has a `# Translators:` comment.
+- **4370g — the sheet's words.** The size steps start with «Headings: Standard / Large /
+  Capitals» (the label's msgid «Headings», the choices' own msgids). Large and Capitals say «extra
+  bold» for weight 800, beside round 86's «bold» for 750–700, so there are four new msgids:
+  «%(size)s px, extra bold (%(phone)s px on phones)», «%(size)s px, extra bold», and both with «,
+  in capitals». test_german_round88.py proposes «extrafett» and «in Grossbuchstaben» for them,
+  after round 86's «fett» and «auf Handys»; the spec gave no German for these. The sheet names the
+  style; it does not wear it (an organisers' page, 4325).
+- **4370h — the A4 worst case has capitals.** Ruling 4144's `WORST` gains
+  `heading_style="capitals"`, the longest size steps. In print at A4 width it measures 239 mm in
+  English and 259 mm in German (with the new msgids still English) of 267 mm, the same as with
+  Standard: the page grows by nothing.
+- **4370i — «Try a new look» is left as it was.** test_look_mix.py's `CURRENT` keeps fifteen
+  values: adding the 16th changes the 1,200 draws' digests although look-mix.js never reads it.
+  The test of 4344 puts the select on the page itself (Large or Capitals), presses five times with
+  the letters free and then Back: the fonts change, the headings and their events never do. That
+  test and «the editor's previews open with the style» passed before task 4; they guard what
+  4344 and `LOOK` already gave.
+- **4370j — the poster and the programme.** They write their own `text-transform: uppercase`, so
+  the test does not look for the word: it renders them with Standard, Large and Capitals and
+  compares the bytes.
+- **4370k — round 84's old-lines test.** test_button_style.py's test that base.html's two lines
+  are still round 83's but for round 84 now also takes out round 88's attribute and link
+  (`ATTRIBUTE`, `LINK` from test_heading_style.py), as round 88's own test takes out round 84's.
+- **4370l — the field's place.** In the model and the form's `Meta.fields` it follows `buttons`
+  (as it ends `LOOK` and the look code); the editor shows it in Letters after «Font for
+  headings», which the fieldset decides.
