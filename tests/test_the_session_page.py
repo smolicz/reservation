@@ -630,7 +630,8 @@ def test_on_a_phone_tab_onto_the_bar_keeps_it_and_enter_brings_the_form(client):
         assert in_the_form["focus"] == "form" and not in_the_form["shown"], (url, in_the_form)
 
 
-# Ruling 3452d: the home card's «+N more» opens every date on the page it leads to. Each page
+# Ruling 3452d: the home card's «All N dates» (round 91; «+N more» before) opens every date on
+# the page it leads to. Each page
 # without its form's token, and the language switch's way back (the page's own address, its
 # question included) the same.
 CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
@@ -644,10 +645,10 @@ def served(client, url, query=""):
     return html.replace(way_back, "")
 
 
-def test_more_on_the_home_card_asks_for_every_date(client):
+def test_all_on_the_home_card_asks_for_every_date(client):
     sessions = weekly(12)
     html = client.get("/", **EN).content.decode()
-    more = re.search(r'<a class="date-chip date-more" href="([^"]+)">\+3 more</a>', html).group(1)
+    more = re.search(r'<a class="date-chip date-more" href="([^"]+)">All 11 dates</a>', html).group(1)
     assert more == reverse("session_detail", args=[sessions[0].public_id]) + "?dates=all#other-dates"
 
 

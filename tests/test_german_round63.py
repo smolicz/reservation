@@ -34,13 +34,13 @@ def test_the_card_s_chips_are_german(client, in_2030):
     found = chips(html)
     assert found[0].startswith("Do 14.3. 1 frei , Donnerstag, 14. März 2030,")
     assert found[1].startswith("Do 21.3. 20 frei")
-    assert found[-1] == "+5 weitere"
+    assert found[-1] == "Alle 13 Termine" and len(found) == 3  # round 91 (Ruling 4604)
 
 
-def test_one_more_date_is_german_too(client):
+def test_all_dates_on_the_card_is_german_too(client):
     weekly(10, max_people=20)
     html = client.get(reverse("home"), **DE).content.decode()
-    assert chips(html)[-1] == "+1 weitere"
+    assert chips(html)[-1] == "Alle 9 Termine"
 
 
 def test_the_session_page_s_other_dates_are_german(client, in_2030):

@@ -367,3 +367,107 @@ def test_on_a_phone_a_fifteen_letter_title_stays_whole_beside_the_tile(client, o
         assert len(seen) == 2, visit
         for title in seen:
             assert title["window"] == 320 and title["beside"] and title["lines"] == 1, (visit["site"], title)
+
+
+# --- task 3: the home page's series row, two chips and «All N dates» (Rulings 4604, 4628) ---------
+
+from html import unescape  # noqa: E402
+
+CHIP = re.compile(r'<a class="date-chip[^"]*"[^>]*>.*?</a>', re.S)
+SERIES = re.compile(r'<div class="more-dates">.*?</ul>\s*</div>', re.S)
+
+
+def visible(chip: str) -> str:
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", re.sub(r'<span class="vh">.*?</span>', "", chip, flags=re.S))).split())
+
+
+def a_series(count, first=None, **values):
+    """``count`` dates of one kind, a week apart, from Thursday 7 March 2030 at 15:00."""
+    first = first or at(2030, 3, 7)
+    return [make_session(**{"title": "Forest afternoon", "place": "Forest hut", **values,
+                            "starts_at": first + timedelta(weeks=n), "ends_at": first + timedelta(weeks=n, hours=2)})
+            for n in range(count)]
+
+
+def test_up_to_three_further_dates_are_all_chips(client, on_4_march_2030):
+    sessions = a_series(4)
+    (block,) = SERIES.findall(get(client, "/"))
+    found = CHIP.findall(block)
+    assert [visible(chip) for chip in found] == ["Thu 14 Mar", "Thu 21 Mar", "Thu 28 Mar"]
+    assert "date-more" not in block and [re.search(r'href="([^"]+)"', c).group(1) for c in found] == [
+        page_url(s) for s in sessions[1:]]
+
+
+@pytest.mark.parametrize("count", [5, 12])
+def test_more_than_three_are_two_chips_and_all_n_dates(client, on_4_march_2030, count):
+    sessions = a_series(count)
+    (block,) = SERIES.findall(get(client, "/"))
+    found = CHIP.findall(block)
+    assert [visible(chip) for chip in found] == ["Thu 14 Mar", "Thu 21 Mar", f"All {count - 1} dates"]
+    assert found[2] == (f'<a class="date-chip date-more" href="{page_url(sessions[0])}?dates=all#other-dates">'
+                        f"All {count - 1} dates</a>")
+    assert block.count("<li>") == 3 and 'id="s-' not in block
+    # That page's own «All N dates» says the same number, open (Ruling 3452d).
+    target = get(client, f"{page_url(sessions[0])}?dates=all")
+    if count - 1 > 4:
+        assert f'<details class="all-dates" open>' in target and f">All {count - 1} dates</summary>" in target
+    else:
+        assert "<details" not in target and target.count('class="date-chip"') == count - 1  # Ruling 4628
+
+
+def test_with_the_card_under_way_it_leads_to_the_next_date_and_counts_one_fewer(client):
+    now = timezone.now().replace(microsecond=0)
+    start = timezone.localtime(now - timedelta(minutes=30))
+    sessions = a_series(12, first=start)
+    (block,) = SERIES.findall(get(client, "/"))
+    more = CHIP.findall(block)[-1]
+    assert more == f'<a class="date-chip date-more" href="{page_url(sessions[1])}?dates=all#other-dates">All 10 dates</a>'
+    assert ">All 10 dates</summary>" in get(client, f"{page_url(sessions[1])}?dates=all")
+
+
+def test_with_the_overview_the_third_date_on_lands_on_the_all_chip(client, on_4_march_2030):
+    sessions = a_series(12)
+    set_appearance(month_overview=True)
+    html = get(client, "/")
+    (block,) = SERIES.findall(html)
+    found = CHIP.findall(block)
+    assert [re.search(r' id="([^"]+)"', chip).group(1) for chip in found[:2]] == [
+        f"s-{s.public_id}" for s in sessions[1:3]]
+    last = re.search(r'<li>((?:<span id="[^"]+"></span>)*)\s*<a class="date-chip date-more"', block)
+    assert re.findall(r'id="([^"]+)"', last.group(1)) == [f"s-{s.public_id}" for s in sessions[3:]]
+    for anchor in re.findall(r'href="#(s-[^"]+)"', html):
+        assert html.count(f'id="{anchor}"') == 1, anchor
+
+
+def test_the_spotlights_date_keeps_its_id_on_the_spotlight(client, on_4_march_2030):
+    sessions = a_series(12)
+    sessions[5].spotlight = True
+    sessions[5].save()
+    set_appearance(month_overview=True)
+    html = get(client, "/")
+    assert html.count(f'id="s-{sessions[5].public_id}"') == 1
+    assert f'<span id="s-{sessions[5].public_id}"></span>' not in html
+
+
+def test_picture_cards_have_the_same_series_row(client, on_4_march_2030):
+    sessions = a_series(12)
+    make_picture(sessions[0])
+    set_appearance(layout="cards")
+    (block,) = SERIES.findall(get(client, "/"))
+    assert [visible(chip) for chip in CHIP.findall(block)] == ["Thu 14 Mar", "Thu 21 Mar", "All 11 dates"]
+
+
+def test_the_german_home_page_says_alle_11_termine(client, on_4_march_2030):
+    """Ruling 4609: the existing words, «Alle %(count)s Termine», no new msgid."""
+    a_series(12)
+    (block,) = SERIES.findall(get(client, "/", DE))
+    assert [visible(chip) for chip in CHIP.findall(block)] == ["Do 14.3.", "Do 21.3.", "Alle 11 Termine"]
+
+
+def test_the_partial_reuses_the_words_with_a_comment_and_drops_more():
+    partial = (TEMPLATES / "_more_dates.html").read_text(encoding="utf-8")
+    assert "+{{ count }} more" not in partial and "4604" in partial
+    words = "All {{ count }} dates{% plural %}All {{ count }} dates{% endblocktranslate %}"
+    assert partial.count(words) == 2  # the home page's chip and the session page's summary
+    assert re.search(r"\{# Translators: on the home page, the last chip under a card when it shows only the first "
+                     r"two further dates: a link to every date, e\.g\. \"All 11 dates\"\. #\}\n", partial)

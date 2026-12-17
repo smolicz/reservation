@@ -495,6 +495,11 @@ def test_the_chips_words(client, in_2030):
         session.max_people = None
         session.save()
     html = home(client)
+    # Two chips and «All 4 dates» under the card since round 91 (Ruling 4604); the four chips' words
+    # as the card's own page shows them, the same partial (Ruling 1963).
+    assert [visible(chip) for chip in chips(html)] == ["Thu 14 Mar 3 left", "Thu 21 Mar Waiting list", "All 4 dates"]
+    assert roomy.title in html
+    html = page(client, roomy)
     found = chips(html)
     assert [visible(chip) for chip in found] == [
         "Thu 14 Mar 3 left", "Thu 21 Mar Waiting list", "Thu 28 Mar", "Thu 4 Apr 1 left"]
@@ -507,7 +512,6 @@ def test_the_chips_words(client, in_2030):
     assert '<span class="date-state chip-few">3 left</span>' in found[0]  # Ruling 3521
     assert '<span class="date-state chip-wait">Waiting list</span>' in found[1]
     assert "date-state" not in found[2]
-    assert roomy.title in html
 
 
 def test_more_than_three_left_has_no_colour(client, in_2030):
@@ -556,29 +560,30 @@ def test_the_spotlights_date_keeps_its_id_on_the_spotlight(client):
         assert html.count(f'id="{anchor}"') == 1, anchor
 
 
-def test_at_most_eight_chips_then_more(client, in_2030):
+def test_two_chips_then_all_dates(client, in_2030):
+    # Two chips and «All N dates» from four further dates on since round 91 (Ruling 4604; at most
+    # eight and «+N more» before, 1902).
     sessions = weekly(12)
     html = home(client)
     found = chips(html)
-    assert len(found) == 9
-    assert [visible(chip) for chip in found[:8]] == [
-        f"Thu {d}" for d in ("14 Mar", "21 Mar", "28 Mar", "4 Apr", "11 Apr", "18 Apr", "25 Apr", "2 May")]
+    assert len(found) == 3
+    assert [visible(chip) for chip in found[:2]] == ["Thu 14 Mar", "Thu 21 Mar"]
     # «All N dates» open there (Ruling 3452d).
-    assert found[8] == f'<a class="date-chip date-more" href="{url(sessions[0])}?dates=all#other-dates">+3 more</a>'
+    assert found[2] == f'<a class="date-chip date-more" href="{url(sessions[0])}?dates=all#other-dates">All 11 dates</a>'
     assert 'id="s-' not in html
 
 
-def test_one_more_is_singular(client):
+def test_all_dates_counts_every_further_date(client):
     weekly(10)
-    assert visible(chips(home(client))[-1]) == "+1 more"
+    assert visible(chips(home(client))[-1]) == "All 9 dates"
 
 
-def test_more_dates_land_on_the_more_chip_with_the_overview(client):
+def test_more_dates_land_on_the_all_chip_with_the_overview(client):
     sessions = weekly(12)
     set_appearance(month_overview=True)
     html = home(client)
     more = re.search(r"<li>((?:<span id=\"[^\"]+\"></span>)*)\s*<a class=\"date-chip date-more\"", html)
-    assert re.findall(r'id="([^"]+)"', more.group(1)) == [f"s-{s.public_id}" for s in sessions[9:]]
+    assert re.findall(r'id="([^"]+)"', more.group(1)) == [f"s-{s.public_id}" for s in sessions[3:]]
     for anchor in re.findall(r'href="#(s-[^"]+)"', html):
         assert html.count(f'id="{anchor}"') == 1, anchor
 
@@ -936,11 +941,11 @@ def test_page_dates_others_need_no_disclosure(client):
 
 
 def test_every_date_of_a_year_of_weeks_can_be_reached(client):
-    # A weekly afternoon all year: the card shows eight chips, and «+43 more» leads to the
-    # first date's page, whose «All 51 dates» holds every other date.
+    # A weekly afternoon all year: the card shows two chips, and «All 51 dates» leads to the
+    # first date's page, whose «All 51 dates» holds every other date (Ruling 4604).
     sessions = weekly(52)
     home_html = home(client)
-    more = re.search(r'<a class="date-chip date-more" href="([^"]+)">\+43 more</a>', home_html).group(1)
+    more = re.search(r'<a class="date-chip date-more" href="([^"]+)">All 51 dates</a>', home_html).group(1)
     assert more == f"{url(sessions[0])}?dates=all#other-dates"
     html = client.get(more, **EN).content.decode()
     assert 'id="other-dates"' in html
@@ -978,14 +983,14 @@ def test_the_sheet_opens_all_dates_in_place_of_the_twelve():
     assert "transition" not in css and "animation" not in css  # nothing moves
 
 
-def test_the_overview_s_hint_stays_and_more_says_how_many(client):
+def test_the_overview_s_hint_stays_and_all_says_how_many(client):
     # Ruling 1963b: «More months are in the list below» (Ruling 922) stays. A kind's later
-    # dates sit one step away, behind «+N more», which says how many.
+    # dates sit one step away, behind «All N dates», which says how many (Ruling 4604).
     sessions = weekly(30)
     set_appearance(month_overview=True)
     html = home(client)
     assert "More months are in the list below." in html
-    more = re.search(r'<a class="date-chip date-more" href="([^"]+)">\+21 more</a>', html).group(1)
+    more = re.search(r'<a class="date-chip date-more" href="([^"]+)">All 29 dates</a>', html).group(1)
     assert more == f"{url(sessions[0])}?dates=all#other-dates"
 
 
