@@ -311,7 +311,7 @@ def test_confirm_html_has_the_same_sentences(english):
         "Saturday, March 6, 2027, 14:00–16:00",
         "Community hall",
         "CHF 5 per family",
-        "Adults: 1 · Children: 2",
+        "Adults: 1 ·&nbsp;Children: 2",  # Ruling 2952f
         "If your plans change, deregister or change the numbers here:",
         "Change or deregister",
         "Please note: deregistering less than 24 hours before the start, or not turning up, is recorded.",
@@ -335,7 +335,7 @@ def test_moved_up_html_has_the_same_sentences(english):
         "A place has become free and it is yours: you are now signed up for this session.",
         "Play afternoon",
         "Community hall",
-        "Adults: 1 · Children: 2",
+        "Adults: 1 ·&nbsp;Children: 2",  # Ruling 2952f
         "If you cannot come after all, please deregister so the next family can have the place:",
         "Please note: deregistering less than 24 hours before the start, or not turning up, is recorded.",
         "You are receiving this email because this address was used to sign up for Play afternoon.",
@@ -363,7 +363,7 @@ def test_reminder_html_has_the_same_sentences(english):
         "A reminder: you have a place in this session.",
         "Play afternoon",
         "Community hall",
-        "Adults: 1 · Children: 2",
+        "Adults: 1 ·&nbsp;Children: 2",  # Ruling 2952f
         "If you cannot come, please deregister by Friday, March 5, 2027, 14:00, "
         "so the next family can have the place:",
         "Please note: deregistering less than 24 hours before the start, or not turning up, is recorded.",
@@ -400,6 +400,20 @@ def test_other_kinds_have_their_sentences(english, kind, phrases):
     for phrase in phrases + ["Hello Anna,", "Community hall", "Family Club", "You are receiving"]:
         assert phrase in html, phrase
     assert "Adults: 1" not in html  # only the confirmation states the party size
+
+
+@pytest.mark.parametrize("language, line", [
+    ("en", "Adults: 1 ·&nbsp;Children: 2"),
+    ("de", "Erwachsene: 1 ·&nbsp;Kinder: 2"),
+])
+@pytest.mark.parametrize("kind", [messages.CONFIRM, messages.MOVED_UP, messages.REMINDER])
+def test_the_party_lines_dot_keeps_with_what_follows(english, kind, language, line):
+    """Ruling 2952f: in the HTML part the dot of the party line keeps a no-break space after it
+    (Ruling 2930), in the translated line as it is; the text part keeps its plain space."""
+    english.LANGUAGE_CODE = language
+    message = build(kind, fixed_signup())
+    assert message.html.count(line + "</td>") == 1
+    assert line.replace("&nbsp;", " ") + "\n" in message.body and "\u00a0" not in message.body
 
 
 def test_fee_row_only_with_a_fee(english):

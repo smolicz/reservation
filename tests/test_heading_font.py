@@ -406,11 +406,24 @@ def email_html(kind, signup=None):
     return messages.build_message(kind, signup or fixed_signup(), note=DEFAULT_NOTE).html
 
 
+PARTY_DOT = re.compile(r"(>Adults: \d+ ·)&nbsp;(Children: \d+</td>)")
+
+
+def email_before_round_74(kind, html):
+    """The email as before round 74: the no-break space after the dot of the party line (Ruling
+    2952f) a space again, found exactly once in the emails that state the party and nowhere
+    else, so the hashes still say that nothing else changed."""
+    html, found = PARTY_DOT.subn(r"\1 \2", html)
+    assert found == (kind in (messages.CONFIRM, messages.MOVED_UP, messages.REMINDER))
+    return html
+
+
 @pytest.mark.parametrize("font", ["standard", "classic", "legible"])
 def test_with_same_every_email_is_byte_for_byte_as_before(mail_settings, font):
     set_appearance(font=font, heading_font="same")
     signup = fixed_signup()
-    found = {kind: hashlib.sha256(email_html(kind, signup).encode()).hexdigest()[:16] for kind in KINDS}
+    found = {kind: hashlib.sha256(email_before_round_74(kind, email_html(kind, signup)).encode()).hexdigest()[:16]
+             for kind in KINDS}
     assert found == EMAIL_SNAPSHOTS[font]
 
 
