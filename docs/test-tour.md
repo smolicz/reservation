@@ -105,9 +105,10 @@ form, and **See the previews** at the top jumps there.
    in the club colour, then a thick line in the text colour with a solid shadow; in the
    dark preview too, always readable. Save one and open a session page on a phone: the
    bar at the bottom stays solid, and with a keyboard its focus ring shows. With
-   **Outlined**, **Back to the session** after signing up has a thinner line than the
-   main button. A ready-made style keeps your choice, and **Try a new look** gives bold
-   buttons only with bold cards. Printed, the buttons are hidden as before.
+   **Outlined**, on the page the confirmation link opens, **Change or deregister** has a
+   thinner line than **Add to calendar** above it. A ready-made style keeps your choice,
+   and **Try a new look** gives bold buttons only with bold cards. Printed, the buttons
+   show as before: only the forms, the phone's bar and the spotlight's button are left out.
    Then **Motion when scrolling** (after **Buttons**): choose **Rise** and save; the
    previews stay still, so open the real home page on a phone and scroll.
    **Expect:** each session fades in and rises a little as it comes into view; with the

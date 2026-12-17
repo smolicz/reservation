@@ -605,10 +605,11 @@ previews** at the top.
   still stands out) or **Bold** (a thick line in the text colour and a solid
   shadow in the club colour, like the bold cards). The shades are worked out
   from the club colour so the words stay readable, on the light and the dark
-  pages. Printed pages hide the buttons as before, and visitors who use
-  high-contrast colours see their system's buttons with a line. The
-  ready-made styles leave this choice as it is, and **Try a new look** picks
-  bold buttons only together with bold cards.
+  pages. Printed pages show the buttons as before (printing leaves out only
+  the forms, the bar at the foot of a phone's screen and the spotlight's
+  button), and visitors who use high-contrast colours see their system's
+  buttons with a line. The ready-made styles leave this choice as it is, and
+  **Try a new look** picks bold buttons only together with bold cards.
 - **Layout of the home page:** **List** (the default) shows the sessions one
   below the other. **Picture cards** shows each session's picture large,
   with the date on its edge and the details below it, in up to three columns
