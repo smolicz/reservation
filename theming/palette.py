@@ -1,7 +1,7 @@
 """Accessible colour palettes derived from one club colour (WCAG 2.2 AA), an optional
 second colour for the date tiles and the chosen category (round 27), the soft glow's two
-colours (round 59), the colours that read on paper's grain (round 67), and how far apart two
-colours look (round 78)."""
+colours (round 59), the colours that read on paper's grain (round 67), how far apart two
+colours look (round 78), and the dark header in the club's colour (round 82)."""
 
 import math
 import re
@@ -37,6 +37,12 @@ GLOW_DARK_PERCENTS = range(14, 5, -1)
 # ``s + o`` of the colour matrix in theming/static/theming/textures/paper.svg and paper-dark.svg
 # (a test reads both from the files, so the contrast check and the picture never drift apart).
 PAPER_ALPHA = (0.165, 0.143)
+# The club-colour header on a dark page (Rulings 3701, 3701a, 3701b): in OKLCH, the club colour's
+# hue and chroma at no more than this lightness; a colour of less chroma than GREY_CHROMA counts
+# as grey; and at least DARK_BAND_FLOOR from the cards and the page.
+DARK_BAND_LIGHTNESS = 0.45
+GREY_CHROMA = 0.02
+DARK_BAND_FLOOR = 1.5
 
 _HEX_RE = re.compile(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 _MAX_STEPS = 50  # 50 steps of 2 % reach pure black/white
@@ -93,6 +99,47 @@ def colour_distance(a: str, b: str) -> float:
     return math.dist(_oklab(normalize_hex(a)), _oklab(normalize_hex(b)))
 
 
+def _oklch(colour: str) -> tuple[float, float, float]:
+    """A ``#rrggbb`` colour in OKLCH: lightness (0-1), chroma, and hue in degrees (0-360)."""
+    lightness, a, b = _oklab(colour)
+    return lightness, math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360
+
+
+def _srgb(lightness: float, chroma: float, hue: float) -> str | None:
+    """An OKLCH colour as ``#rrggbb``, or None outside the sRGB gamut (Ottosson's inverse
+    matrices, the standard sRGB transfer)."""
+    a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+    l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s = (lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    linear = (
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+    )
+    if not all(-0.0005 <= x <= 1.0005 for x in linear):
+        return None
+    encoded = (12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055
+               for x in (min(1.0, max(0.0, x)) for x in linear))
+    return "#%02x%02x%02x" % tuple(round(255 * x) for x in encoded)
+
+
+def _oklch_colour(lightness: float, chroma: float, hue: float) -> str:
+    """``_srgb``, the chroma lowered by bisection, if need be, until the colour is in the gamut:
+    lightness and hue stay."""
+    found = _srgb(lightness, chroma, hue)
+    if found is not None:
+        return found
+    low, high = 0.0, chroma
+    for _ in range(24):
+        mid = (low + high) / 2
+        if _srgb(lightness, mid, hue) is None:
+            high = mid
+        else:
+            low = mid
+    return _srgb(lightness, low, hue) or _srgb(lightness, 0.0, hue)
+
+
 def mix(a: str, b: str, amount: float) -> str:
     """Blend per channel; ``amount`` is the share of ``a``."""
     parts = (
@@ -136,6 +183,46 @@ def step_until(colour: str, towards: str, backgrounds, minimum: float = TEXT_MIN
         if all(contrast(candidate, bg) >= minimum for bg in backgrounds):
             return candidate
     return towards
+
+
+def _stands_out(band: str, bg: str) -> bool:
+    return contrast(band, bg) >= DARK_BAND_FLOOR and contrast(band, DARK_CARD) >= DARK_BAND_FLOOR
+
+
+@lru_cache(maxsize=64)  # the pages build their theme per request
+def dark_band(accent: str, bg: str) -> str:
+    """The club-colour header on a dark page (Rulings 3701, 3701a, 3701b), in OKLCH: the club
+    colour's hue, and its chroma as the gamut allows; a grey (chroma below GREY_CHROMA) stays grey.
+    The lightness the lowest of the club colour's, DARK_BAND_LIGHTNESS and the highest at which the
+    page's text keeps 4.5:1 on it, found by bisection on the colour as drawn. Then the floor: if it
+    is not DARK_BAND_FLOOR from the cards (the notice band, Ruling 3702) and the page, the lightness
+    is raised, by bisection, to the lowest that is, in the same hue and chroma (Ruling 3750a)."""
+    lightness, chroma, hue = _oklch(accent)
+    if chroma < GREY_CHROMA:
+        chroma = 0.0
+    high = min(lightness, DARK_BAND_LIGHTNESS)
+    band = _oklch_colour(high, chroma, hue)
+    if contrast(DARK_TEXT, band) < TEXT_MIN:
+        low = 0.0
+        for _ in range(24):
+            mid = (low + high) / 2
+            if contrast(DARK_TEXT, _oklch_colour(mid, chroma, hue)) >= TEXT_MIN:
+                low = mid
+            else:
+                high = mid
+        high = low
+        band = _oklch_colour(low, chroma, hue)
+    if not _stands_out(band, bg):
+        # Below the cards' luminance nothing reaches the floor; above it, the higher the lighter.
+        low, high = high, 1.0
+        for _ in range(24):
+            mid = (low + high) / 2
+            if _stands_out(_oklch_colour(mid, chroma, hue), bg):
+                high = mid
+            else:
+                low = mid
+        band = _oklch_colour(high, chroma, hue)
+    return band
 
 
 def pattern_colour(header: str, on_header: str, targets) -> str:
@@ -192,8 +279,8 @@ def _dark(accent: str, tinted: bool, coloured_header: bool) -> Palette:
     link = step_until(accent, WHITE, [bg, DARK_CARD])
     header, on_header = DARK_CARD, DARK_TEXT
     if coloured_header:
-        # A deep tinted band, lifted until it stands out from the page.
-        header = step_until(mix(accent, bg, 0.3), WHITE, [bg], 1.2)
+        # The club colour, deepened only as far as needed (Ruling 3701).
+        header = dark_band(accent, bg)
         on_header = step_until(DARK_TEXT, WHITE, [header])
     return Palette(
         bg=bg, card=DARK_CARD, text=DARK_TEXT, muted=DARK_MUTED,

@@ -221,10 +221,12 @@ LOOKS = {
     "black": {"accent": "#111111"},
 }
 # sha256 of all_css() for each look, taken before this round: soft writes every byte as before.
+# Berry and alpine re-pinned for Ruling 3701 (round 82): a diff of all_css() before and after shows
+# only the dark --header and --pattern of their club-colour header changed.
 CSS_BEFORE = {
     "default": "bb14fac9337d2877862f3889fa243c535c6ba601a4de9c685b6791f69062a00f",
-    "berry": "2aca6e05ce9f7d718865f6986c0a9d89a509f62a69b15ffcdfc4c2f26d3906d5",
-    "alpine": "7eda9fa02052de64b286b222349714cf188414f2f5730d6c8ac5ee7faced04d0",
+    "berry": "9e7b9639f5a5419ff85e9869fd34a56d9a199e93ea9b0215ab3861efa9817e64",
+    "alpine": "7db59a6be116a6286fa3c25fcf9b49c271133fb4ec4dd3235cf95b47fc0d6ff2",
     "sunny": "84f2660e57c5a61e3355928bd7d2adc3e10dbcbf89e288f815f48899c27846e6",
     "black": "facd733c80672f5c38290ee894605e9a912f53fd0f5388236c2e741c9de224e6",
 }

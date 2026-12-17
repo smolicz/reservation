@@ -339,17 +339,20 @@ LIGHT_TILE, DARK_TILE = static("theming/textures/paper.svg"), static("theming/te
 ALPINE = {"accent": "#1f4e8c", "second_colour": "#d52b1e", "font": "modern", "heading_font": "classic",
           "header": "colour", "background": "paper"}
 # sha256 of all_css() for test_card_style's five looks with each of the three earlier backgrounds,
-# and of their organiser area's CSS, taken before this round by a script and pasted in.
+# and of their organiser area's CSS, taken before this round by a script and pasted in. Berry's
+# and alpine's six re-pinned for Ruling 3701 (round 82): a diff of all_css() before and after shows
+# only the dark --header and --pattern of their club-colour header changed; the organiser area's
+# are as before.
 BEFORE = {
     "default-plain": "bb14fac9337d2877862f3889fa243c535c6ba601a4de9c685b6791f69062a00f",
     "default-tinted": "4a3dc5d9b71eba721bfbf1aaff7c78875699d3ce42c1c387baebf5ea1219f0f8",
     "default-glow": "d91fe96ba2ef800f96697ef40c7bafeb619dae5c59da74931f88497a16407ac3",
-    "berry-plain": "8b0e93124b4282964bf86c05c0e2100c62ec172c1076ba2686bf51fbcbe65374",
-    "berry-tinted": "2aca6e05ce9f7d718865f6986c0a9d89a509f62a69b15ffcdfc4c2f26d3906d5",
-    "berry-glow": "28f6a1875712f87775a54872412c3589fcd9f514e08d72a584198afb1752350f",
-    "alpine-plain": "7eda9fa02052de64b286b222349714cf188414f2f5730d6c8ac5ee7faced04d0",
-    "alpine-tinted": "ddece87945b6da0da997142b4052d77dea6d18f54ac87959c30fa96a0701977b",
-    "alpine-glow": "5417e6dedd347fb6509c2e2200adccd40f76132a04782b6b6204168bab23b60f",
+    "berry-plain": "8346f32e27eaddf4fe7735cc5103dd7571761227eadc889689ab413494b65393",
+    "berry-tinted": "9e7b9639f5a5419ff85e9869fd34a56d9a199e93ea9b0215ab3861efa9817e64",
+    "berry-glow": "0f1998e266e674b9076c1082d424420855a365906079cf0fa67ab977ee2efecd",
+    "alpine-plain": "7db59a6be116a6286fa3c25fcf9b49c271133fb4ec4dd3235cf95b47fc0d6ff2",
+    "alpine-tinted": "0d832017118c92a64908b59213041cc2a8b6aea4b18870ea45a8a0342435b2bb",
+    "alpine-glow": "6d2b64b05f792daa43e069da962aa7d9a29bdec52b8a5c4cf8d8b2129c5b4aa7",
     "sunny-plain": "bc648ba2b8dc183e61d83e71a3ff23691d8f0a8769273766ed4deb7e848d36de",
     "sunny-tinted": "84f2660e57c5a61e3355928bd7d2adc3e10dbcbf89e288f815f48899c27846e6",
     "sunny-glow": "9315fff502cb45b8b167552b7d45edf1066d71931dce0b22ca2126e341d8c1af",
