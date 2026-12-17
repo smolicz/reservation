@@ -440,3 +440,335 @@ def test_filled_and_bold_add_nothing_to_the_themes_css(style):
                  {"accent": "#1d5fa8", "background": "glow", "card_style": "bold"}):
         assert all_css({**look, "buttons": style}) == all_css(look)
         assert "--btn-" not in all_css({**look, "buttons": style})
+
+
+# --- the page: the attribute and the sheet (Rulings 3924, 3925, 3925a; plan task 4) -------------
+
+from django.conf import settings as django_settings  # noqa: E402
+from django.core.cache import cache  # noqa: E402
+from django.templatetags.static import static  # noqa: E402
+from django.test import override_settings  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from tests.factories import make_session, make_signup  # noqa: E402
+from tests.test_appearance_admin import PREVIEW_URL  # noqa: E402
+from tests.test_card_style import rules  # noqa: E402
+from theming.theme import current_theme  # noqa: E402
+
+BASE_HTML = ROOT / "signups/templates/signups/base.html"
+BUTTONS_CSS = ROOT / "signups/static/signups/buttons.css"
+SHEET = f'<link rel="stylesheet" href="{static("signups/buttons.css")}">'
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+# base.html's two lines as round 83 left them: the filled pages are rendered from them too.
+OLD_HTML = (
+    '<html lang="{{ LANGUAGE_CODE }}"{% if preview_mode %} data-mode="{{ preview_mode }}"{% elif theme.mode != "auto" %}'
+    ' data-mode="{{ theme.mode }}"{% endif %}{% if theme.motion != "none" %} data-motion="{{ theme.motion }}"{% endif %}>\n'
+)
+OLD_HEAD = (
+    '  {% block scripts %}{% endblock %}{% if theme.edge and theme.edge != "straight" %}'
+    "<link rel=\"stylesheet\" href=\"{% static 'signups/edge.css' %}\">{% endif %}{% block motion %}{% endblock %}\n"
+)
+FILLED_LOOKS = [
+    {"buttons": "filled"},
+    {"buttons": "filled", "card_style": "bold", "header": "colour", "edge": "wave", "motion": "rise"},
+    {"buttons": "glossy", "background": "paper", "dark_mode": "on"},  # a value this version does not know
+]
+
+
+def line_of(source, start):
+    begin = source.index(start)
+    begin = source.rindex("\n", 0, begin) + 1
+    return source[begin:source.index("\n", begin) + 1]
+
+
+def old_base():
+    """Templates whose signups/base.html is today's with the two lines of round 83."""
+    source = BASE_HTML.read_text(encoding="utf-8")
+    source = source.replace(line_of(source, "<html lang="), OLD_HTML)
+    source = source.replace(line_of(source, "{% block scripts %}"), OLD_HEAD)
+    engine = django_settings.TEMPLATES[0]
+    loaders = [("django.template.loaders.locmem.Loader", {"signups/base.html": source}),
+               "django.template.loaders.app_directories.Loader"]
+    return override_settings(TEMPLATES=[{**engine, "APP_DIRS": False,
+                                         "OPTIONS": {**engine["OPTIONS"], "loaders": loaders}}])
+
+
+def get(client, url, status=200, **params):
+    response = client.get(url, params, **EN)
+    assert response.status_code == status, url
+    return CSRF.sub("", response.content.decode())
+
+
+def head(html):
+    return html[:html.index("</head>")]
+
+
+def html_tag(html):
+    return re.search(r"<html [^>]*>", html).group(0)
+
+
+def test_the_old_lines_are_still_round_83s_but_for_this_round():
+    """The two lines the byte-for-byte test swaps back are today's but for the attribute and
+    the link (so the test compares what this round changed, and nothing else)."""
+    source = BASE_HTML.read_text(encoding="utf-8")
+    attribute = '{% if theme.buttons and theme.buttons != "filled" %} data-buttons="{{ theme.buttons }}"{% endif %}'
+    link = ("{% if theme.buttons and theme.buttons != \"filled\" %}"
+            "<link rel=\"stylesheet\" href=\"{% static 'signups/buttons.css' %}\">{% endif %}")
+    assert line_of(source, "<html lang=") == OLD_HTML.replace(">\n", attribute + ">\n")
+    assert line_of(source, "{% block scripts %}") == OLD_HEAD.replace("{% block motion %}", link + "{% block motion %}")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("look", FILLED_LOOKS)
+def test_filled_leaves_every_page_byte_for_byte(admin_client, look):
+    """Ruling 3924: no attribute, no link, no --btn-*: the families' pages, a 404, the editor's
+    previews and the ended preview's page, as round 83's base.html renders them."""
+    from theming.look_preview import make_token
+
+    set_appearance(notice_text="Sommerpause", welcome_text="Willkommen", **look)
+    session = make_session(title="Basteln", spotlight=True)
+    signup = make_signup(session)
+    ended = reverse("look_preview", args=[make_token(LOOK3, timezone.now() - timedelta(days=3))[0]])
+    urls = {"/": 200, reverse("session_detail", args=[session.public_id]): 200, "/privacy/": 200, "/my/": 200,
+            reverse("manage", args=[signup.token]): 200, "/nowhere/": 404, ended: 410}
+    previews = [{"page": "home", "mode": "light", **look}, {"page": "session", "mode": "dark", **look}]
+
+    def render():
+        pages = [get(admin_client, url, status) for url, status in urls.items()]
+        return pages + [get(admin_client, PREVIEW_URL, **params) for params in previews]
+
+    now = render()
+    with old_base():
+        before = render()
+    assert now == before
+    for html in now:
+        assert "data-buttons" not in html and "buttons.css" not in html and "--btn-" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("style", STYLES)
+def test_a_style_adds_the_attribute_and_the_sheet(client, style):
+    set_appearance(buttons=style, motion="fade")
+    session = make_session()
+    for url in ("/", reverse("session_detail", args=[session.public_id]), "/privacy/", "/my/"):
+        html = get(client, url)
+        assert html_tag(html) == f'<html lang="en" data-motion="fade" data-buttons="{style}">'
+        assert html.count(SHEET) == 1 and SHEET in head(html)
+    assert SHEET in head(get(client, "/nowhere/", 404))
+
+
+@pytest.mark.django_db
+def test_the_sheet_comes_after_the_edge_and_before_the_motion(client):
+    """Ruling 3924: after every sheet of the page's own block and the edge's, before motion.css."""
+    set_appearance(layout="cards", month_overview=True, motion="fade", welcome_text="Hi",
+                   header="colour", edge="wave", buttons="bold", card_style="bold")
+    make_session(title="Soon", spotlight=True)
+    make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
+    sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(get(client, "/")))
+    assert sheets == ["site", "cards", "spotlight", "month", "welcome", "edge", "buttons", "motion"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", ["home", "session"])
+def test_the_editors_previews_show_the_style(admin_client, page):
+    """Ruling 3938: the previews read it through _CHOICES; an unknown value keeps the saved one."""
+    set_appearance(buttons="outlined")
+    for params, style in (({"buttons": "tinted"}, "tinted"), ({"buttons": "glossy"}, "outlined"), ({}, "outlined"),
+                          ({"buttons": "filled"}, None)):
+        html = get(admin_client, PREVIEW_URL, page=page, mode="dark", **params)
+        if style:
+            assert f' data-buttons="{style}">' in html_tag(html) and SHEET in head(html), params
+        else:
+            assert "data-buttons" not in html and "buttons.css" not in html, params
+
+
+@pytest.mark.django_db
+def test_the_editor_opens_its_previews_with_the_style(admin_client):
+    set_appearance(buttons="bold", card_style="bold")
+    html = get(admin_client, CHANGE_URL)
+    frames = re.findall(r'<iframe[^>]*src="([^"]+)"', html)
+    assert len(frames) == 3 and all("buttons=bold" in src for src in frames)
+
+
+@pytest.mark.django_db
+def test_a_previewed_look_on_a_phone_wears_its_style(client):
+    from theming.look_preview import COOKIE, make_token
+
+    set_appearance()
+    client.cookies[COOKIE] = make_token(LOOK3.replace("/filled", "/tinted"))[0]
+    html = get(client, "/")
+    assert "look-preview-band" in html and ' data-buttons="tinted">' in html_tag(html) and SHEET in head(html)
+    assert "--btn-tint:" in html
+
+
+@pytest.mark.django_db
+def test_the_500_page_the_poster_and_the_programme_stay_filled(admin_client):
+    """Ruling 3924: the 500 page links only site.css; the printable pages have no buttons."""
+    page = (ROOT / "signups/templates/500.html").read_text(encoding="utf-8")
+    assert "buttons.css" not in page and "data-buttons" not in page
+    set_appearance(buttons="tinted")
+    session = make_session()
+    for url in (f"/admin/signups/session/{session.pk}/poster/", "/admin/signups/session/programme/"):
+        html = get(admin_client, url)
+        assert "buttons.css" not in html and "data-buttons" not in html and "--btn-" not in html
+
+
+@pytest.mark.django_db
+def test_emails_the_manifest_and_the_pictures_ignore_the_style(client, settings):
+    """Ruling 3902: an email's one link stays the club colour's; the same bytes with and without."""
+    from signups import link_card, messages
+    from signups.share_picture import share_picture_png
+    from tests.test_email_html import DEFAULT_NOTE, fixed_signup
+
+    settings.LANGUAGE_CODE = "en"
+    session = make_session(title="Basteln")
+    signup = fixed_signup()
+
+    def made():
+        theme = current_theme()
+        return (messages.build_message(messages.CONFIRM, signup, note=DEFAULT_NOTE).html,
+                client.get("/manifest.webmanifest").content,
+                share_picture_png(session), link_card.draw(session, theme, None))
+
+    set_appearance(buttons="filled")
+    filled = made()
+    for style in STYLES:
+        # Not saved through the model: the same updated_at, so the same versions in the icons' URLs.
+        Appearance.objects.filter(pk=1).update(buttons=style)
+        cache.clear()
+        assert current_theme().buttons == style
+        assert made() == filled, style
+
+
+# --- buttons.css (Rulings 3924, 3925, 3925a, 3927; plan task 4) ---------------------------------
+
+def sheet():
+    return BUTTONS_CSS.read_text(encoding="utf-8")
+
+
+MAIN = ':is(main button[type="submit"], .button):not(.secondary, .danger)'
+HOVER = ':is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger'
+
+
+def declared(selector, context=("@media screen",)):
+    found = [dict(declarations) for at, chosen, declarations in rules(sheet())
+             if chosen == selector and at == tuple(context)]
+    assert len(found) == 1, (selector, context, found)
+    return found[0]
+
+
+def test_the_sheet_stays_within_its_cap():
+    assert 0 < BUTTONS_CSS.stat().st_size <= 2400
+
+
+def test_every_rule_is_on_screen_but_the_forced_colours_one():
+    """Ruling 3924: print as today; Ruling 1746: no gate on forced-colors: none."""
+    found = rules(sheet())
+    assert found
+    for context, selector, _declarations in found:
+        if context == ("@media (forced-colors: active)",):
+            assert selector == f"[data-buttons] {MAIN}"
+        else:
+            assert context[0] == "@media screen", (context, selector)
+    css = re.sub(r"/\*.*?\*/", "", sheet(), flags=re.S)
+    assert "forced-colors: none" not in css and "print" not in css and "!important" not in css
+    assert "transition" not in css and "animation" not in css and "transform" not in css
+
+
+def test_each_style_on_the_main_buttons():
+    """Ruling 3925a: tinted keeps its 1.5px border in the tint, so all four are one size."""
+    assert declared(f'[data-buttons="tinted"] {MAIN}') == {
+        "color": "var(--btn-ink)", "background": "var(--btn-tint)", "border-color": "var(--btn-tint)"}
+    assert declared(f'[data-buttons="outlined"] {MAIN}') == {
+        "color": "var(--btn-ink)", "background": "transparent", "border": "2px solid var(--accent-edge)"}
+    assert declared(f'[data-buttons="bold"] {MAIN}') == {
+        "border": "2px solid var(--text)", "box-shadow": "3px 3px 0 var(--accent-edge)"}
+
+
+def test_the_outlined_secondary_line_is_half_the_main_one():
+    """Ruling 3927."""
+    assert declared('[data-buttons="outlined"] .secondary') == {"border-width": "1px"}
+
+
+def test_hover_only_where_a_pointer_hovers_and_never_for_filled():
+    """Ruling 3925a: the tint a step deeper, the outline filled with the tint, the bold shadow 1px
+    larger; the spotlight's button through its card, whose link covers it. The bar keeps its own
+    shadow."""
+    hover = ("@media screen", "@media (hover: hover)")
+    assert declared(f'[data-buttons="tinted"] {HOVER})', hover) == {
+        "background": "var(--btn-hover)", "border-color": "var(--btn-hover)"}
+    assert declared(f'[data-buttons="outlined"] {HOVER})', hover) == {"background": "var(--btn-tint)"}
+    assert declared(f'[data-buttons="bold"] {HOVER}, .signup-bar)', hover) == {
+        "box-shadow": "4px 4px 0 var(--accent-edge)"}
+    for context, selector, _declarations in rules(sheet()):
+        assert (":hover" in selector) == (context == hover), selector
+    assert "filled" not in re.sub(r"/\*.*?\*/", "", sheet(), flags=re.S)
+
+
+def test_the_bold_press_shrinks_the_shadow():
+    """Ruling 3925a: site.css keeps the 1px press; the bold shadow follows it down."""
+    selector = '[data-buttons="bold"] :is(main button[type="submit"], .button):not(.secondary, .danger, .signup-bar):active'
+    assert declared(selector) == {"box-shadow": "1px 1px 0 var(--accent-edge)"}
+
+
+def test_the_phone_bar_stays_a_bar():
+    """Ruling 3925a: the outlined bar opaque, the bold bar its own shadow, the ring of a tinted
+    or outlined bar in the words' colour (--on-accent would vanish on a pale fill)."""
+    assert declared('[data-buttons="outlined"] .button.signup-bar:not(.secondary, .danger)') == {
+        "background": "var(--card)"}
+    assert declared('[data-buttons="bold"] .button.signup-bar:not(.secondary, .danger)') == {
+        "box-shadow": "0 -2px 12px rgb(0 0 0 / .12)"}
+    assert (ROOT / "signups/static/signups/signup-bar.css").read_text().count("box-shadow: 0 -2px 12px rgb(0 0 0 / .12)") == 1
+    assert declared(':is([data-buttons="tinted"], [data-buttons="outlined"]) .signup-bar:focus-visible') == {
+        "outline-color": "var(--btn-ink)"}
+
+
+def test_forced_colours_draw_the_systems_button_with_a_line():
+    """Ruling 3908 as 3925a words it: the browser's colours, a 2px line, no shadow."""
+    assert declared(f"[data-buttons] {MAIN}", ("@media (forced-colors: active)",)) == {
+        "border": "2px solid ButtonText", "box-shadow": "none"}
+
+
+def test_the_sheets_selectors_outweigh_the_pages_own():
+    """Ruling 3925: (0,3,2) for the main buttons beats .signup-bar and .spotlight .button; the
+    bar's own rules (0,4,0) beat that."""
+    def specificity(selector):
+        # Enough for this sheet: :is()/:not() count their most specific argument.
+        def one(part):
+            ids = len(re.findall(r"#\w", part))
+            classes = len(re.findall(r"\.[\w-]+|\[[^\]]+\]|:(?!is|not)[\w-]+", part))
+            types = len(re.findall(r"(?:^|[\s(,>+~])([a-z][\w-]*)", part))
+            return ids, classes, types
+        total = [0, 0, 0]
+        for inner in re.findall(r":(?:is|not)\(([^)]*)\)", selector):
+            best = max(one(arg.strip()) for arg in inner.split(","))
+            total = [a + b for a, b in zip(total, best)]
+        rest = re.sub(r":(?:is|not)\([^)]*\)", "", selector)
+        return tuple(a + b for a, b in zip(total, one(rest)))
+
+    assert specificity(f'[data-buttons="tinted"] {MAIN}') == (0, 3, 2)
+    assert specificity('[data-buttons="outlined"] .button.signup-bar:not(.secondary, .danger)') == (0, 4, 0)
+    assert specificity(".spotlight .button") == (0, 2, 0) and specificity(".signup-bar") == (0, 1, 0)
+
+
+@pytest.mark.django_db
+def test_the_main_buttons_are_the_ones_the_sheet_names(client):
+    """Ruling 3925: every main button the families' templates draw is a .button or a submit
+    button inside main without .secondary or .danger; the language switch is outside main."""
+    templates = ROOT / "signups/templates"
+    primary = {
+        "signups/confirm_result.html": ['<a class="button" href="{% url \'session_calendar\'', '<a class="button" href="{{ manage_path }}">'],
+        "signups/csrf_failure.html": ['<a class="button" href="{{ reopen_url }}">'],
+        "404.html": ['<a class="button" href="{% url \'home\' %}">'],
+        "signups/_spotlight.html": ['<span class="button" aria-hidden="true">'],
+        "signups/session_detail.html": ['<a class="button signup-bar" href="#signup">', '<button type="submit"{% if preview_mode %}'],
+        "signups/my_signups.html": ['<button type="submit">'],
+        "signups/manage.html": ['<button type="submit" name="action" value="rejoin">'],
+    }
+    for name, tags in primary.items():
+        text = (templates / name).read_text(encoding="utf-8")
+        for tag in tags:
+            assert tag in text, (name, tag)
+    assert '<a class="button" href="{% url \'home\' %}">' in (ROOT / "theming/templates/theming/look_ended.html").read_text()
+    base = BASE_HTML.read_text(encoding="utf-8")
+    assert base.index('<button type="submit" name="language"') > base.index("</main>")

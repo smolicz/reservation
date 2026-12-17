@@ -1,6 +1,6 @@
 {% load i18n static %}<!doctype html>
 {% get_current_language as LANGUAGE_CODE %}
-<html lang="{{ LANGUAGE_CODE }}"{% if preview_mode %} data-mode="{{ preview_mode }}"{% elif theme.mode != "auto" %} data-mode="{{ theme.mode }}"{% endif %}{% if theme.motion != "none" %} data-motion="{{ theme.motion }}"{% endif %}>
+<html lang="{{ LANGUAGE_CODE }}"{% if preview_mode %} data-mode="{{ preview_mode }}"{% elif theme.mode != "auto" %} data-mode="{{ theme.mode }}"{% endif %}{% if theme.motion != "none" %} data-motion="{{ theme.motion }}"{% endif %}{% if theme.buttons and theme.buttons != "filled" %} data-buttons="{{ theme.buttons }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="{% static 'signups/lines.css' %}">{% if preview_mode %}{# Point at the preview (Ruling 2127): not in the scripts block, which the pages fill. #}
   <link rel="stylesheet" href="{% static 'theming/pick.css' %}">
   <script src="{% static 'theming/pick.js' %}" defer></script>{% endif %}
-  {% block scripts %}{% endblock %}{% if theme.edge and theme.edge != "straight" %}<link rel="stylesheet" href="{% static 'signups/edge.css' %}">{% endif %}{% block motion %}{% endblock %}
+  {% block scripts %}{% endblock %}{% if theme.edge and theme.edge != "straight" %}<link rel="stylesheet" href="{% static 'signups/edge.css' %}">{% endif %}{% if theme.buttons and theme.buttons != "filled" %}<link rel="stylesheet" href="{% static 'signups/buttons.css' %}">{% endif %}{% block motion %}{% endblock %}
 </head>
 <body{% if preview_mode %} data-pick="background" data-pick-label="{% translate 'Background' %}"{% endif %}>{% if look_preview %}<div class="look-preview-band" style="--col:64rem"><p>{% blocktranslate with when=look_preview.when %}Preview of a look that is not saved. Only in this browser, until {{ when }}.{% endblocktranslate %} <a href="{% url 'look_end' %}">{% translate "End preview" %}</a></p></div>{% endif %}
   {# The organiser preview is a picture of the page: nothing in it can be used. #}

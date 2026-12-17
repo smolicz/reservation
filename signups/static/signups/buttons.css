@@ -1,0 +1,29 @@
+/* The families' main buttons tinted, outlined or bold (round 84), linked after the page's sheets
+   only for those. Colours: the theme's --btn-*, --accent-edge and --text. Print as before. */
+@media screen {
+[data-buttons="tinted"] :is(main button[type="submit"], .button):not(.secondary, .danger) {
+  color: var(--btn-ink); background: var(--btn-tint); border-color: var(--btn-tint);
+}
+[data-buttons="outlined"] :is(main button[type="submit"], .button):not(.secondary, .danger) {
+  color: var(--btn-ink); background: transparent; border: 2px solid var(--accent-edge);
+}
+/* The main line twice the secondary's (Ruling 3927). */
+[data-buttons="outlined"] .secondary { border-width: 1px; }
+[data-buttons="bold"] :is(main button[type="submit"], .button):not(.secondary, .danger) {
+  border: 2px solid var(--text); box-shadow: 3px 3px 0 var(--accent-edge);
+}
+@media (hover: hover) {
+  [data-buttons="tinted"] :is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger) { background: var(--btn-hover); border-color: var(--btn-hover); }
+  [data-buttons="outlined"] :is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger) { background: var(--btn-tint); }
+  [data-buttons="bold"] :is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger, .signup-bar) { box-shadow: 4px 4px 0 var(--accent-edge); }
+}
+[data-buttons="bold"] :is(main button[type="submit"], .button):not(.secondary, .danger, .signup-bar):active { box-shadow: 1px 1px 0 var(--accent-edge); }
+/* The bar at a phone's foot: opaque, its own shadow, a ring that shows on its colour. */
+[data-buttons="outlined"] .button.signup-bar:not(.secondary, .danger) { background: var(--card); }
+[data-buttons="bold"] .button.signup-bar:not(.secondary, .danger) { box-shadow: 0 -2px 12px rgb(0 0 0 / .12); }
+:is([data-buttons="tinted"], [data-buttons="outlined"]) .signup-bar:focus-visible { outline-color: var(--btn-ink); }
+}
+/* The system's own button, with a line (Ruling 3908). */
+@media (forced-colors: active) {
+  [data-buttons] :is(main button[type="submit"], .button):not(.secondary, .danger) { border: 2px solid ButtonText; box-shadow: none; }
+}

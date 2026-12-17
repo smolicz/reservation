@@ -49,6 +49,7 @@ _CHOICES = {
     "heading_font": ["same", *Appearance.Font.values],
     "corners": Appearance.Corners.values,
     "card_style": Appearance.CardStyle.values,
+    "buttons": Appearance.ButtonStyle.values,  # Ruling 3938
     "motion": Appearance.Motion.values,
     "header": Appearance.Header.values,
     "pattern": Appearance.Pattern.values,
