@@ -13,6 +13,7 @@ from django.utils import timezone, translation
 from django.utils.cache import patch_cache_control
 from django.utils.formats import date_format
 from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext, pgettext_lazy
 from django.views.decorators.clickjacking import xframe_options_sameorigin
@@ -35,12 +36,15 @@ from theming.look_code import look_code as code_of, read_look_code
 from theming.look_check import look_check
 from theming.look_preview import make_token, preview_link, when_words
 from theming.look_sheet import sheet_context
-from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, SavedStyle, normalise_heading
+from theming.models import (
+    BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, SavedStyle, normalise_heading, version_of,
+)
 from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
 from theming.presets import PRESETS
 from theming.theme import (
-    COVER_POSITIONS, Cover, cover_style_of, cover_tint_of, header_of, second_colour_of, theme_from,
+    COVER_POSITIONS, Cover, cover_style_of, cover_tint_of, header_of, own_font_face_css, second_colour_of,
+    theme_from,
 )
 from theming.thumbs import look_thumb, preset_thumbs
 
@@ -145,6 +149,8 @@ _HEADING_FONT_LABELS = {
     "classic": pgettext_lazy("earlier look", "Headings: Classic"),
     "modern": pgettext_lazy("earlier look", "Headings: Modern"),
     "legible": pgettext_lazy("earlier look", "Headings: Easy to read"),
+    # Translators: an earlier look's headings were in the font the club uploaded itself (Ruling 5033).
+    "own": pgettext_lazy("earlier look", "Headings: Your own font"),
 }
 # Ruling 195: the header's choice says it is the header.
 _HEADER_LABELS = {
@@ -748,8 +754,14 @@ class AppearanceAdmin(admin.ModelAdmin):
     # Translators: the editor's line that names the club's uploaded font for the headings.
     @admin.display(description=_("Current font"))
     def current_heading_font(self, obj):
-        """The stored font's name (Rulings 5008, 5027), autoescaped."""
-        return format_html('<span class="heading-font-name">{}</span>', obj.heading_font_name)
+        """The stored font's name (Rulings 5008, 5027), autoescaped, and a line in the font: the
+        editor's second style draws it (Ruling 5034)."""
+        return format_html(
+            '<span class="heading-font-name">{}</span><p class="heading-font-sample">{}</p>',
+            obj.heading_font_name,
+            # Translators: in the Appearance editor, a sample line written in the club's own heading font.
+            _("Games afternoon for young and old"),
+        )
 
     @admin.display(description=_("Current logo"))
     def current_logo(self, obj):
@@ -910,6 +922,14 @@ class AppearanceAdmin(admin.ModelAdmin):
         context["dark_off"] = dark_mode == Appearance.DarkMode.OFF
         context["logo_url"] = theme_from(obj).logo_url
         context["has_cover"] = bool(obj.cover_width)
+        # The stored font for the sample, chosen or not (Ruling 5034): its face under the address
+        # the pages use, from the type and the version alone, never the bytes. The pages' own rule
+        # with a number in the address: nothing in it comes from the upload.
+        face = ""
+        if obj.heading_font_type:
+            url = f"{reverse('brand_heading_font')}?v={version_of(obj.updated_at)}"
+            face = mark_safe(own_font_face_css(url))
+        context["heading_font_face"] = face
         cover = theme_from(obj).cover
         context["cover_small_url"] = cover.small_url if cover else ""
         return super().render_change_form(request, context, add, change, form_url, obj)

@@ -315,7 +315,9 @@ document.addEventListener("DOMContentLoaded", function () {
       <dl class="fonts">
       {% for font in fonts %}<dt>{{ font.use }}: {% if font.family %}{{ font.family }} <span class="caption">({{ font.label }})</span>{% else %}{{ font.label }}{% endif %}</dt>
         {% if font.heading %}<dd class="sample heading">{{ sample }}</dd>{% endif %}{% if font.text %}<dd class="sample text">{{ sample }} 0123456789</dd>{% endif %}
-        {% if font.family %}{# Translators: on «Your look on one sheet», before the address where a font's files can be had. #}
+        {% if font.own %}{# Translators: on «Your look on one sheet», about the font the club uploaded for its headings: there is no address to get it from. #}
+        <dd>{% translate "Uploaded by the club. Whether it may also be used for print depends on its licence." %}</dd>
+        {% elif font.family %}{# Translators: on «Your look on one sheet», before the address where a font's files can be had. #}
         <dd>{% translate "Where to get it:" %} <a href="{{ font.page }}">{{ font.page_text }}</a> ·
         {# Translators: on «Your look on one sheet»: the font's licence; it links to the licence's text. Write «License» as the licence's own name is written in German. #}
         <a href="{{ font.licence }}">{% translate "Licence: SIL Open Font Licence 1.1" %}</a></dd>

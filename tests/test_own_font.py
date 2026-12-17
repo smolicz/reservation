@@ -936,3 +936,133 @@ def test_the_share_picture_the_link_card_and_the_icons_are_drawn_as_with_same(se
     assert own.heading_file and own.heading_font == same.heading_font == "modern"
     assert (share_picture_png(session), link_card.draw(session, own, None), render_icon(own, None, "icon-512")) == pictures
     assert icons_version(own) != icons_version(same)  # a save names new addresses, as any save does
+
+
+# --- looks, the editor's sample, the sheet (Rulings 5033-5035) ---------------------------------
+
+from django.db import connection  # noqa: E402
+from django.test.utils import CaptureQueriesContext  # noqa: E402
+
+from tests.test_cover import selected_blobs  # noqa: E402
+from tests.test_look_on_one_sheet import sheet, words  # noqa: E402
+from theming.look_sheet import font_rows  # noqa: E402
+from theming.theme import own_font_face_css  # noqa: E402
+
+SAMPLE = "Games afternoon for young and old"
+# The admin names its font --font-family-primary; it has no --font (Ruling 5060f).
+SAMPLE_CSS = ('.heading-font-sample{font-family:"Club headings",var(--font-family-primary);'
+              "font-size:1.25rem;font-weight:700;line-height:1.3;margin:8px 0 0}")
+SHEET_NOTE = "Uploaded by the club. Whether it may also be used for print depends on its licence."
+
+
+def styles(html):
+    return re.findall(r"<style>(.*?)</style>", html, re.S)
+
+
+def test_the_editor_without_a_file_has_no_sample_and_no_club_headings(admin_client):
+    Appearance.load()
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert "Club headings" not in html and "heading-font-sample" not in html and "/brand/heading-font" not in html
+
+
+@pytest.mark.parametrize("heading_font", ["own", "classic"])
+def test_with_a_file_a_second_style_draws_the_sample_in_it(admin_client, heading_font):
+    """Ruling 5034: the first style, pinned elsewhere, stays byte for byte; the face and the sample's
+    rule come in a style of their own right after it, also while another font is chosen."""
+    Appearance.load()
+    before = styles(admin_client.get(CHANGE_URL, **EN).content.decode())
+    store_font(heading_font=heading_font)
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    after = styles(html)
+    first = next(index for index, css in enumerate(after) if css.startswith("\n.appearance-presets{"))
+    assert after[:first + 1] == before[:first + 1] and after[first + 2:] == before[first + 1:]
+    assert after[first + 1] == f"\n{own_font_face_css(font_address())}\n{SAMPLE_CSS}\n"
+    assert re.search(r'<label>Current font:</label>\s*<div class="readonly"><span class="heading-font-name">'
+                     rf'Probe Sans</span><p class="heading-font-sample">{SAMPLE}</p></div>', html)
+
+
+def test_the_editors_face_is_the_pages_and_its_address_serves_the_file(admin_client):
+    store_font(heading_font="own")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    cache.clear()
+    assert current_theme().heading_file == font_address() and own_font_face_css(font_address()) in html
+    assert html.count("/brand/heading-font") == 1
+    response = admin_client.get(font_address())
+    assert response.status_code == 200 and b"".join(response.streaming_content
+                                                    if response.streaming else [response.content]) == TTF
+
+
+def test_a_viewer_sees_the_sample_too(client):
+    store_font(heading_font="classic")
+    html = staff_client(client, "view_appearance").get(CHANGE_URL, **EN).content.decode()
+    assert f'<p class="heading-font-sample">{SAMPLE}</p>' in html
+    assert f"\n{own_font_face_css(font_address())}\n{SAMPLE_CSS}\n" in styles(html)
+
+
+def test_the_name_in_the_editor_is_text(admin_client):
+    store_font(name='Club <b>"Sans"</b> & Co')
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert ('<span class="heading-font-name">Club &lt;b&gt;&quot;Sans&quot;&lt;/b&gt; &amp; Co</span>' in html
+            and "<b>" not in html)
+
+
+def test_the_editor_with_a_file_reads_no_font_bytes(admin_client):
+    store_font(heading_font="own")
+    with CaptureQueriesContext(connection) as queries:
+        response = admin_client.get(CHANGE_URL, **EN)
+    assert response.status_code == 200 and selected_blobs(queries) == set()
+
+
+def test_the_sheet_rows_with_the_clubs_file():
+    """Ruling 5035: the headings' row names the stored file; never Appearance.Font("own")."""
+    for font, family, label in (("modern", "Figtree", "Modern"), ("standard", None, "Standard")):
+        own_theme(font=font)
+        cache.clear()
+        with translation.override("en"):
+            rows = font_rows(current_theme())
+            assert [(row["use"], row["family"], str(row["label"])) for row in rows] == [
+                ("Text", family, label), ("Headings", "Probe Sans", "Your own font")]
+        text, own = rows
+        assert own["own"] and not text.get("own") and (own["text"], own["heading"]) == (False, True)
+        assert own["stack"] == "var(--heading-font, var(--font))"
+        assert "page" not in own and "licence" not in own
+
+
+def test_the_sheet_names_the_file_with_its_note_and_offers_no_download(admin_client):
+    own_theme(font="modern")
+    html = sheet(admin_client)
+    text = words(html)
+    assert f"Headings: Probe Sans (Your own font) {SAMPLE} {SHEET_NOTE}" in text
+    assert text.count("Where to get it:") == 1 and text.count("Licence:") == 1  # Figtree's, for the text
+    # The file's address only where the browser loads it: the preload and the face, no link.
+    assert html.count("/brand/heading-font") == 2 and not re.search(r"<a [^>]*heading-font", html)
+    assert re.search(r'<link rel="preload" href="/brand/heading-font\?v=\d+"', html)
+    assert not re.search(r'download="[^"]*\.(?:woff2?|ttf|otf)"', html)
+
+
+def test_the_sheet_with_a_file_over_standard_text(admin_client):
+    own_theme(font="standard")
+    text = words(sheet(admin_client))
+    assert "Text: Standard" in text and "The device's own font. Nothing to install." in text
+    assert f"Headings: Probe Sans (Your own font) {SAMPLE} {SHEET_NOTE}" in text
+    assert "Where to get it:" not in text
+
+
+def test_the_sheet_names_a_nameless_file_by_its_choice_and_escapes_a_name(admin_client):
+    own_theme(name="")
+    assert f"Headings: Your own font {SAMPLE} {SHEET_NOTE}" in words(sheet(admin_client))
+    own_theme(name="Club <i>Sans</i> & Co")
+    html = sheet(admin_client)
+    assert "Club &lt;i&gt;Sans&lt;/i&gt; &amp; Co" in html and "<i>" not in html
+
+
+@pytest.mark.parametrize("values", [{"font": "modern", "heading_font": "classic"}, {"heading_font": "same"},
+                                    {"font": "rounded", "heading_font": "standard"}])
+def test_a_stored_file_not_chosen_leaves_the_sheet_byte_for_byte(admin_client, values):
+    store_font(**values)
+    cache.clear()
+    with_file = sheet(admin_client)
+    Appearance.objects.update(heading_font_file=None, heading_font_type="", heading_font_name="")
+    cache.clear()
+    assert sheet(admin_client) == with_file and "Club headings" not in with_file
+

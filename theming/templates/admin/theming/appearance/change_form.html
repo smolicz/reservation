@@ -116,6 +116,10 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 .cover-frame-wide{width:20rem;aspect-ratio: 4.5 / 1}
 .cover-frame-phone{width:11rem;aspect-ratio: 2.9 / 1}
 </style>{% endif %}
+{% if heading_font_face %}<style>
+{{ heading_font_face }}
+.heading-font-sample{font-family:"Club headings",var(--font-family-primary);font-size:1.25rem;font-weight:700;line-height:1.3;margin:8px 0 0}
+</style>{% endif %}
 {% endblock %}
 
 {% block object-tools-items %}{{ block.super }}

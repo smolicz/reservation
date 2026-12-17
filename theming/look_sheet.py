@@ -359,6 +359,8 @@ def font_rows(theme: Theme) -> list[dict]:
     """The text font and the heading font (Rulings 4126, 4141): one row when they are the same."""
     text = theme.font if theme.font in FONT_STACKS else "standard"
     heading = theme.heading_font if theme.heading_font in FONT_STACKS else "standard"
+    if theme.heading_file:
+        heading = Appearance.HeadingFont.OWN  # the club's own file (Ruling 5035): always a row of its own
     # Translators: on «Your look on one sheet», the font used for both the text and the headings.
     uses = [(_("Text and headings"), text, True, True)] if text == heading else [
         (_("Text"), text, True, False),
@@ -367,6 +369,13 @@ def font_rows(theme: Theme) -> list[dict]:
     ]
     rows = []
     for use, key, as_text, as_heading in uses:
+        if key == Appearance.HeadingFont.OWN:
+            # Its stored name and the choice's label; no address and no licence: the sheet is for
+            # print, and many web fonts' licences forbid it. The organiser has the file anyway.
+            rows.append({"use": use, "key": key, "label": Appearance.HeadingFont.OWN.label,
+                         "family": theme.heading_file_name, "own": True, "text": False, "heading": True,
+                         "stack": "var(--heading-font, var(--font))"})
+            continue
         face = FONT_FACES.get(key)
         row = {"use": use, "key": key, "label": Appearance.Font(key).label, "family": None,
                "text": as_text, "heading": as_heading,

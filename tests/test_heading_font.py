@@ -820,7 +820,8 @@ def test_it_comes_before_the_second_colour(admin_client):
 
 @pytest.mark.parametrize("heading,label", [
     ("standard", "Headings: Standard"), ("rounded", "Headings: Rounded"), ("classic", "Headings: Classic"),
-    ("legible", "Headings: Easy to read"), ("comic", "comic"),  # a value from a newer version, as stored
+    ("legible", "Headings: Easy to read"), ("own", "Headings: Your own font"),  # Ruling 5033
+    ("comic", "comic"),  # a value from a newer version, as stored
 ])
 def test_each_heading_font_has_its_label(admin_client, heading, label):
     set_appearance(**MODERN)
@@ -828,7 +829,7 @@ def test_each_heading_font_has_its_label(admin_client, heading, label):
     assert labels(admin_client) == [f"Modern · {label} · Club-colour header"]
 
 
-def test_six_labels_in_the_context_of_earlier_looks():
+def test_seven_labels_in_the_context_of_earlier_looks():
     from theming.admin import _HEADING_FONT_LABELS
 
     with translation.override("en"):
@@ -836,6 +837,7 @@ def test_six_labels_in_the_context_of_earlier_looks():
             "same": "Same font for headings", "standard": "Headings: Standard",
             "rounded": "Headings: Rounded", "classic": "Headings: Classic",
             "modern": "Headings: Modern", "legible": "Headings: Easy to read",
+            "own": "Headings: Your own font",  # round 95 (Ruling 5033)
         }
 
 
