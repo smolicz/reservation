@@ -541,6 +541,18 @@ previews** at the top.
   computers set to reduce motion, printed pages and the editor's previews stay
   still, so try it on the real home page, and the ready-made styles leave
   this choice as it is.
+- **A small celebration when a sign-up is confirmed:** ticked by default.
+  When a family opens the link in their email and gets their place, the
+  green circle settles in, the tick draws itself and a few pieces of
+  confetti in the club's colours fly out from behind it and fade, once, in
+  about a second; nothing waits for it and nothing is covered. Opening the
+  same link again within ten minutes celebrates too (a mail program may
+  have opened it first); later visits, the waiting list and the full and
+  closed pages stay quiet. Phones and computers set to reduce motion,
+  high-contrast colours and printed pages get the plain page. Untick it for
+  the plain page for everyone. It is a page setting, not part of the look:
+  styles, plans, earlier looks, codes and **Try a new look** leave it as it
+  is, and the previews do not show it.
 - **Header:** the band at the top of every page is either light, or in the
   club colour with the club name in white or dark letters, whichever reads
   better. In dark mode the band is a deep shade of the club colour. A logo

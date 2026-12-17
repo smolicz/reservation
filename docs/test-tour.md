@@ -279,6 +279,12 @@ narrower one they are below it, and **See the previews** at the top jumps there.
 5. Sign up for real.
    **Expect:** the next page names the address the email went to. The email is in the
    server's terminal; open its confirmation link.
+   **Expect:** «You are signed up»: the green circle settles in, the tick draws itself and
+   a few pieces of confetti in the club's colours fly out from behind the circle and fade,
+   once, in about a second; the heading and the buttons are there at once. Open the link
+   again within ten minutes: the same. Eleven minutes later, with the device set to reduce
+   motion, or with **A small celebration when a sign-up is confirmed** (under **Shapes and
+   header**, after **Motion when scrolling**) unticked, the page is still.
 6. Use the link in the email to change the number of people.
    **Expect:** «Saved: …» with the new numbers at the top of the page.
    Then tap **Deregister**.
