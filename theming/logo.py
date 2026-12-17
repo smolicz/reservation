@@ -1,6 +1,34 @@
-"""Checks for the uploaded club logo."""
+"""Checks for the uploaded club logo, its opening for the pictures the server draws, and
+whether it needs a plate on a dark page (Ruling 3221). Pillow and the palette only: the
+icons and a migration both import it."""
+import io
+
+from PIL import Image
+
+from theming.palette import DARK_CARD, UI_MIN, contrast
 
 MAX_LOGO_BYTES = 300 * 1024
+MAX_LOGO_PIXELS = 16_000_000  # a logo stored before the upload limit may be bigger: not drawn
+MAX_LOGO_ASPECT = 3  # wider than 3:1 or taller than 1:3 is a sliver at 60 px: the letter instead
+SHRINK_TO = 4  # a logo is shrunk to at most this many times the icon size before it is converted
+LOGO_FORMATS = ("PNG", "JPEG", "WEBP")
+# Unreadable, damaged or too big; KeyError and TypeError come from broken EXIF. The
+# warning is raised by Image.open itself where warnings are made errors (python -W error),
+# before our own pixel check runs.
+LOGO_ERRORS = (
+    OSError, ValueError, SyntaxError, KeyError, TypeError,
+    Image.DecompressionBombError, Image.DecompressionBombWarning,
+)
+ORIENTATIONS = {
+    2: Image.Transpose.FLIP_LEFT_RIGHT, 3: Image.Transpose.ROTATE_180,
+    4: Image.Transpose.FLIP_TOP_BOTTOM, 5: Image.Transpose.TRANSPOSE,
+    6: Image.Transpose.ROTATE_270, 7: Image.Transpose.TRANSVERSE, 8: Image.Transpose.ROTATE_90,
+}
+# The plate on dark pages (Rulings 3221, 3250a, 3250b).
+PLATE_PROBE = 64  # judged as opened for a 64 px icon: shrunk to at most about 256 px
+INK_ALPHA = 128  # from this alpha a pixel is ink; below it the page shows through
+PLATE_TRANSPARENT = 0.02  # fewer of its pixels transparent: the logo has a background of its own
+PLATE_SHARE = 0.5  # the plate when at least this share of the ink is lost on the dark card
 
 
 def sniff_image_type(data: bytes) -> str | None:
@@ -12,3 +40,66 @@ def sniff_image_type(data: bytes) -> str | None:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
     return None
+
+
+def open_logo(data: bytes, size: int, *, any_shape: bool = False) -> Image.Image | None:
+    """The logo's first frame, upright, in RGBA, shrunk early to at most SHRINK_TO times
+    ``size`` on its longer side; None if Pillow cannot draw it, it has too many pixels, or
+    it is a very wide or tall sliver (unless ``any_shape``: the icons' limit, not the plate's)."""
+    try:
+        with Image.open(io.BytesIO(data), formats=LOGO_FORMATS) as source:
+            # Pillow's own limit (None: no limit), checked here rather than by turning its
+            # warning into an error: warnings.catch_warnings() is not thread-safe (see
+            # signups.pictures).
+            limit = Image.MAX_IMAGE_PIXELS
+            if limit and source.width * source.height > limit:
+                return None
+            if source.width * source.height > MAX_LOGO_PIXELS:
+                return None
+            if not any_shape and max(source.size) > MAX_LOGO_ASPECT * min(source.size):
+                return None
+            orientation = source.getexif().get(0x0112)
+            source.seek(0)
+            target = SHRINK_TO * size
+            if source.format == "JPEG":  # the decoder itself skips most of the work
+                longer = max(source.size)
+                source.draft(None, tuple(max(1, target * side // longer) for side in source.size))
+            source.load()
+            image = source
+            if source.mode not in ("RGB", "RGBA", "L", "LA"):
+                image = source.convert("RGBA")  # the other modes cannot all be reduced
+            factor = max(image.size) // target
+            if factor > 1:
+                image = image.reduce(factor)
+            if orientation in ORIENTATIONS:
+                image = image.transpose(ORIENTATIONS[orientation])
+            return image.convert("RGBA")
+    except LOGO_ERRORS:
+        return None
+
+
+def logo_needs_plate_on_dark(data: bytes) -> bool:
+    """Whether the logo sits on a white plate on dark pages (Rulings 3201, 3221): a logo the
+    page shows through (at least 2 % of its pixels below alpha 128) whose ink (the pixels from
+    128) reads below 3:1 on the dark card for at least half of it. False for a logo that
+    cannot be drawn, one with a background of its own (a JPEG always) and a light one. Decided
+    once, when the logo is saved."""
+    image = open_logo(data, PLATE_PROBE, any_shape=True)
+    if image is None:
+        return False
+    pixels = image.width * image.height
+    colours = image.getcolors(pixels)  # (count, RGBA) for each colour, never None at this limit
+    transparent = sum(count for count, colour in colours if colour[3] < INK_ALPHA)
+    ink = pixels - transparent
+    if transparent < PLATE_TRANSPARENT * pixels or not ink:
+        return False
+    lost_by_colour: dict[tuple[int, int, int], bool] = {}  # the same colour at other alphas
+    lost = 0
+    for count, (red, green, blue, alpha) in colours:
+        if alpha < INK_ALPHA:
+            continue
+        rgb = (red, green, blue)
+        if rgb not in lost_by_colour:
+            lost_by_colour[rgb] = contrast("#%02x%02x%02x" % rgb, DARK_CARD) < UI_MIN
+        lost += count if lost_by_colour[rgb] else 0
+    return lost >= PLATE_SHARE * ink
