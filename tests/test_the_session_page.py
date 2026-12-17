@@ -213,3 +213,113 @@ def test_a_card_taller_than_the_window_scrolls_inside(client):
         # The left column still reads (Ruling 3421): 477 px at 960 beside a desktop's 15 px scrollbar.
         assert seen["before"]["width"] >= 470, width
 
+
+# --- task 2: one call to sign up on a phone (Rulings 3402, 3422) ------------------------------
+
+BAR_JS = STATIC / "signup-bar.js"
+BAR_SCRIPT = '<script src="/static/signups/signup-bar.js" defer></script>'
+
+
+def test_the_bars_script_is_small():
+    assert len(BAR_JS.read_bytes()) <= 450  # Ruling 3422's cap
+
+
+def test_the_script_hides_the_bar_while_any_part_of_the_form_is_on_screen():
+    """An observer on the form, 16px below the window's edge, that hides the bar and keeps its
+    room (visibility, not display), and does nothing without the bar, the form or an observer."""
+    js = BAR_JS.read_text(encoding="utf-8")
+    assert "IntersectionObserver" in js and 'getElementById("signup")' in js and ".signup-bar" in js
+    assert 'rootMargin: "0px 0px 16px"' in js
+    assert 'style.visibility = ' in js and '"hidden"' in js and "display" not in js
+    assert '"IntersectionObserver" in window' in js
+
+
+@pytest.mark.parametrize("state", ["open", "full", "unlimited"])
+def test_the_script_is_deferred_and_comes_with_the_bar(client, state):
+    html = page(client, every_state()[state])
+    head = head_of(html)
+    assert head.count(BAR_SCRIPT) == 1 and html.count("signup-bar.js") == 1
+    sheet = '<link rel="stylesheet" href="/static/signups/signup-bar.css">'
+    assert head.index(sheet) < head.index(BAR_SCRIPT)
+    assert html.count('class="button signup-bar"') == 1
+
+
+@pytest.mark.parametrize("state", ["closed", "over", "cancelled"])
+def test_no_script_without_the_bar(client, state):
+    assert "signup-bar.js" not in page(client, every_state()[state])
+
+
+def test_no_script_in_the_editors_preview(admin_client):
+    from tests.test_preview_home import get as get_preview
+
+    html = get_preview(admin_client, mode="light", page="session")
+    assert "signup-bar" not in html and 'id="signup"' in html
+
+
+def test_the_bars_sheet_stays_as_it_was():
+    """The bar's own sheet is not touched: the script only hides it (Ruling 3422)."""
+    from hashlib import sha256
+
+    css = (STATIC / "signup-bar.css").read_bytes()
+    assert sha256(css).hexdigest() == "1adf53302e04c443c2f51eb0b87031604c35f9abfeb6bf1944e998b9e40f07d8"
+
+
+# Scrolled down the page 40px at a time: where the bar and the form are, whether the bar shows.
+SCROLLED = r"""async () => {
+  const frames = () => new Promise((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 30));
+  await frames();
+  const bar = document.querySelector(".signup-bar"), form = document.getElementById("signup");
+  const formTop = () => form.getBoundingClientRect().top + scrollY;
+  const at = (y) => ({ y: scrollY, shown: getComputedStyle(bar).visibility === "visible",
+    bar: bar.getBoundingClientRect().toJSON(), form: form.getBoundingClientRect().toJSON() });
+  const seen = { landing: at(), formTop: formTop(), steps: [], height: innerHeight };
+  if (location.hash) return seen;
+  const end = document.documentElement.scrollHeight - innerHeight;
+  for (let y = 0; y <= end + 40; y += 40) {
+    scrollTo(0, y);
+    await frames();
+    seen.steps.push(at());
+  }
+  scrollTo(0, 0);
+  await frames();
+  seen.back = at();
+  seen.formTopAfter = formTop();
+  return seen;
+}"""
+
+
+@needs_chromium
+def test_on_a_phone_the_bar_shows_only_while_the_form_is_out_of_view(client):
+    session = a_long_page()
+    url = reverse("session_detail", args=[session.public_id])
+    visits = [{"site": "en", "url": url, "width": 390, "measure": SCROLLED}]
+    [seen] = in_chromium({"en": site(client, [url])}, visits)
+    height = seen["height"]
+    assert seen["landing"]["shown"] and abs(seen["landing"]["bar"]["bottom"] - height) < 1  # at the foot
+    states = set()
+    for step in seen["steps"]:
+        form_on_screen = step["form"]["top"] < height + 16 and step["form"]["bottom"] > 0
+        assert step["shown"] is not form_on_screen, step
+        if step["shown"] and step["bar"]["bottom"] > 0:
+            assert step["bar"]["bottom"] <= step["form"]["top"] - 16, step  # never just above the form
+        states.add((step["shown"], step["form"]["bottom"] < 0))
+    # Shown while the form is below, hidden while it is on screen, shown again once it has left.
+    assert states >= {(True, False), (False, False), (True, True)}
+    assert seen["back"]["shown"]
+    assert seen["formTopAfter"] == seen["formTop"]  # nothing moved: the bar keeps its room
+
+
+@needs_chromium
+def test_after_a_failed_sign_up_the_page_lands_on_the_form_without_the_bar(client):
+    import base64
+
+    session = a_long_page()
+    url = reverse("session_detail", args=[session.public_id])
+    data = {"name": "", "email": "nope", "adults": "1", "children": "0", "website": ""}
+    failed = client.post(url, data, **EN)
+    assert failed.status_code == 200 and BAR_SCRIPT in failed.content.decode()
+    files = site(client, [url])
+    files[url] = {"body": base64.b64encode(failed.content).decode(), "type": failed["Content-Type"]}
+    visits = [{"site": "en", "url": url + "#signup", "width": 390, "measure": SCROLLED}]
+    [seen] = in_chromium({"en": files}, visits)
+    assert seen["landing"]["form"]["top"] < seen["height"] and not seen["landing"]["shown"]
