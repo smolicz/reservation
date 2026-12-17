@@ -218,7 +218,8 @@ def test_the_families_pages_use_the_three_states_and_no_green_or_red_chip():
     for template in TEMPLATES.rglob("*.html"):
         source = template.read_text(encoding="utf-8")
         assert "chip-ok" not in source and "chip-bad" not in source, template.name
-    chips = (TEMPLATES / "_session_chips.html").read_text(encoding="utf-8")
+    # The availability chain lives in its own partial since round 90 (Ruling 4501).
+    chips = (TEMPLATES / "_room_chip.html").read_text(encoding="utf-8")
     assert 'chip-few">{% include "signups/icons/alert.svg" %}' in chips
     assert 'chip-free">{% include "signups/icons/users.svg" %}' in chips
     assert '<span class="chip chip-wait">{% include "signups/icons/clock.svg" %}' in chips

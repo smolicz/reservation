@@ -6,10 +6,6 @@
         {% if session.is_example %}
         <span class="chip chip-neutral">{% include "signups/icons/info.svg" %}<span>{% translate "Example" %}</span></span>
         {% endif %}
-        {% if places_left == 0 %}
-        <span class="chip chip-wait">{% include "signups/icons/clock.svg" %}{% translate "Full, waiting list open" %}</span>
-        {% elif places_left is not None %}
-        <span class="chip {% if places_left <= 3 %}chip-few">{% include "signups/icons/alert.svg" %}{% else %}chip-free">{% include "signups/icons/users.svg" %}{% endif %}{% blocktranslate count n=places_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</span>
-        {% endif %}
+        {% include "signups/_room_chip.html" %}
         </span>
         {% endif %}
