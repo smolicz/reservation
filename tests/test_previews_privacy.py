@@ -141,10 +141,26 @@ def privacy_contact_with(**env):
     return result.stdout.strip()
 
 
-def test_privacy_contact_defaults_to_from_address():
-    assert privacy_contact_with(DEFAULT_FROM_EMAIL="x@y.ch") == "x@y.ch"
-    assert privacy_contact_with(DEFAULT_FROM_EMAIL="x@y.ch", PRIVACY_CONTACT="") == "x@y.ch"
+def test_privacy_contact_is_empty_unless_set():
+    """Ruling 2928: the setting no longer falls back to the sender; the page does, after the club."""
+    assert privacy_contact_with(DEFAULT_FROM_EMAIL="x@y.ch") == ""
+    assert privacy_contact_with(DEFAULT_FROM_EMAIL="x@y.ch", PRIVACY_CONTACT="") == ""
     assert privacy_contact_with(DEFAULT_FROM_EMAIL="x@y.ch", PRIVACY_CONTACT="p@y.ch") == "p@y.ch"
+
+
+@pytest.mark.parametrize("setting,club,shown", [
+    ("privacy@example.ch", "office@example.ch", "privacy@example.ch"),  # the setting first
+    ("", "office@example.ch", "office@example.ch"),  # then the club's Email for questions
+    ("", "", "sender@example.ch"),  # then the sender
+])
+def test_the_privacy_page_names_a_real_address(client, settings, setting, club, shown):
+    """Ruling 2928: PRIVACY_CONTACT, else the club's contact address, else the sender address."""
+    settings.PRIVACY_CONTACT = setting
+    settings.DEFAULT_FROM_EMAIL = "sender@example.ch"
+    set_appearance(contact_email=club)
+    page = get(client, "/privacy/")
+    [line] = [line for line in page.splitlines() if "please write to us:" in line]
+    assert line.endswith(f' <a href="mailto:{shown}">{shown}</a></p>')
 
 
 def test_privacy_contact_with_a_name_links_to_the_address(client, settings):

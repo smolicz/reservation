@@ -164,7 +164,9 @@ def home(request):
 
 @require_safe
 def privacy(request):
-    contact = settings.PRIVACY_CONTACT
+    # Whom to write to (Ruling 2928): the address set for it, else the club's Email for
+    # questions, else the sender, never empty.
+    contact = settings.PRIVACY_CONTACT or current_theme().contact_email or settings.DEFAULT_FROM_EMAIL
     # "Club Office <office@example.ch>" links to the address and shows it all.
     address = parseaddr(contact)[1]
     return render(

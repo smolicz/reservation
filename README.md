@@ -15,11 +15,12 @@ The pages are in German and English; members can switch at the bottom of
 every page. The German is Swiss Standard German throughout, Django's own
 words in the organiser area included: «ss», never «ß», and «Speichern» on
 every save button. Emails, posters and WhatsApp texts are in the club's
-language (`LANGUAGE_CODE`). Members can add a session to the phone's
-calendar with **Add to calendar** and pass it on with **Tell others**. On a
-phone, a **Sign up** bar with the places left stays at the bottom of a
-session's page until the form comes up, and one tap takes the family to the
-form.
+language (`LANGUAGE_CODE`), except the **My sign-ups** email, which is in
+the language of the page it was asked on. Members can add a session to the
+phone's calendar with **Add to calendar** and pass it on with
+**Tell others**. On a phone, a **Sign up** bar with the places left stays
+at the bottom of a session's page until the form comes up, and one tap
+takes the family to the form.
 
 A mistyped address is the most common reason a sign-up never counts, so the
 form helps: for "anna@gmial.com" it asks "Did you mean anna@gmail.com?" (real
@@ -777,14 +778,14 @@ showing them at midnight even if the command has not run yet.
 
 Every page links to a privacy page at `/privacy/`. In plain words, it tells
 members what is stored, why, who sees it, when it is deleted and whom to
-write to with questions: the `PRIVACY_CONTACT` address, or `DEFAULT_FROM_EMAIL`
-if that is not set. It also says that the site uses only technical cookies and
-loads nothing from other servers, and what **My sign-ups** keeps for an hour
-to limit misuse: the device's address and a coded form of the email address
-typed. The **Email for questions** under
-**Appearance** does not change it: whoever runs the server names the person
-responsible for data protection, who may not be the one answering everyday
-questions.
+write to with questions: the `PRIVACY_CONTACT` address; if that is not set,
+the club's **Email for questions** under **Appearance**; if neither is set,
+`DEFAULT_FROM_EMAIL`. It also says that the site uses only technical
+cookies and loads nothing from other servers, and what **My sign-ups**
+keeps for an hour to limit misuse: the device's address and a coded form
+of the email address typed. Whoever runs the server can name someone else
+with `PRIVACY_CONTACT`, when the person responsible for data protection is
+not the one answering everyday questions.
 
 ## Settings
 
@@ -799,9 +800,9 @@ All settings are environment variables in `.env`.
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | Mail server | port `587`, TLS on |
 | `DEFAULT_FROM_EMAIL` | Sender address | `noreply@localhost` |
 | `TIME_ZONE` | Time zone for all dates | `Europe/Zurich` |
-| `LANGUAGE_CODE` | Language of emails, WhatsApp texts, posters and sample sessions, and the default for pages (`de` or `en`) | `de` |
+| `LANGUAGE_CODE` | Language of emails (but **My sign-ups**, which answers in the page's language), WhatsApp texts, posters and sample sessions, and the default for pages (`de` or `en`) | `de` |
 | `SIGNUP_RETENTION_DAYS` | Days to keep sign-ups after a session | `365` |
-| `PRIVACY_CONTACT` | Address for privacy questions, shown on the privacy page | `DEFAULT_FROM_EMAIL` |
+| `PRIVACY_CONTACT` | Address for privacy questions, shown on the privacy page | the club's **Email for questions**, else `DEFAULT_FROM_EMAIL` |
 | `DATABASE_URL` | Database location | SQLite file in `/data` |
 
 Without `EMAIL_HOST`, emails are printed to the log (`docker compose logs app`)

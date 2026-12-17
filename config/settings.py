@@ -154,7 +154,8 @@ EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 EMAIL_TIMEOUT = 15
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@localhost")
-PRIVACY_CONTACT = os.environ.get("PRIVACY_CONTACT", "") or DEFAULT_FROM_EMAIL
+# The privacy page falls back to the club's contact address, then the sender (Ruling 2928).
+PRIVACY_CONTACT = os.environ.get("PRIVACY_CONTACT", "")
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 if TESTING:
