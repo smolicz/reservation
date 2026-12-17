@@ -388,8 +388,10 @@ def test_the_headings_stay_in_order(client):
     headings = re.findall(r"<h([1-6])[^>]*>(.*?)</h\1>", main(page(client, own)), re.S)
     assert headings == [("1", "Own"), ("2", "Sign up"), ("2", "More sessions")]
     # Round 63: «Other dates» comes first, after the facts (Ruling 1905).
+    # Weeks from the first date itself: a series needs the same time of day, and a clock second
+    # can tick between two calls of soon().
     for weeks in (1, 2):
-        soon(days=1 + 7 * weeks, title="Own")
+        make_session(starts_at=own.starts_at + timedelta(weeks=weeks), title="Own")
     headings = re.findall(r"<h([1-6])[^>]*>(.*?)</h\1>", main(page(client, own)), re.S)
     assert headings == [("1", "Own"), ("2", "Other dates"), ("2", "Sign up"), ("2", "More sessions")]
 
