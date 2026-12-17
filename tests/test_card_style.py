@@ -561,14 +561,18 @@ def masked(html: str) -> str:
 
 
 WELCOME_SHEET = '<link rel="stylesheet" href="/static/signups/welcome.css">'
+SPOTLIGHT_DOT = re.compile('(<span class="spotlight-when" id="spotlight-when">[^<]*) ·\u00a0')
 
 
-def without_welcome_sheet(html: str) -> str:
-    """The home page (or its preview) as before Ruling 2915, which links welcome.css with any
-    welcome text: the link taken out, found exactly once, so the hashes still say that nothing
-    else changed."""
+def before_round_74(html: str) -> str:
+    """The home page (or its preview) as before round 74: the link to welcome.css, which comes
+    with any welcome text (Ruling 2915), taken out, and the no-break space after the dot of the
+    spotlight's date line (Ruling 2930) a space again. Each found exactly once, so the hashes
+    still say that nothing else changed."""
     assert html.count(WELCOME_SHEET) == 1
-    return html.replace(WELCOME_SHEET, "")
+    html, found = SPOTLIGHT_DOT.subn(r"\1 · ", html.replace(WELCOME_SHEET, ""))
+    assert found == html.count('id="spotlight-when"') == 1
+    return html
 
 
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
@@ -581,7 +585,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
     html = masked(client.get(url, **EN).content.decode())
     assert 'class="card' in html and "Sommerpause" in html
     if page == "home":
-        html = without_welcome_sheet(html)
+        html = before_round_74(html)
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
 
 
