@@ -565,8 +565,9 @@ previews** at the top.
   the colour picker. Text always stays readable, in light and in dark mode.
   Where your colour would be hard to read as a link, the site uses a slightly
   darker shade for links and says so after you save. Dark mode uses a lighter
-  shade where needed, automatically (the note under the colour field says
-  so). Very light colours get a darker outline on buttons, so they keep their
+  shade where needed, automatically, in the colour's own hue, so a navy stays
+  blue rather than turning grey (the note under the colour field says so).
+  Very light colours get a darker outline on buttons, so they keep their
   shape.
   Once a logo is saved, or as soon as you choose a new logo file, its main
   colours appear next to the colour picker under **From your logo**; one
@@ -629,8 +630,8 @@ previews** at the top.
   club colour with the club name in white or dark letters, whichever reads
   better, or in the **Second colour**, for a club whose second colour is the
   one it is known by (navy over gold buttons, say). In dark mode a coloured
-  band is a deep shade of its colour, so under a gold date tile a second
-  colour's band is ochre. A logo sits on a small white plate on a coloured
+  band is a deep shade of its colour, but a light yellow or orange band stays
+  light, with dark letters. A logo sits on a small white plate on a coloured
   band, so dark logos stay legible; a logo drawn in white letters only
   disappears on its plate, more often on a dark band. On Android phones the
   browser bar, and the bar of the app added to the home screen, take the
@@ -654,19 +655,20 @@ previews** at the top.
   light header the edge is always straight. The ready-made styles leave this
   choice as it is.
 - **Buttons:** how the main buttons on the families' pages look (**Sign up**,
-  the spotlight's button, the bar at the foot of a phone's screen, **Add to
-  calendar** after confirming): **Filled** (the default, in the club colour),
-  **Tinted** (a light shade of the club colour with the words in a deeper
-  one), **Outlined** (a line in the club colour, filled with the light shade
-  under the mouse; the other buttons' lines get thinner, so the main one
-  still stands out) or **Bold** (a thick line in the text colour and a solid
-  shadow in the club colour, like the bold cards). The shades are worked out
-  from the club colour so the words stay readable, on the light and the dark
-  pages. Printed pages show the buttons as before (printing leaves out only
-  the forms, the bar at the foot of a phone's screen and the spotlight's
-  button), and visitors who use high-contrast colours see their system's
-  buttons with a line. The ready-made styles leave this choice as it is, and
-  **Try a new look** picks bold buttons only together with bold cards.
+  the spotlight's button, **Add to calendar** after confirming): **Filled**
+  (the default, in the club colour), **Tinted** (a light shade of the club
+  colour with the words in a deeper one), **Outlined** (a line in the club
+  colour, filled with the light shade under the mouse; the other buttons' lines
+  get thinner, so the main one still stands out) or **Bold** (a thick line in
+  the text colour and a solid shadow in the club colour, like the bold cards).
+  The shades are worked out from the club colour so the words stay readable, on
+  the light and the dark pages, in the club colour's own hue. The bar at the
+  foot of a phone's screen is always filled. Printed pages show the buttons as
+  before (printing leaves out only the forms, the bar at the foot of a phone's
+  screen and the spotlight's button), and visitors who use high-contrast
+  colours see their system's buttons with a line. The ready-made styles leave
+  this choice as it is, and **Try a new look** picks bold buttons only together
+  with bold cards.
 - **Headings:** how page titles and session names look on the families'
   pages, right after **Font for headings**: **Standard** (the default),
   **Large** (the page title about a third larger and heavier, set a little
@@ -736,7 +738,9 @@ previews** at the top.
   suit a dark page, and also asks browsers that darken websites on their own
   to leave them alone; a note above the previews then says so. **Always
   dark** makes them dark on every device, the same dark version, for a club
-  whose look is dark. A logo with a transparent background whose outline is
+  whose look is dark. On dark screens the club colour keeps its hue: a navy
+  stays blue instead of greying out, and a light yellow or orange header stays
+  light, with dark words. A logo with a transparent background whose outline is
   mostly dark (dark words, say) gets the club-colour header's small white
   plate on dark screens, in the header and on the welcome card; a logo with a
   light outline does not, nor does a printout. The site decides when you save

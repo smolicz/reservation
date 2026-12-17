@@ -113,9 +113,9 @@ form, and **See the previews** at the top jumps there.
    straight, whatever is chosen (the help says so). Printing shows a straight band.
    Then choose **Second colour** under **Header** (a second colour chosen in step 5).
    **Expect:** the band, its pattern and its edge take the second colour, the club name in
-   white or dark letters, whichever reads better; in dark mode a deep shade of it (an ochre
-   band under a gold date tile); buttons and links keep the club colour; on an Android
-   phone the browser bar takes the band's colour. Click **No second colour**.
+   white or dark letters, whichever reads better; in dark mode a deep shade of it (a light
+   yellow or orange stays light, with dark letters); buttons and links keep the club colour;
+   on an Android phone the browser bar takes the band's colour. Click **No second colour**.
    **Expect:** «Choose a second colour first.» shows under **Header**, and the previews show
    the band in the club colour; type a second colour and the note goes and the band comes
    back. Saved without one, the choice is kept and the pages show the club colour.
@@ -124,15 +124,16 @@ form, and **See the previews** at the top jumps there.
    sign-up form) gets a thin line, then a thick outline in the text colour with a solid shadow in the
    club colour. A ready-made style keeps your choice.
    Then **Buttons** (after **Cards**): try **Tinted**, **Outlined** and **Bold**.
-   **Expect:** the sign-up button in the session preview and the spotlight's button in
-   the home preview take a light shade of the club colour with deeper words, then a line
-   in the club colour, then a thick line in the text colour with a solid shadow; in the
-   dark preview too, always readable. Save one and open a session page on a phone: the
-   bar at the bottom stays solid, and with a keyboard its focus ring shows. With
-   **Outlined**, on the page the confirmation link opens, **Change or deregister** has a
-   thinner line than **Add to calendar** above it. A ready-made style keeps your choice,
-   and **Try a new look** gives bold buttons only with bold cards. Printed, the buttons
-   show as before: only the forms, the phone's bar and the spotlight's button are left out.
+   **Expect:** the sign-up button in the session preview and the spotlight's button in the
+   home preview take a light shade of the club colour with deeper words, then a line in the
+   club colour, then a thick line in the text colour with a solid shadow; in the dark
+   preview too, always readable. Save **Outlined** and open a session page on a phone: the
+   bar at the bottom is filled in the club colour, as with **Filled**, and with a keyboard
+   its focus ring shows. With **Outlined**, on the page the confirmation link opens,
+   **Change or deregister** has a thinner line than **Add to calendar** above it. A
+   ready-made style keeps your choice, and **Try a new look** gives bold buttons only with
+   bold cards. Printed, the buttons show as before: only the forms, the phone's bar and the
+   spotlight's button are left out.
    Then **Motion when scrolling** (after **Buttons**): choose **Rise** and save; the
    previews stay still, so open the real home page on a phone and scroll.
    **Expect:** each session fades in and rises a little as it comes into view; with the
@@ -144,6 +145,11 @@ form, and **See the previews** at the top jumps there.
    **Expect:** with **Always dark**, every page the families see is dark on every
    device, and both previews show the dark page; the light one is headed «Light mode: shows the dark page». Printing any page
    (Ctrl+P) gives dark text on white paper in every mode.
+   With **Always dark**, choose a navy club colour such as `#1b2a5e` and **Club colour**
+   under **Header**, then a yellow one such as `#f2c400`.
+   **Expect:** in the dark preview the navy club's links and buttons stay blue instead
+   of greying out; the yellow club's band stays yellow with dark letters, and its
+   links and buttons stay yellow. All text stays readable.
 10. Save, change something else, save again; then look under **Recently used**.
     **Expect:** your earlier look is listed with a description of what it held (colours,
     fonts, shapes and the rest); one click brings it back into the form.
