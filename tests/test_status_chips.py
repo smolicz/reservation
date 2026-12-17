@@ -226,3 +226,32 @@ def test_the_manage_pages_waiting_list_is_the_chips_violet(client):
     assert declarations(".chip-wait, .status-waiting")["background"] == "var(--wait-bg)"
     site = SITE_CSS.read_text(encoding="utf-8")
     assert ".status-pending, .status-waiting, .hero-wait, .chip-wait { color: var(--warn); background: var(--warn-bg); }" in site
+
+# --- the day words (Ruling 3522) ----------------------------------------------------------
+
+SITE_SOON = (".chip-soon { color: var(--on-accent); background: var(--accent); "
+             "box-shadow: inset 0 0 0 1.5px var(--accent-edge); }")
+
+
+def test_the_day_words_are_a_quiet_label_in_the_ink_colour():
+    """«Today», «Tomorrow», «Happening now»: ink text, the icon in currentColor, no fill, no
+    edge, no padding at the sides, so they never look like the «Sign up» button."""
+    assert declarations(".chip.chip-soon") == {
+        "color": "var(--text)", "background": "none", "box-shadow": "none", "padding-inline": "0",
+        "font-weight": "700"}
+
+
+def test_site_css_keeps_its_rule_and_the_label_wins_by_weight():
+    """site.css stays byte for byte, so its club-colour rule stays; two classes beat its one,
+    wherever the sheets come."""
+    assert SITE_SOON in SITE_CSS.read_text(encoding="utf-8")
+    assert [head for _where, head, _body in rules(SITE_CSS.read_text(encoding="utf-8")) if "chip-soon" in head] == [
+        ".chip-soon"]
+    assert [head for _where, head, _body in rules(status_css()) if "chip-soon" in head] == [".chip.chip-soon"]
+
+
+def test_the_day_words_icons_follow_the_text():
+    for name in ("calendar", "clock"):
+        svg = (ROOT / f"signups/templates/signups/icons/{name}.svg").read_text(encoding="utf-8")
+        assert 'stroke="currentColor"' in svg and "fill=\"none\"" in svg
+
