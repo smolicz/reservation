@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 16:17+0100\n"
+"POT-Creation-Date: 2026-12-17 17:33+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -784,6 +784,11 @@ msgstr "Neue Angaben: %(when_and_where)s"
 #, python-format
 msgid "Your sign-ups at %(club)s"
 msgstr "Ihre Anmeldungen bei %(club)s"
+
+#. Translators: the heading above the numbers on the page to change a sign-up; in the «My sign-ups» email,
+#. the button of a sign-up whose party is bigger than the whole session, to that page.
+msgid "Change the numbers"
+msgstr "Personenzahl ändern"
 
 msgid "Join the waiting list"
 msgstr "Auf die Warteliste setzen"
@@ -2166,9 +2171,6 @@ msgstr ""
 msgid "Change your sign-up"
 msgstr "Anmeldung ändern"
 
-msgid "Change the numbers"
-msgstr "Personenzahl ändern"
-
 msgid "Save"
 msgstr "Speichern"
 
@@ -2835,9 +2837,8 @@ msgctxt "earlier look"
 msgid "colour %(hex)s"
 msgstr "Farbe %(hex)s"
 
-#. Translators: at the end of an earlier look's label in «Recently used», after three of the
-#. settings in which it differs from the saved look (two after a style's name), e.g.
-#. «… · and 2 more settings».
+#. Translators: at the end of an earlier look's label in «Recently used», after two of the
+#. settings in which it differs from the saved look, e.g. «… · and 2 more settings».
 #, python-format
 msgctxt "earlier look"
 msgid "and %(count)s more setting"
@@ -3981,12 +3982,11 @@ msgstr "Wirkung"
 #. Translators: the help under «Feel» in the Appearance editor; «below» are the editor's fields.
 msgid ""
 "Corners, cards, buttons, the header's edge and pattern in one click. Each "
-"can still be changed on its own below. The edge and the pattern show with a "
-"coloured header."
+"can still be changed on its own below. The edge shows with a coloured header."
 msgstr ""
 "Ecken, Karten, Schaltflächen, Rand der Kopfzeile und Muster mit einem Klick. "
-"Jede Einstellung lässt sich unten weiterhin einzeln ändern. Rand und Muster "
-"zeigen sich bei farbiger Kopfzeile."
+"Jede Einstellung lässt sich unten weiterhin einzeln ändern. Der Rand zeigt "
+"sich bei farbiger Kopfzeile."
 
 #. Translators: the last button of the row «Feel» in the Appearance editor: it puts the corners, cards, buttons, edge and pattern back as they were before a feel was pressed.
 msgctxt "feel"

@@ -22,7 +22,6 @@ HELP_EN = ("Corners, cards, buttons, the header's edge and pattern in one click.
 HELP = ("Ecken, Karten, Schaltflächen, Rand der Kopfzeile und Muster mit einem Klick. Jede Einstellung lässt "
         "sich unten weiterhin einzeln ändern. Der Rand zeigt sich bei farbiger Kopfzeile.")
 NAMES = ["Ruhig", "Freundlich", "Verspielt", "Sportlich"]
-NEW_GERMAN = pytest.mark.xfail(reason="German written by the main session", strict=False)
 
 
 def test_the_strings_in_german():
@@ -34,7 +33,6 @@ def test_the_strings_in_german():
     assert "ß" not in HELP + "".join(NAMES)
 
 
-@NEW_GERMAN
 def test_the_help_in_german():
     with translation.override("de"):
         assert gettext(HELP_EN) == HELP
@@ -54,7 +52,6 @@ def test_the_feels_in_the_editor_in_german(admin_client):
     assert section.rstrip().endswith('hidden>Wie vorher</button>\n  </div>')
 
 
-@NEW_GERMAN
 def test_the_help_in_the_editor_in_german(admin_client):
     assert f'<p class="help" id="appearance-feel-help">{HELP}</p>' in feel_section(admin_client)
 
