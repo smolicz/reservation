@@ -1,5 +1,6 @@
-/* The welcome text's first line as a headline (round 71). */
-.welcome-words { min-width: 0; }
+/* The first line as a headline (round 71); on a phone the text goes below the logo (Ruling 2915). */
+.welcome { flex-wrap: wrap; }
+.welcome > p, .welcome-words { flex: 1 1 15rem; min-width: 0; }
 .welcome-lead { font-family: var(--heading-font, var(--font)); font-weight: 700; font-size: clamp(1.4rem, 1rem + 1.8vw, 2rem); line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
 .welcome-lead.long { font-size: clamp(1.15rem, 1rem + .6vw, 1.35rem); line-height: 1.3; }
 .welcome .welcome-lead + p { margin-top: .5rem; }

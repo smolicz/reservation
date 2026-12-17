@@ -410,7 +410,8 @@ def test_the_sheet_comes_after_cover_css_and_before_motion_css(client):
     make_session(title="Soon", spotlight=True)
     make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(get(client, "/")))
-    assert sheets == ["site", "cards", "spotlight", "month", "cover", "edge", "motion"]
+    # welcome.css with any welcome text since Ruling 2915, in its place before the tint's.
+    assert sheets == ["site", "cards", "spotlight", "month", "cover", "welcome", "edge", "motion"]
 
 
 @pytest.mark.django_db

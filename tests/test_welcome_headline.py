@@ -162,8 +162,9 @@ HOME = ROOT / "signups/templates/signups/home.html"
 WELCOME_CSS = ROOT / "signups/static/signups/welcome.css"
 SHEET = f'<link rel="stylesheet" href="{static("signups/welcome.css")}">'
 # What this round adds to home.html (Rulings 2721, 2722): the sheet before the tint's, and the
-# headline around the welcome's paragraph, which stays as it was.
-LINK = "{% if theme.welcome_words %}<link rel=\"stylesheet\" href=\"{% static 'signups/welcome.css' %}\">{% endif %}"
+# headline around the welcome's paragraph, which stays as it was. The sheet loads with any
+# welcome text since Ruling 2915 (it lets the logo stand above the text on a phone).
+LINK = "{% if theme.welcome_text %}<link rel=\"stylesheet\" href=\"{% static 'signups/welcome.css' %}\">{% endif %}"
 OPEN = ('{% with words=theme.welcome_words %}{% if words %}<div class="welcome-words"><p class="welcome-lead'
         '{% if words.2 %} long{% endif %}">{{ words.0 }}</p>{% if words.1 %}<p>{{ words.1|linebreaksbr }}</p>'
         "{% endif %}</div>{% else %}")
@@ -214,7 +215,7 @@ def home_now_and_before(client, path="/"):
 def test_home_html_has_the_additions_once_each():
     source = HOME.read_text(encoding="utf-8")
     assert source.count(LINK) == 1 and source.count(OPEN) == 1 and source.count(PLAIN + CLOSE) == 1
-    assert source.count("welcome.css") == 1 and source.count("welcome_words") == 2
+    assert source.count("welcome.css") == 1 and source.count("welcome_words") == 1
     # The plain paragraph keeps its place on its one line, nothing around it moved (Ruling 2721).
     assert "  {% if theme.welcome_text %}" + OPEN + PLAIN + CLOSE + "{% endif %}{% if theme.cover" in source
     assert OLD_LINE in without_this_round()
@@ -245,8 +246,10 @@ def test_plain_the_page_is_byte_for_byte_as_before(client, layout, fields, style
         set_appearance(layout=layout, welcome_style=style, **fields)
     make_session(title="Soon")
     now, before = home_now_and_before(client)
-    assert now == before
-    assert "welcome-words" not in now and "welcome-lead" not in now and "welcome.css" not in now
+    # The sheet with any welcome text (Ruling 2915); nothing else of this round.
+    assert (SHEET in head(now)) is bool(fields.get("welcome_text"))
+    assert now.replace(SHEET, "") == before
+    assert "welcome-words" not in now and "welcome-lead" not in now and now.count("welcome.css") <= 1
 
 
 @pytest.mark.parametrize("fields", [
@@ -262,8 +265,9 @@ def test_a_headline_without_a_first_line_is_as_before(client, fields):
     else:
         set_appearance(welcome_style="headline", **fields)
     now, before = home_now_and_before(client)
-    assert now == before
-    assert "welcome-words" not in now and "welcome.css" not in now
+    assert (SHEET in head(now)) is bool(fields.get("welcome_text"))  # Ruling 2915
+    assert now.replace(SHEET, "") == before
+    assert "welcome-words" not in now
 
 
 @pytest.mark.parametrize("logo", [False, True])
@@ -371,7 +375,7 @@ def declared(*context):
 
 
 def test_the_sheet_stays_within_its_cap():
-    assert 0 < WELCOME_CSS.stat().st_size <= 800
+    assert 0 < WELCOME_CSS.stat().st_size <= 900  # 800 until Ruling 2915
     css = re.sub(r"/\*.*?\*/", "", welcome_css(), flags=re.S)
     assert "!important" not in css and "z-index" not in css and "forced-colors" not in css
     assert "color" not in css.replace("font", "")  # the palette's text colour, as before (Ruling 2707)
@@ -379,7 +383,9 @@ def test_the_sheet_stays_within_its_cap():
 
 def test_the_headline_rules():
     assert declared() == {
-        ".welcome-words": [("min-width", "0")],
+        # The text takes at least 15rem, so on a phone the logo stands above it (Ruling 2915).
+        ".welcome": [("flex-wrap", "wrap")],
+        ".welcome > p, .welcome-words": [("flex", "1 1 15rem"), ("min-width", "0")],
         ".welcome-lead": [
             ("font-family", "var(--heading-font, var(--font))"), ("font-weight", "700"),
             ("font-size", "clamp(1.4rem, 1rem + 1.8vw, 2rem)"), ("line-height", "1.2"),
@@ -564,7 +570,7 @@ def test_the_home_preview_shows_the_chosen_style(admin_client, mode):
     set_appearance(welcome_text=TEXT)  # saved plain
     words = f'<div class="welcome-words"><p class="welcome-lead">{SHORT}</p>{REST}</div>'
     html = preview(admin_client, mode=mode)
-    assert words not in html and "welcome.css" not in html
+    assert words not in html and SHEET in head(html)  # the sheet with any text (Ruling 2915)
     html = preview(admin_client, mode=mode, welcome_style="headline")
     assert words in welcome(html) and SHEET in head(html)
     assert 'data-pick="welcome" data-pick-label="Welcome text"' in welcome(html)  # round 65's mark stays

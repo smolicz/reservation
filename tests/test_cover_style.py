@@ -316,6 +316,8 @@ OLD_WELCOME = """\
 </section>
 """
 CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+# Linked with any welcome text since Ruling 2915: the one difference from those pages.
+WELCOME_SHEET = f'<link rel="stylesheet" href="{static("signups/welcome.css")}">'
 
 
 def home(client, path="/"):
@@ -386,7 +388,7 @@ def test_the_band_page_is_byte_identical(client, layout, fields):
     with_cover(layout=layout, cover_focus="bottom", **fields)
     make_session(title="Soon")
     now, before = home_now_and_before(client)
-    assert now == before
+    assert now.replace(WELCOME_SHEET, "") == before
     assert '<div class="cover"><img ' in now and 'sizes="100vw"' in now
     assert "cover-tall" not in now and "cover-beside" not in now and "welcome-beside" not in now
     assert "cover.css" not in now
@@ -397,7 +399,7 @@ def test_without_a_cover_a_stored_style_does_nothing(client):
     for style in ("tall", "beside"):
         set_appearance(cover_style=style, welcome_text="Hello")
         now, before = home_now_and_before(client)
-        assert now == before
+        assert now.replace(WELCOME_SHEET, "") == before
         assert 'class="cover' not in now and "cover.css" not in now
         assert '<section class="card welcome">' in now
 
@@ -457,7 +459,8 @@ def test_the_sheet_is_linked_last_and_only_when_needed(client):
     make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
     html = head(home(client))
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', html)
-    assert sheets == ["site", "cards", "spotlight", "month", "cover", "motion"]
+    # welcome.css with any welcome text since Ruling 2915.
+    assert sheets == ["site", "cards", "spotlight", "month", "cover", "welcome", "motion"]
     assert html.count(SHEET) == 1
     set_appearance(cover_style="band")
     assert "cover.css" not in home(client)

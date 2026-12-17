@@ -560,6 +560,17 @@ def masked(html: str) -> str:
     return html
 
 
+WELCOME_SHEET = '<link rel="stylesheet" href="/static/signups/welcome.css">'
+
+
+def without_welcome_sheet(html: str) -> str:
+    """The home page (or its preview) as before Ruling 2915, which links welcome.css with any
+    welcome text: the link taken out, found exactly once, so the hashes still say that nothing
+    else changed."""
+    assert html.count(WELCOME_SHEET) == 1
+    return html.replace(WELCOME_SHEET, "")
+
+
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
 def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, layout, dark_mode):
     settings.TIME_ZONE = "Europe/Zurich"
@@ -569,6 +580,8 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
     url = "/" if page == "home" else "/s/cardstyle01/"
     html = masked(client.get(url, **EN).content.decode())
     assert 'class="card' in html and "Sommerpause" in html
+    if page == "home":
+        html = without_welcome_sheet(html)
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
 
 

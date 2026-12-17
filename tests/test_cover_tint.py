@@ -455,10 +455,11 @@ def test_the_sheet_is_linked_last_in_the_scripts_block(client):
     make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
     html = head(home(client))
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', html)
-    assert sheets == ["site", "cards", "spotlight", "month", "cover", "tint", "edge", "motion"]
+    # welcome.css with any welcome text since Ruling 2915, in its place before the tint's.
+    assert sheets == ["site", "cards", "spotlight", "month", "cover", "welcome", "tint", "edge", "motion"]
     set_appearance(cover_style="band")
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(home(client)))
-    assert sheets == ["site", "cards", "spotlight", "month", "tint", "edge", "motion"]
+    assert sheets == ["site", "cards", "spotlight", "month", "welcome", "tint", "edge", "motion"]
 
 
 @pytest.mark.parametrize("tint", ["soft", "duo"])

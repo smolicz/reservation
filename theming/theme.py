@@ -259,6 +259,23 @@ class Theme:
         return lead, rest.strip(), len(lead) > 90
 
     @property
+    def welcome_logo(self) -> bool:
+        """The welcome card shows the logo: there is one, and the header does not already show
+        it large, alone (Rulings 2905, 2925)."""
+        return bool(self.logo_url) and not self.logo_alone
+
+    @property
+    def show_welcome_card(self) -> bool:
+        """The home page has a welcome card (Rulings 438, 2925): for the welcome text; for the
+        logo over a cover, unless the header shows it alone; or for a picture beside, which
+        lives in the card. A logo with nothing else is in the header already."""
+        return bool(
+            self.welcome_text
+            or (self.welcome_logo and self.cover is not None)
+            or (self.cover is not None and self.cover.style == "beside")
+        )
+
+    @property
     def icon_url(self) -> str:
         return self.logo_url or f"/favicon.svg?v={self.version}"
 
@@ -398,8 +415,8 @@ def notice_of(appearance: Appearance) -> str:
 
 def cover_style_of(appearance: Appearance) -> str:
     """How the cover sits on the home page, decided once (Ruling 1430): the saved style if this
-    version knows it, else the band; beside only with a welcome card to sit in, which with a
-    cover is welcome text or a logo (the condition ``home.html`` uses)."""
+    version knows it, else the band; beside only with welcome text or a logo, else nothing
+    would sit beside it (``Theme.show_welcome_card`` then draws the card for the picture)."""
     style = appearance.cover_style
     if style not in Appearance.CoverStyle.values:
         return "band"
