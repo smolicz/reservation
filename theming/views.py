@@ -124,7 +124,7 @@ def manifest(request):
         "display": "minimal-ui",
         "lang": settings.LANGUAGE_CODE,
         "dir": "ltr",
-        "theme_color": theme.theme_color_dark if dark else theme.light.accent,
+        "theme_color": theme.theme_color_dark if dark else theme.theme_color_light,  # as the pages' bar (Ruling 4033)
         "background_color": (theme.dark if dark else theme.light).bg,
         "icons": [
             {

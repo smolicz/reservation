@@ -290,7 +290,9 @@ class Theme:
 
     @property
     def theme_color_light(self) -> str:
-        return self.light.accent
+        # The club colour, over the light band too (round 22); the band's own with the second
+        # colour's, so the browser bar and the band agree (Ruling 4033).
+        return self.light.header if self.header == "second" else self.light.accent
 
     @property
     def theme_color_dark(self) -> str:

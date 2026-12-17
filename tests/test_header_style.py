@@ -70,6 +70,11 @@ def test_the_browser_bar_follows_the_header():
     coloured = current_theme()
     assert coloured.theme_color_dark == coloured.dark.header != coloured.dark.card
     assert coloured.theme_color_light == coloured.light.accent
+    # Round 85 (Ruling 4033): the second colour's band is the bar's colour in both modes.
+    set_appearance(header="second", second_colour="#1f4e8c")
+    second = current_theme()
+    assert second.theme_color_light == second.light.header == "#1f4e8c" != second.light.accent
+    assert second.theme_color_dark == second.dark.header
 
 
 def member_pages():

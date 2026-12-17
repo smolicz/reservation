@@ -311,3 +311,66 @@ def test_the_dark_notice_band_takes_the_cards_colour_under_the_second_band(secon
     assert NOTICE_DARK_CSS not in str(theme.css_for_mode("light", only=True, text=True))
     # Round 82's numbers hold: the band stands 1.5:1 or more from the notice band (the cards).
     assert contrast(theme.dark.header, theme.dark.card) >= 1.5
+
+
+# --- the browser bar and the home-screen manifest (Ruling 4033; plan task 3) --------------------
+
+import json  # noqa: E402
+
+from theming.icons import render_icon  # noqa: E402
+
+
+def manifest(client) -> dict:
+    return json.loads(client.get("/manifest.webmanifest").content)
+
+
+@pytest.mark.django_db
+def test_the_browser_bar_follows_the_second_band():
+    set_appearance(accent=CLUB, header="second", second_colour="#f2b705")
+    theme = current_theme()
+    assert theme.theme_color_light == theme.light.header == "#f2b705" != theme.light.accent
+    assert theme.theme_color_dark == theme.dark.header == "#6d5000"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("values", [{"header": "light", "second_colour": "#f2b705"},
+                                    {"header": "colour", "second_colour": "#f2b705"},
+                                    {"header": "second", "second_colour": ""}])
+def test_without_the_second_band_the_bar_is_as_before(values):
+    """The light header's bar is the club colour over a white band, on purpose (round 22); the
+    club colour's band is the club colour; "second" with no second colour is that (Ruling 4022)."""
+    set_appearance(accent=CLUB, **values)
+    theme = current_theme()
+    assert theme.theme_color_light == theme.light.accent == CLUB
+
+
+@pytest.mark.django_db
+def test_the_pages_meta_names_the_band(client):
+    set_appearance(accent=CLUB, header="second", second_colour="#1f4e8c")
+    html = client.get("/").content.decode()
+    assert '<meta name="theme-color" content="#1f4e8c" media="(prefers-color-scheme: light)">' in html
+    assert '<meta name="theme-color" content="#1f4e8c" media="(prefers-color-scheme: dark)">' in html
+    set_appearance(dark_mode="off")
+    assert '<meta name="theme-color" content="#1f4e8c">' in client.get("/").content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("dark_mode, colour", [("auto", "#f2b705"), ("off", "#f2b705"), ("on", "#6d5000")])
+def test_the_manifest_names_the_band_and_the_icons_keep_the_club_colour(client, dark_mode, colour):
+    """views.manifest reads theme_color_light, so the installed app's bar is the band's too; the
+    page behind and the icons stay the club colour's (round 27, Ruling 280)."""
+    set_appearance(accent=CLUB, header="second", second_colour="#f2b705", dark_mode=dark_mode)
+    theme = current_theme()
+    data = manifest(client)
+    assert data["theme_color"] == colour
+    assert data["background_color"] == (theme.dark if dark_mode == "on" else theme.light).bg
+    coloured = theme_from(Appearance(accent=CLUB, header="colour", dark_mode=dark_mode))
+    assert render_icon(theme, None, "icon-192") == render_icon(coloured, None, "icon-192")
+
+
+@pytest.mark.django_db
+def test_the_manifest_is_as_before_without_the_second_band(client):
+    set_appearance(accent=CLUB, header="second", second_colour="")
+    assert manifest(client)["theme_color"] == CLUB
+    set_appearance(header="light", second_colour="#f2b705")
+    assert manifest(client)["theme_color"] == CLUB
