@@ -1,8 +1,7 @@
-/* Round 79 (Ruling 3422): the sign-up bar hides, keeping its room, while any of the
-   form is on screen. */
-(() => {
+// Rulings 3422, 3452a: the bar hides while the form is in view, unless it has focus.
+{
   const bar = document.querySelector(".signup-bar"), form = document.getElementById("signup");
-  if (bar && form && "IntersectionObserver" in window) new IntersectionObserver((seen) => {
-    bar.style.visibility = seen[seen.length - 1].isIntersecting ? "hidden" : "";
-  }, { rootMargin: "0px 0px 16px" }).observe(form);
-})();
+  let near, hide = () => bar.style.visibility = near && document.activeElement != bar ? "hidden" : "";
+  if (bar && form && "IntersectionObserver" in window) bar.onblur = hide, new IntersectionObserver(
+    (seen) => hide(near = seen[seen.length - 1].isIntersecting), { rootMargin: "0px 0px 16px" }).observe(form);
+}

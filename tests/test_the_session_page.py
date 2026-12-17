@@ -3,7 +3,9 @@
 
 docs/superpowers/specs/2026-12-17-the-session-page-design.md
 """
+import json
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,7 @@ from django.urls import reverse
 
 from tests.factories import make_picture, make_session
 from tests.test_appearance_admin import set_appearance
-from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site
+from tests.test_organisers_pages_tidy import VISIT, in_chromium, needs_chromium, site
 from tests.test_within_reach import a_session, every_state, page
 
 pytestmark = pytest.mark.django_db
@@ -244,8 +246,8 @@ BAR_JS = STATIC / "signup-bar.js"
 BAR_SCRIPT = '<script src="/static/signups/signup-bar.js" defer></script>'
 
 
-def test_the_bars_script_is_small():
-    assert len(BAR_JS.read_bytes()) <= 450  # Ruling 3422's cap
+def test_the_bars_script_stays_within_500_bytes():
+    assert len(BAR_JS.read_bytes()) <= 500  # Ruling 3452a's cap (450 before, Ruling 3422)
 
 
 def test_the_script_hides_the_bar_while_any_part_of_the_form_is_on_screen():
@@ -551,3 +553,76 @@ def test_the_bars_script_runs_on_older_iphones():
     """Ruling 3452e: Safari before 15.4 has no Array.prototype.at."""
     js = BAR_JS.read_text(encoding="utf-8")
     assert ".at(" not in js and "seen[seen.length - 1].isIntersecting" in js
+
+
+# Tidy's visits, each played by its `play`, the body of an async function given Playwright's
+# page, so keys can be pressed, in a window `height` high (900 without one).
+PLAYED = VISIT.replace("{ viewport: { width: visit.width, height: 900 } }",
+                       "{ viewport: { width: visit.width, height: visit.height || 900 } }").replace(
+    "seen.push(await page.evaluate(`(${visit.measure})()`));",
+    'seen.push(await new (async () => {}).constructor("page", visit.play)(page));')
+
+
+def played(sites, visits) -> list:
+    """What each visit's `play` returned, in the visits' order."""
+    assert PLAYED.count("visit.play") == 1 and "visit.height" in PLAYED
+    out = subprocess.run(["node", "-e", PLAYED], input=json.dumps({"sites": sites, "visits": visits}),
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def test_the_bar_stays_while_it_has_focus_and_looks_again_when_it_loses_it():
+    """Ruling 3452a: never hidden while it is the focused element; the observer's last word is
+    kept, and the bar's blur asks again."""
+    js = BAR_JS.read_text(encoding="utf-8")
+    assert "document.activeElement != bar" in js
+    assert "bar.onblur = hide" in js
+
+
+# The window ends 40 px above the form (out of the observer's 16 px), then Tab from «Add to
+# calendar» onto the bar, Enter, and Tab again: where focus is, whether the bar shows, where
+# the form is.
+TAB_ONTO_THE_BAR = r"""
+const top = await page.evaluate(() => document.getElementById("signup").getBoundingClientRect().top + scrollY);
+await page.setViewportSize({ width: 390, height: Math.round(top) - 40 });
+const state = () => page.evaluate(async () => {
+  await new Promise((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 60));
+  const bar = document.querySelector(".signup-bar"), form = document.getElementById("signup");
+  const at = document.activeElement;
+  return { y: scrollY, height: innerHeight, shown: getComputedStyle(bar).visibility === "visible",
+    focus: at === bar ? "bar" : form.contains(at) ? "form" : at.tagName, form: form.getBoundingClientRect().toJSON() };
+});
+const seen = { landing: await state(), tabs: 0 };
+await page.focus(".add-to-calendar .cal-link");
+while (seen.tabs < 4 && !(await page.evaluate(() => document.activeElement.matches(".signup-bar")))) {
+  await page.keyboard.press("Tab");
+  seen.tabs++;
+}
+seen.onTheBar = await state();
+await page.keyboard.press("Enter");
+seen.entered = await state();
+await page.keyboard.press("Tab");
+seen.inTheForm = await state();
+return seen;
+"""
+
+
+@needs_chromium
+def test_on_a_phone_tab_onto_the_bar_keeps_it_and_enter_brings_the_form(client):
+    """Ruling 3452a, at 390 px, on an open and a full session: focus on the bar scrolls the page
+    and brings the form into view, and the bar stays, focused; Enter brings the form, and Tab
+    goes into it, where the bar hides."""
+    states = every_state()
+    urls = [reverse("session_detail", args=[states[state].public_id]) for state in ("open", "full")]
+    visits = [{"site": "en", "url": url, "width": 390, "play": TAB_ONTO_THE_BAR} for url in urls]
+    for url, seen in zip(urls, played({"en": site(client, urls)}, visits)):
+        landing, on_the_bar = seen["landing"], seen["onTheBar"]
+        assert landing["shown"] and landing["form"]["top"] > landing["height"] + 16, (url, landing)
+        # Focus scrolled the page and the form came into view: the bar stays, and keeps focus.
+        assert on_the_bar["focus"] == "bar" and on_the_bar["shown"], (url, on_the_bar)
+        assert on_the_bar["y"] > 0 and on_the_bar["form"]["top"] < on_the_bar["height"] + 16, (url, on_the_bar)
+        entered = seen["entered"]
+        assert -1 < entered["form"]["top"] < entered["height"] / 2 and entered["y"] > on_the_bar["y"], (url, entered)
+        in_the_form = seen["inTheForm"]
+        assert in_the_form["focus"] == "form" and not in_the_form["shown"], (url, in_the_form)
