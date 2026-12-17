@@ -495,8 +495,8 @@ previews** at the top.
   buttons, the header's edge and its pattern in one click: **Calm**,
   **Friendly**, **Playful** and **Sporty**, each pictured in the saved look.
   The colours, the letters, the header and the rest stay as they are, and
-  each of the five can still be changed on its own below. The edge and the
-  pattern show only with a coloured header. The button of the feel the form
+  each of the five can still be changed on its own below. The edge shows
+  only with a coloured header. The button of the feel the form
   is in shows pressed. After the first press, **As before** puts back the
   five as they were before it (one step, the latest of your own); it hides
   while the form is in neither, for example after **Back** under **Try a
@@ -606,8 +606,11 @@ previews** at the top.
   header's edge are cards, each with a small picture of the choice in the
   saved look's colours (the letters "Aa" in each font, a card in each
   corner, the band with each pattern and edge). Click a card, or Tab to the
-  chosen one and move with the arrow keys; the previews follow. Enter on a
-  card does not save the page. In forced colours the chosen card keeps its
+  chosen one and move with the arrow keys; the previews follow. A click on a
+  choice's name (such as **Corners:**) or on its part of a preview also puts
+  the focus on the chosen card. Enter on a card does not save the page. Your
+  own font for headings shows as a card only with a file, or while a code or
+  a style chooses it without one. In forced colours the chosen card keeps its
   border; organisers who may only view the appearance see the choices as
   words.
 - **Background**, **Font** and **Corners:** a plain or lightly tinted
@@ -913,9 +916,9 @@ still shows in the page previews while you compare, on the saved look.
 replaced, with the date each was in use until. Each is named by what it does
 differently from the saved look: one of your styles by its name, a
 ready-made style by its name and up to two of the things it changes beyond
-it, any other look by up to three of its differences, largest first, and
-how many more (for example «Light header · Font: Classic · Round corners ·
-and 1 more setting»); a look that differs only in its club colour shows that
+it, any other look by up to two of its differences, largest first, and
+how many more (for example «Light header · Font: Classic · and 2 more
+settings»); a look that differs only in its club colour shows that
 colour. Headings drawn in the same font are not named as a difference.
 One click puts an earlier look back into the form (and the preview), to
 compare or to undo; nothing changes for members until you save.

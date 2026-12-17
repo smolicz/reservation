@@ -606,7 +606,7 @@ def test_one_field_apart_is_not_the_style(admin_client):
     set_appearance(**MODERN)
     make_styles("Summer", **{**BASE, "accent": "#e4572e"})
     earlier({**BASE, "accent": "#e4572e", "text_size": "larger"})
-    assert labels(admin_client) == ["Light header · Font: Standard · Larger text"]  # Ruling 4810
+    assert labels(admin_client) == ["Light header · Font: Standard · and 1 more setting"]  # Rulings 4810, 4863
 
 
 def test_a_style_comes_before_a_ready_made_style_of_the_same_look(admin_client):

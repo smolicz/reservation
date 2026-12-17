@@ -33,5 +33,5 @@ def test_recently_used_in_german(admin_client):
     EarlierLook.objects.create(**{**MODERN, "font": "classic"}, used_until=now - timedelta(hours=1))
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
     found = re.findall(r'class="appearance-preset-label">(.*?)\s*<(?:span|small)', html, re.S)
-    assert found == ["Kopfzeile hell · Hintergrund leicht getönt · Schrift: Klassisch · und 1 weitere Einstellung",
+    assert found == ["Kopfzeile hell · Hintergrund leicht getönt · und 2 weitere Einstellungen",  # Ruling 4863
                      "Schrift: Klassisch"]

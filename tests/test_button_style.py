@@ -877,7 +877,7 @@ def test_the_buttons_follow_the_cards_in_a_label(admin_client):
     set_appearance(**MODERN)
     EarlierLook.objects.create(**{**MODERN, "card_style": "bold", "buttons": "bold", "motion": "rise"},
                                used_until=timezone.now())
-    assert labels(admin_client) == ["Bold cards · Bold buttons · Rise"]  # Ruling 4810
+    assert labels(admin_client) == ["Bold cards · Bold buttons · and 1 more setting"]  # Rulings 4810, 4863
 
 
 @pytest.mark.django_db

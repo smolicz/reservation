@@ -615,12 +615,12 @@ def test_an_earlier_look_names_its_motion_when_it_differs(admin_client):
     set_appearance(**MODERN)
     now = timezone.now()
     EarlierLook.objects.create(**{**MODERN, "motion": "rise"}, used_until=now)
-    EarlierLook.objects.create(**{**MODERN, "motion": "fade", "corners": "round", "pattern": "waves"},
+    EarlierLook.objects.create(**{**MODERN, "motion": "fade", "pattern": "waves"},  # two: a label names two (4863)
                                used_until=now - timedelta(hours=1))
     EarlierLook.objects.create(**{**BASE, "motion": "rise"}, used_until=now - timedelta(hours=2))
     assert labels(admin_client) == [  # only what differs from the saved look, the motion last (Ruling 4810)
         "Rise",
-        "Round corners · Waves · Fade in",
+        "Waves · Fade in",
         "Forest · Rise",  # never part of a ready-made style: it follows the name
     ]
 

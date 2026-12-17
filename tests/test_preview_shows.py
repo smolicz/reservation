@@ -561,9 +561,9 @@ const box = await frame.evaluate(() => {
 const own = await light.boundingBox();
 seen.top = await frame.evaluate(() => scrollY);
 await page.mouse.click(own.x + box[0], own.y + box[1]);
-await page.waitForFunction(() => document.activeElement?.id == "id_card_style", null, { timeout: 5000 }).catch(() => null);
+await page.waitForFunction(() => document.activeElement?.name == "card_style", null, { timeout: 5000 }).catch(() => null);
 await page.waitForTimeout(900);
-seen.focused = await page.evaluate(() => document.activeElement.id);
+seen.focused = await page.evaluate(() => [document.activeElement.name, document.activeElement.checked]);
 seen.part = await where(".spotlight-card");
 return seen;
 """
@@ -576,7 +576,7 @@ def test_a_click_in_a_preview_marks_the_part_where_it_is(live_server, admin_clie
     shows the part, so it is only marked there; the other page preview brings it into view."""
     a_long_home_page()
     seen = follow(live_server, admin_client, CLICK)
-    assert seen["focused"] == "id_card_style"
+    assert seen["focused"] == ["card_style", True]  # the chosen card of «Cards» (Ruling 4961e)
     light, dark, email = seen["part"]
     assert (light["y"], light["shown"], light["marks"]) == (seen["top"], True, 1)
     assert dark["shown"] and dark["marks"] == 1 and dark["y"] > 0
@@ -746,10 +746,12 @@ return await page.evaluate(() => [...document.querySelectorAll(".appearance-pres
 
 @needs_chromium
 @pytest.mark.django_db(transaction=True)
-def test_after_a_style_s_name_the_german_label_keeps_to_two_lines_at_390_px(live_server, admin_client):
+def test_every_german_label_keeps_to_two_lines_at_390_px(live_server, admin_client):
     """Ruling 4861f: the review's labels, measured in German at 390 px. A preset's name, three
     settings and «und N weitere» ran to three lines; with two settings the label keeps to two. A
-    label of three settings and the rest still takes three lines here (Ruling 4862b)."""
+    label of three settings and the rest still took three (Ruling 4862b), so every label names two
+    (Ruling 4863, built in round 94's 4961f): with a style's name, without, and with a feel, two
+    lines; only the two longest German settings take three."""
     saved = {**LOOK_BASE, "accent": "#b4462b", "second_colour": "#2f5d8a", "background": "paper",
              "heading_font": "classic", "card_style": "bold", "header": "colour", "pattern": "dots",
              "layout": "cards", "edge": "wave"}
@@ -761,13 +763,20 @@ def test_after_a_style_s_name_the_german_label_keeps_to_two_lines_at_390_px(live
          "header": "colour"},  # Berry
         {**saved, "header": "light", "background": "plain", "heading_font": "same", "pattern": "none"},
         {**saved, "header": "light", "font": "classic", "corners": "round", "motion": "rise"},
+        # The longest words of 4862b, and a feel (round 94).
+        {**saved, "header": "second", "background": "glow", "font": "legible", "corners": "round", "motion": "rise"},
+        {**saved, "corners": "round", "card_style": "bold", "buttons": "bold", "edge": "wave", "pattern": "confetti",
+         "background": "glow"},
     ]):
         EarlierLook.objects.create(**look, used_until=now - timedelta(hours=hours))
     found = in_chromium(live_server, admin_client, LINES, change=CHANGE_URL)
     assert found == [
         ["Wald · Karten sanft · Konfettimuster · und 2 weitere Einstellungen", 2],
         ["Beere · Karten sanft · Kein Muster · und 2 weitere Einstellungen", 2],
-        # Three settings and the rest: three lines at 390 px, two from the editor's 1280 (Ruling 4862b).
-        ["Kopfzeile hell · Hintergrund schlicht · Überschriften wie der Text · und 1 weitere Einstellung", 3],
-        ["Kopfzeile hell · Schrift: Klassisch · Ecken rund · und 1 weitere Einstellung", 2],
+        # Three settings and the rest took three lines at 390 px (Ruling 4862b); two settings, two.
+        ["Kopfzeile hell · Hintergrund schlicht · und 2 weitere Einstellungen", 2],
+        ["Kopfzeile hell · Schrift: Klassisch · und 2 weitere Einstellungen", 2],
+        # The two longest German settings still take three (Ruling 4962f): two settings is 4863's rule.
+        ["Kopfzeile in zweiter Farbe · Hintergrund mit sanftem Leuchten · und 3 weitere Einstellungen", 3],
+        ["Hintergrund mit sanftem Leuchten · Wirkung: Verspielt", 2],
     ]

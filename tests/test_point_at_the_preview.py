@@ -272,7 +272,9 @@ def editor(client) -> str:
 
 
 def test_the_files_keep_to_their_caps():
-    assert 0 < PICK_JS.stat().st_size <= 3500  # Ruling 2162 (2150f said 3,400; 2122 2,200)
+    # Ruling 4961e: a group of cards gets its chosen card's focus, from a preview or from its label
+    # (3,746 bytes; no editor script's cap had room for it). Ruling 2162 (2150f said 3,400; 2122 2,200).
+    assert 0 < PICK_JS.stat().st_size <= 3800
     # Ruling 4826 (round 93, the mark of what changed; 2122: 900), and 146 bytes more for the rings
     # inside a part as wide as the frame (Ruling 4861b: the cap moves by the bytes added).
     assert 0 < PICK_CSS.stat().st_size <= 1346
@@ -495,16 +497,18 @@ const at = () => box && box.style.inset;
 const room = () => box.style["--top"];
 const picking = () => root.hasAttribute("data-picking");
 
-// The editor: a field and a row per id, the two preview frames and the email's.
+// The editor: a field and a row per id, the two preview frames and the email's. A field named in
+// `groups` is a group of cards (Ruling 4921) with its chosen card's radio, which has its own focus.
 let fields = {}, hint = null;
 const light = {}, dark = {}, email = {};
-function theEditor({ ids = Object.values(FIELDS), rows = true } = {}) {
+function theEditor({ ids = Object.values(FIELDS), rows = true, groups = [] } = {}) {
   hint = element({ hidden: true });
   fields = {};
   for (const id of ids) {
     const row = element({ id: "row-" + id }), parent = element({ id: "parent-" + id });
-    fields[id] = element({ id, parentNode: parent, scrolls: [], focuses: [],
-      closest: s => s === ".form-row" && rows ? row : null,
+    const chosen = groups.includes(id) ? element({ id: id + "_1", focuses: [], focus(options) { this.focuses.push(options); } }) : null;
+    fields[id] = element({ id, parentNode: parent, scrolls: [], focuses: [], chosen, role: chosen ? "radiogroup" : null,
+      closest: s => s === ".form-row" && rows ? row : null, querySelector: s => s === "input:checked" ? chosen : null,
       scrollIntoView(options) { this.scrolls.push(options); }, focus(options) { this.focuses.push(options); } });
     fields[id].row = rows ? row : parent;
   }
@@ -755,6 +759,34 @@ def test_the_editor_goes_to_the_field_and_lights_its_row():
         wait();
         return [now, lit()];
     """) == [[[{"block": "center", "behavior": "smooth"}], [{"preventScroll": True}], ["id_card_style"], [2000]], []]
+
+
+@needs_node
+def test_in_a_group_of_cards_the_chosen_card_takes_the_focus():
+    """Ruling 4961e: the group is scrolled to and its row lit as a select's, but the focus goes to its
+    chosen card, so the arrow keys choose instead of scrolling the page."""
+    assert in_page("""
+        theEditor({ groups: ["id_card_style"] });
+        message({ pick: "cards" });
+        const field = fields.id_card_style;
+        return [field.scrolls, field.focuses, field.chosen.focuses, lit()];
+    """) == [[{"block": "center", "behavior": "smooth"}], [], [{"preventScroll": True}], ["id_card_style"]]
+
+
+@needs_node
+def test_a_click_on_a_groups_label_focuses_its_chosen_card():
+    """Ruling 4961e: the admin prints a group's label (no ``for``) right before the group; a click on
+    it focuses the chosen card, as a click on a select's label focuses the select. A click on
+    anything else, or before a field that is no group, focuses nothing."""
+    assert in_page("""
+        theEditor({ groups: ["id_card_style"] });
+        const click = (target) => window.fire("click", { target });
+        click({ nextElementSibling: fields.id_card_style });
+        click({ nextElementSibling: fields.id_header });
+        click({ nextElementSibling: null });
+        click({});
+        return [fields.id_card_style.chosen.focuses.length, fields.id_card_style.focuses, fields.id_header.focuses, lit()];
+    """) == [1, [], [], []]
 
 
 @needs_node

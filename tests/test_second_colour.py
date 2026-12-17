@@ -505,7 +505,8 @@ def test_a_preset_look_with_a_second_colour_is_not_the_preset(admin_client):
     # Ruling 350: a style's name includes its (absent) second colour.
     assert labels(admin_client) == [
         "Forest",
-        "Light header · Font: Standard · Second colour #E07A2E",  # what differs from the saved look: Ruling 4810
+        # What differs from the saved look (Ruling 4810), two settings and the rest (Ruling 4863).
+        "Light header · Font: Standard · and 1 more setting",
     ]
 
 

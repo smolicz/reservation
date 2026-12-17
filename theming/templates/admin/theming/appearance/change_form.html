@@ -180,7 +180,7 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
   {# Translators: the heading of a row of buttons in the Appearance editor, each of which sets the corners, cards, buttons, the header's edge and its pattern at once, to give the pages a feel such as «Playful». #}
   <h2 id="appearance-feel-heading">{% translate "Feel" context "feel" %}</h2>
   {# Translators: the help under «Feel» in the Appearance editor; «below» are the editor's fields. #}
-  <p class="help" id="appearance-feel-help">{% translate "Corners, cards, buttons, the header's edge and pattern in one click. Each can still be changed on its own below. The edge and the pattern show with a coloured header." %}</p>
+  <p class="help" id="appearance-feel-help">{% translate "Corners, cards, buttons, the header's edge and pattern in one click. Each can still be changed on its own below. The edge shows with a coloured header." %}</p>
   <div class="appearance-preset-row" role="group" aria-labelledby="appearance-feel-heading" aria-describedby="appearance-feel-help">
   {% for feel in feels %}
     <button type="button" class="appearance-preset appearance-feel-set" aria-pressed="false" data-corners="{{ feel.corners }}" data-card_style="{{ feel.card_style }}" data-buttons="{{ feel.buttons }}" data-edge="{{ feel.edge }}" data-pattern="{{ feel.pattern }}">

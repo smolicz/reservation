@@ -152,7 +152,7 @@ form, and **See the previews** at the top jumps there.
    links and buttons stay yellow. All text stays readable.
 10. Save, change something else, save again; then look under **Recently used**.
     **Expect:** your earlier look is listed with what it does differently from the saved
-    look, at most three settings (two after a ready-made style's name) and «and 1 more
+    look, at most two settings (after a ready-made style's name too) and «and 1 more
     setting» (or more) after them, or its colour when only the colour differs; one click
     brings it back into the form.
     Type a name under **Save this look as a style** (for example «Sommer») and save.
@@ -306,7 +306,10 @@ form, and **See the previews** at the top jumps there.
     pictures take round corners and the previews follow. Then press Tab from **Text size**:
     the focus is on the chosen corners card with a ring; the arrow keys choose the next
     card (and the previews follow), Tab goes on to **Cards**. Press Enter on a card: nothing
-    is saved. Without a font of your own, **Font for headings** shows no card for it. On a
+    is saved. Click the words **Corners:**, or the cards in a preview: the chosen card has
+    the focus and the arrow keys choose. Without a font of your own, **Font for headings**
+    shows no card for it, unless a pasted code chooses it: then its card shows, chosen, until
+    you choose another. On a
     phone the cards wrap and nothing scrolls sideways. In Windows' high contrast (forced
     colours) the chosen card has the system's highlight border. Someone who may only view
     the appearance sees the choices as words.
@@ -314,10 +317,11 @@ form, and **See the previews** at the top jumps there.
     **Expect:** **Calm**, **Friendly**, **Playful** and **Sporty**, each with a picture of
     the saved look in its shapes, and a line of help; the one the form is in shows pressed.
     Press **Playful**: **Corners**, **Cards**, **Buttons**, **Pattern** and **Edge of the
-    header** change to round, bold, bold, confetti and wave (pattern and edge show in the
-    previews with a coloured header), the colours and letters stay, the previews start at
+    header** change to round, bold, bold, confetti and wave (the edge shows in the previews
+    with a coloured header), the colours and letters stay, the previews start at
     the top, **Playful** shows pressed and **As before** appears. Press **Sporty**, then
-    **As before**: your own five shapes are back and **As before** shows pressed. Press
+    **As before** with Enter: your own five shapes are back, **As before** shows pressed and
+    keeps the focus (Tab goes on to **Try a new look**). Press
     **Playful**, then a ready-made style: no feel shows pressed. Press **Playful**, tick
     **Shapes and header** under **Keep** and press **Try a new look**: the shapes stay and
     **Playful** stays pressed. Save with **Playful**, then change a shape and save again:

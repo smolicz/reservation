@@ -818,7 +818,7 @@ def test_an_earlier_look_names_its_cards_when_they_differ(admin_client):
     EarlierLook.objects.create(**{**BASE, "card_style": "bold"}, used_until=now - timedelta(hours=2))
     assert labels(admin_client) == [  # only what differs from the saved look (Ruling 4810, round 93)
         "Bold cards",
-        "Outlined cards · Round corners · Waves",
+        "Outlined cards · Round corners · and 1 more setting",  # two settings, then the rest (Ruling 4863)
         "Forest · Bold cards",  # never part of a ready-made style: it follows the name
     ]
 

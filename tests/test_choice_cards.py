@@ -14,6 +14,7 @@ from django.utils.html import escape
 from tests.test_appearance_admin import CHANGE_URL, EN, form_data, staff_client
 from tests.test_look_code import DEFAULT, DEFAULT_CODE
 from tests.test_own_font import store_font
+from tests.test_point_at_the_preview import two_months
 from theming import look_code as look_code_module
 from theming.forms import AppearanceForm
 from theming.look_code import look_code
@@ -368,7 +369,8 @@ def test_the_colours_are_set_once_for_editors_outside_the_container_block(admin_
 
 
 def test_choices_css_is_under_its_cap():
-    """Ruling 4924: the built size rounded up to the next 100 (6,301 bytes), at most 6,500."""
+    """Ruling 4924: the built size rounded up to the next 100 (6,301 bytes), at most 6,500; with the
+    own card shown while chosen (4961b) and the narrower cards (4961c), 6,389 bytes."""
     size = len(CHOICES_CSS.read_bytes())
     assert size <= 6_400
 
@@ -423,6 +425,38 @@ def test_in_chromium_every_card_is_a_target_and_nothing_scrolls_sideways(live_se
         assert found["cards"] == 36, width  # nine groups, the own font's card hidden
         assert found["narrowest"] >= 44 and found["lowest"] >= 44 and found["tallest"] <= 88, (width, found)
         assert found["sideways"] == 0, width
+
+
+# Ruling 4961c, with tidy's visits: a wide one keeps a desktop's 15 px scrollbar, and "overlay"
+# asks for none, as the harness above has it. Each group's rows of cards and its lowest card.
+from tests.test_organisers_pages_tidy import DE as TIDY_DE  # noqa: E402
+from tests.test_organisers_pages_tidy import EN as TIDY_EN  # noqa: E402
+from tests.test_organisers_pages_tidy import in_chromium as visits_in_chromium  # noqa: E402
+from tests.test_organisers_pages_tidy import site  # noqa: E402
+
+ROWS_OF_CARDS = """() => [document.documentElement.clientWidth, ...[...document.querySelectorAll(".look-choices")].map((group) => {
+  const cards = [...group.querySelectorAll(".look-choice")].filter((card) => card.offsetParent).map((card) => card.getBoundingClientRect());
+  return [group.dataset.field, new Set(cards.map((r) => Math.round(r.top))).size, Math.min(...cards.map((r) => r.height))];
+})]"""
+
+
+@needs_chromium
+def test_in_chromium_a_scrollbar_wraps_no_group_into_more_rows(admin_client):
+    """Ruling 4961c: at 1280 px a desktop's scrollbar takes 13 px from each group's column (280 px
+    of 293). The cards are narrow enough that no group wraps into more rows with it than without,
+    in English and in German, and every card is still at least 44 px tall (4936)."""
+    Appearance.load()
+    sites = {lang: site(admin_client, [CHANGE_URL], headers) for lang, headers in (("en", TIDY_EN), ("de", TIDY_DE))}
+    visits = [{"site": lang, "url": CHANGE_URL, "width": 1280, "measure": ROWS_OF_CARDS, **overlay}
+              for lang in sites for overlay in ({}, {"overlay": True})]
+    found = visits_in_chromium(sites, visits)
+    for lang, (bar, none) in zip(sites, (found[:2], found[2:])):
+        assert (bar[0], none[0]) == (1265, 1280), lang
+        assert [group[:2] for group in bar[1:]] == [group[:2] for group in none[1:]], lang
+        assert [group[0] for group in bar[1:]] == CARDS
+        assert min(group[2] for group in bar[1:] + none[1:]) >= 44, lang
+        # 12 rows of cards at most, as measured: the editor grows by about 500 px, within 4942's 600.
+        assert sum(group[1] for group in bar[1:]) <= 12, (lang, bar)
 
 
 KEYBOARD = OPEN + r"""
@@ -494,6 +528,80 @@ def test_in_chromium_without_a_file_the_own_card_cannot_be_reached(live_server, 
     assert found["seen"] == ["modern", "legible", "same", "standard", "rounded", "classic", "modern", "legible"]
     assert found["typed"] == "legible"
     assert "own" not in found["tree"].lower()
+
+
+OWN_CHOSEN = OPEN + r"""
+const own = () => page.evaluate(() => {
+  const radio = document.querySelector("#id_heading_font input[value=own]");
+  return [radio.checked, !!radio.closest(".look-choice").offsetParent];
+});
+await page.fill("#id_apply_code", data.code);
+await settle(() => document.querySelector("#id_heading_font input[value=own]").checked);
+const pasted = [...(await own()), await page.locator("#id_heading_font").ariaSnapshot()];
+await page.focus("#id_heading_font input:checked");
+await page.keyboard.press("ArrowRight");
+const moved = [await page.evaluate(() => document.activeElement.value), ...(await own())];
+await page.keyboard.press("ArrowLeft");
+return { pasted, moved, back: await page.evaluate(() => document.activeElement.value),
+         tree: await page.locator("#id_heading_font").ariaSnapshot() };
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_in_chromium_the_own_card_shows_while_it_is_the_chosen_one(live_server, admin_client):
+    """Ruling 4961b: without a file, a pasted code with the own font checks the hidden card's radio;
+    the card then shows, checked and named by its words, so the group shows its choice. Once an arrow
+    key moves off it, it is hidden again and the arrows skip it."""
+    store_font(None, kind="", name="", heading_font="classic")
+    code = look_code({**_look_of(Appearance.objects.get()), "heading_font": "own"})
+    found = on_live_server(live_server, admin_client, OWN_CHOSEN, change=CHANGE_URL, code=code)
+    checked, shown, tree = found["pasted"]
+    assert checked and shown
+    assert '- radio "Your own font (none uploaded)" [checked]' in tree
+    assert found["moved"] == ["same", False, False]
+    assert found["back"] == "legible" and "own" not in found["tree"].lower()
+
+
+PICKED = OPEN + r"""
+await page.setViewportSize({ width: 1280, height: 900 });
+const light = await page.$("iframe[data-preview-mode=light]");
+const frame = await light.contentFrame();
+await frame.waitForSelector("#pick-box", { state: "attached" });
+const at = await frame.evaluate(() => {
+  const card = document.querySelector(".spotlight-card");
+  card.scrollIntoView({ block: "center", behavior: "instant" });
+  const r = card.getBoundingClientRect();
+  return [r.left + r.width / 2, r.top + 8];
+});
+const own = await light.boundingBox();
+const focused = () => page.evaluate(() => [document.activeElement.name, document.activeElement.value, document.activeElement.checked]);
+const asked = (part) => settle((part) => document.querySelector("iframe[data-preview-mode=light]").src.includes(part), part);
+const seen = {};
+await page.mouse.click(own.x + at[0], own.y + at[1]);
+await settle(() => document.activeElement?.name == "card_style");
+seen.picked = await focused();
+await page.keyboard.press("ArrowRight");
+seen.picked.push(...(await focused()), !!(await asked("card_style=outline")));
+await page.click("#id_corners_label");
+seen.label = await focused();
+await page.keyboard.press("ArrowRight");
+seen.label.push(...(await focused()), !!(await asked("corners=round")));
+return seen;
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_in_chromium_a_click_in_the_preview_or_on_a_label_focuses_the_chosen_card(live_server, admin_client):
+    """Ruling 4961e: a click on the cards in a preview goes to the group's chosen card, not to the
+    group, so the arrow keys choose (they scrolled the page) and the previews follow; a click on a
+    group's label («Corners:»), which did nothing, does the same."""
+    two_months()
+    Appearance.load()
+    found = on_live_server(live_server, admin_client, PICKED, change=CHANGE_URL)
+    assert found["picked"] == ["card_style", "soft", True, "card_style", "outline", True, True]
+    assert found["label"] == ["corners", "soft", True, "corners", "round", True, True]
 
 
 FORCED = OPEN + r"""
@@ -612,9 +720,10 @@ def test_the_feel_row_follows_the_saved_looks_with_a_picture_each(admin_client):
     assert html.index("</section>", html.index('id="appearance-presets"')) == feel.start() + 1
     row = feel.group(1)
     assert '<h2 id="appearance-feel-heading">Feel</h2>' in row
+    # The pages draw the pattern on a light header too: only the edge needs a coloured one (Ruling 4961d).
     assert ('<p class="help" id="appearance-feel-help">Corners, cards, buttons, the header\'s edge and pattern '
-            "in one click. Each can still be changed on its own below. The edge and the pattern show with a "
-            "coloured header.</p>") in row
+            "in one click. Each can still be changed on its own below. The edge shows with a coloured "
+            "header.</p>") in row
     assert ('<div class="appearance-preset-row" role="group" aria-labelledby="appearance-feel-heading" '
             'aria-describedby="appearance-feel-help">') in row
     found = re.findall(r'<button type="button" class="appearance-preset appearance-feel-set" aria-pressed="false" '
@@ -636,8 +745,9 @@ def test_the_feel_row_follows_the_saved_looks_with_a_picture_each(admin_client):
 
 
 def test_feel_js_is_under_its_cap():
-    """Ruling 4930: the built size rounded up to the next 100, at most 2,100."""
-    assert len(FEEL_JS.read_bytes()) <= 2_100
+    """Ruling 4930: the built size rounded up to the next 100, at most 2,100; Ruling 4961a lets the
+    one sync after a press take it to 2,200 (2,197 bytes)."""
+    assert len(FEEL_JS.read_bytes()) <= 2_200
 
 
 # feel.js on a small fake page: the row with its five buttons, and the form, whose five fields are
@@ -675,6 +785,10 @@ const button = (dataset, hidden = false) => {
   return own;
 };
 const buttons = [...sets.map((set) => button(set)), button({}, true)];
+// Every value given to «As before»'s hidden, to see that a press shows its end state only.
+const hides = [];
+let shown = true;
+Object.defineProperty(buttons.at(-1), "hidden", { get: () => shown, set: (v) => hides.push((shown = v)) });
 const row = { hidden: true, querySelectorAll: () => buttons };
 vm.runInNewContext(fs.readFileSync(script, "utf8"), {
   document: { getElementById: (id) => (id === "appearance_form" ? form : null), querySelector: (s) => (s === ".appearance-feel" ? row : null) },
@@ -682,7 +796,8 @@ vm.runInNewContext(fs.readFileSync(script, "utf8"), {
 });
 const flush = () => { while (timers.length) timers.shift()(); };
 const look = () => Object.fromEntries(Object.keys(start).filter((n) => elements[n]).map((n) => [n, elements[n].value]));
-const state = () => ({ look: look(), pressed: buttons.map((b) => b.attrs["aria-pressed"]), back: !buttons.at(-1).hidden, writes: writes.splice(0) });
+const state = () => ({ look: look(), pressed: buttons.map((b) => b.attrs["aria-pressed"]), back: !buttons.at(-1).hidden,
+                       writes: writes.splice(0), hides: hides.splice(0) });
 const seen = [{ row: !row.hidden, ...state() }];
 for (const [what, ...args] of steps) {
   if (what == "press") buttons[args[0]].clicks.forEach((fn) => fn());
@@ -769,6 +884,19 @@ def test_as_before_hides_while_the_form_is_neither_and_comes_back():
 
 
 @needs_node
+@pytest.mark.parametrize("widget", ["group", "select"])
+def test_a_press_shows_as_before_only_in_its_end_state(widget):
+    """Ruling 4961a: a press writes the five one at a time, and each change ran the sync at once;
+    halfway the form was neither the kept five nor the last feel, so «As before» was hidden under
+    the focus. The sync now waits for the five and runs once after them: «As before» is given its
+    end state only, shown, with the five written."""
+    _first, playful, back = feel_steps([["press", 2], ["back"]], widget)
+    assert playful["hides"] == [False] and len(playful["writes"]) == 5
+    assert back["hides"] == [False] and back["look"] == OWN and back["pressed"][4] == "true"
+    assert len(back["writes"]) == 5
+
+
+@needs_node
 def test_the_press_follows_a_change_with_no_event_after_a_click_and_after_back():
     """Ruling 4930: a ready-made style sets the corners with no event, and Back puts values back
     without one: the pressed set follows after any click in the form and on pageshow."""
@@ -850,6 +978,38 @@ def test_in_chromium_a_feel_sets_five_and_as_before_brings_them_back(live_server
     assert seen["enter"] == [False, False, True]
 
 
+AS_BEFORE_KEEPS_THE_FOCUS = OPEN + r"""
+await page.locator(".appearance-feel button", { hasText: "Playful" }).click();  // keeps the form's own five
+await page.focus(".appearance-feel button:last-child");
+await page.evaluate(() => {
+  const back = document.querySelector(".appearance-feel button:last-child");
+  window.seen = [];
+  back.addEventListener("blur", () => seen.push("blur"));
+  new MutationObserver(() => seen.push("hidden " + back.hidden)).observe(back, { attributeFilter: ["hidden"] });
+});
+await page.keyboard.press("Enter");
+const after = await page.evaluate(() => [document.activeElement.textContent.trim(),
+  document.activeElement.getAttribute("aria-pressed"), seen,
+  ["corners", "card_style", "buttons", "edge", "pattern"].map((name) => document.getElementById("appearance_form").elements[name].value)]);
+await page.keyboard.press("Tab");
+return { after, next: await page.evaluate(() => document.activeElement.textContent.trim()) };
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_in_chromium_as_before_keeps_the_focus(live_server, admin_client):
+    """Ruling 4961a: Enter on «As before» writes the five and the button keeps the focus, pressed;
+    it is never hidden on the way, so no blur, and the next Tab goes on from it to the control after
+    the row («Try a new look»), not from the top of the page."""
+    Appearance.load()
+    Appearance.objects.update(header="colour", **OWN)
+    cache.clear()
+    found = on_live_server(live_server, admin_client, AS_BEFORE_KEEPS_THE_FOCUS, change=CHANGE_URL)
+    assert found["after"] == ["As before", "true", [], list(OWN.values())]
+    assert found["next"] == "Try a new look"
+
+
 # --- an earlier look in a feel (Ruling 4931; plan task 5) ----------------------------------------------
 
 from datetime import timedelta  # noqa: E402
@@ -872,7 +1032,8 @@ def earlier(*looks):
 
 def test_an_earlier_look_in_a_feel_names_the_feel_once(admin_client):
     """Ruling 4931: a row whose five shapes are a feel's, one of them apart from the saved look, says
-    «Feel: Playful» once, where the corners would be named, and it counts as one of the three."""
+    «Feel: Playful» once, where the corners would be named, and it counts as one of the settings
+    named, of which a label names two (Ruling 4863, built in 4961f)."""
     set_appearance(**MODERN)
     playful = FEEL_VALUES["playful"]
     earlier({**MODERN, **playful},
@@ -882,8 +1043,8 @@ def test_an_earlier_look_in_a_feel_names_the_feel_once(admin_client):
             {**MODERN, **playful, "corners": "soft"})  # four of the five: no feel
     found = labels(admin_client)
     assert found[:4] == ["Feel: Playful", "Tinted background · Feel: Playful",
-                         "Light header · Tinted background · Font: Classic · and 1 more setting",
-                         "Light header · Tinted background · Font: Classic · and 2 more settings"]
+                         "Light header · Tinted background · and 2 more settings",
+                         "Light header · Tinted background · and 3 more settings"]
     assert "Feel" not in found[4] and found[4].startswith("Bold cards · Bold buttons · ")
 
 

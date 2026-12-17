@@ -861,7 +861,8 @@ def test_a_ready_made_look_with_a_heading_font_is_not_the_style(admin_client):
     # Ruling 350: a style's name includes its heading font, so no heading part follows it.
     assert labels(admin_client) == [
         "Forest",
-        "Light header · Font: Standard · Headings: Classic",  # what differs from the saved look: Ruling 4810
+        # What differs from the saved look (Ruling 4810), two settings and the rest (Ruling 4863).
+        "Light header · Font: Standard · and 1 more setting",
     ]
 
 

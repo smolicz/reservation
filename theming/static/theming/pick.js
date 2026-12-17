@@ -4,15 +4,17 @@
 const FIELDS = { header: "id_header", logo: "id_logo_upload", club: "id_club_name", cover: "id_cover_style", welcome: "id_welcome_text", background: "id_background", cards: "id_card_style", heading: "id_heading_font", accent: "id_accent" };
 const doc = document, lit = "appearance-picked";
 if (parent == window) {
-  // The editor: a key from a preview frame, with its field (Rulings 2125, 2126).
-  const hint = doc.querySelector(".appearance-pick-hint");
+  // The editor: a key from a preview frame, with its field (Rulings 2125, 2126). In a group of
+  // cards, its chosen card, so the arrows choose; a click on the label of a group too (4961e).
+  const hint = doc.querySelector(".appearance-pick-hint"), card = (f) => f.querySelector("input:checked") || f;
   let row, timer;
   if (hint && Object.values(FIELDS).some((id) => doc.getElementById(id))) hint.hidden = false;
+  addEventListener("click", (e) => (e = e.target.nextElementSibling)?.role == "radiogroup" && card(e).focus());
   return addEventListener("message", (e) => {
     const f = Object.hasOwn(FIELDS, e.data?.pick) && doc.getElementById(FIELDS[e.data.pick]);
     if (e.origin != location.origin || !f || ![...doc.querySelectorAll("iframe[data-preview-mode]:not([data-fit-height])")].some((w) => w.contentWindow == e.source)) return;
     f.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    f.focus({ preventScroll: true });
+    card(f).focus({ preventScroll: true });
     clearTimeout(timer);
     row?.classList.remove(lit);
     (row = f.closest(".form-row") || f.parentNode).classList.add(lit);

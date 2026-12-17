@@ -167,8 +167,8 @@ _HEADER_LABELS = {
 _NOT_IN_A_STYLE = ("heading_style", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size",
                    "dark_mode")
 # Ruling 4810: the order in which an earlier look's label names what differs from the saved look, from
-# the largest areas down; at most three, then how many more. The colour is named only when it is all
-# that differs. A tuple of its own: _DIFFERENCES keeps its order (test_header_edge pins it).
+# the largest areas down; at most two (Ruling 4863), then how many more. The colour is named only when
+# it is all that differs. A tuple of its own: _DIFFERENCES keeps its order (test_header_edge pins it).
 _EARLIER_ORDER = ("header", "background", "font", "heading_font", "heading_style", "card_style", "buttons",
                   "corners", "second_colour", "pattern", "edge", "layout", "text_size", "dark_mode", "motion")
 
@@ -352,9 +352,10 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
     (Ruling 4810): a look equal to a preset gets the preset's name, then those of its differing
     settings that no style sets (Rulings 350, 573, 584, 1711, 3941.1, 4341); any other look its
     differing settings. Five shapes that are a feel's, one of them named, are named as the feel,
-    once, where the corners are (Ruling 4931). At most three, in ``_EARLIER_ORDER``, then «and N
-    more settings»; two after a preset's name (Ruling 4861f). Headings that look the same are not
-    a difference (Ruling 4861g). A look apart only in its colour is labelled with the colour, visibly."""
+    once, where the corners are (Ruling 4931). At most two, in ``_EARLIER_ORDER``, then «and N more
+    settings», after a preset's name or not (Rulings 4861f, 4863). Headings that look the same are
+    not a difference (Ruling 4861g). A look apart only in its colour is labelled with the colour,
+    visibly."""
     own_names = {}
     for style in SavedStyle.objects.all() if styles is None else styles:
         own_names.setdefault(_comparable({name: getattr(style, name) for name in LOOK}), style.name)
@@ -381,7 +382,7 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
                  and (name != "heading_font" or _drawn_heading(values) != _drawn_heading(saved))]
         if preset:
             named = [name for name in named if name in _NOT_IN_A_STYLE]
-        most = 2 if preset else 3  # the style's name takes the room of one (Ruling 4861f)
+        most = 2  # two settings in every label, after a style's name too (Rulings 4861f, 4863)
         # Five shapes of a feel, one of them named: the feel, once, where the corners are (Ruling 4931).
         feel = feel_of(values) if any(name in named for name in FEEL_FIELDS) else None
         if feel:
@@ -396,9 +397,8 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
                                                       for name in named[:most])]
             if len(named) > most:
                 more = len(named) - most
-                # Translators: at the end of an earlier look's label in «Recently used», after three of the
-                # settings in which it differs from the saved look (two after a style's name), e.g.
-                # «… · and 2 more settings».
+                # Translators: at the end of an earlier look's label in «Recently used», after two of the
+                # settings in which it differs from the saved look, e.g. «… · and 2 more settings».
                 parts.append(npgettext("earlier look", "and %(count)s more setting", "and %(count)s more settings",
                                        more) % {"count": more})
         else:

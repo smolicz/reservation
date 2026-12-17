@@ -1,15 +1,16 @@
-/* The look's choices as cards and the feels' row (round 94, Rulings 4904, 4905, 4910, 4921-4925).
+/* The look's choices as cards and the feels' row (round 94, Rulings 4904, 4905, 4910, 4921-4925, 4961b-c).
    Each sample is its choice in the club's saved colours (--lc-*, set by the editor), as a picture. */
-.look-choices{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 0;min-inline-size:0}
-.look-choices .look-choice{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1px 3px;box-sizing:border-box;width:auto;min-width:64px;min-block-size:44px;max-inline-size:100%;margin:0;padding:2px 4px;border:1px solid var(--border-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font-size:.75rem;line-height:1.25;cursor:pointer}
+.look-choices{display:flex;flex-wrap:wrap;gap:4px 2px;flex:1 1 0;min-inline-size:0}
+.look-choices .look-choice{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1px 3px;box-sizing:border-box;width:auto;min-width:0;min-block-size:44px;max-inline-size:100%;margin:0;padding:2px;border:1px solid var(--border-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font-size:.75rem;line-height:1.25;cursor:pointer}
 .look-choices .look-choice::after{content:none}
 .look-choices .look-choice[hidden]{display:none}
-.look-choices .look-choice input[type=radio]{grid-row:2;margin:0}
+.look-choices .look-choice[hidden]:has(:checked){display:grid}
+.look-choices .look-choice input[type=radio]{grid-row:2;width:11px;height:11px;margin:0}
 .look-choice-name{grid-row:2;overflow-wrap:anywhere}
-.look-choices .look-choice:has(:checked){padding:1px 3px;border:2px solid var(--body-fg)}
+.look-choices .look-choice:has(:checked){padding:1px;border:2px solid var(--body-fg)}
 .look-choice:has(:checked) .look-choice-name{font-weight:700}
 .look-choices .look-choice:has(:focus-visible){outline:2px solid var(--body-fg);outline-offset:2px}
-.look-sample{grid-area:1/1/2/-1;position:relative;overflow:hidden;box-sizing:border-box;inline-size:56px;block-size:26px;justify-self:center;border-radius:3px;background:var(--lc-bg);box-shadow:inset 0 0 0 1px rgb(0 0 0/.15);color:var(--lc-text);font:700 15px/26px system-ui,sans-serif;text-align:center;forced-color-adjust:none}
+.look-sample{grid-area:1/1/2/-1;position:relative;overflow:hidden;box-sizing:border-box;inline-size:52px;block-size:26px;justify-self:center;border-radius:3px;background:var(--lc-bg);box-shadow:inset 0 0 0 1px rgb(0 0 0/.15);color:var(--lc-text);font:700 15px/26px system-ui,sans-serif;text-align:center;forced-color-adjust:none}
 .look-sample::before{content:"";position:absolute;box-sizing:border-box}
 [data-field=background] .look-sample::before{inset:auto 12px 4px;height:11px;border-radius:2px;background:var(--lc-card);box-shadow:0 1px 2px rgb(0 0 0/.2)}
 [data-field=background] [data-value=plain]{background:var(--lc-bg-plain)}

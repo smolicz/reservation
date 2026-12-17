@@ -756,3 +756,81 @@ select, the «Feel» row and the merged earlier-look labels. The merged labels (
 - **4961g — Kept as is.** The Atkinson sample font now loads on every editor visit (+34 KB), and
   the HTML grows by 11.7 KB (1.3 KB gzipped). Both are the price of showing the fonts, and
   viewers get none of it.
+
+## 6. What the fixer decided (Rulings 4962a…)
+
+Built on 4651d2a. Every size and height below was measured on that tree and after the fixes.
+
+- **4962a — «As before» keeps the focus (4961a).** `put` sets `busy`, writes the five, clears it
+  and syncs once; `sync` returns while `busy` is set, so the buttons' handlers no longer sync
+  themselves. feel.js is **2,197 bytes**; its cap goes to **2,200**, as 4961a allows. The ruling's
+  «the next Tab reaches the first card of Corners» cannot hold: the «Feel» row sits right above
+  «Try a new look», so the control after «As before» is the «Try a new look» button, and the next
+  Tab goes there, whether the focus was kept or fell to `<body>` (Chromium keeps the place in the
+  tab order). The Chromium test therefore asserts what tells the two apart: the button is still
+  `document.activeElement`, pressed, no `blur` and no `hidden` change on it, and the next Tab
+  reaches «Try a new look». A node test pins that a press gives «As before» its end state only.
+- **4962b — The own-font card shows while chosen (4961b).** The card's display is `grid`, so the
+  rule is `.look-choices .look-choice[hidden]:has(:checked){display:grid}` as ruled. Without
+  `:has()` the card stays hidden, as before. Tested with a pasted code: the card shows, checked,
+  named «Your own font (none uploaded)»; ArrowRight leaves it for «Same as the text», it hides,
+  and ArrowLeft then skips it to «Easy to read».
+- **4962c — The cards with a scrollbar (4961c).** The group's column is 280 px with a classic
+  scrollbar and 293 px without. A simulation of the wrapping over every card's name, normal and
+  bold, in English and German, and the editor itself showed that the ruling's examples each
+  still leave a group that wraps into one row more with the bar: a 52 px sample with
+  `min-width:60px` the font for headings in English and the buttons in German, a 2 px gap the
+  background in English and the buttons in German; most smaller steps then trip on Pattern, whose
+  four cards come to between 280 and 293 px. Built: the sample **52 × 26 px**, the card's
+  padding **2 px** (1 px beside the chosen card's 2 px border), the radio **11 × 11 px**, the gap
+  between cards **2 px** (rows stay 4 px apart), the radio still 3 px from its words. That keeps
+  the row count the same from 277.5 to 295.5 px wide whichever card is chosen, in both languages.
+  `min-width:64px` becomes `min-width:0`: without a value of its own the card takes the admin's
+  `.aligned label{min-width:160px}`. Each card is still **49 px tall** and at least 58 px wide.
+  The editor at 1280 × 900 on a migrated copy of r15check.sqlite3 (before = round 93, a9be5a0;
+  then 4651d2a; then these fixes):
+
+  | | English, scrollbar | English, none | German, scrollbar | German, none |
+  |---|---|---|---|---|
+  | Round 93 | 6,798 | 6,728 | 7,325 | 7,292 |
+  | 4651d2a | 7,564 (+766) | 7,282 (+554) | 8,039 (+714) | 7,899 (+607) |
+  | Fixed | **7,295 (+497)** | **7,207 (+479)** | **7,880 (+555)** | **7,828 (+536)** |
+
+  Rows of cards per group (background … edge) with the bar: 2,2,3,1,1,1,2,2,2 before, **1,2,2,1,1,
+  1,1,1,1** after in English (2,2,2,1,1,1,1,1,1 in German), the same as without it. At 390 × 844
+  the editor is 11,963 px in English and 12,309 in German (round 93: 11,498 and 11,861). Nothing
+  scrolls sideways at 1280, 390 or 320. The Chromium test runs through tidy's visits (a wide visit
+  keeps the desktop's bar, `"overlay": true` asks for none; Ruling 5106), in English and German:
+  the same rows with and without the bar, every card at least 44 px tall, at most 12 rows.
+  choices.css is **6,389 bytes**, under its cap of 6,400, which stays.
+- **4962d — The «Feel» help (4961d).** The template's msgid is replaced by the ruled text. The
+  German tests of the help are split off and marked as expected to fail until the catalogue has
+  it; the other German tests of round 94 still pass. README and the test tour say that only the
+  edge needs a coloured header.
+- **4962e — The chosen card takes the focus (4961e).** Both halves are in pick.js's editor part,
+  sharing one helper, `card(f)`: the group's checked radio, or the field itself. A preview's pick
+  focuses it; a click on an element whose next sibling is a `radiogroup` focuses that group's
+  chosen card. The admin prints the group's label (no `for`) right before the group, so that is
+  the label, and a select's label, the cards and every other element are left alone. No cap had
+  room for the label (pick.js 35 bytes spare, appearance-admin.js 44, look-mix.js 15, look-code.js
+  10, preview-shows.js 17, compare.js 7, feel.js 3 after 4962a), and the two halves share
+  `card`, so pick.js takes both: **3,746 bytes, its cap 3,500 → 3,800** (the size rounded up to the
+  next 100), named in test_point_at_the_preview. The node harness learns a group with a chosen
+  card; test_preview_shows' preview click now expects the chosen «Cards» card to have the focus.
+- **4962f — Two settings in every label (4961f, Ruling 4863).** `most` is 2 for every label; the
+  docstring, the comment on `_EARLIER_ORDER`, the «and N more» translators' note, README and the
+  test tour say two. Tests that pinned three settings now pin two and the rest: test_earlier_looks,
+  test_german_round93, test_choice_cards, test_card_style, test_motion (its look drops the corners
+  so the motion is still seen last), test_button_style, test_heading_font, test_own_styles,
+  test_picture_cards, test_second_colour and test_german_round16 (which adds a look of two so
+  «Immer hell» is still read). The German 390 px test covers a style's name, labels without one,
+  and «Wirkung: Verspielt»: two lines each. One case still takes three lines at 390 px: the two
+  longest German settings, «Kopfzeile in zweiter Farbe · Hintergrund mit sanftem Leuchten · und 3
+  weitere Einstellungen». Two settings is what 4863 rules, so it is pinned at three and left to a
+  later ruling.
+- **4962g — Words.** One new msgid, «Corners, cards, buttons, the header's edge and pattern in one
+  click. Each can still be changed on its own below. The edge shows with a coloured header.»
+  (German, written by the main session: «Ecken, Karten, Schaltflächen, Rand der Kopfzeile und
+  Muster mit einem Klick. Jede Einstellung lässt sich unten weiterhin einzeln ändern. Der Rand zeigt
+  sich bei farbiger Kopfzeile.»). The old help's entry goes stale in the catalogue. The «and N
+  more» translators' note changes (two settings); its msgid does not.

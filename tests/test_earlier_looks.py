@@ -417,7 +417,9 @@ def test_a_preset_is_followed_by_at_most_two_of_what_it_does_not_set(admin_clien
                                     "Forest · Large headings · Bold cards", "Forest · Rise", "Forest"]
 
 
-def test_four_differences_name_three_and_the_number_of_the_rest(admin_client):
+def test_three_or_more_differences_name_two_and_the_number_of_the_rest(admin_client):
+    """Ruling 4863 (built in round 94, 4961f): every label names at most two settings before «and N
+    more», with or without a style's name, so it keeps to two lines in German at 390 px."""
     set_appearance(**MODERN)
     now = timezone.now()
     four = {**MODERN, "header": "light", "background": "tinted", "font": "classic", "corners": "round"}
@@ -425,9 +427,9 @@ def test_four_differences_name_three_and_the_number_of_the_rest(admin_client):
     EarlierLook.objects.create(**{**four, "accent": "#445566", "motion": "fade"}, used_until=now - timedelta(hours=1))
     EarlierLook.objects.create(**{**MODERN, "font": "classic", "text_size": "larger", "edge": "wave"},
                                used_until=now - timedelta(hours=2))
-    assert labels(admin_client) == ["Light header · Tinted background · Font: Classic · and 1 more setting",
-                                    "Light header · Tinted background · Font: Classic · and 2 more settings",
-                                    "Font: Classic · Wavy edge · Larger text"]
+    assert labels(admin_client) == ["Light header · Tinted background · and 2 more settings",
+                                    "Light header · Tinted background · and 3 more settings",
+                                    "Font: Classic · Wavy edge · and 1 more setting"]
 
 
 def test_a_look_apart_only_in_its_colour_shows_the_colour(admin_client):

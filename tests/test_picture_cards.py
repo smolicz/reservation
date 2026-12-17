@@ -129,7 +129,7 @@ def test_earlier_look_keeps_and_labels_layout(admin_client):
     EarlierLook.objects.create(**{**MODERN, "layout": "list", "corners": "round"},
                                used_until=now - timedelta(hours=1))
     assert labels(admin_client) == [  # only what differs from the saved look (Ruling 4810, round 93)
-        "Dots · Picture cards · Always light",
+        "Dots · Picture cards · and 1 more setting",  # two settings, then the rest (Ruling 4863)
         "Round corners",
     ]
     first, second = row_buttons(page(admin_client))
