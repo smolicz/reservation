@@ -217,3 +217,168 @@ def test_the_editor_s_marks_are_where_the_script_looks(admin_client):
     for alone in ("0", "1"):
         header, welcome = logo_places(page_preview(admin_client, logo_alone=alone))
         assert len(header) == 1 and len(welcome) == 1, alone
+
+
+# --- Your styles, in line (Rulings 3003-3008, 3023-3028; plan task 3) ---------------------------
+
+import json  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+
+from django.utils import translation  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, staff_client  # noqa: E402
+from tests.test_editor_sections import wide_rules  # noqa: E402
+from theming.forms import AppearanceForm  # noqa: E402
+
+TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
+FORMS = ROOT / "theming/forms.py"
+LOOK_CODE = ROOT / "theming/static/theming/look-code.js"
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+PASTE_BOX = ".field-apply_code input.vURLField{flex:1 1 16rem;min-inline-size:0;inline-size:auto;box-sizing:border-box}"
+
+
+def rule(selector):
+    """The declarations of the template's one rule for exactly this selector."""
+    [found] = re.findall(r"(?:^|[}\n])" + re.escape(selector) + r"\{([^}]*)\}", TEMPLATE.read_text(encoding="utf-8"))
+    return found.split(";")
+
+
+def test_the_paste_box_stays_on_its_label_s_line():
+    """Ruling 3023: Django's 30em box and the 160px label made it wrap below; it takes the room
+    left, as the code row's box and button do, at every width."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    lines = template.split("\n")
+    assert lines[lines.index(".field-apply_code .flex-container{flex-wrap:wrap}") + 1] == PASTE_BOX
+    assert PASTE_BOX not in wide_rules(template)
+    assert template.count(".field-apply_code input") == 1
+
+
+def test_the_code_box_is_as_tall_as_copy():
+    """Ruling 3024: both 44px; the button's pinned rule stays as it is. Below 1025px Django's
+    responsive.css, which comes after these rules, gives a form row's text boxes 2.25rem with
+    (0,2,1): the box's rule is (0,3,0), so it wins there too (Ruling 3050d)."""
+    assert rule(".field-look_code .look-code-row .look-code") == ["min-block-size:44px"]
+    assert rule(".look-code") == ["flex:1 1 16rem", "min-inline-size:0", "box-sizing:border-box",
+                                  "font-family:var(--font-family-monospace)"]
+    assert rule(".look-code-row .button") == ["min-block-size:44px", "padding:10px 15px"]
+    lines = TEMPLATE.read_text(encoding="utf-8").split("\n")
+    assert lines[lines.index(".look-code{" + ";".join(rule(".look-code")) + "}") + 1] == \
+        ".field-look_code .look-code-row .look-code{min-block-size:44px}"
+
+
+def test_the_plan_s_days_are_named_as_the_errors_name_them():
+    """Ruling 3025: «First day», «Last day», plain msgids; the «plan» context's «from» and
+    «until» are gone from the code (their entries go obsolete)."""
+    form = AppearanceForm()
+    with translation.override("en"):
+        assert [str(form.fields[name].label) for name in ("plan_from", "plan_until")] == ["First day", "Last day"]
+    source = FORMS.read_text(encoding="utf-8")
+    assert 'label=_("First day")' in source and 'label=_("Last day")' in source
+    assert 'pgettext_lazy("plan"' not in source
+
+
+@pytest.mark.django_db
+def test_the_plan_s_empty_choice_asks_for_a_style():
+    from tests.test_own_styles import make_styles
+    make_styles("Summer")
+    with translation.override("en"):
+        assert [str(label) for _value, label in AppearanceForm().fields["plan_style"].choices] == \
+            ["Choose a style", "Summer"]
+    assert '("", _("Choose a style"))' in FORMS.read_text(encoding="utf-8")
+
+
+@pytest.mark.django_db
+def test_an_empty_second_colour_says_the_club_colour_stands_in(admin_client, client):
+    """Ruling 3028: on the pages an empty second colour is the club colour; the box says so while
+    it is empty (the swatch keeps showing it). The existing msgid, «Vereinsfarbe» in German."""
+    set_appearance(second_colour="")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    box = re.search(r'<input type="text" name="second_colour"[^>]*>', html).group(0)
+    assert 'placeholder="Club colour"' in box and 'value=' not in box
+    set_appearance(second_colour="#e4572e")
+    box = re.search(r'<input type="text" name="second_colour"[^>]*>', admin_client.get(CHANGE_URL, **EN).content.decode())
+    assert 'placeholder="Club colour"' in box.group(0) and 'value="#e4572e"' in box.group(0)
+    german = admin_client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE="de").content.decode()
+    assert 'placeholder="Vereinsfarbe"' in re.search(r'<input type="text" name="second_colour"[^>]*>', german).group(0)
+    viewer = staff_client(client, "view_appearance").get(CHANGE_URL, **EN).content.decode()
+    assert 'name="second_colour"' not in viewer
+
+
+COPY_PAGE = r"""
+const vm = require("vm"), fs = require("fs");
+const [script, start, steps] = process.argv.slice(1).map((a, i) => i ? JSON.parse(a) : a);
+// Timers by their delay: flush() runs the live regions' short ones, never the 3 s clean-up.
+const timers = [];
+const flush = () => {
+  for (let i; (i = timers.findIndex((t) => !(t.ms >= 1000))) >= 0;) {
+    const [t] = timers.splice(i, 1);
+    t.fn(...t.args);
+  }
+};
+const node = (extra = {}) => ({
+  textContent: "", dataset: {}, next: null, setAttribute() {}, dispatchEvent() {}, focus() {}, select() {},
+  after(other) { other.next = this.next; this.next = other; other.parentNode = this.parentNode; },
+  get nextElementSibling() { return this.next; }, ...extra,
+});
+const elements = {};
+for (const [name, value] of Object.entries(start.look)) {
+  elements[name] = node({ value, options: start.choices[name]?.map((v) => ({ value: v })) });
+}
+elements.apply_code = node({ value: "" });
+elements.apply_code.after(node());
+const form = { elements };
+const input = node({ form, value: start.code, defaultValue: start.code, parentNode: node(),
+  dataset: { lookFields: Object.keys(start.look).join(" "), copy: "C", copied: "D", select: "S",
+             unsaved: "U", taken: "T", error: "E" } });
+input.after(node());  // the status line
+const status = input.next;
+let clipboard = true;
+vm.runInNewContext(fs.readFileSync(script, "utf8"), {
+  document: { querySelector: (s) => (s === "input.look-code" ? input : null), createElement: () => node() },
+  setTimeout: (fn, ms, ...args) => timers.push({ fn, ms, args }), Event: class {},
+  navigator: { clipboard: { writeText: () => (clipboard ? Promise.resolve() : Promise.reject()) } },
+});
+const copy = input.next;
+(async () => {
+  flush();
+  const seen = [];
+  for (const [what, name, value] of steps) {
+    if (what === "copy") { clipboard = name; await copy.onclick(); }
+    if (what === "click") form.onclick();
+    if (what === "set") { elements[name].value = value; form.oninput(); }
+    flush();
+    seen.push(status.textContent);
+  }
+  console.log(JSON.stringify(seen));
+})();
+"""
+
+
+def statuses(steps):
+    """look-code.js in node on a small fake page; the status line after each step."""
+    from tests.test_look_code import DEFAULT, DEFAULT_CODE
+    from theming import look_code as module
+    start = {"look": DEFAULT, "code": DEFAULT_CODE,
+             "choices": {name: list(values) for name, values in module.CHOICES.items()}}
+    out = subprocess.run(["node", "-e", COPY_PAGE, str(LOOK_CODE), json.dumps(start), json.dumps(steps)],
+                         capture_output=True, text=True, check=True, timeout=30)
+    return json.loads(out.stdout)
+
+
+@needs_node
+def test_copied_goes_when_the_code_changes():
+    """Ruling 3027: «Copied» was about the code in the box; a new code empties the line. A click
+    or a change that leaves the code as it was keeps it."""
+    assert statuses([["copy", True], ["click"], ["set", "font", "standard"], ["set", "accent", "#e4572e"]]) == \
+        ["D", "D", "D", ""]
+
+
+@needs_node
+def test_the_fallback_goes_with_a_new_code_too():
+    assert statuses([["copy", False], ["set", "corners", "round"], ["copy", True], ["set", "corners", "round"],
+                     ["set", "corners", "square"]]) == ["S", "", "D", "D", ""]
+
+
+def test_look_code_js_stays_within_its_cap():
+    assert 0 < LOOK_CODE.stat().st_size <= 3800  # Ruling 3027 raised it (3700 by Ruling 1012 before)

@@ -65,8 +65,9 @@ const unsaved = add("p", input.parentNode, words.unsaved);
 unsaved.className = "help";
 const link = document.querySelector("a.look-phone");
 const update = () => {
-  const now = make(names, (n) => form.elements[n].value);
+  const now = make(names, (n) => form.elements[n].value), was = input.value;
   input.value = now || "–";
+  input.value !== was && (status.textContent = ""); // the status was of the old code
   copy.disabled = !now;
   unsaved.hidden = now === input.defaultValue;
   now && link && (link.href = link.dataset.base + encodeURIComponent(now));

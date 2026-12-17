@@ -7,11 +7,9 @@ from django.contrib.admin.widgets import (
 )
 from django.core.validators import MaxLengthValidator
 from django.db import connection
-from django.db.models.fields import BLANK_CHOICE_DASH
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext_lazy
 from PIL import Image
 
 from signups.groups import LabelWithId, NamedBoxes
@@ -172,10 +170,11 @@ class AppearanceForm(forms.ModelForm):
         required=False,
         help_text=_("The site shows this style on these days and then goes back to the look above by itself."),
     )
-    # Translators: the first day a saved style is planned for, as in "from 1 December".
-    plan_from = forms.DateField(label=pgettext_lazy("plan", "from"), required=False, widget=AdminDateWidget)
-    # Translators: the last day a saved style is planned for, as in "until 26 December".
-    plan_until = forms.DateField(label=pgettext_lazy("plan", "until"), required=False, widget=AdminDateWidget)
+    # Rows of their own, named as the errors name them (Ruling 3025).
+    # Translators: the label of the first day a saved style is planned for, under «Plan for a while».
+    plan_from = forms.DateField(label=_("First day"), required=False, widget=AdminDateWidget)
+    # Translators: the label of the last day a saved style is planned for, under «Plan for a while».
+    plan_until = forms.DateField(label=_("Last day"), required=False, widget=AdminDateWidget)
     remove_plans = PlanBoxes(
         label=_("Remove plans"),
         queryset=PlannedLook.objects.none(),  # the plans of today and later, set per form
@@ -235,6 +234,9 @@ class AppearanceForm(forms.ModelForm):
         # The name in use while the field is blank.
         if "club_name" in self.fields:  # a view-only user's form has no editable fields
             self.fields["club_name"].widget.attrs["placeholder"] = settings.CLUB_NAME
+        if "second_colour" in self.fields:
+            # The pages use the club colour while the second is empty, as its swatch shows (Ruling 3028).
+            self.fields["second_colour"].widget.attrs["placeholder"] = _("Club colour")
         if "links" in self.fields:
             # The lines as typed, so an error names the line the organiser sees (§7.8).
             self.fields["links"].strip = False
@@ -265,7 +267,8 @@ class AppearanceForm(forms.ModelForm):
         return self._styles
 
     def _style_choices(self) -> list[tuple[str, str]]:
-        return [*BLANK_CHOICE_DASH, *((str(style.pk), style.name) for style in self.styles)]
+        # Translators: the empty choice of «Plan for a while», before a saved style is chosen.
+        return [("", _("Choose a style")), *((str(style.pk), style.name) for style in self.styles)]  # Ruling 3026
 
     def clean_logo_upload(self) -> tuple[bytes, str] | None:
         """Return the new logo as (bytes, MIME type), checked by its first bytes."""

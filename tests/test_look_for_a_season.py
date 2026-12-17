@@ -468,7 +468,8 @@ def test_the_four_fields_are_declared_with_their_labels_and_help():
                                                                  "remove_plans"))
     with translation.override("en"):
         assert (str(style.label), str(style.help_text)) == ("Plan for a while", PLAN_HELP)
-        assert (str(first.label), str(last.label), str(remove.label)) == ("from", "until", "Remove plans")
+        # The words the errors use, rows of their own (Ruling 3025; «from»/«until» before).
+        assert (str(first.label), str(last.label), str(remove.label)) == ("First day", "Last day", "Remove plans")
     assert not any(field.required for field in (style, first, last, remove))
     assert type(first.widget) is type(last.widget) is AdminDateWidget  # as notice_until's
     assert type(remove.widget).__name__ == "NamedBoxes"
@@ -476,10 +477,11 @@ def test_the_four_fields_are_declared_with_their_labels_and_help():
 
 
 def test_the_choice_is_of_the_club_s_styles_by_name():
-    assert list(AppearanceForm().fields["plan_style"].choices) == [("", "---------")]
+    # Ruling 3026: the empty choice says what to do, not «---------».
+    assert list(AppearanceForm().fields["plan_style"].choices) == [("", "Choose a style")]
     make_styles("Summer", "<b>Winter</b>")
     choices = list(AppearanceForm().fields["plan_style"].choices)
-    assert choices == [("", "---------"), *zip(pks("Summer", "<b>Winter</b>"), ["Summer", "<b>Winter</b>"])]
+    assert choices == [("", "Choose a style"), *zip(pks("Summer", "<b>Winter</b>"), ["Summer", "<b>Winter</b>"])]
 
 
 def test_the_form_reads_the_styles_once_and_only_when_needed(django_assert_num_queries):
@@ -488,7 +490,7 @@ def test_the_form_reads_the_styles_once_and_only_when_needed(django_assert_num_q
         form = AppearanceForm()
     with django_assert_num_queries(1):
         for _twice in range(2):
-            assert [label for _value, label in form.fields["plan_style"].choices] == ["---------", "Summer"]
+            assert [label for _value, label in form.fields["plan_style"].choices] == ["Choose a style", "Summer"]
         assert [style.name for style in form.styles] == ["Summer"]
 
 
@@ -756,13 +758,13 @@ def test_the_editor_shows_the_fields_and_a_tick_box_per_plan(admin_client, on_th
     plan("Advent", day(1), day(26))
     html = editor_page(admin_client).content.decode()
     assert re.search(r'<label[^>]*for="id_plan_style"[^>]*>Plan for a while:</label>', html)
-    assert re.search(r'<label[^>]*for="id_plan_from"[^>]*>from:</label>', html)
-    assert re.search(r'<label[^>]*for="id_plan_until"[^>]*>until:</label>', html)
+    assert re.search(r'<label[^>]*for="id_plan_from"[^>]*>First day:</label>', html)  # Ruling 3025
+    assert re.search(r'<label[^>]*for="id_plan_until"[^>]*>Last day:</label>', html)
     found = re.search(r'<div class="help" id="id_plan_style_helptext">\s*<div>(.*?)</div>', html, re.S)
     assert found.group(1) == PLAN_HELP
     options = re.findall(r'<option value="(\d*)"[^>]*>([^<]*)</option>',
                          html[html.index('name="plan_style"'):html.index("</select>", html.index('name="plan_style"'))])
-    assert options == [("", "---------"), *zip(pks("Summer", "Advent"), ["Summer", "Advent"])]
+    assert options == [("", "Choose a style"), *zip(pks("Summer", "Advent"), ["Summer", "Advent"])]  # Ruling 3026
     assert 'class="vDateField"' in html[html.index('name="plan_from"') - 200:html.index('name="plan_until"')]
     assert '<label id="id_remove_plans_label">Remove plans:</label>' in html
     assert '<div id="id_remove_plans" role="group" aria-labelledby="id_remove_plans_label">' in html
