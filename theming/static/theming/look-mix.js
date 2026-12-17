@@ -19,16 +19,15 @@ function toHex(L, C, h) {
   }
 }
 
-// #rrggbb to OKLCH [lightness, chroma, hue]: toHex the other way (Ruling 3804).
+// #rrggbb to OKLCH [L, C, h]: toHex the other way (Ruling 3804).
 function toLch(hex) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const [r, g, b] = hex.match(/\w\w/g).map((v) => parseInt(v, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b].map(Math.cbrt);
   const [x, y] = [1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(x, y), Math.atan2(y, x) * 180 / Math.PI];
 }
 
-// The free groups drawn anew; null when twenty draws bring nothing new. With the logo
-// colours, the club colour is one of them as it is, the second another or a partner (Ruling 3802).
+// The free groups drawn anew, from the logo colours if given (Ruling 3802); null when twenty draws bring nothing new.
 function draw(current, free, options, random, logo = []) {
   const pick = (list) => list[Math.floor(random() * list.length)];
   const span = (low, high) => low + random() * (high - low);
@@ -68,12 +67,22 @@ if (!fields || !names.every((name) => fields[name])) return; // a viewer
 const options = {};
 for (const name of names) if (fields[name].options) options[name] = [...fields[name].options].map((o) => o.value);
 const [mix, back] = box.querySelectorAll("button");
-const ticks = [...box.querySelectorAll("input")];
+const line = box.querySelector(".look-mix-logo");
+const from = line.querySelector("input"); // «Colours from the logo», no section to keep
+const ticks = [...box.querySelectorAll("input")].filter((tick) => tick != from);
+const holder = fields.accent.parentNode; // the swatch rows are put here
+const label = document.querySelector("script[data-swatches-label]")?.dataset.swatchesLabel;
+// The swatches of the logo row (by its first words) with some colour, as #rrggbb: OKLCH chroma 0.04 and up (Ruling 3804).
+const lend = () => [...holder.querySelectorAll(".appearance-logo-colours")].filter((row) => row.textContent == label)
+  .flatMap((row) => [...row.querySelectorAll("button")])
+  .map((b) => "#" + b.style.backgroundColor.match(/\d+/g).map((v) => (+v).toString(16).padStart(2, "0")).join(""))
+  .filter((c) => toLch(c)[1] >= 0.04);
 const region = box.querySelector("[role=status]");
 const words = box.dataset;
 const stack = []; // per press: its free fields as they were
 const free = () => ticks.filter((tick) => !tick.checked).map((tick) => tick.value); // the unkept groups
 const sync = () => {
+  from.setAttribute("aria-disabled", !free().includes("colours")); // kept colours take nothing
   mix.setAttribute("aria-disabled", !free().length);
   back.setAttribute("aria-disabled", !stack.length);
 };
@@ -96,7 +105,7 @@ const put = (look) => {
 mix.addEventListener("click", () => {
   const groups = free();
   const now = Object.fromEntries(names.map((name) => [name, fields[name].value]));
-  const look = draw(now, groups, options, Math.random);
+  const look = draw(now, groups, options, Math.random, from.checked ? lend() : []);
   if (!look) return groups.length || say(words.none);
   if (stack.push(Object.fromEntries(groups.flatMap((group) => GROUPS[group]).map((name) => [name, now[name]]))) > 20) stack.shift();
   put(look);
@@ -109,12 +118,22 @@ back.addEventListener("click", () => {
   say(words.back);
   sync();
 });
-for (const tick of ticks) {
+for (const tick of [...ticks, from]) {
   tick.addEventListener("change", sync);
   // Enter would submit the form: Save (Ruling 1342).
   tick.addEventListener("keydown", (e) => e.key == "Enter" && e.preventDefault());
 }
+// Kept colours: a click or Space leaves the tick as it is.
+from.addEventListener("click", (e) => free().includes("colours") || e.preventDefault());
+// Shown while the logo lends a colour; ticked each time it comes back (Ruling 3801).
+const show = () => {
+  const none = !lend().length;
+  from.checked ||= line.hidden && !none;
+  line.hidden = none;
+};
+new MutationObserver(show).observe(holder, { childList: true });
 fields.accent.closest("fieldset").before(box);
 box.hidden = false;
+show();
 sync();
 })();

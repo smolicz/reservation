@@ -81,8 +81,10 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 .look-mix .button:focus-visible{outline:2px solid var(--body-fg);outline-offset:2px}
 .look-mix .button[aria-disabled=true]{opacity:.55;cursor:not-allowed}
 .look-mix .button[aria-disabled=true]:focus,.look-mix .button[aria-disabled=true]:hover{background:var(--button-bg)}
-.look-mix-keep label{display:inline-flex;align-items:center;gap:.375rem;min-block-size:44px;cursor:pointer}
-.look-mix-keep input{margin:0}
+.look-mix-keep label,.look-mix-logo label{display:inline-flex;align-items:center;gap:.375rem;min-block-size:44px;cursor:pointer}
+.look-mix-keep input,.look-mix-logo input{margin:0}
+.look-mix-logo[hidden]{display:none}
+.look-mix-logo:has(input[aria-disabled=true]) label{opacity:.55;cursor:not-allowed}
 .look-mix-said{margin:0;min-block-size:1.25rem}
 .appearance-fields .form-row [id^="id_"]{scroll-margin-top:3rem}
 .appearance-tips{margin:0 0 1.5rem;padding:.5rem .75rem;border-inline-start:3px solid var(--primary);background:var(--darkened-bg);color:var(--body-fg)}.appearance-tips h2{margin:0 0 .25rem;font-size:1rem}.appearance-tips p{margin:0 0 .25rem;font-size:.8125rem;color:var(--body-quiet-color)}.appearance-tips ul{margin:0;padding-inline-start:1.25rem}.appearance-tips a{text-decoration:underline}
@@ -172,6 +174,8 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
     <label for="look-mix-letters"><input type="checkbox" id="look-mix-letters" value="letters" autocomplete="off">{% translate "Letters" %}</label>
     <label for="look-mix-shapes"><input type="checkbox" id="look-mix-shapes" value="shapes" autocomplete="off">{% translate "Shapes and header" %}</label>
   </div>
+  {# Translators: a tick in the Appearance editor, under «Try a new look»: the new club colour and second colour are taken from the colours of the club's logo. #}
+  <div class="look-mix-row look-mix-logo" hidden><label for="look-mix-logo"><input type="checkbox" id="look-mix-logo" autocomplete="off">{% translate "Colours from the logo" %}</label></div>
   <p class="look-mix-said" role="status"></p>
 </section>{% endif %}
 <p class="appearance-jump"><a href="#appearance-previews-heading">{% translate "See the previews" %}</a></p>

@@ -368,7 +368,7 @@ def test_the_ticks_say_the_german_section_headings(admin_client):
     Appearance.load()
     html = admin_client.get(CHANGE_URL, HTTP_ACCEPT_LANGUAGE="de").content.decode()
     headings = [title for _label, _id, title in HEADING.findall(html)]
-    labels = re.findall(r'autocomplete="off">([^<]*)</label>', the_box(html))
+    labels = re.findall(r'value="\w+" autocomplete="off">([^<]*)</label>', the_box(html))  # the Keep ticks, not the logo's (round 83)
     assert labels == [headings[2], headings[3], headings[4]]
     assert labels[0] != "Colours"  # really German
 
@@ -415,13 +415,24 @@ def test_the_script_leaves_the_forms_handlers_alone():
 
 
 # The page as far as the script sees it: the box, its buttons, ticks and region; the form's
-# ten fields (selects with their options, two text boxes) and the Colours section.
+# ten fields (selects with their options, two text boxes) and the Colours section. Since round 83
+# also the tick «Colours from the logo» in its row, the club colour's row with the swatch rows the
+# editor script puts there (a «rows» step replaces them and tells the observers, unless quiet),
+# the editor script's tag with the logo row's first words, and MutationObserver.
 PAGE = r"""
 const vm = require("vm"), fs = require("fs");
 const [path, input] = process.argv.slice(1);
 const { values, options, missing, steps } = JSON.parse(input);
 const events = [];
-let timers = [], moved = false, prevented = null;
+let timers = [], moved = false, prevented = null, rows = [];
+const holder = { querySelectorAll: (s) => (s === ".appearance-logo-colours" ? rows : no(s)) };
+const swatches = ([label, colours]) => ({ textContent: label,
+  querySelectorAll: (s) => (s === "button" ? colours.map((c) => ({ style: { backgroundColor: c } })) : no(s)) });
+const watched = [];
+class MutationObserver {
+  constructor(fn) { this.fn = fn; }
+  observe(target, init) { watched.push([this.fn, target, init]); }
+}
 const node = (extra) => {
   const attrs = {}, handlers = {};
   return Object.assign({
@@ -435,35 +446,50 @@ const elements = {};
 for (const [name, value] of Object.entries(values)) {
   if (missing.includes(name)) continue;
   elements[name] = node({ name, value, options: options[name] && options[name].map((v) => ({ value: v })),
-    closest: (s) => (s === "fieldset" && name === "accent" ? colours : no(s)),
+    closest: (s) => (s === "fieldset" && name === "accent" ? colours : no(s)), parentNode: name === "accent" ? holder : null,
     dispatchEvent(event) { events.push([name, event.type, event.bubbles]); return true; } });
 }
 const no = (s) => { throw new Error("unknown selector " + s); };
 const buttons = [node({}), node({})];
 const ticks = ["colours", "letters", "shapes"].map((value) => node({ value, checked: false }));
+const logo = node({ value: "on", checked: false }); // no value of its own, as in the page
+const line = { hidden: true, querySelector: (s) => (s === "input" ? logo : no(s)) };
+const tick = (a) => (a === "logo" ? logo : ticks.find((t) => t.value === a));
 const region = node({ textContent: "" });
 const box = node({ hidden: true, dataset: { mixed: "M", back: "B", none: "N" },
   closest: (s) => (s === "form" ? form : no(s)),
-  querySelector: (s) => (s === "[role=status]" ? region : no(s)),
-  querySelectorAll: (s) => (s === "button" ? buttons : s === "input" ? ticks : no(s)) });
+  querySelector: (s) => (s === "[role=status]" ? region : s === ".look-mix-logo" ? line : no(s)),
+  querySelectorAll: (s) => (s === "button" ? buttons : s === "input" ? [...ticks, logo] : no(s)) });
 const colours = { before: (n) => (moved = n === box) };
 const form = { elements };
-const document = { querySelector: (s) => (s === ".look-mix" ? box : no(s)) };
+const editor = { dataset: { swatchesLabel: "From your logo:" } };
+const document = { querySelector: (s) => (s === ".look-mix" ? box : s === "script[data-swatches-label]" ? editor : no(s)) };
 class Event { constructor(type, init = {}) { this.type = type; this.bubbles = !!init.bubbles; } }
-vm.runInNewContext(fs.readFileSync(path, "utf8"), { document, Event, setTimeout: (fn) => timers.push(fn) });
+vm.runInNewContext(fs.readFileSync(path, "utf8"), { document, Event, MutationObserver, setTimeout: (fn) => timers.push(fn) });
 const snap = () => ({ values: Object.fromEntries(Object.entries(elements).map(([n, f]) => [n, f.value])),
   mix: buttons[0].getAttribute("aria-disabled"), back: buttons[1].getAttribute("aria-disabled"),
-  hidden: box.hidden, moved });
-const out = [snap()];
+  hidden: box.hidden, moved, logo: [line.hidden, logo.checked, logo.getAttribute("aria-disabled")] });
+const out = [{ ...snap(), observed: watched.map(([, target, init]) => [target === holder, init]) }];
 for (const [kind, a, b] of steps) {
   events.length = 0;
   if (kind === "mix") buttons[0].fire("click");
   if (kind === "back") buttons[1].fire("click");
-  if (kind === "tick") { const tick = ticks.find((t) => t.value === a); tick.checked = b; tick.fire("change"); }
+  if (kind === "tick") { tick(a).checked = b; tick(a).fire("change"); }
   if (kind === "edit") elements[a].value = b;
   if (kind === "key") {
     prevented = false;
-    ticks.find((t) => t.value === a).fire("keydown", { key: b, preventDefault() { prevented = true; } });
+    tick(a).fire("keydown", { key: b, preventDefault() { prevented = true; } });
+  }
+  // A click as the browser does it: the box toggles first, back if a handler prevents it.
+  if (kind === "click") {
+    prevented = false;
+    tick(a).checked = !tick(a).checked;
+    tick(a).fire("click", { preventDefault() { prevented = true; } });
+    prevented ? (tick(a).checked = !tick(a).checked) : tick(a).fire("change");
+  }
+  if (kind === "rows") {
+    rows = a.map(swatches);
+    if (!b) for (const [fn, target] of watched) if (target === holder) fn([]);
   }
   const before = region.textContent;
   const queued = timers;
@@ -582,7 +608,7 @@ def test_the_rows_wrap_on_a_phone():
 def test_the_buttons_and_the_ticks_are_big_enough_to_hit():
     """WCAG 2.2 target size: at least 24 px; the box's buttons are 44 px like the look code's."""
     assert "min-block-size:44px" in rule(".look-mix .button").split(";")
-    keep = rule(".look-mix-keep label").split(";")
+    keep = rule(".look-mix-keep label,.look-mix-logo label").split(";")  # the logo tick too since round 83 (Ruling 3801)
     assert "display:inline-flex" in keep and "min-block-size:44px" in keep
 
 
@@ -830,3 +856,164 @@ def test_kept_colours_take_nothing_from_the_logo():
     included."""
     free = ["letters", "shapes"]
     assert draws(free, seeds=SEEDS[:300], logo=[RED, BLUE]) == draws(free, seeds=SEEDS[:300])
+
+
+# --- colours from the logo: the tick (round 83, Rulings 3801, 3803, 3804; plan task 2) -----------
+
+from tests.test_editor_sections import first_style, wide_rules  # noqa: E402
+
+LOGO_TICK = ('<div class="look-mix-row look-mix-logo" hidden><label for="look-mix-logo"><input type="checkbox" '
+             'id="look-mix-logo" autocomplete="off">Colours from the logo</label></div>')
+LOGO_CSS = [".look-mix-keep label,.look-mix-logo label{display:inline-flex;align-items:center;gap:.375rem;"
+            "min-block-size:44px;cursor:pointer}",
+            ".look-mix-keep input,.look-mix-logo input{margin:0}",
+            ".look-mix-logo[hidden]{display:none}",
+            ".look-mix-logo:has(input[aria-disabled=true]) label{opacity:.55;cursor:not-allowed}"]
+
+
+@pytest.mark.django_db
+def test_the_logo_tick_is_a_row_after_keep_hidden_until_the_script_shows_it(admin_client):
+    """Ruling 3801: after the «Keep:» group, not in it (it keeps nothing); like the Keep ticks it
+    has no name and no tick in the page, so it is never posted and never brought back."""
+    box = the_box(page(admin_client))
+    keep = box.index('<div class="look-mix-row look-mix-keep"')
+    assert box.count(LOGO_TICK) == 1
+    assert box.index("</div>", keep) < box.index(LOGO_TICK) < box.index('<p class="look-mix-said"')
+    assert " name=" not in box and "checked" not in box
+
+
+def test_the_logo_tick_has_a_word_for_the_translators():
+    template = TEMPLATE.read_text(encoding="utf-8")
+    at = template.index('{% translate "Colours from the logo" %}')
+    # The comment ends the line before the one with the words (how makemessages reads it).
+    assert re.search(r"\{# Translators: [^#]+ #\}$", template[:at].splitlines()[-2])
+
+
+def test_the_logo_tick_is_as_big_as_the_keep_ticks_hides_and_dims():
+    """Ruling 3801: a 44 px target like the Keep ticks; the row is a flex row, so «hidden» needs a
+    rule; dimmed while «Colours» is kept, as a dimmed button is (Ruling 1340g). In the first style
+    block, outside the container block (whose lines are pinned)."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    lines = first_style(template).split("\n")
+    for css in LOGO_CSS:
+        assert lines.count(css) == 1 and template.count(css) == 1, css
+        assert css not in wide_rules(template)
+    assert set(rule(".look-mix-logo:has(input[aria-disabled=true]) label").split(";")) == {
+        "opacity:.55", "cursor:not-allowed"}
+
+
+LABEL, COVER = "From your logo:", "From your cover picture:"
+RED_RGB, BLUE_RGB, GREEN_RGB = "rgb(200, 30, 40)", "rgb(30, 60, 200)", "rgb(20, 150, 90)"
+# OKLCH chroma below 0.04: a grey, a greige, a near-black brown and a cream.
+GREYS = ["rgb(128, 128, 128)", "rgb(150, 140, 120)", "rgb(60, 40, 30)", "rgb(235, 225, 200)"]
+# Just above it: a pale cream (0.049) and a dark brown (0.045).
+PALE = ["rgb(240, 225, 190)", "rgb(70, 45, 30)"]
+
+
+def row(*colours, label=LABEL):
+    return [label, list(colours)]
+
+
+@needs_node
+def test_the_script_watches_the_club_colours_row():
+    """Ruling 3804: one observer, on the club colour's row where the editor script puts the
+    swatch rows; a row is built, replaced or removed, never hidden (Ruling 3052d)."""
+    [start] = on_the_page([])
+    assert start["observed"] == [[True, {"childList": True}]]
+
+
+@needs_node
+def test_without_a_logo_colour_the_tick_stays_hidden():
+    """Ruling 3801: no logo row, the cover's row alone, or a logo of greys: nothing to lend."""
+    out = on_the_page([["rows", []], ["rows", [row(RED_RGB, label=COVER)]], ["rows", [row(*GREYS)]]])
+    for step in out:
+        assert step["logo"] == [True, False, "false"], step["logo"]
+
+
+@needs_node
+def test_a_logo_row_with_colour_shows_the_tick_ticked():
+    _start, shown = on_the_page([["rows", [row(RED_RGB, BLUE_RGB), row(GREEN_RGB, label=COVER)]]])
+    assert shown["logo"] == [False, True, "false"]
+    _start, pale = on_the_page([["rows", [row(*GREYS, *PALE)]]])
+    assert pale["logo"] == [False, True, "false"]
+
+
+@needs_node
+def test_the_persons_choice_holds_while_shown_and_a_return_ticks_it_again():
+    """Ruling 3801: ticked each time it goes from hidden to shown; while it stays shown, an untick
+    stays, also when a new file brings a new row."""
+    _start, shown, unticked, replaced, removed, back = on_the_page([
+        ["rows", [row(RED_RGB)]], ["click", "logo"], ["rows", [row(BLUE_RGB)]], ["rows", []],
+        ["rows", [row(RED_RGB)]]])
+    assert shown["logo"][:2] == [False, True]
+    assert unticked["logo"][:2] == [False, False] and unticked["prevented"] is False
+    assert replaced["logo"][:2] == [False, False]
+    assert removed["logo"][0] is True
+    assert back["logo"][:2] == [False, True]
+
+
+@needs_node
+def test_a_press_with_the_tick_takes_the_club_colour_from_the_logo():
+    """Ruling 3802 on the page: the logo row's coloured swatches, not its greys, not the cover's."""
+    keep = [["tick", "letters", True], ["tick", "shapes", True]]
+    rows = [["rows", [row(RED_RGB, *GREYS, BLUE_RGB), row(GREEN_RGB, label=COVER)]]]
+    out = on_the_page(keep + rows + [["mix"]] * 30 + [["click", "logo"]] + [["mix"]] * 10)
+    lent, unticked, free = out[4:34], out[34], out[35:]
+    for pressed in lent:
+        accent, second = pressed["values"]["accent"], pressed["values"]["second_colour"]
+        assert accent in {RED, BLUE} and second in {"", RED, BLUE} and second != accent, pressed["values"]
+        assert (pressed["said"], pressed["logo"]) == ("M", [False, True, "false"])
+    assert {pressed["values"]["accent"] for pressed in lent} == {RED, BLUE}
+    assert unticked["logo"] == [False, False, "false"]
+    for pressed in free:  # the whole colour wheel again
+        assert pressed["values"]["accent"] not in {RED, BLUE, "#14965a"}
+
+
+@needs_node
+def test_a_press_reads_the_row_on_screen():
+    """Ruling 3803: a press right after a file is chosen uses the row the page shows then."""
+    keep = [["tick", "letters", True], ["tick", "shapes", True]]
+    *_, pressed = on_the_page(keep + [["rows", [row(RED_RGB)]], ["rows", [row(BLUE_RGB)], True], ["mix"]])
+    assert pressed["values"]["accent"] == BLUE
+
+
+@needs_node
+def test_kept_colours_dim_the_tick_and_a_click_changes_nothing():
+    """Ruling 3801: aria-disabled while «Colours» is kept; a click or Space does not tick or
+    untick it (each handler checks the state, Ruling 1340f), and the press keeps the colours."""
+    _start, _shown, kept, clicked, pressed, unkept, unticked = on_the_page([
+        ["rows", [row(RED_RGB)]], ["tick", "colours", True], ["click", "logo"], ["mix"],
+        ["tick", "colours", False], ["click", "logo"]])
+    assert kept["logo"] == [False, True, "true"]
+    assert clicked["prevented"] is True and clicked["logo"] == [False, True, "true"] and clicked["events"] == []
+    assert not changed(kept, pressed) & set(GROUPS["colours"]) and changed(kept, pressed)
+    assert unkept["logo"] == [False, True, "false"]
+    assert unticked["prevented"] is False and unticked["logo"] == [False, False, "false"]
+
+
+@needs_node
+def test_the_logo_tick_is_no_section_to_keep():
+    """Ruling 3801: never counted by Ruling 1305; «Nothing left to mix» only for all three kept."""
+    out = on_the_page([["tick", group, True] for group in GROUPS] + [["mix"], ["tick", "shapes", False], ["mix"]])
+    start, *ticked, pressed, untick, mixed = out
+    assert start["logo"][1] is False  # unticked: were it a section, it would be free
+    assert [step["mix"] for step in ticked] == ["false", "false", "true"]
+    assert pressed["events"] == [] and pressed["said"] == "N"
+    assert untick["mix"] == "false" and changed(start, mixed) <= set(GROUPS["shapes"]) and changed(start, mixed)
+
+
+@needs_node
+def test_enter_on_the_logo_tick_does_not_submit_the_form():
+    """Ruling 3801, as Ruling 1342 for the Keep ticks."""
+    _start, enter, space, tab = on_the_page([["key", "logo", "Enter"], ["key", "logo", " "], ["key", "logo", "Tab"]])
+    assert enter["prevented"] is True
+    assert space["prevented"] is False and tab["prevented"] is False
+
+
+@needs_node
+def test_back_restores_the_colour_a_logo_press_replaced():
+    """Ruling 3803: the stack holds the fields, not the tick; a logo removed since changes nothing."""
+    start, shown, pressed, removed, back = on_the_page([["rows", [row(RED_RGB)]], ["mix"], ["rows", []], ["back"]])
+    assert pressed["values"]["accent"] == RED
+    assert removed["logo"][0] is True and removed["values"] == pressed["values"]
+    assert back["values"] == start["values"] and back["said"] == "B"
