@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 16:00+0100\n"
+"POT-Creation-Date: 2026-12-17 16:17+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2793,6 +2793,13 @@ msgctxt "earlier look"
 msgid "Font: %(font)s"
 msgstr "Schrift: %(font)s"
 
+#. Translators: in «Recently used» in the Appearance editor, an earlier look whose corners, cards,
+#. buttons, edge and pattern are those of one of the feels (the row «Feel»), e.g. «Feel: Playful».
+#, python-format
+msgctxt "earlier look"
+msgid "Feel: %(feel)s"
+msgstr "Wirkung: %(feel)s"
+
 msgctxt "date format"
 msgid "j M, H:i"
 msgstr "j. N, H:i"
@@ -3001,7 +3008,7 @@ msgid "No second colour"
 msgstr "Keine zweite Farbe"
 
 #. Translators: the choice «Your own font» in «Font for headings» while no font file is stored. It
-#. is hidden, but typing its first letter in the closed list can still choose it.
+#. is hidden, but a pasted code or a saved style can still choose it.
 msgctxt "font for headings"
 msgid "Your own font (none uploaded)"
 msgstr "Eigene Schrift (keine hochgeladen)"
@@ -3881,6 +3888,30 @@ msgstr "Wiese"
 msgid "Harbour"
 msgstr "Hafen"
 
+#. Translators: a feel in the Appearance editor («Feel»): square corners, outlined cards, filled
+#. buttons, a straight edge of the header and no pattern.
+msgctxt "feel"
+msgid "Calm"
+msgstr "Ruhig"
+
+#. Translators: a feel in the Appearance editor («Feel»): soft corners, cards with a soft shadow,
+#. filled buttons, a curved edge of the header and a pattern of dots.
+msgctxt "feel"
+msgid "Friendly"
+msgstr "Freundlich"
+
+#. Translators: a feel in the Appearance editor («Feel»): round corners, bold cards, bold buttons, a
+#. wavy edge of the header and a pattern of confetti.
+msgctxt "feel"
+msgid "Playful"
+msgstr "Verspielt"
+
+#. Translators: a feel in the Appearance editor («Feel»): square corners, bold cards, bold buttons, a
+#. slanted edge of the header and no pattern, as on a sports team's site.
+msgctxt "feel"
+msgid "Sporty"
+msgstr "Sportlich"
+
 msgid "None available"
 msgstr "Keine vorhanden"
 
@@ -3941,6 +3972,26 @@ msgstr "Zuletzt verwendet"
 #, python-format
 msgid "until %(date)s"
 msgstr "bis %(date)s"
+
+#. Translators: the heading of a row of buttons in the Appearance editor, each of which sets the corners, cards, buttons, the header's edge and its pattern at once, to give the pages a feel such as «Playful».
+msgctxt "feel"
+msgid "Feel"
+msgstr "Wirkung"
+
+#. Translators: the help under «Feel» in the Appearance editor; «below» are the editor's fields.
+msgid ""
+"Corners, cards, buttons, the header's edge and pattern in one click. Each "
+"can still be changed on its own below. The edge and the pattern show with a "
+"coloured header."
+msgstr ""
+"Ecken, Karten, Schaltflächen, Rand der Kopfzeile und Muster mit einem Klick. "
+"Jede Einstellung lässt sich unten weiterhin einzeln ändern. Rand und Muster "
+"zeigen sich bei farbiger Kopfzeile."
+
+#. Translators: the last button of the row «Feel» in the Appearance editor: it puts the corners, cards, buttons, edge and pattern back as they were before a feel was pressed.
+msgctxt "feel"
+msgid "As before"
+msgstr "Wie vorher"
 
 msgid "A new look is in the previews. Save to keep it."
 msgstr ""

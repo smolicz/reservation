@@ -13,7 +13,7 @@ from tests.test_earlier_looks import MODERN
 from theming.models import EarlierLook
 from theming.presets import FEEL_FIELDS, FEELS
 
-pytestmark = [pytest.mark.django_db, pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 HELP_EN = ("Corners, cards, buttons, the header's edge and pattern in one click. Each can still be changed on "
            "its own below. The edge and the pattern show with a coloured header.")
