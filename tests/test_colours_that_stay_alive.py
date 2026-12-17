@@ -806,7 +806,8 @@ def test_near_greys_and_off_whites_keep_the_dark_band():
         if chroma >= 0.04:
             continue
         assert not kind, colour
-        for other, _oklch_other, other_kind in colours[bisect_left(lightness, lit - 0.02):bisect_right(lightness, lit + 0.02)]:
+        nearby = colours[bisect_left(lightness, lit - 0.02):bisect_right(lightness, lit + 0.02)]
+        for other, _oklch_other, other_kind in nearby:
             if other != colour and colour_distance(colour, other) < 0.02:
                 pairs += 1
                 assert other_kind == kind, (colour, other)
@@ -843,8 +844,9 @@ def test_the_second_colours_dark_edge_sweep(background):
     """Ruling 4761b over round 82's 743 colours as the second colour of a yellow club, on a plain,
     tinted, glow and paper page: the dark edge is the second colour lifted to 3:1 against what it is
     checked on, in its hue where it was lifted (within 2.5°: slate #3d4a5c, chroma .035, is 2.34° off
-    on the tinted page, the hex's rounding; chroma as 4760a's link keeps it); a grey stays grey; the light edge is the sRGB step towards black, as before; and without a second colour
-    the edge is still the club colour's."""
+    on the tinted page, the hex's rounding; chroma as 4760a's link keeps it); a grey stays grey; the
+    light edge is the sRGB step towards black, as before; and without a second colour the edge is
+    still the club colour's."""
     kinds = {"tinted": background == "tinted", "glow": background == "glow", "paper": background == "paper"}
     worst_hue = 0.0
     for second in SWEEP:
@@ -853,9 +855,10 @@ def test_the_second_colours_dark_edge_sweep(background):
         backgrounds = edge_backgrounds(dark, background)
         assert dark.second_edge == lift_until(dark.second, backgrounds, UI_MIN), second
         assert reads(dark.second_edge, backgrounds, UI_MIN), second
-        if background in ("glow", "paper"):
-            light_backgrounds = ([light.card, *dict.fromkeys(_box(light.glow_a, light.bg) + _box(light.glow_b, light.bg))]
-                                 if background == "glow" else [light.card, light.bg, mix(BLACK, light.bg, PAPER_ALPHA[0])])
+        if background == "glow":
+            light_backgrounds = [light.card, *dict.fromkeys(_box(light.glow_a, light.bg) + _box(light.glow_b, light.bg))]
+        elif background == "paper":
+            light_backgrounds = [light.card, light.bg, mix(BLACK, light.bg, PAPER_ALPHA[0])]
         else:
             light_backgrounds = [light.card, light.bg]
         assert light.second_edge == step_until(plain_light.second, BLACK, light_backgrounds, UI_MIN), second
@@ -936,7 +939,8 @@ def test_the_pictures_tint_on_paper_is_as_before(accent):
         on_paper = build_palettes(accent, coloured_header=header != "light", second=second or None, paper=True,
                                   second_header=header == "second")[1 if dark_mode == "on" else 0]
         towards = WHITE if dark_mode == "on" else BLACK
-        assert properties(look_thumb(look))["fill"] == button_tint(on_paper, towards, True)[0], (header, second, dark_mode)
+        expected = button_tint(on_paper, towards, True)[0]
+        assert properties(look_thumb(look))["fill"] == expected, (header, second, dark_mode)
 
 
 def test_the_picture_builds_one_pair_of_palettes(monkeypatch):
