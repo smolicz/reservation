@@ -443,8 +443,12 @@ previews** at the top.
   colours, the letters, the shapes and the header into a new look whose
   parts go together, straight into the fields and the previews; press again
   for another. Under **Keep**, tick **Colours**, **Letters** or **Shapes and
-  header** to leave that part as it is when you press again. **Back** steps
-  back through the looks you tried, up to twenty, each press undone whole.
+  header** to leave that part as it is when you press again. When the logo
+  has colours, **Colours from the logo** is ticked: the club colour is then
+  one of the logo's own colours, and the second colour another of them or
+  one that goes with it; untick it to draw from the whole colour wheel.
+  **Back** steps back through the looks you tried, up to twenty, each press
+  undone whole.
   Text size, dark mode, motion and the home page are
   never changed, and nothing is kept until you save. Like a colour you choose
   yourself, a mixed colour always keeps the text readable.

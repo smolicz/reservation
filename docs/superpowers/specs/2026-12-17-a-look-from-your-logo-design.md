@@ -60,3 +60,76 @@ working prototype; its choices are folded in below.
   built, replaced or removed (saved logo, chosen file, «Remove logo»).
 - look-mix.js gets the inverse of its OKLCH helper (hex → L, C, h) for the chroma test and
   the partner's hue. look-mix.js may grow to 7800 bytes.
+
+## 5. What the builder decided (Rulings 3850a–3850m)
+
+**Files.** `theming/static/theming/look-mix.js` (7742 of its 7800 bytes);
+`theming/templates/admin/theming/appearance/change_form.html` (the row, its translator
+comment and four CSS lines in the first style block; the container block is untouched);
+`tests/test_look_mix.py`; `tests/test_header_edge.py` (the cap); `tests/test_german_round83.py`
+(new, `xfail` until the German is written); `README.md` and `docs/test-tour.md` (step 19).
+`appearance-admin.js` and `signups/static/signups/site.css` are unchanged. The one new msgid is
+«Colours from the logo».
+
+- **3850a – The same random sequence, pinned.** The logo's colour is drawn first
+  (`pick(logo)`), and only when there is one; with none, no random number is used, so the draw
+  is the old one. A test pins the SHA-256 of the 1200 seeded looks (all three sections free, and
+  the colours alone) as the script drew them before this round, with the options frozen in the
+  test so that a choice added to the model later does not move the pin.
+- **3850b – «Another of the logo's colours»** is any colour of the list other than the club
+  colour just drawn, each with the same chance. The partner's hue is `toLch(club colour)[2]`
+  plus the step, as Ruling 1306 does for a drawn hue.
+- **3850c – The press passes the logo whenever the tick is ticked;** `draw` uses it only while
+  «Colours» is free, so kept colours take nothing and the other sections' draws are the same
+  with or without a logo (tested).
+- **3850d – The observer watches the club colour's row for children only**
+  (`fields.accent.parentNode`, `{ childList: true }`), not the subtree or a `hidden` attribute
+  as the plan had it: since Ruling 3052d the editor script removes and rebuilds the swatch row
+  and never hides it, and it fills a row before putting it in, so adding, replacing and
+  removing are each one change of that row's children.
+- **3850e – The logo's row by its whole text.** Of the `.appearance-logo-colours` rows under the
+  club colour, the one whose `textContent` equals `data-swatches-label`: its swatches have no
+  text, so the row's text is its label, and the test holds if the label is ever wrapped in an
+  element. The cover's row ("From your cover picture:") under the same box is never read. The
+  colours are the swatches' `style.backgroundColor` (`rgb(r, g, b)`) written as `#rrggbb`, kept
+  when `toLch` gives chroma 0.04 or more.
+- **3850f – How the script tells the tick from the Keep ticks.** It is the `input` inside
+  `.look-mix-logo`; the Keep ticks are the box's other inputs, so `free()` never sees it and
+  Ruling 1305 counts the three sections only. (A selector with `#` or a space would break the
+  test that the script holds no words.)
+- **3850g – A dimmed tick does not tick.** While «Colours» is kept, a click or Space on «Colours
+  from the logo» is prevented, so the browser puts the tick back and fires no `change`:
+  `aria-disabled` says it is unavailable, and like the buttons (Ruling 1340f) the handler checks
+  the state (`free()` without «colours»), not the attribute. Unticking «Colours» makes it live
+  again with the choice it had.
+- **3850h – The dimmed look** is one rule on the label,
+  `.look-mix-logo:has(input[aria-disabled=true]) label{opacity:.55;cursor:not-allowed}`: the
+  label is the whole 44 px target and carries `cursor:pointer` from the Keep rule, so the
+  cursor has to change there. The Keep ticks' label and input rules take the logo's row by a
+  selector list (`.look-mix-keep label,.look-mix-logo label`, `.look-mix-keep input,.look-mix-logo
+  input`), and `.look-mix-logo[hidden]{display:none}` is needed because the row is a flex row.
+- **3850i – A hidden tick keeps its state.** When the logo goes, the row hides and the tick is
+  left as it is; a press then lends nothing because there is no row. When colours come back
+  after none, it is ticked (Ruling 3801), whatever it was.
+- **3850j – The first look.** The tick is checked by the script, never by the page (no
+  `checked`, `autocomplete="off"`), once at the start and then from the observer, so a reload
+  starts from the rule, as the Keep ticks do (Ruling 1340d).
+- **3850k – Tests re-pinned.** The cap 5500 → 7800 in `tests/test_look_mix.py` and
+  `tests/test_header_edge.py`; the 44 px test reads the Keep rule under its new selector list;
+  the German section-heading test reads the ticks that have a `value` (the Keep ticks), since
+  the logo's tick is a fourth label in the box. The node stand-in page grows the tick and its
+  row, the club colour's row with swatch rows (a step replaces them and tells the observer, or
+  stays quiet to stand for a row read before the observer ran), the editor script's tag and a
+  `MutationObserver`; every earlier page test passes on it unchanged.
+- **3850l – The browser test** lives in `tests/test_look_mix.py` and uses
+  `in_chromium`, `needs_chromium` and `two_colour_png` of `tests/test_previews_follow_the_form.py`
+  (node's Playwright; skipped where node cannot `require("playwright")`, so run with
+  `NODE_PATH=$(npm root -g)`). With a saved red and blue logo: the tick shows ticked and 44 px
+  tall; ten presses with the letters and shapes kept give club colours only from the logo and
+  a second colour that is none or the other; Enter on the tick sends nothing; with «Colours»
+  kept the tick is `aria-disabled`, at opacity .55, and Space leaves it ticked; unticked by
+  hand, then «Remove logo» hides it and unticking «Remove logo» brings it back ticked.
+- **3850m – Measured in Chromium** (own server, a copy of the check database, a blue and gold
+  badge logo): the row is 44 px tall at 390 and 1280, nothing scrolls sideways at 390, no page
+  error; six presses gave gold and blue club colours (the gold, at OKLCH lightness 0.81, written
+  as it is), second colours none or the other, and all four backgrounds. Screenshots: `/tmp/claude-0/s/869182837240/scratchpad/r83/`.

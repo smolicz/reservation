@@ -185,7 +185,10 @@ form, and **See the previews** at the top jumps there.
     **Expect:** each press puts a new mix of colours, fonts, corners, cards, header and
     pattern into the fields and the previews, with «A new look is in the previews. Save
     to keep it.»; text size, dark mode, motion and the home page stay. Tick **Colours**
-    under **Keep** and press again: the colours stay. Tick all three: the button looks
+    under **Keep** and press again: the colours stay; **Colours from the logo**, if it
+    shows, is dimmed. Untick **Colours**. With a saved logo in colour, **Colours from the
+    logo** is ticked and each press takes the club colour from the logo's swatches; tick
+    **Remove logo** and the tick goes, untick it and the tick is back. Tick all three: the button looks
     dimmed and a press says «Nothing left to mix: untick a box.». Untick them and press
     **Back** until it is dimmed: the saved look is back and «Not saved yet.» is gone.
     Press **Try a new look** once more, open the home page in the same tab with **View
