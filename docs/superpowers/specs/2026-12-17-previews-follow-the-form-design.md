@@ -204,3 +204,10 @@ The old `pgettext("plan", "from"/"until")` entries go obsolete.
   the box in one column, the extras under the club colour and second colour (their swatch rows
   and hints) start under the box, not under the label: `padding-inline-start:170px` on the
   extras, outside the container block, which keeps its own grid.
+- **3052f — a margin, not padding (amends 3052e).** The extras start under the box by
+  `margin-inline-start:170px` with `flex-basis:100%`, not padding: the container block resets
+  these rows' margin but not their padding, so padding pushed them 170px too far inside the
+  block, and the block cannot change (`WIDE_SHA256`, one `@container`). `flex-basis:100%` puts
+  each row on its own line, so a row never sits beside the picker. Measured at 900–1280, menu
+  open and folded, and at 150% zoom: each row's first word starts at the box's left edge.
+  The «No second colour» button stays where it was.

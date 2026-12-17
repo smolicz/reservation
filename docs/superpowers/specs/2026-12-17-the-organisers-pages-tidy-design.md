@@ -240,3 +240,10 @@ These amend §9; where they differ, they win.
 - **3152e — an unknown sort column.** A `?o=` that names no sortable column (the tick-box
   column, a stale number) leaves the organiser's order as it is, as plain Django does, instead
   of switching to newest first with no heading marked.
+- **3152f — the plate within the 40px.** With `box-sizing:border-box` the organiser header's
+  logo box is 40px with its 4px plate, the picture 32px, as on the families' coloured header;
+  the header at 1280 is 60px (was 68). Kept: the two headers now match, and a wide logo fits.
+- **3152g — measured with scrollbars.** The sign-up table: name 7.25rem, email 7.75rem, the
+  status list `width:auto` (its longest choice, arrow included), the answer at least 4rem. At
+  1280 and 1440, German and English, with and without answers, the table fits its box with a
+  15px scrollbar; at 768 and 1024 it scrolls inside its box and the page never sideways.
