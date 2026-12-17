@@ -38,7 +38,9 @@ from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, Sa
 from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
 from theming.presets import PRESETS
-from theming.theme import COVER_POSITIONS, Cover, cover_style_of, cover_tint_of, second_colour_of, theme_from
+from theming.theme import (
+    COVER_POSITIONS, Cover, cover_style_of, cover_tint_of, header_of, second_colour_of, theme_from,
+)
 from theming.thumbs import look_thumb, preset_thumbs
 
 # A whole 1x1 transparent GIF (Ruling 3052c): the editor's script fills in the chosen file.
@@ -137,6 +139,8 @@ _HEADING_FONT_LABELS = {
 _HEADER_LABELS = {
     "light": pgettext_lazy("earlier look", "Light header"),
     "colour": pgettext_lazy("earlier look", "Club-colour header"),
+    # Translators: an earlier look's header band is in the club's second colour (Ruling 4024).
+    "second": pgettext_lazy("earlier look", "Second-colour header"),
 }
 # Ruling 350: what no ready-made style sets, so the only parts after a style's name (the card
 # style too, Ruling 573, the motion, Ruling 584, the edge, Ruling 1711, and the buttons, 3941.1).
@@ -199,22 +203,41 @@ def _until(moment) -> str:
 
 
 def pattern_left_out(look: dict) -> bool:
-    """Whether ``look`` names a pattern that its light palette leaves out: on the
-    club-colour band a few saturated colours would show it too faintly (Ruling 264)."""
+    """Whether ``look`` names a pattern that its light palette leaves out: on a coloured band,
+    the club colour's or the second colour's, a few saturated colours would show it too faintly
+    (Rulings 264, 4035)."""
     theme = theme_from(Appearance(**look))
     return theme.pattern != Appearance.Pattern.NONE and theme.light.pattern == theme.light.header
 
 
 def _note_a_left_out_pattern(form, look: dict) -> None:
     """The note under the pattern select when the saved ``look`` leaves its pattern out
-    (Ruling 264). Part of the field's help, so the select is described by it too."""
+    (Ruling 264), naming the colour of the band the pages draw (Ruling 4035). Part of the
+    field's help, so the select is described by it too."""
     if "pattern" in form.fields and pattern_left_out(look):  # no field for a view-only user
+        if header_of(Appearance(**look)) == "second":
+            # Translators: under «Pattern» in the editor, when the header band is in the second colour.
+            note = _("With this second colour the pattern would hardly show, so it is left out.")
+        else:
+            note = _("With this club colour the pattern would hardly show, so it is left out.")
         # The bound field keeps its own copy of the help, made when a POST was validated.
         field = form["pattern"]
+        field.help_text = format_html('{}<p class="appearance-pattern-note">{}</p>', field.help_text, note)
+
+
+def _note_the_second_header(form) -> None:
+    """The note under the header select, always in the page and hidden by the editor's inline
+    style unless «Second colour» is chosen while the second colour is empty (Ruling 4038): no
+    script, and the choice stays a choice the form posts. Part of the field's help, as the
+    pattern's note is."""
+    if "header" in form.fields:  # no field for a view-only user
+        field = form["header"]  # the bound field's own copy of the help, as for the pattern
         field.help_text = format_html(
-            '{}<p class="appearance-pattern-note">{}</p>',
+            '{}<p class="appearance-header-note">{}</p>',
             field.help_text,
-            _("With this club colour the pattern would hardly show, so it is left out."),
+            # Translators: under «Header» in the editor, shown while «Second colour» is chosen
+            # and no second colour is given; the pages then show the club colour.
+            _("Choose a second colour first."),
         )
 
 
@@ -789,6 +812,7 @@ class AppearanceAdmin(admin.ModelAdmin):
         context["earlier_looks"] = earlier_looks_for_row(saved, styles) if can_change else []
         context["saved_styles"] = saved_styles_for_row(styles) if can_change else []
         _note_a_left_out_pattern(context["adminform"].form, saved)
+        _note_the_second_header(context["adminform"].form)
         _note_an_ended_notice(context["adminform"].form)
         # While a plan runs the families see it, not the look below: the editor says so to
         # those who edit it (Rulings 814, 837). The previews keep the club's own look.

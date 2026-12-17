@@ -374,3 +374,187 @@ def test_the_manifest_is_as_before_without_the_second_band(client):
     assert manifest(client)["theme_color"] == CLUB
     set_appearance(header="light", second_colour="#f2b705")
     assert manifest(client)["theme_color"] == CLUB
+
+
+# --- the editor (Rulings 4007, 4024, 4026, 4027, 4035, 4038; plan task 4) ------------------------
+
+import re  # noqa: E402
+from datetime import timedelta  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, EN, PREVIEW_URL, form_data, staff_client  # noqa: E402
+from tests.test_earlier_looks import labels  # noqa: E402
+from theming.models import EarlierLook  # noqa: E402
+from theming.thumbs import look_thumb  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+FORM_TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
+HEADER_HELP = "The band at the top of every page."
+NOTE = "Choose a second colour first."
+NOTE_P = f'<p class="appearance-header-note">{NOTE}</p>'
+# Ruling 4038, word for word: the note shows while the second colour is empty and «Second colour»
+# is the chosen header, by one rule in the editor's inline style block; no script.
+SHOW = ('#appearance_form:has(#id_second_colour:placeholder-shown):has(#id_header option[value="second"]:checked)'
+        " .appearance-header-note{display:block}")
+CLUB_LEFT_OUT = "With this club colour the pattern would hardly show, so it is left out."
+SECOND_LEFT_OUT = "With this second colour the pattern would hardly show, so it is left out."
+
+
+def header_help(html):
+    return re.search(r'<div class="help" id="id_header_helptext">\s*<div>(.*?)</div>\s*</div>', html, re.S).group(1)
+
+
+def pattern_help(html):
+    return re.search(r'<div class="help" id="id_pattern_helptext">\s*<div>(.*?)</div>\s*</div>', html, re.S).group(1)
+
+
+def inline_style(html):
+    return re.search(r"<style>\n\.appearance-presets\{.*?</style>", html, re.S).group(0)
+
+
+@pytest.mark.django_db
+def test_the_select_offers_the_second_colour_last_and_never_disabled(admin_client):
+    """Ruling 4038: always there, never disabled: a selected disabled option is not posted."""
+    set_appearance()
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    select = re.search(r'<select name="header"[^>]*>(.*?)</select>', html, re.S).group(1)
+    assert re.findall(r'<option value="(\w+)"([^>]*)>([^<]+)</option>', select) == [
+        ("light", " selected", "Light"), ("colour", "", "Club colour"), ("second", "", "Second colour")]
+    assert "disabled" not in select
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("values", [{}, {"header": "second"}, {"header": "second", "second_colour": GOLD}])
+def test_the_note_is_always_in_the_header_help(admin_client, values):
+    set_appearance(**values)
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert header_help(html) == HEADER_HELP + NOTE_P
+    assert html.count(NOTE) == 1
+    assert re.search(r'<select name="header"[^>]*aria-describedby="id_header_helptext"', html)
+
+
+def test_one_inline_rule_shows_the_note():
+    """Hidden by its own rule, shown by the one of Ruling 4038, after it; nothing else names it."""
+    text = FORM_TEMPLATE.read_text(encoding="utf-8")
+    assert text.count("appearance-header-note") == 2
+    hide = re.search(r"\n\.appearance-header-note\{display:none;[^}]*\}\n", text)
+    assert hide and SHOW in text and text.index(hide.group(0)) < text.index(SHOW)
+
+
+@pytest.mark.django_db
+def test_the_page_carries_the_rule_in_its_style_block(admin_client):
+    set_appearance()
+    style = inline_style(admin_client.get(CHANGE_URL, **EN).content.decode())
+    assert SHOW in style and ".appearance-header-note{display:none;" in style
+
+
+@pytest.mark.django_db
+def test_the_second_colour_box_has_the_placeholder_the_rule_reads(admin_client):
+    set_appearance()
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    box = re.search(r'<input[^>]*id="id_second_colour"[^>]*>', html).group(0)
+    assert 'placeholder="Club colour"' in box and 'value=' not in box.replace('value=""', "")
+
+
+@pytest.mark.django_db
+def test_no_script_is_added():
+    """Ruling 4038: appearance-admin.js untouched (its size and SHA are pinned elsewhere), no
+    header-second.js."""
+    assert not (ROOT / "theming/static/theming/header-second.js").exists()
+    assert "header-second" not in FORM_TEMPLATE.read_text(encoding="utf-8")
+
+
+@pytest.mark.django_db
+def test_a_viewer_sees_neither_the_select_nor_the_note(client):
+    set_appearance(header="second")
+    html = staff_client(client, "view_appearance").get(CHANGE_URL, **EN).content.decode()
+    assert 'name="header"' not in html and NOTE not in html
+    assert re.search(r"<label[^>]*>\s*Header:?\s*</label>\s*<div class=\"readonly\">Second colour</div>", html)
+
+
+@pytest.mark.django_db
+def test_the_second_header_without_a_second_colour_is_saved_and_shows_the_club_colour(admin_client, client):
+    """Ruling 4022: the stored value kept, the pages in the club colour, until a second colour."""
+    set_appearance()
+    response = admin_client.post(CHANGE_URL, form_data(header="second", second_colour=""))
+    assert response.status_code == 302
+    assert Appearance.objects.get().header == "second"
+    theme = current_theme()
+    assert theme.header == "colour" and theme.light.header == theme.light.accent == CLUB
+    html = client.get("/").content.decode()
+    assert "site-header-colour" in html and f"--header:{CLUB};" in html
+    # The editor keeps showing «Second colour» chosen.
+    page = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert '<option value="second" selected>Second colour</option>' in page
+    response = admin_client.post(CHANGE_URL, form_data(header="second", second_colour=NAVY))
+    assert response.status_code == 302
+    assert current_theme().light.header == NAVY
+    assert f"--header:{NAVY};" in client.get("/").content.decode()
+
+
+@pytest.mark.django_db
+def test_the_preview_shows_the_band_at_once(admin_client):
+    """Ruling 4027: the preview takes the value by itself."""
+    html = admin_client.get(PREVIEW_URL, {"header": "second", "second_colour": GOLD}).content.decode()
+    assert "site-header-colour" in html and f"--header:{GOLD};" in html
+    html = admin_client.get(PREVIEW_URL, {"header": "second", "second_colour": ""}).content.decode()
+    assert "site-header-colour" in html and f"--header:{CLUB};" in html
+
+
+@pytest.mark.django_db
+def test_an_earlier_look_names_the_second_colours_header(admin_client):
+    """Ruling 4024: the stored value, as every earlier look's header is named (Ruling 195)."""
+    modern = {**DEFAULT, "accent": "#a23b72", "font": "modern", "header": "colour"}
+    set_appearance(**modern)
+    EarlierLook.objects.create(**{**modern, "header": "second"}, used_until=timezone.now())
+    EarlierLook.objects.create(**{**modern, "header": "second", "second_colour": "#e07a2e"},
+                               used_until=timezone.now() - timedelta(hours=1))
+    assert labels(admin_client) == [
+        "Modern · Second-colour header · No second colour",
+        "Modern · Second-colour header · Second colour #E07A2E",
+    ]
+
+
+@pytest.mark.django_db
+def test_the_pattern_note_names_the_second_colour_when_it_leaves_the_pattern_out(admin_client):
+    set_appearance(accent=CLUB, header="second", second_colour="#ff0000", pattern="dots")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    assert pattern_help(html).endswith(f'<p class="appearance-pattern-note">{SECOND_LEFT_OUT}</p>')
+    assert CLUB_LEFT_OUT not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("values, note", [
+    ({"accent": "#cc00ff", "header": "second", "second_colour": NAVY}, None),  # navy keeps it
+    ({"accent": "#cc00ff", "header": "second", "second_colour": ""}, CLUB_LEFT_OUT),  # the club colour's band
+    ({"accent": "#cc00ff", "header": "colour", "second_colour": "#ff0000"}, CLUB_LEFT_OUT),
+    ({"accent": CLUB, "header": "colour", "second_colour": "#ff0000"}, None),
+], ids=["navy band", "no second colour", "club band", "club band keeps it"])
+def test_the_note_follows_the_band_the_pages_draw(admin_client, values, note):
+    set_appearance(**values, pattern="waves")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    shown = [text for text in (CLUB_LEFT_OUT, SECOND_LEFT_OUT) if text in html]
+    assert shown == ([note] if note else [])
+
+
+# --- the pictures on the style buttons (Rulings 4007, 4024) ---------------------------------------
+
+def thumb(**changes):
+    return look_thumb({**DEFAULT, **changes})
+
+
+def test_a_style_with_the_second_header_draws_its_band():
+    found = thumb(header="second", second_colour=NAVY, edge="wave")
+    light, _dark = build_palettes(CLUB, coloured_header=True, second=NAVY, second_header=True)
+    assert f"--thumb-band:{light.header};" in found["vars"] and light.header == NAVY
+    assert found["classes"] == "thumb-wave" and found["second"] is True
+
+
+def test_always_dark_draws_the_dark_band():
+    found = thumb(header="second", second_colour=GOLD, dark_mode="on")
+    assert "--thumb-band:#6d5000;" in found["vars"] and f"--thumb-second:{GOLD};" in found["vars"]
+    assert found["classes"] == "thumb-dark"
+
+
+def test_without_a_second_colour_the_picture_is_the_club_colours_band():
+    assert thumb(header="second", edge="curve") == thumb(header="colour", edge="curve")

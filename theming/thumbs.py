@@ -8,7 +8,7 @@ from types import MappingProxyType
 from theming.models import Appearance, normalise_heading
 from theming.palette import BLACK, WHITE, build_palettes, button_tint, normalize_hex
 from theming.presets import PRESETS
-from theming.theme import DEFAULT_ACCENT, FONT_STACKS, edge_of, second_colour_of
+from theming.theme import DEFAULT_ACCENT, FONT_STACKS, edge_of, header_of, second_colour_of
 
 # The corners scaled to the picture; an unknown value is soft.
 RADII = {"square": "2px", "soft": "4px", "round": "8px"}
@@ -38,16 +38,20 @@ def look_thumb(values: dict) -> dict:
     second = second_colour_of(values.get("second_colour"))
     background = values.get("background")
     glow = background == Appearance.Background.GLOW
-    coloured = values.get("header") == Appearance.Header.COLOUR
+    # The band and its edge as the pages decide them (Rulings 1702, 4022), so a button's
+    # picture and the page cannot disagree.
+    shown = Appearance(header=values.get("header"), second_colour=second, edge=values.get("edge", "straight"))
+    header = header_of(shown)
     light, dark = build_palettes(accent, tinted=background == Appearance.Background.TINTED,
-                                 coloured_header=coloured, second=second or None, glow=glow)
+                                 coloured_header=header != "light", second=second or None, glow=glow,
+                                 second_header=header == "second")
     always_dark = values.get("dark_mode") == Appearance.DarkMode.ON
     palette = dark if always_dark else light
     # The heading letters, resolved as theme_from resolves them.
     font = values.get("font")
     heading = normalise_heading(font, values.get("heading_font"))
     letters = heading if heading in FONT_STACKS else font
-    edge = edge_of(Appearance(header=values.get("header"), edge=values.get("edge", "straight")))
+    edge = edge_of(shown)
     colours = [("bg", palette.bg)]
     if glow:  # the page colour where no glow passes
         colours += [("glow-a", palette.glow_a or palette.bg), ("glow-b", palette.glow_b or palette.bg)]
@@ -71,7 +75,7 @@ def look_thumb(values: dict) -> dict:
     colours.append(("radius", RADII.get(values.get("corners"), RADII["soft"])))
     classes = [
         FONTS.get(letters),
-        None if coloured else "thumb-light",
+        "thumb-light" if header == "light" else None,
         EDGES.get(edge),
         CARDS.get(values.get("card_style")),
         "thumb-button" if buttons in BUTTONS else None,
