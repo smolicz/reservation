@@ -1168,8 +1168,12 @@ def test_a_chip_in_another_year_adds_the_year(monkeypatch):
         assert chip_date(timezone.localtime(at(12, 24, year=2026))) == "Thu 24 Dec"
         assert chip_date(timezone.localtime(at(1, 1, year=2028))) == "Sat 1 Jan 2028"
         assert chip_date(timezone.localtime(at(1, 7, year=2027))) == "Thu 7 Jan 2027"
-        # The local year decides: 23:30 on New Year's Eve in Zurich is 2026 there, 2027 nowhere.
-        assert chip_date(at(12, 31, 23, 30, year=2026).astimezone(ZoneInfo("UTC"))) == "Thu 31 Dec"
+        # The local year decides: 00:30 on New Year's Day in Zurich is 2027 there and still 2026 in
+        # UTC. A template takes the local time before the filter sees it (Ruling 2952d).
+        new_year = at(1, 1, 0, 30, year=2027).astimezone(ZoneInfo("UTC"))
+        assert new_year.year == 2026
+        chip = engines["django"].from_string("{% load daywords %}{{ when|chip_date }}")
+        assert chip.render({"when": new_year}) == "Fri 1 Jan 2027"
     source = (ROOT / "signups/templatetags/daywords.py").read_text()
     assert 'pgettext("date chip, another year", "D j M Y")' in source
 
