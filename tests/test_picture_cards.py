@@ -50,7 +50,7 @@ HELP = ("Picture cards show each session's picture large, in up to three columns
 OLD = {"accent": "#1f6f5c", "background": "plain", "font": "standard", "corners": "soft",
        "header": "light", "pattern": "none", "layout": "cards", "dark_mode": "auto",
        "second_colour": "", "heading_font": "same", "text_size": "standard", "card_style": "soft", "motion": "none",
-       "edge": "straight", "buttons": "filled"}
+       "edge": "straight", "buttons": "filled", "heading_style": "standard"}
 
 
 @pytest.fixture(autouse=True)
@@ -70,7 +70,8 @@ def test_layout_field_defaults_to_list_and_offers_two_choices():
         assert str(field.verbose_name) == "Layout of the home page"
         assert str(field.help_text) == HELP
     names = [field.name for field in Appearance._meta.fields]
-    assert names[names.index("pattern") + 3] == "layout"  # round 61's edge and round 84's buttons between them (Rulings 1724, 3923)
+    # Round 61's edge, round 84's buttons and round 88's headings between them (Rulings 1724, 3923, 4336).
+    assert names[names.index("pattern") + 4] == "layout"
     # History keeps any value: no choices, so a value a later version drops still loads.
     earlier = EarlierLook._meta.get_field("layout")
     assert earlier.default == "list" and not earlier.choices and earlier.max_length == 10
@@ -95,7 +96,8 @@ def test_models_need_no_further_migration():
 
 def test_layout_is_part_of_the_look_after_pattern():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")  # round 27 added the second colour, round 28 the heading font, round 30 the text size, round 61 the edge, round 84 the buttons
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons",
+                    "heading_style")  # round 27 added the second colour, round 28 the heading font, round 30 the text size, round 61 the edge, round 84 the buttons, round 88 the headings' style
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 

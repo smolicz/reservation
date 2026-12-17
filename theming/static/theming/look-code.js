@@ -13,14 +13,15 @@ function make(names, get) {
     if (!look[n]) return "";
   }
   if (look.heading_font === look.font) look.heading_font = "same";
-  return "look3/" + names.map((n) => look[n]).join("/");
+  return "look4/" + names.map((n) => look[n]).join("/");
 }
 
 function parse(names, text, has) {
   const parts = text.replace(/[\s\u200b]/g, "").replace(/^[\x22\x27“”‘’„‚«»]+|[\x22\x27“”‘’„‚«».,;]+$/g, "").toLowerCase().split("/");
-  const look = {}, v = /^look([123])$/.exec(parts.shift())?.[1];
+  const look = {}, v = /^look([1234])$/.exec(parts.shift())?.[1];
   if (v < 2) parts.push("straight"); // Ruling 1708
   if (v < 3) parts.push("filled"); // Ruling 3926
+  if (v < 4) parts.push("standard"); // Ruling 4338
   if (!v || parts.length !== names.length) return null;
   for (const [i, n] of names.entries()) {
     const v = parts[i], hex = HEX.exec(v);

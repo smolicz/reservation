@@ -23,7 +23,7 @@ HELP = ("Drawn by the browser: the files stay as they are. Link previews, emails
         "programme show the pictures as taken.")
 CHOICES = [("none", "As taken"), ("soft", "Soft tint"), ("duo", "Club colours")]
 TINTS = ("none", "soft", "duo")
-DEFAULT_CODE = "look3/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled"
+DEFAULT_CODE = "look4/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled/standard"
 OTHER_CODE = "look2/e4572e/2e86ab/tinted/classic/modern/round/bold/rise/colour/confetti/cards/larger/on/wave"
 
 

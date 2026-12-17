@@ -18,7 +18,7 @@ FONTS = ["standard", "rounded", "classic", "modern", "legible"]
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-        "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
+        "dark_mode": "auto", "edge": "straight", "buttons": "filled", "heading_style": "standard"}
 
 
 @pytest.fixture(autouse=True)
@@ -161,7 +161,8 @@ def test_the_theme_resolves_one_spelling_for_unsaved_looks():
 
 def test_the_heading_font_is_part_of_the_look_right_after_the_font():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")  # round 30 added the text size, round 61 the edge, round 84 the buttons
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons",
+                    "heading_style")  # round 30 added the text size, round 61 the edge, round 84 the buttons, round 88 the headings' style
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 
@@ -676,7 +677,8 @@ def test_the_editor_shows_the_field_right_after_the_font(admin_client):
     html = editor(admin_client)
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("font")
-    assert names[start:start + 3] == ["font", "heading_font", "text_size"]  # round 36: "Letters"
+    # Round 36: "Letters"; round 88's headings' style right after the font for them (Ruling 4342).
+    assert names[start:start + 4] == ["font", "heading_font", "heading_style", "text_size"]
     assert re.search(r'<label[^>]*for="id_heading_font"[^>]*>Font for headings:</label>', html)
     select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == OPTIONS

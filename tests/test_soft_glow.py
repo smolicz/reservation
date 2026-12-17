@@ -911,10 +911,11 @@ def test_the_look_code_writes_and_reads_glow():
     look = {"accent": "#1f4e8c", "second_colour": "#d52b1e", "background": "glow", "font": "modern",
             "heading_font": "classic", "corners": "soft", "card_style": "soft", "motion": "none",
             "header": "colour", "pattern": "none", "layout": "list", "text_size": "standard",
-            "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
+            "dark_mode": "auto", "edge": "straight", "buttons": "filled", "heading_style": "standard"}
     code = look_code(look)
-    # Re-pinned by Ruling 1726 (round 61): look2/, the edge last; by Ruling 3926 (round 84): look3/, the buttons last.
-    assert code == "look3/1f4e8c/d52b1e/glow/modern/classic/soft/soft/none/colour/none/list/standard/auto/straight/filled"
+    # Re-pinned by Ruling 1726 (round 61): look2/, the edge last; by Ruling 3926 (round 84): look3/, the buttons last;
+# by Ruling 4338 (round 88): look4/, the headings' style last.
+    assert code == "look4/1f4e8c/d52b1e/glow/modern/classic/soft/soft/none/colour/none/list/standard/auto/straight/filled/standard"
     assert read_look_code(code) == look
 
 

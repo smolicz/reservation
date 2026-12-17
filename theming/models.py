@@ -17,10 +17,11 @@ CACHE_KEY = "theming.appearance"
 CACHE_SECONDS = 60
 # Columns that pages never read: only the views that serve them do.
 BLOB_FIELDS = ("logo", "cover_large", "cover_small")
-# The fields that make a look, in the form's order: the edge after dark mode and the buttons last,
-# where the look code writes them (Rulings 1708, 1723, 3921, 3926).
+# The fields that make a look, in the form's order: the edge after dark mode, then the buttons and
+# the headings' style last, where the look code writes them (Rulings 1708, 1723, 3921, 3926, 4336).
 LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "card_style",
-        "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")
+        "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons",
+        "heading_style")
 
 
 def _invalid_colour():
@@ -198,6 +199,16 @@ class Appearance(models.Model):
         # Translators: a style for the main buttons (the cards' word too): a thick line and a solid offset shadow, as the bold cards.
         BOLD = "bold", _("Bold")
 
+    class HeadingStyle(models.TextChoices):
+        """How the families' page titles and session names look (Rulings 4301, 4336): as before,
+        larger and heavier, or in capitals with open letter-spacing. headings.css draws all but
+        standard, on screen only (Ruling 4327)."""
+        STANDARD = "standard", _("Standard")
+        # Translators: a style for the headings: larger and heavier.
+        LARGE = "large", _("Large")
+        # Translators: a style for the headings: capital letters.
+        CAPITALS = "capitals", _("Capitals")
+
     class Layout(models.TextChoices):
         LIST = "list", _("List")
         CARDS = "cards", _("Picture cards")
@@ -276,6 +287,12 @@ class Appearance(models.Model):
         # Translators: the editor's choice of how the main buttons on the families' pages look.
         _("Buttons"), max_length=10, choices=ButtonStyle, default=ButtonStyle.FILLED,
         help_text=_("How the main buttons look on the families' pages."),
+    )
+    # A look setting like the buttons (Ruling 4336): the stored value is the shown value.
+    heading_style = models.CharField(
+        # Translators: the editor's choice of how the page titles and session names look, beside «Font for headings».
+        _("Headings"), max_length=10, choices=HeadingStyle, default=HeadingStyle.STANDARD,
+        help_text=_("How page titles and session names look on the families' pages."),
     )
     layout = models.CharField(
         _("Layout of the home page"), max_length=10, choices=Layout, default=Layout.LIST,
@@ -482,6 +499,8 @@ class StoredLook(models.Model):
     edge = models.CharField(max_length=10, default=Appearance.Edge.STRAIGHT)
     # Ruling 3926: those kept before round 84 are filled.
     buttons = models.CharField(max_length=10, default=Appearance.ButtonStyle.FILLED)
+    # Ruling 4339: those kept before round 88 have standard headings.
+    heading_style = models.CharField(max_length=10, default=Appearance.HeadingStyle.STANDARD)
 
     class Meta:
         abstract = True

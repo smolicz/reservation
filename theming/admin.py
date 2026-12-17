@@ -601,7 +601,8 @@ class AppearanceAdmin(admin.ModelAdmin):
                                          "welcome_text", "welcome_style"]}),  # Ruling 2727
             (_("Notice"), {"fields": ["notice_text", "notice_until"]}),  # Ruling 490
             (_("Colours"), {"fields": ["accent", "second_colour", "background", "dark_mode"]}),
-            (_("Letters"), {"fields": ["font", "heading_font", "text_size"]}),
+            # The headings' style right after their font (Ruling 4342).
+            (_("Letters"), {"fields": ["font", "heading_font", "heading_style", "text_size"]}),
             # The edge right after the pattern (Ruling 1701), the buttons right after the cards (Ruling 3931).
             (_("Shapes and header"), {"fields": ["corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern", "edge"]}),  # Ruling 2827
             (_("Home page"), {"fields": ["layout", "month_overview", "session_tint"]}),  # Rulings 423, 900, 4233

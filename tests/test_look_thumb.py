@@ -13,7 +13,7 @@ from theming.thumbs import look_thumb
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-        "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
+        "dark_mode": "auto", "edge": "straight", "buttons": "filled", "heading_style": "standard"}
 # Every class the picture may carry (Ruling 2530; the dark palette's, 2562).
 CLASSES = {"thumb-rounded", "thumb-classic", "thumb-modern", "thumb-legible", "thumb-light",
            "thumb-curve", "thumb-slant", "thumb-wave", "thumb-outline", "thumb-bold", "thumb-glow",
@@ -521,8 +521,8 @@ def test_the_buttons_and_their_names_are_unchanged(admin_client):
                            + " ".join(f'data-{name}="{look[name]}"' for name in (
                                "accent", "second_colour", "background", "font", "heading_font", "corners",
                                "card_style", "motion", "header", "pattern", "layout", "text_size",
-                               "dark_mode", "edge", "buttons")) + ">")  # round 84's buttons last (Ruling 3923.8)
-    assert all(button.count("data-") == 15 for button in found["own"] + found["earlier"])
+                               "dark_mode", "edge", "buttons", "heading_style")) + ">")  # round 88's headings last (4342)
+    assert all(button.count("data-") == 16 for button in found["own"] + found["earlier"])
     assert all("<small>until " in button for button in found["earlier"])
     assert Appearance.load().accent == "#3d4a5c"
 

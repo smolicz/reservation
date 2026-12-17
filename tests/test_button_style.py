@@ -23,11 +23,11 @@ LABEL = "Buttons"
 HELP = "How the main buttons look on the families' pages."  # Ruling 3932: pinned, full stop included
 CHOICES = [("filled", "Filled"), ("tinted", "Tinted"), ("outlined", "Outlined"), ("bold", "Bold")]
 STYLES = ("tinted", "outlined", "bold")
-# The default look, fifteen values (Ruling 3926).
+# The default look, fifteen values (Ruling 3926); sixteen with round 88's headings (Ruling 4338).
 DEFAULT = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
            "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
            "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-           "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
+           "dark_mode": "auto", "edge": "straight", "buttons": "filled", "heading_style": "standard"}
 
 
 # --- the field (Rulings 3901, 3921, 3923, 3931, 3932, 3935; plan task 1) -----------------------
@@ -46,7 +46,7 @@ def test_the_words_have_the_rulings_msgids_and_contexts():
     """Ruling 3932: «Tinted» has its own context (the page background's «Tinted» is another
     thing); «Outlined» and «Bold» are the cards' words, each with a Translators comment."""
     source = (ROOT / "theming/models.py").read_text(encoding="utf-8")
-    block = source[source.index("class ButtonStyle"):source.index("class Layout")]
+    block = source[source.index("class ButtonStyle"):source.index("class HeadingStyle")]  # round 88's after it
     assert 'FILLED = "filled", _("Filled")' in block
     assert 'TINTED = "tinted", pgettext_lazy("button style", "Tinted")' in block
     assert 'OUTLINED = "outlined", _("Outlined")' in block
@@ -62,7 +62,8 @@ def test_the_field_follows_the_edge_in_the_model():
 
 
 def test_the_buttons_are_the_fifteenth_value_of_a_look():
-    assert len(LOOK) == 15 and LOOK[-1] == "buttons"
+    """Round 88's headings' style is the sixteenth and last (Ruling 4336)."""
+    assert len(LOOK) == 16 and LOOK[-2] == "buttons"
     assert LOOK[:14] == ("accent", "second_colour", "background", "font", "heading_font", "corners",
                          "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode",
                          "edge")
@@ -78,7 +79,7 @@ def test_the_form_has_it_right_after_the_edge():
     """Ruling 3923.3: ten tests assert fields[:len(LOOK)] == LOOK."""
     fields = AppearanceForm.Meta.fields
     assert fields.index("buttons") == fields.index("edge") + 1
-    assert fields.index("month_overview") == fields.index("buttons") + 1
+    assert fields.index("month_overview") == fields.index("buttons") + 2  # round 88's headings between
     assert tuple(fields[:len(LOOK)]) == LOOK
 
 
@@ -202,8 +203,8 @@ def test_the_saved_style_and_earlier_look_buttons_carry_it(admin_client):
     own = section[section.index('id="appearance-styles-heading"'):section.index('id="appearance-earlier-heading"')]
     earlier = section[section.index('id="appearance-earlier-heading"'):]
     assert ready.count('class="appearance-preset"') == 9 and "data-buttons" not in ready
-    assert 'data-edge="straight" data-buttons="tinted">' in own
-    assert 'data-edge="straight" data-buttons="bold">' in earlier
+    assert 'data-edge="straight" data-buttons="tinted" data-heading_style=' in own  # round 88's after it
+    assert 'data-edge="straight" data-buttons="bold" data-heading_style=' in earlier
 
 
 # --- the look code, version 3 (Ruling 3926; plan task 2) ----------------------------------------
@@ -214,15 +215,18 @@ from theming.look_code import look_code, read_look_code  # noqa: E402
 LOOK1 = "look1/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto"
 LOOK2 = "look2/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight"
 LOOK3 = "look3/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled"
+# Round 88 writes look4/, the headings' style after the buttons (Ruling 4338).
+LOOK4 = "look4/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled/standard"
 BOLD = {**DEFAULT, "card_style": "bold", "buttons": "bold"}
-BOLD_CODE = "look3/1f6f5c/-/plain/standard/same/soft/bold/none/light/none/list/standard/auto/straight/bold"
+BOLD_CODE = "look4/1f6f5c/-/plain/standard/same/soft/bold/none/light/none/list/standard/auto/straight/bold/standard"
 
 
-def test_codes_are_written_as_look3_with_the_buttons_last():
-    assert look_code(DEFAULT) == LOOK3
+def test_codes_are_written_with_the_buttons_after_the_edge():
+    """Re-pinned by Ruling 4338: look4/, the headings' style after the buttons."""
+    assert look_code(DEFAULT) == LOOK4
     assert look_code(BOLD) == BOLD_CODE
     for style in ("filled", *STYLES):
-        assert look_code({**DEFAULT, "buttons": style}).endswith(f"/auto/straight/{style}")
+        assert look_code({**DEFAULT, "buttons": style}).endswith(f"/auto/straight/{style}/standard")
 
 
 def test_an_unknown_style_has_no_code():
@@ -231,7 +235,7 @@ def test_an_unknown_style_has_no_code():
 
 @pytest.mark.parametrize("look", [DEFAULT, BOLD, {**DEFAULT, "buttons": "tinted"},
                                   {**DEFAULT, "header": "colour", "edge": "wave", "buttons": "outlined"}])
-def test_look3_round_trips(look):
+def test_the_buttons_round_trip(look):
     assert read_look_code(look_code(look)) == look
 
 
@@ -241,12 +245,13 @@ def test_a_look2_code_is_read_with_filled_buttons():
     assert list(read_look_code(LOOK2)) == list(LOOK)
     wavy = LOOK2.replace("/light/", "/colour/").replace("/straight", "/wave")
     assert read_look_code(wavy) == {**DEFAULT, "header": "colour", "edge": "wave"}
-    assert look_code(read_look_code(LOOK2)) == LOOK3  # written again as look3
+    assert look_code(read_look_code(LOOK2)) == LOOK4  # written again as look4 (Ruling 4338)
 
 
 def test_a_look1_code_is_read_straight_and_filled():
     assert read_look_code(LOOK1) == DEFAULT
-    assert look_code(read_look_code(LOOK1)) == LOOK3
+    assert look_code(read_look_code(LOOK1)) == LOOK4
+    assert read_look_code(LOOK3) == DEFAULT  # this round's own code, with standard headings
 
 
 @pytest.mark.parametrize("text", [
@@ -256,8 +261,8 @@ def test_a_look1_code_is_read_straight_and_filled():
     LOOK2.rsplit("/", 1)[0],  # look2 with thirteen
     LOOK3.rsplit("/", 1)[0],  # look3 with fourteen
     LOOK3 + "/bold",  # look3 with sixteen
-    LOOK3.replace("look3/", "look4/"),  # a later version's
-    LOOK2.replace("look2/", "look4/"),
+    LOOK4.replace("look4/", "look5/"),  # a later version's (re-pinned by Ruling 4338)
+    LOOK2.replace("look2/", "look5/"),
     LOOK3.replace("/filled", "/glossy"),
     LOOK3.replace("/filled", "/"),
     LOOK3.replace("look3/", "look0/"),
@@ -267,8 +272,9 @@ def test_a_wrong_count_or_a_later_version_is_refused(text):
         read_look_code(text)
 
 
-def test_the_count_message_names_all_three_versions():
-    with pytest.raises(ValueError, match="fifteen values, or fewer after look1/ and look2/"):
+def test_the_count_message_names_every_version():
+    """Re-pinned by Ruling 4338: sixteen values, four versions."""
+    with pytest.raises(ValueError, match="sixteen values, or fewer after look1/, look2/ and look3/"):
         read_look_code(LOOK3 + "/bold")
 
 
@@ -287,10 +293,12 @@ def test_a_preview_link_made_before_still_opens_filled(client):
 
 
 def test_the_script_writes_and_reads_look3():
-    """look-code.js as look_code.py (Ruling 3926), within its new cap."""
+    """look-code.js as look_code.py (Ruling 3926), within its new cap; it writes look4/ since round
+    88 (Ruling 4338) and still reads look3/ with this round's buttons."""
     script = ROOT / "theming/static/theming/look-code.js"
     text = script.read_text(encoding="utf-8")
-    assert '"look3/" + names' in text and '"look2/"' not in text
+    assert '"look4/" + names' in text and '"look2/"' not in text and '"look3/"' not in text
+    assert 'if (v < 3) parts.push("filled"); // Ruling 3926' in text
     assert script.stat().st_size <= 3900  # Ruling 3926 raised the cap (3800 before)
 
 

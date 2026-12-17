@@ -41,6 +41,7 @@ def form_data(**changes):
         "pattern": "none", "layout": "list", "second_colour": "", "heading_font": "same",
         "text_size": "standard", "card_style": "soft", "motion": "none", "edge": "straight",
         "buttons": "filled",  # round 84 (Ruling 3921)
+        "heading_style": "standard",  # round 88 (Ruling 4336)
     }
     data.update(changes)
     return data

@@ -22,7 +22,7 @@ READ_ONLY = set(AppearanceAdmin.readonly_fields)
 FORM_ONLY = set(AppearanceForm.declared_fields) - {"welcome_style", "session_tint"}
 
 COLOURS = ("Colours", ["accent", "second_colour", "background", "dark_mode"])
-LETTERS = ("Letters", ["font", "heading_font", "text_size"])
+LETTERS = ("Letters", ["font", "heading_font", "heading_style", "text_size"])  # Ruling 4342
 SHAPES = ("Shapes and header", ["corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern",
                                "edge"])  # Rulings 1701, 2827, 3931
 HOME = ("Home page", ["layout", "month_overview", "session_tint"])  # Rulings 915, 4233
@@ -159,7 +159,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
         "club_name", "logo_upload", "logo_alone", "welcome_text", "welcome_style",  # Ruling 2727
         "notice_text", "notice_until",
         "accent", "second_colour", "background", "dark_mode",
-        "font", "heading_font", "text_size",
+        "font", "heading_font", "heading_style", "text_size",  # round 88 (Ruling 4342)
         "corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern", "edge",  # round 61 (Ruling 1701), 72 (2827), 84 (3931)
         "layout", "month_overview", "session_tint",  # Ruling 4233
         "cover_upload", "cover_focus", "cover_style", "cover_tint",  # re-pinned by Ruling 1801

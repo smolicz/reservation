@@ -85,7 +85,7 @@ def test_a_payload_of_the_wrong_shape_is_not_a_preview(monkeypatch, payload):
 
 
 @pytest.mark.parametrize("code", [
-    "look4/" + OTHER_CODE[6:], OTHER_CODE.replace("confetti", "stripes"), "", "look1/",  # look4: Ruling 3926 (look3: 1726)
+    "look5/" + OTHER_CODE[6:], OTHER_CODE.replace("confetti", "stripes"), "", "look1/",  # look5: Ruling 4338 (look4: 3926)
     OTHER_CODE.replace("e4572e", "e45"),
 ])
 def test_a_code_this_version_does_not_read_is_not_a_preview(monkeypatch, code):
@@ -779,8 +779,9 @@ def test_no_cache_keeps_the_page(admin_client):
 
 
 @pytest.mark.django_db
-# look4/ and a look3/ code without its buttons: re-pinned by Ruling 3926 (look3/ and look2/ by Ruling 1726).
-@pytest.mark.parametrize("code", [None, "", "look4/" + SEEN_CODE[6:], SEEN_CODE.rsplit("/", 1)[0], "hello"])
+# look5/ and a look4/ code without its headings: re-pinned by Ruling 4338 (look4/ and look3/ by Ruling 3926,
+# look3/ and look2/ by Ruling 1726).
+@pytest.mark.parametrize("code", [None, "", "look5/" + SEEN_CODE[6:], SEEN_CODE.rsplit("/", 1)[0], "hello"])
 def test_a_code_it_cannot_read_is_a_400_with_round_52s_sentence(admin_client, code):
     response = phone(admin_client, code)
     assert response.status_code == 400
@@ -858,7 +859,7 @@ def test_the_editors_link_opens_the_phone_page_for_its_code(admin_client):
 
 
 def test_the_scripts_cap_is_3900_bytes():
-    assert 0 < SCRIPT.stat().st_size <= 3900  # Ruling 3926 for look3/ (Ruling 3027: 3800, Ruling 1012: 3700)
+    assert 0 < SCRIPT.stat().st_size <= 3900  # Ruling 3926 for look3/, kept for look4/ (Ruling 4338); 3800 by 3027, 3700 by 1012
 
 
 FAKE_DOM = r"""

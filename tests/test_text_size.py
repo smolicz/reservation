@@ -16,7 +16,7 @@ HELP = ("Larger makes all text on the members' pages about an eighth bigger, for
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-        "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
+        "dark_mode": "auto", "edge": "straight", "buttons": "filled", "heading_style": "standard"}
 
 
 @pytest.fixture(autouse=True)
@@ -88,7 +88,8 @@ def test_rows_saved_before_the_migration_read_as_standard():
 
 def test_the_text_size_is_part_of_the_look_right_after_the_layout():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")  # round 61 added the edge, round 84 the buttons
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons",
+                    "heading_style")  # round 61 added the edge, round 84 the buttons, round 88 the headings' style
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 
@@ -297,8 +298,9 @@ def test_the_editor_shows_the_field_last_among_the_letters(admin_client):
     html = editor_page(admin_client)
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
     start = names.index("font")
-    # Round 36: "Letters" holds the two fonts and the text size (Ruling 429).
-    assert names[start:start + 4] == ["font", "heading_font", "text_size", "corners"]
+    # Round 36: "Letters" holds the two fonts and the text size (Ruling 429); round 88 adds the
+    # headings' style after their font (Ruling 4342).
+    assert names[start:start + 5] == ["font", "heading_font", "heading_style", "text_size", "corners"]
     assert re.search(r'<label[^>]*for="id_text_size"[^>]*>Text size:</label>', html)
     select = re.search(r'<select name="text_size"[^>]*>(.*?)</select>', html, re.S)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == [

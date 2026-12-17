@@ -18,7 +18,7 @@ GOLD, NAVY = "#f2b705", "#1f4e8c"
 DEFAULT = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
            "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
            "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-           "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
+           "dark_mode": "auto", "edge": "straight", "buttons": "filled", "heading_style": "standard"}
 EDGE_HELP = "Seen with the header in the club colour or the second colour."
 
 
@@ -120,7 +120,7 @@ def test_a_preview_wears_the_rule_too():
 
 # --- the look code: no version bump (Ruling 4023) ----------------------------------------------
 
-SECOND_CODE = "look3/1f6f5c/1f4e8c/plain/standard/same/soft/soft/none/second/none/list/standard/auto/wave/filled"
+SECOND_CODE = "look4/1f6f5c/1f4e8c/plain/standard/same/soft/soft/none/second/none/list/standard/auto/wave/filled/standard"
 
 
 def test_a_code_holds_the_second_header_in_its_slot():

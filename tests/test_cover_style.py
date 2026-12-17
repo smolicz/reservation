@@ -23,8 +23,9 @@ EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 LABEL = "How the picture sits"
 HELP = "On a phone, “Beside the welcome text” puts the picture above the text."
 CHOICES = [("band", "Band across the page"), ("tall", "Large picture"), ("beside", "Beside the welcome text")]
-# Re-pinned by Ruling 1726 (round 61): look2/, the edge last; by Ruling 3926 (round 84): look3/, the buttons last.
-DEFAULT_CODE = "look3/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled"
+# Re-pinned by Ruling 1726 (round 61): look2/, the edge last; by Ruling 3926 (round 84): look3/, the buttons last;
+# by Ruling 4338 (round 88): look4/, the headings' style last.
+DEFAULT_CODE = "look4/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled/standard"
 
 
 def with_cover(**fields) -> Appearance:

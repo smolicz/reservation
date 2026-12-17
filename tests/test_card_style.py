@@ -18,7 +18,7 @@ HELP = "How the boxes on the families' pages stand out from the page."
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-        "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
+        "dark_mode": "auto", "edge": "straight", "buttons": "filled", "heading_style": "standard"}
 
 
 # --- the field (Rulings 552, 566) --------------------------------------------------------------
@@ -104,7 +104,8 @@ def test_rows_saved_before_the_migration_read_as_soft():
 
 def test_the_card_style_is_part_of_the_look_right_after_the_corners():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")  # round 61 added the edge, round 84 the buttons
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons",
+                    "heading_style")  # round 61 added the edge, round 84 the buttons, round 88 the headings' style
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 

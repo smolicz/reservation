@@ -25,8 +25,9 @@ LABEL = "Show a month overview"
 HELP = "Above the list, a small calendar for each month with sessions. A day with a session leads to it."
 PREVIEW_URL = "/admin/theming/appearance/preview/"
 EMAIL_PREVIEW_URL = PREVIEW_URL + "email/"
-# Re-pinned by Ruling 1726 (round 61): look2/, the edge last; by Ruling 3926 (round 84): look3/, the buttons last.
-DEFAULT_CODE = "look3/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled"
+# Re-pinned by Ruling 1726 (round 61): look2/, the edge last; by Ruling 3926 (round 84): look3/, the buttons last;
+# by Ruling 4338 (round 88): look4/, the headings' style last.
+DEFAULT_CODE = "look4/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled/standard"
 
 
 # --- the setting (Rulings 900, 915; plan task 1) -----------------------------------------------

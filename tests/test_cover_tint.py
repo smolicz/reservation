@@ -25,7 +25,7 @@ LABEL = "Colours of the picture"
 HELP = "Drawn by the browser: the file stays as it is, and link previews show it as taken."
 CHOICES = [("none", "As taken"), ("soft", "Soft tint"), ("duo", "Club colours")]
 TINTS = ("none", "soft", "duo")
-DEFAULT_CODE = "look3/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled"  # look3/: Ruling 3926
+DEFAULT_CODE = "look4/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled/standard"  # look3/: Ruling 3926; look4/: Ruling 4338
 
 
 def with_cover(**fields) -> Appearance:
@@ -195,7 +195,7 @@ def test_a_viewer_sees_no_tint_field(client):
 # --- not part of a look (Rulings 1802, 1809, as 1434) --------------------------------------------
 
 def test_it_is_not_part_of_the_look():
-    assert "cover_tint" not in LOOK and len(LOOK) == 15  # round 84 added the buttons
+    assert "cover_tint" not in LOOK and len(LOOK) == 16  # round 84 added the buttons, round 88 the headings
     for model in (EarlierLook, SavedStyle, PlannedLook):
         assert "cover_tint" not in [field.name for field in model._meta.get_fields()]
 

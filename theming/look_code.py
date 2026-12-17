@@ -1,21 +1,25 @@
 """A look as one line of text, to pass on to another club or site (round 52).
 
-``look3/`` and the fifteen ``LOOK`` values in their order, joined by ``/``: the colours as six
+``look4/`` and the sixteen ``LOOK`` values in their order, joined by ``/``: the colours as six
 lower-case hex digits without ``#`` (``-`` for no second colour), the choices as stored, the
 same in every language (Ruling 860). Computed, never stored (Ruling 862). Reading is forgiving
 with the wrapping a message or an email adds and strict with the content (Rulings 861, 873).
-A ``look2/`` code, from before the buttons' style, holds the first fourteen values and is read
-with filled buttons (Ruling 3926); a ``look1/`` code, from before the header's edge, holds the
-first thirteen and is read with the straight edge too (Ruling 1708). A later version writes
-``look4/`` and this one refuses it rather than drop a setting."""
+A ``look3/`` code, from before the headings' style, holds the first fifteen values and is read
+with standard headings (Ruling 4338); a ``look2/`` code, from before the buttons' style, holds
+the first fourteen and is read with filled buttons too (Ruling 3926); a ``look1/`` code, from
+before the header's edge, holds the first thirteen and is read with the straight edge as well
+(Ruling 1708). A later version writes ``look5/`` and this one refuses it rather than drop a
+setting."""
 import re
 
 from theming.models import LOOK, Appearance, normalise_look
 
-PREFIX = "look3/"
-# The codes of earlier versions and what each lacks, appended when read: round 61's fourteen
-# values without the buttons (Ruling 3926), round 52's thirteen without the edge too (Ruling 1708).
-OLD_PREFIXES = {"look2/": ("filled",), "look1/": ("straight", "filled")}
+PREFIX = "look4/"
+# The codes of earlier versions and what each lacks, appended when read: round 84's fifteen values
+# without the headings' style (Ruling 4338), round 61's fourteen without the buttons too (Ruling
+# 3926), round 52's thirteen without the edge as well (Ruling 1708).
+OLD_PREFIXES = {"look3/": ("standard",), "look2/": ("filled", "standard"),
+                "look1/": ("straight", "filled", "standard")}
 COLOURS = ("accent", "second_colour")
 # The values this version offers, as the model offers them: a new choice is read and written at once.
 CHOICES = {
@@ -65,7 +69,7 @@ def read_look_code(text: str) -> dict:
     else:
         raise ValueError("not a look code of this version")
     if len(parts) != len(LOOK):
-        raise ValueError("a look code has fifteen values, or fewer after look1/ and look2/")
+        raise ValueError("a look code has sixteen values, or fewer after look1/, look2/ and look3/")
     look = {}
     for name, part in zip(LOOK, parts):
         if name == "second_colour" and part == "-":

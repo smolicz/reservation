@@ -87,7 +87,7 @@ def test_the_look_code_writes_and_reads_paper():
     from tests.test_look_code import DEFAULT
     look = {**DEFAULT, "background": "paper"}
     code = look_code(look)
-    assert code == "look3/1f6f5c/-/paper/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled"  # look3/: Ruling 3926
+    assert code == "look4/1f6f5c/-/paper/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled/standard"  # look3/: Ruling 3926; look4/: Ruling 4338
     assert read_look_code(code) == look
 
 

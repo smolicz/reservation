@@ -21,7 +21,7 @@ HELP = "How the sessions appear as families scroll. Phones and computers set to 
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-        "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
+        "dark_mode": "auto", "edge": "straight", "buttons": "filled", "heading_style": "standard"}
 
 
 # --- the field (Rulings 583, 644) --------------------------------------------------------------
@@ -116,7 +116,8 @@ def test_rows_saved_before_the_migration_read_as_no_motion():
 
 def test_the_motion_is_part_of_the_look_right_after_the_card_style():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")  # round 61 added the edge, round 84 the buttons
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons",
+                    "heading_style")  # round 61 added the edge, round 84 the buttons, round 88 the headings' style
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 

@@ -62,7 +62,7 @@ def test_no_migration_is_missing():
 
 def test_it_is_not_part_of_the_look():
     """A page setting, like the month overview (Rulings 900, 2806, 2829): no stored look keeps it."""
-    assert "celebrate" not in LOOK and len(LOOK) == 15  # round 84 added the buttons
+    assert "celebrate" not in LOOK and len(LOOK) == 16  # round 84 added the buttons, round 88 the headings
     for model in (EarlierLook, SavedStyle, PlannedLook):
         assert "celebrate" not in [field.name for field in model._meta.get_fields()]
 

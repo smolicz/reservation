@@ -99,7 +99,7 @@ def test_the_migration():
     (operation,) = migration.operations
     assert operation.name == "PlannedLook"
     # Round 61 adds the edge to the look in its own migration (0025), round 84 the buttons (0032).
-    round_51 = [name for name in LOOK if name not in ("edge", "buttons")]
+    round_51 = [name for name in LOOK if name not in ("edge", "buttons", "heading_style")]
     assert [name for name, _field in operation.fields] == ["id", *round_51, "name", "starts_on", "ends_on",
                                                          "planned_at"]
     assert operation.options["ordering"] == ["starts_on", "id"]

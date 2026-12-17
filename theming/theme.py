@@ -319,6 +319,10 @@ class Theme:
     # The families' main buttons (Rulings 3901, 3921): "filled", "tinted", "outlined" or "bold",
     # the stored style; buttons.css draws all but filled (Ruling 3924).
     buttons: str = "filled"
+    # The families' page titles and session names (Rulings 4336, 4337): "standard", "large" or
+    # "capitals", the stored style; headings.css draws all but standard, on screen (Ruling 4327).
+    # CSS only, never in css (Ruling 4337).
+    heading_style: str = "standard"
     # The organiser area's (light, dark) palettes when they are not light and dark: without the
     # glow or the grain, which step the families' colours (Rulings 1508, 1540e, 2322).
     admin_palettes: tuple[Palette, Palette] | None = None
@@ -606,6 +610,13 @@ def buttons_of(appearance: Appearance) -> str:
     return str(style) if style in Appearance.ButtonStyle.values else "filled"
 
 
+def heading_style_of(appearance: Appearance) -> str:
+    """The headings' style as the pages draw it (Ruling 4337): the stored one if this version
+    knows it, else standard. Only a known value: it becomes an attribute on every page."""
+    style = appearance.heading_style
+    return str(style) if style in Appearance.HeadingStyle.values else "standard"
+
+
 def planned_version(base: int, stamp) -> int:
     """The theme's version: the saved one without a plan, byte for byte; with one, a number
     from it and the plan's ``(id, planned_at)``, so the icons, the favicon and the share
@@ -705,6 +716,7 @@ def theme_from(appearance: Appearance) -> Theme:
         admin_palettes=build_palettes(accent, **colours) if glow or paper else None,
         edge=edge_of(appearance),
         buttons=buttons_of(appearance),
+        heading_style=heading_style_of(appearance),
         accent_colour=normalize_hex(accent),
         picture_filters=picture_filters(light, dark, picture_tint_of(appearance)),
     )
@@ -726,11 +738,12 @@ def own_theme() -> Theme:
 
 
 def preview_theme(look: dict) -> Theme:
-    """The families' look of today with ``look`` (a look code's fifteen values, the buttons
-    filled for a ``look2/`` code and the edge straight too for a ``look1/`` one) on a copy, for a
-    browser with a preview (Ruling 1022). The copy keeps ``updated_at`` and any plan's stamp, so
-    the versions, and the icons they name, stay the families'; all fifteen values are replaced, so
-    a plan's look is set aside. The cached appearance is never changed."""
+    """The families' look of today with ``look`` (a look code's sixteen values, the headings
+    standard for a ``look3/`` code, the buttons filled too for a ``look2/`` one and the edge
+    straight as well for a ``look1/`` one) on a copy, for a browser with a preview (Ruling 1022).
+    The copy keeps ``updated_at`` and any plan's stamp, so the versions, and the icons they name,
+    stay the families'; all sixteen values are replaced, so a plan's look is set aside. The cached
+    appearance is never changed."""
     worn = copy.copy(planned(Appearance.load()))  # shallow is enough: theme_from reads strings
     for name in LOOK:
         setattr(worn, name, look[name])
