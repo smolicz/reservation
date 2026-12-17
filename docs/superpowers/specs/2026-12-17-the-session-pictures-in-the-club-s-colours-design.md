@@ -460,3 +460,60 @@ palette's own): as taken .365; «Soft tint» .20 to .27 (they stay apart); «Clu
   gating on the state as well would add template logic to a pinned line for about 1 kB.
 - **4250m – `focusable="false"` stays.** It is in 4223's markup; axe does not object, and old
   Edge would otherwise put the hidden `<svg>` in the tab order.
+
+## 5. Code review (Rulings 4251a–4251f)
+
+The review rendered one lossless test image (greys 0–255, black, white, saturated colours) as
+tint.css's cover and as the hero and thumb, in Chromium 158, for five looks (default #1f6f5c,
+yellow #f2c500, navy #1b2a5e, #b4462b with #2f5d8a, #1f6f5c with #e8a33d), both tints, light,
+always-dark and auto-dark, and again in the running app with one upload used as both. As taken
+is byte for byte; where the tint applies, the flight, cancelled heroes, forced colours, print,
+axe, the editor and the German are sound. Two claims of §3 are not: the single matrices do not
+match the cover outside mid tones.
+
+- **4251a – Soft tint draws the blend itself (High).** One matrix cannot do what
+  `mix-blend-mode: color` does at the gamut's edge (ClipColor). Measured: the default green's
+  white turns (236,255,255) on a session picture and stays white on the cover; yellow is off by
+  up to 66/255 (white turns (255,255,189)); navy's black turns (0,0,18); #b4462b's black turns
+  (28,0,0). That is the spec's own example, the white paper of a scanned flyer. Replace
+  `_soft_rows` with the blend drawn in the filter, the same as tint.css line 6 paints:
+  `<feFlood flood-color="{the mode's accent}" flood-opacity=".35"/>`
+  `<feBlend in2="SourceGraphic" mode="color"/>` `<feComposite in2="SourceAlpha" operator="in"/>`.
+  Dark: the picture dimmed first by a `feComponentTransfer` (linear, slope `PICTURE_DIM`, .85) on
+  `SourceGraphic`, given a `result`, which is the blend's `in2`; the layer is not dimmed (4222's
+  order stands). `color-interpolation-filters="sRGB"` and the 0/0/1/1 region stay. The
+  reviewer's prototype is within 3/255 of the cover in all 15 soft cases. Another engine that
+  ignores `mode` would draw normal compositing, a 35 % wash of the club colour over the photo,
+  still the photo: acceptable, and 4242's README sentence (only Chromium measured) stands.
+- **4251b – The duotone in two steps (Medium).** The cover's `contrast(1.1)` clamps the grey to
+  0..1; the folded matrix does not, so blacks, blown highlights and white paper are off by up to
+  9–12/255 in light and 6–7 in dark (default look, white: cover (203,227,220), picture
+  (212,235,228)). Two `feColorMatrix` steps: first the grey with the contrast, each of R, G, B
+  `1.1·L_r 1.1·L_g 1.1·L_b 0 −0.05` (a step's output is clamped to 0..1); then per channel c
+  `(1−deep_c)·pale_c·dim 0 0 0 deep_c·dim`, alpha `0 0 0 1 0`. Prototype: within 2/255 in all 15
+  duo cases. 4222's «one `feColorMatrix` per mode» and §3's «within 1/255» and «mid and light
+  tones exactly» are replaced by 4251a and this ruling.
+- **4251c – A test that draws the cover beside the picture (Medium).** The tests proved the
+  browser applies the matrix, not that the picture matches the cover: `cover_soft` left out
+  ClipColor, the duo samples never reached the clamp, and the only comparison with the cover was a
+  Python model on two mid tones. New Chromium test, through the suite's `played` harness: one page
+  per case showing a lossless 0–255 grey ramp plus black, white, the six primaries and secondaries,
+  #f2c500 and #1b2a5e, once as the cover (tint.css, `.cover-soft` / `.cover-duo`) and once as
+  `.session-hero`, with the real theme CSS, site.css, tint.css, pic-colours.css and
+  `picture_filters()`. Looks: default, yellow #f2c500, navy #1b2a5e, #b4462b with #2f5d8a; light
+  and dark (`data-mode`); both tints: 16 cases, each patch's centre within 3/255. The Python
+  models either gain ClipColor and the clamp (W3C Compositing, SetLum/ClipColor) with samples at
+  the extremes, or are deleted where the Chromium test covers them; the test that checks pixels
+  against `apply(matrix, pixel)` is deleted or rewritten for the new filters. 4250g's 3/255 now
+  means «against the cover».
+- **4251d – The `<svg>` may grow to 900 bytes.** 4250a's pin (under 600) moves to under 900 for
+  either tint, with this ruling's number in the test. If the measured size is over 900, stop at
+  the smaller markup that still passes 4251c and report it; the cap does not move again in this
+  wave.
+- **4251e – Paint cost: no change (Low).** 26 pictures, software raster, full scroll: at 390 px
+  raster time goes from about 220 ms (as taken) to about 370 (either tint), about +70 %; at
+  1280 px within noise; the scroll's duration is the same, so no frames are dropped. Rechecked
+  after 4251a and 4251b only if the new filters are visibly slower in the 4251c run.
+- **4251f – Unchanged.** As taken byte for byte (4234), where the tint applies (4225), the
+  flight (4227), cancelled, forced colours and print (4226, 4229), the editor (4233), the German
+  (4231) and the README all stand. No new msgid.
