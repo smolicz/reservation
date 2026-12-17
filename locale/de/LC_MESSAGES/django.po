@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 05:11+0100\n"
+"POT-Creation-Date: 2026-12-17 06:13+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1755,7 +1755,7 @@ msgid_plural "+%(count)s more"
 msgstr[0] "+%(count)s weitere"
 msgstr[1] "+%(count)s weitere"
 
-#. Translators: on a session's page, under «Other dates» when it shows only twelve: opens every other date, e.g. "All 51 dates".
+#. Translators: on a session's page, under «Other dates» when it shows only the first four: opens every other date, e.g. "All 51 dates".
 #, python-format
 msgctxt "date chip"
 msgid "All %(count)s dates"
@@ -2588,6 +2588,23 @@ msgid "Bold cards"
 msgstr "Karten kräftig"
 
 msgctxt "earlier look"
+msgid "Filled buttons"
+msgstr "Gefüllte Schaltflächen"
+
+#. Translators: an earlier look's main buttons are a light shade of the club colour.
+msgctxt "earlier look"
+msgid "Tinted buttons"
+msgstr "Getönte Schaltflächen"
+
+msgctxt "earlier look"
+msgid "Outlined buttons"
+msgstr "Umrandete Schaltflächen"
+
+msgctxt "earlier look"
+msgid "Bold buttons"
+msgstr "Kräftige Schaltflächen"
+
+msgctxt "earlier look"
 msgid "No motion"
 msgstr "Ohne Bewegung"
 
@@ -3177,10 +3194,12 @@ msgid "Soft shadow"
 msgstr "Sanfter Schatten"
 
 #. Translators: a style for the cards: a thin line and no shadow.
+#. Translators: a style for the main buttons (the cards' word too): no fill, a line and the words in the club's link colour.
 msgid "Outlined"
 msgstr "Umrandet"
 
 #. Translators: a style for the cards: a thick outline in the text colour and a solid offset shadow.
+#. Translators: a style for the main buttons (the cards' word too): a thick line and a solid offset shadow, as the bold cards.
 msgid "Bold"
 msgstr "Kräftig"
 
@@ -3225,6 +3244,15 @@ msgstr "Schräge"
 #. Translators: a choice for the lower edge of the header band: a row of soft waves.
 msgid "Wave"
 msgstr "Welle"
+
+#. Translators: a style for the main buttons: the club colour with its text colour, as before.
+msgid "Filled"
+msgstr "Gefüllt"
+
+#. Translators: a style for the main buttons: a pale tint of the club colour, the words in the club's link colour.
+msgctxt "button style"
+msgid "Tinted"
+msgstr "Getönt"
 
 msgid "List"
 msgstr "Liste"
@@ -3300,6 +3328,13 @@ msgstr "Rand der Kopfzeile"
 
 msgid "Seen with the header in the club colour."
 msgstr "Sichtbar bei der Kopfzeile in Vereinsfarbe."
+
+#. Translators: the editor's choice of how the main buttons on the families' pages look.
+msgid "Buttons"
+msgstr "Schaltflächen"
+
+msgid "How the main buttons look on the families' pages."
+msgstr "Wie die Hauptschaltflächen auf den Seiten der Familien aussehen."
 
 msgid "Layout of the home page"
 msgstr "Darstellung der Startseite"

@@ -12,8 +12,7 @@ from tests.test_earlier_looks import MODERN
 from theming.admin import _DIFFERENCES
 from theming.models import Appearance, EarlierLook
 
-pytestmark = [pytest.mark.django_db,
-              pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 STYLES = [("filled", "Gefüllt"), ("tinted", "Getönt"), ("outlined", "Umrandet"), ("bold", "Kräftig")]
 LABELS = {"filled": "Gefüllte Schaltflächen", "tinted": "Getönte Schaltflächen",
