@@ -89,3 +89,57 @@ today — but with two columns the session page is 64rem for every club.
 - **3425 — what stays.** The manage, confirm, sent, privacy and my sign-ups pages keep their
   width; «More sessions» stays after the form in the markup (Ruling 501) and sits in the
   left column on a computer.
+
+## 7. What the builder decided (Rulings 3450a–3450j)
+
+- **3450a — the card's place in the grid.** `#signup` gets `margin-block:1rem 0` from
+  60rem: a grid item's margins do not collapse, so site.css's 1rem below the card would add
+  to `main`'s own padding; 1rem above is the space it keeps from the window's top once it
+  sticks. `align-content:start` keeps the left column's rows from spreading
+  apart when `main` (a flex item) is taller than its content; the last `1fr` row takes what
+  the card adds below the details.
+- **3450b — what the left column holds.** Every child of `main` but the card: the details,
+  then the rule («You can deregister…»), the club's address and «More sessions», which come
+  after the card in the markup (3425). For the same reason as 3450a their margins add up
+  beside the card (about 2.5rem between the places line and the rule); site.css stays as it
+  is. «Larger text» at 960 px leaves the left column 477 px, not the check's 496: a desktop
+  scrollbar takes 15 px; the tests accept 470 and up.
+- **3450c — the bar's script.** `signup-bar.js` is linked right after `signup-bar.css`,
+  deferred, wherever the bar is; not in the editor's preview, where there is no bar (the
+  columns sheet is linked there: the preview is the page as families see it). It reads the
+  last entry the observer reports, and does nothing without IntersectionObserver. The hidden
+  bar keeps its room (3422), so on a phone, with the form in view, about 100 px stay blank
+  above the card; that is the price of nothing jumping.
+- **3450d — four dates, narrower still.** A second container step,
+  `@container (max-width:20rem)`, hides the third chip too where «All N dates» is there: at
+  320 px two chips and «All N dates» take one row (chips measure 82–121 px in German, 104–147
+  px in English, the wider ones with a year). With a year on every chip a row of three may
+  still wrap in English at 390 px; accepted. With four others or fewer there is no «All N
+  dates», so no chip hides and the row may wrap on a phone: every date stays reachable.
+- **3450e — dates.css within 2000.** The cap the plan raised (1800 → 2000) holds the two
+  container rules only with shorter comments: the file's comments were cut down, no rule
+  changed (1997 bytes).
+- **3450f — the editor's look-preview band carries `--col:64rem` too.** It sits above the
+  header in the editor's preview of a look; with the same width it keeps lining up with the
+  club's name under it.
+- **3450g — no new texts.** The translators' comment in `_more_dates.html` now says «only the
+  first four»; the `.po` files keep the old comment until the main session's next
+  `makemessages`. Comments that said «twelve» (views.py, `_more_dates.html`) say «four»
+  (dates.PAGE_DATES).
+- **3450h — focus after a failed sign-up on a computer.** From 60rem the card scrolls, so
+  the browser's step for `#signup` focuses the card itself, not the page, and the error
+  summary lost focus at load (626k came back only from the body). steppers.js now brings
+  focus back at load whenever the focused element holds the marked one (the body, or the
+  card around the summary), still never from a field the family is in. Amends 626k.
+- **3450i — pinned pages keep their hashes.** `before_round_79` (tests/test_card_style.py)
+  takes out the columns sheet's link (once, where there is a card), the bar's script (once,
+  with the bar) and the `style="--col:64rem"` attributes (header, footer, notice band,
+  look-preview band, each counted), and runs after `before_round_80` wherever pinned pages
+  are hashed (test_card_style, test_motion, test_dates_on_one_card). No hash changed. Tests
+  that match the header, notice band or footer tags themselves now expect the attribute:
+  test_club_notice, test_german_round38, test_point_at_the_preview, test_appearance_admin,
+  test_pattern_band, test_logo_alone, test_header_edge, test_look_on_a_phone,
+  test_previews_privacy.
+- **3450j — a page without other dates is unchanged.** The «Other dates» condition moved to
+  the description's line, so the session page without other dates (and every preview) is
+  byte for byte what it was.

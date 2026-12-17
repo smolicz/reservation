@@ -19,8 +19,10 @@ language (`LANGUAGE_CODE`), except the **My sign-ups** email, which is in
 the language of the page it was asked on. Members can add a session to the
 phone's calendar with **Add to calendar** and pass it on with
 **Tell others**. On a phone, a **Sign up** bar with the places left stays
-at the bottom of a session's page until the form comes up, and one tap
-takes the family to the form.
+at the bottom of a session's page until the form comes into view, then steps
+aside, and one tap takes the family to the form. On a computer the details
+stand on the left and the sign-up form beside them stays in view while the
+family scrolls.
 
 A mistyped address is the most common reason a sign-up never counts, so the
 form helps: for "anna@gmial.com" it asks "Did you mean anna@gmail.com?" (real
@@ -393,11 +395,10 @@ same title, place, fee, times of day and categories, as **Repeat** and **Copy
 session** make them, the home page shows the first as its card and the others
 right under it as small date chips, each with its places left or «Waiting
 list»; after eight chips, «+3 more» leads to the session's page, where
-**Other dates** lists twelve of them, and «All 20 dates» opens every one.
-**More sessions** on another session's page shows such a kind once, at its
-first coming date with a place left, or at its next date when every one is
-full. Two sessions of the same name stay two cards, a date moved to another
-time gets a card of its own, and an example never shares a card with real
+**Other dates**, under the description, shows the next four in one row (fewer
+on a phone), and «All 20 dates» opens every one.
+Two sessions of the same name stay two cards, a date moved to another time
+gets a card of its own, and an example never shares a card with real
 sessions. The printed programme, the calendars, the emails and the
 organiser's lists keep one entry per date.
 
