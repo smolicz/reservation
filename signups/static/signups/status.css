@@ -1,0 +1,16 @@
+/* Can we still come? (round 80, Rulings 3521-3526) Each state has its own
+   chip, never in the club colour: places free an outline, few left amber,
+   full with a waiting list violet. Edges are borders, so forced colours and
+   print keep them. Tokens as in site.css: dark only on screen. */
+:root { --few-edge: #8f6400; --wait: #5a2a8c; --wait-bg: #f1e8fb; --wait-edge: #7b46b8; }
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]) { --few-edge: #d6a02f; --wait: #dcc6f5; --wait-bg: #2c2140; --wait-edge: #b394e2; }
+}
+@media screen {
+  :root[data-mode="dark"] { --few-edge: #d6a02f; --wait: #dcc6f5; --wait-bg: #2c2140; --wait-edge: #b394e2; }
+}
+.chip.chip-free { color: var(--text); background: none; border: 1px solid var(--border); }
+.chip-few { color: var(--warn); background: var(--warn-bg); border: 1px solid var(--few-edge); }
+.chip-wait, .status-waiting { color: var(--wait); background: var(--wait-bg); border: 1px solid var(--wait-edge); }
+/* The border's pixel comes from site.css's padding: a chip keeps its size. */
+.chip:is(.chip-free, .chip-few, .chip-wait, .status-waiting) { padding: calc(.35rem - 1px) calc(.75rem - 1px); }

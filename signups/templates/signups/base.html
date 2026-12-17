@@ -17,7 +17,8 @@
   {% if theme.font_preload %}<link rel="preload" href="{{ theme.font_preload }}" as="font" type="font/woff2" crossorigin>
   {% endif %}{% if theme.heading_font_preload %}<link rel="preload" href="{{ theme.heading_font_preload }}" as="font" type="font/woff2" crossorigin>
   {% endif %}<style>{{ theme_css }}</style>
-  <link rel="stylesheet" href="{% static 'signups/site.css' %}">{% if preview_mode %}{# Point at the preview (Ruling 2127): not in the scripts block, which the pages fill. #}
+  <link rel="stylesheet" href="{% static 'signups/site.css' %}">
+  <link rel="stylesheet" href="{% static 'signups/status.css' %}">{% if preview_mode %}{# Point at the preview (Ruling 2127): not in the scripts block, which the pages fill. #}
   <link rel="stylesheet" href="{% static 'theming/pick.css' %}">
   <script src="{% static 'theming/pick.js' %}" defer></script>{% endif %}
   {% block scripts %}{% endblock %}{% if theme.edge and theme.edge != "straight" %}<link rel="stylesheet" href="{% static 'signups/edge.css' %}">{% endif %}{% block motion %}{% endblock %}

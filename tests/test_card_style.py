@@ -592,6 +592,17 @@ def session_page_before_round_74(html: str) -> str:
     return html
 
 
+STATUS_SHEET = '\n  <link rel="stylesheet" href="/static/signups/status.css">'
+
+
+def before_round_80(html: str) -> str:
+    """A family page (or its preview) as before round 80: the status chips' sheet, linked on a
+    line of its own right after site.css (Ruling 3521), taken out, found exactly once, so the
+    hashes still say that nothing else changed."""
+    assert html.count(STATUS_SHEET) == 1
+    return html.replace(STATUS_SHEET, "")
+
+
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
 def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, layout, dark_mode):
     settings.TIME_ZONE = "Europe/Zurich"
@@ -605,6 +616,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
         html = before_round_74(html)
     else:
         html = session_page_before_round_74(html)  # Ruling 2952f
+    html = before_round_80(html)  # Ruling 3521
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
 
 

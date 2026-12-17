@@ -566,7 +566,7 @@ def test_the_stylesheet_only_with_an_overview_and_before_the_motion_sheet(client
     a_programme()
     html = home(client)
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', html)
-    assert sheets == ["site", "cards", "spotlight", "month", "motion"]  # motion stays last (Ruling 642)
+    assert sheets == ["site", "status", "cards", "spotlight", "month", "motion"]  # motion stays last (Ruling 642)
 
 
 def test_the_query_count_is_the_same_on_and_off(client, zurich):

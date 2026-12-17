@@ -460,7 +460,7 @@ def test_the_sheet_is_linked_last_and_only_when_needed(client):
     html = head(home(client))
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', html)
     # welcome.css with any welcome text since Ruling 2915.
-    assert sheets == ["site", "cards", "spotlight", "month", "cover", "welcome", "motion"]
+    assert sheets == ["site", "status", "cards", "spotlight", "month", "cover", "welcome", "motion"]
     assert html.count(SHEET) == 1
     set_appearance(cover_style="band")
     assert "cover.css" not in home(client)
