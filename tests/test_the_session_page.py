@@ -289,8 +289,12 @@ def test_no_script_in_the_editors_preview(admin_client):
 
 def test_the_bars_sheet_fixes_the_bar_and_stays_small():
     """Round 91 fixes the bar at the screen's foot, so hidden it takes no room (Ruling 4606); the
-    sheet's pin (Ruling 3422) became a cap and these declarations (Ruling 4626)."""
+    sheet's pin (Ruling 3422) became a cap and these declarations (Ruling 4626), and the whole
+    sheet, comments squeezed out, is the ruled one (Ruling 4661c)."""
+    from tests.test_a_list_that_is_a_list import RULED_BAR, squeezed
+
     path = STATIC / "signup-bar.css"
+    assert squeezed(path.read_text(encoding="utf-8")) == squeezed(RULED_BAR)
     css = comments_out(path.read_text(encoding="utf-8"))
     assert len(path.read_bytes()) <= 1100  # Ruling 4626 (pinned before)
     narrow = media_block(css, "(max-width: 47.99rem)")

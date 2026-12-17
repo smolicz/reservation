@@ -461,7 +461,11 @@ def in_block(block, selector):
 
 
 def test_the_sheet_is_small():
+    from tests.test_a_list_that_is_a_list import RULED_BAR, squeezed
+
     assert len(BAR_CSS.read_bytes()) <= 1100  # Ruling 4626 (900 before, Ruling 629)
+    # And it is the ruled sheet, whole, comments squeezed out: nothing added (Ruling 4661c).
+    assert squeezed(bar_css()) == squeezed(RULED_BAR)
 
 
 def test_below_48rem_the_bar_is_fixed_at_the_bottom():

@@ -628,6 +628,8 @@ def test_the_home_series_row_is_one_row_in_german(client, on_4_march_2030, layou
 # --- task 5: the bar is fixed and leaves no band (Rulings 4606, 4624-4626, 4660f) ---------------
 
 BAR_CSS = STATIC / "signup-bar.css"
+# The whole sheet, as the rows' sheet is checked (Ruling 4661c): Ruling 4606's block, and what it
+# keeps, hidden from 48rem and in print, the coloured header's ring (723), forced colours.
 RULED_BAR = """
 @media (max-width: 47.99rem) {
   html { scroll-padding-bottom: 5rem; }
@@ -640,17 +642,19 @@ RULED_BAR = """
     box-shadow: 0 -2px 12px rgb(0 0 0 / .12);
   }
 }
+@media (min-width: 48rem), print { .signup-bar { display: none; } }
+.signup-bar:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -.35rem; }
+@media (forced-colors: active) {
+  .signup-bar { color: ButtonText; background: ButtonFace; border: 2px solid ButtonText; }
+}
 """
 
 
 def test_the_bar_sheet_is_the_rulings_and_small():
-    css = BAR_CSS.read_text(encoding="utf-8")
+    """Ruling 4661c: the whole sheet, comments squeezed out, so an added rule fails here without
+    Chromium (its SHA pin went in round 91, Ruling 4626)."""
     assert len(BAR_CSS.read_bytes()) <= 1100  # Ruling 4626 (1,036 as drafted)
-    assert squeezed(RULED_BAR) in squeezed(css)
-    # Kept: hidden from 48rem and in print, the ring, forced colours (Ruling 4606).
-    assert "@media (min-width: 48rem), print { .signup-bar { display: none; } }" in css
-    assert ".signup-bar:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -.35rem; }" in css
-    assert "  .signup-bar { color: ButtonText; background: ButtonFace; border: 2px solid ButtonText; }" in css
+    assert squeezed(BAR_CSS.read_text(encoding="utf-8")) == squeezed(RULED_BAR)
     assert "viewport-fit" not in (TEMPLATES / "base.html").read_text(encoding="utf-8")  # Ruling 4624a
 
 
