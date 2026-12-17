@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 14:34+0100\n"
+"POT-Creation-Date: 2026-12-17 15:07+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -702,6 +702,19 @@ msgid ""
 msgstr ""
 "{name} «{obj}» wurde erfolgreich geändert und kann unten erneut geändert "
 "werden."
+
+#. Translators: under the numbers on the sign-up form, and on the page of a sign-up, when the party is bigger than the whole session. %(max)s is the session's number of places.
+#, python-format
+msgid ""
+"This session has %(max)s place in all. Please enter at most %(max)s person."
+msgid_plural ""
+"This session has %(max)s places in all. Please enter at most %(max)s people."
+msgstr[0] ""
+"Dieser Anlass hat insgesamt %(max)s Platz. Bitte geben Sie höchstens %(max)s "
+"Person an."
+msgstr[1] ""
+"Dieser Anlass hat insgesamt %(max)s Plätze. Bitte geben Sie höchstens "
+"%(max)s Personen an."
 
 msgid "Fewer adults"
 msgstr "Weniger Erwachsene"
@@ -1839,9 +1852,6 @@ msgstr "Sie sind angemeldet"
 msgid "You are on the waiting list"
 msgstr "Sie stehen auf der Warteliste"
 
-msgid "This session is full"
-msgstr "Dieser Anlass ist ausgebucht"
-
 msgid "Sign-up is closed"
 msgstr "Die Anmeldung ist geschlossen"
 
@@ -1854,13 +1864,6 @@ msgstr ""
 
 msgid "See other sessions"
 msgstr "Weitere Anlässe ansehen"
-
-msgid ""
-"Unfortunately there are not enough places left for your sign-up, so it was "
-"not confirmed."
-msgstr ""
-"Leider sind nicht mehr genügend Plätze für Ihre Anmeldung frei. Sie wurde "
-"deshalb nicht bestätigt."
 
 msgid ""
 "This session has already started or was cancelled, so the sign-up could not "

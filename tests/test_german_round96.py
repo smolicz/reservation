@@ -9,7 +9,7 @@ from signups.forms import too_many
 from signups.models import Signup
 from tests.factories import make_session, make_signup
 
-pytestmark = [pytest.mark.django_db, pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 ONE = "Dieser Anlass hat insgesamt 1 Platz. Bitte geben Sie höchstens 1 Person an."
 SEVEN = "Dieser Anlass hat insgesamt 7 Plätze. Bitte geben Sie höchstens 7 Personen an."
