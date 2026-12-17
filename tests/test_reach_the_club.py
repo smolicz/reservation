@@ -607,7 +607,8 @@ def test_without_an_email_the_text_is_as_before(mail_settings, kind):
 
 @pytest.mark.parametrize("font", ["standard", "classic", "legible"])
 def test_without_an_email_every_html_email_is_byte_for_byte_as_before(mail_settings, font):
-    """The 21 pinned emails (round 28's snapshots) stay as they were."""
+    """The 21 pinned emails (round 28's snapshots) stay as they were, but for the facts stacked
+    in round 81 (Ruling 3603)."""
     set_appearance(font=font, heading_font="same", links=LINKS)
     signup = fixed_signup()
     found = {kind: hashlib.sha256(before_round_81(build(kind, signup).html).encode()).hexdigest()[:16]

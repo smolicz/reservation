@@ -630,15 +630,19 @@ def before_round_80(html: str) -> str:
 
 LINES_SHEET = '\n  <link rel="stylesheet" href="/static/signups/lines.css">'
 ROOM_KEPT = "Raum\u00a01"  # a_fixed_programme()'s first place, kept together by nobreak
+ERRORS_SCRIPT = '\n<script src="/static/signups/errors.js" defer></script>'  # a session page's, after steppers.js
 
 
 def before_round_81(html: str, kept=(ROOM_KEPT,)) -> str:
     """A page as before round 81: the link to lines.css, right after site.css on every themed
     page, taken out, and the no-break spaces nobreak puts in ``kept`` (here «Raum 1», the first
     session's place on its card and on its page) spaces again (Ruling 3605). Each found exactly
-    once, so the hashes still say that nothing else changed."""
+    once, so the hashes still say that nothing else changed. A page with a form to sign up also
+    loses the errors.js script (Ruling 3604), at most once."""
     assert html.count(LINES_SHEET) == 1
     html = html.replace(LINES_SHEET, "")
+    assert html.count(ERRORS_SCRIPT) <= 1
+    html = html.replace(ERRORS_SCRIPT, "")
     for words in kept:
         assert html.count(words) == 1, words
         html = html.replace(words, words.replace("\u00a0", " "))
