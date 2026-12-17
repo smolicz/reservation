@@ -30,7 +30,7 @@ def test_the_card_s_chips_are_german(client):
     sessions = weekly(14, max_people=20)
     make_signup(sessions[1], adults=1, children=18)  # 1 left on Thursday 14 March
     html = client.get(reverse("home"), **DE).content.decode()
-    assert '<p class="dates-label"' in html and ">Weitere Daten</p>" in html
+    assert '<p class="dates-label"' in html and ">Weitere Termine</p>" in html
     found = chips(html)
     assert found[0].startswith("Do 14.3. 1 frei , Donnerstag, 14. März 2030,")
     assert found[1].startswith("Do 21.3. 20 frei")
@@ -46,7 +46,7 @@ def test_one_more_date_is_german_too(client):
 def test_the_session_page_s_other_dates_are_german(client):
     sessions = weekly(14, max_people=20)
     html = client.get(reverse("session_detail", args=[sessions[0].public_id]), **DE).content.decode()
-    assert re.search(r'<h2 class="dates-label"[^>]*>Andere Daten</h2>', html)
+    assert re.search(r'<h2 class="dates-label"[^>]*>Weitere Termine</h2>', html)
     assert chips(html)[0].startswith("Do 14.3. 20 frei")
 
 
@@ -54,4 +54,4 @@ def test_all_dates_is_german(client):
     # Ruling 1966: the session page's disclosure under the twelve chips (Ruling 1963).
     sessions = weekly(16, max_people=20)
     html = client.get(reverse("session_detail", args=[sessions[0].public_id]), **DE).content.decode()
-    assert re.search(r'<summary class="date-chip" id="all-dates-[^"]+">Alle 15 Daten</summary>', html)
+    assert re.search(r'<summary class="date-chip" id="all-dates-[^"]+">Alle 15 Termine</summary>', html)

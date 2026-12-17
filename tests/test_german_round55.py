@@ -36,14 +36,14 @@ def test_the_link_and_the_first_step_are_german(admin, frozen):
     assert "«Spielgruppe Sonnenberg» wiederholen" in page
     for words in ("Wie oft", "Jede Woche", "Alle zwei Wochen", "Alle vier Wochen", "Bis"):
         assert words in page, words
-    assert "Daten anzeigen" in unescape(german(admin, source))
+    assert "Termine anzeigen" in unescape(german(admin, source))
 
 
 def test_the_second_step_is_german(admin, frozen):
     source = source_session()
     body = german(admin, source, every=1, until="2027-01-06")
     page = text(body)
-    assert "Daten" in page
+    assert "Termine" in page
     assert "Angekreuzte Anlässe erstellen" in unescape(body)
     # The counting script's words: one for every number of ticks, in German (json_script
     # writes the umlaut as an escape).
@@ -67,7 +67,7 @@ def test_a_taken_date_says_so_in_german(admin, frozen):
     page = text(german(admin, source, every=1, until="2027-01-06"))
     assert "(schon vorhanden)" in page
     again = admin.post(repeat_url(source), {"every": 1, "until": "2027-01-06", "step": ["2"]}, **DE)
-    assert "Diese Daten gibt es schon." in text(again.content.decode())
+    assert "Diese Termine gibt es schon." in text(again.content.decode())
 
 
 def test_the_message_is_german(admin, frozen):
@@ -95,7 +95,7 @@ def test_a_change_meanwhile_is_told_in_german(admin, frozen):
     shown = source.starts_at.isoformat()
     Session.objects.filter(pk=source.pk).update(starts_at=source.starts_at + timedelta(weeks=1), ends_at=source.ends_at + timedelta(weeks=1))
     response = admin.post(repeat_url(source), {"every": 1, "until": "2027-01-06", "starts": shown, "step": ["2"]}, **DE)
-    assert "Dieser Anlass wurde inzwischen geändert. Bitte die Daten noch einmal prüfen." in text(response.content.decode())
+    assert "Dieser Anlass wurde inzwischen geändert. Bitte die Termine noch einmal prüfen." in text(response.content.decode())
 
 
 def test_with_every_date_there_the_reason_is_german(admin, frozen):
@@ -104,4 +104,4 @@ def test_with_every_date_there_the_reason_is_german(admin, frozen):
     for day in ((2026, 12, 23), (2026, 12, 30), (2027, 1, 6)):
         start = datetime(*day, 9, 30, tzinfo=ZURICH)
         Session.objects.create(title=source.title, starts_at=start, ends_at=start + timedelta(minutes=90))
-    assert "Diese Daten gibt es schon." in text(german(admin, source, every=1, until="2027-01-06"))
+    assert "Diese Termine gibt es schon." in text(german(admin, source, every=1, until="2027-01-06"))

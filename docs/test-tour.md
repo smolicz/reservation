@@ -47,7 +47,9 @@ Then open that address on the phone.
    links to Share, Poster, Attendance list and Copy.
 2. Click **Year in numbers**.
    **Expect:** sessions held, families, children and adults, a small chart per month, the
-   best attended sessions; **Print** gives a clean page.
+   best attended sessions; **Print** gives a clean page. Example sessions are never
+   counted, so while there are only examples every figure is 0 and the list is empty:
+   come back after section 5.
 
 ## 2. Design the club's look
 
@@ -59,7 +61,9 @@ the admin menu away (**«**) gives more room. On a narrower screen they are belo
 form, and **See the previews** at the top jumps there.
 
 1. Type a club name and save.
-   **Expect:** the first step is ticked off on the start page.
+   **Expect:** the first step is ticked off on the start page, and so is the second,
+   «Make it look like your club»: the look is on the same page, and saving it as it is
+   counts as choosing it.
 2. Click each **ready-made style** in turn.
    **Expect:** colours, letters, corners and header change in the previews; nothing is
    saved until you press Save. Before you click, each button shows a small picture of
@@ -107,8 +111,8 @@ form, and **See the previews** at the top jumps there.
    device, and both previews show the dark page; the light one is headed «Light mode: shows the dark page». Printing any page
    (Ctrl+P) gives dark text on white paper in every mode.
 10. Save, change something else, save again; then look under **Recently used**.
-    **Expect:** your earlier look is listed with a short description; one click brings
-    it back into the form.
+    **Expect:** your earlier look is listed with a description of what it held (colours,
+    fonts, shapes and the rest); one click brings it back into the form.
     Type a name under **Save this look as a style** (for example «Sommer») and save.
     **Expect:** it appears under **Your styles** at the top; one click brings the whole
     look back, and up to six can be kept.
@@ -134,7 +138,7 @@ form, and **See the previews** at the top jumps there.
 13. Under **Contact**, type a club email address and a link to your website or
     Instagram page, and save.
     **Expect:** the foot of every page shows the address and the link by name
-    («Instagram»); the session page ends with «Questions? Write to the club»; a reply to
+    («Instagram»); the session page has «Questions? Write to the club» under the sign-up form; a reply to
     any of the club's emails goes to that address.
 14. Under **Notice**, type a short line (for example «Sommerpause bis 12. August»), pick
     a day a few days ahead under **Show until**, and save.
@@ -183,8 +187,9 @@ form, and **See the previews** at the top jumps there.
     under **Keep** and press again: the colours stay. Tick all three: the button looks
     dimmed and a press says «Nothing left to mix: untick a box.». Untick them and press
     **Back** until it is dimmed: the saved look is back and «Not saved yet.» is gone.
-    Press **Try a new look** once more, open the home page from the editor's link in the
-    same tab, then come back with the browser's **Back** button.
+    Press **Try a new look** once more, open the home page in the same tab with **View
+    site** at the top (the editor's own home page link opens a new tab), then come back
+    with the browser's **Back** button.
     **Expect:** wherever the browser kept the fields' new values, the previews and «Not
     saved yet.» follow them.
 20. Point at the header in the light home preview, then click it.
@@ -233,8 +238,8 @@ form, and **See the previews** at the top jumps there.
    left has no heading of its own. On a date's page, **Other dates** comes right after
    **Add to calendar**, and **More sessions** at the end leaves that afternoon out.
    With more than twelve further dates (make a weekly series up to a year ahead), a date's
-   page shows twelve chips, then **All 51 dates**; open it: every further date, each a chip,
-   in date order. Printed, the home page shows no chips.
+   page shows twelve chips, then **All N dates** (N depends on today's date, about 51);
+   open it: every further date, each a chip, in date order. Printed, the home page shows no chips.
 7. **Print programme** (on the start page).
    **Expect:** an A4 page with the coming sessions grouped by month and a QR code.
 8. **Categories**: open one and pick a **Colour** (for example Sky blue), then another
@@ -244,7 +249,8 @@ form, and **See the previews** at the top jumps there.
    name. The name always stays, so the colour is never the only sign.
    Pick a **Sign** for one of them (for example Pram). **Expect:** on the home page its
    picture stands before the name, in a disc of its colour; the list shows it under **Sign**.
-9. Open a session a few weeks ahead and tick **Show in the spotlight**.
+9. The example «Laternen basteln» is in the spotlight already: open it and untick **Show
+   in the spotlight** first. Then open a session a few weeks ahead and tick it there.
    **Expect:** the home page shows it large under the heading, «Not to be missed», with
    its picture, date, place and a **Sign up** button, and still in its month below.
    Tick the very next session instead: it moves up into the spotlight and is not shown
@@ -291,8 +297,9 @@ form, and **See the previews** at the top jumps there.
    Then tap **Deregister**.
    **Expect:** the question «Deregister from “…”?», focused, saying what happens to
    your places. **Keep my sign-up** changes nothing; **Yes, deregister** deregisters.
-7. Open **Parent-and-child gym**, which asks «Allergies, or anything we should know?»,
-   and sign up with an answer of two lines.
+7. Open **Eltern-Kind-Turnen**, which asks «Allergien oder etwas, das wir wissen
+   sollten?», and sign up with an answer of two lines. (The example sessions are in the
+   installation's language: German, unless you started it with `LANGUAGE_CODE=en`.)
    **Expect:** one optional box under the numbers, labelled with the question, and a line
    saying only the organising team sees the answer. The email in the terminal and the
    «Check your email» page do not show it. On the page the email links to, the box under
@@ -340,7 +347,7 @@ form, and **See the previews** at the top jumps there.
    **Expect:** each family is a short block, read from top to bottom without scrolling
    sideways: the name with the address under it (or «keine E-Mail-Adresse»), the session
    and its date, the people, and the status as a word with a coloured dot, followed by
-   its marks, «Da» for the two families who arrived. The heading row above the blocks
+   its marks, «Da» for the family who arrived in step 3. The heading row above the blocks
    keeps the box that selects all and sorts by name, session and status; sorted by
    status, the families still to confirm come first. **Sessions** («Anlässe») reads the
    same way, with each session's place, date and time, and how full it is.

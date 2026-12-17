@@ -1204,7 +1204,7 @@ msgstr[0] "%(n)d Anlass erstellen"
 msgstr[1] "%(n)d Anlässe erstellen"
 
 msgid "These dates are already there."
-msgstr "Diese Daten gibt es schon."
+msgstr "Diese Termine gibt es schon."
 
 #, python-format
 msgid "Repeat “%(title)s”"
@@ -1212,7 +1212,8 @@ msgstr "«%(title)s» wiederholen"
 
 msgid "This session was changed in the meantime. Check the dates again."
 msgstr ""
-"Dieser Anlass wurde inzwischen geändert. Bitte die Daten noch einmal prüfen."
+"Dieser Anlass wurde inzwischen geändert. Bitte die Termine noch einmal "
+"prüfen."
 
 #, python-format
 msgid "Repeated from “%(title)s”"
@@ -1602,10 +1603,10 @@ msgid "Yes, remove the examples"
 msgstr "Ja, Beispiele entfernen"
 
 msgid "Show the dates"
-msgstr "Daten anzeigen"
+msgstr "Termine anzeigen"
 
 msgid "Dates"
-msgstr "Daten"
+msgstr "Termine"
 
 msgid "already there"
 msgstr "schon vorhanden"
@@ -1745,11 +1746,11 @@ msgstr "Weitere Monate finden Sie in der Liste unten."
 
 #. Translators: the heading above the chips with the other dates of the same session, on its page.
 msgid "Other dates"
-msgstr "Andere Daten"
+msgstr "Weitere Termine"
 
 #. Translators: the label above the chips with the further dates of the same session, under its card on the home page.
 msgid "More dates"
-msgstr "Weitere Daten"
+msgstr "Weitere Termine"
 
 #. Translators: the last chip under a session's card on the home page when it has more dates than chips, e.g. "+3 more".
 #, python-format
@@ -1764,8 +1765,8 @@ msgstr[1] "+%(count)s weitere"
 msgctxt "date chip"
 msgid "All %(count)s dates"
 msgid_plural "All %(count)s dates"
-msgstr[0] "Alle %(count)s Daten"
-msgstr[1] "Alle %(count)s Daten"
+msgstr[0] "Alle %(count)s Termine"
+msgstr[1] "Alle %(count)s Termine"
 
 msgid "Open map"
 msgstr "Karte öffnen"
@@ -2000,7 +2001,7 @@ msgstr ""
 
 #, python-format
 msgid "A note from %(club)s about «%(title)s»:"
-msgstr "Eine Mitteilung von %(club)s zu «%(title)s»:"
+msgstr "%(club)s schreibt Ihnen zu «%(title)s»:"
 
 #, python-format
 msgid "Note about «%(title)s»"

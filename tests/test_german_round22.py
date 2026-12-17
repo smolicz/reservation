@@ -55,7 +55,7 @@ def test_note_page_and_preview_in_german(admin_client):
     assert 'value="An 2 Familien senden"' in preview
     assert "Vorschau" in preview
     email = htmllib.unescape(re.search(r'srcdoc="([^"]*)"', preview).group(1))
-    assert "Eine Mitteilung von" in email and "zu «Eltern-Kind-Turnen»:" in email
+    assert "schreibt Ihnen zu «Eltern-Kind-Turnen»:" in email and "Mitteilung von" not in email
     assert "Betreff: Mitteilung zu «Eltern-Kind-Turnen»" in htmllib.unescape(preview)
 
 
