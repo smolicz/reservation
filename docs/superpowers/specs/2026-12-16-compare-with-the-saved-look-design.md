@@ -204,3 +204,108 @@ picker's value, which shows the club colour while there is no second colour, int
 Opening the editor and pressing **Save** with no change then stores the club colour as the second
 colour (seen on the scratch copy). For such a club the button also shows straight after the page
 loads. That is right by 2450d, since the box then really differs from the saved look.
+
+## 7. The review (Rulings 2461–2466)
+
+These amend §2, §2b and §6; where they differ, they win. Checked in Chromium (Playwright) on a
+copy of the demo database, each case run with the script before this section (served in its
+place) and after. «History» is the editor's `history.length`; it starts at 5 once **Font** has
+changed (2 after opening, 3 entries for the three previews' new addresses).
+
+- **2461 — the browser's Back.** *Wrong:* every press wrote each frame's `src`, so each press
+  added 3 history entries (5 → 8 → 11 → 14 over three presses). Back then stepped one frame
+  back without changing `src`: the button stayed pressed while the dark preview showed the
+  unsaved font. *Changed:* `compare.js` loads the saved look and the changes with
+  `frame.contentWindow.location.replace()`, so `src` keeps what the form shows and no entry is
+  added. Pressing again replaces with `frame.src`. The `Map`s are gone. An observer batch whose
+  records all bring no new look (`attributeOldValue`, both sides through `look()`) gets the
+  saved look again; a new look still ends it. While pressed, a frame's `load` that shows a look
+  that is neither the saved one nor its `src`'s ends the comparison. *Checked:* three presses
+  add 0, 0, 0 entries (history stays 5); `page.goBack()` then leaves the button unpressed and
+  all three previews on the changed font, history 5. Before, it stayed pressed with an unsaved
+  preview. Playwright's `goBack()` times out here (it waits for the top page, and only a frame
+  moves); the check catches that and reads the page 1.5 s later. Pressing 305–600 ms after a
+  new font, while that font's loads are still running, leaves the button pressed and all three
+  previews saved, 10 times out of 10 (two runs). Before, it was also pressed, but each round
+  (font, press, press) added 8 or 9 entries; now each adds only the font's own 3, or fewer
+  when the press cuts its loads short. Typing a club colour and then pressing (the
+  2450e echo) stays pressed: +0 entries, before +3. A ready-made style the form already has
+  keeps the comparison (+0); a new style ends it.
+- **2462 — switching pages alone showed the button.** *Wrong:* `look()` compared the whole
+  query, `page` included. *Changed:* `page` is left out of the look. *Checked:* opening the
+  editor, then «Session page», then «Home page»: the button stays hidden. Before, it showed at
+  «Session page». Test: `test_switching_pages_alone_never_shows_the_button`.
+- **2463 — the dark-mode note while comparing.** *Wrong:* the note follows the form's dark
+  mode, while the previews show the saved look's. *Changed:* in the editor's style,
+  `.appearance-compare-said:not([hidden])+.appearance-dark-note{display:none}`. The order holds
+  in the rendered page: the line's next element sibling is the note's `div` (a test reads the
+  rendered page, and `.appearance-compare-said + .appearance-dark-note` matches in Chromium).
+  *Checked:* with dark mode set to «off», the note's `div` is `display: block`, then `none` while
+  pressed, then `block` again. Axe on the editor with the button pressed: no violations.
+- **2464 — an echo after a failed save.** *Wrong:* the remembered address and `src` were
+  compared byte for byte. After a failed save the first addresses come from the server in
+  their own order, so a reload that brought nothing new ended the comparison. *Changed:* the
+  echo test reads both sides with `look()`, the one helper the button uses. *Checked:* a
+  failed save (a bad contact address), a press, then a letter typed and taken back in **Club
+  name** within 300 ms. After: pressed, three saved previews, +0 entries. Before: unpressed, the
+  changes shown, +3.
+- **2465 — the README.** It said a style or the page switch always ends the comparison. Now
+  it says a change that brings nothing new keeps it, the page switch keeps it on the other
+  page, and Back ends it.
+- **2466 — the size cap.** 1,800 bytes (1,500 before). `compare.js` is 1,793 bytes. The saved
+  address is built where it is loaded, and the page is read as a default parameter.
+
+### Decided while building (Rulings 2470a–2470e)
+
+- **2470a — the page switch while pressed keeps the comparison.** It follows from 2462 and
+  2464: with `page` out of the one helper, the switch brings no new look. The frames get the
+  saved look of the page now chosen, read from the switch, and pressing again shows that page
+  with the changes. This amends 2404's list. *Checked:* «Session page» while pressed: still
+  pressed, the two page previews on `?mode=…&page=session`, +0 entries. Before, it ended (+3).
+- **2470b — a load of the frame's own `src` while pressed gets the saved look again.** 2461
+  allows that address so that a late load of the changes does not end a fresh press. Left
+  alone, though, a Forward onto a frame's own entry would show the changes under a pressed
+  button. *Checked:* font twice, Back, press, Forward: pressed, all three saved, +0.
+- **2470c — when a load ends the comparison, every frame goes back to its `src`.** That
+  includes the frame Back moved, so the previews match the form and the unpressed button. Its
+  entry then holds its `src`, and the history keeps its length.
+- **2470d — `mode` is left out of the look too.** The server gives the email's first address
+  no `mode`, and `appearance-admin.js` always adds one. With `mode` kept, the echo after a
+  failed save still ended the comparison through the email frame. With `mode` and `page` both
+  left out, the saved address has no look at all. So «the saved address» in the load test is
+  any address with no look in it, which is what the preview view shows as the saved look
+  (2403).
+- **2470e — an echo is judged by the whole batch.** `appearance-admin.js` writes the three
+  frames in one task, so they reach the observer together. Only if none brings a new look do
+  they get the saved look again. Otherwise the comparison ends, and no frame is left on the
+  saved look under an unpressed button.
+
+### Tests changed, and why
+
+- `test_an_editor_gets_the_button_and_the_line_hidden_with_their_words`: the class
+  `appearance-compare-said` is now named 4 times, not 3 (the 2463 rule).
+- `test_the_script_is_small`: 1,800 bytes (2466).
+- `test_the_script_watches_the_frames_src_and_never_submits`: it asked for a `Map` of the
+  script's own writes (2421). 2461 removes those writes, so it now asks for no `Map`, no write
+  of `src`, `contentWindow.location.replace(` and `attributeOldValue: true`.
+- The stand-in editor in node: frames have a window whose address is what they show, and a
+  shared session history as Chromium keeps it. It counts the same in Chromium: +3 for a new
+  look, +0 for the same address or `location.replace()`. A load comes a task after the
+  navigation, and a newer navigation cancels one not yet loaded. `sources()` now gives what
+  each frame shows rather than its `src`, since a press no longer changes `src`. `written()`
+  gives `src`, and `flush()` waits six rounds so that loads land. Before `compare.js` changed,
+  every existing scenario passed on the new stand-in unchanged. One docstring
+  (`test_its_own_writes_are_not_taken_for_anothers`) now says the script's own loads are seen
+  as load events, not writes.
+- New: the stand-in's history counts; a press loads in place and adds no entry; Back while
+  pressed; Forward onto the frame's own `src`; the changes' load landing after a press; pages
+  alone; the page switch while pressed; the echo after a failed save; the note rule and the
+  sibling order. Mutants each fail a test: no `src` rule on load, no echo rule, `page` or `mode`
+  in the look, no load handler, no `\r` fold, a byte compare, and the moved frame left alone.
+
+### Found in the check, outside this round
+
+When a press cuts a preview's loads short, Chromium sometimes reports «Transition was skipped.
+Navigation aborted». That is the members' page's cross-document view transition
+(`site.css`, `@view-transition`) being cut off in the frame. It happened as often with the
+script before this section (3 of 10 presses) as after (2 of 10), and nothing shows on screen.

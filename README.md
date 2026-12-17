@@ -696,10 +696,12 @@ new look straight away.
 something. Press it and the three previews show the club's look as last
 saved, with a line that says so; press it again and your changes are back,
 exactly as before. Nothing is saved or lost by pressing it, and the form
-stays as it is. Any other change (typing, a style, **Try a new look**, the
-page switch) ends the comparison, and the previews show that change. One
-limit: a new cover picture chosen but not saved yet still shows in the page
-previews while you compare, on the saved look.
+stays as it is. Any other change (typing, a style, **Try a new look**) ends
+the comparison, and the previews show that change; a change that brings
+nothing new, such as a style the form already has, keeps it. The page switch
+keeps it too, with the saved look of the other page, and the browser's
+**Back** ends it. One limit: a new cover picture chosen but not saved yet
+still shows in the page previews while you compare, on the saved look.
 
 **Recently used**, below the ready-made styles, keeps the last six looks you
 replaced, with the date each was in use until. One click puts an earlier look
