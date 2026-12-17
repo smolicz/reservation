@@ -605,8 +605,9 @@ from django.test import Client  # noqa: E402
 
 from modules.identity import EmailLinkIdentity, IdentityBackend  # noqa: E402
 
-CONFIRM_BUTTON = re.compile(r'<form method="post" action="(/m/[^"]+/)"><input type="hidden" name="csrfmiddlewaretoken" '
-                            r'value="[^"]*"><button type="submit" name="action" value="confirm">([^<]+)</button></form>')
+# The token in an empty paragraph, whose margin is the space above the button (Ruling 4460d).
+CONFIRM_BUTTON = re.compile(r'<form method="post" action="(/m/[^"]+/)"><p><input type="hidden" name="csrfmiddlewaretoken" '
+                            r'value="[^"]*"></p><button type="submit" name="action" value="confirm">([^<]+)</button></form>')
 COUNTS = "Your sign-up counts once you have confirmed it."
 NOT_YET = "Not confirmed yet. Please open the confirmation link in the email we sent you."
 CALENDAR = "Add to calendar"
