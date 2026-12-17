@@ -789,7 +789,7 @@ def test_the_change_page_offers_copy(admin):
     source = source_session()
     tools = object_tools(admin.get(change_url(source), **EN).content.decode())
     assert f"<li>{copy_link(source)}</li>" in tools
-    assert tools.index("Print attendance list") < tools.index(">Copy session<") < tools.index("History")
+    assert tools.index(">Copy session<") < tools.index("History")
 
 
 @pytest.mark.django_db

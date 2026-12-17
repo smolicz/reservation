@@ -251,10 +251,10 @@ families**, **Share**, **Poster** and the **Attendance list**. The form below
 it is grouped under **What and where**, **When**, **Places and fee** and
 **Picture**. Further down you see everyone who signed up. People
 who answer some other way can be added by hand in the same table. Before the
-session, **Print attendance list** at the top of the same page gives you a
-list of everyone confirmed, sorted by name, with a box to tick as people
-arrive. At the door, open the same list on a phone (on the day, **coming up**
-links it as **Record attendance**) and tap **Here** as each family arrives; the
+session, the card's **Attendance list**, then **Print**, gives you a list of
+everyone confirmed, sorted by name, with a box to tick as people arrive. At
+the door, open the same list on a phone (on the day, **coming up** links it
+as **Record attendance**) and tap **Here** as each family arrives; the
 counts above the list follow at once. Once the session has started, the button
 under the list marks every family without **Here** as did not turn up; you can
 still correct one family with **did not turn up** on the session's page. **Late

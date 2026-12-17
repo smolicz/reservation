@@ -46,11 +46,11 @@
 {% endif %}</style>
 {% endblock %}
 {% block object-tools-items %}
-{% if original and change %}<li><a href="{% url 'admin:signups_session_attendance' original.pk %}">{% translate "Print attendance list" %}</a></li>{% endif %}
+{# The attendance list is the card's job (Ruling 3122): one way to it. #}
 {% if original and change and perms.signups.add_session %}<li><a href="{% url 'admin:signups_session_add' %}?copy_from={{ original.pk }}">{% translate "Copy session" %}</a></li>
 <li><a href="{% url 'admin:signups_session_repeat' original.pk %}">{% translate "Repeat" %}</a></li>{% endif %}
 {{ block.super }}
-{# Last, and the only red one: never taken for Copy or Attendance (Ruling 660). #}
+{# Last, and the only red one: never taken for Copy (Ruling 660). #}
 {% if can_call_off %}<li><a class="cancel-session" href="{% url 'admin:signups_session_cancel' original.pk %}">{% translate "Call off session …" %}</a></li>{% endif %}
 {% endblock %}
 {% block object-tools %}{{ block.super }}

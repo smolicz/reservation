@@ -292,7 +292,7 @@ def test_the_change_page_offers_repeat_right_after_copy(admin):
     session = make_session(title="Spielgruppe", starts_at=NOW + timedelta(days=2))  # may be called off
     tools = object_tools(admin.get(change_url(session), **EN).content.decode())
     assert repeat_link(session) in tools
-    order = ["Print attendance list", ">Copy session<", ">Repeat<", "History", "Call off session"]
+    order = [">Copy session<", ">Repeat<", "History", "Call off session"]  # the attendance list is the card's (Ruling 3122)
     assert [tools.index(word) for word in order] == sorted(tools.index(word) for word in order)
     assert "Copy session</a></li>\n" + repeat_link(session) in tools
 

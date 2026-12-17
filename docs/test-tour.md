@@ -334,7 +334,7 @@ form, and **See the previews** at the top jumps there.
 
 1. On the session's page, **Write to the families**: write a note, **Preview**, send.
    **Expect:** the email appears in the terminal, once per family.
-2. **Print attendance list**.
+2. In the summary card, **Attendance list**, then **Print**.
 3. Make a session that starts today, or is already under way, with three confirmed
    families. On a phone, open the start page and, in **Coming up**, its **Record
    attendance** («Anwesenheit erfassen»). Tap **Here** («Da») for two families, tap one

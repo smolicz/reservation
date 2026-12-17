@@ -88,3 +88,21 @@ def test_the_header_logo_is_40px_high(admin_client):
     assert 'height="32"' not in html
     # The name stays beside the logo, in the same link.
     assert re.search(r'<div id="site-name"><a href="/admin/"><img [^>]+>[^<]+</a></div>', html)
+
+
+# ---- task 2: one way to the attendance list (Rulings 3102, 3122) ----
+
+def object_tools(html) -> str:
+    tools = html[html.index('<ul class="object-tools">'):]
+    return tools[: tools.index("</ul>")]
+
+
+def test_the_attendance_list_is_offered_once_in_the_card(admin_client):
+    s = make_session(title="Forest afternoon")
+    attendance = reverse("admin:signups_session_attendance", args=[s.pk])
+    html = page(admin_client, reverse("admin:signups_session_change", args=[s.pk]))
+    assert "Print attendance list" not in html
+    assert attendance not in object_tools(html)
+    assert html.count(f'href="{attendance}"') == 1
+    card = html[html.index('<div class="gl-jobs">'):]
+    assert f'<a href="{attendance}">Attendance list</a>' in card[: card.index("</div>")]
