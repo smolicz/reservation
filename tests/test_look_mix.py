@@ -1364,7 +1364,10 @@ return page.evaluate(() => {
   const box = document.querySelector(".look-mix");
   const rows = document.querySelectorAll("#appearance-presets .appearance-preset-row");
   const fieldsets = [...document.querySelectorAll("#appearance_form fieldset")];
-  return { previous: box.previousElementSibling.id, after: bottom(rows[rows.length - 1]) <= top(box),
+  // Round 94's «Feel» sits between them (Rulings 4928, 4960f): the section before it is the saved looks'.
+  const feel = box.previousElementSibling;
+  return { previous: feel.classList.contains("appearance-feel") ? feel.previousElementSibling.id : feel.id,
+    feel: feel.classList.contains("appearance-feel"), after: bottom(rows[rows.length - 1]) <= top(box),
     recent: !!document.getElementById("appearance-earlier-heading"),
     before: bottom(box) <= top(fieldsets[0]), first: fieldsets[0].querySelector("h2").textContent,
     colours: fieldsets.findIndex((fieldset) => top(fieldset) > top(box)) };
@@ -1384,4 +1387,5 @@ def test_the_box_comes_right_after_the_ready_made_styles_and_before_your_club(li
     seen = in_chromium(live_server, admin_client, BOX_PLACE, change=CHANGE_URL)
     assert seen["recent"] is history
     assert seen["previous"] == "appearance-presets" and seen["after"] is True
+    assert seen["feel"] is True  # «Feel» right above the box (round 94, Ruling 4928)
     assert seen["before"] is True and seen["first"] == "Your club" and seen["colours"] == 0

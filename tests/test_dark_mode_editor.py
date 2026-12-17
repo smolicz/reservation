@@ -28,7 +28,8 @@ def change_page(client):
 
 def test_the_select_closes_the_colours_with_its_help(admin_client):
     html = change_page(admin_client)
-    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    # Each name once: a group of cards' radios share theirs (round 94, Ruling 4932).
+    names = list(dict.fromkeys(re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)))
     start = names.index("accent")
     # Round 36: the last of the "Colours" section, before "Letters" (Ruling 429).
     assert names[start:start + 5] == ["accent", "second_colour", "background", "dark_mode", "font"]

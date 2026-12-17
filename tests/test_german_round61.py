@@ -21,8 +21,10 @@ def text(html: str) -> str:
 def test_the_field_its_shapes_and_its_help_are_german(admin_client):
     set_appearance(header="colour", edge="wave")
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
-    select = re.search(r'<select name="edge"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]+)</option>', select) == [
+    # Cards since round 94 (Ruling 4932), read as the select's options were.
+    from tests.test_choice_cards import cards_of
+
+    assert cards_of(html, "edge")[0] == [
         ("straight", "Gerade"), ("curve", "Bogen"), ("slant", "Schräge"), ("wave", "Welle"),
     ]
     page = text(html)

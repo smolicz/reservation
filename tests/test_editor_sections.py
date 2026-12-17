@@ -156,7 +156,8 @@ def test_the_form_follows_the_sections_and_meta_keeps_the_look_first(admin_clien
 
 def test_the_page_names_its_fields_in_the_new_order(admin_client):
     html = editor(admin_client).content.decode()
-    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    # Each name once: a group of cards' radios share theirs (round 94, Ruling 4932).
+    names = list(dict.fromkeys(re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)))
     fields = [name for name in names if name not in ("csrfmiddlewaretoken", "_save", "_continue")]
     assert fields == [
         "club_name", "logo_upload", "logo_alone", "welcome_text", "welcome_style",  # Ruling 2727

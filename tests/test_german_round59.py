@@ -21,10 +21,11 @@ def text(html: str) -> str:
 def test_the_third_background_is_german(admin_client):
     set_appearance(background="glow")
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
-    select = re.search(r'<select name="background"[^>]*>(.*?)</select>', html, re.S).group(1)
-    options = re.findall(r'<option value="(\w+)"[^>]*>([^<]+)</option>', select)
-    assert ("glow", "Sanftes Leuchten") in options
-    assert re.search(r'<option value="glow"[^>]*selected', select)
+    # Cards since round 94 (Ruling 4932), read as the select's options were.
+    from tests.test_choice_cards import cards_of
+
+    options, checked = cards_of(html, "background")
+    assert ("glow", "Sanftes Leuchten") in options and checked == "glow"
 
 
 def test_the_models_word_is_german_too():

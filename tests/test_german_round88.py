@@ -36,9 +36,11 @@ def text(html: str) -> str:
 def test_the_field_its_styles_and_its_help_are_german(admin_client):
     set_appearance(heading_style="capitals")
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
-    select = re.search(r'<select name="heading_style"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]+)</option>', select) == STYLES
-    assert f'<label class="required" for="id_heading_style">{LABEL}:</label>' in html
+    # Cards since round 94 (Ruling 4932): their words, and the label names the group.
+    from tests.test_choice_cards import cards_of
+
+    assert cards_of(html, "heading_style") == (STYLES, "capitals")
+    assert f'<label class="required" id="id_heading_style_label">{LABEL}:</label>' in html
     assert HELP in text(html)
     # Beside the font's own field, «Schrift für Überschriften».
     assert "Schrift für Überschriften" in text(html)

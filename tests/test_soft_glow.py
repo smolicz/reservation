@@ -726,9 +726,10 @@ def test_no_migration_is_missing():
 def test_the_editor_offers_and_saves_it(admin_client):
     set_appearance()
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
-    select = re.search(r'<select name="background".*?</select>', html, re.S).group(0)
+    from tests.test_choice_cards import cards_of  # cards since round 94 (Ruling 4932)
+
     # Re-pinned by Ruling 2324 (round 67): paper after it.
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
+    assert cards_of(html, "background")[0] == [
         ("plain", "Plain"), ("tinted", "Tinted"), ("glow", "Soft glow"), ("paper", "Paper")]
     response = admin_client.post(CHANGE_URL, form_data(background="glow"), **EN)
     assert response.status_code == 302

@@ -1,0 +1,5 @@
+{% comment %}
+One card (round 94, Rulings 4903-4905, 4921, 4943): the label wraps its radio, so a click anywhere on
+the card chooses; the sample, drawn by choices.css from the value, is decoration; the option's words
+name the radio. The heading font's own card is hidden while no file is stored.
+{% endcomment %}<label class="look-choice"{% if widget.card_hidden %} hidden{% endif %}>{% include "django/forms/widgets/input.html" %}<span class="look-sample" data-value="{{ widget.value }}" aria-hidden="true"></span><span class="look-choice-name">{{ widget.label }}</span></label>

@@ -128,6 +128,10 @@ def test_a_card_style_change_alone_is_a_change_of_look():
 # --- the editor saves it (Rulings 552, 566, 574; 576a) -----------------------------------------
 
 def test_the_select_follows_the_corners_in_shapes_and_header(admin_client):
+    """Round 94 reverses Ruling 566 (Rulings 4921, 4934): the cards' choice is a group of radio
+    cards, as Corners is; it was a plain select because the scripts read ``.options``."""
+    from tests.test_choice_cards import cards_of, field_names
+
     set_appearance()
     response = admin_client.get(CHANGE_URL, **EN)
     with translation.override("en"):
@@ -137,15 +141,13 @@ def test_the_select_follows_the_corners_in_shapes_and_header(admin_client):
     assert sections["Shapes and header"] == ["corners", "card_style", "buttons", "motion", "celebrate", "header",
                                              "pattern", "edge"]  # round 72 (Ruling 2827)
     html = response.content.decode()
-    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    names = field_names(html)
     assert names[names.index("corners"):names.index("corners") + 3] == ["corners", "card_style", "buttons"]  # Ruling 3931
-    # A plain select like Corners, not radios (Ruling 566).
-    select = re.search(r'<select name="card_style"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
-        ("soft", "Soft shadow"), ("outline", "Outlined"), ("bold", "Bold")]
-    assert '<option value="soft" selected>' in select
+    # Radio cards like Corners (Ruling 4934 reverses 566's plain select).
+    assert cards_of(html, "card_style") == ([
+        ("soft", "Soft shadow"), ("outline", "Outlined"), ("bold", "Bold")], "soft")
     assert HELP in html
-    assert 'type="radio"' not in html.split('name="corners"', 1)[1].split('name="header"', 1)[0]
+    assert '<select name="card_style"' not in html and '<select name="corners"' not in html
 
 
 @pytest.mark.parametrize("style", ["outline", "bold", "soft"])

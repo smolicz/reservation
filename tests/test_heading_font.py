@@ -677,32 +677,37 @@ def editor(client):
 
 
 def test_the_editor_shows_the_field_right_after_the_font(admin_client):
+    """Cards since round 94 (Rulings 4932, 4943): the label names the group, which the help
+    describes; «Your own font» a hidden card without a file."""
+    from tests.test_choice_cards import cards_of, field_names, group_of
+
     html = editor(admin_client)
-    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    names = field_names(html)
     start = names.index("font")
     # Round 36: "Letters"; round 88's headings' style right after the font for them (Ruling 4342), round
     # 95's upload between them (Ruling 5028).
     assert names[start:start + 5] == ["font", "heading_font", "heading_font_upload", "heading_style", "text_size"]
-    assert re.search(r'<label[^>]*for="id_heading_font"[^>]*>Font for headings:</label>', html)
-    select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select.group(1)) == OPTIONS
-    assert '<option value="same" selected>' in select.group(1)
-    assert '<option value="own" hidden>Your own font (none uploaded)</option>' in select.group(1)  # no file
-    assert 'aria-describedby="id_heading_font_helptext"' in select.group(0)
+    assert re.search(r'<label[^>]*id="id_heading_font_label"[^>]*>Font for headings:</label>', html)
+    head, cards = group_of(html, "heading_font")
+    assert cards_of(html, "heading_font") == (
+        [*OPTIONS[:-1], ("own", "Your own font (none uploaded)")], "same")  # no file
+    assert '<label class="look-choice" hidden><input type="radio" name="heading_font" value="own"' in cards
+    assert 'aria-describedby="id_heading_font_helptext"' in head
     assert HELP in html
 
 
 def test_the_font_select_offers_the_same_names_in_the_same_order(admin_client):
-    html = editor(admin_client)
-    font = re.search(r'<select name="font"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', font) == OPTIONS[1:-1]
+    from tests.test_choice_cards import cards_of  # cards since round 94 (Ruling 4932)
+
+    assert cards_of(editor(admin_client), "font")[0] == OPTIONS[1:-1]
 
 
 def test_save_reload_and_one_spelling(admin_client):
     assert admin_client.post(CHANGE_URL, form_data(font="modern", heading_font="classic")).status_code == 302
     assert Appearance.objects.values_list("font", "heading_font").get() == ("modern", "classic")
-    assert '<option value="classic" selected>' in re.search(
-        r'<select name="heading_font"[^>]*>(.*?)</select>', editor(admin_client), re.S).group(1)
+    from tests.test_choice_cards import cards_of  # cards since round 94 (Ruling 4932)
+
+    assert cards_of(editor(admin_client), "heading_font")[1] == "classic"
     assert admin_client.post(CHANGE_URL, form_data(font="classic", heading_font="classic")).status_code == 302
     assert Appearance.objects.values_list("font", "heading_font").get() == ("classic", "same")
 

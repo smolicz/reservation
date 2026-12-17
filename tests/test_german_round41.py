@@ -24,11 +24,14 @@ def page(client):
 
 
 def test_the_choice_its_options_and_its_help_in_german(admin_client):
+    from tests.test_choice_cards import cards_of
+
     set_appearance()
     html = page(admin_client)
-    assert re.search(r'<label class="required" for="id_card_style">Karten:</label>', html)
-    for value, label in (("soft", "Sanfter Schatten"), ("outline", "Umrandet"), ("bold", "Kräftig")):
-        assert re.search(rf'<option value="{value}"( selected)?>{label}</option>', html)
+    # Cards since round 94 (Ruling 4932): the label names the group; the cards' words.
+    assert re.search(r'<label class="required" id="id_card_style_label">Karten:</label>', html)
+    assert cards_of(html, "card_style")[0] == [("soft", "Sanfter Schatten"), ("outline", "Umrandet"),
+                                               ("bold", "Kräftig")]
     assert HELP in html
 
 
@@ -42,5 +45,8 @@ def test_an_earlier_look_names_its_cards_in_german(admin_client):
         EarlierLook.objects.create(**{**MODERN, "card_style": style}, used_until=now - timedelta(hours=hours))
     set_appearance(**{**MODERN, "card_style": "outline"})
     EarlierLook.objects.create(**{**MODERN, "card_style": "soft"}, used_until=now - timedelta(hours=3))
-    found = re.findall(r'class="appearance-preset-label">(.*?)\s*<(?:span|small)', page(admin_client), re.S)
+    html = page(admin_client)
+    start = html.index('id="appearance-presets"')  # the saved looks' section, not the feels' (round 94)
+    section = html[start:html.index("</section>", start)]
+    found = re.findall(r'class="appearance-preset-label">(.*?)\s*<(?:span|small)', section, re.S)
     assert found == ["Karten kräftig", "Karten sanft"]  # only what differs from the saved look (Ruling 4810)

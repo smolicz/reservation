@@ -289,8 +289,10 @@ const inView = (sel) => page.waitForFunction(([PAGES, sel]) => [...document.quer
 const focus = (sel) => page.evaluate((sel) => document.querySelector(sel).focus({ preventScroll: true }), sel);
 // A change as the organiser makes it, without moving the editor: the value, then the event.
 const change = (sel, value, type = "change") => page.evaluate(([sel, value, type]) => {
-  const field = document.querySelector(sel);
-  field.value = value;
+  // A group of cards (round 94, Ruling 4932): its radio of that value, chosen as by hand.
+  const own = document.querySelector(sel), field = own.querySelector(`input[value="${value}"]`) || own;
+  if (field.type == "radio") field.checked = true;
+  else field.value = value;
   field.dispatchEvent(new Event(type, { bubbles: true }));
 }, [sel, value, type]);
 await page.setViewportSize({ width: data.size[0], height: data.size[1] });

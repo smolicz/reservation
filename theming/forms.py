@@ -42,17 +42,43 @@ class SecondColourInput(forms.TextInput):
 
 
 # Translators: the choice «Your own font» in «Font for headings» while no font file is stored. It
-# is hidden, but typing its first letter in the closed list can still choose it.
+# is hidden, but a pasted code or a saved style can still choose it.
 OWN_FONT_NONE_UPLOADED = pgettext_lazy("font for headings", "Your own font (none uploaded)")
+# The look's choices drawn as cards, each with a sample (Ruling 4901), in the form's order.
+CARD_FIELDS = ("background", "font", "heading_font", "heading_style", "corners", "card_style", "buttons",
+               "pattern", "edge")
 
 
-class HeadingFontSelect(forms.Select):
-    """«Font for headings» with «Your own font» always among its options, hidden while no file is
-    stored (Ruling 5029): look-code.js and the editor's style buttons set only a value that has an
-    option. Arrows and End skip a hidden option, but typing its first letter in the closed list
-    picks it in Chromium, so without a file it says so (Ruling 5061b); not disabled, which would
-    keep its value from being posted. Chosen without a file, it is saved as «Same as the text»
-    with a message (Ruling 5028)."""
+class ChoiceCards(forms.RadioSelect):
+    """A look's choice as radio cards (Rulings 4903, 4921): one `role="radiogroup"` named by the
+    admin's own label (with ChoiceCardsField) and described by the help, a card per choice with
+    its sample, which choices.css draws. The radios are native: Tab reaches the chosen one and the
+    arrows choose. The help's id is on the group, not on each radio. Like a select, it shows (and
+    posts) its first choice when the value is none of them, as one this version does not know."""
+
+    template_name = "theming/widgets/choice_cards.html"
+    option_template_name = "theming/widgets/choice_card.html"
+    use_fieldset = False  # so the bound field names the help, which goes on the group
+
+    def get_context(self, name, value, attrs):
+        attrs = dict(attrs or {})
+        described = attrs.pop("aria-describedby", None)
+        context = super().get_context(name, value, attrs)
+        context["widget"]["describedby"] = described
+        options = [option for _group, group_options, _index in context["widget"]["optgroups"]
+                   for option in group_options]
+        if options and not any(option["selected"] for option in options):
+            options[0]["selected"] = True
+            options[0]["attrs"]["checked"] = True
+        return context
+
+
+class HeadingFontCards(ChoiceCards):
+    """«Font for headings» with «Your own font» always among its cards, hidden while no file is
+    stored (Rulings 5029, 4943): look-code.js and the editor's style buttons set only a value that
+    has a radio. A hidden card's radio cannot be focused and the arrows skip it. Without a file it
+    says so (Ruling 5061b); not disabled, which would keep its value from being posted. Chosen
+    without a file, it is saved as «Same as the text» with a message (Ruling 5028)."""
 
     own_stored = False
 
@@ -60,9 +86,18 @@ class HeadingFontSelect(forms.Select):
         own_missing = value == Appearance.HeadingFont.OWN and not self.own_stored
         option = super().create_option(name, value, OWN_FONT_NONE_UPLOADED if own_missing else label,
                                        selected, index, subindex, attrs)
-        if own_missing:
-            option["attrs"]["hidden"] = True
+        option["card_hidden"] = own_missing
         return option
+
+
+class ChoiceCardsField(LabelWithId):
+    """A choice drawn as cards (Ruling 4921): its label has an id, which names the group, and no
+    `for` (a radio group has nothing to point it at); its help keeps its id, which the admin
+    prints only for a field with an id for its label."""
+
+    @property
+    def id_for_label(self):
+        return self.auto_id
 
 
 class PasteCodeInput(AdminTextInputWidget):
@@ -235,7 +270,8 @@ class AppearanceForm(forms.ModelForm):
         field_classes = {"notice_text": OneLineField}
         # The email box as wide as a web address box: the admin's 20em cut a club address off.
         # So is the notice's, for a line of up to 160 characters.
-        widgets = {"second_colour": SecondColourInput, "heading_font": HeadingFontSelect,
+        widgets = {"second_colour": SecondColourInput, **dict.fromkeys(CARD_FIELDS, ChoiceCards),
+                   "heading_font": HeadingFontCards,
                    "links": AdminTextareaWidget(attrs={"rows": 3}),
                    "contact_email": AdminEmailInputWidget(attrs={"class": "vURLField"}),
                    "notice_text": AdminTextInputWidget(attrs={"class": "vURLField"})}
@@ -264,6 +300,9 @@ class AppearanceForm(forms.ModelForm):
         self.fields["welcome_style"].initial = self._welcome_style_before
         self._session_tint_before = self.instance.session_tint
         self.fields["session_tint"].initial = self._session_tint_before
+        for name in CARD_FIELDS:
+            if name in self.fields:  # a view-only user's form has none
+                self.fields[name].bound_field_class = ChoiceCardsField
         if "remove_styles" in self.fields:  # the admin leaves out what it does not show (Ruling 972)
             self.fields["remove_styles"].queryset = SavedStyle.objects.all()
             self.fields["remove_styles"].bound_field_class = LabelWithId

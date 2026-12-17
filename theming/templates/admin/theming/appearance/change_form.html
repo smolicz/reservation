@@ -4,7 +4,8 @@
 {% block extrahead %}{{ block.super }}
 <script src="{% static 'theming/appearance-admin.js' %}" data-picker-label="{% translate 'Pick the club colour' %}"{% if logo_url %} data-logo-url="{{ logo_url }}"{% endif %} data-swatch-label="{% translate 'Use colour %s' %}" data-swatches-label="{% translate 'From your logo:' %}"{% if cover_small_url %} data-cover-url="{{ cover_small_url }}"{% endif %} data-cover-swatches-label="{% translate 'From your cover picture:' %}" data-second-picker-label="{% translate 'Pick the second colour' %}" data-second-swatch-label="{% translate 'Use %s as the second colour' %}" data-second-swatches-label="{% translate 'Suggestions:' %}" defer></script>
 <script src="{% static 'theming/look-code.js' %}" defer></script>
-{% if has_change_permission %}<script src="{% static 'theming/look-mix.js' %}" defer></script>{% endif %}
+{% if has_change_permission %}<script src="{% static 'theming/look-mix.js' %}" defer></script>
+<script src="{% static 'theming/feel.js' %}" defer></script>{% endif %}
 <script src="{% static 'theming/pick.js' %}" defer></script>
 {% if has_change_permission %}<script src="{% static 'theming/preview-shows.js' %}" defer></script>{% endif %}
 {% if has_change_permission %}<script src="{% static 'theming/compare.js' %}" defer></script>{% endif %}
@@ -121,6 +122,8 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 {{ heading_font_face }}
 .readonly .heading-font-sample{font-family:"Club headings",var(--font-family-primary);font-size:1.25rem;font-weight:700;line-height:1.3;margin:8px 0 0;padding:0}
 </style>{% endif %}
+{% if has_change_permission %}<link rel="stylesheet" href="{% static 'theming/choices.css' %}">
+<style>.look-choices{ {{ choice_colours }} }</style>{% endif %}
 {% endblock %}
 
 {% block object-tools-items %}{{ block.super }}
@@ -173,6 +176,21 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
   </div>
   {% endif %}
 </section>
+{% if feels and has_change_permission %}<section class="appearance-presets appearance-feel" aria-labelledby="appearance-feel-heading" hidden>
+  {# Translators: the heading of a row of buttons in the Appearance editor, each of which sets the corners, cards, buttons, the header's edge and its pattern at once, to give the pages a feel such as «Playful». #}
+  <h2 id="appearance-feel-heading">{% translate "Feel" context "feel" %}</h2>
+  {# Translators: the help under «Feel» in the Appearance editor; «below» are the editor's fields. #}
+  <p class="help" id="appearance-feel-help">{% translate "Corners, cards, buttons, the header's edge and pattern in one click. Each can still be changed on its own below. The edge and the pattern show with a coloured header." %}</p>
+  <div class="appearance-preset-row" role="group" aria-labelledby="appearance-feel-heading" aria-describedby="appearance-feel-help">
+  {% for feel in feels %}
+    <button type="button" class="appearance-preset" aria-pressed="false" data-corners="{{ feel.corners }}" data-card_style="{{ feel.card_style }}" data-buttons="{{ feel.buttons }}" data-edge="{{ feel.edge }}" data-pattern="{{ feel.pattern }}">
+      {% include "admin/theming/appearance/_look_thumb.html" with thumb=feel.thumb %}<span class="appearance-preset-label">{{ feel.label }}</span>
+    </button>
+  {% endfor %}
+    {# Translators: the last button of the row «Feel» in the Appearance editor: it puts the corners, cards, buttons, edge and pattern back as they were before a feel was pressed. #}
+    <button type="button" class="appearance-preset" aria-pressed="false" hidden>{% translate "As before" context "feel" %}</button>
+  </div>
+</section>{% endif %}
 {% if has_change_permission %}<section class="appearance-presets look-mix" aria-labelledby="look-mix-heading" data-mixed="{% translate 'A new look is in the previews. Save to keep it.' %}" data-back="{% translate 'The look before is back.' %}" data-none="{% translate 'Nothing left to mix: untick a box.' %}" hidden>
   <h2 id="look-mix-heading">{% translate "Try a new look" %}</h2>
   <p class="help" id="look-mix-help">{% translate "Mixes the colours, the letters, the shapes and the header. Text size, dark mode, motion when scrolling and the home page stay as they are. Nothing is kept until you save." %}</p>

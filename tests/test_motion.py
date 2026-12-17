@@ -167,16 +167,19 @@ def test_the_select_follows_the_card_style_in_shapes_and_header(admin_client):
     assert sections["Shapes and header"] == ["corners", "card_style", "buttons", "motion", "celebrate", "header",
                                              "pattern", "edge"]  # round 72 (Ruling 2827)
     html = response.content.decode()
-    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    # Each name once: the cards' radios share theirs (round 94, Ruling 4932).
+    names = list(dict.fromkeys(re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)))
     assert names[names.index("card_style"):names.index("card_style") + 4] == ["card_style", "buttons", "motion",
                                                                               "celebrate"]
-    # A plain select like Corners and Cards, not radios.
+    # A plain select still: the motion is no card (Ruling 4901 names the nine).
     select = re.search(r'<select name="motion"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
         ("none", "No motion"), ("fade", "Fade in"), ("rise", "Rise")]
     assert '<option value="none" selected>' in select
     assert HELP in html
-    assert 'type="radio"' not in html.split('name="card_style"', 1)[1].split('name="header"', 1)[0]
+    # The radios between the cards and the header are the cards' and the buttons' (Ruling 4934).
+    between = html.split('name="card_style"', 1)[1].split('name="header"', 1)[0]
+    assert set(re.findall(r'type="radio" name="(\w+)"', between)) == {"card_style", "buttons"}
 
 
 @pytest.mark.parametrize("motion", ["fade", "rise", "none"])

@@ -880,13 +880,18 @@ def test_choosing_the_file_keeps_the_look_before_as_an_earlier_look(admin_client
 
 
 def heading_options(html):
-    select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S).group(1)
-    return re.findall(r'<option value="(\w+)"([^>]*)>([^<]*)</option>', select)
+    """The cards of «Font for headings» (round 94, Ruling 4943): value, " hidden" or " checked", words."""
+    from tests.test_choice_cards import group_of
+
+    _head, cards = group_of(html, "heading_font")
+    return [(value, hidden + checked, words) for hidden, value, checked, words in re.findall(
+        r'<label class="look-choice"( hidden)?><input type="radio" name="heading_font" value="(\w+)" required '
+        r'id="[^"]+"( checked)?>\s*<span[^>]*></span><span class="look-choice-name">([^<]*)</span>', cards)]
 
 
 def test_own_is_always_an_option_hidden_without_a_file(admin_client):
-    """Typing its first letter still picks it in Chromium, so its words say there is no file
-    (Ruling 5061b)."""
+    """A hidden card since round 94 (Ruling 4943): a pasted code or a style can still choose it, the
+    keyboard cannot; its words say there is no file (Ruling 5061b)."""
     Appearance.load()
     options = heading_options(admin_client.get(CHANGE_URL, **EN).content.decode())
     assert [value for value, _attrs, _label in options] == Appearance.HeadingFont.values
@@ -897,7 +902,7 @@ def test_own_is_always_an_option_hidden_without_a_file(admin_client):
 def test_with_a_file_own_is_offered_and_shows_chosen(admin_client):
     store_font(heading_font="own")
     options = heading_options(admin_client.get(CHANGE_URL, **EN).content.decode())
-    assert options[-1] == ("own", " selected", "Your own font")
+    assert options[-1] == ("own", " checked", "Your own font")
 
 
 def test_ready_made_styles_never_choose_own():
@@ -1513,17 +1518,20 @@ def test_in_chromium_the_sheets_heading_sample_is_drawn_in_the_file(admin_client
 
 from tests.test_previews_follow_the_form import in_chromium as on_live_server  # noqa: E402
 
-# The closed «Font for headings» with no file stored: its first letter typed, then Save.
+# «Font for headings» with no file stored, as cards (round 94): its first letter typed on the chosen
+# card, then «own» set as a pasted code sets it (look-code.js: the value), then Save.
 TYPE_AHEAD = r"""
 await page.goto(base + data.change);
 await page.waitForFunction(() => document.querySelector(".appearance-picker"));  // the editor's script has run
-const chosen = () => page.$eval("#id_heading_font", (select) => [select.value, select.selectedOptions[0].textContent,
-                                                                  select.selectedOptions[0].hidden]);
-await page.focus("#id_heading_font");
+const chosen = () => page.$eval("#id_heading_font input:checked", (radio) => [radio.value,
+  radio.closest(".look-choice").textContent.trim(), radio.closest(".look-choice").hidden]);
+await page.focus("#id_heading_font input:checked");
 await page.keyboard.press(data.letter);
 const typed = await chosen();
+await page.evaluate(() => (document.getElementById("appearance_form").elements.heading_font.value = "own"));
+const coded = await chosen();
 await Promise.all([page.waitForNavigation(), page.locator('input[name="_save"]').last().click()]);
-return { typed, saved: await chosen(),
+return { typed, coded, saved: await chosen(),
          messages: await page.$$eval(".messagelist li", (items) => items.map((item) => item.textContent.trim())) };
 """
 
@@ -1531,11 +1539,13 @@ return { typed, saved: await chosen(),
 @needs_chromium
 @pytest.mark.django_db(transaction=True)
 def test_in_chromium_typing_y_picks_own_which_says_none_is_uploaded_and_falls_back(live_server, admin_client):
-    """Ruling 5061b: arrows and End skip the hidden option, but its first letter picks it; its words
-    say no file is stored, and saving falls back to «Same as the text» with Ruling 5028's message."""
+    """Ruling 5061b, as cards (round 94, Ruling 4943): a letter typed on a card chooses nothing, so the
+    hidden card is out of the keyboard's reach; a code or a style can still choose it, its words say
+    no file is stored, and saving falls back to «Same as the text» with Ruling 5028's message."""
     store_font(None, kind="", name="", heading_font="classic")
     found = on_live_server(live_server, admin_client, TYPE_AHEAD, change=CHANGE_URL, letter="y")
-    assert found["typed"] == ["own", "Your own font (none uploaded)", True]
+    assert found["typed"] == ["classic", "Classic", False]
+    assert found["coded"] == ["own", "Your own font (none uploaded)", True]
     assert found["saved"] == ["same", "Same as the text", False]
     assert NO_FONT in found["messages"]
     assert Appearance.objects.values_list("heading_font", flat=True).get() == "same"

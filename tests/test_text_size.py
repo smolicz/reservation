@@ -296,7 +296,8 @@ LOOKS = 'const looks = [...names, "heading_font", "heading_style", "card_style",
 
 def test_the_editor_shows_the_field_last_among_the_letters(admin_client):
     html = editor_page(admin_client)
-    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    # Each name once: a group of cards' radios share theirs (round 94, Ruling 4932).
+    names = list(dict.fromkeys(re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)))
     start = names.index("font")
     # Round 36: "Letters" holds the two fonts and the text size (Ruling 429); round 88 adds the
     # headings' style after their font (Ruling 4342); round 95 the upload of their own (Ruling 5028).

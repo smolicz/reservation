@@ -427,7 +427,8 @@ def test_a_pattern_the_club_colour_drops_gets_a_note_under_the_field(admin_clien
     assert help_text.startswith(PATTERN_HELP)
     assert f'<p class="appearance-pattern-note">{LEFT_OUT}</p>' in help_text
     assert html.count(LEFT_OUT) == 1
-    assert re.search(r'<select name="pattern"[^>]*aria-describedby="id_pattern_helptext"', html)
+    # The help describes the cards' group (Ruling 4921), as it did the select.
+    assert re.search(r'<div class="look-choices" id="id_pattern"[^>]*aria-describedby="id_pattern_helptext"', html)
 
 
 @pytest.mark.parametrize("look", [
@@ -459,18 +460,19 @@ def test_the_note_follows_the_saved_look_not_a_failed_post(admin_client):
 
 
 def test_the_pattern_select_follows_the_header_with_its_help(admin_client):
+    from tests.test_choice_cards import cards_of, field_names
+
     Appearance.load()
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
-    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    names = field_names(html)
     start = names.index("header")
     # Round 36: the layout is "Home page" (Ruling 429); round 61's edge closes "Shapes and header"
     # (Ruling 1701).
     assert names[start:start + 4] == ["header", "pattern", "edge", "layout"]
-    select = re.search(r'<select name="pattern"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [
+    # Cards since round 94 (Ruling 4932), read as the select's options were.
+    assert cards_of(html, "pattern") == ([
         ("none", "No pattern"), ("dots", "Dots"), ("waves", "Waves"), ("confetti", "Confetti"),
-    ]
-    assert '<option value="none" selected>' in select
+    ], "none")
     assert PATTERN_HELP in html
 
 

@@ -90,8 +90,12 @@ def test_the_hidden_choice_without_a_file_says_so_in_german(admin_client):
     assert "ß" not in NONE_UPLOADED
     Appearance.load()
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
-    select = re.search(r'<select name="heading_font"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert f'<option value="own" hidden>{NONE_UPLOADED}</option>' in select
+    # A card since round 94 (Ruling 4943): hidden without a file, its words those of the option.
+    from tests.test_choice_cards import cards_of
+
+    assert cards_of(html, "heading_font")[0][-1] == ("own", NONE_UPLOADED)
+    assert re.search(r'<label class="look-choice" hidden><input type="radio" name="heading_font" value="own"', html)
     store_font()
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
-    assert f'<option value="own">{OWN}</option>' in html
+    assert cards_of(html, "heading_font")[0][-1] == ("own", OWN)
+    assert re.search(r'<label class="look-choice"><input type="radio" name="heading_font" value="own"', html)

@@ -58,8 +58,9 @@ def test_the_migration_changes_only_the_choices():
 def test_the_editor_offers_and_saves_it(admin_client):
     set_appearance()
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
-    select = re.search(r'<select name="background".*?</select>', html, re.S).group(0)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select)[-1] == ("paper", "Paper")
+    from tests.test_choice_cards import cards_of  # cards since round 94 (Ruling 4932)
+
+    assert cards_of(html, "background")[0][-1] == ("paper", "Paper")
     response = admin_client.post(CHANGE_URL, form_data(background="paper"), **EN)
     assert response.status_code == 302
     assert Appearance.objects.get().background == "paper"

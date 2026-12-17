@@ -25,9 +25,11 @@ def text(html: str) -> str:
 def test_the_field_its_styles_and_its_help_are_german(admin_client):
     set_appearance(buttons="tinted")
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
-    select = re.search(r'<select name="buttons"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]+)</option>', select) == STYLES
-    assert re.search(r'<label class="required" for="id_buttons">Schaltflächen:</label>', html)
+    # Cards since round 94 (Ruling 4932): their words, and the label names the group.
+    from tests.test_choice_cards import cards_of
+
+    assert cards_of(html, "buttons") == (STYLES, "tinted")
+    assert re.search(r'<label class="required" id="id_buttons_label">Schaltflächen:</label>', html)
     assert "Wie die Hauptschaltflächen auf den Seiten der Familien aussehen." in text(html)
 
 

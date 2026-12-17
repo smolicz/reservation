@@ -42,13 +42,13 @@ from theming.models import (
 )
 from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
-from theming.presets import PRESETS
+from theming.presets import FEEL_FIELDS, FEELS, PRESETS, feel_of
 from theming.theme import (
     COVER_POSITIONS, DEFAULT_ACCENT, Cover, cover_style_of, cover_tint_of, header_of, own_font_face_css,
     second_colour_of,
     theme_from,
 )
-from theming.thumbs import look_thumb, preset_thumbs
+from theming.thumbs import choice_colours, look_thumb, preset_thumbs
 
 # A whole 1x1 transparent GIF (Ruling 3052c): the editor's script fills in the chosen file.
 BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
@@ -240,6 +240,13 @@ def _setting_words(name: str, value: str, fonts: dict):
     return _DIFFERENCES[name].get(value, value)
 
 
+def _feel_words(feel: dict) -> str:
+    """An earlier look's five shapes as the feel they are (Ruling 4931)."""
+    # Translators: in «Recently used» in the Appearance editor, an earlier look whose corners, cards,
+    # buttons, edge and pattern are those of one of the feels (the row «Feel»), e.g. «Feel: Playful».
+    return pgettext("earlier look", "Feel: %(feel)s") % {"feel": feel["label"]}
+
+
 def _until(moment) -> str:
     """"16 Dec, 06:12", with the year for a date outside this year."""
     local = timezone.localtime(moment)
@@ -344,9 +351,10 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
     what the look does differently from ``current``, compared as ``_look_changed`` compares
     (Ruling 4810): a look equal to a preset gets the preset's name, then those of its differing
     settings that no style sets (Rulings 350, 573, 584, 1711, 3941.1, 4341); any other look its
-    differing settings. At most three, in ``_EARLIER_ORDER``, then «and N more settings»; two after
-    a preset's name (Ruling 4861f). Headings that look the same are not a difference (Ruling 4861g).
-    A look apart only in its colour is labelled with the colour, visibly."""
+    differing settings. Five shapes that are a feel's, one of them named, are named as the feel,
+    once, where the corners are (Ruling 4931). At most three, in ``_EARLIER_ORDER``, then «and N
+    more settings»; two after a preset's name (Ruling 4861f). Headings that look the same are not
+    a difference (Ruling 4861g). A look apart only in its colour is labelled with the colour, visibly."""
     own_names = {}
     for style in SavedStyle.objects.all() if styles is None else styles:
         own_names.setdefault(_comparable({name: getattr(style, name) for name in LOOK}), style.name)
@@ -374,12 +382,18 @@ def earlier_looks_for_row(current: dict, styles=None) -> list[dict]:
         if preset:
             named = [name for name in named if name in _NOT_IN_A_STYLE]
         most = 2 if preset else 3  # the style's name takes the room of one (Ruling 4861f)
+        # Five shapes of a feel, one of them named: the feel, once, where the corners are (Ruling 4931).
+        feel = feel_of(values) if any(name in named for name in FEEL_FIELDS) else None
+        if feel:
+            named = ["feel" if name == "corners" else name for name in _EARLIER_ORDER
+                     if name == "corners" or name in named and name not in FEEL_FIELDS]
         colour = pgettext("earlier look", "colour %(hex)s") % {"hex": (swatch or DEFAULT_ACCENT).upper()}
         if own:
             parts = [own]  # the style sets every field: nothing follows its name
         elif preset or named:
-            parts = [*([preset] if preset else []),
-                     *(_setting_words(name, values[name], fonts) for name in named[:most])]
+            parts = [*([preset] if preset else []), *(_feel_words(feel) if name == "feel"
+                                                      else _setting_words(name, values[name], fonts)
+                                                      for name in named[:most])]
             if len(named) > most:
                 more = len(named) - most
                 # Translators: at the end of an earlier look's label in «Recently used», after three of the
@@ -899,6 +913,11 @@ class AppearanceAdmin(admin.ModelAdmin):
         # built, pictures and all (Rulings 2530, 2561).
         context["earlier_looks"] = earlier_looks_for_row(saved, styles) if can_change else []
         context["saved_styles"] = saved_styles_for_row(styles) if can_change else []
+        # The feels, each pictured on the saved look (Rulings 4909, 4928), and the samples' colours of
+        # the choices drawn as cards (Ruling 4924): for those who may change the look.
+        context["feels"] = [{**feel, "thumb": look_thumb({**saved, **{name: feel[name] for name in FEEL_FIELDS}})}
+                            for feel in FEELS] if can_change else []
+        context["choice_colours"] = choice_colours(saved) if can_change else ""
         _note_a_left_out_pattern(context["adminform"].form, saved)
         _note_the_second_header(context["adminform"].form)
         _note_an_ended_notice(context["adminform"].form)

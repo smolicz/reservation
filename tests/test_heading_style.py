@@ -144,9 +144,11 @@ def test_the_select_follows_the_font_for_headings_in_letters(admin_client):
                     for name, options in response.context["adminform"].fieldsets}
     assert sections["Letters"] == ["font", "heading_font", "heading_font_upload", "heading_style", "text_size"]  # Ruling 5028
     html = response.content.decode()
-    select = re.search(r'<select name="heading_style"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == CHOICES
-    assert '<label class="required" for="id_heading_style">Headings:</label>' in html
+    # Cards since round 94 (Ruling 4932): their words, and the label names the group.
+    from tests.test_choice_cards import cards_of
+
+    assert cards_of(html, "heading_style")[0] == CHOICES
+    assert '<label class="required" id="id_heading_style_label">Headings:</label>' in html
     assert HELP in html
 
 

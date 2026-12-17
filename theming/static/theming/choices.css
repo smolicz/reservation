@@ -1,0 +1,64 @@
+/* The look's choices as cards and the feels' row (round 94, Rulings 4904, 4905, 4910, 4921-4925).
+   Each sample is its choice in the club's saved colours (--lc-*, set by the editor), as a picture. */
+.look-choices{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 0;min-inline-size:0}
+.look-choices .look-choice{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1px 3px;box-sizing:border-box;width:auto;min-width:64px;min-block-size:44px;max-inline-size:100%;margin:0;padding:2px 4px;border:1px solid var(--border-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font-size:.75rem;line-height:1.25;cursor:pointer}
+.look-choices .look-choice::after{content:none}
+.look-choices .look-choice[hidden]{display:none}
+.look-choices .look-choice input[type=radio]{grid-row:2;margin:0}
+.look-choice-name{grid-row:2;overflow-wrap:anywhere}
+.look-choices .look-choice:has(:checked){padding:1px 3px;border:2px solid var(--body-fg)}
+.look-choice:has(:checked) .look-choice-name{font-weight:700}
+.look-choices .look-choice:has(:focus-visible){outline:2px solid var(--body-fg);outline-offset:2px}
+.look-sample{grid-area:1/1/2/-1;position:relative;overflow:hidden;box-sizing:border-box;inline-size:56px;block-size:26px;justify-self:center;border-radius:3px;background:var(--lc-bg);box-shadow:inset 0 0 0 1px rgb(0 0 0/.15);color:var(--lc-text);font:700 15px/26px system-ui,sans-serif;text-align:center;forced-color-adjust:none}
+.look-sample::before{content:"";position:absolute;box-sizing:border-box}
+[data-field=background] .look-sample::before{inset:auto 12px 4px;height:11px;border-radius:2px;background:var(--lc-card);box-shadow:0 1px 2px rgb(0 0 0/.2)}
+[data-field=background] [data-value=plain]{background:var(--lc-bg-plain)}
+[data-field=background] [data-value=tinted]{background:var(--lc-bg-tinted)}
+[data-field=background] [data-value=glow]{background:radial-gradient(70% 100% at 0 0,var(--lc-glow-a),#0000) no-repeat,radial-gradient(70% 100% at 100% 0,var(--lc-glow-b),#0000) no-repeat,var(--lc-bg-glow)}
+[data-field=background] [data-value=paper]{background:url(textures/paper.svg) 0 0/100px,var(--lc-bg-paper)}
+/* «Aa» in each face; the heading font's «same» in the text font chosen. */
+:is([data-field=font],[data-field=heading_font],[data-field=heading_style]) .look-sample::before{content:"Aa";inset:0}
+[data-field=font] .look-sample{font-weight:400}
+.look-sample[data-value=rounded]::before,form:has(#id_font [value=rounded]:checked) [data-value=same]::before{font-family:"Nunito",ui-rounded,sans-serif}
+.look-sample[data-value=classic]::before,form:has(#id_font [value=classic]:checked) [data-value=same]::before{font-family:"Literata",Georgia,serif}
+.look-sample[data-value=modern]::before,form:has(#id_font [value=modern]:checked) [data-value=same]::before{font-family:"Figtree",sans-serif}
+.look-sample[data-value=legible]::before,form:has(#id_font [value=legible]:checked) [data-value=same]::before{font-family:"Atkinson Hyperlegible Next",Verdana,sans-serif}
+.look-sample[data-value=own]::before{font-family:"Club headings",system-ui,sans-serif}
+[data-field=heading_style] [data-value=large]{font-size:20px;font-weight:800}
+[data-field=heading_style] [data-value=capitals]::before{content:"AA";letter-spacing:.1em;font-size:12px}
+/* The cards and the buttons in the corners chosen. */
+form:has(#id_corners [value=square]:checked) .look-choices{--lc-r:2px}
+form:has(#id_corners [value=soft]:checked) .look-choices{--lc-r:5px}
+form:has(#id_corners [value=round]:checked) .look-choices{--lc-r:9px}
+:is([data-field=corners],[data-field=card_style]) .look-sample::before{inset:5px 8px;border-radius:var(--lc-r);background:var(--lc-card);box-shadow:0 1px 3px rgb(0 0 0/.25)}
+[data-field=corners] [data-value=square]::before{border-radius:2px}
+[data-field=corners] [data-value=soft]::before{border-radius:5px}
+[data-field=corners] [data-value=round]::before{border-radius:9px}
+[data-field=card_style] [data-value=outline]::before{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--lc-text) 30%,#0000)}
+:is([data-field=card_style],[data-field=buttons]) [data-value=bold]::before{box-shadow:inset 0 0 0 2px var(--lc-text),2px 2px 0 var(--lc-line)}
+[data-field=buttons] .look-sample::before{inset:8px 10px;border-radius:var(--lc-r);background:var(--lc-accent)}
+[data-field=buttons] [data-value=tinted]::before{background:var(--lc-tint)}
+[data-field=buttons] [data-value=outlined]::before{background:var(--lc-card);box-shadow:inset 0 0 0 1px var(--lc-line)}
+/* The pattern in the band the header's choice gives; the edge on a coloured band. */
+form:has(#id_header [value=light]:checked) .look-choices{--lc-band:var(--lc-band-light);--lc-pat:var(--lc-pat-light);--lc-eb:var(--lc-band-colour)}
+form:has(#id_header [value=colour]:checked) .look-choices{--lc-band:var(--lc-band-colour);--lc-pat:var(--lc-pat-colour);--lc-eb:var(--lc-band-colour)}
+form:has(#id_header [value=second]:checked) .look-choices{--lc-band:var(--lc-band-second);--lc-pat:var(--lc-pat-second);--lc-eb:var(--lc-band-second)}
+[data-field=pattern] .look-sample{background:var(--lc-band)}
+[data-field=edge] .look-sample::before{inset:0 0 auto;height:18px;background:var(--lc-eb)}
+@supports (mask:url(x)){
+[data-field=pattern] .look-sample::before{inset:0;background:var(--lc-pat);mask:var(--lc-m),linear-gradient(90deg,#0000,#000 60%);mask-composite:intersect}
+[data-field=pattern] [data-value=none]::before{content:none}
+[data-value=dots]{--lc-m:url(patterns/dots.svg) 0 0/12px 12px}
+[data-value=waves]{--lc-m:url(patterns/waves.svg) 0 0/24px 16px}
+[data-value=confetti]{--lc-m:url(patterns/confetti.svg) 0 0/24px 24px}
+[data-field=edge] .look-sample::before{mask:linear-gradient(#000 0 0) top/100% 12px no-repeat,var(--lc-m)}
+[data-value=curve]{--lc-m:url(edges/curve.svg) bottom/100% 6px no-repeat}
+[data-value=slant]{--lc-m:url(edges/slant.svg) bottom/100% 6px no-repeat}
+[data-value=wave]{--lc-m:url(edges/wave.svg) bottom/24px 6px repeat-x}
+}
+@media (forced-colors:active){
+.look-choices .look-choice{border-color:CanvasText}
+.look-choices .look-choice:has(:checked){border-color:Highlight}
+}
+.appearance-feel [hidden]{display:none}
+.appearance-feel .appearance-preset[aria-pressed=true]{padding:calc(.4rem - 2px) calc(.8rem - 2px);border-width:3px;border-color:var(--body-fg);font-weight:700}

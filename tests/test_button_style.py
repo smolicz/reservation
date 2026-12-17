@@ -140,9 +140,11 @@ def test_the_select_follows_the_cards_in_shapes_and_header(admin_client):
     assert sections["Shapes and header"] == ["corners", "card_style", "buttons", "motion", "celebrate",
                                              "header", "pattern", "edge"]
     html = response.content.decode()
-    select = re.search(r'<select name="buttons"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == CHOICES
-    assert '<label class="required" for="id_buttons">Buttons:</label>' in html
+    # Cards since round 94 (Ruling 4932): their words as the select's options, the label names the group.
+    from tests.test_choice_cards import cards_of
+
+    assert cards_of(html, "buttons")[0] == CHOICES
+    assert '<label class="required" id="id_buttons_label">Buttons:</label>' in html
     assert HELP in html
 
 

@@ -152,7 +152,8 @@ def test_first_steps_look_step_counts_layout(admin_client):
 def test_editor_shows_layout_select_after_pattern_with_help(admin_client):
     set_appearance()
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
-    names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
+    # Each name once: a group of cards' radios share theirs (round 94, Ruling 4932).
+    names = list(dict.fromkeys(re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)))
     start = names.index("pattern")
     # Round 36: the layout is "Home page", before "Cover picture" (Rulings 423, 429).
     # Round 53 (Ruling 915); round 61's edge closes "Shapes and header" (Ruling 1701).

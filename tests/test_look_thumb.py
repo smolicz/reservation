@@ -384,7 +384,7 @@ def test_the_dot_is_gone(admin_client):
     many()
     html = editor(admin_client)
     assert "appearance-swatch" not in html.replace(".appearance-swatch{", "") and "linear-gradient" not in html
-    assert html.count('class="look-thumb') == 9 + 6 + 6
+    assert html.count('class="look-thumb') == 9 + 6 + 6 + FEELS
 
 
 @pytest.mark.django_db
@@ -413,12 +413,18 @@ def test_the_picture_holds_no_words():
     assert html.count("aria-hidden") == 1  # the whole picture, once
 
 
+# Round 94: an editor's page also draws the four feels on the saved look (Ruling 4909), and
+# reads the cards' sample colours from nine more looks (choice_colours, Ruling 4924), every time.
+FEELS = 4
+PER_EDITOR = FEELS + 9
+
+
 def queries(client) -> int:
     """The editor's queries, after a first request has filled the caches."""
     editor(client)
     with CaptureQueriesContext(connection) as captured:
         html = editor(client)
-    assert html.count('class="look-thumb') == 9 + SavedStyle.objects.count() + EarlierLook.objects.count()
+    assert html.count('class="look-thumb') == 9 + SavedStyle.objects.count() + EarlierLook.objects.count() + FEELS
     return len(captured.captured_queries)
 
 
@@ -449,9 +455,9 @@ def test_each_picture_is_drawn_once_per_page(admin_client, monkeypatch):
     thumbs.preset_thumbs.cache_clear()
     drawn = counting(monkeypatch)
     editor(admin_client)
-    assert len(drawn) == 9 + 6 + 6
+    assert len(drawn) == 9 + 6 + 6 + PER_EDITOR
     editor(admin_client)
-    assert len(drawn) == 9 + 6 + 6 + 6 + 6
+    assert len(drawn) == 9 + 6 + 6 + 6 + 6 + 2 * PER_EDITOR
 
 
 # --- what a page does not show it does not draw (Ruling 2561) -------------------------------------
@@ -490,9 +496,11 @@ def test_the_ready_made_pictures_are_not_drawn_again_per_request(admin_client, m
     assert [values for values in drawn if values in PRESETS] == []
     # From nothing: once each, for every request after.
     thumbs.preset_thumbs.cache_clear()
+    del drawn[:]
     editor(admin_client)
     editor(admin_client)
-    assert drawn == list(PRESETS)
+    assert [values for values in drawn if values in PRESETS] == list(PRESETS)
+    assert len(drawn) == len(PRESETS) + 2 * PER_EDITOR  # and the editor's own, every time
 
 
 @pytest.mark.django_db
