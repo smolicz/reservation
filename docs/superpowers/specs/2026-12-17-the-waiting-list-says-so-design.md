@@ -589,3 +589,56 @@ changes nothing stored, and no page tells whether an address is signed up. axe f
   one query with `django_assert_max_num_queries`; the same-redirect test also covers a pending
   and a cancelled address; the .po entry «Waiting list · not confirmed yet» keeps one
   translator comment.
+
+### What the fixes decided (Rulings 4461g…)
+
+One commit per ruling, 7bd80d5..21314ed, each test failing before its fix where there was a fix:
+
+- **4461g — The public helper is `services.too_big(session, size)`** (4461a), the former `_too_big`
+  renamed, so `confirm_signup`, `rejoin_signup`, `change_numbers`, `party_would_wait` and the
+  manage page's gate ask the one function. `views._confirms_here` gains `not too_big(...)`: the
+  page and the POST both follow it, and a too-big party's `confirm` POST falls through to the
+  usual 302 back to its page, as any failed gate. Such a page is the pending page of before round
+  89: the amber chip, «Not confirmed yet. Please open …», and **Add to calendar** (it never
+  waits, so 4429 keeps the button). Tested at the edge: a party of exactly the maximum (2+1 on 3)
+  still gets the button. The confirmation and «My sign-ups» emails of such a party are not
+  changed (not in the ruling; their link answers «full» as before).
+- **4461h — The form's markup** (4461b): `<form class="way-on" method="post" action="/m/<token>/">`,
+  the token's hidden input and the button directly in it; the class first, as the project's other
+  forms write it. No CSS changed. Measured in Chromium at 320, 390 and 1280 px, German and English,
+  light and dark: 16 px from the sentence to the button, the button exactly the card's inner width
+  (244, 314, 500 px), no paragraph in the form; axe finds nothing on the 60 renders (sent page with
+  and without the flag, the manage page waiting, fitting and too big).
+- **4461i — The hidden full date** (4461c) is the date chip's own markup, `<span class="vh">,
+  {{ …|date:"l" }}, {{ …|date:"DATE_FORMAT" }}</span>`, right after the short date and before
+  `·&nbsp;`; no new message. A screen reader hears «Do 24.12., Donnerstag, 24. Dezember 2026 ·
+  14:00–17:00»; in English Django's date format gives «Thursday, Dec. 24, 2026», as on a chip. The
+  test renders `_date_chip.html` for the same session and finds its hidden span in the line. The
+  visible line and its height (26 px) do not change.
+- **4461j — The tour** (4461d) says «with Docker» the friendly page shows, and «without Docker, with
+  `DEBUG=1`» Django's own «Page not found (404)» (its heading, checked). No test: no test reads the
+  tour.
+- **4461k — Example twins** (4461e): `is_example=False` joins the one EXISTS query; the session
+  itself may be an example (its real twin still dates the subject). The README's «another coming
+  session» stays: «coming» already leaves examples out.
+- **4461l — The two tests of 4461f that had no fault to find** passed before their change, as the
+  code was right. Each was shown to catch, by a temporary change to views.py, what the old test let
+  through: the pending page paying its SUM twice (the old test measured only a confirmed page), and
+  no `?wait=` for an address already pending or cancelled (the old test knew only a confirmed one).
+  The query test measures against a confirmed page of the same session after a first visit of each
+  (`django_assert_max_num_queries(len(plain) + 1)`, exactly one query more, the one SUM), so it
+  does not pin the page's other queries; it is renamed
+  `test_would_wait_costs_one_query_and_only_on_a_pending_page`.
+- **4461m — The one translator comment** is messages.py's, which already names both places («in the
+  «My sign-ups» email and on the page to change a sign-up»); the manage page's comment becomes a
+  plain template comment pointing to it. The test reads the sources as makemessages does
+  (templatize for templates, the comment ending on the line before the message) and checks a
+  template's comment is seen. xgettext, run on the two files in the scratch folder, gives the
+  entry one `#.` block. locale/ is not touched: the entry loses its second comment when the main
+  session regenerates the catalogue.
+
+**Tests that moved:** test_waiting_list_says_so.py: `CONFIRM_BUTTON` (the form's new markup),
+`date_line` (with `full_date`), test_the_date_line_has_the_year_when_it_is_another_years,
+test_the_redirect_is_the_same_…, the query test (renamed); test_german_round89.py::
+test_the_sent_page_says_waiting_list_in_german (the German full date in the line). No pin, cap or
+hash moved; site.css and signup-bar.css untouched.
