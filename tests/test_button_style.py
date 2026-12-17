@@ -772,3 +772,230 @@ def test_the_main_buttons_are_the_ones_the_sheet_names(client):
     assert '<a class="button" href="{% url \'home\' %}">' in (ROOT / "theming/templates/theming/look_ended.html").read_text()
     base = BASE_HTML.read_text(encoding="utf-8")
     assert base.index('<button type="submit" name="language"') > base.index("</main>")
+
+
+# --- the editor: earlier looks, ready-made styles (Rulings 3909, 3923.7, 3932, 3941.1; plan task 5) ---
+
+from hashlib import sha256  # noqa: E402
+
+from tests.test_earlier_looks import MODERN, labels, row_buttons  # noqa: E402
+from tests.test_earlier_looks import page as editor_page  # noqa: E402
+from tests.test_two_colour_styles import ALPINE  # noqa: E402
+from theming.admin import _DIFFERENCES, _NOT_IN_A_STYLE  # noqa: E402
+
+BUTTON_LABELS = {"filled": "Filled buttons", "tinted": "Tinted buttons", "outlined": "Outlined buttons",
+                 "bold": "Bold buttons"}
+
+
+def test_the_earlier_look_labels_come_right_after_the_cards():
+    assert list(_DIFFERENCES) == ["background", "corners", "card_style", "buttons", "motion", "pattern", "edge",
+                                  "layout", "text_size", "dark_mode"]
+    with translation.override("en"):
+        assert {value: str(label) for value, label in _DIFFERENCES["buttons"].items()} == BUTTON_LABELS
+    source = (ROOT / "theming/admin.py").read_text(encoding="utf-8")
+    for label in BUTTON_LABELS.values():
+        assert f'pgettext_lazy("earlier look", "{label}")' in source  # Ruling 3932
+
+
+def test_after_a_styles_name_the_buttons_may_follow_the_cards():
+    """Ruling 3941.1: the ready-made styles do not set them, so their names do not say them."""
+    assert _NOT_IN_A_STYLE == ("card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size",
+                               "dark_mode")
+
+
+@pytest.mark.django_db
+def test_a_row_that_differs_in_the_buttons_says_so(admin_client):
+    set_appearance(**{**MODERN, "buttons": "bold"})
+    now = timezone.now()
+    EarlierLook.objects.create(**{**MODERN, "buttons": "tinted"}, used_until=now)
+    EarlierLook.objects.create(**{**MODERN, "corners": "round", "buttons": "outlined"},
+                               used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Modern · Club-colour header · Soft corners · Tinted buttons",
+                                    "Modern · Club-colour header · Round corners · Outlined buttons"]
+    first, second = row_buttons(editor_page(admin_client))
+    assert 'data-buttons="tinted"' in first and 'data-buttons="outlined"' in second
+    # Where no row differs in them, nothing is said.
+    EarlierLook.objects.filter(buttons="tinted").delete()
+    set_appearance(**{**MODERN, "buttons": "outlined"})
+    assert labels(admin_client) == ["Modern · Club-colour header · Round corners"]
+
+
+@pytest.mark.django_db
+def test_the_buttons_follow_the_cards_in_a_label(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "card_style": "bold", "buttons": "bold", "motion": "rise"},
+                               used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · Bold cards · Bold buttons · Rise"]
+
+
+@pytest.mark.django_db
+def test_after_a_styles_name_the_buttons_follow(admin_client):
+    set_appearance(**MODERN)
+    now = timezone.now()
+    EarlierLook.objects.create(**{**ALPINE, "buttons": "tinted"}, used_until=now)
+    EarlierLook.objects.create(**ALPINE, used_until=now - timedelta(hours=1))
+    assert labels(admin_client) == ["Alpine · Tinted buttons", "Alpine · Filled buttons"]
+    first, _second = row_buttons(editor_page(admin_client))
+    for name, value in {**ALPINE, "buttons": "tinted"}.items():
+        assert f'data-{name}="{value}"' in first
+
+
+@pytest.mark.django_db
+def test_an_unknown_button_style_in_history_is_shown_as_stored(admin_client):
+    set_appearance(**MODERN)
+    EarlierLook.objects.create(**{**MODERN, "buttons": "glossy"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Modern · Club-colour header · glossy"]
+
+
+@pytest.mark.django_db
+def test_an_own_styles_name_says_it_all(admin_client):
+    """Ruling 393: a look equal to a saved style is its name alone, the buttons included."""
+    set_appearance(**MODERN)
+    SavedStyle.objects.create(name="Kräftig", **{**MODERN, "buttons": "bold", "card_style": "bold"})
+    EarlierLook.objects.create(**{**MODERN, "buttons": "bold", "card_style": "bold"}, used_until=timezone.now())
+    assert labels(admin_client) == ["Kräftig"]
+
+
+# --- the editor's script (Ruling 3938) ------------------------------------------------------------
+
+EDITOR_JS = ROOT / "theming/static/theming/appearance-admin.js"
+LOOKS_LINE = ('const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", '
+              '"layout", "text_size", "dark_mode"];')
+
+
+def test_the_editor_script_sends_the_buttons_with_the_look():
+    """The one array drives the preview's address, the change listeners and the saved-style and
+    earlier-look buttons; nothing else in the file changes (17544 of 17550 bytes)."""
+    data = EDITOR_JS.read_bytes()
+    text = data.decode()
+    assert LOOKS_LINE in text
+    assert "// Ready-made styles set the heading font too and carry none of the other eight." in text
+    assert len(data) == 17544 <= 17550
+    assert sha256(data).hexdigest() == "e3125c4997214a2215c73e381d6cd52053e5525ce0ddb50153e0c0ecb47a59d7"
+
+
+# --- try a new look (Ruling 3939) -----------------------------------------------------------------
+
+from collections import Counter  # noqa: E402
+
+from tests.test_look_mix import CURRENT, GROUPS, OPTIONS, SEEDS, draws, needs_node, on_the_page  # noqa: E402
+
+MIX_JS = ROOT / "theming/static/theming/look-mix.js"
+
+
+def test_try_a_new_look_knows_the_buttons():
+    text = MIX_JS.read_text(encoding="utf-8")
+    assert 'shapes: ["corners", "card_style", "header", "pattern", "edge", "buttons"]' in text
+    assert ('      look.buttons = half("buttons", "filled");\n'
+            '      if (look.buttons == "bold" && look.card_style != "bold") look.buttons = "filled";') in text
+    assert MIX_JS.stat().st_size <= 8250  # Ruling 3953b: round 83's fixes took 8050, the buttons' draw on top (Ruling 3939: +250 on 7800)
+
+
+@needs_node
+def test_the_buttons_are_in_the_shapes_section():
+    assert GROUPS["shapes"][-1] == "buttons" and CURRENT["buttons"] == "filled"
+    assert OPTIONS["buttons"] == ["filled", "tinted", "outlined", "bold"]
+
+
+@needs_node
+def test_the_draw_gives_bold_buttons_only_with_bold_cards():
+    looks = draws(GROUPS)
+    assert all(look["card_style"] == "bold" for look in looks if look["buttons"] == "bold")
+    bold_cards = [look for look in looks if look["card_style"] == "bold"]
+    assert any(look["buttons"] == "bold" for look in bold_cards)
+
+
+@needs_node
+def test_the_draw_keeps_the_buttons_filled_about_half_the_time():
+    """Half the draws keep them filled; the other half picks one of the other three evenly, a bold
+    one turning filled without the bold cards: so filled 1/2 + 1/6 x 2/3, tinted and outlined a
+    sixth each, bold a sixth of the bold cards' third."""
+    looks = draws(GROUPS)
+    found = Counter(look["buttons"] for look in looks)
+    assert set(found) == set(OPTIONS["buttons"])
+    assert 0.53 * len(looks) < found["filled"] < 0.69 * len(looks), found
+    for value in ("tinted", "outlined"):
+        assert 0.11 * len(looks) < found[value] < 0.23 * len(looks), found
+    assert 0.02 * len(looks) < found["bold"] < 0.1 * len(looks), found
+
+
+@needs_node
+def test_only_the_buttons_left_to_draw():
+    """Every other shape held to the form's: a press brings tinted or outlined buttons, never bold
+    with soft cards; with the bold cards bold too."""
+    options = {**OPTIONS, "corners": ["soft"], "card_style": ["soft"], "header": ["light"], "pattern": ["none"],
+               "edge": ["straight"]}
+    looks = draws(["shapes"], options=options, seeds=SEEDS[:200])
+    assert {look["buttons"] for look in looks} == {"tinted", "outlined"}
+    current = {**CURRENT, "card_style": "bold"}
+    looks = draws(["shapes"], current=current, options={**options, "card_style": ["bold"]}, seeds=SEEDS[:300])
+    assert {look["buttons"] for look in looks} == {"tinted", "outlined", "bold"}
+
+
+@needs_node
+def test_a_kept_shapes_section_keeps_the_buttons():
+    current = {**CURRENT, "card_style": "bold", "buttons": "bold"}
+    for look in draws(["colours", "letters"], current=current, seeds=SEEDS[:200]):
+        assert (look["card_style"], look["buttons"]) == ("bold", "bold")
+
+
+@needs_node
+def test_a_press_changes_the_buttons_and_back_puts_them_back():
+    options = {**OPTIONS, "corners": ["soft"], "card_style": ["soft"], "header": ["light"], "pattern": ["none"],
+               "edge": ["straight"]}
+    begin, _kept, _kept_too, pressed, back = on_the_page(
+        [["tick", "colours", True], ["tick", "letters", True], ["mix"], ["back"]], options=options)
+    assert pressed["values"]["buttons"] in ("tinted", "outlined")
+    assert ["buttons", "change", True] in pressed["events"]
+    assert back["values"] == begin["values"] == CURRENT
+    assert ["buttons", "change", True] in back["events"]
+
+
+# --- the editor's pictures (Ruling 3933) ------------------------------------------------------------
+
+from tests.test_look_thumb import BASE as THUMB_BASE  # noqa: E402
+from tests.test_look_thumb import SHEET as THUMB_SHEET  # noqa: E402
+from tests.test_look_thumb import classes, properties, rule  # noqa: E402
+from theming.palette import BLACK, WHITE, build_palettes, button_tint  # noqa: E402
+from theming.presets import PRESETS  # noqa: E402
+from theming.thumbs import look_thumb, preset_thumbs  # noqa: E402
+
+
+def test_a_filled_or_unknown_style_draws_the_picture_as_before():
+    before = look_thumb({name: value for name, value in THUMB_BASE.items() if name != "buttons"})
+    for value in ("filled", "glossy", "", None, "url(x)"):
+        assert look_thumb({**THUMB_BASE, "buttons": value}) == before
+    assert "thumb-button" not in before["classes"] and "fill" not in before["vars"]
+
+
+@pytest.mark.parametrize("background", ["plain", "tinted", "glow", "paper"])
+@pytest.mark.parametrize("dark_mode", ["auto", "on"])
+def test_each_style_draws_the_bar_in_its_colours(background, dark_mode):
+    look = {**THUMB_BASE, "accent": "#e4572e", "header": "colour", "background": background, "dark_mode": dark_mode}
+    light, dark = build_palettes("#e4572e", tinted=background == "tinted", coloured_header=True,
+                                 glow=background == "glow")
+    palette, towards = (dark, WHITE) if dark_mode == "on" else (light, BLACK)
+    tint, _hover, _ink = button_tint(palette, towards, background == "paper")
+    expected = {"tinted": {"fill": tint},
+                "outlined": {"fill": palette.card, "ring": palette.edge},
+                "bold": {"fill": palette.accent, "ring": palette.text, "drop": palette.edge}}
+    for style, colours in expected.items():
+        found = look_thumb({**look, "buttons": style})
+        assert "thumb-button" in classes(found)
+        drawn = properties(found)
+        assert {name: drawn[name] for name in ("fill", "ring", "drop") if name in drawn} == colours
+        assert drawn["accent"] == palette.accent  # the club colour itself as before
+
+
+def test_the_ready_made_pictures_are_filled():
+    for preset, picture in zip(PRESETS, preset_thumbs(), strict=True):
+        assert "buttons" not in preset
+        assert "thumb-button" not in picture["classes"] and "--thumb-fill" not in picture["vars"]
+
+
+def test_the_bar_rule_fits_the_sheets_cap():
+    """The builder's Ruling 3950f: one rule in the bar's own colours, within the sheet's 3800 bytes."""
+    assert rule(".thumb-button .thumb-bar") == (
+        "background:var(--thumb-fill);box-shadow:inset 0 0 0 1px var(--thumb-ring,#0000),"
+        "1px 1px var(--thumb-drop,#0000)")
+    assert len(THUMB_SHEET.read_bytes()) <= 3800

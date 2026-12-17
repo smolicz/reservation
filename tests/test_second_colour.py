@@ -650,7 +650,7 @@ def test_the_pure_functions_are_exported_for_node_only():
 def test_the_script_handles_the_second_colour_apart_from_the_looks():
     text = SCRIPT.read_text(encoding="utf-8")
     # The looks array and its pinned strings stay as they are (§8.8); round 28 added the heading font.
-    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in text
+    assert 'const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in text
     assert 'params.set("second_colour", second.value);' in text
     assert ".appearance-second-none" in text
     # A ready-made style clears it (data-second_colour=""), an earlier look sets its own.

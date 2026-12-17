@@ -16,14 +16,14 @@ SCRIPT = ROOT / "theming/static/theming/look-mix.js"
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
 
 GROUPS = {"colours": ["accent", "second_colour", "background"], "letters": ["font", "heading_font"],
-          "shapes": ["corners", "card_style", "header", "pattern", "edge"]}  # the edge since round 61 (Ruling 1710)
+          "shapes": ["corners", "card_style", "header", "pattern", "edge", "buttons"]}  # the edge since round 61 (Ruling 1710), the buttons since round 84 (Ruling 3939)
 TEN = [name for names in GROUPS.values() for name in names]
 # The form's options, as the page reads them from each select.
 OPTIONS = {name: [value for value, _label in Appearance._meta.get_field(name).choices]
            for name in TEN if name not in ("accent", "second_colour")}
 CURRENT = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
            "heading_font": "same", "corners": "soft", "card_style": "soft", "header": "light", "pattern": "none",
-           "edge": "straight"}
+           "edge": "straight", "buttons": "filled"}
 # Ruling 1307: (text, heading); "same" where the heading is the text font.
 PAIRS = {("standard", "same"), ("standard", "classic"), ("standard", "modern"), ("standard", "rounded"),
          ("rounded", "same"), ("modern", "same"), ("modern", "classic"), ("classic", "same"),
@@ -376,9 +376,10 @@ def test_the_ticks_say_the_german_section_headings(admin_client):
 # --- the script on the page (Rulings 1311, 1314, 1322, 1326, 1328, 1333) ------------------------
 
 def test_the_script_is_small():
-    # Rulings 3852a (twin swatches count once) and 3852c (no pale cream) raised the cap to 8050; 7800 by Ruling
-    # 3804 (round 83, the logo's colours), 5500 by Ruling 1710, 1328 and 1346 before.
-    assert 0 < SCRIPT.stat().st_size <= 8050
+    # Ruling 3953b (round 84 merged onto round 83's fixes, the buttons' draw): 8250; Rulings 3852a (twin swatches
+    # count once) and 3852c (no pale cream) raised it to 8050; 7800 by Ruling 3804 (round 83, the logo's colours),
+    # 5500 by Ruling 1710, 1328 and 1346 before.
+    assert 0 < SCRIPT.stat().st_size <= 8250
 
 
 def literals(text):
@@ -710,7 +711,8 @@ def test_the_draw_gives_a_coloured_header_any_shape_half_the_time():
 def test_an_edge_under_a_light_header_counts_as_straight():
     """Only the shapes free and nothing else to draw: a stored wave under a light header looks
     like the straight edge drawn, so no press brings a new look."""
-    options = {**OPTIONS, "corners": ["soft"], "card_style": ["soft"], "header": ["light"], "pattern": ["none"]}
+    options = {**OPTIONS, "corners": ["soft"], "card_style": ["soft"], "header": ["light"], "pattern": ["none"],
+               "buttons": ["filled"]}  # round 84: the buttons held too (Ruling 3939)
     assert draws(["shapes"], current={**CURRENT, "edge": "wave"}, options=options, seeds=SEEDS[:50]) == [None] * 50
     # With the club-colour header the same press draws a shape: the straight edge is the form's.
     options = {**options, "header": ["colour"]}
@@ -749,7 +751,10 @@ FROZEN = {"background": ["plain", "tinted", "glow", "paper"],
           "heading_font": ["same", "standard", "rounded", "classic", "modern", "legible"],
           "corners": ["square", "soft", "round"], "card_style": ["soft", "outline", "bold"],
           "header": ["light", "colour"], "pattern": ["none", "dots", "waves", "confetti"],
-          "edge": ["straight", "curve", "slant", "wave"]}
+          "edge": ["straight", "curve", "slant", "wave"],
+          # Round 84: a form that offers only filled buttons draws no random number for them
+          # (Ruling 3939), so the sequence below is round 83's, each look also filled.
+          "buttons": ["filled"]}
 # The sha256 of the 1200 seeded looks as the script drew them before round 83.
 BEFORE = {("colours", "letters", "shapes"): "cb1709aba390b42a5608fe4b0f2e788c9c179b1ad7552cf404b580237c6aa8c6",
           ("colours",): "66a49f05bcac747a246780e50eca89cc85022607a5dbc929e8d14e66dbf8eaf9"}
@@ -790,7 +795,8 @@ def test_without_the_logo_the_draw_is_as_before(free):
     """Ruling 3802: the tick off, or no colour to lend, draws exactly as before, the same random
     sequence included; an empty logo is no logo."""
     plain = draws(free, options=FROZEN)
-    assert digest(plain) == BEFORE[free]
+    assert {look["buttons"] for look in plain} == {"filled"}
+    assert digest([{name: value for name, value in look.items() if name != "buttons"} for look in plain]) == BEFORE[free]
     assert draws(free, options=FROZEN, logo=[]) == plain
 
 

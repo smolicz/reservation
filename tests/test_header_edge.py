@@ -676,8 +676,8 @@ EDITOR_JS = ROOT / "theming/static/theming/appearance-admin.js"
 
 
 def test_the_earlier_look_labels_come_right_after_the_pattern():
-    assert list(_DIFFERENCES) == ["background", "corners", "card_style", "motion", "pattern", "edge", "layout",
-                                  "text_size", "dark_mode"]
+    assert list(_DIFFERENCES) == ["background", "corners", "card_style", "buttons", "motion", "pattern", "edge",
+                                  "layout", "text_size", "dark_mode"]  # the buttons after the cards (Ruling 3931)
     with translation.override("en"):
         assert {value: str(label) for value, label in _DIFFERENCES["edge"].items()} == EDGE_LABELS
     source = (ROOT / "theming/admin.py").read_text(encoding="utf-8")
@@ -735,18 +735,19 @@ def test_the_ready_made_buttons_leave_the_edge_alone(admin_client):
 def test_the_editor_script_sends_the_edge_with_the_look():
     data = EDITOR_JS.read_bytes()
     text = data.decode()
-    assert ('const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", '
+    assert ('const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
             '"text_size", "dark_mode"];') in text
-    assert "// Ready-made styles set the heading font too and carry none of the other seven." in text
-    assert len(data) == 17533 <= 17550  # re-pinned by Rulings 3052a, 3052d (Rulings 3022, 2652, 2365, 2725, 2750b before); Ruling 3052d raised the cap (3002 before)
-    assert sha256(data).hexdigest() == "fdc385eb620c847a452ebf1e3991c62800657f083951a62822c0bd74dc029052"
+    assert "// Ready-made styles set the heading font too and carry none of the other eight." in text
+    assert len(data) == 17544 <= 17550  # re-pinned by Ruling 3938 (Rulings 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before); Ruling 3052d raised the cap (3002 before)
+    assert sha256(data).hexdigest() == "e3125c4997214a2215c73e381d6cd52053e5525ce0ddb50153e0c0ecb47a59d7"
 
 
 def test_try_a_new_look_knows_the_edge():
     """Ruling 1710: in «Shapes and header», after the pattern; the script within its new cap."""
     script = ROOT / "theming/static/theming/look-mix.js"
     text = script.read_text(encoding="utf-8")
-    assert 'shapes: ["corners", "card_style", "header", "pattern", "edge"]' in text
+    assert 'shapes: ["corners", "card_style", "header", "pattern", "edge", "buttons"]' in text  # the buttons last (Ruling 3939)
     assert 'half("edge", "straight", look.header == "colour")' in text
-    # Rulings 3852a and 3852c raised the cap for twin swatches and pale creams (7800 by Ruling 3804, 5500 before).
-    assert script.stat().st_size <= 8050
+    # Ruling 3953b raised the cap to 8250 for the buttons' draw (round 84) on top of Rulings 3852a and 3852c's 8050
+    # for twin swatches and pale creams (7800 by Ruling 3804, 5500 before).
+    assert script.stat().st_size <= 8250

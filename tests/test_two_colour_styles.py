@@ -238,7 +238,7 @@ def test_the_script_takes_both_fields_from_any_button_and_says_so():
     script = (ROOT / "theming/static/theming/appearance-admin.js").read_text(encoding="utf-8")
     # No code change: the loop sets the heading font from data-heading_font, and the second
     # colour is set when the button carries none ("") or six digits.
-    assert 'const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in script
+    assert 'const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", "text_size", "dark_mode"];' in script
     assert 'if (own === "" || sixDigits.test(own)) {\n          second.value = own;' in script
     # The comments no longer say that styles clear them.
     assert "styles clear it" not in script

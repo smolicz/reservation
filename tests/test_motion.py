@@ -543,7 +543,7 @@ from tests.test_earlier_looks import MODERN, labels  # noqa: E402
 from theming.presets import PRESETS  # noqa: E402
 
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
-SCRIPT_SHA256 = "fdc385eb620c847a452ebf1e3991c62800657f083951a62822c0bd74dc029052"  # re-pinned by Rulings 3052a, 3052d (Rulings 3022, 2652, 2365, 2725, 2750b before)
+SCRIPT_SHA256 = "e3125c4997214a2215c73e381d6cd52053e5525ce0ddb50153e0c0ecb47a59d7"  # re-pinned by Ruling 3938 (Rulings 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
 
 
 def test_the_preview_takes_the_three_values():
@@ -593,15 +593,15 @@ def test_the_labels_are_msgids_with_the_earlier_look_context():
     with translation.override("en"):
         assert {value: str(label) for value, label in _DIFFERENCES["motion"].items()} == {
             "none": "No motion", "fade": "Fade in", "rise": "Rise"}
-    # Ruling 644: right after the card style, in the look's order.
+    # Ruling 644: after the card style, in the look's order; since round 84 the buttons between (Ruling 3931).
     names = list(_DIFFERENCES)
-    assert names.index("motion") == names.index("card_style") + 1 < names.index("pattern")
+    assert names.index("motion") == names.index("buttons") + 1 == names.index("card_style") + 2 < names.index("pattern")
 
 
 def test_no_ready_made_style_sets_the_motion():
     from theming.admin import _NOT_IN_A_STYLE
 
-    assert _NOT_IN_A_STYLE.index("motion") == _NOT_IN_A_STYLE.index("card_style") + 1
+    assert _NOT_IN_A_STYLE.index("motion") == _NOT_IN_A_STYLE.index("buttons") + 1 == _NOT_IN_A_STYLE.index("card_style") + 2  # Ruling 3931
     assert all("motion" not in preset for preset in PRESETS)
 
 
@@ -632,14 +632,14 @@ def test_the_motion_is_named_only_when_it_differs(admin_client):
 
 def test_the_script_follows_the_motion_and_a_ready_made_style_keeps_it():
     script = SCRIPT.read_text(encoding="utf-8")
-    assert ('const looks = [...names, "heading_font", "card_style", "motion", "pattern", "edge", "layout", '
+    assert ('const looks = [...names, "heading_font", "card_style", "buttons", "motion", "pattern", "edge", "layout", '
             '"text_size", "dark_mode"];') in script
-    assert "// Ready-made styles set the heading font too and carry none of the other seven." in script
+    assert "// Ready-made styles set the heading font too and carry none of the other eight." in script
     # Ruling 645: no note about the device's own setting, so no media query in the script.
     assert "matchMedia" not in script and "reduced-motion" not in script
 
 
 def test_the_script_is_pinned_and_within_its_cap():
     data = SCRIPT.read_bytes()
-    assert len(data) == 17533 and sha256(data).hexdigest() == SCRIPT_SHA256  # Rulings 3052a, 3052d (Rulings 3022, 2652, 2365, 2725, 2750b before)
+    assert len(data) == 17544 and sha256(data).hexdigest() == SCRIPT_SHA256  # Ruling 3938 (Rulings 3052a, 3052d, 3022, 2652, 2365, 2725, 2750b before)
     assert len(data) <= 17550  # Ruling 3052d raised it to 17550 (Ruling 3002 to 17500, Ruling 2365 to 17000); Ruling 653: no cap moves; Rulings 915, 1425, 1347 and 1807 raised it

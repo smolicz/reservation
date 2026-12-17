@@ -1,7 +1,7 @@
 "use strict";
 // Try a new look (round 57); its words come from the page.
 (function () {
-const GROUPS = { colours: ["accent", "second_colour", "background"], letters: ["font", "heading_font"], shapes: ["corners", "card_style", "header", "pattern", "edge"] };
+const GROUPS = { colours: ["accent", "second_colour", "background"], letters: ["font", "heading_font"], shapes: ["corners", "card_style", "header", "pattern", "edge", "buttons"] };
 // Text and heading fonts that go together (Ruling 1307).
 const PAIRS = "standard-same/standard-classic/standard-modern/standard-rounded/rounded-same/modern-same/modern-classic/classic-same/legible-same/legible-classic/legible-modern";
 
@@ -52,6 +52,8 @@ function draw(current, free, options, random, logo = []) {
       for (const name of GROUPS.shapes.slice(0, 3)) look[name] = pick(options[name]);
       look.pattern = half("pattern", "none");
       look.edge = half("edge", "straight", look.header == "colour");
+      look.buttons = half("buttons", "filled");
+      if (look.buttons == "bold" && look.card_style != "bold") look.buttons = "filled"; // bold only with the bold cards (Ruling 3939)
     }
     // New as seen: a heading font equal to the text font is "same" (Ruling 1344), an unseen edge straight (1710).
     const seen = (l, n) => (n == "heading_font" && l.font == l[n] ? "same" : n == "edge" && l.header != "colour" ? "straight" : l[n]);

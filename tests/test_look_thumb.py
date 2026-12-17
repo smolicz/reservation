@@ -17,11 +17,12 @@ BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font":
 # Every class the picture may carry (Ruling 2530; the dark palette's, 2562).
 CLASSES = {"thumb-rounded", "thumb-classic", "thumb-modern", "thumb-legible", "thumb-light",
            "thumb-curve", "thumb-slant", "thumb-wave", "thumb-outline", "thumb-bold", "thumb-glow",
-           "thumb-dark"}
+           "thumb-dark", "thumb-button"}  # the bar in its button style (Ruling 3950f)
 # Every custom property, in this order, each a colour or a length from the table.
-PROPERTY = re.compile(r"--thumb-(bg|glow-a|glow-b|band|line|card|text|accent|second|radius):"
+PROPERTY = re.compile(r"--thumb-(bg|glow-a|glow-b|band|line|card|text|accent|fill|ring|drop|second|radius):"
                       r"(#[0-9a-f]{6}|[248]px)")
-ORDER = ["bg", "glow-a", "glow-b", "band", "line", "card", "text", "accent", "second", "radius"]
+ORDER = ["bg", "glow-a", "glow-b", "band", "line", "card", "text", "accent", "fill", "ring", "drop", "second",
+         "radius"]
 
 
 def thumb(**changes):
@@ -711,7 +712,7 @@ def test_forced_colours_draw_no_backplate_behind_the_letters():
 def test_every_class_and_property_it_draws_is_one_the_picture_carries():
     drawn = set(re.findall(r"\.(thumb-[a-z]+)", css())) - {"thumb-band", "thumb-card", "thumb-bar", "thumb-dot"}
     assert drawn == CLASSES
-    used = set(re.findall(r"var\(--thumb-([a-z-]+)\)", css())) - {"edge"}
+    used = set(re.findall(r"var\(--thumb-([a-z-]+)[,)]", css())) - {"edge"}  # a fallback after a comma (Ruling 3950f)
     assert used == set(ORDER)
 
 

@@ -6,7 +6,7 @@ from functools import cache
 from types import MappingProxyType
 
 from theming.models import Appearance, normalise_heading
-from theming.palette import build_palettes, normalize_hex
+from theming.palette import BLACK, WHITE, build_palettes, button_tint, normalize_hex
 from theming.presets import PRESETS
 from theming.theme import DEFAULT_ACCENT, FONT_STACKS, edge_of, second_colour_of
 
@@ -19,14 +19,18 @@ FONTS = {"rounded": "thumb-rounded", "classic": "thumb-classic", "modern": "thum
 # Soft cards are the picture's own.
 CARDS = {"outline": "thumb-outline", "bold": "thumb-bold"}
 EDGES = {"curve": "thumb-curve", "slant": "thumb-slant", "wave": "thumb-wave"}
+# The bar, the picture's button, in its style (Rulings 3933, 3950f): its fill, its line and its
+# offset shadow, drawn by one rule; filled is the picture's own.
+BUTTONS = ("tinted", "outlined", "bold")
 
 
 def look_thumb(values: dict) -> dict:
     """The picture of ``values``: a look's fields as a button's row holds them, or a ready-made
-    style's seven, drawn with the defaults for the rest (soft cards, a straight edge, the light
-    palette). ``vars`` is the ``style`` attribute, each property a ``#rrggbb`` from the palette or
-    a length from RADII; ``classes`` names the letters, the light header, the edge, the cards, the
-    glow and the dark palette; ``second`` whether there is a second colour's dot."""
+    style's seven, drawn with the defaults for the rest (soft cards, a straight edge, filled
+    buttons, the light palette). ``vars`` is the ``style`` attribute, each property a ``#rrggbb``
+    from the palette or a length from RADII; ``classes`` names the letters, the light header, the
+    edge, the cards, the buttons, the glow and the dark palette; ``second`` whether there is a
+    second colour's dot."""
     try:
         accent = normalize_hex(values.get("accent"))
     except ValueError:
@@ -49,6 +53,15 @@ def look_thumb(values: dict) -> dict:
         colours += [("glow-a", palette.glow_a or palette.bg), ("glow-b", palette.glow_b or palette.bg)]
     colours += [("band", palette.header), ("line", palette.edge), ("card", palette.card),
                 ("text", palette.text), ("accent", palette.accent)]
+    buttons = values.get("buttons")
+    if buttons == Appearance.ButtonStyle.TINTED:  # the pages' own tint (Ruling 3930)
+        tint, _hover, _ink = button_tint(palette, WHITE if always_dark else BLACK,
+                                         background == Appearance.Background.PAPER)
+        colours.append(("fill", tint))
+    elif buttons == Appearance.ButtonStyle.OUTLINED:  # the card through it, a line as the pages'
+        colours += [("fill", palette.card), ("ring", palette.edge)]
+    elif buttons == Appearance.ButtonStyle.BOLD:  # a line in the text colour, a shadow as the pages'
+        colours += [("fill", palette.accent), ("ring", palette.text), ("drop", palette.edge)]
     if second:
         colours.append(("second", palette.second))
     colours.append(("radius", RADII.get(values.get("corners"), RADII["soft"])))
@@ -57,6 +70,7 @@ def look_thumb(values: dict) -> dict:
         None if coloured else "thumb-light",
         EDGES.get(edge),
         CARDS.get(values.get("card_style")),
+        "thumb-button" if buttons in BUTTONS else None,
         "thumb-glow" if glow else None,
         "thumb-dark" if always_dark else None,  # the dark pages' lines and shadows (Ruling 2562)
     ]
