@@ -448,3 +448,109 @@ def test_the_stand_in_is_a_whole_transparent_picture():
         assert picture.info["transparency"] == picture.getpixel((0, 0))
         assert picture.convert("RGBA").getpixel((0, 0))[3] == 0
 
+
+# The editor in Chromium (Playwright for node), signed in as the client's user, on the live server.
+IN_CHROMIUM = r"""
+const { chromium } = require("playwright");
+const [base, session, body, data] = process.argv.slice(1);
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1024, height: 900 }, locale: "en-GB" });
+    await context.addCookies([{ name: "sessionid", value: session, url: base }]);
+    const page = await context.newPage();
+    // Waits for a state, at most 5 s; the caller asserts on what it then finds.
+    const settle = (check, arg) => page.waitForFunction(check, arg, { timeout: 5000 }).catch(() => null);
+    const run = new Function("page", "base", "data", "settle", "return (async () => {" + body + "})();");
+    console.log(JSON.stringify(await run(page, base, JSON.parse(data), settle)));
+  } finally {
+    await browser.close();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
+"""
+
+
+def _chromium_ready():
+    node = shutil.which("node")
+    probe = 'process.exit(require("fs").existsSync(require("playwright").chromium.executablePath()) ? 0 : 1)'
+    try:
+        return bool(node) and subprocess.run([node, "-e", probe], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+needs_chromium = pytest.mark.skipif(not _chromium_ready(), reason="Playwright's Chromium for node is not installed")
+
+
+def in_chromium(live_server, client, body, **data):
+    """Runs `body`, the inside of an async function of `page`, `base`, `data` and `settle`; its result."""
+    out = subprocess.run(["node", "-e", IN_CHROMIUM, live_server.url, client.cookies["sessionid"].value, body,
+                          json.dumps(data)], capture_output=True, text=True, timeout=180)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+def two_colour_png():
+    """A logo with two strong colours, red and blue, so the editor finds swatches in it."""
+    picture = Image.new("RGB", (64, 64), (200, 30, 40))
+    picture.paste((30, 60, 200), (32, 0, 64, 64))
+    out = io.BytesIO()
+    picture.save(out, "PNG")
+    return out.getvalue()
+
+
+BACK_WITH_FILES = r"""
+await page.goto(base + data.change);
+await page.waitForFunction(() => document.querySelector(".appearance-picker"));  // the script has run
+// Back puts the chosen files back without an event: the events setInputFiles sends are swallowed.
+await page.evaluate(() => {
+  window.swallow = (event) => event.target.type === "file" && event.stopImmediatePropagation();
+  addEventListener("input", swallow, true);
+  addEventListener("change", swallow, true);
+});
+const file = (name) => ({ name, mimeType: "image/png", buffer: Buffer.from(data.png, "base64") });
+await page.setInputFiles("#id_logo_upload", file("logo.png"));
+await page.setInputFiles("#id_cover_upload", file("cover.png"));
+await page.evaluate(() => {
+  removeEventListener("input", swallow, true);
+  removeEventListener("change", swallow, true);
+});
+const asked = () => page.evaluate(() => [...document.querySelectorAll("iframe[data-preview-mode]")].map((frame) => {
+  const params = new URL(frame.src, location.href).searchParams;
+  return [frame.hasAttribute("data-fit-height") ? "email" : frame.dataset.previewMode, params.get("logo"), params.get("cover")];
+}));
+const rows = () => page.evaluate(() => [...document.querySelectorAll(".field-accent .appearance-logo-colours")]
+  .map((row) => row.firstChild.textContent));
+const kept = await page.evaluate(() => ["logo_upload", "cover_upload"].map((name) => document.getElementById("id_" + name).value));
+const before = [await asked(), await rows()];
+await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+const after = await asked();
+await settle(() => document.querySelectorAll(".field-accent .appearance-logo-colours").length === 2);
+// The light page's header shows the file itself once the frame has loaded.
+await settle(() => document.querySelector("iframe[data-preview-mode=light]").contentDocument
+  ?.querySelector("[data-pick=logo]")?.src.startsWith("blob:"));
+const header = await page.evaluate(() => document.querySelector("iframe[data-preview-mode=light]").contentDocument
+  ?.querySelector("[data-pick=logo]")?.src.slice(0, 5) ?? null);
+return { kept, before, after, rows: await rows(), header };
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_a_file_kept_after_back_reaches_the_previews_and_the_swatches(live_server, admin_client):
+    """Ruling 3052a: Chrome and Firefox keep a chosen file in its box when the person comes back
+    to the editor, and Chromium puts it back without an event. The pageshow handler (Ruling 1343)
+    skipped file boxes, so the previews and the logo's swatches forgot the file the box showed. A
+    file box unlike its default (empty) now gets a change event, as every other field gets its own."""
+    set_appearance(club_name="FC Sonnenberg", welcome_text="Hello")
+    png = base64.b64encode(two_colour_png()).decode()
+    seen = in_chromium(live_server, admin_client, BACK_WITH_FILES, change=CHANGE_URL, png=png)
+    assert seen["kept"] == ["C:\\fakepath\\logo.png", "C:\\fakepath\\cover.png"]
+    # Swallowed: nothing knew of the files before the pageshow.
+    assert seen["before"] == [[["light", None, None], ["dark", None, None], ["email", None, None]], []]
+    assert seen["after"] == [["light", "new", "new"], ["dark", "new", "new"], ["email", "new", None]]
+    assert seen["rows"] == ["From your logo:", "From your cover picture:"]
+    assert seen["header"] == "blob:"

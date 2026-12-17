@@ -393,9 +393,8 @@
     presets.hidden = false;
   }
 
-  // After the browser's Back, Chromium puts the last values back without an event; each
-  // field that differs from the page as sent tells the rest, as a change by hand would
-  // (Ruling 1343).
+  // After Back, Chromium puts the last values back without an event, a chosen file too;
+  // each field unlike the page as sent tells the rest, as by hand (Rulings 1343, 3052a).
   addEventListener("pageshow", function () {
     for (const own of form.elements) {
       if (!own.name) {
@@ -406,9 +405,9 @@
       const first = Math.max(0, options.findIndex((o) => o.defaultSelected));
       const moved = own.multiple ? options.some((o) => o.selected !== o.defaultSelected)
         : own.options ? own.selectedIndex !== first
-        : box ? own.checked !== own.defaultChecked : own.type !== "file" && own.value !== own.defaultValue;
+        : box ? own.checked !== own.defaultChecked : own.value !== own.defaultValue;
       if (moved) {
-        own.dispatchEvent(new Event(own.options || box ? "change" : "input", { bubbles: true }));
+        own.dispatchEvent(new Event(own.options || box || own.files ? "change" : "input", { bubbles: true }));
       }
     }
   });
