@@ -190,3 +190,88 @@ dark mode and axe all held from 768 to 1440 px. Its findings, ruled:
   `tests/test_german_round63.py` says «four chips».
 - **3452j — the editor's preview stays one column (accepted).** Its page frames are never
   60rem wide, so organisers see the phone layout there, as before.
+
+### What the fixes decided (Rulings 3452k–3452r)
+
+- **3452k — the bar's script (3452a, 3452e).** The bar hides only while the form is within
+  16 px of the window and the bar is not `document.activeElement`. The observer keeps its last
+  entry's answer and the bar's `blur` asks again. The script is exactly 500 bytes, so the cap
+  rose from 450 to 500 (`test_the_bars_script_stays_within_500_bytes`). It uses
+  `seen[seen.length - 1]`, and a test finds no `.at(` in it. At 390 px, with the window ending
+  40 px above the form, Tab from «Add to calendar» onto the bar scrolls the page and brings the
+  form in, and the bar stays visible and focused. Enter brings the form into the window's top
+  half, and Tab into the form hides the bar. With the old script focus fell to the body.
+- **3452l — the sticky button's look (3452b).** From 60rem the card's submit button is
+  `position: sticky; bottom: 0`. Chromium narrows a sticky box by its scroller's padding, so the
+  button rests 1.25rem above the card's inner edge, where it always sat.
+  - **How it is drawn.** The button's own `0 0 0 .75rem var(--card)` shadow fills round its
+    corners (the pill buttons included). Its `::before` (`inset: -2px; z-index: -1`) casts two
+    square shadows: one in the card's colour covers the card's padding beside and below the
+    button, and the other, 1px higher in `var(--border)`, shows as a 1px line about .75rem above
+    the button, from edge to edge.
+  - **Why shadows.** They are ink, so they add no scrollable overflow and do not depend on the
+    1.5px border, which Chromium snaps to whole device pixels. A pseudo-element with a real size
+    gave a horizontal scrollbar, and one placed by the border let a strip of text peek out.
+  - **When the line shows.** The card is a `container-type: scroll-state` container. The line
+    takes `var(--border)` (through `--more`) only while the card says more of it is below. Where
+    it says nothing is (at its end, or a short card), neither line nor band is drawn. A short
+    card at 1280×900 is drawn as before, within two levels on the sticky layer's edge pixels, in
+    soft, outlined and bold cards, light and dark, and soft and round corners.
+  - **Other browsers.** A browser without scroll-state queries (Safari and Firefox today) keeps
+    the band and draws no line, so a short card there shows no line either. Forced colours drop
+    the shadows; the button stays opaque. Print is untouched, because the sheet is
+    `@media screen`.
+  - **Focus.** The card's `scroll-padding-bottom` is 6.5rem: 1.25rem of padding, the 3.25rem
+    button, the .75rem band, and about 1.25rem more. Chromium scrolls a focused box only until
+    its caret's line is clear, and ignores `scroll-margin`, so a tall answer box shows its top
+    48 px above the band, not all of it. At 1440×780 in German with a question (bold cards) and
+    at 1366×657 in English, fresh and after a failed sign-up, every field Tab reaches clears the
+    band, the last one is the answer, and the button is wholly inside the card's visible box. At
+    the card's end the button is at its static place, with no line. Both cases pass the same
+    checks with larger text.
+  - **Size.** session-columns.css grew from 846 to 1585 bytes, so the cap is 1600, the least
+    step of 50 (`test_the_columns_sheet_stays_within_1600_bytes`).
+- **3452m — the card at load (as before).** At 1440×780 a fresh page draws the card from 105
+  to 853 px, so its foot, and the button with it, is below the window until the page scrolls by
+  the header (about 90 px). The card then sticks at 16–764 px with the button at 690–742 px, and
+  133 px left to scroll inside it. After a failed sign-up, `#signup` puts the card at the top at
+  once. This was so before round 79's review and is left as it is.
+- **3452n — the date steps, measured (3452c).**
+  - **The rules.** `@container (width < 40rem)` hides the fourth chip and
+    `@container (width < 30rem)` the third, where «All N dates» is there.
+  - **Chip widths.** These were measured with Inter, the widest font found here. The widest
+    English chip with a year is 153.8 px («Wed 28 May 2030»; the bundled fonts reach 146–148
+    px), and the widest German chip is 133.6 px («Mo 28.10.2030»). With 8 px gaps, four chips
+    take 639.1 px (39.94rem) and three take 477.3 px (29.83rem).
+  - **The sweep.** We swept 768 to 1440 px at every pixel, in English and German, normal and
+    larger text, with three programmes (across a new year, next May, Mondays).
+    - The old steps (30/20rem) wrapped from 768 px up to 964–1055 px, depending on the
+      programme and language, and up to 1185 px with larger text.
+    - The review's 35/26rem still wrapped at 977–1055 px in English, and at 960–1003 and
+      1099–1185 px with larger text.
+    - With 40/30rem nothing wraps. Four chips show from 1056 px, or 1188 px with larger text;
+      three show in one column (768–959 px); two show with larger text at 960–1007 px.
+  - **Phones.** On phones up to 511 px wide (wider with larger text) two chips now show
+    beside «All N dates», where three showed before. This holds for German chips without a
+    year too.
+  - **Size.** dates.css is 1918 of its 2000 bytes.
+- **3452o — `?dates=all` (3452d).** Only that exact value opens «All N dates», as a server-side
+  `open`. `All`, `1`, empty, `date=all` and `all ` change nothing. The page is otherwise the
+  same byte for byte, except the language switch's way back, which keeps the question, so the
+  dates stay open in the other language. With four other dates or fewer there is no «All N
+  dates», and the question changes nothing.
+- **3452p — the picture's `sizes` (3452g).** Open and full sessions, the ones with a card and
+  two columns, ask for `(min-width: 60rem) min(45rem, calc(100vw - 26rem))` first. The other
+  states keep one column and the old `sizes`. Lengths in `sizes` use the browser's own 16 px rem,
+  so 45rem covers the 720 px that larger text draws. At 960, 1100, 1280 and 1440 px, in normal
+  and larger text, Chromium asks for min(720, width − 416) px and never draws wider than what it
+  asked for. At 1440 px it draws 640 px (720 with larger text). With the old `sizes`, at 1100
+  px it asked for 544 and drew 640.
+- **3452q — pinned pages.** No pinned page has a «+N more» link or a picture, and the new rules
+  are in sheets the pinned pages only link to, so no hash changed and `before_round_79` is as
+  it was.
+- **3452r — left for later.**
+  - **Three chips on phones.** Steps that knew whether a chip carries a year could keep three
+    on phones. A container query cannot see that, so it would take a class from the template.
+  - **One column with larger text.** The one-column `34rem` still asks for 544 px where the
+    column draws 612 px. This predates the review and is outside 3452g.
