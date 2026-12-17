@@ -425,7 +425,7 @@ def rule(selector):
 
 
 def test_cards_css_stays_within_budget():
-    assert len(CARDS_CSS.read_bytes()) <= 3500  # the final review added 500 (Rulings 323, 325, 327)
+    assert len(CARDS_CSS.read_bytes()) <= 3700  # the final review added 500 (Rulings 323, 325, 327), 3601 200
     # site.css is not touched (§8.6): it knows nothing of cards.
     assert "session-cards" not in SITE_CSS.read_text() and "session-panel" not in SITE_CSS.read_text()
 
@@ -483,7 +483,8 @@ def test_panel_tile_sizes_match_the_svg_files(kind):
 
 def test_panel_pattern_is_drawn_only_where_masks_work():
     text = css()
-    assert text.count("@supports") == 1 and MASKS in text
+    # The masks' block, and Ruling 3601's subgrid block (no mask in it).
+    assert text.count("@supports") == 2 and text.count(MASKS) == 1
     before, inside = text.split(MASKS, 1)
     inside, after = inside.split("\n}\n", 1)
     assert "mask" not in before + after.replace("forced-colors", "")

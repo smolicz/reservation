@@ -606,8 +606,9 @@ def test_picture_cards_keep_the_chips_in_the_li(client):
     html = home(client)
     assert re.search(r'<ul class="session-list session-cards[^"]*" role="list">\s*<li>\s*'
                      r'<a class="card session-card"[^>]*>.*?</a><div class="more-dates">', html, re.S)
-    css = DATES_CSS.read_text()
-    assert ".session-cards > li { grid-template-rows: 1fr auto; }" in css
+    # Ruling 3601: no longer the <li>'s 1fr row in dates.css; cards.css lays the chips in the
+    # second row of the list's own grid (tests/test_small_things.py).
+    assert "1fr auto" not in DATES_CSS.read_text()
 
 
 # --- the sheet (Ruling 1907) -----------------------------------------------------------------
