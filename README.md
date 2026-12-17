@@ -212,26 +212,27 @@ with the rest.
 
 When a session with a maximum is full, its page keeps the same sign-up form
 under the heading **Waiting list**, with a sentence inside that card saying how
-a freed place is given, and families who sign up there join the
-waiting list. Before they confirm, every page they look at says so: the page
-after the form shows «Full, waiting list open» and that the link in the email
-puts them on the waiting list; the email's subject begins with «Waiting list»,
-its first sentence says the session is full, and its button reads «Join the
-waiting list»; their own page shows «Waiting list · not confirmed yet» and has
-no calendar button yet. A sign-up not yet confirmed can also be confirmed with
-a button on that page (a form, never a link, so a link checker or a browser
-loading pages ahead confirms nothing). The page after the form and the
-confirmation email name the date, so two dates of a series are told apart;
-the subject adds it only when another coming session has the same title. When
-they confirm, they see their number on the list, a button to other sessions
-first, can change their numbers or
-leave it, and take no places. When a place becomes free (someone deregisters,
-a party gets smaller, you raise the maximum or delete a sign-up), the first
-family on the list that fits gets it automatically and an email saying so. The
-session list shows "Full, waiting list open", and **coming up** and the
-attendance list show how many are waiting. You can also put a family on the
-waiting list by hand in the sign-up table. If your installation takes payments
-online, families are not moved up automatically; see `docs/modules.md`.
+a freed place is given, and families who sign up there join the waiting list.
+Before they confirm, every page they look at says so: the page after the form
+shows «Full, waiting list open» and that the link in the email puts them on the
+waiting list; the email's subject begins with «Waiting list», its first
+sentence says the session is full, and its button reads «Join the waiting
+list»; their own page shows «Waiting list · not confirmed yet» and has no
+calendar button yet. Unless your installation takes payments online, a sign-up
+not yet confirmed can also be confirmed with a button on that page (a form,
+never a link, so a link checker or a browser loading pages ahead confirms
+nothing). The page after the form and the confirmation email name the date, so
+two dates of a series are told apart; the subject adds it only when another
+coming session has the same title. When they confirm, they see their number on
+the list and, first, a button to other sessions; they can change their numbers
+or leave the list, and take no places. When a place becomes free (someone
+deregisters, a party gets smaller, you raise the maximum or delete a sign-up),
+the first family on the list that fits gets it automatically and an email
+saying so. The session list shows "Full, waiting list open", and **coming up**
+and the attendance list show how many are waiting. You can also put a family on
+the waiting list by hand in the sign-up table. If your installation takes
+payments online, families are not moved up automatically; see
+`docs/modules.md`.
 
 The organiser area's start page shows what is **coming up**: the next five
 sessions, how full each one is, sign-ups not yet confirmed, and links to
