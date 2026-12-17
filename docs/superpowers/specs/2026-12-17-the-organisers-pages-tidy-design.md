@@ -166,3 +166,22 @@ These amend §9; where they differ, they win.
 - **3150c — the start page's pin (test_lists_that_fit.py, `INDEX_BEFORE`) takes the
   three shared rules of 3121, 3130 and 3131 out before hashing**, as it already takes out
   round 48's moved rules; the rest of the start page is pinned as before.
+- **3150d — the sign-up table's rule is in the always-present style of the session's
+  change_form.html (3123)**, so the add page's table, empty until «Add another sign-up»,
+  is sized the same way.
+- **3150e — Django's hidden first column and a saved row's 2em top stay (amends 3123).**
+  3123's `#signups-group thead th{padding:…}` and `#signups-group td{padding:8px 6px}`
+  outweigh Django's `th.original`/`td.original` (the empty first column became 12 px wide)
+  and `tr.has_original td{padding-top:2em}`: in Chromium the family's name that Django
+  writes above a saved row ran into the name box. The rules read
+  `#signups-group thead th:not(.original){…}` and
+  `#signups-group .form-row td:not(.original){padding-inline:…}`: only the cells' sides change.
+- **3150f — the sizes that fit (amends 3123).** At 1280 with the menu open `#signups-group`
+  is 901 px wide (1061 px is 1440's). With 3123's sizes the table with the answer column
+  was 967 px in English and 1025 px in German; the email fallback (9.5rem) alone left it
+  943/1001. As built: the email box 9.5rem, the cells 4 px a side (headings `5px 4px`),
+  the answer's `min-width:5rem`; the name, number and status boxes as 3123 has them.
+  Measured: `scrollWidth` = `clientWidth` = 901 at 1280 and 1061 at 1440, in English and
+  German, with and without the answer column; the answer box 133 px (English) and 90 px
+  (German) at 1280, 252/216 px at 1440; the 52 px number boxes show two digits; at 390
+  nothing changed (the table scrolls in its box, 1341/360 px, 2129/360 with the answer).

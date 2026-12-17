@@ -106,3 +106,46 @@ def test_the_attendance_list_is_offered_once_in_the_card(admin_client):
     assert html.count(f'href="{attendance}"') == 1
     card = html[html.index('<div class="gl-jobs">'):]
     assert f'<a href="{attendance}">Attendance list</a>' in card[: card.index("</div>")]
+
+
+# ---- task 3: the sign-ups of a session fit the page (Rulings 3103, 3123) ----
+
+# Ruling 3123 as built (3150e, 3150f): measured in Chromium, it fits at 1280 px with the menu
+# open in English and in German, the answer column included.
+SIGNUPS_FIT_RULE = (
+    "@media (min-width:768px){"
+    "#signups-group td input:not([type=checkbox]),#signups-group td select,#signups-group td textarea"
+    "{box-sizing:border-box}"
+    "#signups-group thead th:not(.original){padding:5px 4px;white-space:normal}"
+    "#signups-group .form-row td:not(.original){padding-inline:4px}"
+    "#signups-group .field-name input{width:9rem}"
+    "#signups-group .field-email input{width:9.5rem}"
+    "#signups-group .field-adults input,#signups-group .field-children input{width:3.25rem}"
+    "#signups-group .field-status select{width:7rem}"
+    "#signups-group .field-answer textarea{width:100%;min-width:5rem}}"
+)
+
+
+def session_styles(html) -> str:
+    return "".join(re.findall(r"<style>(.*?)</style>", html, re.S))
+
+
+@pytest.mark.parametrize("question", ["", "What do you bring?"])
+def test_the_signup_table_is_sized_to_fit_from_768px(admin_client, question):
+    """CSS only: the widgets' markup is as it was (Ruling 3123). Below 768 px nothing changes."""
+    from tests.factories import make_signup
+
+    s = make_session(question=question)
+    make_signup(s, answer="Cake" if question else "")
+    html = page(admin_client, reverse("admin:signups_session_change", args=[s.pk]))
+    css = session_styles(html)
+    assert css.count(SIGNUPS_FIT_RULE) == 1
+    # Django's own rules for the hidden first column and a saved row's 2em top are not
+    # overridden: only the other cells' sides are set (Ruling 3150e).
+    assert "#signups-group td{" not in css and "#signups-group thead th{" not in css
+    assert "padding-top" not in SIGNUPS_FIT_RULE and "padding:8px" not in SIGNUPS_FIT_RULE
+    assert '<input type="number" name="signups-0-adults" value="1" class="vIntegerField"' in html
+    assert ('<input type="text" name="signups-0-name" value="' in html
+            and 'class="vTextField" maxlength="200"' in html)
+    # The add page's table, empty until «Add another sign-up», too (Ruling 3150d).
+    assert SIGNUPS_FIT_RULE in session_styles(page(admin_client, reverse("admin:signups_session_add")))
