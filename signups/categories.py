@@ -37,10 +37,12 @@ def drawn_labels(categories, card: bool = False) -> list[Category]:
     return ordered[:CARD_LABELS] if card else ordered
 
 
-def any_sign(*groups) -> bool:
-    """Whether a category in these groups has a sign: a page that shows one links signs.css
-    (Ruling 2024). From categories loaded already, so it costs no query."""
-    return any(category.sign_key for group in groups for category in group)
+def any_mark(*groups) -> bool:
+    """Whether a category in these groups has a sign or a colour: a page that shows one links
+    signs.css (Ruling 2024), whose rules size the sign and drop the «·» before a sign or a
+    colour's dot (Rulings 2067, 2068). The keys the labels draw, never the stored values: an
+    unknown sign or colour draws nothing. From categories loaded already, so it costs no query."""
+    return any(category.sign_key or category.colour_hex for group in groups for category in group)
 
 
 def category_for_feed(slug: str) -> Category | None:

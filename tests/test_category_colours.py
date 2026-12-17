@@ -211,6 +211,9 @@ def test_the_more_label_has_no_dot(client):
             '<span class="vh">2 more</span></span>') in many
 
 
+SIGNS_LINK = '<link rel="stylesheet" href="/static/signups/signs.css">'
+
+
 def without_token(html):
     """The page without its CSRF token, which is new on every response."""
     return re.sub(r'name="csrfmiddlewaretoken" value="[^"]+"', "", html)
@@ -219,20 +222,26 @@ def without_token(html):
 @pytest.mark.parametrize("layout", ["list", "cards"])
 def test_no_colour_gives_the_markup_as_before(client, layout):
     """Byte for byte: a page whose categories have no colour, or a colour this version does not
-    know, is the page with the dots taken out of a coloured one."""
+    know, is the page with the dots taken out of a coloured one, and signs.css's link, which
+    the dots bring since Ruling 2068 (on the session page on a line of its own)."""
     from tests.test_appearance_admin import set_appearance
 
     set_appearance(layout=layout)
     cats, gym = coloured_club("orange", "sky", "red")
     pages = ["", "?category=toddlers"]
     coloured = [home(client, query) for query in pages] + [session_page(client, gym)]
-    assert all(DOTS.search(html) for html in coloured)
+    assert all(DOTS.search(html) and html.count(SIGNS_LINK) == 1 for html in coloured)
+
+    def without_dots(html):
+        link = SIGNS_LINK + "\n" if "<h1>Gym</h1>" in html else SIGNS_LINK
+        return without_token(DOTS.sub("", html).replace(link, ""))
+
     for stored in ("", "teal"):
         Category.objects.update(colour=stored)
         cache.clear()
         plain = [home(client, query) for query in pages] + [session_page(client, gym)]
-        assert "<i " not in "".join(plain)
-        assert [without_token(html) for html in plain] == [without_token(DOTS.sub("", html)) for html in coloured]
+        assert "<i " not in "".join(plain) and "signs.css" not in "".join(plain)
+        assert [without_token(html) for html in plain] == [without_dots(html) for html in coloured]
     # And as round 24 and Ruling 440 wrote it.
     assert ('<span class="categories" role="list"><span class="category-label" role="listitem">Toddlers'
             '</span> <span class="category-label" role="listitem">Whole family</span></span>') in plain[0]

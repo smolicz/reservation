@@ -18,7 +18,7 @@ from django.utils.translation import pgettext, pgettext_lazy
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_safe
 
-from signups.categories import any_sign, drawn_labels
+from signups.categories import any_mark, drawn_labels
 from signups.forms import SignupForm
 from signups.links import SignupUrls
 from signups.messages import CONFIRM, render_html_email
@@ -445,8 +445,8 @@ def home_preview_context(theme, mode: str) -> dict:
     return {
         "spotlight": spotlight,
         "sessions": sessions,
-        # The labels the cards draw, three a card (Rulings 2024, 2062).
-        "has_signs": any_sign(*(drawn_labels(row[0].categories.all(), card=True) for row in sessions)),
+        # The labels the cards draw, three a card (Rulings 2024, 2062, 2068).
+        "has_signs": any_mark(*(drawn_labels(row[0].categories.all(), card=True) for row in sessions)),
         "overview": overview,
         "theme": theme,
         "theme_css": theme.css_for_mode(mode, text=True),

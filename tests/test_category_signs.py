@@ -11,7 +11,7 @@ from django.db.migrations.loader import MigrationLoader
 from django.template import Context, Template
 from django.utils import translation
 
-from signups.models import COLOUR_HEX, SIGN_CHOICES, Category
+from signups.models import COLOUR_HEX, SIGN_CHOICES, Category, Session
 
 pytestmark = pytest.mark.django_db
 ROOT = Path(__file__).resolve().parent.parent
@@ -359,22 +359,57 @@ def test_more_sessions_alone_bring_the_link(client):
     assert LINK in html and label("Outdoors", sign("tent")) in html.split('<section class="more-sessions"')[1]
 
 
-def test_the_link_only_where_a_sign_shows(client):
+def test_the_link_only_where_a_sign_or_a_dot_shows(client):
+    """Rulings 2024, 2068: neither a sign nor a colour, no link; nor for a colour this version
+    does not know, which draws no dot. One sign or one dot in the row is enough."""
     from tests.factories import make_session
 
-    signed_club(signs=("", "", ""))
+    signed_club(signs=("", "", ""), colours=("", "", ""))
     lonely = Category.objects.create(name="Unused", sign="star")  # on no session: shown nowhere
     pages = [home(client), home(client, "?category=toddlers"), session_page(client, make_session(title="Bare"))]
-    assert all(LINK not in html and not BADGE.search(html) for html in pages)
+    assert all(LINK not in html and not BADGE.search(html) and '<i class="dot"' not in html for html in pages)
+    Category.objects.exclude(pk=lonely.pk).update(colour="mauve")  # stored, but no colour of the table
+    pages = [home(client), home(client, "?category=toddlers"), session_page(client, Session.objects.get(title="Gym"))]
+    assert all(LINK not in html and '<i class="dot"' not in html for html in pages)
     # One sign in the row is enough, even while another category is chosen.
     Category.objects.filter(name="Whole family").update(sign="leaf")
     filtered = home(client, "?category=school-children")
     assert LINK in filtered and "Whole family session" not in filtered
-    assert f"{dot('sky')}Whole family" not in nav(filtered) and f"{disc('leaf', 'sky')}Whole family" in nav(filtered)
+    assert f"{sign('leaf')}Whole family" in nav(filtered)
+    # So is one colour's dot.
+    Category.objects.filter(name="Whole family").update(sign="", colour="sky")
+    filtered = home(client, "?category=school-children")
+    assert LINK in filtered and f"{dot('sky')}Whole family" in nav(filtered) and not BADGE.search(filtered)
     # A chosen category with a sign and no sessions keeps its chip, and the link.
-    Category.objects.exclude(pk=lonely.pk).update(sign="")
+    Category.objects.exclude(pk=lonely.pk).update(sign="", colour="")
     chosen = home(client, "?category=unused")
     assert LINK in chosen and f"{sign('star')}Unused" in nav(chosen)
+
+
+def test_a_colour_alone_brings_the_link(client, admin_client):
+    """Ruling 2068: before a label with a colour's dot the «·» goes too, by signs.css, so a club
+    with colours and no signs links it: on the home page, on a category's page (the row's chips
+    count: School children, chosen, has no colour), on a session's page and in the editor's home
+    preview. Once, in the head, as for signs."""
+    _cats, gym = signed_club(signs=("", "", ""), colours=("orange", "", "sky"))
+    pages = [home(client), home(client, "?category=school-children"), session_page(client, gym),
+             admin_client.get("/admin/theming/appearance/preview/", {"page": "home"}, **EN).content.decode()]
+    for html in pages:
+        assert html.count(LINK) == 1 and html.index(LINK) < html.index("</head>")
+        assert '<i class="dot"' in html and not BADGE.search(html)
+    assert "School children session" in pages[1] and "Gym" not in pages[1]
+
+
+def test_any_mark_is_a_sign_or_a_colour_of_the_table():
+    """Ruling 2071: from the keys the labels draw, never the stored value."""
+    from signups import categories
+
+    assert not hasattr(categories, "any_sign")
+    assert categories.any_mark([Category(name="A", sign="leaf")])
+    assert categories.any_mark([Category(name="B", colour="sky")])
+    assert categories.any_mark([], [Category(name="C")], [Category(name="D", colour="blue")])
+    assert not categories.any_mark([Category(name="E")], [Category(name="F", sign="moon", colour="mauve")])
+    assert not categories.any_mark()
 
 
 def test_the_link_without_a_row_of_categories(client):
@@ -393,8 +428,10 @@ def without_token(html):
 
 @pytest.mark.parametrize("layout", ["list", "cards"])
 def test_without_a_sign_the_pages_are_as_before_byte_for_byte(client, layout):
-    """A page with signs, its badges put back to dots and its link taken out, is the page of
-    the same club without signs, or with signs this version does not know."""
+    """A page with signs, its badges put back to dots, is the page of the same club without
+    signs, or with signs this version does not know; its dots keep the link (Ruling 2068). With
+    neither signs nor colours (or only ones this version does not know), its badges and its link
+    taken out, it is the page as before signs."""
     from tests.test_appearance_admin import set_appearance
 
     set_appearance(layout=layout)
@@ -403,19 +440,28 @@ def test_without_a_sign_the_pages_are_as_before_byte_for_byte(client, layout):
     signed = [home(client, query) for query in queries] + [session_page(client, gym)]
     assert all(LINK in html for html in signed)
 
-    def as_before(html):
-        # The session page writes the link on a line of its own.
-        html = html.replace(LINK + "\n", "") if "<h1>Gym</h1>" in html else html.replace(LINK, "")
+    def as_before(html, dots=True):
+        if not dots:
+            # The session page writes the link on a line of its own.
+            html = html.replace(LINK + "\n", "") if "<h1>Gym</h1>" in html else html.replace(LINK, "")
         for key in ("pram", "book", "leaf"):
             for colour in COLOUR_HEX:
-                html = html.replace(disc(key, colour), dot(colour))
+                html = html.replace(disc(key, colour), dot(colour) if dots else "")
             html = html.replace(sign(key), "")
+        if not dots:
+            for colour in COLOUR_HEX:
+                html = html.replace(dot(colour), "")
         return without_token(html)
 
     for stored in ("", "moon"):
         Category.objects.update(sign=stored)
         plain = [home(client, query) for query in queries] + [session_page(client, gym)]
         assert [without_token(html) for html in plain] == [as_before(html) for html in signed]
+        assert all(html.count(LINK) == 1 for html in plain)
+    for stored_sign, stored_colour in (("", ""), ("moon", "mauve")):
+        Category.objects.update(sign=stored_sign, colour=stored_colour)
+        plain = [home(client, query) for query in queries] + [session_page(client, gym)]
+        assert [without_token(html) for html in plain] == [as_before(html, dots=False) for html in signed]
         assert "sign" not in "".join(plain).replace("signup", "").replace("sign-up", "").replace("Sign up", "")
 
 
@@ -451,7 +497,7 @@ def test_signs_cost_no_query(client, admin_client, monkeypatch):
     signed = counts()
     with monkeypatch.context() as stub:
         for module in (signups.views, theming.admin):
-            stub.setattr(module, "any_sign", lambda *groups: True)
+            stub.setattr(module, "any_mark", lambda *groups: True)
             stub.setattr(module, "drawn_labels", lambda categories, card=False: [])
         stubbed = counts()
     assert signed == stubbed and plain == stubbed
@@ -478,11 +524,17 @@ def test_no_sign_in_the_feeds(client):
 
 
 def test_the_editors_home_preview_links_the_signs_it_shows(admin_client):
+    def preview():
+        return admin_client.get("/admin/theming/appearance/preview/", {"page": "home"}, **EN).content.decode()
+
     signed_club(signs=("pram", "", ""))
-    html = admin_client.get("/admin/theming/appearance/preview/", {"page": "home"}, **EN).content.decode()
+    html = preview()
     assert BADGE.search(html) and html.count(LINK) == 1
     Category.objects.update(sign="")
-    html = admin_client.get("/admin/theming/appearance/preview/", {"page": "home"}, **EN).content.decode()
+    html = preview()
+    assert html.count(LINK) == 1 and not BADGE.search(html) and '<i class="dot"' in html  # Ruling 2068
+    Category.objects.update(colour="")
+    html = preview()
     assert LINK not in html and not BADGE.search(html)
 
 
@@ -492,14 +544,15 @@ MORE_ONE = ('<span class="category-label" role="listitem"><span aria-hidden="tru
             '<span class="vh">1 more</span></span>')
 
 
-def four_and_plain():
-    """The review's case: «Four» has Aaa, Bbb (red), Ccc and, last in order, Zzz with the
-    puzzle, so a card or row draws the first three and «+1»; «Plain» has Ccc alone."""
+def four_and_plain(behind=None):
+    """The review's case: «Four» has Aaa, Bbb, Ccc and, last in order, Zzz with the puzzle (or
+    the sign and colour in `behind`), so a card or row draws the first three and «+1»; «Plain»
+    has Ccc alone. The three drawn have no mark: a colour's dot would bring the link (Ruling 2068)."""
     from tests.factories import make_session
 
-    aaa, bbb = Category.objects.create(name="Aaa"), Category.objects.create(name="Bbb", colour="red")
+    aaa, bbb = Category.objects.create(name="Aaa"), Category.objects.create(name="Bbb")
     ccc = Category.objects.create(name="Ccc", order=0)
-    zzz = Category.objects.create(name="Zzz", order=9, sign="puzzle")
+    zzz = Category.objects.create(name="Zzz", order=9, **(behind or {"sign": "puzzle"}))
     four = make_session(title="Four")
     four.categories.add(aaa, bbb, ccc, zzz)
     plain = make_session(title="Plain")
@@ -512,19 +565,24 @@ def run_of(html, title):
     return re.search(r'<span class="categories" role="list">(.*?)</span></span>$', card(html, title), re.S | re.M).group(1)
 
 
-def test_a_sign_behind_the_plus_brings_no_link(client):
-    _four, plain = four_and_plain()
+BEHIND = [{"sign": "puzzle"}, {"colour": "red"}]
+
+
+@pytest.mark.parametrize("behind", BEHIND)
+def test_a_sign_or_a_colour_behind_the_plus_brings_no_link(client, behind):
+    _four, plain = four_and_plain(behind)
     html = session_page(client, plain)
     more = html.split('<section class="more-sessions"')[1]
-    assert run_of(more, "Four") == " ".join([label("Aaa"), label("Bbb", dot("red")), label("Ccc"), MORE_ONE])
-    assert LINK not in html and not BADGE.search(html)
+    assert run_of(more, "Four") == " ".join([label("Aaa"), label("Bbb"), label("Ccc"), MORE_ONE])
+    assert LINK not in html and not BADGE.search(html) and '<i class="dot"' not in html
 
 
-def test_the_editors_preview_counts_only_the_drawn_labels(admin_client):
-    four_and_plain()
+@pytest.mark.parametrize("behind", BEHIND)
+def test_the_editors_preview_counts_only_the_drawn_labels(admin_client, behind):
+    four_and_plain(behind)
     html = admin_client.get("/admin/theming/appearance/preview/", {"page": "home"}, **EN).content.decode()
-    assert run_of(html, "Four") == " ".join([label("Aaa"), label("Bbb", dot("red")), label("Ccc"), MORE_ONE])
-    assert LINK not in html and not BADGE.search(html)
+    assert run_of(html, "Four") == " ".join([label("Aaa"), label("Bbb"), label("Ccc"), MORE_ONE])
+    assert LINK not in html and not BADGE.search(html) and '<i class="dot"' not in html
 
 
 def test_the_home_row_still_draws_every_category(client):
@@ -560,7 +618,7 @@ def signs_css():
 
 
 def test_signs_css_stays_in_its_budget():
-    assert len(signs_css().encode()) <= 1400
+    assert len(signs_css().encode()) <= 1500  # Ruling 2071: 1,400 before the dots' rule
 
 
 def test_the_sizes_and_the_spacing():
@@ -583,14 +641,18 @@ def test_no_dot_is_left_at_the_end_of_a_line():
     """Ruling 2067: a label with a sign is one inline block, and site.css puts the «·» inside the
     label before it, so a wrap left «Ganze Familie ·» at a line's end. Before a label that starts
     with a sign the dot goes (the sign separates them) and a space as wide stands in; between two
-    labels without a sign the dot stays."""
-    css = re.sub(r"/\*.*?\*/", "", signs_css(), flags=re.S)
+    labels without a sign the dot stays. Ruling 2068: a label with a colour's dot is an inline
+    block too (site.css), so the same before a dot; before «+N», which has neither, it stays."""
+    source = signs_css()
+    assert "/* No dot before a sign or a colour (Rulings 2067, 2068) */" in source
+    css = re.sub(r"/\*.*?\*/", "", source, flags=re.S)
     rules = {selector.strip(): body for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css[:css.index("@media")])}
     # (0,3,1) beats site.css's `.category-label:not(:last-child)::after` (0,2,1) in any order;
-    # a disc holds its sign, so `+* .sign` finds both kinds.
-    before = ".categories .category-label:has(+* .sign)"
+    # a disc holds its sign, so `+* :is(.sign,.dot)` finds all three kinds (Ruling 2071).
+    before = ".categories .category-label:has(+* :is(.sign,.dot))"
     assert rules[before + "::after"] == "content:none"
     assert rules[before] == "margin-inline-end:.55em"
+    assert css.count(":has(+*") == 2 and ":has(+* .sign)" not in css
 
 
 def test_the_admin_grid_spaces_a_sign_as_a_colour_dot():

@@ -117,6 +117,8 @@ These amend §2; where they differ, they win.
   and those of «More sessions» (and, once round 63 has landed, «Other dates» if it shows
   categories). Pages without a sign get no new bytes; the whole-page hashes in
   `test_card_style` and `test_motion` must stay green.
+  - Amended by Ruling 2068 (round 73): a colour's dot brings the link too (`any_sign` is now
+    `any_mark`), so it is pages with neither a sign nor a colour that get no new bytes.
 - **2025 — signs.css (replaces the cap in 2007).** At most 1,400 bytes, one file for the
   members' pages and the admin. It holds the badge's and the sign's sizes, the spacing after
   them (`margin-inline-end: .3em`, as the dot has), `.category-label:has(.sign)` kept on one
@@ -376,3 +378,5 @@ done; where they differ from §2, §3 or §5, they win.
   line breaks after «Ganze Familie» with nothing after it. `signs.css` is 1,399 bytes of its
   1,400. Colour dots (round 35) wrap the same way; they live in the pinned site.css and stay
   as they are (deferred).
+  - Ruling 2068 (round 73) does the same before a colour's dot, in signs.css:
+    `:has(+* :is(.sign,.dot))`.

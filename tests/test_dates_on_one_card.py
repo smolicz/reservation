@@ -1124,13 +1124,23 @@ def without_round_66(html):
     return html
 
 
+def without_round_73(html, page):
+    """The page as before round 73, whose colour dots link signs.css (Ruling 2068): that link
+    taken out, found exactly once (on the session page on a line of its own), so the hashes
+    above still say that round 63 changed nothing else."""
+    link = '<link rel="stylesheet" href="/static/signups/signs.css">' + ("\n" if page == "session page" else "")
+    assert html.count(link) == 1
+    return html.replace(link, "")
+
+
 @pytest.mark.parametrize("page", list(PAGES_BEFORE_ROUND_63))
 def test_the_pages_without_kinds_are_served_as_before_round_63(client, monkeypatch, page):
-    html, digest = page_1964(client, monkeypatch, page)
+    html, _digest = page_1964(client, monkeypatch, page)
     assert "more-dates" not in html and "dates.css" not in html
     assert html.count('class="card session-card"') == (3 if page == "session page" else 6)
+    html = without_round_73(html, page)
     if page == "home, list, overview":
-        digest = sha256(without_round_66(html).encode()).hexdigest()
+        html = without_round_66(html)
     else:
         assert "month-nav" not in html and "month.js" not in html
-    assert digest == PAGES_BEFORE_ROUND_63[page]
+    assert sha256(html.encode()).hexdigest() == PAGES_BEFORE_ROUND_63[page]
