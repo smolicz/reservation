@@ -12,7 +12,7 @@ from signups import messages
 from signups.models import Signup
 from tests.factories import make_session, make_signup
 
-pytestmark = [pytest.mark.django_db, pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 TITLE = "Waldnachmittag mit Feuerstelle"
 WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]

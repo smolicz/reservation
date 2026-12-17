@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 08:28+0100\n"
+"POT-Creation-Date: 2026-12-17 08:32+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -766,6 +766,15 @@ msgstr "Neue Angaben: %(when_and_where)s"
 msgid "Your sign-ups at %(club)s"
 msgstr "Ihre Anmeldungen bei %(club)s"
 
+msgid "Join the waiting list"
+msgstr "Auf die Warteliste setzen"
+
+#. Translators: in the «My sign-ups» email and on the page to change a sign-up, a sign-up not
+#. confirmed yet whose party does not fit the places left: confirming puts it on the waiting list.
+#. Translators: the state of a sign-up not confirmed yet whose party does not fit the places left: confirming puts it on the waiting list.
+msgid "Waiting list · not confirmed yet"
+msgstr "Warteliste · noch nicht bestätigt"
+
 msgid "Confirm sign-up"
 msgstr "Anmeldung bestätigen"
 
@@ -1278,6 +1287,9 @@ msgstr "Vielleicht ist der Link unvollständig, oder der Anlass wurde entfernt."
 msgid "See upcoming sessions"
 msgstr "Kommende Anlässe ansehen"
 
+msgid "My sign-ups"
+msgstr "Meine Anmeldungen"
+
 msgid "Something went wrong"
 msgstr "Etwas ist schiefgelaufen"
 
@@ -1778,9 +1790,6 @@ msgstr "Nicht verpassen"
 msgid "%(weekday)s, %(day)s · %(times)s"
 msgstr "%(weekday)s, %(day)s · %(times)s"
 
-msgid "Join the waiting list"
-msgstr "Auf die Warteliste setzen"
-
 msgid "Sign up"
 msgstr "Anmelden"
 
@@ -1829,9 +1838,6 @@ msgstr "Hinweis des Vereins"
 msgid "Club colour"
 msgstr "Vereinsfarbe"
 
-msgid "My sign-ups"
-msgstr "Meine Anmeldungen"
-
 msgid "Privacy"
 msgstr "Datenschutz"
 
@@ -1857,15 +1863,15 @@ msgid "The same link is in the email we sent you."
 msgstr ""
 "Denselben Link finden Sie in der E-Mail, die wir Ihnen geschickt haben."
 
+msgid "See other sessions"
+msgstr "Weitere Anlässe ansehen"
+
 msgid ""
 "Unfortunately there are not enough places left for your sign-up, so it was "
 "not confirmed."
 msgstr ""
 "Leider sind nicht mehr genügend Plätze für Ihre Anmeldung frei. Sie wurde "
 "deshalb nicht bestätigt."
-
-msgid "See other sessions"
-msgstr "Weitere Anlässe ansehen"
 
 msgid ""
 "This session has already started or was cancelled, so the sign-up could not "
@@ -1910,15 +1916,15 @@ msgstr ""
 msgid "Hello %(name)s,"
 msgstr "Guten Tag %(name)s"
 
-msgid "Please confirm your sign-up by opening this link:"
-msgstr "Bitte bestätigen Sie Ihre Anmeldung, indem Sie diesen Link öffnen:"
-
 msgid ""
 "The session is full at the moment. When you confirm, you are put on the "
 "waiting list."
 msgstr ""
 "Der Anlass ist im Moment ausgebucht. Wenn Sie bestätigen, kommen Sie auf die "
 "Warteliste."
+
+msgid "Please confirm your sign-up by opening this link:"
+msgstr "Bitte bestätigen Sie Ihre Anmeldung, indem Sie diesen Link öffnen:"
 
 msgid "If your plans change, deregister or change the numbers here:"
 msgstr ""
@@ -1936,6 +1942,11 @@ msgstr ""
 msgid "If you did not sign up, you can ignore this email."
 msgstr ""
 "Falls Sie sich nicht angemeldet haben, können Sie diese E-Mail ignorieren."
+
+#. Translators: the subject of the confirmation email when the party does not fit the places left, so confirming puts it on the waiting list. The session's title goes at the end, with its short date when another session has the same title.
+#, python-format
+msgid "Waiting list – please confirm your sign-up: %(title)s"
+msgstr "Warteliste – bitte bestätigen Sie Ihre Anmeldung: %(title)s"
 
 #, python-format
 msgid "Please confirm your sign-up: %(title)s"
@@ -2125,6 +2136,10 @@ msgstr "Angemeldet"
 
 msgid "Waiting for confirmation"
 msgstr "Wartet auf Bestätigung"
+
+#. Translators: on the page to change a sign-up not confirmed yet, above the button that confirms it.
+msgid "Your sign-up counts once you have confirmed it."
+msgstr "Ihre Anmeldung zählt, sobald Sie sie bestätigt haben."
 
 msgid ""
 "Not confirmed yet. Please open the confirmation link in the email we sent "
@@ -2459,6 +2474,22 @@ msgstr ""
 "Tippen Sie auf den Link darin. Ihre Anmeldung zählt, sobald Sie diesen Link "
 "geöffnet haben."
 
+#. Translators: on the "Check your email" page, the second step when the party typed does not fit the places left.
+msgid ""
+"Tap the link in it to join the waiting list. If a place becomes free, you "
+"get it automatically and we email you."
+msgstr ""
+"Tippen Sie auf den Link darin, um auf die Warteliste zu kommen. Wird ein "
+"Platz frei, erhalten Sie ihn automatisch und wir schicken Ihnen eine E-Mail."
+
+#. Translators: on the "Check your email" page, the second step when the party typed does not fit the places left and the club hands out freed places itself.
+msgid ""
+"Tap the link in it to join the waiting list. If a place becomes free, the "
+"club will contact you."
+msgstr ""
+"Tippen Sie auf den Link darin, um auf die Warteliste zu kommen. Wird ein "
+"Platz frei, meldet sich der Verein bei Ihnen."
+
 #. Translators: on the "Check your email" page, when the form sent held an answer to the session's question. Shown to everyone who answered: a family already signed up keeps the answer it gave before and changes it on the page the email links to.
 msgid ""
 "Already signed up? Then your earlier answer stays; you can change it with "
@@ -2466,6 +2497,12 @@ msgid ""
 msgstr ""
 "Schon angemeldet? Dann bleibt Ihre frühere Antwort; Sie können sie mit dem "
 "Link in der E-Mail ändern."
+
+#. Translators: on the "Check your email" page of a full session, for a family whose address was already signed up: that email holds the link to their sign-up, not to the waiting list.
+msgid ""
+"Already signed up? Then the link in the email takes you to your sign-up."
+msgstr ""
+"Schon angemeldet? Dann führt Sie der Link in der E-Mail zu Ihrer Anmeldung."
 
 msgid ""
 "Nothing there after a few minutes? Check the spam folder, or sign up again."
