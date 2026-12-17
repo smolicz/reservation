@@ -824,3 +824,65 @@ def test_the_ring_reads_on_the_bar_in_both_modes(admin_client, accent, backgroun
     style = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
     [bar] = re.findall(r"--header-bg:(#[0-9a-f]{6});", style)
     assert contrast("#ffffff", bar) >= UI_MIN and contrast("#121212", bar) >= UI_MIN
+
+
+# --- the confirmation email says it the same way (Ruling 4561g) ------------------------------------
+
+from signups import messages  # noqa: E402
+
+LEAD_IN = "Please confirm your sign-up by opening this link:"
+JOIN = "Join the waiting list"
+
+
+@pytest.fixture
+def emails_in_english(settings):
+    settings.LANGUAGE_CODE = "en"  # the installation's language, German unless set
+
+
+@pytest.mark.usefixtures("emails_in_english")
+
+@pytest.mark.parametrize("max_people, taken, party, full", [(10, 8, 4, False), (4, 4, 1, True), (4, 3, 2, False)])
+def test_the_confirmation_email_says_full_only_when_no_place_is_left(settings, max_people, taken, party, full):
+    """As the manage page (Ruling 4561a): «The session is full at the moment» only at 0 places
+    left; with places left, too few for the party, its own sentence. Both parts of the email, in
+    the same place as before; the subject and the button still say the waiting list."""
+    signup = make_signup(a_session(max_people, taken), status=Signup.Status.PENDING, adults=party, children=0)
+    message = messages.build_message(messages.CONFIRM, signup)
+    sentence, other = (FULL_NOW, TOO_FEW) if full else (TOO_FEW, FULL_NOW)
+    link = f"{settings.SITE_URL}/c/{signup.token}/"
+    assert message.subject == f"Waiting list – please confirm your sign-up: {signup.session.title}"
+    html, body = message.html, message.body
+    assert html.count(sentence) == 1 and other not in html
+    assert f'<p style="margin:0 0 16px;">{sentence}</p>\n<p style="margin:0;">{LEAD_IN}</p>\n<table' in html
+    assert html.index("Hello ") < html.index(sentence) < html.index(link) and f">{JOIN}</a>" in html
+    assert body.count(sentence) == 1 and other not in body
+    assert body.startswith(f"Hello {signup.name},\n\n{sentence}\n\n{LEAD_IN}\n{link}\n\n")
+
+
+@pytest.mark.usefixtures("emails_in_english")
+def test_a_party_that_fits_hears_of_no_waiting_list():
+    signup = make_signup(a_session(10, 8), status=Signup.Status.PENDING, adults=2, children=0)
+    message = messages.build_message(messages.CONFIRM, signup)
+    for text in (message.subject, message.body, message.html):
+        assert FULL_NOW not in text and TOO_FEW not in text and "Waiting list" not in text and JOIN not in text
+
+
+@pytest.mark.usefixtures("emails_in_english")
+def test_the_emails_sentence_costs_no_query_more(django_assert_max_num_queries):
+    """The places left are read once, as before (one SUM)."""
+    signup = make_signup(a_session(10, 8), status=Signup.Status.PENDING, adults=4, children=0)
+    with django_assert_max_num_queries(20) as queries:
+        assert TOO_FEW in messages.build_message(messages.CONFIRM, signup).body
+    assert len([q for q in queries.captured_queries if "SUM" in q["sql"].upper()]) == 1
+
+
+def test_the_emails_too_few_sentence_points_to_the_manage_pages_comment():
+    """One comment for translators per message (Ruling 4461f): the manage page's names the email too."""
+    manage_page = source("manage.html")
+    assert ("{# Translators: on the page of a sign-up not confirmed yet and in its confirmation email, when places "
+            "are left but too few for the party: confirming puts it on the waiting list (Rulings 4561a, 4561g). #}"
+            ) in manage_page
+    pointer = "{# Its comment for translators is manage.html's, which names this email too: one per .po entry (Ruling 4461f). #}"
+    for name in ("email/confirm_body.html", "email/confirm_body.txt"):
+        text = source(name)
+        assert text.count(TOO_FEW) == 1 and f'{pointer}{{% translate "{TOO_FEW}" %}}' in text, name

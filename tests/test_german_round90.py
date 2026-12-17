@@ -95,3 +95,15 @@ def test_the_manage_pages_sentence_for_too_few_places_in_german(client):
     signup = make_signup(session_with(10, 8), status=Signup.Status.PENDING, adults=4, children=0)
     html = client.get(reverse("manage", args=[signup.token]), **DE).content.decode()
     assert TOO_FEW in html and "ausgebucht" not in html
+
+
+# --- the confirmation email (Ruling 4561g) -----------------------------------------------------------
+
+def test_the_confirmation_email_for_too_few_places_in_german(settings):
+    from signups import messages
+
+    settings.LANGUAGE_CODE = "de"
+    signup = make_signup(session_with(10, 8), status=Signup.Status.PENDING, adults=4, children=0)
+    message = messages.build_message(messages.CONFIRM, signup)
+    for text in (message.body, message.html):
+        assert text.count(TOO_FEW) == 1 and "ausgebucht" not in text

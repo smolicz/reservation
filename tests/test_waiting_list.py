@@ -22,6 +22,9 @@ WAITING = Signup.Status.WAITING
 CANCELLED = Signup.Status.CANCELLED
 
 FULL_LINE = "The session is full at the moment. When you confirm, you are put on the waiting list."
+# With places left, too few for the party, the email says so, not «full» (Ruling 4561g).
+TOO_FEW_LINE = ("Not enough places are left for your party at the moment. When you confirm, you are put on "
+                "the waiting list.")
 
 
 @pytest.fixture(autouse=True)
@@ -371,11 +374,12 @@ def test_confirmation_email_mentions_the_waiting_list_only_when_the_party_does_n
     unlimited = make_signup(make_session(), status=PENDING, adults=5, children=5)
     for signup, expected in ((fits, False), (waits, True), (too_big, False), (unlimited, False)):
         message = messages.build_message(messages.CONFIRM, signup)
-        assert (FULL_LINE in message.body) is expected, signup
-        assert (FULL_LINE in message.html) is expected, signup
+        assert (TOO_FEW_LINE in message.body) is expected, signup
+        assert (TOO_FEW_LINE in message.html) is expected, signup
+        assert FULL_LINE not in message.body and FULL_LINE not in message.html, signup  # 2 places left
     body = messages.build_message(messages.CONFIRM, waits).body
     # The sentence comes first, then the link (Ruling 4426).
-    assert body.index(FULL_LINE) < body.index(f"/c/{waits.token}/") < body.index("Play afternoon")
+    assert body.index(TOO_FEW_LINE) < body.index(f"/c/{waits.token}/") < body.index("Play afternoon")
 
 
 def contexts_of(kind, signup) -> list[dict]:

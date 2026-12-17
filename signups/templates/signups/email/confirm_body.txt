@@ -1,6 +1,6 @@
 {% load i18n %}{% autoescape off %}{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}
 
-{% if full_now %}{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}
+{% if would_wait %}{% if full_now %}{% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}{% else %}{# Its comment for translators is manage.html's, which names this email too: one per .po entry (Ruling 4461f). #}{% translate "Not enough places are left for your party at the moment. When you confirm, you are put on the waiting list." %}{% endif %}
 
 {% endif %}{% translate "Please confirm your sign-up by opening this link:" %}
 {{ urls.confirm }}

@@ -355,6 +355,9 @@ from signups.models import Session  # noqa: E402
 from signups.templatetags.daywords import chip_date  # noqa: E402
 
 FULL_LINE = "The session is full at the moment. When you confirm, you are put on the waiting list."
+# parties()' session has 2 places left: a party of 3 hears it has too few, not that it is full (Ruling 4561g).
+TOO_FEW_LINE = ("Not enough places are left for your party at the moment. When you confirm, you are put on "
+                "the waiting list.")
 LEAD_IN = "Please confirm your sign-up by opening this link:"
 
 # The confirmation email's three templates as they were before this round (commit bea9c12),
@@ -438,7 +441,8 @@ def test_the_email_of_a_party_that_does_not_wait_is_byte_for_byte_as_before(sett
     assert (new.subject, new.body, new.html) == (old.subject, old.body, old.html)
     assert new.subject == f"Please confirm your sign-up: {signup.session.title}"
     assert BUTTON.findall(new.html) == [(f"{settings.SITE_URL}/c/{signup.token}/", "Confirm sign-up")]
-    assert FULL_LINE not in new.body and FULL_LINE not in new.html
+    for line in (FULL_LINE, TOO_FEW_LINE):
+        assert line not in new.body and line not in new.html
 
 
 def test_the_email_of_a_party_that_would_wait_says_so_first(settings):
@@ -449,28 +453,30 @@ def test_the_email_of_a_party_that_would_wait_says_so_first(settings):
     assert f"<title>{message.subject}</title>" in message.html
     # The HTML part: the sentence, the lead-in, then the button, named as the form's button.
     html = message.html
-    assert html.count(FULL_LINE) == 1 and html.count(LEAD_IN) == 1
-    assert html.index("Hello ") < html.index(FULL_LINE) < html.index(LEAD_IN) < html.index(link)
+    assert html.count(TOO_FEW_LINE) == 1 and html.count(LEAD_IN) == 1 and FULL_LINE not in html
+    assert html.index("Hello ") < html.index(TOO_FEW_LINE) < html.index(LEAD_IN) < html.index(link)
     assert BUTTON.findall(html) == [(link, "Join the waiting list")]
-    assert f'<p style="margin:0 0 16px;">{FULL_LINE}</p>\n<p style="margin:0;">{LEAD_IN}</p>\n<table' in html
+    assert f'<p style="margin:0 0 16px;">{TOO_FEW_LINE}</p>\n<p style="margin:0;">{LEAD_IN}</p>\n<table' in html
     assert "Confirm sign-up" not in html
     # The text part, in the same order.
     body = message.body
-    assert body.startswith(f"Hello {signup.name},\n\n{FULL_LINE}\n\n{LEAD_IN}\n{link}\n\nPlay afternoon\n")
-    assert body.count(FULL_LINE) == 1 and body.count(link) == 1
+    assert body.startswith(f"Hello {signup.name},\n\n{TOO_FEW_LINE}\n\n{LEAD_IN}\n{link}\n\nPlay afternoon\n")
+    assert body.count(TOO_FEW_LINE) == 1 and body.count(link) == 1 and FULL_LINE not in body
 
 
 def test_apart_from_the_subject_the_sentence_and_the_button_the_waiting_email_is_as_before(settings):
     signup = parties()["waits"]
     new, old = confirmation(signup), old_confirmation(settings, signup)
     assert old.subject == "Please confirm your sign-up: Play afternoon"
-    sentence = f'<p style="margin:0 0 16px;">{FULL_LINE}</p>'
+    # The old templates said «full» under the button for every party that would wait; with 2
+    # places left the context's full_now is false now (Ruling 4561g), so they say nothing.
+    assert FULL_LINE not in old.html and FULL_LINE not in old.body
+    sentence = f'<p style="margin:0 0 16px;">{TOO_FEW_LINE}</p>'
     back = (new.html.replace(new.subject, old.subject)
             .replace(sentence + "\n", "", 1)
-            .replace(">Join the waiting list</a>", ">Confirm sign-up</a>", 1)
-            .replace("</table>\n\n", "</table>\n\n" + sentence + "\n", 1))  # under the button, as before
+            .replace(">Join the waiting list</a>", ">Confirm sign-up</a>", 1))
     assert back == old.html
-    assert new.body.replace(f"{FULL_LINE}\n\n", "", 1) == old.body.replace(f"\n\n{FULL_LINE}", "", 1)
+    assert new.body.replace(f"{TOO_FEW_LINE}\n\n", "", 1) == old.body
 
 
 def twin(session, **overrides):

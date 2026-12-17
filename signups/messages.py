@@ -64,8 +64,8 @@ def render_html_email(
     """The subject and HTML part of an email. Call inside the language override.
 
     ``context`` needs ``session``, ``signup``, ``urls`` and ``club_name`` (and
-    ``note`` for NOTE); the templates read ``moves_up`` and ``full_now`` as
-    false when they are missing, and the confirmation's subject the plain title
+    ``note`` for NOTE); the templates read ``moves_up``, ``would_wait`` and
+    ``full_now`` as false when they are missing, and the confirmation's subject the plain title
     without ``subject_title``. MY_SIGNUPS needs ``entries`` and ``club_name``.
     ``lang`` is the HTML's language, the installation's unless given (Ruling 1215).
     """
@@ -117,7 +117,7 @@ def build_message(kind: str, signup, *, note: str = "", rejoin: tuple[int, int] 
     manage link then carries them to the form to sign up again (Rulings 2901b, 2922). Numbers
     only: private text never goes into an address."""
     # services imports this module, so these come in here.
-    from signups.services import moves_up_automatically, would_wait
+    from signups.services import moves_up_automatically, places_left_if_waiting
 
     theme = current_theme()
     urls = signup_urls(signup)
@@ -131,7 +131,11 @@ def build_message(kind: str, signup, *, note: str = "", rejoin: tuple[int, int] 
         "contact_email": theme.contact_email,  # the text's foot line (Ruling 366)
     }
     if kind == CONFIRM:
-        context["full_now"] = would_wait(signup)
+        # Confirming would put the party on the waiting list; «full» only at 0 places left, as the
+        # manage page says it (Rulings 4561a, 4561g). One SUM query.
+        left = places_left_if_waiting(signup.session, signup.party_size, exclude=signup)
+        context["would_wait"] = left is not None
+        context["full_now"] = left == 0
     if rejoin is not None:
         adults, children = rejoin
         context["rejoin_url"] = f"{urls.manage}?adults={int(adults)}&children={int(children)}#rejoin"
