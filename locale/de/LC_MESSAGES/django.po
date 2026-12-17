@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 08:32+0100\n"
+"POT-Creation-Date: 2026-12-17 09:15+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -771,7 +771,6 @@ msgstr "Auf die Warteliste setzen"
 
 #. Translators: in the «My sign-ups» email and on the page to change a sign-up, a sign-up not
 #. confirmed yet whose party does not fit the places left: confirming puts it on the waiting list.
-#. Translators: the state of a sign-up not confirmed yet whose party does not fit the places left: confirming puts it on the waiting list.
 msgid "Waiting list · not confirmed yet"
 msgstr "Warteliste · noch nicht bestätigt"
 
