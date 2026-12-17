@@ -793,3 +793,34 @@ def test_from_60rem_the_open_page_shows_one_chip_and_the_full_page_keeps_its_one
     seen = in_chromium({"en": site(client, [open_url, full_url])}, visits)
     assert seen[:4] == [{"facts": True, "card": True}] * 2 + [{"facts": False, "card": True}] * 2
     assert seen[4:] == [{"facts": True, "card": False}] * 4
+
+
+def test_the_change_pages_badges_keep_a_ring_on_the_coloured_bar():
+    """On the club-coloured heading bar the badges' fills and edges fade; a ring in the admin's own
+    page colour keeps their shape at 3:1 or more in both modes (Ruling 4561b)."""
+    css = GLANCE.read_text(encoding="utf-8")
+    assert css_declarations(css, ".session-glance h2 .gl-badge") == (
+        "margin:0 0 0 .25em;font-size:.75rem;box-shadow:0 0 0 1.5px var(--body-bg)")
+
+
+@pytest.mark.parametrize("accent", ["#b4462b", "#1f6f5c", "#f2c400"])
+@pytest.mark.parametrize("background", ["plain", "tinted", "glow", "paper"])
+def test_the_ring_reads_on_the_bar_in_both_modes(admin_client, accent, background):
+    """The bar is --header-bg, the light link colour, in both modes (the header keeps its light
+    colours); the ring is Django's --body-bg, #fff light and #121212 dark (Ruling 4561b). In
+    Chromium: red 5.45 / 3.44, green 6.02 / 3.11, yellow 4.91 / 3.82."""
+    from django.core.cache import cache
+
+    from tests.test_appearance_admin import set_appearance
+    from theming.palette import UI_MIN, contrast
+
+    ring = css_declarations(GLANCE.read_text(encoding="utf-8"), ".session-glance h2 .gl-badge")
+    assert ring.endswith(";box-shadow:0 0 0 1.5px var(--body-bg)")
+    set_appearance(accent=accent, background=background)
+    cache.clear()
+    session = a_session(10, 8)
+    html = admin_client.get(reverse("admin:signups_session_change", args=[session.pk]), **EN).content.decode()
+    assert '<span class="gl-badge gl-few">' in html
+    style = re.search(r"<style>(.*?)</style>", html, re.S).group(1)
+    [bar] = re.findall(r"--header-bg:(#[0-9a-f]{6});", style)
+    assert contrast("#ffffff", bar) >= UI_MIN and contrast("#121212", bar) >= UI_MIN
