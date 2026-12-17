@@ -550,3 +550,221 @@ def test_the_tips_speak_the_active_language():
     # The quoted line is the email's own, in the page's language (3325).
     with translation.override("de"):
         assert translation.gettext("Questions? Just reply to this email.") in tip.text
+
+
+# --- the box (Task 4; Rulings 3321, 3322, 3324) ---------------------------------------------------
+
+from django.contrib.auth.models import Permission, User  # noqa: E402
+from django.db import connection  # noqa: E402
+from django.test.utils import CaptureQueriesContext  # noqa: E402
+
+from tests.test_cover import selected_blobs  # noqa: E402
+from tests.test_editor_sections import CONTAINER, WIDE, find, first_style, has_class, outline, wide_rules  # noqa: E402
+from tests.test_look_for_a_season import today_plan  # noqa: E402
+from tests.test_reach_the_club import give_a_cover  # noqa: E402
+from theming.models import BLOB_FIELDS  # noqa: E402
+
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
+SCROLL_MARGIN = '.appearance-fields .form-row [id^="id_"]{scroll-margin-top:3rem}'
+TIPS_CSS = (
+    ".appearance-tips{margin:0 0 1.5rem;padding:.5rem .75rem;border-inline-start:3px solid var(--primary);"
+    "background:var(--darkened-bg);color:var(--body-fg)}"
+    ".appearance-tips h2{margin:0 0 .25rem;font-size:1rem}"
+    ".appearance-tips p{margin:0 0 .25rem;font-size:.8125rem;color:var(--body-quiet-color)}"
+    ".appearance-tips ul{margin:0;padding-inline-start:1.25rem}"
+    ".appearance-tips a{text-decoration:underline}"
+)
+
+
+def editor(client, **headers):
+    Appearance.load()  # the one row the page edits
+    response = client.get(CHANGE_URL, **(headers or EN))
+    assert response.status_code == 200
+    return response
+
+
+def box(html):
+    found = re.findall(r'<section class="appearance-tips" id="appearance-tips" '
+                       r'aria-labelledby="appearance-tips-heading">(.*?)</section>', html, re.S)
+    assert len(found) <= 1
+    return found[0] if found else None
+
+
+def tip_items(html):
+    return [re.sub(r"\s+", " ", item).strip() for item in re.findall(r"<li>(.*?)</li>", box(html) or "", re.S)]
+
+
+def every_cause():
+    """Every tip's cause, saved: seven tips."""
+    make_session()
+    set_appearance(contact_email="", logo=picture((120, 40)), logo_type="image/png", logo_height=40,
+                   layout="cards", accent="#2a6f4e", second_colour="#2e7553", welcome_text="x" * 500,
+                   notice_text="Summer break", notice_until=date(2000, 1, 1))
+    appearance = Appearance.objects.get()
+    appearance.cover_large = appearance.cover_small = b"x"
+    appearance.cover_width, appearance.cover_height = 800, 300
+    appearance.cover_small_width, appearance.cover_small_height = 640, 240
+    appearance.save()
+
+
+def organiser(client, *perms):
+    user = User.objects.create_user("organiser", password="unused", is_staff=True)
+    user.user_permissions.add(*(
+        Permission.objects.get(content_type__app_label=perm.split(".")[0], codename=perm.split(".")[1])
+        for perm in perms
+    ))
+    client.force_login(user)
+    return client
+
+
+@pytest.mark.django_db
+def test_the_box_lists_the_tips_under_its_heading(admin_client):
+    html = editor(admin_client).content.decode()  # a fresh row: no contact address
+    inside = box(html)
+    assert inside is not None
+    assert '<h2 id="appearance-tips-heading">Tips for your page</h2>' in inside
+    assert "<p>About the saved look.</p>" in inside
+    assert tip_items(html) == [
+        "Families cannot write to the club: there is no contact address. With one, every email says "
+        "“Questions? Just reply to this email.”<span aria-hidden=\"true\"> → </span>"
+        "<a href=\"#id_contact_email\">Email for questions</a>"
+    ]
+    assert html.count('id="appearance-tips"') == 1
+
+
+@pytest.mark.django_db
+def test_no_box_without_a_tip(admin_client):
+    set_appearance(contact_email="club@example.ch")
+    html = editor(admin_client).content.decode()
+    assert box(html) is None and "appearance-tips-heading" not in html
+    assert editor(admin_client).context["look_tips"] == []
+
+
+@pytest.mark.django_db
+def test_the_box_sits_in_the_fields_after_the_plan_notice_and_before_the_styles(admin_client):
+    today_plan()
+    elements = outline(editor(admin_client).content.decode())
+    [(_f, fields, _fields_at)] = find(elements, has_class("appearance-fields"))
+    [(notice_index, _notice, notice_at)] = find(elements, has_class("appearance-plan-notice"))
+    [(tips_index, tips_node, tips_at)] = find(elements, lambda node: node[1] == "appearance-tips")
+    [(presets_index, _presets, _presets_at)] = find(elements, lambda node: node[1] == "appearance-presets")
+    assert tips_node[0] == "section" and "appearance-tips" in tips_node[2]
+    assert tips_at[-1] == fields and notice_at[-1] == fields  # children of the fields column
+    assert notice_index < tips_index < presets_index
+    # Nothing between them: the notice's paragraph, then the box, then the styles.
+    between = [node for index, (node, ancestors) in enumerate(elements)
+               if notice_index < index < presets_index and tips_node not in ancestors and node != tips_node]
+    assert between == []
+
+
+@pytest.mark.django_db
+def test_every_tip_shows_with_links_that_land_on_the_page(admin_client):
+    every_cause()
+    html = editor(admin_client).content.decode()
+    items = tip_items(html)
+    assert len(items) == 7
+    hrefs = re.findall(r'<a href="([^"]+)">', box(html))
+    assert hrefs == ["#id_contact_email", "#id_cover_upload", "#id_logo_upload", SESSIONS, "#id_layout",
+                     "#id_second_colour", "#id_welcome_text", "#id_notice_until"]
+    for href in hrefs:
+        if href.startswith("#"):
+            assert html.count(f'id="{href[1:]}"') == 1, href
+    assert admin_client.get(SESSIONS).status_code == 200
+    # Each sentence, then an arrow and its links, the cards' two apart by a dot: both marks are
+    # hidden from screen readers, which say each link as a link.
+    assert items[0].endswith('<span aria-hidden="true"> → </span><a href="#id_contact_email">Email for questions</a>')
+    assert items[3].endswith(
+        'or choose the list.<span aria-hidden="true"> → </span><a href="/admin/signups/session/">Sessions</a>'
+        '<span aria-hidden="true"> · </span><a href="#id_layout">Layout of the home page</a>')
+    assert items[6] == ('This notice ended on Jan. 1, 2000 and is no longer shown.<span aria-hidden="true"> → '
+                        '</span><a href="#id_notice_until">Show until</a>')
+
+
+@pytest.mark.django_db
+def test_the_sessions_list_only_for_those_who_may_see_it(client):
+    every_cause()
+    html = editor(organiser(client, "theming.change_appearance")).content.decode()
+    assert box(html) is not None
+    assert SESSIONS not in box(html) and '<a href="#id_layout">' in box(html)
+    client.logout()
+    for perm in ("signups.view_session", "signups.change_session"):
+        User.objects.filter(username="organiser").delete()
+        html = editor(organiser(client, "theming.change_appearance", perm)).content.decode()
+        assert f'<a href="{SESSIONS}">Sessions</a>' in box(html), perm
+
+
+@pytest.mark.django_db
+def test_a_viewer_gets_no_box(client):
+    every_cause()
+    response = editor(organiser(client, "theming.view_appearance", "signups.view_session"))
+    assert box(response.content.decode()) is None
+    assert response.context["look_tips"] == []
+
+
+@pytest.mark.django_db
+def test_after_a_failed_save_the_tips_speak_of_the_saved_look(admin_client):
+    set_appearance(contact_email="")
+    response = admin_client.post(CHANGE_URL, form_data(accent="not a colour", contact_email="club@example.ch"), **EN)
+    assert response.status_code == 200 and response.context["adminform"].form.errors
+    assert [tip.key for tip in response.context["look_tips"]] == ["contact"]
+    set_appearance(contact_email="club@example.ch")
+    response = admin_client.post(CHANGE_URL, form_data(accent="not a colour", contact_email="",
+                                                       welcome_text="x" * 600), **EN)
+    assert response.status_code == 200 and response.context["look_tips"] == []
+
+
+@pytest.mark.django_db
+def test_the_tips_read_a_fresh_row_without_its_pictures(admin_client, monkeypatch):
+    import theming.admin
+
+    seen = []
+    real = theming.admin.look_check
+
+    def spy(appearance, now, **kwargs):
+        seen.append((appearance, kwargs))
+        return real(appearance, now, **kwargs)
+
+    monkeypatch.setattr(theming.admin, "look_check", spy)
+    give_a_cover()
+    set_appearance(logo=picture((120, 40)), logo_type="image/png", logo_height=40)
+    response = editor(admin_client)
+    [(appearance, kwargs)] = seen
+    assert appearance is not response.context["original"]
+    assert appearance.get_deferred_fields() == set(BLOB_FIELDS)
+    assert kwargs == {"sessions_link": True}
+
+
+@pytest.mark.django_db
+def test_the_editor_reads_no_picture_bytes_with_a_logo_and_a_cover(admin_client):
+    give_a_cover()
+    set_appearance(logo=picture((120, 40)), logo_type="image/png", logo_height=40, layout="cards")
+    make_session()
+    with CaptureQueriesContext(connection) as queries:
+        response = editor(admin_client)
+    assert [tip.key for tip in response.context["look_tips"]] == ["contact", "logo", "cards"]
+    assert selected_blobs(queries) == set()
+
+
+def test_the_css_sits_in_the_first_style_before_the_container():
+    template = TEMPLATE.read_text(encoding="utf-8")
+    style = first_style(template)
+    assert template.count(TIPS_CSS) == 1 and TIPS_CSS in style
+    assert style.index(TIPS_CSS) < style.index(CONTAINER)
+    assert ".appearance-tips" not in wide_rules(template)  # the pinned block is as it was
+    assert (TIPS_CSS + "\n" + CONTAINER + "\n" + WIDE) in style
+
+
+def test_a_field_a_tip_leads_to_lands_with_its_label_in_view():
+    """3350: on a phone the label sits above the field, 30 px up, its row 45 px: the jump stops
+    3rem above the field, so both show. CSS only, before the tips' own rules."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    style = first_style(template)
+    assert (SCROLL_MARGIN + "\n" + TIPS_CSS) in style
+
+
+def test_the_box_needs_no_script():
+    template = TEMPLATE.read_text(encoding="utf-8")
+    start = template.index('{% if look_tips %}')
+    end = template.index("</section>", start)
+    assert "<script" not in template[start:end] and " hidden" not in template[start:end]

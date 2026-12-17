@@ -358,7 +358,7 @@ def test_ready_made_styles_leave_the_text_size(admin_client):
     assert all("text_size" not in preset for preset in PRESETS)
     set_appearance(text_size="larger")
     html = editor_page(admin_client)
-    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     assert ready_made.count("data-header=") == len(PRESETS) and "data-text_size" not in ready_made
 
 

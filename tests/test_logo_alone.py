@@ -336,7 +336,7 @@ def test_neither_styles_nor_earlier_looks_carry_it(admin_client):
     set_appearance(logo=PNG, logo_type="image/png", logo_alone=True)
     EarlierLook.objects.create(**{**LOOK_BASE, "corners": "round"}, used_until=timezone.now())
     html = editor_page(admin_client)
-    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     assert "Recently used" in ready_made and "logo_alone" not in ready_made
 
 

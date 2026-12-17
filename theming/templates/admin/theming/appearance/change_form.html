@@ -83,6 +83,8 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 .look-mix-keep label{display:inline-flex;align-items:center;gap:.375rem;min-block-size:44px;cursor:pointer}
 .look-mix-keep input{margin:0}
 .look-mix-said{margin:0;min-block-size:1.25rem}
+.appearance-fields .form-row [id^="id_"]{scroll-margin-top:3rem}
+.appearance-tips{margin:0 0 1.5rem;padding:.5rem .75rem;border-inline-start:3px solid var(--primary);background:var(--darkened-bg);color:var(--body-fg)}.appearance-tips h2{margin:0 0 .25rem;font-size:1rem}.appearance-tips p{margin:0 0 .25rem;font-size:.8125rem;color:var(--body-quiet-color)}.appearance-tips ul{margin:0;padding-inline-start:1.25rem}.appearance-tips a{text-decoration:underline}
 #appearance_form{container:appearance / inline-size}
 @container appearance (min-width: 54rem){
 .appearance-editor{display:grid;grid-template-columns:minmax(0, 1fr) minmax(24rem, .8fr);gap:2rem;align-items:start}
@@ -115,6 +117,17 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 <div class="appearance-editor">
 <div class="appearance-fields">
 {% if plan_notice %}<p class="help appearance-plan-notice">{{ plan_notice }}</p>
+{% endif %}{% if look_tips %}<section class="appearance-tips" id="appearance-tips" aria-labelledby="appearance-tips-heading">
+  {# Translators: the heading of a box of tips at the top of the Appearance editor, about the club's saved look and coming sessions. #}
+  <h2 id="appearance-tips-heading">{% translate "Tips for your page" %}</h2>
+  {# Translators: under «Tips for your page»: the tips speak of the look as saved, not of the changes in the form. #}
+  <p>{% translate "About the saved look." %}</p>
+  <ul>
+  {% for tip in look_tips %}
+    <li>{{ tip.text }}{% for label, href in tip.links %}<span aria-hidden="true">{% if forloop.first %} → {% else %} · {% endif %}</span><a href="{{ href }}">{{ label }}</a>{% endfor %}</li>
+  {% endfor %}
+  </ul>
+</section>
 {% endif %}<section class="appearance-presets" id="appearance-presets" aria-labelledby="appearance-presets-heading" hidden>
   <h2 id="appearance-presets-heading">{% translate "Ready-made styles" %}</h2>
   <div class="appearance-preset-row">

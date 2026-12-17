@@ -464,7 +464,7 @@ SCRIPT_SHA256 = "1756b3f3a538bc3a990b6877fbc01fe0f70e005b16a3ca60f51916b0799fd7f
 
 
 def presets_section(html):
-    return html[html.index('id="appearance-presets"'):html.index("</section>")]
+    return html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
 
 
 def style_row(html):

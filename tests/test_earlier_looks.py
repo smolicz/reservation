@@ -192,7 +192,7 @@ def page(client):
 
 
 def row_buttons(html):
-    section = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    section = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     return re.findall(r"<button[^>]*>.*?</button>", section[section.index("Recently used"):], re.S)
 
 
@@ -213,7 +213,7 @@ def test_the_row_has_one_button_per_other_look(admin_client, frozen):
     EarlierLook.objects.create(**BASE, used_until=NOW - timedelta(hours=2))
     EarlierLook.objects.create(**BERRY, used_until=NOW - timedelta(hours=1))  # the current look
     html = page(admin_client)
-    section = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    section = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     assert ">Recently used</h3>" in section
     after = section[section.index("Recently used"):]
     buttons = re.findall(r"<button[^>]*>.*?</button>", after, re.S)

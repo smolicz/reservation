@@ -729,7 +729,7 @@ def test_ready_made_styles_set_their_own_font_for_headings(admin_client):
     assert [preset["heading_font"] == "same" for preset in PRESETS] == [True] * 6 + [False] * 3
     set_appearance(font="modern", heading_font="classic")
     html = editor(admin_client)
-    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     buttons = re.findall(r'<button type="button" class="appearance-preset"[^>]*>', ready_made)
     assert len(buttons) == len(PRESETS)
     assert all('data-font="' in button for button in buttons)

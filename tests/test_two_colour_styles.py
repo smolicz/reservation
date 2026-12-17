@@ -117,7 +117,7 @@ def test_the_second_colour_is_a_second_hue_not_a_shade(key):
 def style_buttons(client):
     """The ready-made styles' buttons, whole, in the page's order (no earlier looks here)."""
     html = client.get(CHANGE_URL, **EN).content.decode()
-    section = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    section = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     assert "Recently used" not in section
     return re.findall(r'<button type="button" class="appearance-preset".*?</button>', section, re.S)
 

@@ -512,7 +512,7 @@ def test_ready_made_styles_set_their_own(admin_client):
     assert [preset["second_colour"] == "" for preset in PRESETS] == [True] * 6 + [False] * 3
     set_appearance(second_colour="#e07a2e")
     html = editor(admin_client)
-    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     buttons = re.findall(r'<button type="button" class="appearance-preset"[^>]*>', ready_made)
     assert len(buttons) == len(PRESETS)
     assert [re.search(r'data-second_colour="([^"]*)"', button).group(1) for button in buttons] == [

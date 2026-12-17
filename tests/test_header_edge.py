@@ -717,7 +717,7 @@ def test_the_ready_made_buttons_leave_the_edge_alone(admin_client):
     set_appearance(**MODERN)
     SavedStyle.objects.create(name="Wellen", **{**MODERN, "edge": "wave"})
     html = editor_page(admin_client)
-    section = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    section = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     ready = section[:section.index('id="appearance-styles-heading"')]
     own = section[section.index('id="appearance-styles-heading"'):]
     assert ready.count('class="appearance-preset"') == 9 and "data-edge" not in ready

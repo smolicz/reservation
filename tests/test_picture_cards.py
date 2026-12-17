@@ -181,7 +181,7 @@ def test_script_sends_layout_and_presets_leave_it(admin_client):
     assert all("layout" not in preset for preset in PRESETS)
     set_appearance(layout="cards")
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
-    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     assert ready_made.count("data-header=") == len(PRESETS) and "data-layout" not in ready_made
     # The previews open with the saved layout.
     sources = re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)

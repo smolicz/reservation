@@ -521,5 +521,5 @@ def test_the_script_sends_the_pattern_and_presets_leave_it(admin_client):
     assert all("pattern" not in preset for preset in PRESETS)
     set_appearance(pattern="dots")
     html = admin_client.get(CHANGE_URL, **EN).content.decode()
-    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    ready_made = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     assert ready_made.count("data-header=") == len(PRESETS) and "data-pattern" not in ready_made

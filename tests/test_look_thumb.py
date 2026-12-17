@@ -321,7 +321,7 @@ def editor(client) -> str:
 
 def rows(html) -> dict:
     """The buttons of each row of the section, whole."""
-    section = html[html.index('id="appearance-presets"'):html.index("</section>")]
+    section = html[html.index('id="appearance-presets"'):html.index("</section>", html.index('id="appearance-presets"'))]
     found = {}
     for name, start, end in (("ready", 0, 'id="appearance-styles-heading"'),
                              ("own", 'id="appearance-styles-heading"', 'id="appearance-earlier-heading"'),

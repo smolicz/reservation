@@ -329,7 +329,8 @@ def test_the_live_region_is_there_and_empty(admin_client):
 def test_the_box_follows_the_ready_made_styles_in_the_left_column(admin_client):
     """Ruling 1323: the script moves it before the Colours section; without it, it stays hidden."""
     html = page(admin_client)
-    assert html.index('id="appearance-presets"') < html.index("</section>") < html.index(OPEN) \
+    presets = html.index('id="appearance-presets"')  # after the tips' box, when there is one (Ruling 3321)
+    assert presets < html.index("</section>", presets) < html.index(OPEN) \
         < html.index('<p class="appearance-jump">') < html.index("<fieldset")
     elements = outline(html)
     [(_f, fields, _at)] = find(elements, lambda node: "appearance-fields" in node[2])

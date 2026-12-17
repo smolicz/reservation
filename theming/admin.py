@@ -32,6 +32,7 @@ from theming.forms import OPTIONAL_FIELDS, AppearanceForm
 from theming.icons import icons_version
 from theming.history import LOOK, record_earlier_look
 from theming.look_code import look_code as code_of, read_look_code
+from theming.look_check import look_check
 from theming.look_preview import make_token, preview_link, when_words
 from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, SavedStyle, normalise_heading
 from theming.palette import normalize_hex
@@ -782,6 +783,14 @@ class AppearanceAdmin(admin.ModelAdmin):
         # While a plan runs the families see it, not the look below: the editor says so to
         # those who edit it (Rulings 814, 837). The previews keep the club's own look.
         context["plan_notice"] = running_plan_notice() if can_change else ""
+        # Tips for the page, about the saved look (Rulings 3301, 3321, 3323): a fresh row without its
+        # pictures, never obj, which after a failed save carries the typed values. For editors only;
+        # the sessions list is linked for those who may see it (change includes view).
+        user = request.user
+        context["look_tips"] = look_check(
+            Appearance.objects.defer(*BLOB_FIELDS).get(pk=1), timezone.now(),
+            sessions_link=user.has_perm("signups.view_session") or user.has_perm("signups.change_session"),
+        ) if can_change else []
         email_url = reverse("admin:theming_appearance_email_preview")
         # After a failed save obj carries the typed values, so the first previews match the form.
         text = {"club_name": obj.club_name, "welcome_text": obj.welcome_text, "notice_text": obj.notice_text,
