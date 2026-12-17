@@ -99,7 +99,16 @@ form, and **See the previews** at the top jumps there.
    **Expect:** every box in both previews (the welcome, each session, the spotlight, the
    sign-up form) gets a thin line, then a thick outline in the text colour with a solid shadow in the
    club colour. A ready-made style keeps your choice.
-   Then **Motion when scrolling** (after **Cards**): choose **Rise** and save; the
+   Then **Buttons** (after **Cards**): try **Tinted**, **Outlined** and **Bold**.
+   **Expect:** the sign-up button in the session preview and the spotlight's button in
+   the home preview take a light shade of the club colour with deeper words, then a line
+   in the club colour, then a thick line in the text colour with a solid shadow; in the
+   dark preview too, always readable. Save one and open a session page on a phone: the
+   bar at the bottom stays solid, and with a keyboard its focus ring shows. With
+   **Outlined**, **Back to the session** after signing up has a thinner line than the
+   main button. A ready-made style keeps your choice, and **Try a new look** gives bold
+   buttons only with bold cards. Printed, the buttons are hidden as before.
+   Then **Motion when scrolling** (after **Buttons**): choose **Rise** and save; the
    previews stay still, so open the real home page on a phone and scroll.
    **Expect:** each session fades in and rises a little as it comes into view; with the
    phone's reduce-motion setting on, nothing moves.

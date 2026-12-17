@@ -141,6 +141,7 @@ def test_the_select_follows_the_cards_in_shapes_and_header(admin_client):
     html = response.content.decode()
     select = re.search(r'<select name="buttons"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == CHOICES
+    assert '<label class="required" for="id_buttons">Buttons:</label>' in html
     assert HELP in html
 
 
