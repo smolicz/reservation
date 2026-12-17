@@ -133,3 +133,27 @@ home page and follows by itself. There are three card styles, and the card is #f
 - **3550j — no new words.** No msgid is added or changed (the chips' words are as before),
   so there is no German test file for this round. «Full, waiting list open»
   («Ausgebucht, Warteliste offen») still takes two lines in a list row at 390, as before.
+
+## The code review (Rulings 3552a–3552e)
+
+A read-only code review of ff116a7..r80-wt found no high or medium bug; every contrast it
+measured over 240 looks matched 3550a, and the edges held 3:1 over 144 club colours with
+every background. Its findings, ruled:
+
+- **3552a — «More sessions» shows a series at a date with room (low).** A kind with several
+  dates is one row, and that row showed its next date even when that date was full and
+  later ones had room, so the row said «Full, waiting list open» for a series a family can
+  still join. The row now shows the kind's first coming date that has a place left (its
+  date, day word, chip and link); only when no date of the kind has room does it show the
+  next date with its full or waiting-list chip. The home page's cards are unchanged (their
+  «More dates» chips already show each date). The query count stays pinned.
+- **3552b — violet is a club colour too.** The status tests' colours and the screenshot set
+  include a violet club colour (#7b46b8, the waiting list's own edge), so a violet date
+  tile next to the violet waiting-list chip is checked.
+- **3552c — «Example» and «places free» (accepted).** Both are quiet outlined pills; the
+  example marker only shows on the organiser's example sessions, and the words tell them
+  apart.
+- **3552d — words.** The README says «Today» and «Tomorrow» come with a calendar and
+  «Happening now» with a clock.
+- **3552e — tidy tests.** `tests/test_status_chips.py` has its imports at the top and its
+  lines and blank lines as the other test files.
