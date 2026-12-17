@@ -136,10 +136,22 @@ def more_sessions(session, now, limit=3, categories=None, rows=None, leave_out=(
 def home_cards(rows, now) -> tuple:
     """``(spotlight, cards)`` for the home page's ``rows``: the row in the spotlight, or None,
     and the rows that keep a card in the list below it. The editor's tip about cards without a
-    picture counts these (Ruling 3352b), so the two never count differently."""
+    picture counts these (Ruling 3352b), so the two never count differently.
+
+    A card with further dates also gets ``all_count``, the N of its «All N dates»: what the page
+    that chip leads to counts, the next date's when the card's is under way, else the card's
+    own. It is counted from the rows *before* the spotlight is split off (Ruling 4661a): with the
+    spotlight on a series' first date the card is the second date's, and its page counts the
+    first among its other dates."""
+    every = rows
     spotlight, rows = pick_spotlight(rows, now)
     # Dates of a kind share one card, formed from what the list keeps (Rulings 1902, 1904).
-    return spotlight, dates.gather(rows)
+    cards = dates.gather(rows)
+    for card, _left in cards:
+        if hasattr(card, "more_dates"):
+            target = card.more_dates[0][0] if card.has_started(now) else card
+            card.all_count = len(dates.other_dates(target, every, now)[1])
+    return spotlight, cards
 
 
 @require_safe

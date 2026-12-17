@@ -6,7 +6,8 @@ each a link to its date's page, in a list labelled by its own words. ``rows`` ar
   ``session.more_dates``, all of them up to three; with more, the first two, then «All N dates»
   (Ruling 4604, replacing 1902's eight and «+N more») to the first date's «Other dates» (the
   next date's when the first is under way), «All N dates» open there (``?dates=all``, Ruling
-  3452d), N the number that page shows: one fewer when the card's date is under way. With the
+  3452d), N the number that page shows: ``session.all_count``, counted in the view from the rows
+  before the spotlight is split off (Ruling 4661a), so the spotlight's date counts too. With the
   month overview each chip carries the id its <li> would have had, but the spotlight keeps its
   own; the dates from the third on land on «All N dates».
 - On a session's page (page=True): its «Other dates», chosen in the view, at most four
@@ -19,8 +20,8 @@ each a link to its date's page, in a list labelled by its own words. ``rows`` ar
   <p class="dates-label" id="dates-{{ session.public_id }}">{% translate "More dates" %}</p>{% endif %}
   <ul class="dates" role="list" aria-labelledby="dates-{{ session.public_id }}">{% for other, left in rows %}{% if page or rows|length <= 3 or forloop.counter <= 2 %}
     <li>{% include "signups/_date_chip.html" %}</li>{% endif %}{% endfor %}{% if not page and rows|length > 3 %}
-    <li>{% if overview %}{% for other, left in rows|slice:"2:" %}{% if other != spotlight.0 %}<span id="s-{{ other.public_id }}"></span>{% endif %}{% endfor %}{% endif %}{% with fewer=session.has_started|yesno:"-1,0" %}{# Translators: on the home page, the last chip under a card when it shows only the first two further dates: a link to every date, e.g. "All 11 dates". #}
-      <a class="date-chip date-more" href="{% if session.has_started %}{% url 'session_detail' rows.0.0.public_id %}{% else %}{% url 'session_detail' session.public_id %}{% endif %}?dates=all#other-dates">{% blocktranslate context "date chip" count count=rows|length|add:fewer %}All {{ count }} dates{% plural %}All {{ count }} dates{% endblocktranslate %}</a>{% endwith %}</li>{% endif %}
+    <li>{% if overview %}{% for other, left in rows|slice:"2:" %}{% if other != spotlight.0 %}<span id="s-{{ other.public_id }}"></span>{% endif %}{% endfor %}{% endif %}{# Translators: on the home page, the last chip under a card when it shows only the first two further dates: a link to every date, e.g. "All 11 dates". #}
+      <a class="date-chip date-more" href="{% if session.has_started %}{% url 'session_detail' rows.0.0.public_id %}{% else %}{% url 'session_detail' session.public_id %}{% endif %}?dates=all#other-dates">{% blocktranslate context "date chip" count count=session.all_count %}All {{ count }} dates{% plural %}All {{ count }} dates{% endblocktranslate %}</a></li>{% endif %}
   </ul>{% if every %}
   <details class="all-dates"{% if all_dates_open %} open{% endif %}>{# Translators: on a session's page, under «Other dates» when it shows only the first four: opens every other date, e.g. "All 51 dates". #}
     <summary class="date-chip" id="all-dates-{{ session.public_id }}">{% blocktranslate context "date chip" count count=every|length %}All {{ count }} dates{% plural %}All {{ count }} dates{% endblocktranslate %}</summary>

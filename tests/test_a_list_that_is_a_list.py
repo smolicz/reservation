@@ -469,6 +469,23 @@ def test_the_spotlights_date_keeps_its_id_on_the_spotlight(client, on_4_march_20
     assert f'<span id="s-{sessions[5].public_id}"></span>' not in html
 
 
+@pytest.mark.parametrize("count", [6, 12])
+def test_with_the_spotlight_on_the_first_date_all_n_dates_counts_what_its_page_counts(client, on_4_march_2030, count):
+    """Ruling 4661a: the spotlight on a series' first date takes it out of the list, so the card is
+    the second date's and its chips start at the third; «All N dates» leads to the second date's
+    page and says the number that page says, the spotlight's date among them."""
+    sessions = a_series(count)
+    sessions[0].spotlight = True
+    sessions[0].save()
+    (block,) = SERIES.findall(get(client, "/"))
+    found = CHIP.findall(block)
+    assert [visible(chip) for chip in found] == ["Thu 21 Mar", "Thu 28 Mar", f"All {count - 1} dates"]
+    href = re.search(r'href="([^"]+)"', found[2]).group(1)
+    assert href == f"{page_url(sessions[1])}?dates=all#other-dates"
+    target = get(client, href.removesuffix("#other-dates"))
+    assert f'<details class="all-dates" open>' in target and f">All {count - 1} dates</summary>" in target
+
+
 def test_picture_cards_have_the_same_series_row(client, on_4_march_2030):
     sessions = a_series(12)
     make_picture(sessions[0])
