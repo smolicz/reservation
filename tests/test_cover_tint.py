@@ -658,9 +658,12 @@ def test_in_chromium_the_dark_ground_mixes_the_second_colour(client):
             assert seen["second"] is None and seen["ground"] == seen["accent"], visit["site"]
 
 
-def test_the_dark_rules_win_on_dark_pages_and_never_reach_a_light_one():
-    """(0,3,0) and (0,3,1) over the light rules' (0,1,0) and (0,1,1); each starts at a dark root,
-    so «always light» (data-mode="light") and a light device keep the light duotone."""
+def test_the_dark_rules_start_at_a_dark_root_and_follow_the_light_ones():
+    """Ruling 3752f: every rule that starts at the root's mode is a duotone rule at a dark root,
+    «always dark»'s (data-mode="dark") right behind the guard and the dark device's (not «always
+    light») in its media query, so «always light» and a light device keep the light duotone; and
+    the dark rules come after the light ones. (At (0,3,0) and (0,3,1) they outweigh the light
+    rules' (0,1,0) and (0,1,1) in any order.)"""
     for context, selector, _declarations in rules(tint_css()):
         if selector.startswith(":root[data-mode") or selector.startswith(":root:not"):
             assert selector.startswith(DARK_ROOTS), selector

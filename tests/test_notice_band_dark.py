@@ -143,16 +143,23 @@ def test_a_notice_past_its_last_day_takes_the_rule_with_it():
 
 
 @pytest.mark.parametrize("dark_mode, count", [("auto", 1), ("on", 1), ("off", 0)])
-def test_the_page_css_in_each_mode_and_never_for_print(dark_mode, count):
+def test_the_page_css_has_it_on_dark_pages_and_not_in_its_print_block(dark_mode, count):
+    """Once with «auto» (in the dark media block) and with «always dark», never with «always
+    light»; never in page_css's block for paper. Always dark's rule stands outside any media, so
+    it applies on paper too, where site.css hides the band (Rulings 3752f, 3752h)."""
     theme = with_notice(LOOKS["rust-wave"], dark_mode=dark_mode)
     page = str(theme.page_css)
     assert page.count(RULE) == count
     assert RULE not in page[page.index("@media print"):]
+    site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    paper = site[site.index("@media print {"):]
+    assert re.search(r"\n  [^{}\n]*\.notice-band[^{}\n]* \{ display: none; \}", paper[:paper.index("\n}\n")])
 
 
 def test_it_beats_site_css_whatever_the_order():
-    """(0,2,0) over site.css's `.notice-band` (0,1,0), the only rule that colours the band; neither
-    site.css nor edge.css changes (Ruling 3702)."""
+    """(0,2,0) over site.css's `.notice-band` (0,1,0), the only rule of site.css and edge.css that
+    colours the band (Ruling 3702). site.css's bytes are pinned by its SHA-256 in
+    test_month_overview, not here (Ruling 3752f)."""
     site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
     edge = (ROOT / "signups/static/signups/edge.css").read_text(encoding="utf-8")
     sheets = re.sub(r"/\*.*?\*/", "", site + edge, flags=re.S)
@@ -160,7 +167,6 @@ def test_it_beats_site_css_whatever_the_order():
                 if "notice-band" in m.group(1)]
     assert coloured == [".notice-band"]
     assert "background: color-mix(in srgb, var(--accent) 12%, var(--card));" in site
-    assert len(site.encode()) == 20190
 
 
 @pytest.mark.parametrize("accent", ["#b5452b", "#2a5bd7"])
