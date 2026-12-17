@@ -92,6 +92,11 @@ The read-only builder check binds over §2 where they differ. In short:
 - **Migration (4036.12).** `0033_header_second` (after round 84's 0032), with the header's
   choices and the edge's new help.
 - **Ruling 4039 (main session).** Round 85 is built on top of round 84.
+- **Ruling 4040 (main session, after round 82's review).** The dark notice band takes the
+  cards' colour only under a coloured header (Ruling 3752a, `self.header == "colour"` in
+  `Theme._notice`). The second-colour band is a coloured header too: that test becomes
+  `self.header != "light"`, with a test for the second-colour band, so 4034's notice
+  numbers hold.
 
 The builder check's full text follows.
 
