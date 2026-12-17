@@ -16,8 +16,6 @@
    never covers a focused chip. */
 .date-chip, .dates span { scroll-margin-top: 2.25rem; scroll-margin-bottom: 5.5rem; }
 .date-chip:target, .dates :target ~ a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }
-/* Picture cards: chips are the <li>'s second row. */
-.session-cards > li { grid-template-rows: 1fr auto; }
 /* «All N dates» (Rulings 1963, 3423) */
 .all-dates summary { display: list-item; width: fit-content; margin: .5rem 0; line-height: 2.3; cursor: pointer; }
 .more-dates:has(.all-dates[open]) > .dates { display: none; }

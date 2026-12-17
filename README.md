@@ -397,8 +397,10 @@ right under it as small date chips, each with its places left or «Waiting
 list»; after eight chips, «+3 more» leads to the session's page, where
 **Other dates**, under the description, shows the next four in one row (fewer
 on a phone), and «All 20 dates» opens every one.
-Two sessions of the same name stay two cards, a date moved to another time
-gets a card of its own, and an example never shares a card with real
+**More sessions** on another session's page shows such a kind once, at its
+first coming date with a place left, or at its next date when every one is
+full. Two sessions of the same name stay two cards, a date moved to another
+time gets a card of its own, and an example never shares a card with real
 sessions. The printed programme, the calendars, the emails and the
 organiser's lists keep one entry per date.
 
