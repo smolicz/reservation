@@ -4,12 +4,16 @@ The chips that tell a family whether they can still come have fixed meanings tha
 come from the club colour: places free (an outline), few left (amber), full with a waiting
 list (violet), in their own sheet, status.css."""
 import re
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
+from signups.models import Category, Signup
 from tests.factories import make_session, make_signup
 from tests.test_card_style import rules
 from theming.palette import BLACK, PAPER_ALPHA, TEXT_MIN, UI_MIN, WHITE, _box, build_palettes, contrast, mix
@@ -174,7 +178,8 @@ def test_places_free_reads_in_every_look():
 def test_the_three_states_look_different_in_both_modes():
     for dark in (False, True):
         known = known_tokens(dark)
-        few, wait = (resolve(declarations(s)["background"], known) for s in (".chip-few", ".chip-wait, .status-waiting"))
+        few, wait = (resolve(declarations(selector)["background"], known)
+                     for selector in (".chip-few", ".chip-wait, .status-waiting"))
         assert few != wait and declarations(".chip.chip-free")["background"] == "none"
 
 
@@ -203,7 +208,6 @@ def test_every_family_page_links_it_once_after_site_css(client):
         assert head(html)[head(html).index(SITE_LINK) + len(SITE_LINK):].lstrip().startswith(STATUS_LINK), url
 
 
-
 # --- the chips' markup (Rulings 3521, 3525, 3526) ------------------------------------------
 
 TEMPLATES = ROOT / "signups/templates/signups"
@@ -226,8 +230,6 @@ def test_the_families_pages_use_the_three_states_and_no_green_or_red_chip():
 def test_the_manage_pages_waiting_list_is_the_chips_violet(client):
     """Ruling 3526: «On the waiting list» takes the waiting list's colour; «Waiting for
     confirmation» stays amber (site.css)."""
-    from signups.models import Signup
-
     session = make_session(title="Crafts", max_people=2)
     make_signup(session, adults=1, children=1)
     waiting = make_signup(session, status=Signup.Status.WAITING)
@@ -235,7 +237,8 @@ def test_the_manage_pages_waiting_list_is_the_chips_violet(client):
     assert '<span class="chip status-waiting">' in html
     assert declarations(".chip-wait, .status-waiting")["background"] == "var(--wait-bg)"
     site = SITE_CSS.read_text(encoding="utf-8")
-    assert ".status-pending, .status-waiting, .hero-wait, .chip-wait { color: var(--warn); background: var(--warn-bg); }" in site
+    assert (".status-pending, .status-waiting, .hero-wait, .chip-wait { color: var(--warn); "
+            "background: var(--warn-bg); }") in site
 
 
 @pytest.mark.django_db
@@ -250,6 +253,7 @@ def test_the_confirmation_pages_waiting_list_hero_is_the_violet_too(client):
     waiting = content[content.index('{% elif outcome == "waiting" %}'):content.index('{% elif outcome == "full" %}')]
     assert '<div class="hero hero-wait">{% include "signups/icons/clock.svg" %}</div>' in waiting
     assert "data-outcome" not in (TEMPLATES / "csrf_failure.html").read_text(encoding="utf-8")
+
 
 # --- the day words (Ruling 3522) ----------------------------------------------------------
 
@@ -281,11 +285,6 @@ def test_the_day_words_icons_follow_the_text():
 
 
 # --- «More sessions» show whether there is room (Ruling 3523) ------------------------------
-
-from datetime import datetime, timedelta  # noqa: E402
-from zoneinfo import ZoneInfo  # noqa: E402
-
-from django.utils import timezone  # noqa: E402
 
 ZH = ZoneInfo("Europe/Zurich")
 NOW = datetime(2026, 12, 16, 9, 0, tzinfo=ZH)
@@ -361,7 +360,8 @@ def test_the_context_pairs_each_session_with_its_places_left(client, frozen):
     make_signup(few)  # 1 left
     response = client.get(reverse("session_detail", args=[own.public_id]), **EN)
     assert [s.pk for s in response.context["more_sessions"]] == [roomy.pk, few.pk, open_ended.pk]
-    assert [(s.pk, left) for s, left in response.context["more_rows"]] == [(roomy.pk, 10), (few.pk, 1), (open_ended.pk, None)]
+    assert [(s.pk, left) for s, left in response.context["more_rows"]] == [
+        (roomy.pk, 10), (few.pk, 1), (open_ended.pk, None)]
     assert all(row[0] is s for row, s in zip(response.context["more_rows"], response.context["more_sessions"]))
 
 
@@ -370,8 +370,6 @@ QUERIES = 8  # as before round 80: the places left come from the rows the page h
 
 @pytest.mark.django_db
 def test_the_places_left_cost_no_query(client, frozen, django_assert_num_queries):
-    from signups.models import Category
-
     music = Category.objects.create(name="Music", colour="green")
     own = at(1, title="Own", max_people=10)
     own.categories.set([music])
