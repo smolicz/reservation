@@ -38,6 +38,12 @@ def weekly(count, first=(3, 7), hour=15, length=2, **values):
     ]
 
 
+@pytest.fixture
+def in_2030(monkeypatch):
+    """It is March 2030, the year of the sessions above: their chips name no year (Ruling 2926)."""
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2030, 3, 1, 8, 0, tzinfo=ZURICH))
+
+
 def rows(now=None):
     return views.upcoming_sessions(now or timezone.now())
 
@@ -477,7 +483,7 @@ def test_each_label_id_is_unique(client):
     assert sorted(re.findall(r'aria-labelledby="(dates-[^"]+)"', html)) == sorted(labels)
 
 
-def test_the_chips_words(client):
+def test_the_chips_words(client, in_2030):
     roomy, few, full, free, one = weekly(5, max_people=10)
     make_signup(few, adults=3, children=4)
     make_signup(full, adults=5, children=5)
@@ -501,7 +507,7 @@ def test_the_chips_words(client):
     assert roomy.title in html
 
 
-def test_more_than_three_left_has_no_colour(client):
+def test_more_than_three_left_has_no_colour(client, in_2030):
     sessions = weekly(3, max_people=10)
     html = home(client)
     assert [visible(chip) for chip in chips(html)] == ["Thu 14 Mar 10 left", "Thu 21 Mar 10 left"]
@@ -547,7 +553,7 @@ def test_the_spotlights_date_keeps_its_id_on_the_spotlight(client):
         assert html.count(f'id="{anchor}"') == 1, anchor
 
 
-def test_at_most_eight_chips_then_more(client):
+def test_at_most_eight_chips_then_more(client, in_2030):
     sessions = weekly(12)
     html = home(client)
     found = chips(html)
@@ -703,7 +709,7 @@ def page(client, session):
     return response.content.decode()
 
 
-def test_other_dates_follow_the_calendar_line_before_the_places(client):
+def test_other_dates_follow_the_calendar_line_before_the_places(client, in_2030):
     sessions = weekly(4, max_people=10, description="Bring boots.")
     html = page(client, sessions[1])
     found = re.search(r'<div class="more-dates" id="other-dates">.*?</ul>\s*</div>', html, re.S).group(0)
@@ -1148,3 +1154,27 @@ def test_the_pages_without_kinds_are_served_as_before_round_63(client, monkeypat
     else:
         assert "month-nav" not in html and "month.js" not in html
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE_ROUND_63[page]
+
+
+# --- the year on a chip (Rulings 2909, 2926) ------------------------------------------------------
+
+def test_a_chip_in_another_year_adds_the_year(monkeypatch):
+    from signups.templatetags.daywords import chip_date
+
+    monkeypatch.setattr(timezone, "now", lambda: at(12, 17, 9, year=2026))
+    with translation.override("en"):
+        assert chip_date(timezone.localtime(at(12, 24, year=2026))) == "Thu 24 Dec"
+        assert chip_date(timezone.localtime(at(1, 1, year=2028))) == "Sat 1 Jan 2028"
+        assert chip_date(timezone.localtime(at(1, 7, year=2027))) == "Thu 7 Jan 2027"
+        # The local year decides: 23:30 on New Year's Eve in Zurich is 2026 there, 2027 nowhere.
+        assert chip_date(at(12, 31, 23, 30, year=2026).astimezone(ZoneInfo("UTC"))) == "Thu 31 Dec"
+    source = (ROOT / "signups/templatetags/daywords.py").read_text()
+    assert 'pgettext("date chip, another year", "D j M Y")' in source
+
+
+def test_the_chips_under_a_card_name_the_year_when_it_is_another(client, monkeypatch):
+    monkeypatch.setattr(timezone, "now", lambda: at(12, 17, 9, year=2029))
+    for day in (at(12, 20, year=2029), at(12, 27, year=2029), at(1, 3, year=2030)):
+        make_session(title="Forest afternoon", place="Forest hut", starts_at=day, ends_at=day + timedelta(hours=2))
+    found = [visible(chip) for chip in chips(home(client))]
+    assert found == ["Thu 27 Dec", "Thu 3 Jan 2030"]

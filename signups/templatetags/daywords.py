@@ -19,22 +19,67 @@ def day_word(session):
 JOINED_DASH = "\u2060\u2013\u2060"
 
 
-@register.filter(expects_localtime=True)
-def time_range(start, end):
-    """``start|time_range:end``: 14:00, the joined dash, 16:30. Both times as date:"H:i"
-    shows them, in the current time zone; plain text, with no HTML characters."""
+def _short_date(when) -> str:
+    # Translators: the short date on a date chip under a session's card, e.g. "Thu 24 Dec". The letters
+    # are those of Django's date filter: D the short weekday, j the day, M the short month, n the month's number.
+    return dateformat.format(when, pgettext("date chip", "D j M"))
+
+
+def _range(start, end, joined: bool) -> str:
+    """The time range in local time (Ruling 2927): 14:00–16:30 on one day; an end on a later
+    day names that day, its weekday the next day («23:00–Sun 01:00»), else its date in the
+    chip's format («10:00–Sat 8 Aug 16:00»). ``joined``: the families' pages' range, which
+    never breaks a line inside (a joined dash, no-break spaces), but for an end with its date:
+    that may go to the next line after the dash, and only there (Ruling 2950h)."""
     if not start or not end:
         return ""
-    end = timezone.template_localtime(end)
-    return f"{dateformat.format(start, 'H:i')}{JOINED_DASH}{dateformat.format(end, 'H:i')}"
+    start, end = timezone.template_localtime(start), timezone.template_localtime(end)
+    times = {"start": dateformat.format(start, "H:i"), "end": dateformat.format(end, "H:i")}
+    days = (end.date() - start.date()).days
+    if days <= 0:
+        shown = "%(start)s\u2013%(end)s" % times
+    elif days == 1:
+        # Translators: a session's times when it ends the next day, e.g. "23:00–Sun 01:00": the start, a dash,
+        # the short weekday of the end and the end. Keep it short: it fits a narrow column on a phone.
+        shown = pgettext("time range, ends the next day", "%(start)s–%(weekday)s %(end)s") % {
+            **times, "weekday": dateformat.format(end, "D")}
+    else:
+        # Translators: a session's times when it ends two days or more later, e.g. "10:00–Sat 8 Aug 16:00":
+        # the start, a dash, the end's short date as on a date chip, and the end.
+        shown = pgettext("time range, ends another day", "%(start)s–%(date)s %(end)s") % {
+            **times, "date": _short_date(end)}
+    if joined:
+        dash = JOINED_DASH if days < 2 else "\u2060\u2013"
+        shown = shown.replace("\u2013", dash).replace(" ", "\u00a0")
+    return shown
+
+
+@register.filter(expects_localtime=True)
+def time_range(start, end):
+    """``start|time_range:end``: 14:00, the joined dash, 16:30, for the families' pages. Both
+    times as date:"H:i" shows them, in the current time zone; an end on another day names
+    its day (Ruling 2927). Plain text, with no HTML characters."""
+    return _range(start, end, joined=True)
+
+
+@register.filter(expects_localtime=True)
+def time_range_plain(start, end):
+    """``start|time_range_plain:end``: as ``time_range`` with a plain dash and spaces, for
+    emails, the WhatsApp text, the poster, the programme, the attendance list, the pictures
+    and the descriptions (Rulings 633, 729, 2927)."""
+    return _range(start, end, joined=False)
 
 
 @register.filter(expects_localtime=True)
 def chip_date(when):
-    """A date chip's short date (Ruling 1903): "Thu 24 Dec", «Do 24.12.» in German. The
-    full date goes with it for screen readers, as the date tile writes it."""
+    """A date chip's short date (Ruling 1903): "Thu 24 Dec", «Do 24.12.» in German; with the
+    year when it is not this year's, «Sa 1.1.2028» (Ruling 2926). The full date goes with it
+    for screen readers, as the date tile writes it."""
     if not when:
         return ""
-    # Translators: the short date on a date chip under a session's card, e.g. "Thu 24 Dec". The letters
-    # are those of Django's date filter: D the short weekday, j the day, M the short month, n the month's number.
-    return dateformat.format(when, pgettext("date chip", "D j M"))
+    if when.year != timezone.localdate().year:
+        # Translators: the short date on a date chip for a date in another year, e.g. "Sat 1 Jan 2028". The
+        # letters are those of Django's date filter: D the short weekday, j the day, M the short month,
+        # n the month's number, Y the year.
+        return dateformat.format(when, pgettext("date chip, another year", "D j M Y"))
+    return _short_date(when)

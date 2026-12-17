@@ -422,7 +422,8 @@ def test_the_dates_in_german(admin):
 @pytest.mark.django_db
 def test_a_session_over_midnight_shows_both_times(admin):
     source = make_session(title="Nachtwanderung", starts_at=zurich(2027, 1, 2, 23, 0), ends_at=zurich(2027, 1, 3, 1, 0))
-    assert f"Sat, Jan. 9, 2027, 23:00{JOINED_DASH}01:00" in page(admin, source, every=1, until="2027-01-09")
+    # The end names its day (Ruling 2927).
+    assert f"Sat, Jan. 9, 2027, 23:00{JOINED_DASH}Sun\u00a001:00" in page(admin, source, every=1, until="2027-01-09")
 
 
 @pytest.mark.django_db

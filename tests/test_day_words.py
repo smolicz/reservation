@@ -148,7 +148,8 @@ def test_session_from_yesterday_evening_still_running(client, monkeypatch):
     s = sess(local(2026, 12, 15, 22, 0), hours=3)
     assert ">Happening now</span>" in home(client)
     page = get(client, "session_detail", s.public_id)
-    assert "<strong>Happening now</strong> ·&nbsp;22:00\u2060–\u206001:00" in page
+    # Ruling 2926 (round 74): the end on the next day names its weekday.
+    assert "<strong>Happening now</strong> ·&nbsp;22:00\u2060–\u2060Wed\u00a001:00" in page
 
 
 def test_word_alone_opens_the_chips_row(client, monkeypatch):
@@ -246,3 +247,69 @@ def test_chip_soon_rule():
         ".chip-soon { color: var(--on-accent); background: var(--accent); "
         "box-shadow: inset 0 0 0 1.5px var(--accent-edge); }"
     ) in css
+
+
+# ---- a session past midnight (Rulings 2910, 2927) ----
+
+from datetime import UTC  # noqa: E402
+
+from signups.templatetags.daywords import time_range, time_range_plain  # noqa: E402
+
+J = "\u2060–\u2060"  # the joined dash of the families' pages
+NB = "\u00a0"
+
+
+def ranges(start, end, language="en"):
+    with translation.override(language):
+        rendered = Template(
+            "{% load daywords %}{{ start|time_range:end }}|{{ start|time_range_plain:end }}"
+        ).render(Context({"start": start, "end": end}))
+    return tuple(rendered.split("|"))
+
+
+def test_the_same_day_is_as_before():
+    start = local(2027, 3, 6, 14, 0)
+    assert ranges(start, local(2027, 3, 6, 16, 30)) == (f"14:00{J}16:30", "14:00–16:30")
+
+
+def test_the_next_day_names_its_weekday():
+    start = local(2027, 3, 6, 23, 0)  # a Saturday
+    assert ranges(start, local(2027, 3, 7, 1, 0)) == (f"23:00{J}Sun{NB}01:00", "23:00–Sun 01:00")
+    assert ranges(start, local(2027, 3, 7, 1, 0), "de")[1] == "23:00–So 01:00"
+
+
+def test_two_days_or_more_later_names_the_date():
+    start = local(2027, 8, 6, 10, 0)  # a Friday: a camp to the Sunday, or to the next Saturday
+    # On a page the end with its date may go to the next line after the dash, and only there:
+    # at 320 pixels the facts column broke it inside "16:00" (Ruling 2950h).
+    assert ranges(start, local(2027, 8, 8, 16, 0)) == (f"10:00\u2060–Sun{NB}8{NB}Aug{NB}16:00", "10:00–Sun 8 Aug 16:00")
+    assert ranges(start, local(2027, 8, 14, 16, 0))[1] == "10:00–Sat 14 Aug 16:00"
+    assert ranges(start, local(2027, 8, 8, 16, 0), "de")[1] == "10:00–So 8.8. 16:00"
+
+
+def test_local_time_across_a_change_of_the_clocks():
+    # 23:00 on the Saturday before summer time; three hours later the clocks read 03:00.
+    start = datetime(2027, 3, 27, 22, 0, tzinfo=UTC)
+    assert ranges(start, start + timedelta(hours=3))[1] == "23:00–Sun 03:00"
+    # And back to winter time: four hours after 23:00 the clocks read 02:00.
+    autumn = datetime(2027, 10, 30, 21, 0, tzinfo=UTC)
+    assert ranges(autumn, autumn + timedelta(hours=4))[1] == "23:00–Sun 02:00"
+
+
+def test_both_filters_take_local_time_and_write_no_html():
+    from signups.templatetags import daywords
+
+    assert daywords.register.filters["time_range_plain"].expects_localtime is True
+    start = local(2027, 3, 6, 23, 0)
+    with translation.override("en"):
+        for shown in (time_range(start, local(2027, 3, 7, 1, 0)), time_range_plain(start, local(2027, 3, 9, 1, 0))):
+            assert not set(shown) & set("<>&\"'"), shown
+        assert "\u2060" not in time_range_plain(start, local(2027, 3, 7, 1, 0))
+        assert NB not in time_range_plain(start, local(2027, 3, 9, 1, 0))
+        assert time_range("", start) == time_range_plain(start, None) == ""
+
+
+def test_the_words_are_translatable():
+    source = (Path(__file__).resolve().parent.parent / "signups/templatetags/daywords.py").read_text()
+    assert 'pgettext("time range, ends the next day", "%(start)s–%(weekday)s %(end)s")' in source
+    assert 'pgettext("time range, ends another day", "%(start)s–%(date)s %(end)s")' in source

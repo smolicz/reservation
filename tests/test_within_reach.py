@@ -65,6 +65,7 @@ from django.db import connection  # noqa: E402
 from django.template import Context, Template  # noqa: E402
 from django.test.utils import CaptureQueriesContext  # noqa: E402
 from django.urls import reverse  # noqa: E402
+from django.utils import translation  # noqa: E402
 
 from signups.templatetags import daywords  # noqa: E402
 from tests.factories import make_picture, make_session, make_signup  # noqa: E402
@@ -98,8 +99,10 @@ def test_the_filter_shows_both_times_in_zurich_time():
 
 
 def test_the_filter_runs_past_midnight():
+    """Ruling 2926 (round 74): an end on the next day names its weekday, held on by a no-break space."""
     start = datetime(2027, 3, 6, 22, 0, tzinfo=ZURICH)
-    assert in_template(start, start + timedelta(hours=3)) == joined("22:00", "01:00")
+    with translation.override("en"):
+        assert in_template(start, start + timedelta(hours=3)) == joined("22:00", "Sun\u00a001:00")
 
 
 def test_the_filter_writes_no_html():
