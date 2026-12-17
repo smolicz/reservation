@@ -317,6 +317,21 @@ def test_a_bare_rejoin_refused_shows_its_error_in_the_section(client):
     assert NOT_ENOUGH in rejoin_section(html) and html.count("data-error") == 1
 
 
+@pytest.mark.parametrize("data", [
+    {"adults": 0, "children": 0}, {"adults": 21, "children": 0}, {"adults": 3, "children": 3},
+])
+def test_an_old_sign_up_again_tab_on_a_confirmed_sign_up_changes_nothing(client, data):
+    """Ruling 2952e: a sign-up that is no longer cancelled takes the post as a bare rejoin,
+    which does nothing; its numbers are not checked, and the page comes back without errors."""
+    su = make_signup(make_session(max_people=10, title="Gym"), adults=2, children=1)
+    response = post(client, su, **data)
+    assert response.status_code == 302 and response.url == manage_url(su)
+    html = page(client, su)
+    assert re.search(r"<title>Your sign-up – Gym", html)
+    assert "errorlist" not in html and "data-error" not in html and 'id="rejoin"' not in html
+    assert (fresh(su).status, fresh(su).adults, fresh(su).children) == (CONFIRMED, 2, 1)
+
+
 def test_an_update_from_a_cancelled_sign_up_still_writes_nothing(client):
     # Ruling 1665 stands for «update».
     su = had_a_place(make_session(max_people=10), adults=1, children=1)

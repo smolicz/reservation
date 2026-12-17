@@ -455,9 +455,13 @@ def manage(request, token):
                     confirming = True
             elif action == "rejoin":
                 # The form to sign up again sends the numbers (and the answer); a post without
-                # them, from an old tab, keeps the sign-up's own (Ruling 2921).
+                # them, from an old tab, keeps the sign-up's own (Ruling 2921). A sign-up no
+                # longer cancelled takes it as such a bare post, which does nothing: an old tab's
+                # numbers are not checked (Ruling 2952e).
                 given = {}
-                if "adults" in request.POST or "children" in request.POST:
+                if signup.status == Signup.Status.CANCELLED and (
+                    "adults" in request.POST or "children" in request.POST
+                ):
                     numbers = ManageForm(request.POST, session=session)
                     if numbers.is_valid():
                         given = {
