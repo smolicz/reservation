@@ -262,6 +262,8 @@ class Theme:
     # glow or the grain, which step the families' colours (Rulings 1508, 1540e, 2322).
     admin_palettes: tuple[Palette, Palette] | None = None
     welcome_style: str = "plain"  # "plain" or "headline": how the home page shows the welcome text (Ruling 2723)
+    # The club colour as chosen, "#rrggbb": the palettes may draw it darker or lighter (Ruling 4123).
+    accent_colour: str = DEFAULT_ACCENT
 
     @property
     def welcome_words(self) -> tuple[str, str, bool] | None:
@@ -335,14 +337,21 @@ class Theme:
             return f"--card-line:2px solid {palette.text};--card-shadow:4px 4px 0 {palette.edge};"
         return ""
 
-    def _button_props(self, palette: Palette) -> str:
-        """The tinted and outlined buttons' colours in ``palette``'s (Rulings 3928-3930), read by
-        buttons.css: the tint, its hover and the words, worked out by ``button_tint`` against the
-        cards, the page and any glow or grain. Nothing for filled and bold, which draw with the
-        palette's own colours: their pages stay byte for byte."""
+    def button_colours(self, palette: Palette) -> tuple[str, str, str] | None:
+        """The tinted and outlined buttons' (tint, hover, words) in ``palette``'s (Rulings 3928-3930,
+        4142), worked out by ``button_tint`` against the cards, the page and any glow or grain.
+        None for filled and bold, which draw with the palette's own colours."""
         if self.buttons not in ("tinted", "outlined"):
+            return None
+        return button_tint(palette, WHITE if palette == self.dark else BLACK, self.grain)
+
+    def _button_props(self, palette: Palette) -> str:
+        """``button_colours`` as the custom properties buttons.css reads. Nothing for filled and
+        bold: their pages stay byte for byte."""
+        colours = self.button_colours(palette)
+        if colours is None:
             return ""
-        tint, hover, ink = button_tint(palette, WHITE if palette == self.dark else BLACK, self.grain)
+        tint, hover, ink = colours
         return f"--btn-tint:{tint};--btn-hover:{hover};--btn-ink:{ink};"
 
     @property
@@ -609,6 +618,7 @@ def theme_from(appearance: Appearance) -> Theme:
         admin_palettes=build_palettes(accent, **colours) if glow or paper else None,
         edge=edge_of(appearance),
         buttons=buttons_of(appearance),
+        accent_colour=normalize_hex(accent),
     )
 
 
