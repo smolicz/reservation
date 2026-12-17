@@ -381,7 +381,77 @@ Not moving (checked): test_design.py:157 (site.css keeps `.bar::before`), test_s
 - **4542 — «Zuletzt bearbeitet».** The organisers' start page keeps Django's recent-actions box
   for now (4507); replacing it is left for a later round about the start page.
 
-## 4. Built (Rulings 4560a…)
+## 4. What the builder decided (Rulings 4560a…)
 
-Filled in by the builder once the round has landed: what was decided while building, and every
-test that moved.
+Built on 54b6d8c (rounds 84–87 and 89 with their German; round 88 not in the tree). §3 and
+4540–4542 were followed; where they left a choice, or where building found something they did not
+foresee:
+
+- **4560a — The partial.** `signups/_room_chip.html` is `{% load i18n %}` and the availability chain
+  cut out of `_session_chips.html` exactly, from `{% if places_left == 0 %}` to the inner
+  `{% endif %}`, with no trailing newline; `_session_chips.html` includes it where the chain stood.
+  The home pins (test_card_style, test_dates_on_one_card, test_motion, test_few_places,
+  test_status_chips) ran green before and after that commit with no test changed: the home page is
+  byte for byte the same.
+- **4560b — `before_round_90` also gives the clock back (4528 missed one pin).** The numbered list on
+  the violet chip (4504) reaches every home page with a full session: test_dates_on_one_card's 1964
+  home pages show the full «Singing» session, so «the home pins hold» was true for the partial only.
+  `before_round_90(html, session_page=False)` in test_card_style turns `chip-wait`'s numbered list
+  back into the clock on every page; on a session page it also takes out the chip under the facts
+  with its line and turns the card's chip back into `<p class="hint">…</p>`, each found exactly once.
+  It runs first in each chain (test_card_style, test_dates_on_one_card, test_motion); every pinned
+  hash is unchanged. test_moment_of_joy has its own `before_round_90` for the waiting hero (chained
+  inside `before_round_89`), test_waiting_list_says_so one for the manage page's three icons.
+- **4560c — Where the chips show.** Under the facts when `places_left is not None and state == "open"`
+  or `state == "full"`; in the card only while open with a maximum, in place of the grey hint. Called
+  off, over, closed and no maximum: no chip. The editor preview draws both (7 left). Spacing as 4521,
+  measured in Chromium at 320, 390 and 1280 px: facts → chip 8 px, chip → calendar link 16 px,
+  card heading → chip 12 px, chip → first field 16 px.
+- **4560d — The bar's class.** `_capacity.html` writes `is-full` for state full and `is-few` for an
+  open session with 1–3 left; a session with room keeps `class="bar"` byte for byte, and the preview
+  has no class. `.bar::before` turns `--muted`, `.bar.is-few::before` `--few-edge`,
+  `.bar.is-full::before` `--wait-edge`.
+- **4560e — The grey tile** is 4523 exactly: `Session.is_off`, `off=session.is_off` from
+  `_session_facts.html`, `.date-tile.is-off` in status.css. `_session_row.html` and the poster are
+  untouched.
+- **4560f — The inset edge.** test_status_chips forbade any `box-shadow: inset` in status.css (no chip
+  draws its edge that way). The grey tile needs one to keep its size, so the test now asserts that
+  `.date-tile.is-off` is the only rule with one.
+- **4560g — Icons.** hourglass, list-numbered and flag as 4524 (one line, no newline, the shared
+  opening). The clock stays on the poster, the running day word, the facts' time, the home row, the
+  manage page's «has started», the closed notice and the notice of an ended look plan; a test lists
+  these seven files as the only ones allowed to include the clock.
+- **4560h — No `{% room_state %}` tag.** `coming_up` already loops over its sessions in Python, so it
+  sets `session.room` and `session.left` there (`room()` and `places_left()` in organiser.py, from
+  `with_numbers`); no query is added and the template reads two attributes.
+- **4560i — Badges with a kind.** `admin._badges` takes words or `(word, kind)` pairs and writes
+  `gl-badge gl-<kind>` for the latter; a plain word keeps `class="gl-badge"` byte for byte.
+  `_state_badge(session, now)` gives full, few, «Has taken place» (neutral) or nothing.
+- **4560j — The list's order** is Example, then the state, then «In the spotlight»; a called-off
+  session shows only «Cancelled», now `gl-bad`.
+- **4560k — The bars.** The list's places cell and the change page's card share `places_column`, so
+  the card's bar takes `gl-few`/`gl-full` too; «Demnächst» reads `s.room`.
+- **4560l — Sizes.** status.css 1517 → 2193 bytes (cap 2300 unchanged); admin-glance.css 3309 → 4569
+  bytes, cap 3400 → 4700 (4508, test_lists_that_fit). site.css and signup-bar.css keep their SHA.
+- **4560m — The change page's card shows no «Cancelled» badge.** Its error note already says the
+  session was called off; the card shows Example and the state badge only for a session that was not
+  called off, as before.
+- **4560n — No new message.** Every word is an existing msgid (4529); tests/test_german_round90.py
+  checks the German on the session page, the list, «Demnächst» and the card, marked xfail as the
+  brief asks (all pass today).
+- **4560o — Chromium.** Default green, yellow #f2c400 and navy #1f3a5f; light, dark and always dark;
+  320, 390 and 1280 px; places free, few, full with a waiting list, called off, past, pending,
+  waiting; session, home, manage, organisers' start page and sessions list (279 pages). No overflow.
+  Lowest measured: page bar with room 6.62 light / 8.10 dark, few 4.83 / 7.68, full 5.65 / 7.10;
+  grey tile words 6.62 / 7.23, edge 4.40 / 4.53; admin badges text ≥ 6.00, edges ≥ 5.26; admin bars
+  ≥ 4.95; the add link ≥ 4.91 light / 5.41 dark, first, 44 px high at 320 and 390, 26 px at 1280.
+  axe: one finding, `target-size` on Django's own filter links in the sessions list, there before
+  this round; not touched.
+
+Tests that moved: test_card_style (`ICON`, `ROOM_CHIP`, `before_round_90`), test_dates_on_one_card
+and test_motion (`before_round_90`), test_status_chips (the partial, the numbered list, `--muted`, the
+inset rule), test_few_places (the numbered list), test_moment_of_joy (the waiting hero),
+test_waiting_list_says_so (the open card's chip; the manage page's icons), test_lists_that_fit (full
+bar, «Cancelled» red in English and German, cap 4700, the grey `.cu-bar span`, the violet
+`--gl-list`), test_session_at_a_glance (full bar), test_programme (`items[:3]` with the add link
+first). New: tests/test_status_where_you_decide.py and tests/test_german_round90.py.
