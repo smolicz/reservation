@@ -458,3 +458,45 @@ first). Two that §3 did not list, found by the full suite: test_first_steps
 (`test_tick_and_progress_fills_use_the_link_colour`: the «Demnächst» bar is the grey now) and
 test_year (`test_session_list_object_tool_after_penalties`: `items[:4]`, the add link first). New:
 tests/test_status_where_you_decide.py and tests/test_german_round90.py.
+
+## 5. Code review (Rulings 4561a–4561f)
+
+The review rendered 498 pages in five looks (green; yellow with Larger text and Large headings;
+navy always dark with Capitals; red on paper with Larger text; violet with a second colour equal
+to the few-places edge) at 320, 390 and 1280 px: no sideways scroll, axe clean on the families'
+pages, the bar's fill 4.83:1 or more against its track, the grey tile, the icons, the organisers'
+badges and «Add session», no N+1 (12 vs 48 sessions), `before_round_90` tight, the hand merge
+with round 89's fixes right, the German complete.
+
+- **4561a – «Full» only when it is full (Medium).** A party bigger than the places left waits
+  (Ruling 4422) while the session still has room: with 8 of 10 taken, `/sent/?wait=4` showed
+  «Full, waiting list open» beside a page that says «2 places left» twice. The sent page shows the
+  session's real state: it includes `signups/_room_chip.html` with the session's places left, as
+  the session page does (violet only at 0, amber or the outline otherwise); its second step
+  already says the party goes on the waiting list. The manage page's sentence for a party that
+  would wait says «The session is full at the moment. …» only when no place is left; otherwise
+  a new sentence: «Not enough places are left for your party at the moment. When you confirm,
+  you are put on the waiting list.» (German by the main session: «Im Moment sind nicht mehr
+  genügend Plätze für Ihre Anmeldung frei. Wenn Sie bestätigen, kommen Sie auf die
+  Warteliste.»). An xfail test in tests/test_german_round90.py holds it.
+- **4561b – Badges on the change page's bar keep an edge (Low).** On the club-coloured heading
+  bar of a session's change page, the state badges' fills and edges fall to 2.15–2.80:1 in dark
+  and their edges to about 1.1:1 in light. `.session-glance h2 .gl-badge` gets a ring in the
+  admin's own page colour, `box-shadow:0 0 0 1.5px var(--body-bg)`, measured at least 3:1 against
+  the bar in both modes for the red, green and yellow clubs; the badges' words are unchanged.
+  admin-glance.css's cap (4700) holds.
+- **4561c – One count in the first screen on a laptop (Low; 4521 revised).** From `60rem`, where
+  the open card stands beside the facts, the facts' chip is hidden while the card shows the same
+  chip: the chip under the facts carries a class that only the open state sets, and
+  session-columns.css hides it in its `60rem` block. On phones both stay (they are a screen
+  apart, and the card's is the one beside the button). session-columns.css may grow to 2,100
+  bytes (its test names this ruling).
+- **4561d – An ended session's notice takes the flag (Low).** On the manage page of a session
+  that has taken place, the notice uses the flag icon (Ruling 4504's «a past session»), not the
+  clock; a session that has started and not ended keeps the clock. The test's clock allow-list
+  stays as it is.
+- **4561e – Stale words (Low).** 4560n's «marked xfail» describes the build; c60871a removed the
+  mark (the German predates the round). tests/test_first_steps.py's test named
+  `…use_the_link_colour` is renamed for what it asserts (the grey bar).
+- **4561f – Unchanged.** Forced colours (4541), «Last edited» (4542), the bar's colours, the
+  tile, the icons elsewhere, the organisers' list and the German stay as built.
