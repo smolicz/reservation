@@ -468,7 +468,9 @@ def _glance_css():
     # since round 90 it is Django's grey, and amber or violet when few or no places are left (Ruling 4505).
     (_glance_css, ".cu-bar span", "var(--body-quiet-color)"),
 ])
-def test_tick_and_progress_fills_use_the_link_colour(css, selector, colour):
+def test_tick_and_progress_fills_use_the_link_colour_or_the_grey(css, selector, colour):
+    """The first steps' tick and bar the link colour, «Demnächst»'s bar the grey; never --primary
+    (renamed for the grey bar, Ruling 4561e)."""
     rule = re.search(re.escape(selector) + r"\{([^}]*)\}", css()).group(1)
     assert colour in rule and "var(--primary)" not in rule
 
