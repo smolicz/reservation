@@ -1,4 +1,5 @@
 """Link previews (Open Graph) and the privacy page."""
+import ast
 import html as htmllib
 import os
 import re
@@ -131,14 +132,14 @@ def test_privacy_preview_escapes_the_club_name_once(client):
 
 
 def privacy_contact_with(**env):
-    """PRIVACY_CONTACT as the settings module computes it from ``env``."""
+    """PRIVACY_CONTACT as the settings module computes it from ``env``, spaces and all."""
     environ = {k: v for k, v in os.environ.items() if k not in ("PRIVACY_CONTACT", "DEFAULT_FROM_EMAIL")}
     environ.update(DEBUG="1", DJANGO_SETTINGS_MODULE="config.settings", **env)
     result = subprocess.run(
-        [sys.executable, "-c", "from django.conf import settings; print(settings.PRIVACY_CONTACT)"],
+        [sys.executable, "-c", "from django.conf import settings; print(repr(settings.PRIVACY_CONTACT))"],
         cwd=ROOT, env=environ, capture_output=True, text=True, check=True,
     )
-    return result.stdout.strip()
+    return ast.literal_eval(result.stdout.strip())
 
 
 def test_privacy_contact_is_empty_unless_set():
@@ -161,6 +162,19 @@ def test_the_privacy_page_names_a_real_address(client, settings, setting, club, 
     page = get(client, "/privacy/")
     [line] = [line for line in page.splitlines() if "please write to us:" in line]
     assert line.endswith(f' <a href="mailto:{shown}">{shown}</a></p>')
+
+
+def test_a_privacy_contact_of_spaces_is_no_contact(client, settings):
+    """Ruling 2952g: the setting is stripped, so a value of only spaces falls back to the club's
+    address (and then the sender), as an empty one does."""
+    assert privacy_contact_with(PRIVACY_CONTACT="   ") == ""
+    assert privacy_contact_with(PRIVACY_CONTACT=" privacy@example.ch\t") == "privacy@example.ch"
+    settings.PRIVACY_CONTACT = privacy_contact_with(PRIVACY_CONTACT=" \t ")
+    settings.DEFAULT_FROM_EMAIL = "sender@example.ch"
+    set_appearance(contact_email="office@example.ch")
+    page = get(client, "/privacy/")
+    [line] = [line for line in page.splitlines() if "please write to us:" in line]
+    assert line.endswith(' <a href="mailto:office@example.ch">office@example.ch</a></p>')
 
 
 def test_privacy_contact_with_a_name_links_to_the_address(client, settings):
