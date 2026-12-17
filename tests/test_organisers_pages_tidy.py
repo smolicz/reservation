@@ -29,7 +29,7 @@ def page(client, url, headers=EN):
     return response.content.decode()
 
 
-# ---- in Chromium, with the scrollbars a desktop shows (Rulings 3152a, 3152b, 3152d) ----
+# ---- in Chromium, with the scrollbars a desktop shows, a phone's none (Rulings 3152a, 3152b, 3152d, 5106) ----
 
 # Node's Playwright, from the project or where npm puts the global packages.
 FIND_CHROMIUM = r"""
@@ -40,19 +40,26 @@ const { chromium } = require(require.resolve("playwright", {
 """
 # Each visit opens its page at its width, 900 px high, and returns what its `measure`
 # (a JavaScript function) finds there. Chromium asks http://testserver for every file; the
-# answers are the ones `site` collected, so no server runs. Playwright hides the scrollbars
-# by default; a desktop on Windows or Linux shows them, 15 px wide (Ruling 3152a).
-VISIT = FIND_CHROMIUM + r"""
+# answers are the ones `site` collected, so no server runs. Phones up to 430 px get no
+# scrollbars, as a phone's lie over the page: Playwright's own launch, so 320 lays out at 320,
+# and the run stops if it does not. Wider visits get a desktop's scrollbars, 15 px wide, as
+# Windows and Linux show them (Rulings 3152a, 5106, 5123); a visit may ask for a phone's with
+# "overlay": true.
+PHONES = 430
+VISIT = FIND_CHROMIUM + f"const PHONES = {PHONES};" + r"""
 const fs = require("fs");
 let input = "";
 process.stdin.on("data", (chunk) => (input += chunk));
 process.stdin.on("end", async () => {
   const { sites, visits } = JSON.parse(input);
-  const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  const browsers = {};
+  const browserFor = async (overlay) => (browsers[overlay] ??= await chromium.launch(overlay ? {} : { ignoreDefaultArgs: ["--hide-scrollbars"] }));
   const seen = [];
   try {
     for (const visit of visits) {
       const files = sites[visit.site];
+      const overlay = visit.overlay ?? visit.width <= PHONES;
+      const browser = await browserFor(overlay);
       const context = await browser.newContext({ viewport: { width: visit.width, height: 900 } });
       await context.route("**/*", (route) => {
         const url = new URL(route.request().url());
@@ -63,11 +70,15 @@ process.stdin.on("end", async () => {
       });
       const page = await context.newPage();
       await page.goto("http://testserver" + visit.url);
+      if (overlay) {
+        const laidOut = await page.evaluate(() => document.documentElement.clientWidth);
+        if (laidOut !== visit.width) throw new Error(`${visit.url} at ${visit.width} px laid out at ${laidOut} px`);
+      }
       seen.push(await page.evaluate(`(${visit.measure})()`));
       await context.close();
     }
   } finally {
-    await browser.close();
+    for (const browser of Object.values(browsers)) await browser.close();
   }
   process.stdout.write(JSON.stringify(seen));
 });

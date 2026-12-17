@@ -1326,14 +1326,18 @@ import shutil  # noqa: E402
 import subprocess  # noqa: E402
 
 from tests.test_heading_style import CLUB, heading_pages  # noqa: E402
-from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
+from tests.test_organisers_pages_tidy import in_chromium as tidy_in_chromium  # noqa: E402
+from tests.test_organisers_pages_tidy import needs_chromium, site  # noqa: E402
 
-# A phone has no classic scrollbar; the suite's Chromium shows 15 px ones, so the page hides its
-# own before measuring and 320 means 320 (Ruling 4371a).
+
+def in_chromium(sites, visits) -> list:
+    """Tidy's visits, every one without scrollbars, as these numbers were measured (Ruling 5124)."""
+    return tidy_in_chromium(sites, [{**visit, "overlay": True} for visit in visits])
+
+
+# The page measured once its fonts are in: at every width as wide as the visit, 320 means 320
+# (Rulings 4371a, 5106).
 TRUE_WIDTH = """
-  const hide = document.createElement("style");
-  hide.textContent = "::-webkit-scrollbar{display:none}";
-  document.head.append(hide);
   await document.fonts.ready;
 """
 # How far the page scrolls sideways; every box drawn in the club's file whose text reaches past

@@ -555,13 +555,8 @@ SCHEME_VISIT = VISIT.replace(NEW_PAGE, NEW_PAGE + " if (visit.scheme) await page
 # Every pair a page draws, as Chromium computes it: each piece of text against the colours behind
 # it (4.5:1, large text 3:1), each main button's fill or line against what is around it, each focus ring (every element
 # focused as a keyboard reaches it) against what is around it or, inside, under it. A phone has no
-# classic scrollbar, so up to 430 px they are hidden first (Ruling 4371a).
+# classic scrollbar: up to 430 px the suite's visit lays the page out at its width (Rulings 4371a, 5106).
 WALK = r"""() => {
-  if (innerWidth <= 430) {
-    const bars = document.createElement("style");
-    bars.textContent = "::-webkit-scrollbar{display:none}";
-    document.head.append(bars);
-  }
   const parse = (value) => {
     const m = /rgba?\(([^)]+)\)/.exec(value);
     if (!m) return null;

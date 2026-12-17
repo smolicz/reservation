@@ -723,7 +723,7 @@ def test_sizes_only_in_rem_and_vw():
 # --- in Chromium (Rulings 4304, 4329-4335, 4351; plan task 3) -----------------------------------
 
 from tests.test_home_screen import logo_bytes  # noqa: E402
-from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
+from tests.test_organisers_pages_tidy import PHONES, in_chromium, needs_chromium, site  # noqa: E402
 
 FONTS = ("rounded", "classic", "modern", "legible")  # the four font files: Nunito, Literata, Figtree, Atkinson
 # A 100-character club name (the form keeps that many, Ruling 4329) and a 200-character title.
@@ -767,12 +767,8 @@ MEASURE = r"""async () => {
   h3.remove();
   return out;
 }"""
-# A phone has no classic scrollbar, so up to this width the page is measured with the
-# scrollbars hidden: 320 means a layout 320 px wide, not VISIT's desktop 305 (Ruling 4371a).
-PHONES = 430
-HIDE_THE_SCROLLBARS = (
-    'const bar = document.createElement("style"); bar.textContent = "::-webkit-scrollbar{display:none}";'
-    " document.head.append(bar);")
+# A phone has no classic scrollbar: up to PHONES px tidy's visits lay the page out at its width,
+# so 320 means a layout 320 px wide (Rulings 4371a, 5106).
 # Ruling 4328 at 1280 px and at 320 px, in px at the usual root: (h1, card h2, confirmation
 # title, spotlight title, club name, the home list's month heading). The month heading is
 # quieter than an h2 in Standard (site.css's .month) and an h2 in the others (4370d). The rows'
@@ -842,9 +838,8 @@ def heading_pages():
 
 def measure_the_headings(client, looks, widths=(320, 1280), pages=("home", "session", "confirm")) -> dict:
     """``looks``: name -> appearance values; the ``pages`` of heading_pages at every width, a
-    phone's without scrollbars."""
+    phone's without scrollbars (tidy's VISIT, Ruling 5106)."""
     urls = heading_pages()
-    on_a_phone = f"async () => {{ {HIDE_THE_SCROLLBARS} return ({MEASURE})(); }}"
     sites, visits, keys = {}, [], []
     for name, look in looks.items():
         set_appearance(**{"club_name": CLUB, "welcome_text": WELCOME, "welcome_style": "headline",
@@ -856,8 +851,7 @@ def measure_the_headings(client, looks, widths=(320, 1280), pages=("home", "sess
             if page not in pages:
                 continue
             for width in widths:
-                measure = on_a_phone if width <= PHONES else MEASURE
-                visits.append({"site": name, "url": url, "width": width, "measure": measure})
+                visits.append({"site": name, "url": url, "width": width, "measure": MEASURE})
                 keys.append((name, page, width))
     return dict(zip(keys, in_chromium(sites, visits), strict=True))
 
@@ -932,7 +926,7 @@ def test_in_chromium_the_styles_with_the_four_fonts(client):
             assert home["lead"][0]["weight"] == ("800" if style != "standard" else "700"), where
             # A word of fifteen letters stays whole at the usual text size (Ruling 4329). Since round
             # 91 a list row at 320 px is compact, its title beside the tile, 194 px wide at a true
-            # 320 px (scrollbars hidden, Ruling 4371a); tests/test_a_list_that_is_a_list.py checks
+            # 320 px (no scrollbar, Rulings 4371a, 5106); tests/test_a_list_that_is_a_list.py checks
             # those titles too (Ruling 4660b).
             if size == "standard":
                 words = [item for item in session["h1"] + home["spot"] if item["typed"] == "Kinderflohmarkt"]

@@ -123,7 +123,7 @@ from django.urls import reverse  # noqa: E402
 from signups.models import Category  # noqa: E402
 from tests.factories import make_picture, make_session, make_signup  # noqa: E402
 from tests.test_appearance_admin import set_appearance  # noqa: E402
-from tests.test_organisers_pages_tidy import VISIT, in_chromium, needs_chromium, site  # noqa: E402
+from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
 
 ROWS_CSS = STATIC / "rows.css"
 ROWS = '<link rel="stylesheet" href="/static/signups/rows.css">'
@@ -347,9 +347,9 @@ def test_from_32rem_the_row_is_as_before_with_its_square(client, on_4_march_2030
 
 
 # Ruling 4660b: round 88's fifteen-letter word (4329) stays whole in a compact row's title at
-# 320 px as a phone draws it, its scrollbar over the page (Chromium's own default here, not the
-# classic 15 px bar test_organisers_pages_tidy shows), in the four fonts and the three styles.
-PHONE = VISIT.replace('chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] })', "chromium.launch()")
+# 320 px as a phone draws it, its scrollbar over the page, in the four fonts and the three styles.
+# Tidy's visits are phones' up to 430 px; "overlay" asks for a phone's above that too (Rulings
+# 4660d, 5106).
 WORD_LINES = r"""async () => {
   await document.fonts.ready;
   return [...document.querySelectorAll(".session-list .session-card strong")].map((title) => {
@@ -363,17 +363,6 @@ WORD_LINES = r"""async () => {
 }"""
 
 
-def on_a_phone(sites, visits) -> list:
-    import json
-    import subprocess
-
-    assert PHONE.count("chromium.launch()") == 1
-    out = subprocess.run(["node", "-e", PHONE], input=json.dumps({"sites": sites, "visits": visits}),
-                         capture_output=True, text=True, timeout=600)
-    assert out.returncode == 0, out.stderr
-    return json.loads(out.stdout)
-
-
 @needs_chromium
 def test_on_a_phone_a_fifteen_letter_title_stays_whole_beside_the_tile(client, on_4_march_2030):
     for n in range(2):
@@ -383,8 +372,9 @@ def test_on_a_phone_a_fifteen_letter_title_stays_whole_beside_the_tile(client, o
         for font in ("standard", "rounded", "classic", "modern", "legible"):
             set_appearance(heading_style=style, font=font, heading_font="same")
             sites[f"{style} {font}"] = site(client, ["/"], DE)
-            visits.append({"site": f"{style} {font}", "url": "/", "width": 320, "measure": WORD_LINES})
-    for visit, seen in zip(visits, on_a_phone(sites, visits)):
+            visits.append({"site": f"{style} {font}", "url": "/", "width": 320, "overlay": True,
+                           "measure": WORD_LINES})
+    for visit, seen in zip(visits, in_chromium(sites, visits)):
         assert len(seen) == 2, visit
         for title in seen:
             assert title["window"] == 320 and title["beside"] and title["lines"] == 1, (visit["site"], title)
@@ -574,8 +564,9 @@ def test_the_other_dates_are_one_row_with_all_n_dates_at_its_end(client, on_4_ma
         set_appearance(text_size=text)
         sites[text] = site(client, [url], {"HTTP_ACCEPT_LANGUAGE": language})
     widths = (320, 360, 375, 390, 412, 430, 600, 1280)
-    visits = [{"site": text, "url": url, "width": width, "measure": OTHER_ROW} for text in sites for width in widths]
-    for visit, seen in zip(visits, on_a_phone(sites, visits)):  # Ruling 4660d: as a phone draws it
+    visits = [{"site": text, "url": url, "width": width, "overlay": True, "measure": OTHER_ROW}
+              for text in sites for width in widths]
+    for visit, seen in zip(visits, in_chromium(sites, visits)):  # Ruling 4660d: as a phone draws it
         where = (language, visit["site"], visit["width"])
         rem, room = seen["rem"], seen["box"]
         assert not seen["sideways"], where
@@ -610,9 +601,10 @@ def test_the_home_series_row_is_one_row_in_german(client, on_4_march_2030, layou
         set_appearance(text_size=text, layout=layout)
         sites[text] = site(client, ["/"], DE)
     widths = (320, 360, 390, 430, 600, 1024, 1280)
-    visits = [{"site": text, "url": "/", "width": width, "measure": SERIES_ROW} for text in sites for width in widths]
+    visits = [{"site": text, "url": "/", "width": width, "overlay": True, "measure": SERIES_ROW}
+              for text in sites for width in widths]
     wrapped = []
-    for visit, seen in zip(visits, on_a_phone(sites, visits)):  # Ruling 4660d: as a phone draws it
+    for visit, seen in zip(visits, in_chromium(sites, visits)):  # Ruling 4660d: as a phone draws it
         where = (layout, visit["site"], visit["width"])
         assert len(seen["items"]) == 3 and not seen["sideways"], (where, seen)
         assert seen["lines"] <= 2, (where, seen)  # «Alle 11 Termine» wraps like a date chip
