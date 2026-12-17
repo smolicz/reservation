@@ -380,3 +380,38 @@ home page (390, 1280; light, dark, always dark, Larger text, picture cards) and 
 (series, full with waiting list, 60-character title).
 
 **Full suite** on the round's last code commit, one process: 11082 passed in 1183.20s (0:19:43).
+
+## 5. Code review (Rulings 4661a…)
+
+A read-only review at 358c0e0 found no High, one Medium and three Low findings, and confirmed the
+rest (compact rows at true widths 320–430, chips, «Other dates», the fixed bar under focus, zoom,
+print, forced colours and reduced motion; axe-core clean). The main session rules:
+
+- **4661a — «All N dates» on the home page counts what the target page counts (M1).** With the
+  spotlight on a series' first date, `spotlight.py` takes that date out of the rows before
+  `dates.gather` builds `more_dates`, so the home chip read «Alle 10 Termine» and the page it
+  links to «Alle 11 Termine». `home_cards` sets `card.all_count` from the rows *before* the
+  spotlight is split off: the target is the next date when the series is under way, else the
+  card itself, and the count is `len(dates.other_dates(target, rows, now)[1])`. The template
+  shows `all_count`. A test puts the spotlight on a series' first date and compares the chip's N
+  with the target page's own «All N dates».
+- **4661b — Once the form has gone past, the bar stays hidden (L1).** Ruling 4641, binding, says
+  the bar shows only while the form's top is below the window; 4660f read 4625's «after passing
+  the form the bar shows again» as a test restriction. 4641 wins: below the form the bar is no
+  help (the form is one short scroll up) and it covers the «More sessions» rows. The observer
+  treats the form as reached when it intersects *or* its top is above the window
+  (`e.isIntersecting || e.boundingClientRect.top < 0`). Without JavaScript the bar stays as it
+  is (4660f). A Chromium test scrolls past the form and finds the bar hidden; 4625's scrolled
+  test changes with it. signup-bar.js's cap moves only if it must, by the bytes added.
+- **4661c — signup-bar.css is checked whole (L2).** The SHA pin went in r91 (4626); its
+  replacement checked parts. The test compares the whole sheet with comments squeezed out with
+  the ruled text, as rows.css already is, so an added rule fails without Chromium.
+- **4661d — Every date before today names its year (L3).** 4603's chip without a year now means
+  exactly «today or within the coming twelve months». The reviewer's four-week rule would still
+  have shown «Mi 2.12.» on 17 December; one rule is simpler. The test that wanted «Fri 1 Jan»
+  for yesterday changes to «Fri 1 Jan 2027» (4660a's earlier-year case stays), and a new case
+  covers a date earlier in the current year (2 December seen on 17 December).
+- **4661e — 4621's 265 px is the fixture's number (note).** A 60-character title with a fee and
+  three categories makes a 276 px row at 390 px Standard (336 px Larger). The rows still keep their
+  words and do not scroll sideways; the limit stays a regression check on the fixture, and §4's
+  table is not reworded.
