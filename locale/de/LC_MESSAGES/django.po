@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 00:41+0100\n"
+"POT-Creation-Date: 2026-12-17 01:23+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1727,6 +1727,10 @@ msgid_plural "%(n)s places left"
 msgstr[0] "Noch %(n)s Platz frei"
 msgstr[1] "Noch %(n)s Plätze frei"
 
+#. Translators: the editor's choice of how the boxes on the families' pages look.
+msgid "Cards"
+msgstr "Karten"
+
 msgid "Month overview"
 msgstr "Monatsübersicht"
 
@@ -1765,6 +1769,9 @@ msgstr[1] "Alle %(count)s Daten"
 
 msgid "Open map"
 msgstr "Karte öffnen"
+
+msgid "Font for headings"
+msgstr "Schrift für Überschriften"
 
 msgid "Not to be missed"
 msgstr "Nicht verpassen"
@@ -1821,6 +1828,9 @@ msgstr "Vereinsname"
 
 msgid "Notice from the club"
 msgstr "Hinweis des Vereins"
+
+msgid "Club colour"
+msgstr "Vereinsfarbe"
 
 msgid "My sign-ups"
 msgstr "Meine Anmeldungen"
@@ -2052,13 +2062,6 @@ msgstr "Titelbild"
 
 msgid "Welcome text"
 msgstr "Begrüssungstext"
-
-msgid "Font for headings"
-msgstr "Schrift für Überschriften"
-
-#. Translators: the editor's choice of how the boxes on the families' pages look.
-msgid "Cards"
-msgstr "Karten"
 
 msgid "No sessions in this category right now."
 msgstr "In dieser Kategorie sind gerade keine Anlässe geplant."
@@ -2412,9 +2415,6 @@ msgstr "Bitte prüfen Sie Ihre Angaben"
 
 msgid "We send you one email with a link to confirm."
 msgstr "Wir schicken Ihnen eine E-Mail mit einem Link zur Bestätigung."
-
-msgid "Club colour"
-msgstr "Vereinsfarbe"
 
 #, python-format
 msgid ""
@@ -3063,6 +3063,14 @@ msgstr "Sanft getönt"
 msgid "Club colours"
 msgstr "In den Vereinsfarben"
 
+#. Translators: a choice of how the welcome text is shown on the home page: as it is typed, in the usual size.
+msgid "Plain text"
+msgstr "Schlichter Text"
+
+#. Translators: a choice of how the welcome text is shown on the home page: its first line large, as a headline.
+msgid "First line as a headline"
+msgstr "Erste Zeile als Überschrift"
+
 msgid "Square"
 msgstr "Eckig"
 
@@ -3291,6 +3299,19 @@ msgstr "Anzeigen bis"
 
 msgid "Optional. The notice disappears by itself after this day."
 msgstr "Optional. Der Hinweis verschwindet nach diesem Tag von selbst."
+
+#. Translators: the editor's choice of how the welcome text is shown on the home page.
+msgid "Style of the welcome text"
+msgstr "Darstellung des Begrüssungstexts"
+
+msgid ""
+"With “First line as a headline”, the first line of the welcome text is shown "
+"large, in the font for headings; the lines after it follow in the usual "
+"size. A short first line works best."
+msgstr ""
+"Mit «Erste Zeile als Überschrift» erscheint die erste Zeile des "
+"Begrüssungstexts gross, in der Schrift für Überschriften; die weiteren "
+"Zeilen folgen in der üblichen Grösse. Eine kurze erste Zeile wirkt am besten."
 
 msgid "appearance"
 msgstr "Erscheinungsbild"

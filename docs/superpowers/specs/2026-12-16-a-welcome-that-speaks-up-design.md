@@ -259,3 +259,12 @@ welcome.css linked); choosing «Plain text» takes it away; after a reload the s
 
 **Suite.** The whole suite in the round's worktree at commit 77738f0: 8,707 passed in 866.63 s
 (`DEBUG=1 python -m pytest tests/ -q -p no:cacheprovider`).
+
+## 7. German (Ruling 2760)
+
+Written by the main session after Ruling 2733, test first (`tests/test_german_round71.py`, seen
+failing): the choice «Darstellung des Begrüssungstexts», its values «Schlichter Text» and «Erste
+Zeile als Überschrift», and the help «Mit «Erste Zeile als Überschrift» erscheint die erste Zeile
+des Begrüssungstexts gross, in der Schrift für Überschriften; die weiteren Zeilen folgen in der
+üblichen Grösse. Eine kurze erste Zeile wirkt am besten.» Swiss «ss» throughout; «Schrift für
+Überschriften» is the heading-font field's own name. The catalogue has 860 messages, none fuzzy.
