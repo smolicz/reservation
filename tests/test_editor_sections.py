@@ -388,13 +388,15 @@ def test_the_colour_box_is_narrow_beside_the_previews(admin_client):
 
 # Round 70: nothing overflows the narrower fields column (Rulings 2605, 2624). The file inputs,
 # the second colour's box (no vTextField class, so the accent's 9em never reached it), the
-# cover's frames and the plan's select; the welcome text's box as insurance.
+# cover's frames and the plan's select; the welcome text's box as insurance. The frames are
+# reached through their row and the textareas by their tag (Ruling 2650j).
 OVERFLOWS = [
     ".appearance-fields .field-second_colour input[type=text]{inline-size:9em}",
     ".appearance-fields input[type=file],.appearance-fields select{min-inline-size:0}",
     ".appearance-fields .field-cover_previews div.readonly{min-inline-size:0}",
-    ".appearance-fields .cover-frame,.appearance-fields .cover-previews figure{max-inline-size:100%}",
-    ".appearance-fields .field-welcome_text textarea{min-inline-size:0}",
+    ".appearance-fields .field-cover_previews figure,.appearance-fields .field-cover_previews figure>div"
+    "{max-inline-size:100%}",
+    ".appearance-fields textarea{min-inline-size:0}",
 ]
 
 
@@ -407,6 +409,9 @@ def test_nothing_overflows_the_narrower_fields_column():
     # With the editor's whole width the fields have room: the rules live in the block alone.
     outside = template.replace(WIDE + rules + "}", "")
     assert not any(rule in outside for rule in OVERFLOWS)
+    # Other tests read the whole page: without a cover it names no cover frame
+    # (test_cover_admin), and a field's row is found by its class (test_home_screen).
+    assert "cover-frame" not in rules and "field-welcome_text" not in rules
 
 
 def test_the_frames_fit_the_preview_column():
