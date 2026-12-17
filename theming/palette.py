@@ -3,7 +3,7 @@ second colour for the date tiles and the chosen category (round 27), the soft gl
 colours (round 59), the colours that read on paper's grain (round 67), how far apart two
 colours look (round 78), the dark header in the club's colour (round 82), the tinted and
 outlined buttons' colours (round 84), colours mixed as CSS's color-mix does (round 87), and the dark
-link lifted in the club's own hue and chroma (round 92)."""
+link lifted in the club's own hue and chroma and a light yellow's header kept light (round 92)."""
 
 import math
 import re
@@ -45,6 +45,11 @@ PAPER_ALPHA = (0.165, 0.143)
 DARK_BAND_LIGHTNESS = 0.45
 GREY_CHROMA = 0.02
 DARK_BAND_FLOOR = 1.5
+# Light yellow to orange keep a light band on a dark page, with ink words (Rulings 4702, 4723): OKLCH
+# hues from 50° to 120°, lightness from LIGHT_BAND_FROM; the band at no more than LIGHT_BAND_LIGHTNESS.
+LIGHT_BAND_HUES = (50.0, 120.0)
+LIGHT_BAND_FROM = 0.64
+LIGHT_BAND_LIGHTNESS = 0.78
 # The tinted button (Rulings 3904, 3930): the club colour's share in the card colour, from 10 % to
 # 40 % in 2 % steps, the first that stands BUTTON_TINT_MIN from everything the button sits on;
 # its hover BUTTON_HOVER_STEP more, at most 70 %.
@@ -285,6 +290,20 @@ def dark_band(accent: str, bg: str) -> str:
     return band
 
 
+@lru_cache(maxsize=64)  # the pages build their theme per request
+def dark_header(colour: str, bg: str) -> tuple[str, str]:
+    """The (band, words) of a header in ``colour`` on a dark page whose page is ``bg`` (Rulings 4702,
+    4723). A light yellow to orange (chroma GREY_CHROMA or more, OKLCH hue within LIGHT_BAND_HUES,
+    lightness LIGHT_BAND_FROM or more) has no dark version that reads as itself, only olive or
+    brown: its band stays light, its hue and chroma at no more than LIGHT_BAND_LIGHTNESS, with ink
+    words. Every other colour's band is ``dark_band``, with the page's text stepped to 4.5:1."""
+    lightness, chroma, hue = _oklch(colour)
+    if chroma >= GREY_CHROMA and LIGHT_BAND_HUES[0] <= hue <= LIGHT_BAND_HUES[1] and lightness >= LIGHT_BAND_FROM:
+        return _oklch_colour(min(lightness, LIGHT_BAND_LIGHTNESS), chroma, hue), INK
+    band = dark_band(colour, bg)
+    return band, step_until(DARK_TEXT, WHITE, [band])
+
+
 def pattern_colour(header: str, on_header: str, targets) -> str:
     """The tone of the header pattern: ``header`` blended towards one of ``targets``.
 
@@ -339,9 +358,9 @@ def _dark(accent: str, tinted: bool, coloured_header: bool) -> Palette:
     link = lift_until(accent, [bg, DARK_CARD])  # the club's hue and chroma (Ruling 4701)
     header, on_header = DARK_CARD, DARK_TEXT
     if coloured_header:
-        # The club colour, deepened only as far as needed (Ruling 3701).
-        header = dark_band(accent, bg)
-        on_header = step_until(DARK_TEXT, WHITE, [header])
+        # The club colour, deepened only as far as needed (Ruling 3701), or a light yellow to
+        # orange kept light (Ruling 4702).
+        header, on_header = dark_header(accent, bg)
     return Palette(
         bg=bg, card=DARK_CARD, text=DARK_TEXT, muted=DARK_MUTED,
         border=DARK_BORDER, accent=link, on_accent=_better_text(link), link=link,
@@ -371,12 +390,12 @@ def _with_second(palette: Palette, second: str | None, edge_towards: str) -> Pal
 def _second_header(palette: Palette, second: str, dark: bool) -> Palette:
     """``palette`` with its header band in the second colour (Rulings 4028, 4029): on a light page
     the second colour as the date tile wears it, nudged if its text needed it, with that text; on
-    a dark page ``dark_band`` of the chosen colour on this palette's page, as round 82 deepens the
-    club colour, with the page's text stepped to 4.5:1. The pattern by the coloured band's own
-    rule. Nothing else changes: the date tile keeps its colours (a gold tile on an ochre band)."""
+    a dark page ``dark_header`` of the chosen colour on this palette's page, as for the club colour:
+    deepened as round 82 deepens it, with the page's text stepped to 4.5:1, or a light yellow to
+    orange kept light with ink words (Ruling 4702). The pattern by the coloured band's own rule.
+    Nothing else changes: the date tile keeps its colours (a gold tile on a gold band)."""
     if dark:
-        header = dark_band(second, palette.bg)
-        on_header = step_until(DARK_TEXT, WHITE, [header])
+        header, on_header = dark_header(second, palette.bg)
     else:
         header, on_header = palette.second, palette.on_second
     return replace(palette, header=header, on_header=on_header,

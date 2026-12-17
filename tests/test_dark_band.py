@@ -8,8 +8,9 @@ import pytest
 
 from theming import palette
 from theming.palette import (
-    BLACK, DARK_BAND_FLOOR, DARK_BAND_LIGHTNESS, DARK_BG, DARK_CARD, DARK_TEXT, GREY_CHROMA, TEXT_MIN,
-    WHITE, _channels, _oklch, _oklch_colour, _srgb, build_palettes, contrast, dark_band, pattern_colour,
+    BLACK, DARK_BAND_FLOOR, DARK_BAND_LIGHTNESS, DARK_BG, DARK_CARD, DARK_TEXT, GREY_CHROMA, INK,
+    LIGHT_BAND_FROM, LIGHT_BAND_HUES, LIGHT_BAND_LIGHTNESS, TEXT_MIN, WHITE, _channels, _oklch, _oklch_colour,
+    _srgb, build_palettes, contrast, dark_band, dark_header, pattern_colour, step_until,
 )
 from theming.presets import PRESETS
 
@@ -17,9 +18,11 @@ from theming.presets import PRESETS
 # plain and a tinted page. Worked out once, each checked by eye (rust stays rust, amber an ochre,
 # blue blue; the hue within a degree), then pasted in. Before this round: #43251e, #564112,
 # #163128, #192b52, #322549, #47172d, #2d3032, #25282a, #595d5e and #103535 on the plain page.
+# Round 92 keeps a light yellow to orange light (Rulings 4702, 4723): amber's band is amber at its own
+# lightness .77 with ink words (#754b00, #e7ecea, #886424 before, an ochre).
 PINS = {
     "#b5452b": ("#97280b", "#e7ecea", "#aa4f37"),  # rust
-    "#f4a300": ("#754b00", "#e7ecea", "#886424"),  # amber
+    "#f4a300": ("#f4a300", "#0b0f10", "#c88600"),  # amber, a light band (Ruling 4702)
     "#1f6f4a": ("#106541", "#e7ecea", "#2d7758"),  # green
     "#2a5bd7": ("#1846c1", "#e7ecea", "#3d64cb"),  # blue
     "#7b46b8": ("#6932a3", "#e7ecea", "#8255b3"),  # violet
@@ -49,6 +52,14 @@ def lifted(band: str, bg: str) -> bool:
 
 def test_the_constants():
     assert (DARK_BAND_LIGHTNESS, GREY_CHROMA, DARK_BAND_FLOOR) == (0.45, 0.02, 1.5)
+    # The light band (Ruling 4702), from .64 (Ruling 4723).
+    assert (LIGHT_BAND_FROM, LIGHT_BAND_LIGHTNESS, LIGHT_BAND_HUES) == (0.64, 0.78, (50, 120))
+
+
+def light_band(accent: str) -> bool:
+    """A light yellow to orange, whose dark header stays light (Rulings 4702, 4723)."""
+    lightness, chroma, hue = _oklch(accent)
+    return chroma >= GREY_CHROMA and LIGHT_BAND_HUES[0] <= hue <= LIGHT_BAND_HUES[1] and lightness >= LIGHT_BAND_FROM
 
 
 @pytest.mark.parametrize("accent", list(PINS))
@@ -56,7 +67,7 @@ def test_the_constants():
 def test_the_ten_colours(accent, tinted):
     _light, dark = build_palettes(accent, tinted, coloured_header=True)
     assert (dark.header, dark.on_header, dark.pattern) == PINS[accent]
-    assert dark.header == dark_band(accent, dark.bg)
+    assert dark.header == dark_header(accent, dark.bg)[0]
 
 
 @pytest.mark.parametrize("accent", list(PINS))
@@ -68,7 +79,8 @@ def test_the_ten_colours_keep_their_hue_and_read(accent):
         assert chroma >= 0.07 and hue_apart(hue, club_hue) <= 1.1
     else:
         assert chroma < 0.005
-    assert lightness <= min(club_lightness, 0.45) + 0.002 or accent == "#000000"
+    cap = LIGHT_BAND_LIGHTNESS if light_band(accent) else 0.45  # Ruling 4702
+    assert lightness <= min(club_lightness, cap) + 0.002 or accent == "#000000"
     assert contrast(on_header, header) >= 5.9
     assert contrast(header, DARK_CARD) >= 1.5 and contrast(header, DARK_BG) >= 1.5
     if accent != "#000000":  # the floor holds only black: the others stand out by far
@@ -80,12 +92,23 @@ def test_the_ten_colours_keep_their_hue_and_read(accent):
 def test_the_sweep(tinted):
     """Ruling 3701 over test_header_style's 743 colours: the club colour's hue, its chroma as the
     gamut allows, the lightness at most the club colour's and 0.45, unless the floor (Ruling 3701b)
-    lifted it, and then no more than it needs; today's text, at least 4.5:1; a grey stays grey."""
+    lifted it, and then no more than it needs; today's text, at least 4.5:1; a grey stays grey.
+    Since round 92 a light yellow to orange keeps a light band, at most .78, with ink words
+    (Rulings 4702, 4723): 73 of the 743."""
+    light_bands = 0
     for accent in SWEEP:
         _light, dark = build_palettes(accent, tinted, coloured_header=True)
         band = dark.header
         lightness, chroma, hue = _oklch(band)
         club_lightness, club_chroma, club_hue = _oklch(accent)
+        assert band == dark_header(accent, dark.bg)[0], accent
+        if light_band(accent):
+            light_bands += 1
+            assert dark.on_header == INK and contrast(INK, band) >= 5.8, accent
+            assert abs(lightness - min(club_lightness, LIGHT_BAND_LIGHTNESS)) <= 0.005, accent
+            assert hue_apart(hue, club_hue) <= 3 and chroma <= club_chroma + 0.005, accent
+            assert contrast(band, DARK_CARD) >= 1.5 and contrast(band, dark.bg) >= 1.5, accent
+            continue
         # The text: by construction the page's own, at least 4.5:1.
         assert dark.on_header == DARK_TEXT and contrast(DARK_TEXT, band) >= TEXT_MIN, accent
         # The floor (Ruling 3701b): 1.5:1 from the cards and the page, so 1.2:1 from the page too.
@@ -101,6 +124,7 @@ def test_the_sweep(tinted):
         if lightness > min(club_lightness, DARK_BAND_LIGHTNESS) + 0.005:
             # Lifted by the floor, in OKLCH (Ruling 3750a): a hundredth lower falls short.
             assert not lifted(_oklch_colour(lightness - 0.01, club_chroma, club_hue), dark.bg), accent
+    assert light_bands == 73
 
 
 def test_a_grey_stays_grey_whatever_its_shade():
@@ -136,11 +160,13 @@ def test_at_the_cap_the_text_reads_on_every_band():
 @pytest.fixture
 def cap_at_80(monkeypatch):
     """The lightness cap patched to .8, where the page's text falls short on light club colours,
-    so the bisection runs; dark_band's cache emptied before and after."""
+    so the bisection runs; dark_band's cache and dark_header's (round 92) emptied before and after."""
     monkeypatch.setattr(palette, "DARK_BAND_LIGHTNESS", 0.8)
     dark_band.cache_clear()
+    dark_header.cache_clear()
     yield
     dark_band.cache_clear()
+    dark_header.cache_clear()
 
 
 @pytest.mark.parametrize("accent", ["#f4a300", "#87ceeb", "#ffeb3b", "#ff69b4", "#7fffd4", "#e0c0a0", "#ffffff"])
@@ -148,15 +174,17 @@ def cap_at_80(monkeypatch):
 def test_the_text_bisection_keeps_the_text_and_the_hue(cap_at_80, accent, tinted):
     """Ruling 3752e: the safety net works. With the cap at .8 the band at the cap is too light for
     the page's text, so the bisection runs; the band it finds reads at 4.5:1 and is as light as
-    that allows, in the club colour's hue and its chroma as the gamut allows; a grey stays grey."""
+    that allows, in the club colour's hue and its chroma as the gamut allows; a grey stays grey.
+    Since round 92 the light yellows and oranges among them take the light band (Ruling 4702), so
+    the net is checked on dark_band itself, which every other colour's header still is."""
     club_lightness, club_chroma, club_hue = _oklch(accent)
     chroma = club_chroma if club_chroma >= GREY_CHROMA else 0.0
     assert contrast(DARK_TEXT, _oklch_colour(min(club_lightness, 0.8), chroma, club_hue)) < TEXT_MIN
     _light, dark = build_palettes(accent, tinted, coloured_header=True)
-    band = dark.header
-    assert band == dark_band(accent, dark.bg)
+    band = dark_band(accent, dark.bg)
+    assert dark.header == (dark_header(accent, dark.bg)[0] if light_band(accent) else band)
     lightness, band_chroma, hue = _oklch(band)
-    assert dark.on_header == DARK_TEXT and contrast(DARK_TEXT, band) >= TEXT_MIN
+    assert step_until(DARK_TEXT, WHITE, [band]) == DARK_TEXT and contrast(DARK_TEXT, band) >= TEXT_MIN
     assert contrast(DARK_TEXT, _oklch_colour(lightness + 0.01, chroma, club_hue)) < TEXT_MIN
     assert lightness < 0.7  # the text's limit, well under the patched cap and the club colour's
     if chroma:

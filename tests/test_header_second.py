@@ -164,7 +164,7 @@ from dataclasses import fields, replace  # noqa: E402
 from theming.theme import NOTICE_DARK_CSS  # noqa: E402
 from theming.palette import (  # noqa: E402
     BLACK, DARK_BG, DARK_CARD, DARK_TEXT, INK, LIGHT_BG, LIGHT_CARD, TEXT_MIN, WHITE, build_palettes,
-    contrast, dark_band, pattern_colour,
+    contrast, dark_header, pattern_colour,
 )
 
 CLUB = "#1f6f5c"
@@ -181,7 +181,9 @@ LIGHT_BANDS = {
     "#6b6b6b": ("#6b6b6b", WHITE, "#585858"),
 }
 DARK_BANDS = {
-    "#f2b705": ("#6d5000", "#806721"),  # an ochre band under a gold tile
+    # A gold band with ink words under a gold tile since round 92 (Ruling 4702): #6d5000, an ochre
+    # band with the page's text and the pattern #806721, before.
+    "#f2b705": ("#e6ad00", "#bd8e00"),
     "#1f4e8c": ("#1f4e8c", "#456ca0"),
     "#111111": ("#3e3e3e", "#616161"),  # the floor
     "#ffffff": ("#555555", "#696a6a"),
@@ -190,6 +192,8 @@ DARK_BANDS = {
     "#6b6b6b": ("#555555", "#696a6a"),
 }
 BAND = ("header", "on_header", "pattern")
+# The band's words where they are not the page's text: ink on a light band (Ruling 4702).
+DARK_WORDS = {"#f2b705": INK}
 
 
 def test_the_flag_is_the_last_keyword_and_off_by_default():
@@ -212,12 +216,12 @@ def test_the_light_band_is_the_second_colour_as_the_date_tile_wears_it(second):
 def test_the_dark_band_is_the_second_colour_deepened_as_round_82_deepens_the_club_colour(second):
     _light, dark = build_palettes(CLUB, coloured_header=True, second=second, second_header=True)
     band, pattern = DARK_BANDS[second]
-    assert (dark.header, dark.on_header, dark.pattern) == (band, DARK_TEXT, pattern)
-    assert dark.header == dark_band(second, dark.bg)
+    assert (dark.header, dark.on_header, dark.pattern) == (band, DARK_WORDS.get(second, DARK_TEXT), pattern)
+    assert (dark.header, dark.on_header) == dark_header(second, dark.bg)  # round 82's dark_band but for gold
     assert contrast(dark.on_header, dark.header) >= TEXT_MIN
     assert contrast(dark.header, DARK_CARD) >= 1.5 and contrast(dark.header, DARK_BG) >= 1.5
     assert dark.pattern == pattern_colour(dark.header, dark.on_header, (dark.on_header, BLACK, WHITE))
-    # The date tile keeps the chosen colour: a gold tile on an ochre band (Ruling 4029).
+    # The date tile keeps the chosen colour: a gold tile on a gold band (Ruling 4029).
     assert dark.second == build_palettes(CLUB, second=second)[1].second
 
 
@@ -245,7 +249,7 @@ def test_only_the_band_changes(second, tinted, background):
     for before, after in zip(plain, banded):
         assert {name: getattr(before, name) for name in keep} == {name: getattr(after, name) for name in keep}
     light, dark = banded
-    assert light.header == light.second and dark.header == dark_band(second, dark.bg)
+    assert light.header == light.second and (dark.header, dark.on_header) == dark_header(second, dark.bg)
     assert contrast(light.on_header, light.header) >= TEXT_MIN and contrast(dark.on_header, dark.header) >= TEXT_MIN
     assert contrast(dark.header, DARK_CARD) >= 1.5 and contrast(dark.header, dark.bg) >= 1.5
 
@@ -295,7 +299,7 @@ def test_every_css_carries_the_second_band():
 def test_the_glow_and_paper_keep_the_band_in_the_theme():
     for background in ("glow", "paper"):
         theme = theme_from(Appearance(accent=CLUB, second_colour="#f2b705", header="second", background=background))
-        assert theme.light.header == "#f2b705" and theme.dark.header == "#6d5000", background
+        assert theme.light.header == "#f2b705" and theme.dark.header == "#e6ad00", background  # Ruling 4702
         assert theme.admin_palettes is not None
 
 
@@ -329,7 +333,7 @@ def test_the_browser_bar_follows_the_second_band():
     set_appearance(accent=CLUB, header="second", second_colour="#f2b705")
     theme = current_theme()
     assert theme.theme_color_light == theme.light.header == "#f2b705" != theme.light.accent
-    assert theme.theme_color_dark == theme.dark.header == "#6d5000"
+    assert theme.theme_color_dark == theme.dark.header == "#e6ad00"  # the light band (Ruling 4702)
 
 
 @pytest.mark.django_db
@@ -355,7 +359,7 @@ def test_the_pages_meta_names_the_band(client):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("dark_mode, colour", [("auto", "#f2b705"), ("off", "#f2b705"), ("on", "#6d5000")])
+@pytest.mark.parametrize("dark_mode, colour", [("auto", "#f2b705"), ("off", "#f2b705"), ("on", "#e6ad00")])
 def test_the_manifest_names_the_band_and_the_icons_keep_the_club_colour(client, dark_mode, colour):
     """views.manifest reads theme_color_light, so the installed app's bar is the band's too; the
     page behind and the icons stay the club colour's (round 27, Ruling 280)."""
@@ -552,7 +556,7 @@ def test_a_style_with_the_second_header_draws_its_band():
 
 def test_always_dark_draws_the_dark_band():
     found = thumb(header="second", second_colour=GOLD, dark_mode="on")
-    assert "--thumb-band:#6d5000;" in found["vars"] and f"--thumb-second:{GOLD};" in found["vars"]
+    assert "--thumb-band:#e6ad00;" in found["vars"] and f"--thumb-second:{GOLD};" in found["vars"]  # Ruling 4702
     assert found["classes"] == "thumb-dark"
 
 

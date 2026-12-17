@@ -173,3 +173,124 @@ def test_the_dark_pairs_of_the_seven_colours(accent, second, tinted):
     assert contrast(dark.on_second, dark.second) >= TEXT_MIN
     assert reads(dark.edge, surfaces, UI_MIN) and reads(dark.second_edge, surfaces, UI_MIN)
     assert reads(dark.accent, surfaces, UI_MIN)  # the filled button stands out from the page
+
+
+# --- task 2: a light band for light yellow and orange on dark pages (Rulings 4702, 4723) ----------
+
+from theming.palette import (  # noqa: E402
+    DARK_BAND_FLOOR, DARK_TEXT, INK, LIGHT_BAND_FROM, LIGHT_BAND_HUES, LIGHT_BAND_LIGHTNESS, dark_band,
+    dark_header, pattern_colour,
+)
+from theming.models import Appearance  # noqa: E402
+from theming.theme import theme_from  # noqa: E402
+
+# Ruling 4702's four: the band and the dark_band it replaces.
+LIGHT_BANDS = {
+    "#f2b705": ("#e6ad00", "#6d5000"),  # sunshine
+    "#f2c400": ("#ddb200", "#685300"),  # yellow
+    "#ff9f1c": ("#fe9e1a", "#7a4800"),  # orange
+    "#f4a300": ("#f4a300", "#754b00"),  # amber, at its own lightness .77
+}
+# Ruling 4723: oranges and ochres from lightness .64 to .70, brown bands at .70. (Its #f57c00 has
+# lightness .712 and takes the light band at .70 too: #e07a2e instead, Ruling 4760d.)
+FROM_64 = ["#c98000", "#d18500", "#e07a2e", "#cf8d60"]
+
+
+def takes_the_light_band(colour: str) -> bool:
+    lightness, chroma, hue = _oklch(colour)
+    return chroma >= GREY_CHROMA and LIGHT_BAND_HUES[0] <= hue <= LIGHT_BAND_HUES[1] and lightness >= LIGHT_BAND_FROM
+
+
+def test_the_light_band_constants():
+    """Ruling 4702 with the builder check's .64 (Ruling 4723) for .70."""
+    assert (LIGHT_BAND_HUES, LIGHT_BAND_FROM, LIGHT_BAND_LIGHTNESS) == ((50.0, 120.0), 0.64, 0.78)
+
+
+@pytest.mark.parametrize("accent", list(LIGHT_BANDS))
+@pytest.mark.parametrize("tinted", [False, True])
+def test_the_four_colours_keep_a_light_band_with_ink_words(accent, tinted):
+    _light, dark = build_palettes(accent, tinted, coloured_header=True)
+    band, before = LIGHT_BANDS[accent]
+    assert (dark.header, dark.on_header) == (band, INK) == dark_header(accent, dark.bg)
+    assert dark_band(accent, dark.bg) == before  # dark_band itself is unchanged
+    lightness, chroma, hue = _oklch(band)
+    club_lightness, club_chroma, club_hue = _oklch(accent)
+    assert abs(lightness - min(club_lightness, LIGHT_BAND_LIGHTNESS)) <= 0.005 and hue_apart(hue, club_hue) <= 1.5
+    assert contrast(INK, band) >= 9.2
+    # The pattern by the coloured band's own rule, readable under the words.
+    assert dark.pattern == pattern_colour(band, INK, (INK, BLACK, WHITE))
+    assert contrast(INK, dark.pattern) >= TEXT_MIN
+
+
+@pytest.mark.parametrize("colour", FROM_64)
+def test_from_64_the_oranges_are_light_not_brown(colour):
+    """Ruling 4723: between .64 and .70 a light band at the colour's own lightness, ink 5.8:1 or
+    more; the band .70 would have given is the brown dark_band."""
+    lightness = _oklch(colour)[0]
+    assert 0.64 <= lightness < 0.70
+    band, words = dark_header(colour, DARK_BG)
+    assert words == INK and contrast(INK, band) >= 5.8
+    assert max(abs(x - y) for x, y in zip(_channels(band), _channels(colour))) <= 1  # its own colour
+    assert _oklch(dark_band(colour, DARK_BG))[0] <= 0.45 + 0.002
+
+
+def test_below_64_and_outside_the_hues_the_band_stays_dark():
+    for colour in ("#b07000", "#e4572e", "#ff69b4", "#87ceeb", "#8fd14f", "#ffffff", "#c0c0c0"):
+        assert not takes_the_light_band(colour), colour
+        band, words = dark_header(colour, DARK_BG)
+        assert band == dark_band(colour, DARK_BG) and words == step_until(DARK_TEXT, WHITE, [band])
+
+
+def test_every_light_band_the_gamut_allows_reads_with_ink():
+    """Every band the rule can draw: hue 50°-120°, lightness .64-.78, any chroma the gamut gives.
+    Ink at least 5.3:1 (5.38 at .64, hue 51°; the builder check's 5.40 on a coarser grid, Ruling
+    4760d), the band far above the floor."""
+    lowest = 99.0
+    for hue in range(50, 121):
+        for step in range(29):
+            for chroma in (0.02, 0.05, 0.08, 0.11, 0.14, 0.17, 0.2, 0.25, 0.3):
+                band = _oklch_colour(0.64 + step * 0.005, chroma, hue)
+                lowest = min(lowest, contrast(INK, band))
+                assert contrast(band, DARK_CARD) >= 4 and contrast(band, DARK_BG) >= 4, band
+    assert lowest >= 5.3
+
+
+@pytest.mark.parametrize("tinted", [False, True])
+@pytest.mark.parametrize("whose", ["club", "second on green", "second on yellow"])
+def test_the_dark_header_sweep(tinted, whose):
+    """Ruling 4705 with 4723: round 82's 743 colours, plain and tinted, as the club colour's band and
+    as the second colour's on a green and on a yellow club (4,458 palettes): the words 4.5:1 (ink on a
+    light band, the page's text elsewhere), the floor 1.5 from the page and the cards, the pattern
+    4.5:1 under the words; the band is dark_header's."""
+    for colour in SWEEP:
+        if whose == "club":
+            _light, dark = build_palettes(colour, tinted, coloured_header=True)
+        else:
+            club = "#1f6f5c" if whose == "second on green" else "#f2c400"
+            _light, dark = build_palettes(club, tinted, coloured_header=True, second=colour, second_header=True)
+        assert (dark.header, dark.on_header) == dark_header(colour, dark.bg), colour
+        assert contrast(dark.on_header, dark.header) >= TEXT_MIN, colour
+        assert contrast(dark.header, DARK_CARD) >= DARK_BAND_FLOOR and contrast(dark.header, dark.bg) >= DARK_BAND_FLOOR
+        assert contrast(dark.on_header, dark.pattern) >= TEXT_MIN, colour
+        if takes_the_light_band(colour):
+            assert dark.on_header == INK and contrast(INK, dark.header) >= 5.8, colour
+        else:
+            assert dark.header == dark_band(colour, dark.bg) and dark.on_header == DARK_TEXT, colour
+
+
+def test_a_yellow_second_colours_band_is_light_on_a_green_club():
+    _light, dark = build_palettes("#1f6f5c", coloured_header=True, second="#f2c400", second_header=True)
+    assert (dark.header, dark.on_header) == ("#ddb200", INK)
+    # The date tile keeps the chosen colour (Ruling 4029); the link stays the club's.
+    assert dark.second == "#f2c400" and dark.link == "#499580"
+
+
+@pytest.mark.parametrize("values, band", [
+    ({"accent": "#f2c400", "header": "colour"}, "#ddb200"),
+    ({"accent": "#1f6f5c", "header": "second", "second_colour": "#f2b705"}, "#e6ad00"),
+    ({"accent": "#1f3a5f", "header": "colour"}, "#233f64"),
+])
+def test_the_dark_browser_bar_is_the_band(values, band):
+    theme = theme_from(Appearance(**values))
+    assert theme.theme_color_dark == theme.dark.header == band
+
