@@ -1,5 +1,5 @@
 """Round 88: headings with character (Rulings 4301-4310; the builder check, 4321-4352, binds;
-the main session's 4360-4366; 4370a- in §4)."""
+the main session's 4360-4366; 4370a- in §4; the review's 4371a- and 4372a- in §5)."""
 import importlib
 import re
 from datetime import timedelta
@@ -592,9 +592,13 @@ def sheet():
     return HEADINGS_CSS.read_text(encoding="utf-8")
 
 
-def declared(selector):
-    found = [dict(declarations) for at, chosen, declarations in rules(sheet())
-             if chosen == selector and at == ("@media screen",)]
+# Below 22.5rem the rows' titles step down (Ruling 4371a).
+NARROW = ("@media screen", "@media (max-width:22.49rem)")
+
+
+def declared(selector, at=("@media screen",)):
+    found = [dict(declarations) for context, chosen, declarations in rules(sheet())
+             if chosen == selector and context == at]
     assert len(found) == 1, (selector, found)
     return found[0]
 
@@ -603,17 +607,17 @@ LARGE = 'html[data-headings=large]'
 CAPITALS = 'html[data-headings=capitals]'
 
 
-def test_the_sheet_stays_within_its_cap_of_1300_bytes():
-    """Ruling 4327."""
-    assert 0 < HEADINGS_CSS.stat().st_size <= 1300
+def test_the_sheet_stays_within_its_cap_of_1500_bytes():
+    """Ruling 4327's 1,300 bytes, raised to 1,500 for the rows' step-down by Ruling 4371a."""
+    assert 0 < HEADINGS_CSS.stat().st_size <= 1500
 
 
 def test_every_rule_is_on_screen_and_names_a_style():
     """Ruling 4326: print as today; forced colours, dark mode and reduced motion change nothing."""
     found = rules(sheet())
-    assert len(found) == 11
+    assert len(found) == 13
     for context, selector, declarations in found:
-        assert context == ("@media screen",), selector
+        assert context in (("@media screen",), NARROW), selector
         assert selector.startswith((LARGE + " ", CAPITALS + " ")), selector
         assert {name for name, _value in declarations} <= {
             "font-size", "font-weight", "letter-spacing", "line-height", "text-transform"}, selector
@@ -656,6 +660,18 @@ def test_capitals():
     assert declared(f"{CAPITALS} .spotlight-title") == {"font-size": "clamp(1.125rem,4.5vw,1.5rem)",
                                                         "letter-spacing": ".03em"}
     assert declared(f"{CAPITALS} .brand span") == {"font-size": "1rem", "letter-spacing": ".06em"}
+
+
+def test_the_rows_step_down_on_the_narrowest_phones():
+    """Ruling 4371a: below 22.5rem the titles of the rows and of «More sessions» (and of the
+    picture cards, Ruling 4372c), not the confirmation's, step down to the floors: Large to
+    1.125rem, Capitals to .875rem at .02em (Ruling 4372a). Last in the sheet, so with the same
+    weight as the rules they follow they win."""
+    narrow = [(selector, dict(declarations)) for context, selector, declarations in rules(sheet())
+              if context == NARROW]
+    assert narrow == [(f"{LARGE} .session-text strong", {"font-size": "1.125rem"}),
+                      (f"{CAPITALS} .session-text strong", {"font-size": ".875rem", "letter-spacing": ".02em"})]
+    assert [context for context, _selector, _declarations in rules(sheet())][-2:] == [NARROW, NARROW]
 
 
 def test_weights_never_above_800():
@@ -708,6 +724,7 @@ MEASURE = r"""async () => {
   const out = {
     attr: document.documentElement.getAttribute("data-headings"),
     root: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    client: document.documentElement.clientWidth,
     sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     h1: all("main h1"), h2: all("main h2:not(.dates-label, .vh, .month)"), month: all("h2.month"),
     dates: all("h2.dates-label"),
@@ -718,24 +735,45 @@ MEASURE = r"""async () => {
   h3.remove();
   return out;
 }"""
-# Ruling 4328 at 1280 px and at 320 px, in px at the usual root: (h1, card h2, row and
+# A phone has no classic scrollbar, so up to this width the page is measured with the
+# scrollbars hidden: 320 means a layout 320 px wide, not VISIT's desktop 305 (Ruling 4371a).
+PHONES = 430
+HIDE_THE_SCROLLBARS = (
+    'const bar = document.createElement("style"); bar.textContent = "::-webkit-scrollbar{display:none}";'
+    " document.head.append(bar);")
+# Ruling 4328 at 1280 px and at 320 px, in px at the usual root: (h1, card h2, row title,
 # confirmation title, spotlight title, club name, the home list's month heading). The month
 # heading is quieter than an h2 in Standard (site.css's .month) and an h2 in the others (4370d).
+# Below 22.5rem the rows' titles step down, the confirmation's do not (Ruling 4371a).
 SIZES = {
-    ("standard", 1280): (33.6, 20, 18, 24, 18, 16.8), ("standard", 320): (25.6, 20, 18, 24, 18, 16.8),
-    ("large", 1280): (44.8, 24, 20, 28, 18, 24), ("large", 320): (28, 24, 20, 24, 18, 24),
-    ("capitals", 1280): (28, 17, 16, 24, 16, 17), ("capitals", 320): (20, 17, 16, 18, 16, 17),
+    ("standard", 1280): (33.6, 20, 18, 18, 24, 18, 16.8), ("standard", 320): (25.6, 20, 18, 18, 24, 18, 16.8),
+    ("large", 1280): (44.8, 24, 20, 20, 28, 18, 24), ("large", 320): (28, 24, 18, 20, 24, 18, 24),
+    ("capitals", 1280): (28, 17, 16, 16, 24, 16, 17), ("capitals", 320): (20, 17, 14, 16, 18, 16, 17),
+}
+# The rows' words of 14 and 15 letters (Ruling 4371a), and those that still break at a true
+# 320 px with the step-down at its floor: Literata's, at the usual text size (Ruling 4372a).
+ROW_WORDS = ("Waldnachmittag", "Kinderflohmarkt", "Weihnachtsmarkt")
+BREAKS = {  # (style, font, cards, text size): the words that may break there
+    ("large", "classic", "soft", "standard"): {"Weihnachtsmarkt"},
+    ("large", "classic", "bold", "standard"): {"Weihnachtsmarkt", "Kinderflohmarkt"},
+    ("capitals", "classic", "soft", "standard"): {"Weihnachtsmarkt"},
+    ("capitals", "classic", "bold", "standard"): {"Weihnachtsmarkt"},
 }
 
 
 def heading_pages():
     """The home page (a welcome headline, the spotlight, the month overview, two months, rows),
     a session page with its «Other dates» and «More sessions», and the confirmation page of a
-    title with «ß»."""
+    title with «ß». Rows titled «Kinderflohmarkt», «Waldnachmittag» and «Weihnachtsmarkt» show on
+    the home page and in the session page's «More sessions»: the second Kinderflohmarkt is at
+    another place, so a kind of its own (Ruling 4371a)."""
     start = (timezone.now() + timedelta(days=3)).replace(hour=14, minute=0, second=0, microsecond=0)
     first = make_session(title="Kinderflohmarkt", place="Schulhof", starts_at=start, spotlight=True)
     for week in (1, 2):
         make_session(title="Kinderflohmarkt", place="Schulhof", starts_at=start + timedelta(weeks=week))
+    for hours, title, place in ((20, "Kinderflohmarkt", "Turnhalle"), (21, "Waldnachmittag", "Waldrand"),
+                                (22, "Weihnachtsmarkt", "Dorfplatz")):
+        make_session(title=title, place=place, starts_at=start + timedelta(hours=hours))
     make_session(title="Waldnachmittag mit Feuerstelle", starts_at=start + timedelta(days=1))
     make_session(title=TITLE_200, starts_at=start + timedelta(days=2))
     street = make_session(title="Fest in der Schulstraße", starts_at=start + timedelta(days=40))
@@ -744,8 +782,10 @@ def heading_pages():
 
 
 def measure_the_headings(client, looks, widths=(320, 1280)) -> dict:
-    """``looks``: name -> appearance values; every page of heading_pages at every width."""
+    """``looks``: name -> appearance values; every page of heading_pages at every width, a
+    phone's without scrollbars."""
     urls = heading_pages()
+    on_a_phone = f"async () => {{ {HIDE_THE_SCROLLBARS} return ({MEASURE})(); }}"
     sites, visits, keys = {}, [], []
     for name, look in looks.items():
         set_appearance(**{"club_name": CLUB, "welcome_text": WELCOME, "welcome_style": "headline",
@@ -755,7 +795,8 @@ def measure_the_headings(client, looks, widths=(320, 1280)) -> dict:
         sites[name] = site(client, urls)
         for url, page in zip(urls, ("home", "session", "confirm"), strict=True):
             for width in widths:
-                visits.append({"site": name, "url": url, "width": width, "measure": MEASURE})
+                measure = on_a_phone if width <= PHONES else MEASURE
+                visits.append({"site": name, "url": url, "width": width, "measure": measure})
                 keys.append((name, page, width))
     return dict(zip(keys, in_chromium(sites, visits), strict=True))
 
@@ -769,7 +810,8 @@ def close(a, b):
 def test_in_chromium_the_styles_with_the_four_fonts(client):
     """Rulings 4304, 4328-4334: at 320 and 1280 px, in the four fonts, with the usual and the larger
     text: no sideways scroll; the sizes of 4328, an eighth larger with «Larger text»; capitals
-    only where 4322-4323 say, the text as typed; a 15-letter word in one line."""
+    only where 4322-4323 say, the text as typed; a 15-letter word in one line, the rows' at a
+    true 320 px (Ruling 4371a)."""
     looks = {(style, font, size): {"heading_style": style, "font": font, "heading_font": "same", "text_size": size}
              for style in ("standard", *STYLES) for font in FONTS for size in ("standard", "larger")}
     found = measure_the_headings(client, {"-".join(key): look for key, look in looks.items()})
@@ -782,6 +824,8 @@ def test_in_chromium_the_styles_with_the_four_fonts(client):
             for page in (home, session, confirm):
                 assert page["attr"] == (None if style == "standard" else style), where
                 assert page["root"] == 16 * larger, where
+                if width <= PHONES:
+                    assert page["client"] == width, where  # a phone's layout, no scrollbar (Ruling 4371a)
                 # No sideways scroll: a 100-character name, a 200-character title (Ruling 4304).
                 assert page["sideways"] <= 0, where
                 # Never the «Other dates» label, an h3, the month's caption or the date tile (4322).
@@ -789,14 +833,14 @@ def test_in_chromium_the_styles_with_the_four_fonts(client):
                     assert item["transform"] == "none", (where, item)
                 for item in page["wd"]:
                     assert item["transform"] == "uppercase", where  # its own rule, as before
-            h1, h2, row, spot, brand, month = SIZES[(style, width)]
+            h1, h2, row, title, spot, brand, month = SIZES[(style, width)]
             assert close(home["h1"][0]["size"], h1 * larger) and close(session["h1"][0]["size"], h1 * larger), where
             assert close(confirm["h1"][0]["size"], h1 * larger), where
             assert all(close(item["size"], h2 * larger) for item in home["h2"] + session["h2"]), (
                 where, [(item["typed"], item["size"]) for item in home["h2"] + session["h2"]])
             assert len(home["month"]) == 2 and all(close(item["size"], month * larger) for item in home["month"])
-            titles = home["row"] + session["row"] + confirm["title"]
-            assert all(close(item["size"], row * larger) for item in titles), where
+            assert all(close(item["size"], row * larger) for item in home["row"] + session["row"]), where
+            assert len(confirm["title"]) == 1 and close(confirm["title"][0]["size"], title * larger), where
             assert close(home["spot"][0]["size"], spot * larger), where
             assert all(close(item["size"], brand * larger) for item in home["brand"]), where
             capitals = style == "capitals"
@@ -820,9 +864,44 @@ def test_in_chromium_the_styles_with_the_four_fonts(client):
             assert home["lead"][0]["weight"] == ("800" if style != "standard" else "700"), where
             # A word of fifteen letters stays whole at the usual text size (Ruling 4329).
             if size == "standard":
-                words = [item for item in session["h1"] + home["spot"] + home["row"]
-                         if item["typed"] == "Kinderflohmarkt"]
-                assert len(words) >= 3 and all(item["lines"] == 1 for item in words), (where, words)
+                words = [item for item in session["h1"] + home["spot"] if item["typed"] == "Kinderflohmarkt"]
+                assert len(words) == 2 and all(item["lines"] == 1 for item in words), (where, words)
+            # So do the rows' words, on the home page and in «More sessions», at both text
+            # sizes, but for Literata's at the floor (Rulings 4371a, 4372a).
+            rows = [item for item in home["row"] + session["row"] if item["typed"] in ROW_WORDS]
+            assert sorted(item["typed"] for item in session["row"] if item["typed"] in ROW_WORDS) == sorted(ROW_WORDS)
+            broken = {item["typed"] for item in rows if item["lines"] > 1}
+            assert broken <= BREAKS.get((style, font, "soft", size), set()), (where, broken)
+
+
+@needs_chromium
+@pytest.mark.django_db
+def test_in_chromium_the_rows_keep_their_words_on_a_true_320_px_phone(client):
+    """Ruling 4371a: on a phone a row's text beside the date tile is 166 px wide, 164 with bold
+    cards. Below 22.5rem the titles of the rows and of «More sessions» step down, Large's to
+    1.125rem and Capitals' to .875rem at .02em, so that «Waldnachmittag», «Kinderflohmarkt» and
+    «Weihnachtsmarkt» stay whole in the four fonts and the system font (as this machine has it),
+    with soft and bold cards, at both text sizes; but for Literata's of Ruling 4372a."""
+    looks = {(style, font, cards, size): {"heading_style": style, "font": font, "heading_font": "same",
+                                          "card_style": cards, "text_size": size}
+             for style in STYLES for font in (*FONTS, "standard") for cards in ("soft", "bold")
+             for size in ("standard", "larger")}
+    found = measure_the_headings(client, {"-".join(key): look for key, look in looks.items()}, widths=(320,))
+    for key in looks:
+        style, _font, _cards, size = key
+        home, session = (found[("-".join(key), page, 320)] for page in ("home", "session"))
+        assert home["client"] == session["client"] == 320, key
+        assert home["sideways"] <= 0 and session["sideways"] <= 0, key
+        rows = [item for item in home["row"] + session["row"] if item["typed"] in ROW_WORDS]
+        for page in (home, session):
+            assert {item["typed"] for item in page["row"]} >= set(ROW_WORDS), key
+        broken = {item["typed"] for item in rows if item["lines"] > 1}
+        assert broken <= BREAKS.get(key, set()), (key, broken)
+        larger = 1.125 if size == "larger" else 1
+        for item in rows:
+            assert close(item["size"], (18 if style == "large" else 14) * larger), (key, item)
+            spacing = 0 if item["spacing"] == "normal" else float(item["spacing"].removesuffix("px"))
+            assert abs(spacing - (0 if style == "large" else .02 * 14 * larger)) < .001, (key, item)
 
 
 @needs_chromium
