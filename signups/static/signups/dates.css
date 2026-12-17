@@ -16,10 +16,15 @@
    never covers a focused chip. */
 .date-chip, .dates span { scroll-margin-top: 2.25rem; scroll-margin-bottom: 5.5rem; }
 .date-chip:target, .dates :target ~ a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }
-/* «All N dates» (Rulings 1963, 3423; steps measured with a year, 3452c) */
-.all-dates summary { display: list-item; width: fit-content; margin: .5rem 0; line-height: 2.3; cursor: pointer; }
+/* «All N dates» ends the row, a chip of up to two lines (Rulings 1963, 3423, 3452c, 4604, 4605, 4629) */
+#other-dates:has(details) { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+#other-dates:has(details) > .dates-label, .all-dates[open] { flex: 1 0 100%; margin: 0; }
+.date-more, .all-dates summary { max-width: 6.5rem; white-space: normal; text-align: center; }
+.all-dates summary { display: list-item; align-content: center; cursor: pointer; }
+.all-dates[open] summary { margin: .25rem 0 .5rem; }
 .more-dates:has(.all-dates[open]) > .dates { display: none; }
 @container (width < 40rem) { #other-dates:has(details) > ul > :nth-child(4) { display: none; } }
 @container (width < 30rem) { #other-dates:has(details) > ul > :nth-child(3) { display: none; } }
+@container (width < 20rem) { #other-dates:has(details) > ul > :nth-child(2) { display: none; } }
 @media (forced-colors: active) { .date-chip { border-color: LinkText; } }
 @media print { .more-dates { display: none; } }

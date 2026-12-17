@@ -471,3 +471,117 @@ def test_the_partial_reuses_the_words_with_a_comment_and_drops_more():
     assert partial.count(words) == 2  # the home page's chip and the session page's summary
     assert re.search(r"\{# Translators: on the home page, the last chip under a card when it shows only the first "
                      r"two further dates: a link to every date, e\.g\. \"All 11 dates\"\. #\}\n", partial)
+
+
+# --- task 4: «Other dates» in one row, and the home page's «All N dates» chip (Rulings 4605, 4629) ---
+
+DATES_CSS = STATIC / "dates.css"
+# Ruling 4605's block, with 4629's 20rem step for 4605's 17.5rem.
+RULED_DATES = """
+#other-dates:has(details) { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+#other-dates:has(details) > .dates-label, .all-dates[open] { flex: 1 0 100%; margin: 0; }
+.date-more, .all-dates summary { max-width: 6.5rem; white-space: normal; text-align: center; }
+.all-dates summary { display: list-item; align-content: center; cursor: pointer; }
+.all-dates[open] summary { margin: .25rem 0 .5rem; }
+.more-dates:has(.all-dates[open]) > .dates { display: none; }
+@container (width < 40rem) { #other-dates:has(details) > ul > :nth-child(4) { display: none; } }
+@container (width < 30rem) { #other-dates:has(details) > ul > :nth-child(3) { display: none; } }
+@container (width < 20rem) { #other-dates:has(details) > ul > :nth-child(2) { display: none; } }
+"""
+
+
+def test_the_dates_sheet_has_the_one_row_block_and_stays_small():
+    css = DATES_CSS.read_text(encoding="utf-8")
+    assert len(DATES_CSS.read_bytes()) <= 2400  # Ruling 4605 (2000 before)
+    assert squeezed(RULED_DATES) in squeezed(css)
+    assert "line-height: 2.3" not in css and "17.5rem" not in css  # 1963's summary line; 4629's step
+
+
+# Where «Other dates»' row is drawn: its chips, «All N dates», and after opening it.
+OTHER_ROW = r"""async () => {
+  const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  await document.fonts.ready;
+  const box = (el) => { const { top, bottom, left, right } = el.getBoundingClientRect(); return { top, bottom, left, right }; };
+  const block = document.getElementById("other-dates"), row = block.querySelector(":scope > .dates");
+  const shown = (list) => [...list.querySelectorAll(":scope > li")].filter((li) => li.getClientRects().length).map(box);
+  const summary = block.querySelector("summary"), root = document.documentElement;
+  const seen = { box: block.clientWidth, rem: parseFloat(getComputedStyle(root).fontSize), row: shown(row),
+    summary: summary && box(summary), height: block.getBoundingClientRect().height,
+    sideways: root.scrollWidth > root.clientWidth };
+  if (summary) {
+    summary.click();
+    await frames();
+    seen.openRow = shown(row).length;
+    seen.all = shown(block.querySelector("details .dates")).length;
+    seen.allTop = block.querySelector("details .dates").getBoundingClientRect().top;
+    seen.label = box(block.querySelector(".dates-label"));
+    seen.summaryOpen = box(summary);
+  }
+  return seen;
+}"""
+
+
+def one_row(items) -> bool:
+    """Every item beside every other: each starts above where every other ends."""
+    return max(item["top"] for item in items) < min(item["bottom"] for item in items)
+
+
+@needs_chromium
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_the_other_dates_are_one_row_with_all_n_dates_at_its_end(client, on_4_march_2030, language):
+    sessions = a_series(12, max_people=10, description="Bring boots.")
+    url = page_url(sessions[0])
+    sites = {}
+    for text in ("standard", "larger"):
+        set_appearance(text_size=text)
+        sites[text] = site(client, [url], {"HTTP_ACCEPT_LANGUAGE": language})
+    widths = (320, 360, 375, 390, 412, 430, 600, 1280)
+    visits = [{"site": text, "url": url, "width": width, "measure": OTHER_ROW} for text in sites for width in widths]
+    for visit, seen in zip(visits, on_a_phone(sites, visits)):  # Ruling 4660d: as a phone draws it
+        where = (language, visit["site"], visit["width"])
+        rem, room = seen["rem"], seen["box"]
+        assert not seen["sideways"], where
+        chips = 1 if room < 20 * rem else 2 if room < 30 * rem else 3 if room < 40 * rem else 4
+        assert len(seen["row"]) == chips, (where, seen)
+        assert one_row(seen["row"] + [seen["summary"]]) and seen["summary"]["left"] > seen["row"][-1]["right"], (where, seen)
+        assert seen["height"] <= (82 if visit["site"] == "standard" else 92), (where, seen["height"])  # 130 before
+        # Open, «All 11 dates» stands in for the row, under the label.
+        assert seen["openRow"] == 0 and seen["all"] == 11, where
+        assert seen["label"]["bottom"] <= seen["summaryOpen"]["top"] < seen["allTop"], where
+
+
+# The home page's series row: its chips' boxes, «All N dates» last.
+SERIES_ROW = r"""async () => {
+  await document.fonts.ready;
+  const box = (el) => { const { top, bottom, left, right } = el.getBoundingClientRect(); return { top, bottom, left, right }; };
+  const row = document.querySelector(".more-dates > .dates"), root = document.documentElement;
+  const more = row.querySelector(".date-more");
+  return { items: [...row.querySelectorAll(":scope > li")].map((li) => box(li.querySelector("a"))), height: row.getBoundingClientRect().height,
+    lines: Math.round((more.clientHeight - parseFloat(getComputedStyle(more).paddingTop)
+      - parseFloat(getComputedStyle(more).paddingBottom)) / parseFloat(getComputedStyle(more).lineHeight)),
+    sideways: root.scrollWidth > root.clientWidth };
+}"""
+
+
+@needs_chromium
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_the_home_series_row_is_one_row_in_german(client, on_4_march_2030, layout):
+    a_series(12, max_people=10)
+    sites = {}
+    for text in ("standard", "larger"):
+        set_appearance(text_size=text, layout=layout)
+        sites[text] = site(client, ["/"], DE)
+    widths = (320, 360, 390, 430, 600, 1024, 1280)
+    visits = [{"site": text, "url": "/", "width": width, "measure": SERIES_ROW} for text in sites for width in widths]
+    wrapped = []
+    for visit, seen in zip(visits, on_a_phone(sites, visits)):  # Ruling 4660d: as a phone draws it
+        where = (layout, visit["site"], visit["width"])
+        assert len(seen["items"]) == 3 and not seen["sideways"], (where, seen)
+        assert seen["lines"] <= 2, (where, seen)  # «Alle 11 Termine» wraps like a date chip
+        if not one_row(seen["items"]):
+            wrapped.append(where[1:])
+    # Two rows, the fallback: Larger text at 320 (Ruling 4604); and with picture cards where a column
+    # is narrower than the row (Ruling 4660e): two 276 px columns at 600 under the row's 284, three
+    # 317 px columns at 1024 with Larger text under its 319.
+    expected = [("standard", 600), ("larger", 320), ("larger", 1024)] if layout == "cards" else [("larger", 320)]
+    assert wrapped == expected, wrapped

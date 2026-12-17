@@ -430,12 +430,14 @@ def test_the_two_template_lines_moved_unchanged():
 
 def test_the_dates_sheet_keeps_a_narrow_row_to_one_line():
     css = DATES_CSS.read_text(encoding="utf-8")
-    assert len(DATES_CSS.read_bytes()) <= 2000  # Ruling 3423 (1800 before)
+    assert len(DATES_CSS.read_bytes()) <= 2400  # Ruling 4605 (2000 before, Ruling 3423; 1800 before that)
     assert "#other-dates { margin: 0 0 1.25rem; container-type: inline-size; }" in css
     # With «All N dates», the fourth chip waits behind it below 40rem, the third too below 30rem:
-    # the widths four and three chips with a year need (Ruling 3452c; 30rem and 20rem before).
+    # the widths four and three chips with a year need (Ruling 3452c; 30rem and 20rem before); since
+    # round 91 «All N dates» ends the row, and the second waits too below 20rem (Rulings 4605, 4629).
     assert "@container (width < 40rem) { #other-dates:has(details) > ul > :nth-child(4) { display: none; } }" in css
     assert "@container (width < 30rem) { #other-dates:has(details) > ul > :nth-child(3) { display: none; } }" in css
+    assert "@container (width < 20rem) { #other-dates:has(details) > ul > :nth-child(2) { display: none; } }" in css
 
 
 # Where each chip of «Other dates»' own row is drawn, and after opening «All N dates».
@@ -448,6 +450,7 @@ ROW = r"""async () => {
   const summary = block.querySelector("summary");
   if (summary) {
     seen.summaryTop = summary.getBoundingClientRect().top;
+    seen.summaryLeft = summary.getBoundingClientRect().left;
     summary.click();
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     seen.openRow = shown(row);
@@ -472,10 +475,14 @@ def test_the_other_dates_take_one_row_and_open_the_rest_in_place(client, in_2030
         width = visit["width"]
         assert not seen["sideways"], width
         assert len({round(chip["top"]) for chip in seen["row"]}) == 1, (width, seen["row"])  # one row
-        assert len(seen["row"]) == (2 if seen["box"] < 480 else 3 if seen["box"] < 640 else 4), width  # 3452c
+        # 3452c's steps, and one chip below 20rem since round 91 (Ruling 4629)
+        assert len(seen["row"]) == (1 if seen["box"] < 320 else 2 if seen["box"] < 480 else 3 if seen["box"] < 640 else 4), width
+        # «All 8 dates» ends that row (Ruling 4605): beside the last chip, not under the row.
+        assert seen["row"][-1]["right"] < seen["summaryLeft"] and seen["summaryTop"] < seen["row"][0]["top"] + 44, width
         # Open, «All 8 dates» stands in for the row, under the label, above the description.
         assert seen["openRow"] == [] and len(seen["all"]) == 8, width
-        assert seen["labelBottom"] <= seen["allTop"] < seen["summaryTop"] + 60, width
+        # The summary is a chip of at least 44 px since round 91, .25rem above and .5rem below it open.
+        assert seen["labelBottom"] <= seen["allTop"] < seen["summaryTop"] + 70, width
 
 
 # --- task 4: one header width (Rulings 3404, 3424) --------------------------------------------

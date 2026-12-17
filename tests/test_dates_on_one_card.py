@@ -641,7 +641,7 @@ def test_the_sheet_is_linked_only_with_chips(client, layout):
 
 def test_the_sheet_is_small_and_has_its_rules():
     css = DATES_CSS.read_text()
-    assert len(DATES_CSS.read_bytes()) <= 2000  # 1800 until round 79's container rules (Ruling 3423)
+    assert len(DATES_CSS.read_bytes()) <= 2400  # 2000 until round 91's one row (Ruling 4605); 1800 until round 79's (3423)
     assert re.search(r"@media print \{ \.more-dates \{ display: none; \} \}", css)
     assert re.search(r"@media \(forced-colors: active\) \{ \.date-chip \{ border-color: LinkText; \} \}", css)
     assert ".date-chip:target, .dates :target ~ a { outline: 3px solid var(--accent-edge); outline-offset: 3px; }" in css
