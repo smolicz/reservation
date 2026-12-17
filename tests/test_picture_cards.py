@@ -543,6 +543,43 @@ def test_chips_keep_a_pill_on_one_line_and_a_box_on_two():
 
 
 def test_welcome_and_calendar_cards_span_two_columns_with_three():
-    """Ruling 327: from 55rem (three columns) they end on a column edge."""
+    """Ruling 327: from 55rem (three columns) they end on a column edge. The rule stays as it
+    was; round 77's later rule overrides it (Ruling 3226, below)."""
     block = media_block(css(), "(min-width: 55rem)")
     assert re.search(r"\.welcome, \.subscribe \{\s*max-width: calc\(\(200% - 1rem\) / 3\);\s*\}", block)
+
+
+def top_level(text):
+    """The stylesheet without its @media and @supports blocks."""
+    out, depth, i = [], 0, 0
+    while i < len(text):
+        if depth == 0 and text.startswith("@", i):
+            end = text.index("{", i)
+            depth, i = 1, end + 1
+            continue
+        if depth:
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+        else:
+            out.append(text[i])
+        i += 1
+    return "".join(out)
+
+
+def test_welcome_and_calendar_cards_end_at_the_grids_edge():
+    """Ruling 3226 (replaces 327 for both): one right edge with the spotlight, the month box and
+    the grid, on every width; a later rule, after the 55rem block, so the pinned ones stay."""
+    text = css()
+    edge = ".welcome, .subscribe { max-width: none; }"
+    assert text.count(edge) == 1 and edge in top_level(text)
+    block = media_block(text, "(min-width: 55rem)")
+    assert text.index(edge) > text.index(block) + len(block)
+    assert text.index(".welcome, .subscribe { max-width: 34rem; }") < text.index(block)
+
+
+def test_the_welcome_text_keeps_a_reading_measure():
+    """Ruling 3227: the card is wide, its text about 65 characters a line, the plain text and the
+    headline's words alike; the logo stays at the start (the card's flex row is site.css's)."""
+    text = css()
+    measure = ".welcome > p, .welcome-words { max-width: 65ch; }"
+    assert text.count(measure) == 1 and measure in top_level(text)
+    assert text.index(measure) > text.index(".welcome, .subscribe { max-width: none; }")

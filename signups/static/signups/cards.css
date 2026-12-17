@@ -27,6 +27,9 @@ body:has(.session-cards) { --col: 64rem; }
 @media (min-width: 55rem) {
   .welcome, .subscribe { max-width: calc((200% - 1rem) / 3); }
 }
+/* Since round 77 they end at the grid's edge; the text keeps its measure. */
+.welcome, .subscribe { max-width: none; }
+.welcome > p, .welcome-words { max-width: 65ch; }
 .session-cards-pattern-dots { --tile: url("../theming/patterns/dots.svg"); --size: 24px 24px; }
 .session-cards-pattern-waves { --tile: url("../theming/patterns/waves.svg"); --size: 48px 32px; }
 .session-cards-pattern-confetti { --tile: url("../theming/patterns/confetti.svg"); --size: 48px 48px; }
