@@ -107,8 +107,9 @@ class Swatch:
     """One colour on the sheet: ``colour`` is what the pages draw, ``on`` the text that goes on it
     (None for a colour used as text or lines), ``fill`` the block's own colour when it is not
     ``colour`` and ``line`` a line round it (an outlined button: the card, the line in the code),
-    ``caption`` a short line under the role, ``extras`` (label, colour) pairs named with it, and
-    ``notes`` why it is not the colour as chosen."""
+    ``caption`` a short line under the role, ``extras`` (label, colour) pairs named with it,
+    ``notes`` why it is not the colour as chosen, and ``bar`` the phone's sign-up bar under tinted or
+    outlined buttons: its words, its colour and its text's colour (Ruling 4761e)."""
     key: str
     role: str
     colour: str
@@ -121,6 +122,7 @@ class Swatch:
     stripe: str | None = None  # the header's pattern tone, drawn on the block
     subs: list = field(default_factory=list)  # small swatches of its own: the page's glows
     dark: bool = False  # one of the dark pages' colours (Ruling 4151h)
+    bar: tuple | None = None
 
     @property
     def block(self) -> str:
@@ -137,6 +139,13 @@ class Swatch:
     @property
     def extra_codes(self) -> list:
         return [(label, colour.upper()) for label, colour in self.extras]
+
+    @property
+    def bar_codes(self) -> tuple:
+        """The bar's line as the sheet prints it: its words, its colour's code, «Text on it» and its
+        text's code (Ruling 4761e)."""
+        words, colour, on = self.bar
+        return words, colour.upper(), text_on_it(), on.upper()
 
     @property
     def copy_name(self) -> str:
@@ -189,6 +198,16 @@ def button_pair(theme: Theme, palette) -> Pair:
     return Pair(ink, tint if theme.buttons == "tinted" else palette.card)
 
 
+def phone_bar(theme: Theme, palette) -> tuple | None:
+    """The phone's sign-up bar is always filled (Ruling 4704): where the buttons are tinted or
+    outlined, their swatch says so with the bar's colours in ``palette``, the club colour and its
+    text (Ruling 4761e). None for filled and bold buttons, which are the bar's colours already."""
+    if theme.buttons not in ("tinted", "outlined"):
+        return None
+    # Translators: on «Your look on one sheet», under the buttons' colour when they are tinted or outlined: the sign-up button that stays at the bottom of a phone's screen is always drawn filled in the club colour. The two colour codes it uses follow.
+    return _("On phones the sign-up button at the foot of the screen is always filled."), palette.accent, palette.on_accent
+
+
 def text_on_it() -> str:
     # Translators: on «Your look on one sheet», under a colour swatch: the colour of the text that goes on it, then its code.
     return _("Text on it")
@@ -206,6 +225,8 @@ def light_swatches(theme: Theme) -> list[Swatch]:
     buttons = button_swatch(theme, light)
     if theme.buttons in ("filled", "bold") and darker:
         buttons.notes.append(darker)
+    if theme.mode != "dark":  # the pages' bar; with dark mode always on, under the dark buttons
+        buttons.bar = phone_bar(theme, light)
     swatches.append(buttons)
     # Translators: on «Your look on one sheet», the club colour as the pages use it for links and words.
     links = Swatch("links", _("Links and words in the club colour"), light.link)
@@ -283,6 +304,8 @@ def dark_swatches(theme: Theme) -> list[Swatch]:
     buttons = button_swatch(theme, dark, "dark-buttons")
     if theme.buttons in ("filled", "bold") and dark.accent != chosen:
         buttons.notes.append(lighter)
+    if theme.mode == "dark":  # the pages are these: the bar under their buttons (Ruling 4761e)
+        buttons.bar = phone_bar(theme, dark)
     links = Swatch("dark-links", _("Links and words in the club colour"), dark.link)
     if dark.link != chosen:
         links.notes.append(lighter)

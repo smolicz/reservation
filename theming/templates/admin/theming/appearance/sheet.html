@@ -199,7 +199,7 @@ td .aa { display: inline-block; min-width: 6mm; margin-inline-end: 1mm; padding:
   .toolbar, .copy, .copy-cell, .said { display: none !important; }
   .sheet { width: auto; height: auto; margin: 0; padding: 0; background: none; box-shadow: none; }
   h1 { font-size: 15pt; }
-  h2 { margin-top: 3mm; padding-bottom: .5mm; font-size: 10pt; }
+  h2 { margin-top: 2.5mm; padding-bottom: .5mm; font-size: 10pt; }
   h3 { margin: 1.2mm 0 .8mm; font-size: 8.5pt; }
   p { margin: .7mm 0; }
   .swatch, table, .chips .swatch, .pairs, .fonts dd, .sizes, .downloads, .shapes dd, .note { font-size: 7pt; line-height: 1.22; }
@@ -214,8 +214,11 @@ td .aa { display: inline-block; min-width: 6mm; margin-inline-end: 1mm; padding:
   thead td { width: 32%; }
   .overview { width: 96px; height: 66px; }
   .overview .look-thumb { transform: scale(1.5); }
-  .chips { gap: .4mm; }
-  .chips .swatch { padding-bottom: .4mm; }
+  /* The phone bar's line under the buttons in the small print, the dark colours and the sections a
+     little closer: the German worst case still on one A4 page (Ruling 4761e). */
+  .bar { font-size: 6.5pt; }
+  .chips { gap: .2mm; }
+  .chips .swatch { padding-bottom: .2mm; }
   .shape { height: 14mm; }
   .fonts .sample { font-size: 10pt; }
   .fonts .sample.heading { font-size: 11pt; }

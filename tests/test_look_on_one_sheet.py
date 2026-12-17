@@ -1053,3 +1053,42 @@ def test_the_dark_copy_buttons_say_so(admin_client, dark_mode):
     for key, name in names.items():
         assert name.endswith(", dark screens)") == key.startswith("dark-"), key
     assert len(set(names.values())) == len(names)
+
+
+# ---- round 92's review: the phone's bar under «Buttons» (Ruling 4761e) ----
+
+BAR = "On phones the sign-up button at the foot of the screen is always filled."
+
+
+@pytest.mark.parametrize("name", LOOKS)
+def test_the_buttons_name_the_phones_bar(name):
+    """Ruling 4761e: the bar is always filled (Ruling 4704), so where the buttons are tinted or
+    outlined their swatch says so, with the bar's two colours: the club colour and its text, as the
+    pages draw them. Under the buttons of the section that shows the pages: the light one, the dark
+    one when dark mode is always on. Filled and bold buttons are the bar's colours already."""
+    theme = theme_from(look(name))
+    light = by_key(light_swatches(theme))["buttons"]
+    dark = by_key(dark_swatches(theme)).get("dark-buttons")
+    pages, chip, other = (theme.dark, dark, light) if theme.mode == "dark" else (theme.light, light, dark)
+    if theme.buttons in ("tinted", "outlined"):
+        assert chip.bar == (BAR, pages.accent, pages.on_accent)
+        assert chip.bar_codes == (BAR, pages.accent.upper(), "Text on it", pages.on_accent.upper())
+    else:
+        assert chip.bar is None
+    assert other is None or other.bar is None
+
+
+@pytest.mark.parametrize("values, key, scheme", [
+    ({"accent": "#e4572e", "buttons": "tinted"}, "buttons", "light"),
+    ({"accent": "#1f4e8c", "buttons": "outlined", "dark_mode": "on"}, "dark-buttons", "dark"),
+])
+def test_the_bar_line_on_the_page(admin_client, values, key, scheme):
+    set_appearance(**values)
+    theme = theme_from(Appearance.objects.defer("logo").get(pk=1))
+    palette = getattr(theme, scheme)
+    html = sheet(admin_client)
+    swatch = re.search(rf'<div class="swatch" data-swatch="{key}">(.*?)</div>', html, re.S).group(1)
+    fill, on = palette.accent.upper(), palette.on_accent.upper()
+    assert (f'<dd class="bar">{BAR} <span class="chip" style="background:{palette.accent}"></span><code>{fill}</code>, '
+            f"Text on it <code>{on}</code></dd>") in swatch
+    assert html.count('<dd class="bar">') == 1

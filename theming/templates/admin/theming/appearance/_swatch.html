@@ -1,7 +1,8 @@
 {% load i18n %}{% comment %}
 One colour of «Your look on one sheet» (Rulings 4123, 4130, 4134): the block (decoration, with the
 text that goes on it), the role as the term, the code and the channels as text a helper can
-select, and a Copy button that the page's script shows where a clipboard is.
+select, and a Copy button that the page's script shows where a clipboard is; under tinted or
+outlined buttons, the phone's bar with its two colours (Ruling 4761e).
 {% endcomment %}<div class="swatch" data-swatch="{{ swatch.key }}">
       <dt><span class="block{% if swatch.line %} outlined{% endif %}" style="background:{{ swatch.block }}{% if swatch.on %};color:{{ swatch.on }}{% endif %}{% if swatch.line %};--line-colour:{{ swatch.line }}{% endif %}" aria-hidden="true">{% if swatch.on %}<span class="aa"></span>{% endif %}{% if swatch.stripe %}<span class="stripe" style="background:{{ swatch.stripe }}"></span>{% endif %}</span>{{ swatch.role }}{% if swatch.caption %} <span class="caption">· {{ swatch.caption }}</span>{% endif %}</dt>
       <dd class="code"><code id="code-{{ swatch.key }}">{{ swatch.hex }}</code></dd>
@@ -10,6 +11,7 @@ select, and a Copy button that the page's script shows where a clipboard is.
       <dd class="copy-cell"><button type="button" class="copy" data-copy="code-{{ swatch.key }}" aria-label="{{ swatch.copy_name }}" hidden>{% translate "Copy" %}</button></dd>
       {% for label, code in swatch.extra_codes %}<dd>{{ label }} <code>{{ code }}</code></dd>{% endfor %}
       {% for note in swatch.notes %}<dd class="why">{{ note }}</dd>{% endfor %}
+      {% if swatch.bar %}{% with line=swatch.bar_codes %}<dd class="bar">{{ line.0 }} <span class="chip" style="background:{{ swatch.bar.1 }}"></span><code>{{ line.1 }}</code>, {{ line.2 }} <code>{{ line.3 }}</code></dd>{% endwith %}{% endif %}
       {% for sub in swatch.subs %}<dd class="sub" data-swatch="{{ sub.key }}"><span class="chip" style="background:{{ sub.colour }}"></span>{{ sub.role }} <code id="code-{{ sub.key }}">{{ sub.hex }}</code> RGB {{ sub.rgb }}
         <button type="button" class="copy" data-copy="code-{{ sub.key }}" aria-label="{{ sub.copy_name }}" hidden>{% translate "Copy" %}</button></dd>{% endfor %}
     </div>
