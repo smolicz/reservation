@@ -723,10 +723,12 @@ def test_the_manage_page_keeps_the_notice_after_the_card(client):
     assert html.index('<div class="status">') < html.index('<div class="notice notice-bad">')
 
 
-def test_the_door_poster_does_not_carry_the_reason(admin_client):
+def test_the_door_poster_carries_the_reason(admin_client):
+    # Ruling 706 left the reason off the door notice; Ruling 2902 (round 74) puts it under the
+    # notice's sentence, as every page that says «called off» does (Ruling 2950m).
     s, _signup = called_off("Snow on the paths.")
     html = admin_client.get(reverse("admin:signups_session_poster", args=[s.pk]), **EN).content.decode()
-    assert "Snow on the paths." not in html
+    assert '<p class="reason">Snow on the paths.</p>' in html
 
 
 # --- task 4: the change note (Rulings 665-668, 707-712) ------------------------------------
