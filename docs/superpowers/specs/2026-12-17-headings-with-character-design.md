@@ -706,3 +706,14 @@ the German all sound. One claim of §3 is not true on a phone.
   (4372b) from 320 to 430 px, soft and bold cards. Standard headings and Standard text are byte
   for byte as before (no new CSS); the pinned theme CSS for Larger text with Standard headings
   does not change. The test of 4372a gains Larger text at 360, 375, 390, 414 and 430 px.
+- **4373b – Re-measured on round 91's compact rows (replaces 4373a's numbers).** Round 91 made
+  a list row on a phone one compact row, its title beside the tile and 196 px wide at a true
+  320 px, where 4371a measured 166. 4371a's step-down and its two Chromium tests were measured on
+  the old rows, and they fail on the new ones. Re-measure on the merged tree, at true layout
+  widths 320, 360, 375, 390, 414 and 430 px, both text sizes, soft and bold cards, the five fonts,
+  the three words of 4371a: for each of Large and Capitals and each text size, the largest title
+  size from the floor (4371a) up to the full size at which the words stay whole (Literata's
+  exceptions listed as 4372a does). Where the full size fits at every width, the step-down goes;
+  where it does not, it stays at the measured size and width — in headings.css for Standard text,
+  and for Larger text in the theme's CSS as 4373a says. Fewer bytes are better: headings.css may
+  shrink. The two tests are rewritten for the compact rows and must pass.

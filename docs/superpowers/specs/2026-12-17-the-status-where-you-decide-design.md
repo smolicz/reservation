@@ -500,3 +500,9 @@ with round 89's fixes right, the German complete.
   `…use_the_link_colour` is renamed for what it asserts (the grey bar).
 - **4561f – Unchanged.** Forced colours (4541), «Last edited» (4542), the bar's colours, the
   tile, the icons elsewhere, the organisers' list and the German stay as built.
+- **4561g – The confirmation email says it the same way (found in the fix wave).** The
+  confirmation email (`confirm_body.html` and `.txt`; `full_now` from `would_wait(signup)` in
+  signups/messages.py) told a party of 4 at 8 of 10 taken «The session is full at the moment.»
+  It uses 4561a's rule: «full» only at 0 places, otherwise 4561a's new sentence (its msgid and
+  German already exist). Both parts of the email, tested; the round-89 email pins that assert the
+  old wording for a session that still has room are corrected, not the others.
