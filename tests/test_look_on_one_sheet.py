@@ -755,12 +755,21 @@ process.stdin.on("end", async () => {
         copyShown: [...document.querySelectorAll("[data-copy]")].filter((b) => !b.hidden).length,
         copies: document.querySelectorAll("[data-copy]").length,
         printShown: !document.querySelector("[data-print]").hidden,
+        saidEmpty: (() => {
+          const said = document.getElementById("copy-said"), style = getComputedStyle(said), box = said.getBoundingClientRect();
+          return { display: style.display, visibility: style.visibility, width: box.width, height: box.height };
+        })(),
       }));
+      found.statuses = await page.getByRole("status").count();  // in the accessibility tree, empty
       if (visit.clipboard) {
         await page.click("[data-copy='code-chosen']");
         await page.waitForFunction(() => document.getElementById("copy-said").textContent !== "");
         found.copied = await page.evaluate(() => window.copied);
         found.said = await page.evaluate(() => document.getElementById("copy-said").textContent);
+        found.saidBox = await page.evaluate(() => {
+          const box = document.getElementById("copy-said").getBoundingClientRect();
+          return { width: box.width, height: box.height };
+        });
       }
       if (visit.print) {
         await page.emulateMedia({ media: "print" });
@@ -897,3 +906,30 @@ def test_the_dark_tile_is_the_dark_band_with_the_pages_plate(admin_client, heade
     tiles = re.findall(r'<div class="tile" style="background:(#\w+)">(.*?)</div>', sheet(admin_client), re.S)
     assert len(tiles) == 3 and tiles[2][0] == theme.dark.header
     assert ('class="plate"' in tiles[2][1]) == theme.logo_on_plate("dark") == PLATE_CASES[header, plate][1]
+
+
+def screen_css() -> str:
+    """The sheet's own CSS without its print part."""
+    source = (ROOT / "theming/templates/admin/theming/appearance/sheet.html").read_text(encoding="utf-8")
+    css = source[source.index("<style>\n"):source.index("</style>", source.index("<style>\n"))]
+    start = css.index("@media print {")
+    return css[:start] + css[css.index("\n}\n", start) + 3:]
+
+
+def test_the_status_line_is_never_display_none_on_screen():
+    """Ruling 4151c: the live region stays rendered, as admin-share's does, so «Copied» is
+    announced; empty, it is hidden visually only."""
+    assert not re.search(r"\.said[^{]*\{[^}]*display:\s*none", screen_css())
+    assert '<p class="said" role="status" id="copy-said"' in (
+        ROOT / "theming/templates/admin/theming/appearance/sheet.html").read_text(encoding="utf-8")
+
+
+@needs_chromium
+def test_the_status_line_is_rendered_empty_and_shows_copied(admin_client):
+    set_appearance()
+    [found] = on_sheet(admin_client, [{"url": URL, "width": 1280, "clipboard": True}])
+    empty = found["saidEmpty"]
+    assert empty["display"] != "none" and empty["visibility"] == "visible"
+    assert empty["width"] <= 1 and empty["height"] <= 1  # nothing to see while it says nothing
+    assert found["statuses"] == 1  # yet a screen reader's live region before anything is said
+    assert found["said"] == "Copied" and found["saidBox"]["width"] > 20 and found["saidBox"]["height"] > 10
