@@ -248,16 +248,19 @@ BAR_JS = STATIC / "signup-bar.js"
 BAR_SCRIPT = '<script src="/static/signups/signup-bar.js" defer></script>'
 
 
-def test_the_bars_script_stays_within_500_bytes():
-    assert len(BAR_JS.read_bytes()) <= 500  # Ruling 3452a's cap (450 before, Ruling 3422)
+def test_the_bars_script_stays_small():
+    # Ruling 4661b: 500 before (Ruling 3452a; 450 before that, Ruling 3422), 27 bytes more for the
+    # observer's root reaching far above the window (Ruling 4662a) and the rulings' numbers.
+    assert len(BAR_JS.read_bytes()) <= 527
 
 
-def test_the_script_hides_the_bar_while_any_part_of_the_form_is_on_screen():
-    """An observer on the form, 16px below the window's edge, that hides the bar and keeps its
-    room (visibility, not display), and does nothing without the bar, the form or an observer."""
+def test_the_script_hides_the_bar_once_any_part_of_the_form_is_on_screen_or_above_it():
+    """An observer on the form, 16px below the window's edge and far above its top, so a form gone
+    past counts as reached, jumped over or scrolled through (Ruling 4661b), that hides the bar
+    (visibility, not display), and does nothing without the bar, the form or an observer."""
     js = BAR_JS.read_text(encoding="utf-8")
     assert "IntersectionObserver" in js and 'getElementById("signup")' in js and ".signup-bar" in js
-    assert 'rootMargin: "0px 0px 16px"' in js
+    assert 'rootMargin: "99999px 0px 16px"' in js
     assert 'style.visibility = ' in js and '"hidden"' in js and "display" not in js
     assert '"IntersectionObserver" in window' in js
 
@@ -322,7 +325,9 @@ SCROLLED = r"""async () => {
 
 
 @needs_chromium
-def test_on_a_phone_the_bar_shows_only_while_the_form_is_out_of_view(client):
+def test_on_a_phone_the_bar_shows_only_while_the_form_is_below(client):
+    """Ruling 4641 (4661b over 4625's «shows again» after the form): the bar shows while the form's
+    top is below the window and the observer's 16 px, and nowhere else."""
     session = a_long_page()
     url = reverse("session_detail", args=[session.public_id])
     visits = [{"site": "en", "url": url, "width": 390, "measure": SCROLLED}]
@@ -331,13 +336,14 @@ def test_on_a_phone_the_bar_shows_only_while_the_form_is_out_of_view(client):
     assert seen["landing"]["shown"] and abs(seen["landing"]["bar"]["bottom"] - height) < 1  # at the foot
     states = set()
     for step in seen["steps"]:
-        form_on_screen = step["form"]["top"] < height + 16 and step["form"]["bottom"] > 0
-        assert step["shown"] is not form_on_screen, step
-        if step["shown"] and step["form"]["top"] > 0:  # fixed since round 91: before the form (Ruling 4625)
+        form_below = step["form"]["top"] >= height + 16
+        assert step["shown"] is form_below, step
+        if step["shown"]:
             assert step["bar"]["bottom"] <= step["form"]["top"] - 16, step  # never just above the form
         states.add((step["shown"], step["form"]["bottom"] < 0))
-    # Shown while the form is below, hidden while it is on screen, shown again once it has left.
-    assert states >= {(True, False), (False, False), (True, True)}
+    # Shown while the form is below, hidden while it is on screen, and still hidden once it has gone
+    # past (Ruling 4661b: below the form the bar is no help and covers «More sessions»).
+    assert states == {(True, False), (False, False), (False, True)}
     assert seen["back"]["shown"]
     assert seen["formTopAfter"] == seen["formTop"]  # nothing moved: the hidden bar takes no room (Ruling 4606)
 

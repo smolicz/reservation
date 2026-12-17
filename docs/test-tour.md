@@ -355,8 +355,8 @@ form, and **See the previews** at the top jumps there.
    fixed at the bottom of the screen, within the page's column; the page has no empty band
    above the form, and the bar takes no room of its own. As soon as the top of the form
    comes into view the bar disappears, nothing moves, and it comes back when you scroll up
-   until the form is out of view again, or on past the form to the page's end, where the
-   footer's links stay above it. Tapping the bar jumps to the form. There is no bar on a wide screen, nor on a session that is
+   until the form is out of view again. Scrolled on past the form to the page's end, it
+   stays away, also after a jump straight to the end. Tapping the bar jumps to the form. There is no bar on a wide screen, nor on a session that is
    cancelled or has taken place. In the home list a session with a fee shows it under
    the place.
    On a computer (a window 960 px wide or more), the same page has two columns: the

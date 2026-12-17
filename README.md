@@ -20,9 +20,10 @@ the language of the page it was asked on. Members can add a session to the
 phone's calendar with **Add to calendar** and pass it on with
 **Tell others**. On a phone, a **Sign up** bar with the places left stays
 at the bottom of the screen on a session's page, over the page and within its
-column, until the form comes into view, then steps aside; one tap takes the
-family to the form. It takes no room of its own, so the description runs
-straight on to the form, and at the page's end the footer's links stay
+column, until the form comes into view, then steps aside, and stays aside
+below the form; one tap takes the family to the form. It takes no room of
+its own, so the description runs straight on to the form; without
+JavaScript it always shows, and at the page's end the footer's links stay
 above it. On a computer the details
 stand on the left and the sign-up form beside them stays in view while the
 family scrolls.

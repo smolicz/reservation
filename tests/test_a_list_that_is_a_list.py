@@ -1,7 +1,8 @@
 """Round 91, a list that is a list: the compact row on a phone, the home page's series row in
 one row, the session page's «Other dates» in one row, the year on a chip only a year or more
 away, and the sign-up bar that leaves no band (Rulings 4601-4609; the builder check's 4621-4639
-and the main session's 4640-4642 bind over them; built 4660a-).
+and the main session's 4640-4642 bind over them; built 4660a-; the code review's 4661a-4661d, fixed
+4662a).
 
 docs/superpowers/specs/2026-12-17-a-list-that-is-a-list-design.md
 """
@@ -678,6 +679,9 @@ BAR_SEEN = r"""async () => {
   seen.atTheEnd = { bar: box(bar), shown: getComputedStyle(bar).visibility === "visible",
     lastLink: box(links[links.length - 1]), formBottom: form.getBoundingClientRect().bottom };
   seen.sideways = root.scrollWidth > root.clientWidth;
+  scrollTo(0, 0);
+  await frames();
+  seen.backAtTheTop = { shown: getComputedStyle(bar).visibility === "visible", formTop: form.getBoundingClientRect().top };
   return seen;
 }"""
 
@@ -709,5 +713,53 @@ def test_on_a_phone_the_bar_leaves_no_band_above_the_form(client, on_4_march_203
         assert abs(landing["bar"]["left"] - seen["column"][0]) < 1 and abs(landing["bar"]["right"] - seen["column"][1]) < 1, (where, seen)
         # Hidden with the form in view, and nothing moved.
         assert not seen["atTheForm"]["shown"] and seen["atTheForm"]["formTop"] == seen["formTop"], (where, seen)
-        # At the page's end the bar shows again, and the footer's last link ends above it.
-        assert end["shown"] and end["formBottom"] < 0 and end["lastLink"]["bottom"] <= end["bar"]["top"], (where, end)
+        # At the page's end, past the form, the bar stays hidden (Ruling 4661b; it showed again before);
+        # where it would be, under the footer's last link, it is when there is no script (4660f).
+        assert not end["shown"] and end["formBottom"] < 0 and end["lastLink"]["bottom"] <= end["bar"]["top"], (where, end)
+        # Back at the top, the form below again: it shows.
+        back = seen["backAtTheTop"]
+        assert back["shown"] and back["formTop"] > seen["height"], (where, back)
+
+
+# Ruling 4661b: where the bar is after jumps over the form, as the End and Home keys or a link make
+# them, and after scrolling through it: from the landing to the end, back, to the form, to the end, back.
+PAST_THE_FORM = r"""async () => {
+  const frames = () => new Promise((done) => setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(done)), 60));
+  const bar = document.querySelector(".signup-bar"), form = document.getElementById("signup"), root = document.documentElement;
+  const at = async (y) => {
+    if (y === undefined) form.scrollIntoView({ block: "start" });
+    else scrollTo(0, y);
+    await frames();
+    const { top, bottom } = form.getBoundingClientRect();
+    return { y: scrollY, top, bottom, shown: getComputedStyle(bar).visibility === "visible" };
+  };
+  await document.fonts.ready;
+  const seen = { height: innerHeight, landing: await at(0) };
+  seen.jumpedToTheEnd = await at(root.scrollHeight);
+  seen.jumpedBack = await at(0);
+  seen.atTheForm = await at();
+  seen.atTheEnd = await at(root.scrollHeight);
+  seen.backAtTheTop = await at(0);
+  return seen;
+}"""
+
+
+@needs_chromium
+def test_on_a_phone_the_bar_stays_hidden_once_the_form_has_gone_past(client, on_4_march_2030):
+    """Ruling 4661b (4641 over 4660f's reading of 4625): the bar shows only while the form's top is
+    below the window. Past the form it is no help, the form one short scroll up, and it would cover
+    «More sessions». A jump over the form counts as much as a scroll through it, either way."""
+    session = make_session(title="Waldnachmittag mit Feuerstelle", place="Waldhütte am Weiher", max_people=15,
+                           description="\n\n".join(["Bitte gute Schuhe und etwas zu trinken mitbringen."] * 12),
+                           starts_at=at(2030, 3, 6, 13), ends_at=at(2030, 3, 6, 16))
+    for n in range(3):
+        make_session(title=f"Anderer Anlass {n}", starts_at=at(2030, 3, 10 + n))
+    url = page_url(session)
+    visits = [{"site": "de", "url": url, "width": width, "measure": PAST_THE_FORM} for width in (320, 390)]
+    for visit, seen in zip(visits, in_chromium({"de": site(client, [url], DE)}, visits)):
+        below = seen["height"] + 16  # the observer's margin under the window
+        for step in ("landing", "jumpedBack", "backAtTheTop"):
+            assert seen[step]["top"] > below and seen[step]["shown"], (visit["width"], step, seen[step])
+        assert -1 < seen["atTheForm"]["top"] < 1 and not seen["atTheForm"]["shown"], (visit["width"], seen["atTheForm"])
+        for step in ("jumpedToTheEnd", "atTheEnd"):
+            assert seen[step]["bottom"] < 0 and not seen[step]["shown"], (visit["width"], step, seen[step])

@@ -415,3 +415,34 @@ print, forced colours and reduced motion; axe-core clean). The main session rule
   three categories makes a 276 px row at 390 px Standard (336 px Larger). The rows still keep their
   words and do not scroll sideways; the limit stays a regression check on the fixture, and §4's
   table is not reworded.
+
+## 6. What the fixer decided (Rulings 4662a…)
+
+4661a–4661d were built as ruled (4661e needs no change), but for one point of 4661b:
+
+- **4662a — The observer's root reaches far above the window, instead of 4661b's
+  `|| e.boundingClientRect.top < 0`.** With its one threshold, 0, an IntersectionObserver
+  reports the form only when it starts or stops intersecting, so 4661b's test is read only at
+  those moments. A jump over the form that never puts it on screen (the End key, `scrollTo`, a
+  link to the page's top) sends no report. Measured in Chromium at 390 px with that expression:
+  from the landing straight to the page's end the bar stayed shown; after scrolling through the
+  form to the end, a jump back to the top left it hidden there, where it is wanted most (at 320
+  px too). signup-bar.js gives the observer `rootMargin: "99999px 0px 16px"` and keeps
+  `near = isIntersecting`: a form anywhere above the window intersects, so «in view or gone past»
+  is one state and every change between it and «below» is reported, jumps included. Measured: the
+  bar hidden after a jump and after a scroll to the end, shown after either jump back to the top,
+  hidden with the form in view; the End and Home keys likewise. The rule is 4661b's (4641's «only
+  while the form's top is below the window»), and so is the cap's move: 500 → 527 bytes, 4 for the
+  margin and 23 for the comment's «or above» and rulings' numbers.
+
+**Tests moved.** test_the_session_page: `test_the_bars_script_stays_small` (was `…_within_500_bytes`),
+`test_the_script_hides_the_bar_once_any_part_of_the_form_is_on_screen_or_above_it` (the root
+margin) and `test_on_a_phone_the_bar_shows_only_while_the_form_is_below` (was `…_out_of_view`; shown
+exactly while the form's top is below the window and its 16 px). test_a_list_that_is_a_list: the
+bar's end-of-page check finds it hidden, and back at the top shown;
+`test_on_a_phone_the_bar_stays_hidden_once_the_form_has_gone_past` (4661b, jumps and scrolls);
+`test_with_the_spotlight_on_the_first_date_all_n_dates_counts_what_its_page_counts` (4661a);
+`test_a_date_earlier_this_year_names_its_year` (4661d); the bar sheet compared whole (4661c) there,
+in test_the_session_page's `test_the_bars_sheet_fixes_the_bar_and_stays_small` and in
+test_within_reach's `test_the_sheet_is_small`. README and the test tour: the bar stays aside below
+the form.
