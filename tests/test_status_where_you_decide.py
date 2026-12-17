@@ -399,3 +399,264 @@ def test_the_clock_is_for_time_only():
 @pytest.mark.parametrize("icon", ["hourglass", "list-numbered", "flag"])
 def test_each_new_icon_is_used(icon):
     assert sum(includes(template, icon) for _name, template in all_templates()) >= 1
+
+
+# --- the organisers' pages speak the same language (Rulings 4505, 4525) ---------------------------
+
+from types import SimpleNamespace  # noqa: E402
+
+from signups.models import Session  # noqa: E402
+from signups.organiser import room, with_numbers  # noqa: E402
+from tests.test_lists_that_fit import (  # noqa: E402
+    DE, GLANCE, block, declarations as css_declarations, link, listing, local, row_of, sess,
+)
+
+PENDING, WAITING = Signup.Status.PENDING, Signup.Status.WAITING
+
+
+def numbered(session):
+    return with_numbers(Session.objects.filter(pk=session.pk)).get()
+
+
+@pytest.mark.parametrize("max_people, taken, state", [
+    (10, 10, "full"), (10, 12, "full"), (10, 9, "few"), (10, 7, "few"), (10, 6, ""), (10, 0, ""), (None, 5, ""),
+])
+def test_room_at_the_edges(max_people, taken, state):
+    session = make_session(max_people=max_people)
+    if taken:
+        make_signup(session, adults=taken, children=0)
+    assert room(numbered(session)) == state
+
+
+@pytest.mark.parametrize("values", [
+    {"starts_at": timezone.now() - timedelta(minutes=30)}, {"cancelled_at": timezone.now()},
+], ids=["started", "called off"])
+def test_room_says_nothing_once_sign_up_is_over(values):
+    session = make_session(max_people=2, **values)
+    make_signup(session, adults=1, children=1)
+    assert room(numbered(session)) == ""
+
+
+def test_room_reads_now_when_given():
+    session = make_session(max_people=2)
+    make_signup(session, adults=1, children=1)
+    assert room(numbered(session)) == "full"
+    assert room(numbered(session), session.starts_at) == ""
+
+
+def organisers_programme():
+    """Fixed sessions: full with two waiting, few, roomy, called off, past, unlimited."""
+    starts = local(2030, 3, 14, 15, 0)
+    full = sess(starts, title="Turnen", place="Halle", max_people=4)
+    make_signup(full, adults=2, children=2)
+    make_signup(full, adults=1, children=1, status=WAITING)
+    make_signup(full, adults=1, children=0, status=WAITING)
+    few = sess(starts + timedelta(days=1), title="Basteln", place="Raum 1", max_people=10, is_example=True)
+    make_signup(few, adults=3, children=4)
+    roomy = sess(starts + timedelta(days=2), title="Singen", place="Saal", max_people=20, spotlight=True)
+    make_signup(roomy, adults=1, children=1)
+    called_off = sess(starts + timedelta(days=3), title="Malen", place="Atelier", max_people=4,
+                      cancelled_at=timezone.now())
+    make_signup(called_off, adults=2, children=2)
+    past = sess(timezone.now() - timedelta(days=2), title="Laternen", place="Hof", max_people=4)
+    make_signup(past, adults=2, children=2)
+    unlimited = sess(starts + timedelta(days=4), title="Waldtag", place="Wald")
+    return SimpleNamespace(full=full, few=few, roomy=roomy, called_off=called_off, past=past, unlimited=unlimited)
+
+
+BADGE = '<span class="gl-badge{}">{}</span>'
+
+
+def badge(words, kind=""):
+    return BADGE.format(f" gl-{kind}" if kind else "", words)
+
+
+def test_the_sessions_list_names_each_state_with_its_familys_badge(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    made = organisers_programme()
+    html = listing(admin_client)
+    cell = {name: row_of(html, getattr(made, name))["session_column"] for name in vars(made)}
+    assert cell["full"] == link(made.full, f'Turnen <span class="gl-sub">Halle</span> '
+                                           f'{badge("Full, waiting list open", "full")}')
+    # Example first, then the state, then the rest (Ruling 4525).
+    assert cell["few"] == link(made.few, f'Basteln <span class="gl-sub">Raum 1</span> {badge("Example")} '
+                                         f'{badge("3 places left", "few")}')
+    assert cell["roomy"] == link(made.roomy, f'Singen <span class="gl-sub">Saal</span> {badge("In the spotlight")}')
+    assert cell["called_off"] == link(made.called_off, f'Malen <span class="gl-sub">Atelier</span> '
+                                                       f'{badge("Cancelled", "bad")}')
+    assert cell["past"] == link(made.past, f'Laternen <span class="gl-sub">Hof</span> {badge("Has taken place")}')
+    assert cell["unlimited"] == link(made.unlimited, 'Waldtag <span class="gl-sub">Wald</span>')
+
+
+def test_one_place_left_is_singular(admin_client):
+    session = make_session(max_people=3, title="Klein")
+    make_signup(session, adults=1, children=1)
+    assert badge("1 place left", "few") in row_of(listing(admin_client), session)["session_column"]
+
+
+def test_the_places_cells_bar_takes_the_state(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    made = organisers_programme()
+    html = listing(admin_client)
+    places = {name: row_of(html, getattr(made, name))["places_column"] for name in vars(made)}
+    assert '4 of 4 places taken <span class="cu-bar gl-full" aria-hidden="true"><span style="width:100%">' in places["full"]
+    assert '7 of 10 places taken <span class="cu-bar gl-few" aria-hidden="true"><span style="width:70%">' in places["few"]
+    assert '2 of 20 places taken <span class="cu-bar" aria-hidden="true"><span style="width:10%">' in places["roomy"]
+    assert '4 of 4 places taken <span class="cu-bar" aria-hidden="true">' in places["past"]  # over: no state
+    assert places["called_off"] == "–" and "cu-bar" not in places["unlimited"]
+
+
+def test_the_sessions_list_in_german(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    made = organisers_programme()
+    html = listing(admin_client, headers=DE)
+    assert badge("Ausgebucht, Warteliste offen", "full") in row_of(html, made.full)["session_column"]
+    assert badge("Noch 3 Plätze frei", "few") in row_of(html, made.few)["session_column"]
+    assert badge("Abgesagt", "bad") in row_of(html, made.called_off)["session_column"]
+    assert badge("Hat stattgefunden") in row_of(html, made.past)["session_column"]
+
+
+def coming_up_items(html):
+    start = html.index('<section class="module coming-up"')
+    section = html[start:html.index("</section>", start)]
+    return {re.search(r'class="cu-title"[^>]*>([^<]+)</a>', item).group(1): item
+            for item in re.findall(r"<li>(.*?)</li>", section, re.S)}
+
+
+def test_coming_up_shows_the_room_chips_and_bars(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    organisers_programme()
+    items = coming_up_items(listing(admin_client, "/admin/"))
+    assert set(items) == {"Turnen", "Basteln", "Singen", "Waldtag"}  # no called-off or past session
+    assert re.search(r'id="cu-title-\d+">Turnen</a>\s*<span class="gl-badge gl-full">Full, waiting list open</span>',
+                     items["Turnen"])
+    assert re.search(r'\(Example\)</span><span class="gl-badge gl-few">3 places left</span>', items["Basteln"]), \
+        items["Basteln"]
+    assert "gl-badge" not in items["Singen"] and "gl-badge" not in items["Waldtag"]
+    assert '<span class="cu-bar gl-full" aria-hidden="true">' in items["Turnen"]
+    assert '<span class="cu-bar gl-few" aria-hidden="true">' in items["Basteln"]
+    assert '<span class="cu-bar" aria-hidden="true">' in items["Singen"]
+
+
+def test_coming_up_in_german(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    organisers_programme()
+    items = coming_up_items(listing(admin_client, "/admin/", headers=DE))
+    assert '<span class="gl-badge gl-full">Ausgebucht, Warteliste offen</span>' in items["Turnen"]
+    assert '<span class="gl-badge gl-few">Noch 3 Plätze frei</span>' in items["Basteln"]
+
+
+def glance_heading(admin_client, session, headers=EN):
+    from tests.test_session_at_a_glance import card, heading
+
+    html = admin_client.get(reverse("admin:signups_session_change", args=[session.pk]), **headers).content.decode()
+    return heading(html), card(html)
+
+
+def test_the_change_pages_card_has_the_state_badge_and_bar(admin_client, settings):
+    settings.TIME_ZONE = "Europe/Zurich"
+    made = organisers_programme()
+    heading, glance = glance_heading(admin_client, made.full)
+    assert heading.endswith(" " + badge("Full, waiting list open", "full"))
+    assert '<span class="cu-bar gl-full" aria-hidden="true">' in glance
+    heading, glance = glance_heading(admin_client, made.few)
+    assert heading.endswith(f' {badge("Example")} {badge("3 places left", "few")}')
+    heading, _glance = glance_heading(admin_client, made.past)
+    assert heading.endswith(" " + badge("Has taken place"))
+    heading, _glance = glance_heading(admin_client, made.called_off)  # its error note says it
+    assert "gl-badge" not in heading
+    heading, _glance = glance_heading(admin_client, made.roomy)
+    assert "gl-badge" not in heading
+
+
+# The tokens: status.css's and site.css's own values (Ruling 4505).
+SITE_TOKENS = {False: {"--warn": "#6b4e00", "--warn-bg": "#fdf3d8", "--bad": "#a3322b", "--bad-bg": "#fbeceb"},
+               True: {"--warn": "#f1d38a", "--warn-bg": "#3a3118", "--bad": "#f0a39d", "--bad-bg": "#3a201f"}}
+GL_FROM = {"--gl-few": "--warn", "--gl-few-bg": "--warn-bg", "--gl-few-edge": "--few-edge", "--gl-full": "--wait",
+           "--gl-full-bg": "--wait-bg", "--gl-full-edge": "--wait-edge", "--gl-bad": "--bad", "--gl-bad-bg": "--bad-bg"}
+
+
+def family_tokens(dark: bool) -> dict:
+    from tests.test_status_chips import CHOSEN_DARK, LIGHT, SITE_CSS, status_css, tokens
+
+    context = CHOSEN_DARK if dark else LIGHT
+    return {**tokens(SITE_CSS.read_text(encoding="utf-8"), context), **tokens(status_css(), context)}
+
+
+def test_the_site_tokens_are_as_written_here():
+    for dark in (False, True):
+        known = family_tokens(dark)
+        assert {name: known[name] for name in SITE_TOKENS[dark]} == SITE_TOKENS[dark]
+
+
+def glance_tokens(text: str) -> dict:
+    return dict(part.split(":", 1) for part in text.split(";") if part.startswith("--"))
+
+
+def test_the_organisers_tokens_equal_the_families_in_each_of_the_three_blocks():
+    css = GLANCE.read_text(encoding="utf-8")
+    light = glance_tokens(css_declarations(css, ':root,html[data-theme="light"]'))
+    dark_auto = glance_tokens(block(block(css, "@media (prefers-color-scheme:dark)"), ":root"))
+    dark_chosen = glance_tokens(css_declarations(css, 'html[data-theme="dark"]'))
+    for found, dark in ((light, False), (dark_auto, True), (dark_chosen, True)):
+        known = family_tokens(dark)
+        assert {name: found[name] for name in GL_FROM} == {name: known[source] for name, source in GL_FROM.items()}
+        assert found["--gl-list"] == known["--wait-edge"]  # the waiting dot is the waiting list's violet
+
+
+def test_the_badges_and_bars_rules():
+    css = GLANCE.read_text(encoding="utf-8")
+    assert css_declarations(css, ".gl-badge.gl-few") == (
+        "color:var(--gl-few);background:var(--gl-few-bg);border-color:var(--gl-few-edge)")
+    assert css_declarations(css, ".gl-badge.gl-full") == (
+        "color:var(--gl-full);background:var(--gl-full-bg);border-color:var(--gl-full-edge)")
+    assert css_declarations(css, ".gl-badge.gl-bad") == (
+        "color:var(--gl-bad);background:var(--gl-bad-bg);border-color:var(--gl-bad)")
+    assert "background:var(--body-quiet-color)" in css_declarations(css, ".cu-bar span")
+    assert "--link-fg" not in css_declarations(css, ".cu-bar span")
+    assert css_declarations(css, ".cu-bar.gl-few span") == "background:var(--gl-few-edge)"
+    assert css_declarations(css, ".cu-bar.gl-full span") == "background:var(--gl-full-edge)"
+
+
+@pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
+def test_the_badges_and_bars_read_on_the_admins_backgrounds(dark):
+    from theming.palette import TEXT_MIN, UI_MIN, contrast
+    from theming.theme import ADMIN_DARK_BACKGROUNDS, ADMIN_LIGHT_BACKGROUNDS
+
+    known = family_tokens(dark)
+    backgrounds = ADMIN_DARK_BACKGROUNDS if dark else ADMIN_LIGHT_BACKGROUNDS
+    track = "#212121" if dark else "#f8f8f8"  # Django's --darkened-bg
+    for text, fill, edge in (("--warn", "--warn-bg", "--few-edge"), ("--wait", "--wait-bg", "--wait-edge"),
+                             ("--bad", "--bad-bg", "--bad")):
+        assert contrast(known[text], known[fill]) >= 6.0
+        assert min(contrast(known[edge], colour) for colour in backgrounds) >= UI_MIN + 1  # ≥ 4.14
+    for fill in ("--few-edge", "--wait-edge"):
+        assert contrast(known[fill], track) >= TEXT_MIN
+    grey = "#d0d0d0" if dark else "#666666"  # Django's --body-quiet-color
+    assert contrast(grey, track) >= 5
+
+
+# --- «Add session» is the sessions list's main button (Rulings 4506, 4526) ------------------------
+
+ADD_RULE = (".model-session .object-tools a.addlink{--button-fg:inherit;--object-tools-fg:var(--button-fg);"
+            "--object-tools-bg:var(--button-bg);--object-tools-hover-bg:var(--button-hover-bg)}")
+
+
+def test_the_add_link_comes_first(admin_client):
+    html = listing(admin_client)
+    tools = re.search(r'<ul class="object-tools">(.*?)</ul>', html, re.S).group(1)
+    items = re.findall(r'<li>\s*<a href="([^"]+)"( class="addlink")?', tools)
+    assert items[0] == (reverse("admin:signups_session_add"), ' class="addlink"')
+    assert [href for href, _cls in items[1:]] == [reverse("admin:signups_session_programme"),
+                                                    reverse("admin:signups_penalties"),
+                                                    reverse("admin:signups_session_year")]
+    assert '<body class=' in html and re.search(r'<body class="[^"]*\bmodel-session\b', html)
+
+
+def test_the_add_link_is_the_main_button_by_its_rule():
+    assert GLANCE.read_text(encoding="utf-8").count(ADD_RULE) == 1
+
+
+def test_the_add_link_in_german(admin_client):
+    html = listing(admin_client, headers=DE)
+    assert re.search(r'class="addlink">\s*Anlass hinzufügen\s*</a>', html)

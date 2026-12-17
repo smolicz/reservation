@@ -819,8 +819,8 @@ def test_session_list_object_tool_before_penalties(admin_client, english):
     html = admin_page(admin_client, reverse("admin:signups_session_changelist"))
     tools = re.search(r'<ul class="object-tools">(.*?)</ul>', html, re.S).group(1)
     items = re.findall(r'<li>\s*<a href="([^"]+)"', tools)
-    assert items[:2] == [URL, reverse("admin:signups_penalties")]
-    assert reverse("admin:signups_session_add") in items
+    # Django's «Add session» first, the list's main button (Ruling 4506).
+    assert items[:3] == [reverse("admin:signups_session_add"), URL, reverse("admin:signups_penalties")]
 
 
 def test_object_tools_do_not_cover_the_title_on_wide_screens(admin_client, english):

@@ -282,7 +282,9 @@ def test_a_full_session_with_a_waiting_list(admin_client):
     make_signup(s, adults=1, children=1, status=WAITING)
     make_signup(s, adults=1, children=0, status=WAITING)
     html = card(page(admin_client, change_url(s)).content.decode())
-    assert '4 of 4 places taken <span class="cu-bar" aria-hidden="true"><span style="width:100%"></span></span>' in html
+    # The waiting list's violet bar (Ruling 4505).
+    assert ('4 of 4 places taken <span class="cu-bar gl-full" aria-hidden="true"><span style="width:100%"></span></span>'
+            in html)
     assert '<span class="gl-sub">2 on the waiting list</span>' in html
 
 

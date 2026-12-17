@@ -1,12 +1,18 @@
 /* The organiser's lists and «Demnächst» (Rulings 747-749, 766-771, 781a): the fill bar, muted lines, badges, status dots, and the rows stacked where the list is narrow. */
 .cu-bar{display:block;height:.4rem;margin-top:.25rem;background:var(--darkened-bg);border:1px solid var(--border-color);border-radius:.25rem;overflow:hidden}
-.cu-bar span{display:block;height:100%;background:var(--link-fg)}
+.cu-bar span{display:block;height:100%;background:var(--body-quiet-color)}
 .gl-sub{display:block;margin-top:.15rem;color:var(--body-quiet-color);font-weight:400;overflow-wrap:anywhere}
 .gl-badge{display:inline-block;margin-top:.25rem;padding:0 .4em;border:1px solid var(--border-color);border-radius:.6em;background:var(--darkened-bg);color:var(--body-fg);font-weight:400}
 #result_list a .gl-sub,#result_list a .gl-badge{text-decoration:none}
-:root,html[data-theme="light"]{--gl-ok:#1a7f37;--gl-wait:#9a6700;--gl-list:#0969da;--gl-off:#6e7781}
-@media (prefers-color-scheme:dark){:root{--gl-ok:#3fb950;--gl-wait:#d29922;--gl-list:#58a6ff;--gl-off:#8b949e}}
-html[data-theme="dark"]{--gl-ok:#3fb950;--gl-wait:#d29922;--gl-list:#58a6ff;--gl-off:#8b949e}
+/* The families' status (Rulings 4505, 4525): status.css's and site.css's colours; the border carries 3:1. */
+.gl-badge.gl-few{color:var(--gl-few);background:var(--gl-few-bg);border-color:var(--gl-few-edge)}
+.gl-badge.gl-full{color:var(--gl-full);background:var(--gl-full-bg);border-color:var(--gl-full-edge)}
+.gl-badge.gl-bad{color:var(--gl-bad);background:var(--gl-bad-bg);border-color:var(--gl-bad)}
+.cu-bar.gl-few span{background:var(--gl-few-edge)}
+.cu-bar.gl-full span{background:var(--gl-full-edge)}
+:root,html[data-theme="light"]{--gl-ok:#1a7f37;--gl-wait:#9a6700;--gl-list:#7b46b8;--gl-off:#6e7781;--gl-few:#6b4e00;--gl-few-bg:#fdf3d8;--gl-few-edge:#8f6400;--gl-full:#5a2a8c;--gl-full-bg:#f1e8fb;--gl-full-edge:#7b46b8;--gl-bad:#a3322b;--gl-bad-bg:#fbeceb}
+@media (prefers-color-scheme:dark){:root{--gl-ok:#3fb950;--gl-wait:#d29922;--gl-list:#b394e2;--gl-off:#8b949e;--gl-few:#f1d38a;--gl-few-bg:#3a3118;--gl-few-edge:#d6a02f;--gl-full:#dcc6f5;--gl-full-bg:#2c2140;--gl-full-edge:#b394e2;--gl-bad:#f0a39d;--gl-bad-bg:#3a201f}}
+html[data-theme="dark"]{--gl-ok:#3fb950;--gl-wait:#d29922;--gl-list:#b394e2;--gl-off:#8b949e;--gl-few:#f1d38a;--gl-few-bg:#3a3118;--gl-few-edge:#d6a02f;--gl-full:#dcc6f5;--gl-full-bg:#2c2140;--gl-full-edge:#b394e2;--gl-bad:#f0a39d;--gl-bad-bg:#3a201f}
 .gl-dot{display:inline-block;width:.6em;height:.6em;margin-inline-end:.35em;border-radius:50%;background:var(--gl-off)}
 .gl-dot.s-confirmed{background:var(--gl-ok)}
 .gl-dot.s-pending{background:var(--gl-wait)}
@@ -36,3 +42,5 @@ html[data-theme="dark"]{--gl-ok:#3fb950;--gl-wait:#d29922;--gl-list:#58a6ff;--gl
 .gl-jobs a{display:inline-flex;align-items:center;min-height:44px;padding:0 1rem;border:2px solid var(--button-bg);border-radius:4px;color:var(--link-fg);font-weight:600}
 .gl-jobs a:first-child{background:var(--button-bg);color:var(--button-fg)}
 .gl-jobs a:first-child:is(:hover,:focus){background:var(--button-hover-bg);border-color:var(--button-hover-bg)}
+/* «Add session», the main button (Ruling 4506): inherit undoes base_site.html's white. */
+.model-session .object-tools a.addlink{--button-fg:inherit;--object-tools-fg:var(--button-fg);--object-tools-bg:var(--button-bg);--object-tools-hover-bg:var(--button-hover-bg)}

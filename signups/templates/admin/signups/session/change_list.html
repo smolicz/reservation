@@ -11,9 +11,9 @@
 }
 </style>
 {% endblock %}
-{% block object-tools-items %}
+{% block object-tools-items %}{# Django's «Add session» first: the list's main button (Ruling 4506). #}
+{{ block.super }}
 <li><a href="{% url 'admin:signups_session_programme' %}">{% translate "Print programme" %}</a></li>
 <li><a href="{% url 'admin:signups_penalties' %}">{% translate "Late cancellations and no-shows" %}</a></li>
 <li><a href="{% url 'admin:signups_session_year' %}">{% translate "Year in numbers" %}</a></li>
-{{ block.super }}
 {% endblock %}

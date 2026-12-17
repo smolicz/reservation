@@ -30,6 +30,23 @@ def fill_percent(session) -> int:
     return min(100, session.taken * 100 // session.max_people)
 
 
+def places_left(session) -> int | None:
+    """The places left from the list's own numbers (`with_numbers`): None without a limit."""
+    if not session.max_people:
+        return None
+    return max(session.max_people - session.taken, 0)
+
+
+def room(session, now=None) -> str:
+    """The families' status for an organiser's list (Rulings 4505, 4525): "full" with no place
+    left, "few" with 1 to 3, else "". Only while sign-up is open: a maximum, not started, not
+    called off. From the list's own numbers (`with_numbers`), so it costs no query."""
+    if not session.max_people or session.is_cancelled or session.has_started(now):
+        return ""
+    left = places_left(session)
+    return "full" if left == 0 else "few" if left <= 3 else ""
+
+
 def people_words(adults: int, children: int) -> str:
     """«2 Erwachsene, 1 Kind», each part with its own plural, for the organiser's lists.
 

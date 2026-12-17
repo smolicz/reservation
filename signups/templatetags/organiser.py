@@ -10,7 +10,7 @@ from django.utils.translation import gettext as _
 from signups.daywords import at_the_door
 from signups.links import club_calendar_links
 from signups.models import Session
-from signups.organiser import fill_percent, with_numbers
+from signups.organiser import fill_percent, places_left, room, with_numbers
 from theming.history import LOOK
 from theming.models import Appearance, EarlierLook
 from theming.palette import normalize_hex
@@ -35,6 +35,7 @@ def coming_up(user, limit=5):
     for session in sessions:
         session.percent = fill_percent(session)
         session.at_the_door = at_the_door(session, now)  # Ruling 693
+        session.room, session.left = room(session, now), places_left(session)  # Ruling 4505
     return list(sessions)
 
 

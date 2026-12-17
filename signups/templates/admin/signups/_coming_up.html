@@ -8,10 +8,10 @@
     <li>
       <span class="cu-when">{% if word %}{{ word }}{% else %}{{ s.starts_at|date:"D" }}{% endif %}, {{ s.starts_at|date:"DATE_FORMAT" }}, {{ s.starts_at|date:"H:i" }}</span>
       <a href="{% url 'admin:signups_session_change' s.pk %}" class="cu-title" id="cu-title-{{ s.pk }}">{{ s.title }}</a>
-      {% if s.is_example %}<span class="cu-example">({% translate "Example" %})</span>{% endif %}
+      {% if s.is_example %}<span class="cu-example">({% translate "Example" %})</span>{% endif %}{% if s.room == "full" %}<span class="gl-badge gl-full">{% translate "Full, waiting list open" %}</span>{% elif s.room == "few" %}<span class="gl-badge gl-few">{% blocktranslate count n=s.left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</span>{% endif %}
       <span class="cu-numbers">
         {% if s.max_people %}{% blocktranslate with taken=s.taken max=s.max_people %}{{ taken }} of {{ max }} places taken{% endblocktranslate %}{% else %}{% blocktranslate with taken=s.taken %}{{ taken }} signed up{% endblocktranslate %}{% endif %}{% if s.pending %} · {% blocktranslate count n=s.pending %}{{ n }} sign-up not yet confirmed{% plural %}{{ n }} sign-ups not yet confirmed{% endblocktranslate %}{% endif %}{% if s.waiting %} · {% blocktranslate count n=s.waiting %}{{ n }} on the waiting list{% plural %}{{ n }} on the waiting list{% endblocktranslate %}{% endif %}
-        {% if s.max_people %}<span class="cu-bar" aria-hidden="true"><span style="width:{{ s.percent }}%"></span></span>{% endif %}
+        {% if s.max_people %}<span class="cu-bar{% if s.room %} gl-{{ s.room }}{% endif %}" aria-hidden="true"><span style="width:{{ s.percent }}%"></span></span>{% endif %}
       </span>
       <span class="cu-links">
         <a href="{% url 'admin:signups_session_change' s.pk %}#share-heading" aria-describedby="cu-title-{{ s.pk }}">{% translate "Share" %}</a>

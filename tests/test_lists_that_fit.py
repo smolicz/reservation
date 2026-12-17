@@ -291,8 +291,9 @@ def test_a_full_session_with_waiting_and_pending_sign_ups(admin_client, settings
     settings.TIME_ZONE = "Europe/Zurich"
     s = programme().full
     row = row_of(listing(admin_client), s)
+    # Round 90 (Ruling 4505): the full session's bar in the waiting list's violet.
     assert row["places_column"] == (
-        '4 of 4 places taken <span class="cu-bar" aria-hidden="true"><span style="width:100%"></span></span>'
+        '4 of 4 places taken <span class="cu-bar gl-full" aria-hidden="true"><span style="width:100%"></span></span>'
         f' <span class="gl-sub">{people("2 adults", "2 children")}</span>'
         ' <span class="gl-sub">1 sign-up not yet confirmed · 2 on the waiting list</span>'
     )
@@ -302,9 +303,10 @@ def test_a_called_off_session_says_so_once_and_shows_no_numbers(admin_client, se
     settings.TIME_ZONE = "Europe/Zurich"
     s = programme().called_off
     row = row_of(listing(admin_client), s)
-    # Only «Abgesagt»: it is no longer in the spotlight, and its numbers mean nothing.
+    # Only «Abgesagt», in red since round 90 (Ruling 4505): it is no longer in the spotlight, and
+    # its numbers mean nothing.
     assert row["session_column"] == link(
-        s, 'Singen <span class="gl-sub">Saal</span> <span class="gl-badge">Cancelled</span>'
+        s, 'Singen <span class="gl-sub">Saal</span> <span class="gl-badge gl-bad">Cancelled</span>'
     )
     assert row["places_column"] == "–"
     assert row["when_column"] == f'Sun, March 17, 2030 <span class="gl-sub">15:00{JOINED}17:00</span>'
@@ -331,7 +333,7 @@ def test_the_session_cells_in_german(admin_client, settings):
     assert row["when_column"] == f'Sa, 16. März 2030 <span class="gl-sub">15:00{JOINED}17:00</span>'
     assert row["places_column"].startswith("4 von 4 Plätzen belegt ")
     assert "1 Anmeldung noch nicht bestätigt · 2 auf der Warteliste" in row["places_column"]
-    assert row_of(html, made.called_off)["session_column"].endswith('<span class="gl-badge">Abgesagt</span></a>')
+    assert row_of(html, made.called_off)["session_column"].endswith('<span class="gl-badge gl-bad">Abgesagt</span></a>')
     assert '<span class="gl-badge">Beispiel</span>' in row_of(html, made.example)["session_column"]
 
 
@@ -737,7 +739,7 @@ INDEX_TEMPLATE = ROOT / "theming/templates/admin/index.html"
 DOT_COLOURS = {
     "--gl-ok": ("#1a7f37", "#3fb950"),  # confirmed
     "--gl-wait": ("#9a6700", "#d29922"),  # pending
-    "--gl-list": ("#0969da", "#58a6ff"),  # waiting
+    "--gl-list": ("#7b46b8", "#b394e2"),  # waiting: the waiting list's violet (Ruling 4505)
     "--gl-off": ("#6e7781", "#8b949e"),  # cancelled
 }
 
@@ -765,7 +767,8 @@ def declarations(css: str, selector: str) -> str:
 
 
 def test_the_sheet_stays_within_its_cap():
-    assert 0 < GLANCE.stat().st_size <= 3400  # Ruling 770; the session page's card (Ruling 936)
+    # Ruling 770; the session page's card (Ruling 936); the families' status and the add link (Ruling 4508).
+    assert 0 < GLANCE.stat().st_size <= 4700
 
 
 @pytest.mark.parametrize("url, after", [
@@ -792,7 +795,7 @@ def test_the_index_lost_its_inline_bar_rules_to_the_sheet():
     assert "{% static 'signups/admin-glance.css' %}" in template
     css = sheet()
     assert "display:block" in declarations(css, ".cu-bar") and "var(--darkened-bg)" in declarations(css, ".cu-bar")
-    assert "var(--link-fg)" in declarations(css, ".cu-bar span")
+    assert "var(--body-quiet-color)" in declarations(css, ".cu-bar span")  # grey since round 90 (Ruling 4505)
 
 
 # The index's two bar rules before this round, as its inline <style> held them.

@@ -32,7 +32,7 @@ from signups.forms import AnswerField
 from signups.groups import LabelWithId
 from signups.links import session_url
 from signups.models import COLOUR_HEX, Category, Session, SessionPicture, Signup, category_key, queue_order
-from signups.organiser import fill_percent, people_words, with_numbers
+from signups.organiser import fill_percent, people_words, places_left, room, with_numbers
 from signups.reminders import reminder_opens_at
 from signups.sharing import share_text, whatsapp_url
 from signups.templatetags.categories import category_dot, colour_dot, sign_svg
@@ -705,8 +705,25 @@ def _day_and_date(moment, day="") -> str:
 
 
 def _badges(words) -> str:
-    """Small text badges, each after a space: a word, never only a colour (Rulings 747, 750)."""
-    return format_html_join("", ' <span class="gl-badge">{}</span>', ((word,) for word in words))
+    """Small text badges, each after a space: a word, never only a colour (Rulings 747, 750). A
+    (word, kind) pair takes a family's colours: "full", "few" or "bad" (Ruling 4505)."""
+    pairs = (word if isinstance(word, tuple) else (word, "") for word in words)
+    return format_html_join("", ' <span class="gl-badge{}">{}</span>',
+                            ((f" gl-{kind}" if kind else "", word) for word, kind in pairs))
+
+
+def _state_badge(session, now):
+    """A session's state in the families' words (Rulings 4505, 4525): full with a waiting list,
+    the few places left, or that it has taken place; None otherwise. Called off is said apart."""
+    state = room(session, now)
+    if state == "full":
+        return _("Full, waiting list open"), "full"
+    if state == "few":
+        left = places_left(session)
+        return ngettext("%(n)s place left", "%(n)s places left", left) % {"n": left}, "few"
+    if session.has_taken_place(now):
+        return _("Has taken place"), ""
+    return None
 
 
 def _sub_lines(lines) -> str:
@@ -873,12 +890,14 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
     def session_column(self, obj):
         """The title, the place and the badges, all of it the row's one link (Ruling 766).
 
-        A called-off session says only that: it is never in the spotlight (Ruling 745)."""
+        A called-off session says only that, in red: it is never in the spotlight (Rulings 745,
+        4505). Otherwise Example first, then the state, then the spotlight (Ruling 4525)."""
         if obj.is_cancelled:
-            badges = [_("Cancelled")]
+            badges = [(_("Cancelled"), "bad")]
         else:
-            badges = [word for ticked, word in ((obj.is_example, _("Example")), (obj.spotlight, _("In the spotlight")))
-                      if ticked]
+            state = _state_badge(obj, timezone.now())
+            badges = [word for ticked, word in ((obj.is_example, _("Example")), (state, state),
+                                                (obj.spotlight, _("In the spotlight"))) if ticked]
         return format_html('{} <span class="gl-sub">{}</span>{}', obj.title, obj.place, _badges(badges))
 
     @admin.display(description=_("When"), ordering="starts_at")
@@ -897,9 +916,11 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         if obj.is_cancelled:
             return "–"
         if obj.max_people:
+            state = room(obj)  # the bar in the family's colour, grey otherwise (Ruling 4505)
             first = format_html(
-                '{} <span class="cu-bar" aria-hidden="true"><span style="width:{}%"></span></span>',
+                '{} <span class="cu-bar{}" aria-hidden="true"><span style="width:{}%"></span></span>',
                 _("%(taken)s of %(max)s places taken") % {"taken": obj.taken, "max": obj.max_people},
+                f" gl-{state}" if state else "",
                 fill_percent(obj),
             )
         else:
@@ -928,9 +949,9 @@ class SessionAdmin(NamedFieldsMixin, admin.ModelAdmin):
         numbered = with_numbers(Session.objects.filter(pk=session.pk)).get()
         now = timezone.now()
         taken_place = numbered.has_taken_place(now)
-        over = taken_place and not numbered.is_cancelled
-        badges = [word for shown, word in ((numbered.is_example, _("Example")), (over, _("Has taken place")))
-                  if shown]
+        # The list's state badge after Example; a called-off session's error note says it (Ruling 4560m).
+        state = None if numbered.is_cancelled else _state_badge(numbered, now)
+        badges = [word for shown, word in ((numbered.is_example, _("Example")), (state, state)) if shown]
         when = _day_and_date(numbered.starts_at, day_label(numbered, now))
         times = time_range(timezone.localtime(numbered.starts_at), numbered.ends_at)
         glance = {
