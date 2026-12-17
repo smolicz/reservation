@@ -294,3 +294,144 @@ def test_the_dark_browser_bar_is_the_band(values, band):
     theme = theme_from(Appearance(**values))
     assert theme.theme_color_dark == theme.dark.header == band
 
+
+# --- task 3: the tint keeps the club's hue (Ruling 4703) ---------------------------------------------
+
+from tests.test_button_style import BACKGROUNDS, SWEEP as TINT_SWEEP  # noqa: E402
+from theming.palette import (  # noqa: E402
+    BUTTON_HOVER_LIGHTNESS, BUTTON_HOVER_STEP, BUTTON_TINT_CHROMA, BUTTON_TINT_MIN, BUTTON_TINT_PERCENTS,
+    BUTTON_TINT_STEP, button_surfaces, button_tint,
+)
+
+# 4701's table: the dark tinted fill and its words on a plain page, light header.
+DARK_TINTS = {
+    "#1f6f5c": ("#0e2f26", "#6aa897"),
+    "#1d5fa8": ("#102b4a", "#6a9fdd"),
+    "#a23b72": ("#471b32", "#d882ad"),
+    "#f2b705": ("#382700", "#f2b705"),
+    "#e4572e": ("#511605", "#ec7e5e"),
+    "#3d4a5c": ("#252b33", "#929eaf"),
+    "#1f4e8c": ("#162b46", "#769ed5"),
+    "#2e7d32": ("#0f3010", "#6bab6c"),
+    "#0e6f7c": ("#092d33", "#62a6b1"),
+    "#1f3a5f": ("#1f2b3d", "#869ec2"),
+    "#6b2d5c": ("#3e2236", "#c58db5"),
+    "#7a1f2b": ("#471e21", "#d7888c"),
+    "#2f5d8a": ("#182c40", "#79a0c7"),
+    "#f2c400": ("#352900", "#f2c400"),
+    "#ff9f1c": ("#402200", "#ff9f1c"),
+}
+# Ruling 4703: the light tints that change, all where no share stood out (glow or paper), and white's.
+LIGHT_FALLBACKS = [
+    ("#f2c400", "glow", "#f6e0a0"),  # #e5e0cc before
+    ("#f2b705", "glow", "#f7da9f"),  # #e6e0cd before
+    ("#ff9f1c", "glow", "#ffd5ad"),  # #e7dbca before
+    ("#00ff88", "paper", "#a9fbc0"),  # #e0ece7 before
+]
+
+
+def palette_of(accent, background="plain", header=False, second=None, dark=True):
+    light, dark_palette = build_palettes(accent, tinted=background == "tinted", coloured_header=header,
+                                         second=second, glow=background == "glow", paper=background == "paper")
+    return (dark_palette, WHITE) if dark else (light, BLACK)
+
+
+def test_the_tint_constants():
+    assert (BUTTON_TINT_CHROMA, BUTTON_TINT_STEP, BUTTON_HOVER_LIGHTNESS) == (0.5, 0.01, 0.04)
+
+
+@pytest.mark.parametrize("accent", list(DARK_TINTS))
+def test_the_dark_tints_of_the_table(accent):
+    palette, towards = palette_of(accent)
+    tint, _hover, ink = button_tint(palette, towards)
+    assert (tint, ink) == DARK_TINTS[accent]
+
+
+def oklch_rule(palette, towards, paper=False):
+    """Ruling 4703's rule worked out here on its own: the accent's hue and half its chroma (a grey
+    stays grey), the lightness moved from the card's in steps of .01 until the tint stands 1.1 from
+    every surface; the hover .04 further."""
+    surfaces = button_surfaces(palette, towards, paper)
+    start = _oklch(palette.card)[0]
+    _lightness, chroma, hue = _oklch(palette.accent)
+    chroma = 0.0 if chroma < GREY_CHROMA else chroma / 2
+    sign = 1 if towards == WHITE else -1
+    for k in range(1, 101):
+        tint = _oklch_colour(start + sign * 0.01 * k, chroma, hue)
+        if all(contrast(tint, surface) >= 1.1 for surface in surfaces):
+            return tint, _oklch_colour(start + sign * 0.01 * (k + 4), chroma, hue), k
+    raise AssertionError("no tint")
+
+
+def share_rule(palette, surfaces):
+    """The light page's rule as before (Rulings 3904, 3930): the first share that stands out."""
+    for percent in BUTTON_TINT_PERCENTS:
+        tint = mix(palette.accent, palette.card, percent / 100)
+        if all(contrast(tint, surface) >= BUTTON_TINT_MIN for surface in surfaces):
+            return tint, mix(palette.accent, palette.card, min(percent + BUTTON_HOVER_STEP, 70) / 100)
+    return None
+
+
+@pytest.mark.parametrize("accent, background, tint", LIGHT_FALLBACKS)
+def test_where_no_share_stands_out_the_light_tint_keeps_the_hue(accent, background, tint):
+    palette, towards = palette_of(accent, background, dark=False)
+    paper = background == "paper"
+    assert share_rule(palette, button_surfaces(palette, towards, paper)) is None
+    found, hover, _ink = button_tint(palette, towards, paper)
+    assert found == tint and (found, hover) == oklch_rule(palette, towards, paper)[:2]
+    assert hue_apart(_oklch(found)[2], _oklch(palette.accent)[2]) <= 2
+
+
+def test_whites_tint_is_a_grey():
+    """Ruling 4703 for 3930's white: no share of it stands out from the white card, and the tint is a
+    grey, #e8e8e8 as before, its hover #dbdbdb (#dddddd before)."""
+    palette, towards = palette_of("#ffffff", dark=False)
+    tint, hover, ink = button_tint(palette, towards)
+    assert (tint, hover) == ("#e8e8e8", "#dbdbdb")
+    assert len(set(_channels(tint))) == len(set(_channels(hover))) == 1
+    assert contrast(ink, hover) >= TEXT_MIN
+
+
+@pytest.mark.parametrize("accent", TINT_SWEEP)
+@pytest.mark.parametrize("background", BACKGROUNDS)
+def test_the_tint_sweep(accent, background):
+    """Ruling 4705's 672 cases: test_button_style's 21 colours × 4 backgrounds × both headers × with
+    and without a second colour × light and dark. The tint 1.1 from every surface, the words 4.5:1
+    on the tint, the hover and every surface, the hover a step further, the edge 3:1; on a light page
+    the share as before where one stands out, else (and always on a dark page) the OKLCH rule."""
+    paper = background == "paper"
+    for header, second, dark in product((False, True), (None, "#2e86ab"), (False, True)):
+        palette, towards = palette_of(accent, background, header, second, dark)
+        surfaces = button_surfaces(palette, towards, paper)
+        tint, hover, ink = button_tint(palette, towards, paper)
+        where = (accent, background, header, second, dark)
+        assert min(contrast(tint, surface) for surface in surfaces) >= BUTTON_TINT_MIN, where
+        assert min(contrast(ink, colour) for colour in (tint, hover, *surfaces)) >= TEXT_MIN, where
+        assert contrast(hover, palette.card) > contrast(tint, palette.card), where
+        assert min(contrast(palette.edge, surface) for surface in surfaces) >= UI_MIN, where
+        assert ink == step_until(palette.link, towards, [tint, hover, *surfaces]), where
+        shared = None if dark else share_rule(palette, surfaces)
+        if shared:
+            assert (tint, hover) == shared, where
+            continue
+        assert (tint, hover) == oklch_rule(palette, towards, paper)[:2], where
+        _lightness, chroma, hue = _oklch(tint)
+        club_chroma, club_hue = _oklch(palette.accent)[1:]
+        if club_chroma < GREY_CHROMA:
+            assert len(set(_channels(tint))) == 1, where
+        else:
+            assert chroma <= club_chroma / 2 + 0.005, where
+            if chroma >= 0.02:  # the hue of a dark, near-grey tint is the hex rounding's (2.7° at .018)
+                assert hue_apart(hue, club_hue) <= 2, where
+
+
+def test_the_sweep_changes_only_the_fallbacks_on_light_pages():
+    """Ruling 4705: of the 336 light cases, the ones where no share stands out take the OKLCH
+    rule (the builder check's 72, all fallbacks); every dark one does."""
+    fallbacks = 0
+    for accent, background in product(TINT_SWEEP, BACKGROUNDS):
+        for header, second in product((False, True), (None, "#2e86ab")):
+            palette, towards = palette_of(accent, background, header, second, dark=False)
+            if share_rule(palette, button_surfaces(palette, towards, background == "paper")) is None:
+                fallbacks += 1
+    assert fallbacks == 72

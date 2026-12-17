@@ -3,7 +3,8 @@ second colour for the date tiles and the chosen category (round 27), the soft gl
 colours (round 59), the colours that read on paper's grain (round 67), how far apart two
 colours look (round 78), the dark header in the club's colour (round 82), the tinted and
 outlined buttons' colours (round 84), colours mixed as CSS's color-mix does (round 87), and the dark
-link lifted in the club's own hue and chroma and a light yellow's header kept light (round 92)."""
+link lifted in the club's own hue and chroma, a light yellow's header kept light and the tint in the
+club's hue (round 92)."""
 
 import math
 import re
@@ -56,6 +57,12 @@ LIGHT_BAND_LIGHTNESS = 0.78
 BUTTON_TINT_PERCENTS = range(10, 41, 2)
 BUTTON_TINT_MIN = 1.1
 BUTTON_HOVER_STEP = 8
+# Where no share stands out, and always on a dark page (Ruling 4703): in OKLCH the club colour's hue
+# and BUTTON_TINT_CHROMA of its chroma, the card's lightness moved in BUTTON_TINT_STEP steps until the
+# tint stands out; its hover BUTTON_HOVER_LIGHTNESS further.
+BUTTON_TINT_CHROMA = 0.5
+BUTTON_TINT_STEP = 0.01
+BUTTON_HOVER_LIGHTNESS = 0.04
 
 _HEX_RE = re.compile(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})")
 _MAX_STEPS = 50  # 50 steps of 2 % reach pure black/white
@@ -491,26 +498,46 @@ def button_surfaces(palette: Palette, towards: str, paper: bool = False) -> list
     return list(dict.fromkeys(surfaces))
 
 
+def _oklch_tint(palette: Palette, towards: str, surfaces) -> tuple[str, str]:
+    """The tint and its hover in OKLCH (Ruling 4703): the palette's accent's hue and
+    BUTTON_TINT_CHROMA of its chroma (a grey stays grey), the card's lightness moved ``towards`` in
+    steps of BUTTON_TINT_STEP until the tint stands BUTTON_TINT_MIN from every one of ``surfaces``;
+    the hover BUTTON_HOVER_LIGHTNESS further. Black and white stand out from every surface, so a
+    step always does."""
+    start = _oklch(palette.card)[0]
+    _lightness, chroma, hue = _oklch(palette.accent)
+    chroma = 0.0 if chroma < GREY_CHROMA else chroma * BUTTON_TINT_CHROMA
+    sign = 1 if towards == WHITE else -1
+    steps = round(1 / BUTTON_TINT_STEP)
+    for k in range(1, steps + 1):
+        lightness = min(1.0, max(0.0, start + sign * BUTTON_TINT_STEP * k))
+        tint = _oklch_colour(lightness, chroma, hue)
+        if all(contrast(tint, surface) >= BUTTON_TINT_MIN for surface in surfaces):
+            break
+    hover = min(1.0, max(0.0, start + sign * (BUTTON_TINT_STEP * k + BUTTON_HOVER_LIGHTNESS)))
+    return tint, _oklch_colour(hover, chroma, hue)
+
+
 @lru_cache(maxsize=64)  # the pages build their theme per request
 def button_tint(palette: Palette, towards: str, paper: bool = False) -> tuple[str, str, str]:
-    """The tinted and outlined buttons' (tint, hover, words) in ``palette`` (Rulings 3904, 3930),
-    ``towards`` black for a light palette and white for a dark one. The tint is the club colour
-    (the palette's ``accent``) mixed into the card colour, at the first share that stands
-    BUTTON_TINT_MIN from every surface (``button_surfaces``), so it reads as a button; a colour
-    none of whose shares does, white on a light page, takes its link colour's instead, which
-    always does. The hover is that colour BUTTON_HOVER_STEP more. The words are the link colour,
-    stepped ``towards`` until they keep 4.5:1 on the tint, the hover and every surface: an
-    outlined button has no fill."""
+    """The tinted and outlined buttons' (tint, hover, words) in ``palette`` (Rulings 3904, 3930,
+    4703), ``towards`` black for a light palette and white for a dark one. On a light page the tint
+    is the club colour (the palette's ``accent``) mixed into the card colour, at the first share
+    that stands BUTTON_TINT_MIN from every surface (``button_surfaces``), so it reads as a button,
+    and the hover is that colour BUTTON_HOVER_STEP more. Where no share does (a pale or very light
+    colour, a yellow with the glow), and always on a dark page, where a share of the card's blue-green
+    grey takes the club's hue away, it is drawn in OKLCH in the club colour's hue (``_oklch_tint``).
+    The words are the link colour, stepped ``towards`` until they keep 4.5:1 on the tint, the hover
+    and every surface: an outlined button has no fill."""
     surfaces = button_surfaces(palette, towards, paper)
-    for base in (palette.accent, palette.link):
+    found = None
+    if towards == BLACK:
         for percent in BUTTON_TINT_PERCENTS:
-            tint = mix(base, palette.card, percent / 100)
+            tint = mix(palette.accent, palette.card, percent / 100)
             if all(contrast(tint, surface) >= BUTTON_TINT_MIN for surface in surfaces):
+                found = tint, mix(palette.accent, palette.card, min(percent + BUTTON_HOVER_STEP, 70) / 100)
                 break
-        else:
-            continue
-        break
-    hover = mix(base, palette.card, min(percent + BUTTON_HOVER_STEP, 70) / 100)
+    tint, hover = found or _oklch_tint(palette, towards, surfaces)
     ink = step_until(palette.link, towards, [tint, hover, *surfaces])
     return tint, hover, ink
 

@@ -305,7 +305,7 @@ def test_the_script_writes_and_reads_look3():
 # --- the colours (Rulings 3904, 3905, 3922, 3928-3930; plan task 3) ----------------------------
 
 from theming.palette import (  # noqa: E402
-    BLACK, PAPER_ALPHA, WHITE, _box, build_palettes, button_surfaces, button_tint, contrast, mix,
+    BLACK, PAPER_ALPHA, WHITE, _box, _oklch, build_palettes, button_surfaces, button_tint, contrast, mix,
 )
 from theming.theme import Theme, buttons_of, theme_from  # noqa: E402
 
@@ -378,14 +378,15 @@ def test_the_tint_and_its_words_always_pass(accent, background):
 
 
 # The builder check's table (Ruling 3930), plain page, light header: (share, tint, ink) per mode.
-# The dark link lifted in the club's hue (Ruling 4701) moves forest's and coral's dark share and
-# words: #212d2f/#74a599 and #2f2827/#e97856 before.
+# Since round 92 the dark tint is drawn in the club's hue (Rulings 4703, 4705), and the dark link is
+# lifted in it (4701); before: #313221/#f5c400, #262c2f/#9b9b9b, #212d2f/#74a599, #2f2827/#e97856
+# and #32383b/#ffffff. The light ones are as before; white's is now a grey drawn in OKLCH.
 TABLE = {
-    "#f5c400": (("#fbeaa3", "#7c6400"), ("#313221", "#f5c400")),
-    "#808080": (("#e8e8e8", "#616161"), ("#262c2f", "#9b9b9b")),
-    "#1f6f5c": (("#e0ebe8", "#1e6b58"), ("#202e2e", "#6aa897")),
-    "#e4572e": (("#fbe4de", "#a94022"), ("#2f2826", "#eb7755")),
-    "#ffffff": (("#e8e8e8", "#606060"), ("#32383b", "#ffffff")),  # light: 16 % of the link colour
+    "#f5c400": (("#fbeaa3", "#7c6400"), ("#362900", "#f5c400")),
+    "#808080": (("#e8e8e8", "#616161"), ("#2a2a2a", "#9d9d9d")),
+    "#1f6f5c": (("#e0ebe8", "#1e6b58"), ("#0e2f26", "#6aa897")),
+    "#e4572e": (("#fbe4de", "#a94022"), ("#511605", "#ec7e5e")),
+    "#ffffff": (("#e8e8e8", "#606060"), ("#2a2a2a", "#ffffff")),  # light: a grey, as 16 % of the link was
 }
 
 
@@ -396,18 +397,23 @@ def test_the_builder_checks_numbers(accent):
 
 
 def test_the_tint_is_the_club_colours_share_and_the_hover_eight_more():
+    """On a light page as before; on a dark page the club's hue in OKLCH since round 92 (Ruling
+    4703): a share of the card's blue-green grey took it away (10 % and 18 % before)."""
     (light, black), (dark, white) = palettes("#f5c400", "plain")
     tint, hover, _ink = button_tint(light, black)
     assert (tint, hover) == (mix(light.accent, light.card, .36), mix(light.accent, light.card, .44))
     tint, hover, _ink = button_tint(dark, white)
-    assert (tint, hover) == (mix(dark.accent, dark.card, .10), mix(dark.accent, dark.card, .18))
+    assert (tint, hover) == ("#362900", "#423200")
+    assert abs(_oklch(tint)[2] - _oklch(dark.accent)[2]) < 2 and _oklch(hover)[0] - _oklch(tint)[0] == pytest.approx(.04, abs=.003)
 
 
-def test_white_falls_back_to_its_link_colour():
-    """Ruling 3930: no share of white stands out from a white card; its readable link does."""
+def test_whites_tint_is_a_grey():
+    """Ruling 3930: no share of white stands out from a white card. Since round 92 (Ruling 4703)
+    the tint is drawn in OKLCH without chroma, a grey, not the link's share: #e8e8e8 as before, its
+    hover #dbdbdb (#dddddd before)."""
     (light, black), _dark = palettes("#ffffff", "plain")
     tint, hover, _ink = button_tint(light, black)
-    assert (tint, hover) == (mix(light.link, light.card, .16), mix(light.link, light.card, .24))
+    assert (tint, hover) == ("#e8e8e8", "#dbdbdb")
 
 
 from tests.test_card_style import all_css  # noqa: E402
@@ -1048,11 +1054,12 @@ def test_each_style_draws_the_bar_in_its_colours(background, dark_mode):
 def test_on_paper_the_pictures_tint_is_the_pages(header):
     """Ruling 3954c: where no share of the club colour stands out, the tint is the link's, and on
     paper the page's link is stepped for the grain; the picture takes the tint from that palette.
-    Before, #00ff88 was drawn #dbede5 against the page's #e0ece7 (1,066 of 16,384 cases)."""
+    Before, #00ff88 was drawn #dbede5 against the page's #e0ece7 (1,066 of 16,384 cases). Since round
+    92 the tint is drawn in the club's hue instead (Ruling 4703): #a9fbc0, #e0ece7 before."""
     look = {**THUMB_BASE, "accent": "#00ff88", "background": "paper", "header": header}
-    assert properties(look_thumb({**look, "buttons": "tinted"}))["fill"] == "#e0ece7"
+    assert properties(look_thumb({**look, "buttons": "tinted"}))["fill"] == "#a9fbc0"
     light, _dark = build_palettes("#00ff88", coloured_header=header == "colour", paper=True)
-    assert button_tint(light, BLACK, True)[0] == "#e0ece7"
+    assert button_tint(light, BLACK, True)[0] == "#a9fbc0"
     # Only the tint: the picture's other colours are the plain palette's, as before.
     plain = properties(look_thumb({**look, "buttons": "filled"}))
     assert {name: value for name, value in properties(look_thumb({**look, "buttons": "tinted"})).items()
