@@ -247,7 +247,11 @@ def test_without_a_reason_only_the_sentence(admin_client, settings):
 def test_the_reason_is_not_bold_and_the_sentence_is():
     text = POSTER_TEMPLATE.read_text(encoding="utf-8")
     assert ".cancelled p:not(.stamp){margin:0;font-size:1.5rem;font-weight:700}" in text
-    assert ".cancelled .reason{font-weight:400;overflow-wrap:anywhere}" in text
+    # «p.reason», not «.reason»: :not(.stamp) counts as a class, so the bold rule above outweighed
+    # a bare class, as Chromium showed. After it, the same weight wins; 4mm under the sentence,
+    # not the 10mm gap of the notice (Ruling 2950n).
+    rule = ".cancelled p.reason{margin-top:-6mm;font-weight:400;overflow-wrap:anywhere}"
+    assert rule in text and text.index(".cancelled p:not(.stamp){") < text.index(rule)
     assert ".cancelled p:last-child" not in text
 
 
