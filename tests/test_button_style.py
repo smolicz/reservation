@@ -687,8 +687,9 @@ def test_each_style_on_the_main_buttons():
         "color": "var(--btn-ink)", "background": "var(--btn-tint)", "border-color": "var(--btn-tint)"}
     assert declared(f'[data-buttons="outlined"] {MAIN}') == {
         "color": "var(--btn-ink)", "background": "transparent", "border": "2px solid var(--accent-edge)"}
+    # Bold's focus ring 5px out, clear of the 3px shadow it fused with (Ruling 3954b).
     assert declared(f'[data-buttons="bold"] {MAIN}') == {
-        "border": "2px solid var(--text)", "box-shadow": "3px 3px 0 var(--accent-edge)"}
+        "border": "2px solid var(--text)", "box-shadow": "3px 3px 0 var(--accent-edge)", "outline-offset": "5px"}
 
 
 def test_the_outlined_secondary_line_is_half_the_main_one():
@@ -728,12 +729,15 @@ def test_the_bold_press_shrinks_the_shadow():
 
 def test_the_phone_bar_stays_a_bar():
     """Ruling 3925a: the outlined bar opaque, the bold bar its own shadow, the ring of a tinted
-    or outlined bar in the words' colour (--on-accent would vanish on a pale fill)."""
+    or outlined bar in the words' colour (--on-accent would vanish on a pale fill). The bold bar
+    keeps its own ring inside it too (Ruling 3954b): 5px out, --on-accent would vanish on the page."""
     assert declared('[data-buttons="outlined"] .button.signup-bar:not(.secondary, .danger)') == {
         "background": "var(--card)"}
     assert declared('[data-buttons="bold"] .button.signup-bar:not(.secondary, .danger)') == {
-        "box-shadow": "0 -2px 12px rgb(0 0 0 / .12)"}
-    assert (ROOT / "signups/static/signups/signup-bar.css").read_text().count("box-shadow: 0 -2px 12px rgb(0 0 0 / .12)") == 1
+        "box-shadow": "0 -2px 12px rgb(0 0 0 / .12)", "outline-offset": "-.35rem"}
+    bar_sheet = (ROOT / "signups/static/signups/signup-bar.css").read_text()
+    assert bar_sheet.count("box-shadow: 0 -2px 12px rgb(0 0 0 / .12)") == 1
+    assert ".signup-bar:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -.35rem; }" in bar_sheet
     assert declared(':is([data-buttons="tinted"], [data-buttons="outlined"]) .signup-bar:focus-visible') == {
         "outline-color": "var(--btn-ink)"}
 
@@ -1062,7 +1066,7 @@ MEASURE = r"""() => {
     const s = getComputedStyle(el);
     return { bg: s.backgroundColor, color: s.color, line: s.borderTopWidth, lineColour: s.borderTopColor,
              shadow: s.boxShadow, height: el.getBoundingClientRect().height, ring: s.outlineColor,
-             ringStyle: s.outlineStyle, ringWidth: s.outlineWidth };
+             ringStyle: s.outlineStyle, ringWidth: s.outlineWidth, ringOffset: s.outlineOffset };
   };
   const root = getComputedStyle(document.documentElement);
   const vars = Object.fromEntries(["--btn-tint", "--btn-hover", "--btn-ink", "--card", "--bg", "--accent",
@@ -1078,6 +1082,8 @@ MEASURE = r"""() => {
   extra.remove();
   const bar = document.querySelector(".signup-bar");
   if (look(bar)) { bar.focus(); out.bar = { ...look(bar), focused: bar.matches(":focus-visible") }; }
+  const submit = document.querySelector('main form button[type="submit"]');
+  if (submit) { submit.focus(); out.mainFocused = { ...look(submit), focused: submit.matches(":focus-visible") }; }
   return out;
 }"""
 LOOKS = {"light": {"background": "glow", "header": "colour", "dark_mode": "off"},
@@ -1158,6 +1164,12 @@ def test_in_chromium_the_four_styles_light_and_dark(client):
             assert min(contrast(tint, colour) for colour in (palette.card, palette.bg)) >= 1.1, where
         if style == "outlined":
             assert min(contrast(palette.edge, colour) for colour in (palette.card, palette.bg)) >= 3, where
+        # Focused, bold's ring stands 5px out, clear of its 3px shadow; the others' 2px, as the
+        # site draws it (Ruling 3954b).
+        for width in (390, 1280):
+            focused = seen[("session", width)]["mainFocused"]
+            assert focused["focused"] and (focused["ringStyle"], focused["ringWidth"]) == ("solid", "3px"), (where, width)
+            assert focused["ringOffset"] == ("5px" if style == "bold" else "2px"), (where, width)
         # The main button keeps its height: 52 px (3.25rem), the line drawn inside it.
         for width in (390, 1280):
             assert seen[("session", width)]["main"]["height"] == 52, (where, width)
@@ -1174,6 +1186,9 @@ def test_in_chromium_the_four_styles_light_and_dark(client):
         assert contrast(ring, fill) >= 3, (where, ring, fill)
         if style == "bold":
             assert bar["shadow"] == "rgba(0, 0, 0, 0.12) 0px -2px 12px 0px", where
+        # The ring inside the bar in every style, where Filled draws it (-.35rem, which Chromium
+        # snaps to whole pixels here): bold's 5px is not the bar's (Ruling 3954b).
+        assert bar["ringOffset"] == found[(mode, "filled")][("session", 390)]["bar"]["ringOffset"] == "-5px", where
         assert bar["height"] >= 52, where
         assert seen[("session", 1280)].get("bar") is None, where
         # Outlined: the main line twice the secondary's (Ruling 3927); the others keep the

@@ -8,19 +8,20 @@
 }
 /* The main line twice the secondary's (Ruling 3927). */
 [data-buttons="outlined"] .secondary { border-width: 1px; }
+/* The ring clear of the shadow (Ruling 3954b). */
 [data-buttons="bold"] :is(main button[type="submit"], .button):not(.secondary, .danger) {
-  border: 2px solid var(--text); box-shadow: 3px 3px 0 var(--accent-edge);
+  border: 2px solid var(--text); box-shadow: 3px 3px 0 var(--accent-edge); outline-offset: 5px;
 }
 @media (hover: hover) {
   [data-buttons="tinted"] :is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger) { background: var(--btn-hover); border-color: var(--btn-hover); }
   [data-buttons="outlined"] :is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger) { background: var(--btn-tint); }
   [data-buttons="bold"] :is(main button[type="submit"]:hover, .button:hover, .spotlight-card:hover .button):not(.secondary, .danger, .signup-bar) { box-shadow: 4px 4px 0 var(--accent-edge); }
 }
-/* The press, as specific as the hover and after it: a mouse hovers while it presses. */
+/* The press as specific as the hover, after it (Ruling 3950h). */
 [data-buttons="bold"] :is(main button[type="submit"]:active, .button:active, .spotlight-card:active .button):not(.secondary, .danger, .signup-bar) { box-shadow: 1px 1px 0 var(--accent-edge); }
-/* The bar at a phone's foot: opaque, its own shadow, a ring that shows on its colour. */
+/* The phone's bar: opaque, its own shadow and inset ring, a ring that shows. */
 [data-buttons="outlined"] .button.signup-bar:not(.secondary, .danger) { background: var(--card); }
-[data-buttons="bold"] .button.signup-bar:not(.secondary, .danger) { box-shadow: 0 -2px 12px rgb(0 0 0 / .12); }
+[data-buttons="bold"] .button.signup-bar:not(.secondary, .danger) { box-shadow: 0 -2px 12px rgb(0 0 0 / .12); outline-offset: -.35rem; }
 :is([data-buttons="tinted"], [data-buttons="outlined"]) .signup-bar:focus-visible { outline-color: var(--btn-ink); }
 }
 /* The system's button, a line (Ruling 3908); the bar's colours as Filled's (3954a). */
