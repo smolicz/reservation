@@ -558,3 +558,65 @@ def test_always_dark_draws_the_dark_band():
 
 def test_without_a_second_colour_the_picture_is_the_club_colours_band():
     assert thumb(header="second", edge="curve") == thumb(header="colour", edge="curve")
+
+
+# --- the look check's tip (Ruling 4031; plan task 6) --------------------------------------------
+
+from datetime import datetime  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from theming.look_check import look_check  # noqa: E402
+
+NOW = datetime(2026, 12, 17, 10, 0, tzinfo=ZoneInfo("Europe/Zurich"))
+PALE_TEXT = ("The header in the second colour hardly stands out from the page. Pick a deeper second "
+             "colour or another header.")
+PALE_LINKS = (("Second colour (optional)", "#id_second_colour"), ("Header", "#id_header"))
+
+
+def tips(**values):
+    """The tips of an unsaved look that gives no other tip, with ``values``."""
+    with translation.override("en"):
+        return look_check(Appearance(contact_email="club@example.ch", **values), NOW)
+
+
+@pytest.mark.parametrize("second, ratio", [("#ffffff", 1.00), ("#fff3b0", 1.03), ("#ffff00", 1.01),
+                                           ("#e0e0e0", 1.21)])
+@pytest.mark.parametrize("background", ["plain", "tinted", "glow", "paper"])
+def test_a_pale_second_band_gets_a_tip(second, ratio, background):
+    found = tips(accent=CLUB, second_colour=second, header="second", background=background)
+    assert [(tip.key, tip.text, tip.links) for tip in found] == [("header_second_pale", PALE_TEXT, PALE_LINKS)]
+    light = theme_from(Appearance(accent=CLUB, second_colour=second, header="second", background=background)).light
+    assert round(min(contrast(light.header, light.bg), contrast(light.header, light.card)), 2) == pytest.approx(ratio, abs=0.02)
+
+
+@pytest.mark.parametrize("second", ["#f2b705", "#8fd14f", "#1f4e8c", "#a8d8ea", "#c8c8c8"])
+def test_a_band_that_stands_out_gets_none(second):
+    """Gold 1.67 and light green 1.69 from the page pass; 1.3 is the line (Ruling 4031)."""
+    assert tips(accent=CLUB, second_colour=second, header="second") == []
+
+
+@pytest.mark.parametrize("values", [
+    {"header": "colour", "second_colour": "#ffffff"},  # the club colour's band
+    {"header": "light", "second_colour": "#fff3b0"},  # the light band: the page's own, on purpose
+    {"header": "second", "second_colour": ""},  # no second colour: the club colour's band
+    {"header": "second", "second_colour": "", "accent": "#fff3b0"},  # a pale club colour: no tip today either
+    {"header": "colour", "second_colour": "", "accent": "#ffffff"},
+])
+def test_only_the_second_colours_band_is_measured(values):
+    assert tips(**{"accent": CLUB, **values}) == []
+
+
+def test_it_comes_right_after_the_close_second_colour_tip():
+    """A pale club colour and a paler second colour close to it: both tips, the colours' first."""
+    found = tips(accent="#fff8c0", second_colour="#fff3b0", header="second")
+    assert [tip.key for tip in found] == ["second_colour", "header_second_pale"]
+
+
+@pytest.mark.django_db
+def test_the_editor_shows_it(admin_client):
+    set_appearance(contact_email="club@example.ch", header="second", second_colour="#ffffff")
+    html = admin_client.get(CHANGE_URL, **EN).content.decode()
+    tips_box = re.search(r'<section class="appearance-tips".*?</section>', html, re.S).group(0)
+    assert PALE_TEXT in tips_box
+    assert '<a href="#id_second_colour">Second colour (optional)</a>' in tips_box
+    assert '<a href="#id_header">Header</a>' in tips_box
