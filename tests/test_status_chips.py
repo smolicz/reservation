@@ -235,6 +235,20 @@ def test_the_manage_pages_waiting_list_is_the_chips_violet(client):
     site = SITE_CSS.read_text(encoding="utf-8")
     assert ".status-pending, .status-waiting, .hero-wait, .chip-wait { color: var(--warn); background: var(--warn-bg); }" in site
 
+
+@pytest.mark.django_db
+def test_the_confirmation_pages_waiting_list_hero_is_the_violet_too(client):
+    """Ruling 3550d: the clock on «You are on the waiting list» takes the waiting list's colours,
+    as the manage page's chip does; the hero of a failed check (csrf_failure) stays amber."""
+    assert declarations('[data-outcome="waiting"] .hero-wait') == {
+        "color": "var(--wait)", "background": "var(--wait-bg)"}
+    confirm = (TEMPLATES / "confirm_result.html").read_text(encoding="utf-8")
+    assert '<div data-outcome="{{ outcome }}">' in confirm
+    content = confirm[confirm.index("{% block content %}"):]
+    waiting = content[content.index('{% elif outcome == "waiting" %}'):content.index('{% elif outcome == "full" %}')]
+    assert '<div class="hero hero-wait">{% include "signups/icons/clock.svg" %}</div>' in waiting
+    assert "data-outcome" not in (TEMPLATES / "csrf_failure.html").read_text(encoding="utf-8")
+
 # --- the day words (Ruling 3522) ----------------------------------------------------------
 
 SITE_SOON = (".chip-soon { color: var(--on-accent); background: var(--accent); "

@@ -12,6 +12,7 @@
 .chip.chip-free { color: var(--text); background: none; border: 1px solid var(--border); }
 .chip-few { color: var(--warn); background: var(--warn-bg); border: 1px solid var(--few-edge); }
 .chip-wait, .status-waiting { color: var(--wait); background: var(--wait-bg); border: 1px solid var(--wait-edge); }
+[data-outcome="waiting"] .hero-wait { color: var(--wait); background: var(--wait-bg); }
 /* The border's pixel comes from site.css's padding: a chip keeps its size. */
 .chip:is(.chip-free, .chip-few, .chip-wait, .status-waiting) { padding: calc(.35rem - 1px) calc(.75rem - 1px); }
 .date-state:is(.chip-few, .chip-wait) { margin-block: -1px; }
