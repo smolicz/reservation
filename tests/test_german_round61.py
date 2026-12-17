@@ -27,7 +27,7 @@ def test_the_field_its_shapes_and_its_help_are_german(admin_client):
     ]
     page = text(html)
     assert "Rand der Kopfzeile" in page
-    assert "Sichtbar bei der Kopfzeile in Vereinsfarbe." in page
+    # The help is round 85's now (Ruling 4035), its German in tests/test_german_round85.py.
 
 
 def test_the_models_words_are_german_too():

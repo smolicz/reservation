@@ -215,7 +215,7 @@ class Theme:
     logo_url: str | None
     version: int = 0  # changes on every save and with a plan; keeps browsers from old icons
     cover: Cover | None = None
-    header: str = "light"  # the style: "light" or "colour"
+    header: str = "light"  # the band as the pages draw it: "light", "colour" or "second" (header_of)
     pattern: str = "none"  # the header band's pattern: "none", "dots", "waves" or "confetti"
     layout: str = "list"  # the home page's sessions: "list" or "cards" (picture cards)
     mode: str = "auto"  # "auto" follows the device; "light" or "dark" whatever it says (Ruling 538)
@@ -467,11 +467,22 @@ def welcome_style_of(appearance: Appearance) -> str:
     return str(style) if style in Appearance.WelcomeStyle.values else "plain"
 
 
+def header_of(appearance) -> str:
+    """"light", "colour" or "second" as the pages draw the band, decided once (Rulings 4002,
+    4022): "second" only with a second colour; without one, or with one that is not a colour, the
+    club colour. A value this version does not know is light, as it always was. The stored value
+    is never rewritten, so choosing a second colour again brings the band back."""
+    if appearance.header == Appearance.Header.SECOND:
+        return "second" if second_colour_of(appearance.second_colour) else "colour"
+    return "colour" if appearance.header == Appearance.Header.COLOUR else "light"
+
+
 def edge_of(appearance: Appearance) -> str:
-    """The edge the pages draw, decided once (Ruling 1702): the stored shape with the header in
-    the club colour, if this version knows it; straight with the light header, whose band is
-    nearly the page's colour. Only a known value: it becomes a class name on every page."""
-    if appearance.header == Appearance.Header.COLOUR and appearance.edge in Appearance.Edge.values:
+    """The edge the pages draw, decided once (Ruling 1702): the stored shape with a coloured
+    header, the club colour's or the second colour's (Ruling 4021), if this version knows it;
+    straight with the light header, whose band is nearly the page's colour. Only a known value:
+    it becomes a class name on every page."""
+    if header_of(appearance) != "light" and appearance.edge in Appearance.Edge.values:
         return str(appearance.edge)
     return "straight"
 
@@ -504,9 +515,10 @@ def theme_from(appearance: Appearance) -> Theme:
     second = second_colour_of(appearance.second_colour)
     glow = appearance.background == Appearance.Background.GLOW
     paper = appearance.background == Appearance.Background.PAPER
+    header = header_of(appearance)
     colours = {
         "tinted": appearance.background == Appearance.Background.TINTED,
-        "coloured_header": appearance.header == Appearance.Header.COLOUR,
+        "coloured_header": header != "light",
         "second": second or None,
     }
     light, dark = build_palettes(accent, **colours, glow=glow, paper=paper)
@@ -551,7 +563,7 @@ def theme_from(appearance: Appearance) -> Theme:
         logo_url=logo_url,
         version=planned_version(base, getattr(appearance, "plan_stamp", None)),
         cover=cover,
-        header=appearance.header,
+        header=header,
         # Only a known value: it becomes a class name on every page.
         pattern=appearance.pattern if appearance.pattern in Appearance.Pattern.values else "none",
         layout=appearance.layout if appearance.layout in Appearance.Layout.values else "list",

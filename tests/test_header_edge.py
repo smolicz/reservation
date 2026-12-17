@@ -19,6 +19,8 @@ from theming.theme import Theme, current_theme, preview_theme, theme_from
 
 LABEL = "Edge of the header"
 HELP = "Seen with the header in the club colour."  # Ruling 1745: pinned, full stop included
+# Round 85 (Ruling 4035): the shapes show with the second colour's header too; migration 0025 keeps HELP.
+HELP_NOW = "Seen with the header in the club colour or the second colour."
 CHOICES = [("straight", "Straight"), ("curve", "Curve"), ("slant", "Slant"), ("wave", "Wave")]
 SHAPES = ("curve", "slant", "wave")
 # The default look, fourteen values (Ruling 1708); fifteen with round 84's buttons (Ruling 3926).
@@ -37,7 +39,7 @@ def test_the_field_is_a_choice_of_four_that_starts_straight():
     assert Appearance.Edge.values == ["straight", "curve", "slant", "wave"]
     with translation.override("en"):
         assert [(value, str(label)) for value, label in field.choices] == CHOICES
-        assert (str(field.verbose_name), str(field.help_text)) == (LABEL, HELP)
+        assert (str(field.verbose_name), str(field.help_text)) == (LABEL, HELP_NOW)
 
 
 def test_the_field_follows_the_pattern_in_the_model():

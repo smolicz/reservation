@@ -86,14 +86,21 @@ def member_pages():
 
 
 def test_member_pages_carry_the_class_only_with_the_colour_header(client):
+    """Round 85 (Ruling 4021.3): with either coloured band, the club colour's or the second
+    colour's; the second without a second colour is the club colour's (Ruling 4022)."""
     pages = member_pages()
     for page in pages:
         assert "site-header-colour" not in client.get(page, follow=True).content.decode(), page
-    set_appearance(header="colour")
+    set_appearance(second_colour="#1f4e8c")
     cache.clear()
     for page in pages:
-        html = client.get(page, follow=True).content.decode()
-        assert re.search(r'<header class="site-header site-header-colour"', html), page
+        assert "site-header-colour" not in client.get(page, follow=True).content.decode(), page
+    for values in ({"header": "colour"}, {"header": "second"}, {"header": "second", "second_colour": ""}):
+        set_appearance(**values)
+        cache.clear()
+        for page in pages:
+            html = client.get(page, follow=True).content.decode()
+            assert re.search(r'<header class="site-header site-header-colour"', html), (page, values)
 
 
 def test_the_editor_shows_and_saves_the_header(admin_client):

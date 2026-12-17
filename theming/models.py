@@ -165,6 +165,8 @@ class Appearance(models.Model):
     class Header(models.TextChoices):
         LIGHT = "light", _("Light")
         COLOUR = "colour", _("Club colour")
+        # Translators: a choice for the header band: drawn in the club's second colour (Ruling 4001).
+        SECOND = "second", _("Second colour")
 
     class Pattern(models.TextChoices):
         NONE = "none", _("No pattern")
@@ -259,12 +261,15 @@ class Appearance(models.Model):
             "It fades out towards the club name."
         ),
     )
-    # A look setting like the pattern; the pages show it only with the club-colour header,
-    # and nothing normalises the stored value (Ruling 1702).
+    # A look setting like the pattern; the pages show it only with a coloured header, the club
+    # colour's or the second colour's (Ruling 4021), and nothing normalises the stored value
+    # (Ruling 1702).
     edge = models.CharField(
         # Translators: the editor's choice of the shape of the header band's lower edge.
         _("Edge of the header"), max_length=10, choices=Edge, default=Edge.STRAIGHT,
-        help_text=_("Seen with the header in the club colour."),
+        # Translators: the help under «Edge of the header»: the shapes show only when the header
+        # band is in the club colour or in the second colour, not with the light header.
+        help_text=_("Seen with the header in the club colour or the second colour."),
     )
     # A look setting like the card style (Ruling 3921): the stored value is the shown value.
     buttons = models.CharField(
