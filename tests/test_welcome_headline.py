@@ -58,7 +58,7 @@ def test_no_migration_is_missing():
 
 def test_it_is_not_part_of_the_look():
     """Rulings 2702, 2729: like how the cover sits and its colours, it depends on the text."""
-    assert "welcome_style" not in LOOK and len(LOOK) == 14
+    assert "welcome_style" not in LOOK and len(LOOK) == 15  # round 84 added the buttons
     for model in (EarlierLook, SavedStyle, PlannedLook):
         assert "welcome_style" not in [field.name for field in model._meta.get_fields()]
 
@@ -457,7 +457,7 @@ from theming.look_code import look_code  # noqa: E402
 PREVIEW_URL = "/admin/theming/appearance/preview/"
 EMAIL_PREVIEW_URL = PREVIEW_URL + "email/"
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
-DEFAULT_CODE = "look2/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight"
+DEFAULT_CODE = "look3/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled"  # look3/: Ruling 3926
 
 
 def stored() -> Appearance:

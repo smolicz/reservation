@@ -387,7 +387,7 @@ def test_the_fallback_goes_with_a_new_code_too():
 
 
 def test_look_code_js_stays_within_its_cap():
-    assert 0 < LOOK_CODE.stat().st_size <= 3800  # Ruling 3027 raised it (3700 by Ruling 1012 before)
+    assert 0 < LOOK_CODE.stat().st_size <= 3900  # Ruling 3926 raised it for look3/ (3800 by Ruling 3027, 3700 by Ruling 1012 before)
 
 
 # --- the review of round 70 (Rulings 2651-2654; plan task 4) ------------------------------------

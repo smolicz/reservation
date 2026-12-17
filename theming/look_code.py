@@ -1,19 +1,21 @@
 """A look as one line of text, to pass on to another club or site (round 52).
 
-``look2/`` and the fourteen ``LOOK`` values in their order, joined by ``/``: the colours as six
+``look3/`` and the fifteen ``LOOK`` values in their order, joined by ``/``: the colours as six
 lower-case hex digits without ``#`` (``-`` for no second colour), the choices as stored, the
 same in every language (Ruling 860). Computed, never stored (Ruling 862). Reading is forgiving
 with the wrapping a message or an email adds and strict with the content (Rulings 861, 873).
-A ``look1/`` code, from before the header's edge, holds the first thirteen values and is read
-with the straight edge (Ruling 1708); a later version writes ``look3/`` and this one refuses it
-rather than drop a setting."""
+A ``look2/`` code, from before the buttons' style, holds the first fourteen values and is read
+with filled buttons (Ruling 3926); a ``look1/`` code, from before the header's edge, holds the
+first thirteen and is read with the straight edge too (Ruling 1708). A later version writes
+``look4/`` and this one refuses it rather than drop a setting."""
 import re
 
 from theming.models import LOOK, Appearance, normalise_look
 
-PREFIX = "look2/"
-# Round 52's codes: thirteen values, without the edge (Ruling 1708).
-OLD_PREFIX = "look1/"
+PREFIX = "look3/"
+# The codes of earlier versions and what each lacks, appended when read: round 61's fourteen
+# values without the buttons (Ruling 3926), round 52's thirteen without the edge too (Ruling 1708).
+OLD_PREFIXES = {"look2/": ("filled",), "look1/": ("straight", "filled")}
 COLOURS = ("accent", "second_colour")
 # The values this version offers, as the model offers them: a new choice is read and written at once.
 CHOICES = {
@@ -58,12 +60,12 @@ def read_look_code(text: str) -> dict:
     text = text.lstrip(_QUOTES).rstrip(_QUOTES + _AFTER).lower()
     if text.startswith(PREFIX):
         parts = text[len(PREFIX):].split("/")
-    elif text.startswith(OLD_PREFIX):
-        parts = [*text[len(OLD_PREFIX):].split("/"), "straight"]
+    elif text[:6] in OLD_PREFIXES:
+        parts = [*text[6:].split("/"), *OLD_PREFIXES[text[:6]]]
     else:
         raise ValueError("not a look code of this version")
     if len(parts) != len(LOOK):
-        raise ValueError("a look code has fourteen values, or thirteen after look1/")
+        raise ValueError("a look code has fifteen values, or fewer after look1/ and look2/")
     look = {}
     for name, part in zip(LOOK, parts):
         if name == "second_colour" and part == "-":

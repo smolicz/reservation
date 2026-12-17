@@ -568,8 +568,8 @@ class AppearanceAdmin(admin.ModelAdmin):
             (_("Notice"), {"fields": ["notice_text", "notice_until"]}),  # Ruling 490
             (_("Colours"), {"fields": ["accent", "second_colour", "background", "dark_mode"]}),
             (_("Letters"), {"fields": ["font", "heading_font", "text_size"]}),
-            # The edge right after the pattern (Ruling 1701).
-            (_("Shapes and header"), {"fields": ["corners", "card_style", "motion", "celebrate", "header", "pattern", "edge"]}),  # Ruling 2827
+            # The edge right after the pattern (Ruling 1701), the buttons right after the cards (Ruling 3931).
+            (_("Shapes and header"), {"fields": ["corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern", "edge"]}),  # Ruling 2827
             (_("Home page"), {"fields": ["layout", "month_overview"]}),  # Rulings 423, 900
         ]
         if cover:

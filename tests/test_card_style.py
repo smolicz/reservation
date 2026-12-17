@@ -18,7 +18,7 @@ HELP = "How the boxes on the families' pages stand out from the page."
 BASE = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
         "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
         "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-        "dark_mode": "auto", "edge": "straight"}
+        "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
 
 
 # --- the field (Rulings 552, 566) --------------------------------------------------------------
@@ -104,7 +104,7 @@ def test_rows_saved_before_the_migration_read_as_soft():
 
 def test_the_card_style_is_part_of_the_look_right_after_the_corners():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")  # round 61 added the edge
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")  # round 61 added the edge, round 84 the buttons
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 
@@ -132,12 +132,12 @@ def test_the_select_follows_the_corners_in_shapes_and_header(admin_client):
     with translation.override("en"):
         sections = {str(name): list(options["fields"])
                     for name, options in response.context["adminform"].fieldsets}
-    # Round 61 added the edge after the pattern (Ruling 1701).
-    assert sections["Shapes and header"] == ["corners", "card_style", "motion", "celebrate", "header", "pattern",
-                                             "edge"]  # round 72 (Ruling 2827)
+    # Round 61 added the edge after the pattern (Ruling 1701), round 84 the buttons after the cards (Ruling 3931).
+    assert sections["Shapes and header"] == ["corners", "card_style", "buttons", "motion", "celebrate", "header",
+                                             "pattern", "edge"]  # round 72 (Ruling 2827)
     html = response.content.decode()
     names = re.findall(r'<(?:select|input|textarea)[^>]*\bname="(\w+)"', html)
-    assert names[names.index("corners"):names.index("corners") + 3] == ["corners", "card_style", "motion"]
+    assert names[names.index("corners"):names.index("corners") + 3] == ["corners", "card_style", "buttons"]  # Ruling 3931
     # A plain select like Corners, not radios (Ruling 566).
     select = re.search(r'<select name="card_style"[^>]*>(.*?)</select>', html, re.S).group(1)
     assert re.findall(r'<option value="(\w+)"[^>]*>([^<]*)</option>', select) == [

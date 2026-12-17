@@ -40,6 +40,7 @@ def form_data(**changes):
         "corners": "soft", "header": "light", "dark_mode": "auto", "club_name": "", "welcome_text": "",
         "pattern": "none", "layout": "list", "second_colour": "", "heading_font": "same",
         "text_size": "standard", "card_style": "soft", "motion": "none", "edge": "straight",
+        "buttons": "filled",  # round 84 (Ruling 3921)
     }
     data.update(changes)
     return data

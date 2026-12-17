@@ -21,11 +21,11 @@ LABEL = "Edge of the header"
 HELP = "Seen with the header in the club colour."  # Ruling 1745: pinned, full stop included
 CHOICES = [("straight", "Straight"), ("curve", "Curve"), ("slant", "Slant"), ("wave", "Wave")]
 SHAPES = ("curve", "slant", "wave")
-# The default look, fourteen values (Ruling 1708).
+# The default look, fourteen values (Ruling 1708); fifteen with round 84's buttons (Ruling 3926).
 DEFAULT = {"accent": "#1f6f5c", "second_colour": "", "background": "plain", "font": "standard",
            "heading_font": "same", "corners": "soft", "card_style": "soft", "motion": "none",
            "header": "light", "pattern": "none", "layout": "list", "text_size": "standard",
-           "dark_mode": "auto", "edge": "straight"}
+           "dark_mode": "auto", "edge": "straight", "buttons": "filled"}
 
 
 # --- the field (Rulings 1701, 1709, 1715, 1724; plan task 1) -----------------------------------
@@ -46,7 +46,7 @@ def test_the_field_follows_the_pattern_in_the_model():
 
 
 def test_the_edge_is_the_fourteenth_value_of_a_look():
-    assert len(LOOK) == 14 and LOOK[-1] == "edge"
+    assert len(LOOK) == 15 and LOOK[13] == "edge"  # round 84's buttons after it (Ruling 3926)
     assert LOOK[:13] == ("accent", "second_colour", "background", "font", "heading_font", "corners",
                          "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode")
 
@@ -61,7 +61,7 @@ def test_the_form_has_it_right_after_dark_mode():
     """Ruling 1723: ten tests assert fields[:len(LOOK)] == LOOK."""
     fields = AppearanceForm.Meta.fields
     assert fields.index("edge") == fields.index("dark_mode") + 1
-    assert fields.index("month_overview") == fields.index("edge") + 1
+    assert fields.index("month_overview") == fields.index("edge") + 2  # round 84's buttons between (Ruling 3923.3)
     assert tuple(fields[:len(LOOK)]) == LOOK
 
 
@@ -206,23 +206,26 @@ def test_an_unknown_stored_edge_loads():
 
 from theming.look_code import look_code, read_look_code  # noqa: E402
 
-# The default look in round 52's code, and in this round's.
+# The default look in round 52's code, in this round's, and in round 84's (Ruling 3926: look3/,
+# the buttons after the edge).
 LOOK1 = "look1/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto"
 LOOK2 = "look2/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight"
+LOOK3 = "look3/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled"
 WAVY = {**DEFAULT, "header": "colour", "edge": "wave"}
-WAVY_CODE = "look2/1f6f5c/-/plain/standard/same/soft/soft/none/colour/none/list/standard/auto/wave"
+WAVY_CODE = "look3/1f6f5c/-/plain/standard/same/soft/soft/none/colour/none/list/standard/auto/wave/filled"
 
 
-def test_codes_are_written_as_look2_with_the_edge_last():
-    assert look_code(DEFAULT) == LOOK2
+def test_codes_are_written_with_the_edge_after_dark_mode():
+    """Re-pinned by Ruling 3926: written as look3/, the buttons after the edge."""
+    assert look_code(DEFAULT) == LOOK3
     assert look_code(WAVY) == WAVY_CODE
     for edge in ("straight", *SHAPES):
-        assert look_code({**DEFAULT, "edge": edge}).endswith(f"/auto/{edge}")
+        assert look_code({**DEFAULT, "edge": edge}).endswith(f"/auto/{edge}/filled")
 
 
 def test_the_stored_edge_is_written_not_the_effective_one():
     """Ruling 1702: a light header with a wave keeps its wave in the code."""
-    assert look_code({**DEFAULT, "edge": "wave"}).endswith("/light/none/list/standard/auto/wave")
+    assert look_code({**DEFAULT, "edge": "wave"}).endswith("/light/none/list/standard/auto/wave/filled")
 
 
 def test_an_unknown_edge_has_no_code():
@@ -230,7 +233,7 @@ def test_an_unknown_edge_has_no_code():
 
 
 @pytest.mark.parametrize("look", [DEFAULT, WAVY, {**DEFAULT, "edge": "slant"}])
-def test_look2_round_trips(look):
+def test_the_edge_round_trips(look):
     assert read_look_code(look_code(look)) == look
 
 
@@ -240,7 +243,8 @@ def test_a_look1_code_is_read_with_the_straight_edge():
     assert list(read_look_code(LOOK1)) == list(LOOK)
     other = LOOK1.replace("/light/", "/colour/")
     assert read_look_code(other) == {**DEFAULT, "header": "colour"}
-    assert look_code(read_look_code(LOOK1)) == LOOK2  # written again as look2
+    assert look_code(read_look_code(LOOK1)) == LOOK3  # written again as look3 (Ruling 3926)
+    assert read_look_code(LOOK2) == DEFAULT  # round 61's own code, with filled buttons
 
 
 @pytest.mark.parametrize("text", [
@@ -248,8 +252,8 @@ def test_a_look1_code_is_read_with_the_straight_edge():
     LOOK1.rsplit("/", 1)[0],  # look1 with twelve
     LOOK2.rsplit("/", 1)[0],  # look2 with thirteen
     LOOK2 + "/wave",  # look2 with fifteen
-    LOOK2.replace("look2/", "look3/"),  # a later version's
-    LOOK1.replace("look1/", "look3/"),
+    LOOK3.replace("look3/", "look4/"),  # a later version's (re-pinned by Ruling 3926)
+    LOOK1.replace("look1/", "look4/"),
     LOOK2.replace("/straight", "/zigzag"),
     LOOK2.replace("/straight", "/"),
     LOOK2.replace("look2/", "look0/"),

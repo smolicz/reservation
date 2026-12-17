@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models import F, Q
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 
 from theming.palette import normalize_hex
 
@@ -16,10 +17,10 @@ CACHE_KEY = "theming.appearance"
 CACHE_SECONDS = 60
 # Columns that pages never read: only the views that serve them do.
 BLOB_FIELDS = ("logo", "cover_large", "cover_small")
-# The fields that make a look, in the form's order: the edge last, after dark mode, where the
-# look code writes it (Rulings 1708, 1723).
+# The fields that make a look, in the form's order: the edge after dark mode and the buttons last,
+# where the look code writes them (Rulings 1708, 1723, 3921, 3926).
 LOOK = ("accent", "second_colour", "background", "font", "heading_font", "corners", "card_style",
-        "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")
+        "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")
 
 
 def _invalid_colour():
@@ -183,6 +184,18 @@ class Appearance(models.Model):
         # Translators: a choice for the lower edge of the header band: a row of soft waves.
         WAVE = "wave", _("Wave")
 
+    class ButtonStyle(models.TextChoices):
+        """How the families' main buttons look (Rulings 3901, 3921): in the club colour as before,
+        a pale tint of it, a line, or a thick line with a solid offset shadow as the bold cards."""
+        # Translators: a style for the main buttons: the club colour with its text colour, as before.
+        FILLED = "filled", _("Filled")
+        # Translators: a style for the main buttons: a pale tint of the club colour, the words in the club's link colour.
+        TINTED = "tinted", pgettext_lazy("button style", "Tinted")
+        # Translators: a style for the main buttons (the cards' word too): no fill, a line and the words in the club's link colour.
+        OUTLINED = "outlined", _("Outlined")
+        # Translators: a style for the main buttons (the cards' word too): a thick line and a solid offset shadow, as the bold cards.
+        BOLD = "bold", _("Bold")
+
     class Layout(models.TextChoices):
         LIST = "list", _("List")
         CARDS = "cards", _("Picture cards")
@@ -252,6 +265,12 @@ class Appearance(models.Model):
         # Translators: the editor's choice of the shape of the header band's lower edge.
         _("Edge of the header"), max_length=10, choices=Edge, default=Edge.STRAIGHT,
         help_text=_("Seen with the header in the club colour."),
+    )
+    # A look setting like the card style (Ruling 3921): the stored value is the shown value.
+    buttons = models.CharField(
+        # Translators: the editor's choice of how the main buttons on the families' pages look.
+        _("Buttons"), max_length=10, choices=ButtonStyle, default=ButtonStyle.FILLED,
+        help_text=_("How the main buttons look on the families' pages."),
     )
     layout = models.CharField(
         _("Layout of the home page"), max_length=10, choices=Layout, default=Layout.LIST,
@@ -446,6 +465,8 @@ class StoredLook(models.Model):
     dark_mode = models.CharField(max_length=4, default=Appearance.DarkMode.AUTO)
     # Ruling 1709: those kept before round 61 have the straight edge.
     edge = models.CharField(max_length=10, default=Appearance.Edge.STRAIGHT)
+    # Ruling 3926: those kept before round 84 are filled.
+    buttons = models.CharField(max_length=10, default=Appearance.ButtonStyle.FILLED)
 
     class Meta:
         abstract = True

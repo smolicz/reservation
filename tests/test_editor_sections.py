@@ -22,7 +22,8 @@ FORM_ONLY = set(AppearanceForm.declared_fields) - {"welcome_style"}
 
 COLOURS = ("Colours", ["accent", "second_colour", "background", "dark_mode"])
 LETTERS = ("Letters", ["font", "heading_font", "text_size"])
-SHAPES = ("Shapes and header", ["corners", "card_style", "motion", "celebrate", "header", "pattern", "edge"])  # Rulings 1701, 2827
+SHAPES = ("Shapes and header", ["corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern",
+                               "edge"])  # Rulings 1701, 2827, 3931
 HOME = ("Home page", ["layout", "month_overview"])  # Ruling 915
 CONTACT = ("Contact", ["contact_email", "links"])
 NOTICE = ("Notice", ["notice_text", "notice_until"])  # round 38, after "Your club" (Ruling 490)
@@ -158,7 +159,7 @@ def test_the_page_names_its_fields_in_the_new_order(admin_client):
         "notice_text", "notice_until",
         "accent", "second_colour", "background", "dark_mode",
         "font", "heading_font", "text_size",
-        "corners", "card_style", "motion", "celebrate", "header", "pattern", "edge",  # round 61 (Ruling 1701), 72 (2827)
+        "corners", "card_style", "buttons", "motion", "celebrate", "header", "pattern", "edge",  # round 61 (Ruling 1701), 72 (2827), 84 (3931)
         "layout", "month_overview",
         "cover_upload", "cover_focus", "cover_style", "cover_tint",  # re-pinned by Ruling 1801
         "contact_email", "links",

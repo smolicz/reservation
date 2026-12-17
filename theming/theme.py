@@ -577,11 +577,11 @@ def own_theme() -> Theme:
 
 
 def preview_theme(look: dict) -> Theme:
-    """The families' look of today with ``look`` (a look code's fourteen values, the edge
-    straight for a ``look1/`` code) on a copy, for a browser with a preview (Ruling 1022). The copy
-    keeps ``updated_at`` and any plan's stamp, so the versions, and the icons they name, stay the
-    families'; all fourteen values are replaced, so a plan's look is set aside. The cached
-    appearance is never changed."""
+    """The families' look of today with ``look`` (a look code's fifteen values, the buttons
+    filled for a ``look2/`` code and the edge straight too for a ``look1/`` one) on a copy, for a
+    browser with a preview (Ruling 1022). The copy keeps ``updated_at`` and any plan's stamp, so
+    the versions, and the icons they name, stay the families'; all fifteen values are replaced, so
+    a plan's look is set aside. The cached appearance is never changed."""
     worn = copy.copy(planned(Appearance.load()))  # shallow is enough: theme_from reads strings
     for name in LOOK:
         setattr(worn, name, look[name])

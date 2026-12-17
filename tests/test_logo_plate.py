@@ -332,7 +332,7 @@ def test_the_field_is_the_servers_own():
     assert Appearance().logo_dark_plate is None  # not known: no plate
     # The club's logo, not its look (3222): no look, code, style or plan keeps it.
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")
 
 
 @pytest.mark.django_db

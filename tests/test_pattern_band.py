@@ -28,7 +28,7 @@ HELP = ("A quiet pattern at the end of the header band, in a tone of its own col
 OLD = {"accent": "#1f6f5c", "background": "plain", "font": "standard", "corners": "soft",
        "header": "light", "pattern": "waves", "layout": "list", "dark_mode": "auto",
        "second_colour": "", "heading_font": "same", "text_size": "standard", "card_style": "soft", "motion": "none",
-       "edge": "straight"}
+       "edge": "straight", "buttons": "filled"}
 
 
 def set_appearance(**values):
@@ -93,7 +93,7 @@ def test_the_models_need_no_further_migration():
 
 def test_the_pattern_is_part_of_the_look_after_the_header():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")  # round 25 added the layout, round 27 the second colour, round 28 the heading font, round 30 the text size, round 61 the edge
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")  # round 25 added the layout, round 27 the second colour, round 28 the heading font, round 30 the text size, round 61 the edge, round 84 the buttons
 
 
 def test_an_earlier_look_keeps_its_pattern():

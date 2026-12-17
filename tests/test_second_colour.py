@@ -350,7 +350,7 @@ def script_tag(html):
 
 def test_the_second_colour_is_part_of_the_look_right_after_the_club_colour():
     assert LOOK == ("accent", "second_colour", "background", "font", "heading_font", "corners",
-                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge")  # round 28 added the heading font, round 30 the text size, round 61 the edge
+                    "card_style", "motion", "header", "pattern", "layout", "text_size", "dark_mode", "edge", "buttons")  # round 28 added the heading font, round 30 the text size, round 61 the edge, round 84 the buttons
     assert tuple(AppearanceForm.Meta.fields[:len(LOOK)]) == LOOK
 
 
