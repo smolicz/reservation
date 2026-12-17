@@ -463,3 +463,41 @@ Checked and not breaking:
   main session writes the catalogue; run as English, the same checks pass. Screenshots of the
   editor with Literata uploaded and of the home page in the wide font at 320 and 1280 px were
   taken at device scale 2 on the dev server.
+
+## 5. Code review (Rulings 5061a…)
+
+A read-only review at d2b4566 found no High or Medium findings and three Low ones. It confirmed:
+- refused uploads and 1,200 damaged files (only `Refused`, never an exception);
+- serving (bytes, types, nosniff, CSP, caching per `?v=`, 404 after removal);
+- names escaped, one request per page from the preload;
+- pages byte for byte the same when the file is not chosen;
+- every fallback, emails, poster/programme/sheet, 320 px with a very wide font, axe-core, German, README and tour.
+
+The main session rules:
+
+- **5061a — A WOFF2 file is measured by its table directory (L1).** `header_fits` trusted the
+  `totalSfntSize` a WOFF2 states about itself; FreeType ignores it, so an 872-byte file that says
+  4 MB but unpacks to 29 MB was stored, and Chromium's sanitiser then refused it while the editor
+  named it. For WOFF2, read the table directory before FreeType sees the file: flags, the
+  optional tag, the base-128 `origLength` and, for transformed tables, `transformLength`. The
+  unpacked size is 12 + 16 × tables + each `origLength` padded to 4. Refuse the file with the
+  existing «too big» words when that size is over `MAX_UNPACKED_BYTES` or over the size the
+  header states; a header that overstates is harmless. A bad directory (truncated, a base-128
+  number over five bytes or with a leading zero byte) is refused as a damaged file. A small
+  committed fixture (the reviewer's 872-byte case, or one the test builds) proves it, and the
+  damaged-file sweep includes WOFF2 directories.
+- **5061b — Type-ahead can reach the hidden «own» option (L2).** 5029 and 5038 said a hidden
+  option is neither shown nor reachable. Arrows and End skip it, but typing its first letter in
+  the closed select picks it in Chromium («y», «e»). Saving still falls back with 5028's message.
+  `disabled` would stop the value being posted and break the fallback for pasted codes, so the
+  option stays. While no file is stored its words say so: «Your own font (none uploaded)» /
+  «Eigene Schrift (keine hochgeladen)». With a file it reads as before. 5029/5038's wording is
+  corrected here. A Chromium test types the letter with no file and saves; the page falls back
+  and the message shows. Round 94's cards (4943) make the hidden card unreachable: there the
+  words return to the plain ones.
+- **5061c — The letters check asks the font's own map (L3).** The check compared each letter's
+  drawing with the drawing of U+0378. A font that maps U+0378 passed with every letter missing.
+  A letter counts as present only when the font's character map gives it a glyph other than
+  glyph 0 *and* its drawing differs from glyph 0 (.notdef) drawn directly. There is no unassigned
+  code point to rely on. A test font mapping only digits and U+0378 is refused with the existing
+  «these characters are missing» words.
