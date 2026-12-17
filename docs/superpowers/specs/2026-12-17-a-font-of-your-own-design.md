@@ -385,3 +385,75 @@ Checked and not breaking:
   the main session writes the catalogue.
 
 ## 4. Built (Rulings 5060a…)
+
+- **5060a — the facts of §3, re-measured.** appearance-admin.js is 17,576 bytes (sha256 9ef511cc…),
+  look-code.js 3,878 of 3,900, look-mix.js 8,377; messages.py:82, admin.py:52, icons.py:59,
+  share_picture.py:672, link_card.py:118 and 339 and sheet.html:369 are as quoted. The last
+  migration is 0035, so this round's is 0036. Round 94 is not in this tree: the heading font is
+  still a select, so 5029's «today» branch (a hidden option) is what was built. No cap and no pin
+  moved: site.css, signup-bar.css, headings.css, month.css and every script are untouched.
+- **5060b — the name FreeType gives.** FreeType reports a family name in ASCII and turns every
+  other character into «?» (measured: «Club\u202e Sans» reads «Club? Sans?», «Grünberg»
+  «Gr?nberg»). A family with a «?», or none, gives way to the file's stem, cleaned the same way
+  (control and format characters dropped, spaces collapsed, at most 100 characters); with no stem
+  either, the family stays. The bundled Figtree latin file reads «Figtree Light», Literata's
+  «Literata».
+- **5060c — `selected_blobs` has its own list.** tests/test_cover.py's `BLOBS`, which the editor's
+  no-bytes tests use, gains `heading_font_file`; §3 took it to follow `BLOB_FIELDS`.
+- **5060d — tests updated beyond §3's list.** test_editor_sections' «the form follows the
+  sections» stores a font so that **Remove your own font** is shown; test_text_size's Letters
+  order and test_heading_font's preview `_CHOICES` gain the upload and "own".
+- **5060e — where the checks live.** theming/own_font.py: `read_upload` raises `Refused(code)` in
+  5024's order: the declared size, a read of at most 400 KB + 1 byte, the signature, the WOFF or
+  WOFF2 header (at least 44 or 48 bytes, `length` equal to the file, `totalSfntSize` at most
+  4 MB), FreeType, then the letters. `missing_letters` sits in theming/fonts.py beside the bundled
+  probe: a character is missing when FreeType cannot draw it or draws it as U+0378. Every refusal
+  but size and letters is «not a font».
+- **5060f — the editor's sample.** The admin has no `--font`; `var(--font)` would make the whole
+  declaration invalid at computed-value time and the sample would never be in the file, so it falls
+  back to `var(--font-family-primary)`. Django's base.css `.form-row p` (0,1,1) sets the font, its
+  size and weight on every paragraph of a row, so the rule is `.readonly .heading-font-sample`
+  (0,2,0), with `padding:0` to stand under the name. Measured in Chromium (a test): «Club headings»,
+  700, 20 px, loaded, for editors and viewers. The face is the pages' `own_font_face_css` under
+  `/brand/heading-font?v=` of the row's `updated_at`, built from the type and the version alone
+  (never the bytes) and marked safe because nothing in it comes from the upload. With a cover, the
+  font's style follows the cover's; the first style is byte for byte as before.
+- **5060g — axe.** axe-core is no part of the project and is not installed. The test reads
+  axe.min.js from `AXE_CORE` or node's global packages and is skipped elsewhere. Run with the
+  scratch copy (axe-core 4.14.1, the WCAG 2.0–2.2 A and AA tags, frames left out): no violation in
+  the editor with or without a file, at 320 and 1280 px (35 rules passed; colour contrast and
+  `th-has-data-cells` left for review on both).
+- **5060h — a word wider than its box (corrects 5036).** At a true 320 px the 1,400-unit font
+  broke two things that `overflow-wrap: break-word` on the body does not reach: the club's name is
+  a flex item and a month's name a table's caption, and break-word never lowers their min-content
+  width. The name «Familien- und Freizeitverein …» scrolled every page sideways, by up to 66 px, and in
+  the month overview a month grew to 302 px in a 272 px strip: its name ran under the arrows and
+  Sunday was cut off. With "own" only, the theme's CSS adds
+  `.brand span,.month-grid caption{overflow-wrap:anywhere}` after the face; every other theme is
+  byte for byte as before. The Chromium test visits the home page, a session page (its sign-up
+  form), the page after signing up and a confirmation, in the three heading styles and both text
+  sizes, at 320 px (the page's scrollbars hidden: `clientWidth` is 320) and 1280 px: no sideways
+  scroll, no text in the file past its own content box or under a button or link (the next month
+  peeking into the strip under its arrow, faded, as with every font, is left out), no month wider
+  than its strip, the face loaded and first. Without the caption in the rule it fails.
+- **5060i — no faux bold, measured.** In Chromium at 64 px the generated TTF and its WOFF draw 2,752
+  ink pixels at 400, 750 and 800 under the page's face; the same file declared with no weights draws
+  3,128 at 800 (thickened). The wide font: 7,174 against 7,858. The test fails without
+  `font-weight:100 900`.
+- **5060j — the guard's numbers.** A 388,604-byte WOFF (under 400 KB) whose zero-filled extra table
+  declares a 398,463,124-byte font: FreeType alone opens it in 528 ms and the process grows by
+  380 MB; `read_upload` refuses it at the header in under 0.1 ms and never calls FreeType. At
+  100 MB: 134 ms and 100 MB against nothing.
+- **5060k — the sheet's row.** `font_rows` builds the own row itself (key "own", the label of
+  `HeadingFont.OWN`, the stored name as family; a file without a name shows the label alone), so
+  `Appearance.Font("own")` is never called; the template shows 5037's note in place of «Where to
+  get it» and the licence. The file's address appears only in the preload and the face, never in
+  a link. A stored but unchosen file leaves the sheet byte for byte the same (tested).
+- **5060l — the earlier look's label** is `pgettext_lazy("earlier look", "Headings: Your own font")`
+  like its siblings, not `_()` as 5033 wrote: a module-level dict needs a lazy string, and the
+  context keeps it apart from the editor's «Headings».
+- **5060m — German.** tests/test_german_round95.py holds 5037's ten strings (and «Spielnachmittag
+  für Jung und Alt», already in the catalogue) on the real pages and messages, marked xfail until the
+  main session writes the catalogue; run as English, the same checks pass. Screenshots of the
+  editor with Literata uploaded and of the home page in the wide font at 320 and 1280 px were
+  taken at device scale 2 on the dev server.
