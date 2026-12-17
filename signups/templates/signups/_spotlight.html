@@ -1,4 +1,4 @@
-{% load i18n daywords spotlight %}{% with session=spotlight.0 places_left=spotlight.1 %}{% day_word session as word %}
+{% load i18n daywords spotlight typography %}{% with session=spotlight.0 places_left=spotlight.1 %}{% day_word session as word %}
 {# One link with nothing else to press in it (Ruling 459): the title's, stretched over the card, so its name is the title (Rulings 473, 480c); described by the date and the chips. Ids are fixed: there is one spotlight on a page. #}
 <section class="spotlight{% if theme.layout == "cards" %} spotlight-wide{% endif %}" aria-labelledby="spotlight-heading">
   <h2 id="spotlight-heading"{% if preview_mode %} data-pick="heading" data-pick-label="{% translate 'Font for headings' %}"{% endif %}>{% translate "Not to be missed" %}</h2>
@@ -7,8 +7,8 @@
     <div class="spotlight-text">{# The date line's dot keeps a no-break space after it, so it never ends a line (Ruling 2930). #}
       {# Translators: the date line of the session in the spotlight on the home page, e.g. "Saturday, 19 December 2026 · 10:00–11:30". #}
       <span class="spotlight-when" id="spotlight-when">{% blocktranslate with weekday=session.starts_at|date:"l" day=session.starts_at|date:"DATE_FORMAT" times=session.starts_at|time_range:session.ends_at %}{{ weekday }}, {{ day }} · {{ times }}{% endblocktranslate %}</span>
-      <a class="spotlight-title" id="spotlight-title" href="{% url 'session_detail' session.public_id %}" aria-describedby="spotlight-when{% if word or session.is_example or places_left is not None %} spotlight-chips{% endif %}">{{ session.title }}</a>
-      <span class="meta spotlight-place">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
+      <a class="spotlight-title" id="spotlight-title" href="{% url 'session_detail' session.public_id %}" aria-describedby="spotlight-when{% if word or session.is_example or places_left is not None %} spotlight-chips{% endif %}">{{ session.title|nobreak }}</a>
+      <span class="meta spotlight-place">{% include "signups/icons/pin.svg" %}<span>{{ session.place|nobreak }}</span></span>
       {% if session.fee_text %}<span class="meta spotlight-place">{% include "signups/icons/ticket.svg" %}<span><span class="vh">{% translate "Admission fee" %}: </span>{{ session.fee_text }}</span></span>
       {% endif %}{% if session.description %}<span class="spotlight-description">{{ session.description|one_line|truncatechars:160 }}</span>{% endif %}
       {% include "signups/_session_chips.html" with chips_id="spotlight-chips" %}

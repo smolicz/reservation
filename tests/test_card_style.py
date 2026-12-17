@@ -628,6 +628,23 @@ def before_round_80(html: str) -> str:
     return html
 
 
+LINES_SHEET = '\n  <link rel="stylesheet" href="/static/signups/lines.css">'
+ROOM_KEPT = "Raum\u00a01"  # a_fixed_programme()'s first place, kept together by nobreak
+
+
+def before_round_81(html: str, kept=(ROOM_KEPT,)) -> str:
+    """A page as before round 81: the link to lines.css, right after site.css on every themed
+    page, taken out, and the no-break spaces nobreak puts in ``kept`` (here «Raum 1», the first
+    session's place on its card and on its page) spaces again (Ruling 3605). Each found exactly
+    once, so the hashes still say that nothing else changed."""
+    assert html.count(LINES_SHEET) == 1
+    html = html.replace(LINES_SHEET, "")
+    for words in kept:
+        assert html.count(words) == 1, words
+        html = html.replace(words, words.replace("\u00a0", " "))
+    return html
+
+
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
 def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, layout, dark_mode):
     settings.TIME_ZONE = "Europe/Zurich"
@@ -642,6 +659,7 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
     else:
         html = session_page_before_round_74(html)  # Ruling 2952f
     html = before_round_80(html)  # Ruling 3521
+    html = before_round_81(html)
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
 
 

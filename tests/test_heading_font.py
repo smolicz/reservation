@@ -406,15 +406,28 @@ def email_html(kind, signup=None):
     return messages.build_message(kind, signup or fixed_signup(), note=DEFAULT_NOTE).html
 
 
-PARTY_DOT = re.compile(r"(>Adults: \d+ ·)&nbsp;(Children: \d+</td>)")
+# Round 81 stacks each fact, a label row above its value row, and counts the people as the site
+# does (Ruling 3603): put back as the two cells of one row and fixed_signup()'s «Adults: 1 ·
+# Children: 2», so the snapshots still say that nothing else changed. That is the line as it was
+# before round 74 too: round 74's no-break space after its dot (Ruling 2952f) went with the line,
+# so no step of round 74's is left to undo here (Ruling 3653b).
+STACKED_FACT = re.compile(
+    r'<tr><td style="padding:6px 0 0;(font-family:.*?;)font-size:14px;line-height:1\.5;color:([^;"]*);">'
+    r'(.*?)</td></tr>\n    <tr><td style="padding:0 0 6px;(font-family:.*?;)font-size:16px;line-height:1\.5;'
+    r'color:([^;"]*);text-wrap:pretty;">')
+SIDE_BY_SIDE = (
+    r'<tr><td style="padding:4px 16px 4px 0;\1font-size:14px;line-height:1.5;color:\2;vertical-align:baseline;'
+    r'white-space:nowrap;">\3</td>\n      <td style="padding:4px 0;\4font-size:16px;line-height:1.5;color:\5;'
+    r'vertical-align:baseline;text-wrap:pretty;">')
 
 
-def email_before_round_74(kind, html):
-    """The email as before round 74: the no-break space after the dot of the party line (Ruling
-    2952f) a space again, found exactly once in the emails that state the party and nowhere
-    else, so the hashes still say that nothing else changed."""
-    html, found = PARTY_DOT.subn(r"\1 \2", html)
-    assert found == (kind in (messages.CONFIRM, messages.MOVED_UP, messages.REMINDER))
+def before_round_81(html):
+    html, found = STACKED_FACT.subn(SIDE_BY_SIDE, html)
+    assert found == html.count("Where</td>") * 2 + html.count("Admission fee</td>") + html.count(
+        "Your sign-up</td>"), found
+    if "Your sign-up</td>" in html:
+        assert html.count("1 adult ·\u00a02 children") == 1
+        html = html.replace("1 adult ·\u00a02 children", "Adults: 1 · Children: 2")
     return html
 
 
@@ -422,7 +435,7 @@ def email_before_round_74(kind, html):
 def test_with_same_every_email_is_byte_for_byte_as_before(mail_settings, font):
     set_appearance(font=font, heading_font="same")
     signup = fixed_signup()
-    found = {kind: hashlib.sha256(email_before_round_74(kind, email_html(kind, signup)).encode()).hexdigest()[:16]
+    found = {kind: hashlib.sha256(before_round_81(email_html(kind, signup)).encode()).hexdigest()[:16]
              for kind in KINDS}
     assert found == EMAIL_SNAPSHOTS[font]
 

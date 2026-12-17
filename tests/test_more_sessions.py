@@ -26,14 +26,15 @@ EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 # --- one shared row (Ruling 516) -----------------------------------------------------------
 
 # The home list's <li> contents before round 39, kept only here: the home page must render
-# byte for byte as it did with them.
+# byte for byte as it did with them. Since round 81 with nobreak on the title and the place, as
+# the shared row has them (Ruling 3605); the load renders nothing.
 OLD_ROW = """\
-    <a class="card session-card" href="{% url 'session_detail' session.public_id %}">
+{% load typography %}    <a class="card session-card" href="{% url 'session_detail' session.public_id %}">
       {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}
       <span class="session-text">
-        <strong>{{ session.title }}</strong>
+        <strong>{{ session.title|nobreak }}</strong>
         <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|time_range:session.ends_at }}</span></span>
-        <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
+        <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place|nobreak }}</span></span>
         {% include "signups/_category_labels.html" with labels=session.categories.all card=True %}
         {% include "signups/_session_chips.html" %}
       </span>
@@ -317,7 +318,8 @@ def test_the_section_has_its_heading_the_rows_and_the_way_to_all_sessions(client
     # A row's tile has no transition name (Ruling 577): only the clicked one may fly.
     assert '<time datetime="' in part and 'class="date-tile">' in part
     assert "view-transition-name" not in part
-    assert "<strong>Songs &amp; &lt;games&gt;</strong>" in part and "<span>Hall 2</span>" in part
+    # «Hall 2» kept together (Ruling 3605).
+    assert "<strong>Songs &amp; &lt;games&gt;</strong>" in part and "<span>Hall\u00a02</span>" in part
     assert '<span class="category-label" role="listitem"><i class="dot"' in part and "Music" in part
     assert part.strip().endswith(ALL)
 

@@ -46,7 +46,8 @@ def test_default_page_is_home_with_the_first_three_upcoming_sessions(admin_clien
         make_session(title=f"Evening {n}", starts_at=timezone.now() + timedelta(days=n + 1))
     html = get(admin_client)
     assert "<h1>Upcoming sessions</h1>" in html
-    assert [f"Evening {n}" in html for n in range(5)] == [True, True, True, False, False]
+    # «Evening 0»: a word and a short number, kept together (Ruling 3605).
+    assert [f"Evening\u00a0{n}" in html for n in range(5)] == [True, True, True, False, False]
     assert "Spielnachmittag" not in html
 
 

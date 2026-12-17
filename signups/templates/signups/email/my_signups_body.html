@@ -1,19 +1,19 @@
-{% extends "signups/email/base.html" %}{% load i18n %}
+{% extends "signups/email/base.html" %}{% load i18n typography %}
 {% block content %}
 <p style="margin:0 0 16px;">{% translate "Hello," %}</p>
-{# One compact entry per sign-up, modelled on _facts.html (Rulings 1206, 1225). #}
+{# One compact entry per sign-up, modelled on _facts.html (Rulings 1206, 1225), its facts stacked (Ruling 3603). #}
 {% for entry in entries %}{% with session=entry.session signup=entry.signup %}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 16px;background:{{ palette.bg }};">
 <tr><td style="padding:16px 16px 0;font-family:{{ font_stack }};">
-  <p style="margin:0 0 8px;{% if heading_font_stack != font_stack %}font-family:{{ heading_font_stack }};{% endif %}font-size:18px;line-height:1.3;font-weight:700;color:{{ palette.text }};">{{ session.title }}</p>
+  <p style="margin:0 0 8px;{% if heading_font_stack != font_stack %}font-family:{{ heading_font_stack }};{% endif %}font-size:18px;line-height:1.3;font-weight:700;color:{{ palette.text }};">{{ session.title|nobreak }}</p>
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
-    <tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "When" %}</td>
-      <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{% include "signups/email/_when.txt" %}</td></tr>
-    <tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "Where" %}</td>
-      <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{{ session.place }}</td></tr>
-    <tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "Name" %}</td>
-      <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{{ signup.name }}</td></tr>
-    <tr><td style="padding:4px 16px 4px 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};vertical-align:baseline;white-space:nowrap;">{% translate "Your sign-up" %}</td>
-      <td style="padding:4px 0;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};vertical-align:baseline;text-wrap:pretty;">{% include "signups/_people.html" %}</td></tr>
+    <tr><td style="padding:6px 0 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};">{% translate "When" %}</td></tr>
+    <tr><td style="padding:0 0 6px;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};text-wrap:pretty;">{% include "signups/email/_when.txt" %}</td></tr>
+    <tr><td style="padding:6px 0 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};">{% translate "Where" %}</td></tr>
+    <tr><td style="padding:0 0 6px;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};text-wrap:pretty;">{{ session.place|nobreak }}</td></tr>
+    <tr><td style="padding:6px 0 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};">{% translate "Name" %}</td></tr>
+    <tr><td style="padding:0 0 6px;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};text-wrap:pretty;">{{ signup.name }}</td></tr>
+    <tr><td style="padding:6px 0 0;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};">{% translate "Your sign-up" %}</td></tr>
+    <tr><td style="padding:0 0 6px;font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};text-wrap:pretty;">{% include "signups/_people.html" %}</td></tr>
   </table>
   {% if entry.state %}<p style="margin:8px 0 0;font-size:16px;line-height:1.5;font-weight:700;color:{{ palette.text }};">{{ entry.state }}</p>{% endif %}
   {% include "signups/email/_button.html" with href=entry.link label=entry.label %}

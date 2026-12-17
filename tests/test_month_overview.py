@@ -566,7 +566,9 @@ def test_the_stylesheet_only_with_an_overview_and_before_the_motion_sheet(client
     a_programme()
     html = home(client)
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', html)
-    assert sheets == ["site", "status", "cards", "spotlight", "month", "motion"]  # motion stays last (Ruling 642)
+    # status.css (Ruling 3521), then lines.css (Ruling 3605) right after site.css on every themed
+    # page (Ruling 3653a).
+    assert sheets == ["site", "status", "lines", "cards", "spotlight", "month", "motion"]  # motion stays last (Ruling 642)
 
 
 def test_the_query_count_is_the_same_on_and_off(client, zurich):
@@ -662,7 +664,7 @@ def test_cut_months_are_said_after_the_last_calendar(client, zurich):
     overview = box(html)
     assert overview.count('<table class="month-grid">') == 3 and "June 2030" not in overview
     assert overview.rindex("</table>") < overview.index(f'<p class="hint">{CUT}</p>')
-    assert "In 6" in html  # the list still shows it
+    assert "In\u00a06" in html  # the list still shows it, «In 6» kept together (Ruling 3605)
 
 
 # --- the editor's preview (Rulings 907, 912) ---------------------------------------------------

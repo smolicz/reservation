@@ -6,7 +6,7 @@
 {% translate "The session is full at the moment. When you confirm, you are put on the waiting list." %}{% endif %}
 
 {% include "signups/email/_session.txt" %}
-{% blocktranslate with adults=signup.adults children=signup.children %}Adults: {{ adults }} · Children: {{ children }}{% endblocktranslate %}
+{% translate "Your sign-up" %}: {% include "signups/_people.html" %}
 
 {% translate "If your plans change, deregister or change the numbers here:" %}
 {{ urls.manage }}

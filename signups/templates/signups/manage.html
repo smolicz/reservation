@@ -1,5 +1,5 @@
 {% extends "signups/base.html" %}
-{% load i18n static %}{# Translators: put before the page's title (followed by a space) while the page asks whether to deregister or leave the waiting list. #}
+{% load i18n static typography %}{# Translators: put before the page's title (followed by a space) while the page asks whether to deregister or leave the waiting list. #}
 {% block title %}{% if confirming %}{% translate "Deregister?" %} {% elif numbers.errors or error %}{% translate "Error:" %} {% endif %}{% translate "Your sign-up" %} – {{ session.title }} – {{ club_name }}{% endblock %}
 {% block scripts %}{% if answer_box or answer_text %}<link rel="stylesheet" href="{% static 'signups/answer.css' %}">
 {% endif %}{% if editable %}<script src="{% static 'signups/steppers.js' %}" defer></script>{% endif %}{% endblock %}
@@ -8,7 +8,7 @@
 {% if saved_people %}{# Translators: after changing the numbers of a sign-up. %(people)s is the new numbers, for example "2 adults · 1 child". #}
 <p class="notice notice-ok" id="saved" role="status">{% include "signups/icons/check.svg" %}<span>{% blocktranslate with people=saved_people %}Saved: {{ people }}{% endblocktranslate %}</span></p>{% endif %}
 <div class="card">
-  <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title }}</a></p>
+  <p class="title"><a href="{% url 'session_detail' session.public_id %}">{{ session.title|nobreak }}</a></p>
   {% include "signups/_session_facts.html" %}
   <div class="status">
     {% if signup.status == "confirmed" %}
@@ -61,8 +61,8 @@
     {% if confirming %}
     {# The question before deregistering takes the section's place; steppers.js focuses its heading (Rulings 603, 604, 613, 617-619). #}
     <section class="card confirm-leave" id="deregister" aria-labelledby="deregister-heading">{% if signup.status == "waiting" %}{# Translators: the question before leaving the waiting list, as a heading. The session's title goes between the quotes. #}
-      <h2 id="deregister-heading" tabindex="-1" data-focus>{% blocktranslate with session=session.title %}Leave the waiting list for “{{ session }}”?{% endblocktranslate %}</h2>{% else %}{# Translators: the question before deregistering, as a heading. The session's title goes between the quotes. #}
-      <h2 id="deregister-heading" tabindex="-1" data-focus>{% blocktranslate with session=session.title %}Deregister from “{{ session }}”?{% endblocktranslate %}</h2>{% endif %}
+      <h2 id="deregister-heading" tabindex="-1" data-focus>{% blocktranslate with session=session.title|nobreak %}Leave the waiting list for “{{ session }}”?{% endblocktranslate %}</h2>{% else %}{# Translators: the question before deregistering, as a heading. The session's title goes between the quotes. #}
+      <h2 id="deregister-heading" tabindex="-1" data-focus>{% blocktranslate with session=session.title|nobreak %}Deregister from “{{ session }}”?{% endblocktranslate %}</h2>{% endif %}
       {% if late_warning %}<p class="notice notice-warn" data-late-warning>{% include "signups/icons/alert.svg" %}<span>{% blocktranslate with hours=session.cutoff_hours %}The session starts in less than {{ hours }} hours. You can still deregister, but it will be recorded as a late cancellation.{% endblocktranslate %}</span></p>{% endif %}
       <p>{% if signup.status == "waiting" %}{% translate "You lose your number on the waiting list." %}{% elif signup.status == "pending" %}{# Translators: under the question before deregistering a sign-up not confirmed yet: what deregistering will do. #}
         {% translate "Your sign-up is cancelled." %}{% elif places_go_on %}{% translate "Your places go to the next family on the waiting list. If you sign up again, you join the end of the waiting list." %}{% else %}{% translate "Your places become free for other families." %}{% endif %}</p>

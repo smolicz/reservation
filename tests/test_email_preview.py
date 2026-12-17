@@ -57,7 +57,7 @@ def test_preview_uses_the_colour_from_the_query_string(admin_client):
     assert light.accent in html
     assert build_palettes("#1f6f5c")[0].accent not in html
     assert "Anna" in html and "Spielnachmittag" in html
-    assert "Adults: 2" in html or "Erwachsene: 2" in html
+    assert "2 adults" in html or "2 Erwachsene" in html  # the site's words (Ruling 3603)
 
 
 def test_preview_links_go_nowhere(admin_client):

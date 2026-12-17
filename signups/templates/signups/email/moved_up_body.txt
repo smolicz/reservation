@@ -3,7 +3,7 @@
 {% translate "A place has become free and it is yours: you are now signed up for this session." %}
 
 {% include "signups/email/_session.txt" %}
-{% blocktranslate with adults=signup.adults children=signup.children %}Adults: {{ adults }} · Children: {{ children }}{% endblocktranslate %}
+{% translate "Your sign-up" %}: {% include "signups/_people.html" %}
 
 {% translate "If you cannot come after all, please deregister so the next family can have the place:" %}
 {{ urls.manage }}

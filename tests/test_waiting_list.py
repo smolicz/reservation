@@ -318,7 +318,7 @@ def test_moved_up_email_says_the_place_is_theirs():
     for text in (
         "Hello Anna,",
         "A place has become free and it is yours: you are now signed up for this session.",
-        "Adults: 1 · Children: 1",
+        "Your sign-up: 1 adult ·\u00a01 child",  # as on the site (Ruling 3603)
         "If you cannot come after all, please deregister so the next family can have the place:",
         f"/m/{su.token}/",
         "Please note: deregistering less than 24 hours before the start",

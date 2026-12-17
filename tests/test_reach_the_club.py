@@ -512,7 +512,7 @@ from django.template.loader import render_to_string  # noqa: E402
 from modules.notifications import EmailNotifier, Message, NotificationError  # noqa: E402
 from signups import messages  # noqa: E402
 from tests.test_email_html import DEFAULT_NOTE, GOLDEN, KINDS, fixed_signup  # noqa: E402
-from tests.test_heading_font import EMAIL_SNAPSHOTS, email_before_round_74  # noqa: E402
+from tests.test_heading_font import EMAIL_SNAPSHOTS, before_round_81  # noqa: E402
 
 QUESTIONS = "Questions? Just reply to this email."
 
@@ -610,7 +610,7 @@ def test_without_an_email_every_html_email_is_byte_for_byte_as_before(mail_setti
     """The 21 pinned emails (round 28's snapshots) stay as they were."""
     set_appearance(font=font, heading_font="same", links=LINKS)
     signup = fixed_signup()
-    found = {kind: hashlib.sha256(email_before_round_74(kind, build(kind, signup).html).encode()).hexdigest()[:16]
+    found = {kind: hashlib.sha256(before_round_81(build(kind, signup).html).encode()).hexdigest()[:16]
              for kind in KINDS}
     assert found == EMAIL_SNAPSHOTS[font]
 

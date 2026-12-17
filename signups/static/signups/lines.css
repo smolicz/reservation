@@ -1,0 +1,3 @@
+/* Lines that break well (Ruling 3605): titles balanced, never hyphenated; body text keeps
+   site.css's hyphens; an overlong word still breaks, only without a hyphen. */
+h1, h2, h3, .session-text strong, .spotlight-title, .title { -webkit-hyphens: manual; hyphens: manual; text-wrap: balance; }

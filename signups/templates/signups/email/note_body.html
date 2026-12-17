@@ -1,7 +1,7 @@
-{% extends "signups/email/base.html" %}{% load i18n %}
+{% extends "signups/email/base.html" %}{% load i18n typography %}
 {% block content %}
 <p style="margin:0 0 16px;">{% blocktranslate with name=signup.name %}Hello {{ name }},{% endblocktranslate %}</p>
-<p style="margin:0 0 12px;">{% blocktranslate with club=club_name title=session.title %}A note from {{ club }} about «{{ title }}»:{% endblocktranslate %}</p>
+<p style="margin:0 0 12px;">{% blocktranslate with club=club_name title=session.title|nobreak %}A note from {{ club }} about «{{ title }}»:{% endblocktranslate %}</p>
 {# The organiser's own words: escaped, line breaks as <br> (classic Outlook ignores pre-line), links not made clickable. A pasted long link wraps inside the box, so the email never gets wider than the phone. #}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;"><tr><td style="padding:14px 16px;border:1px solid {{ palette.border }};font-family:{{ font_stack }};font-size:16px;line-height:1.5;color:{{ palette.text }};word-wrap:break-word;overflow-wrap:anywhere;word-break:break-word;">{{ note|linebreaksbr }}</td></tr></table>
 {# A waiting family has no place yet: the waiting list's own words say so (Ruling 249). #}

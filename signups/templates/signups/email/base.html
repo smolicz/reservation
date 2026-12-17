@@ -1,4 +1,4 @@
-{% load i18n %}<!DOCTYPE html>
+{% load i18n typography %}<!DOCTYPE html>
 <html lang="{{ lang }}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,7 +21,7 @@
       {% block content %}{% endblock %}
     </td></tr>
     <tr><td style="padding:16px 28px 24px;font-family:{{ font_stack }};font-size:14px;line-height:1.5;color:{{ palette.muted }};border-top:1px solid {{ palette.border }};">
-      {% if contact_email %}{% translate "Questions? Just reply to this email." %}<br>{% endif %}{{ club_name }}<br>{% block why %}{% blocktranslate with title=session.title %}You are receiving this email because this address was used to sign up for {{ title }}.{% endblocktranslate %}{% endblock %}
+      {% if contact_email %}{% translate "Questions? Just reply to this email." %}<br>{% endif %}{{ club_name }}<br>{% block why %}{% blocktranslate with title=session.title|nobreak %}You are receiving this email because this address was used to sign up for {{ title }}.{% endblocktranslate %}{% endblock %}
     </td></tr>
   </table>
   <!--[if mso]></td></tr></table><![endif]-->

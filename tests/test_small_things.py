@@ -218,3 +218,226 @@ def test_on_a_phone_the_next_month_fades_and_the_arrows_sit_by_the_caption(clien
     # before where it peeks in.
     assert end["next"] == "true" and end["back"] is None
     assert end["fades"] == ([32, 0] if width == 390 else [0, 0]), end
+
+
+# ---- 3 and 5. The email on a phone (Ruling 3603); lines that break well (Ruling 3605) ----
+
+NB = "\u00a0"
+LONG = "Summer camp – sign-up evening"
+ROOM = "Community hall, room 2"
+LONG_KEPT = "Summer camp" + NB + "– sign-up evening"
+ROOM_KEPT = "Community hall, room" + NB + "2"
+
+
+def nobreak(value):
+    from signups.templatetags.typography import nobreak
+
+    return nobreak(value)
+
+
+@pytest.mark.parametrize("text, kept", [
+    ("Sommerlager – Anmeldung", "Sommerlager" + NB + "– Anmeldung"),  # en dash
+    ("Sommerlager — Anmeldung", "Sommerlager" + NB + "— Anmeldung"),  # em dash
+    ("Sommerlager - Anmeldung", "Sommerlager" + NB + "- Anmeldung"),  # a typed hyphen
+    ("Kirchgemeindehaus, Saal 2", "Kirchgemeindehaus, Saal" + NB + "2"),
+    ("Raum 12, 1. Stock", "Raum" + NB + "12, 1. Stock"),
+    ("Gebäude 123.", "Gebäude" + NB + "123."),
+    ("Kurs 3 – Teil 2", "Kurs" + NB + "3" + NB + "– Teil" + NB + "2"),
+    ("Fest 2026", "Fest 2026"),  # a year is not a short number
+    ("Saal 2a", "Saal 2a"),
+    ("Eltern-Kind-Turnen", "Eltern-Kind-Turnen"),  # a hyphen inside a word
+    ("Sommer -Fest", "Sommer -Fest"),
+    ("Tag 1 2", "Tag" + NB + "1 2"),  # only after a word
+    ("", ""),
+])
+def test_nobreak_keeps_a_dash_and_a_short_number_with_the_word_before(text, kept):
+    assert nobreak(text) == kept
+
+
+def test_nobreak_escapes_what_it_is_given_and_marks_it_safe():
+    from django.utils.safestring import SafeData, mark_safe
+
+    out = nobreak('<b>"Saal 2" & Raum 3</b>')
+    assert isinstance(out, SafeData)
+    assert out == "&lt;b&gt;&quot;Saal" + NB + "2&quot; &amp; Raum" + NB + "3&lt;/b&gt;"
+    assert nobreak("Tom's & Jerry's – 'x'") == "Tom&#x27;s &amp; Jerry&#x27;s" + NB + "– &#x27;x&#x27;"
+    # Already safe: not escaped again.
+    assert nobreak(mark_safe("<i>A</i> – B")) == "<i>A</i>" + NB + "– B"
+
+
+def page(client, url, headers=EN):
+    response = client.get(url, **headers)
+    assert response.status_code == 200, url
+    return response.content.decode()
+
+
+def title_tag(html):
+    return re.search(r"<title>(.*?)</title>", html, re.S).group(1)
+
+
+def test_titles_and_places_keep_together_on_the_home_page(client):
+    set_appearance(layout="cards")
+    make_session(title="Lantern evening", starts_at=timezone.now() + timedelta(days=1))
+    make_session(title=LONG, place=ROOM, spotlight=True, starts_at=timezone.now() + timedelta(days=2))
+    html = page(client, "/")
+    assert f"<strong>{LONG_KEPT}</strong>" in html  # the card
+    assert f'id="spotlight-title" href=' in html and f">{LONG_KEPT}</a>" in html  # the spotlight
+    assert html.count(f"<span>{ROOM_KEPT}</span>") == 2  # the card's place and the spotlight's
+    assert LONG not in html.replace(LONG_KEPT, "") and ROOM not in html.replace(ROOM_KEPT, "")
+
+
+def test_titles_and_places_keep_together_on_the_session_pages(client):
+    from tests.factories import make_signup
+
+    session = make_session(title=LONG, place=ROOM)
+    make_session(title="Kurs 3 – Teil 2", place="Raum 12", starts_at=timezone.now() + timedelta(days=9))
+    html = page(client, f"/s/{session.public_id}/")
+    assert f"<h1>{LONG_KEPT}</h1>" in html
+    assert f"<span>{ROOM_KEPT} <a class=\"map-link\"" in html  # the facts
+    assert "Kurs" + NB + "3" + NB + "– Teil" + NB + "2" in html  # «More sessions»
+    # Never in the page's title, its link preview or the text it shares.
+    assert NB not in title_tag(html)
+    assert f'data-title="{LONG}"' in html and NB not in re.search(r'data-text="([^"]*)"', html).group(1)
+    assert NB not in "".join(re.findall(r'<meta [^>]*content="([^"]*)"', html))
+    ics = client.get(f"/s/{session.public_id}/calendar.ics").content.decode()
+    assert NB not in ics and LONG in ics
+    sent = page(client, f"/s/{session.public_id}/sent/")
+    assert f">{LONG_KEPT}</a></p>" in sent and NB not in title_tag(sent)
+    signup = make_signup(session)
+    for name in ("confirm", "manage"):
+        shown = page(client, f"/{name[0]}/{signup.token}/")
+        assert f'<p class="title"><a href="/s/{session.public_id}/">{LONG_KEPT}</a></p>' in shown, name
+        assert NB not in title_tag(shown), name
+
+
+def test_the_question_before_deregistering_keeps_the_title_together(client):
+    from tests.factories import make_signup
+
+    signup = make_signup(make_session(title=LONG, place=ROOM))
+    html = client.post(f"/m/{signup.token}/", {"action": "cancel"}, **EN).content.decode()
+    assert f"“{LONG_KEPT}”?</h2>" in html
+
+
+def email_signup(**values):
+    from tests.test_email_html import fixed_signup
+
+    signup = fixed_signup(**values)
+    signup.session.title, signup.session.place = LONG, ROOM
+    signup.session.save()
+    return signup
+
+
+@pytest.fixture
+def english(settings):
+    """As tests/test_email_html.py's: the golden emails' settings."""
+    settings.LANGUAGE_CODE = "en"
+    settings.SITE_URL = "https://club.example"
+    settings.CLUB_NAME = "Family Club"
+    return settings
+
+
+def test_the_html_email_keeps_titles_and_places_together_the_text_does_not(english):
+    from signups import messages
+
+    signup = email_signup()
+    message = messages.build_message(messages.CONFIRM, signup)
+    assert LONG_KEPT in message.html and ROOM_KEPT in message.html
+    # Shown: the card's title and place, the footer's line; not the hidden preview line (as the subject).
+    shown = re.sub(r'<div style="display:none;.*?</div>', "", message.html.split("<body", 1)[1], flags=re.S)
+    assert LONG not in shown.replace(LONG_KEPT, "") and ROOM not in shown.replace(ROOM_KEPT, "")
+    assert f"sign up for {LONG_KEPT}." in shown
+    assert NB not in message.subject and LONG in message.body and ROOM in message.body
+    assert NB + "–" not in message.body and "room" + NB not in message.body
+    note = messages.build_message(messages.NOTE, signup, note="Bring shoes.")
+    assert f"«{LONG_KEPT}»:" in note.html
+
+
+def facts_table(html):
+    """The facts' inner table of a confirmation email."""
+    return re.search(r'<table role="presentation"[^>]*>\s*<tr><td style="padding:6px 0 0;.*?</table>', html, re.S).group(0)
+
+
+def test_each_fact_is_a_label_row_above_a_value_row(english):
+    from signups import messages
+
+    html = messages.build_message(messages.CONFIRM, email_signup()).html
+    assert "<style" not in html  # a mail may not carry a style sheet: no media query
+    table = facts_table(html)
+    assert "white-space:nowrap" not in table
+    rows = re.findall(r"<tr><td style=\"([^\"]*)\">(.*?)</td></tr>", table, re.S)
+    labels = [text for style, text in rows if "padding:6px 0 0;" in style]
+    assert labels == ["When", "Where", "Admission fee", "Your sign-up"]
+    for (label_style, _label), (value_style, _value) in zip(rows[::2], rows[1::2]):
+        assert "padding:6px 0 0;" in label_style and "font-size:14px;" in label_style
+        assert "padding:0 0 6px;" in value_style and "font-size:16px;" in value_style
+    assert len(rows) == 8
+    assert rows[-1][1] == "1 adult ·" + NB + "2 children"
+
+
+@pytest.mark.parametrize("kind", ["confirm", "moved_up", "reminder"])
+def test_the_counts_read_as_on_the_site_in_both_parts(english, kind):
+    from signups import messages
+
+    message = messages.build_message(kind, email_signup(adults=2, children=1))
+    assert "2 adults ·" + NB + "1 child" in message.html
+    assert "\nYour sign-up: 2 adults ·" + NB + "1 child\n" in message.body
+    assert "Adults:" not in message.body and "Adults:" not in message.html
+
+
+def test_the_my_signups_email_has_the_same_rows():
+    from signups import messages
+    from tests.factories import make_signup
+
+    signup = make_signup(make_session(title=LONG, place=ROOM), adults=1, children=2)
+    html = messages.build_my_signups([signup], 0, "en").html
+    assert "<style" not in html and "white-space:nowrap" not in html
+    assert LONG_KEPT in html and ROOM_KEPT in html
+    labels = re.findall(r'<tr><td style="padding:6px 0 0;[^"]*">([^<]*)</td></tr>', html)
+    assert labels == ["When", "Where", "Name", "Your sign-up"]
+
+
+def test_the_german_email_counts_in_words(settings):
+    from signups import messages
+    from django.utils import translation
+    from tests.test_email_html import fixed_signup
+
+    settings.LANGUAGE_CODE = "de"
+    with translation.override("de"):
+        message = messages.build_message(messages.CONFIRM, fixed_signup(adults=2, children=1))
+    assert "2 Erwachsene ·" + NB + "1 Kind" in message.html
+    assert "2 Erwachsene ·" + NB + "1 Kind\n" in message.body
+
+
+LINES_CSS = STATIC / "lines.css"
+LINES_RULE = ("h1, h2, h3, .session-text strong, .spotlight-title, .title "
+              "{ -webkit-hyphens: manual; hyphens: manual; text-wrap: balance; }")
+
+
+def test_lines_css_balances_titles_without_hyphens():
+    css = LINES_CSS.read_text(encoding="utf-8")
+    assert LINES_RULE in css
+    assert len(LINES_CSS.read_bytes()) <= 300
+
+
+def links_after_site_css(html):
+    head = html[:html.index("</head>")]
+    links = re.findall(r'<link rel="stylesheet" href="([^"]+)"', head)
+    return links[links.index("/static/signups/site.css") + 1]
+
+
+def test_lines_css_comes_right_after_site_css_on_every_themed_page(client):
+    session = make_session(title=LONG)
+    for url in ("/", f"/s/{session.public_id}/", "/my/"):
+        html = page(client, url)
+        assert html.count("/static/signups/lines.css") == 1, url
+        assert links_after_site_css(html) == "/static/signups/lines.css", url
+    missing = client.get("/s/nothing-here/", **EN)
+    assert missing.status_code == 404
+    assert links_after_site_css(missing.content.decode()) == "/static/signups/lines.css"
+
+
+def test_the_500_page_has_no_lines_css():
+    from django.template.loader import get_template
+
+    assert "lines.css" not in get_template("500.html").render()
+

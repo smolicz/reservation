@@ -222,10 +222,13 @@ def test_the_preview_links_the_sheet_and_the_script_after_site_css(admin_client,
     site = '<link rel="stylesheet" href="/static/signups/site.css">'
     status = '<link rel="stylesheet" href="/static/signups/status.css">'
     assert head.index(site) < head.index(SHEET) < head.index(SCRIPT_TAG)
-    # Not in the scripts block, which each page fills: right after site.css and the status
-    # chips' sheet, which comes with it (Ruling 3521).
+    # Not in the scripts block, which each page fills: right after site.css, the status chips'
+    # sheet, which comes with it (Ruling 3521), and lines.css, which comes right after those on
+    # every themed page (Rulings 3605, 3653a).
+    lines = '<link rel="stylesheet" href="/static/signups/lines.css">'
     assert head[head.index(site) + len(site):].lstrip().startswith(status)
-    assert head[head.index(status) + len(status):].lstrip().startswith(SHEET)
+    assert head[head.index(status) + len(status):].lstrip().startswith(lines)
+    assert head[head.index(lines) + len(lines):].lstrip().startswith(SHEET)
 
 
 def test_the_email_preview_has_none(admin_client):

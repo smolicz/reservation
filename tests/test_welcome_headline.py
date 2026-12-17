@@ -335,10 +335,13 @@ def test_the_sheet_comes_before_the_tint_and_after_cover_css(client):
     make_session(title="Soon", spotlight=True)
     make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(home(client)))
-    assert sheets == ["site", "status", "cards", "spotlight", "month", "cover", "welcome", "tint", "edge", "motion"]
+    # status.css (Ruling 3521), then lines.css (Ruling 3605) right after site.css on every themed
+    # page (Ruling 3653a).
+    assert sheets == ["site", "status", "lines", "cards", "spotlight", "month", "cover", "welcome", "tint", "edge",
+                      "motion"]
     set_appearance(cover_tint="none", cover_style="band")
     sheets = re.findall(r'<link rel="stylesheet" href="[^"]*/signups/(\w+)\.css">', head(home(client)))
-    assert sheets == ["site", "status", "cards", "spotlight", "month", "welcome", "edge", "motion"]
+    assert sheets == ["site", "status", "lines", "cards", "spotlight", "month", "welcome", "edge", "motion"]
 
 
 def test_other_pages_never_show_it(client):

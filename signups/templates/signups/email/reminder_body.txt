@@ -3,7 +3,7 @@
 {% translate "A reminder: you have a place in this session." %}
 
 {% include "signups/email/_session.txt" %}
-{% blocktranslate with adults=signup.adults children=signup.children %}Adults: {{ adults }} · Children: {{ children }}{% endblocktranslate %}
+{% translate "Your sign-up" %}: {% include "signups/_people.html" %}
 
 {% blocktranslate with day=session.cutoff_at|date:"l" date=session.cutoff_at|date:"DATE_FORMAT" time=session.cutoff_at|date:"H:i" %}If you cannot come, please deregister by {{ day }}, {{ date }}, {{ time }}, so the next family can have the place:{% endblocktranslate %}
 {{ urls.manage }}

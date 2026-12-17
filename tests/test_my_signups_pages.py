@@ -349,7 +349,8 @@ def test_each_entry_names_the_sign_up_in_both_parts(client):
     [email] = mail.outbox
     assert "Name: Familie Huber\nYour sign-up: " in email.body
     html = email.alternatives[0][0]
-    assert re.search(r">Name</td>\s*<td[^>]*>Familie Huber</td></tr>\s*<tr><td[^>]*>Your sign-up</td>", html)
+    # Each fact a label row above its value (Ruling 3603).
+    assert re.search(r">Name</td></tr>\s*<tr><td[^>]*>Familie Huber</td></tr>\s*<tr><td[^>]*>Your sign-up</td>", html)
 
 
 @pytest.mark.django_db

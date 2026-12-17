@@ -8,12 +8,12 @@ It reads only what it is given, never the theme or an outer loop:
 - eager: a picture card's picture loads at once (the home page's first three);
 - still: the date tile has no transition name (the session page's rows, Ruling 577): a
   name there would match the same session on the next page, so it would fly unclicked.
-{% endcomment %}{% load i18n daywords %}<a class="card session-card" href="{% url 'session_detail' session.public_id %}">
+{% endcomment %}{% load i18n daywords typography %}<a class="card session-card" href="{% url 'session_detail' session.public_id %}">
       {% if still %}{% include "signups/_date_tile.html" with when=session.starts_at vt_name="" %}{% else %}{% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}{% endif %}
       <span class="session-text">
-        <strong>{{ session.title }}</strong>
+        <strong>{{ session.title|nobreak }}</strong>
         <span class="meta">{% include "signups/icons/clock.svg" %}<span>{{ session.starts_at|time_range:session.ends_at }}</span></span>
-        <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place }}</span></span>
+        <span class="meta">{% include "signups/icons/pin.svg" %}<span>{{ session.place|nobreak }}</span></span>
         {% if session.fee_text %}<span class="meta">{% include "signups/icons/ticket.svg" %}<span><span class="vh">{% translate "Admission fee" %}: </span>{{ session.fee_text }}</span></span>
         {% endif %}{% include "signups/_category_labels.html" with labels=session.categories.all card=True %}
         {% if chips == "all" %}{% include "signups/_session_chips.html" %}{% endif %}
