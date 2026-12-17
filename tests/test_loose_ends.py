@@ -374,3 +374,21 @@ def test_on_the_sheet_a_small_swatchs_copy_sits_under_its_code(admin_client, loo
             assert sub["copyHeight"] >= 44 and sub["codeHeight"] < 24, (where, sub)
         assert seen["scrollWidth"] <= seen["clientWidth"], where
 
+
+# --- task 5: the bar's comment says «fixed» (Rulings 5105, 5134) ---------------------------------
+
+SESSION_DETAIL = ROOT / "signups/templates/signups/session_detail.html"
+BAR_COMMENT = ("{# The sign-up bar: open or full, never in the preview (Rulings 627, 722); on narrow screens it is "
+               "fixed at the screen's foot while the form is still below (Rulings 4606, 4661b). Its dot keeps with "
+               "what follows (Rulings 2930, 2952f). #}")
+
+
+def test_the_bars_comment_says_it_is_fixed():
+    """Since round 91 the bar is position: fixed, not sticky (Ruling 5105); the template keeps its
+    lines and the comment renders nothing."""
+    source = SESSION_DETAIL.read_text(encoding="utf-8")
+    assert "sticks" not in source
+    (line,) = [line for line in source.splitlines() if "The sign-up bar:" in line]
+    assert line.startswith(BAR_COMMENT + "{% if show_signup_bar %}")
+    assert source.count("\n") == 89
+
