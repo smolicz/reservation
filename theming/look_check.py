@@ -15,14 +15,15 @@ from signups.views import home_cards, upcoming_sessions
 from theming.forms import AppearanceForm
 from theming.models import Appearance
 from theming.palette import colour_distance, normalize_hex
-from theming.theme import cover_style_of, second_colour_of
+from theming.theme import cover_style_of, second_colour_of, theme_from
 
 # A cover is kept at up to 1600 pixels wide (signups.pictures.LARGE); below this it is soft on a
 # laptop (Ruling 3303).
 SOFT_COVER = 1200
-# The logo shows 40 px high beside the name and 56 px alone; sharp screens use twice as many
-# pixels (Rulings 3304, 3327).
-LOGO_NEED, LOGO_ALONE_NEED = 80, 112
+# Sharp screens use twice as many pixels as the logo is shown high, where it shows largest
+# (Rulings 3304, 3327, 3352c): the welcome card 72 px, else alone in the header 56 px, else the
+# emails 48 px (beside the name in the header 40 px).
+LOGO_WELCOME_NEED, LOGO_ALONE_NEED, LOGO_NEED = 144, 112, 96
 LOGO_TYPES = ("image/png", "image/jpeg", "image/webp")  # what the upload takes
 # Closer than this in OKLab, the second colour hardly shows beside the club colour; the
 # ready-made two-colour styles measure 0.300-0.329 (Ruling 3329).
@@ -44,6 +45,16 @@ def _field(name: str) -> tuple[str, str]:
     """A link to an editor field: its own label, in the active language, and its id (Ruling
     3324). The admin gives every field the id ``id_<name>``."""
     return str(AppearanceForm.base_fields[name].label), f"#id_{name}"
+
+
+def _logo_need(appearance: Appearance) -> int:
+    """The pixels high the logo needs to stay sharp where it shows largest (Ruling 3352c). The
+    welcome card is the home page's own: the theme built from the saved look, as the page
+    builds it, decides whether it is shown and shows the logo (Rulings 438, 2905, 2925)."""
+    theme = theme_from(appearance)
+    if theme.show_welcome_card and theme.welcome_logo:
+        return LOGO_WELCOME_NEED
+    return LOGO_ALONE_NEED if theme.logo_alone else LOGO_NEED
 
 
 def look_check(appearance: Appearance, now, *, sessions_link: bool = True) -> list[Tip]:
@@ -70,9 +81,9 @@ def look_check(appearance: Appearance, now, *, sessions_link: bool = True) -> li
             "The cover picture is %(width)s pixels wide, so it looks soft on a laptop. A landscape "
             "picture at least 1600 pixels wide stays sharp."
         ) % {"width": width}, (_field("cover_upload"),)))
-    # 3304, 3327: a soft logo. A height of 0 is not known.
-    need = LOGO_ALONE_NEED if appearance.logo_alone else LOGO_NEED
-    if appearance.logo_type in LOGO_TYPES and 0 < appearance.logo_height < need:
+    # 3304, 3327, 3352c: a soft logo, where it shows largest. A height of 0 is not known.
+    need = _logo_need(appearance) if appearance.logo_type in LOGO_TYPES else 0
+    if 0 < appearance.logo_height < need:
         found.append(Tip("logo", gettext(
             # Translators: a tip at the top of the Appearance editor; both are numbers of pixels.
             # Sharp screens are those of most phones and laptops, which draw each pixel of a

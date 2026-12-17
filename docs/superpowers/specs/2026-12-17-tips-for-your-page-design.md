@@ -278,3 +278,10 @@ every script and the locale are unchanged. Eight new msgids (3350p).
   picture, or choose the list.»; the plural «%(count)s of the %(total)s cards on the home
   page have no picture, so they show a coloured panel. Add pictures, or choose the list.».
   The old pair goes; the German tests of the new pair wait for the main session.
+- **3352j — the welcome card as the page decides it.** `look_check` builds the theme of the
+  saved look with `theme_from` (the page's own builder, without today's plan, as the box speaks
+  of the saved look) and reads `show_welcome_card` and `welcome_logo` from it: 144 when both,
+  else 112 with `logo_alone`, else 96. No query; only with a logo of a type the upload takes. A
+  test renders the home page for each case and finds the logo in its welcome card exactly
+  where the tip asks for 144. The constants are `LOGO_WELCOME_NEED`, `LOGO_ALONE_NEED` and
+  `LOGO_NEED` (144, 112, 96).

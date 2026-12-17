@@ -423,27 +423,58 @@ def test_a_wide_portrait_or_beside_cover_is_no_tip(width, height, style, values)
     assert "cover" not in keys(tips(cover(width, height, style, **values)))
 
 
-# 3304 / 3327 — a soft logo
+# 3304 / 3327, 3352c — a soft logo, measured by its largest place
 
-@pytest.mark.parametrize("logo_type, height, alone, need", [
-    ("image/png", 79, False, 80), ("image/jpeg", 40, False, 80), ("image/webp", 1, False, 80),
-    ("image/png", 111, True, 112), ("image/png", 80, True, 112),
-])
-def test_a_logo_lower_than_twice_its_shown_height_is_a_tip(logo_type, height, alone, need):
-    tip = one(tips(a_look(logo_type=logo_type, logo_height=height, logo_alone=alone)), "logo")
-    assert tip.text == (f"The logo is {height} pixels high, so it looks soft on sharp screens. "
+WIDE_COVER = {"cover_width": 1600, "cover_height": 600}  # no tip of its own
+# Where the logo shows largest, and twice that: the welcome card 72 px high, the header 56 px with
+# the logo alone, else the emails 48 px (the header beside the name 40 px).
+LOGO_PLACES = [
+    ({"welcome_text": "Hello"}, 144),  # the welcome card, for its text
+    (WIDE_COVER, 144),  # the welcome card over the cover, for the logo
+    ({**WIDE_COVER, "cover_style": "beside"}, 144),  # the card that holds the picture beside
+    ({"logo_alone": True}, 112),
+    ({"logo_alone": True, "welcome_text": "Hello", **WIDE_COVER}, 112),  # the card leaves it out
+    ({}, 96),  # the header beside the name and the emails
+]
+
+
+@pytest.mark.parametrize("logo_type", ["image/png", "image/jpeg", "image/webp"])
+@pytest.mark.parametrize("values, need", LOGO_PLACES)
+def test_a_logo_lower_than_twice_its_largest_place_is_a_tip(logo_type, values, need):
+    tip = one(tips(a_look(logo_type=logo_type, logo_height=need - 1, **values)), "logo")
+    assert tip.text == (f"The logo is {need - 1} pixels high, so it looks soft on sharp screens. "
                         f"Use one at least {need} pixels high.")
     assert tip.links == (("Logo", "#id_logo_upload"),)
 
 
+@pytest.mark.parametrize("values, need", LOGO_PLACES)
+def test_a_logo_twice_as_high_as_its_largest_place_is_no_tip(values, need):
+    assert "logo" not in keys(tips(a_look(logo_type="image/png", logo_height=need, **values)))
+
+
+def test_a_very_low_logo_is_a_tip():
+    assert "logo" in keys(tips(a_look(logo_type="image/webp", logo_height=1)))
+
+
 @pytest.mark.parametrize("logo_type, height, alone", [
-    ("image/png", 80, False), ("image/png", 112, True), ("image/jpeg", 2000, True),
+    ("image/jpeg", 2000, True),
     ("image/png", 0, False),  # a header that could not be read: not known
     ("", 40, False),  # no logo, whatever the row says
     ("image/svg+xml", 40, False),  # never uploaded: written some other way
 ])
 def test_a_sharp_unknown_or_missing_logo_is_no_tip(logo_type, height, alone):
     assert "logo" not in keys(tips(a_look(logo_type=logo_type, logo_height=height, logo_alone=alone)))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("values, need", LOGO_PLACES)
+def test_the_home_pages_welcome_card_shows_the_logo_where_it_needs_144(client, values, need):
+    """3352c: the welcome card as the home page decides it (Ruling 2905's `welcome_logo`, the card
+    shown): it shows the logo exactly where the tip asks for 144 pixels."""
+    set_appearance(logo=picture((300, 100)), logo_type="image/png", logo_height=100, **values)
+    html = client.get("/", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    card = re.search(r'<section class="card welcome[^"]*"[^>]*>(.*?)</section>', html, re.S)
+    assert (card is not None and '<img src="/brand/logo' in card.group(1)) is (need == 144)
 
 
 # 3305 / 3328, 3352b — cards without pictures, counted as the home page draws them
