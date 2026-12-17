@@ -297,3 +297,125 @@ New: `header_of` (all of: stored second with/without colour, unknown value, stor
 Not suite tests (as Ruling 3750e): Chromium measurements of the band, wave edge + notice band + cover (soft and duo) in light and dark for #f2b705 and #1f4e8c, white plate on the band, and the editor with the real page (not done here).
 
 What I did not do: no Chromium run on the real pages (the change is not built; the two HTML facts of 4026 and the script were checked on mock markup), no server started, no file written outside `bc85/`.
+
+## 4. What the builder decided (Rulings 4050a–4050r)
+
+Built on round 84 (65ffa89), test-first, one commit per plan task. Measured in Chromium on the
+dev server with a migrated copy of the check database (the notice «Sommerpause …», paper, the
+wave edge and the dots, bold cards, the cover as a band tinted «duo»), at a device pixel ratio of
+2; the band, its words and the notice band as the pages drew them:
+
+| Look | Mode | Band | Words | Words : band | Band : notice band | Band : page | theme-color |
+|---|---|---|---|---|---|---|---|
+| club #f2b705, second #1f4e8c | light | #1f4e8c | #ffffff | 8.31 | 7.72 | 7.63 | #1f4e8c |
+| club #f2b705, second #1f4e8c | dark | #1f4e8c | #e7ecea | 6.96 | 1.94 (the cards' colour) | 2.17 | #1f4e8c |
+| club #1f4e8c, second #f2b705 | light | #f2b705 | #0b0f10 | 10.60 | 1.50 | 1.67 | #f2b705 |
+| club #1f4e8c, second #f2b705 | dark | #6d5000 | #e7ecea | 6.29 | 2.15 (the cards' colour) | 2.41 | #6d5000 |
+
+The same at 390 and 1280 px; nothing scrolls sideways; axe (WCAG 2.0/2.1 A and AA) finds nothing
+on the home page in either look, light and dark, at either width. The wave cuts the band over the
+notice band, the duo cover sits under the notice as before, the buttons and the chosen chip keep
+their colours (the gold club's buttons stay gold under the navy band). Round 4030's numbers are
+reproduced exactly by the palette (pinned in tests/test_header_second.py).
+
+- **4050a – The note, as Ruling 4038 says, word for word.** `_note_the_second_header(form)` in
+  theming/admin.py appends `<p class="appearance-header-note">Choose a second colour first.</p>`
+  to the header's help in `render_change_form`, beside the pattern's note and with its technique
+  (the bound field's own copy of the help). It is always in the markup for those who may change
+  the look (a viewer has no select and no note) and hidden by `.appearance-header-note{display:
+  none;…}` in the editor's inline style block, the pattern note's size and colour; the one rule of
+  4038 follows it. No option is ever disabled, no script is added, appearance-admin.js is
+  untouched (17,544 bytes, its SHA as pinned). In Chromium (now a suite test) the note shows on
+  load with «Second colour» and no second colour, goes when one is typed, comes back when it is
+  emptied by hand or by «No second colour», and goes with «Club colour»; the help stays the
+  select's description (`aria-describedby`), and a display:none part of it is not read.
+- **4050b – `header_of` and where it is read.** In theming/theme.py beside `edge_of`, as 4022
+  wrote it. `theme_from` computes it once: `coloured_header = header != "light"` and
+  `second_header = header == "second"` go into both `build_palettes` calls (the pages' and the
+  organiser area's), and `Theme.header` is the effective value. A stored value this version does
+  not know reached the template raw before and drew no class; it is "light" now, the same page.
+- **4050c – The band in the palette.** `_second_header(palette, second, dark)` replaces exactly
+  `header`, `on_header` and `pattern`: in light the palette's own `second` and `on_second`
+  (the date tile's colour, nudged only where its text needed it: #777777 → #757575); in dark
+  `dark_band(second, palette.bg)` of the chosen colour, the page's text stepped to 4.5:1, so the
+  ten colours of round 82 give their own pins whatever the club colour (added to
+  test_dark_band). It runs only with a second colour, after `_with_second` and before the glow
+  and paper, which keep it. `Palette` gains no field and `second_header` is the last keyword:
+  round 82's 3,008-palette hashes hold, not re-pinned.
+- **4050d – The dark notice band (4040).** `Theme._notice` tests `self.header != "light"`; two
+  second-colour looks join test_notice_band_dark's looks and a test follows the rule under the
+  second band and under «second» without a second colour (the club colour's band).
+- **4050e – The browser bar (4033).** `theme_color_light` is `light.header` with the second
+  colour's band, else `light.accent` as before; the manifest reads `theme_color_light` (the
+  always-dark manifest already read the dark band). Icons and the manifest's page colour unchanged.
+- **4050f – base.html.** Exactly `{% if theme.header != 'light' %}`: every page that extends it
+  is rendered with the theme's context processor, so the value is never empty and no guard is
+  needed. The pinned pages (test_card_style's helpers, test_motion, test_dates_on_one_card) have
+  the light or the club colour's header and hold their hashes; no helper changed.
+- **4050g – Earlier looks.** `_HEADER_LABELS["second"]` is «Second-colour header» (context
+  «earlier look»), read from the stored value as every header label is (the button restores the
+  stored value), so a look with «second» and no second colour says so. `_DIFFERENCES` has no
+  header entry (the header is named on every label, Ruling 195): plan task 4's «`_DIFFERENCES`
+  label» is this one.
+- **4050h – The pattern's note.** `pattern_left_out` is unchanged (it reads the light palette,
+  so it follows the band by itself); `_note_a_left_out_pattern` picks «With this second colour
+  the pattern would hardly show, so it is left out.» when `header_of` the saved look is «second»,
+  else the club colour's sentence (also for «second» without a second colour).
+- **4050i – The pictures.** thumbs.py builds one unsaved `Appearance(header, second colour as the
+  pages read it, edge)` and asks `header_of` and `edge_of`, so a button's picture and the page
+  agree; `thumb-light` only for the light band. No ready-made style sets «second»: their
+  pictures are unchanged.
+- **4050j – Try a new look.** Exactly 4025: the two predicates (`!= "light"` for the edge's draw,
+  `== "light"` for an unseen edge) and the clamp after the three shape picks, inside the shapes
+  block. So a kept «Shapes and header» keeps the form's header even when the colours drawn anew
+  bring no second colour (kept means kept; the pages then show the club colour). No rule in
+  `seen` for «second» without a second colour: a press from such a stored value to a drawn «Club
+  colour» counts as new (the form changes, the page not), which also clears the ghost; accepted.
+  No comment in the script (the cap's tests name the ruling). 8,241 → 8,321 bytes; the cap goes
+  from 8,250 to 8,350, the least multiple of 50 that fits, in test_look_mix
+  (`test_the_script_is_small`), test_header_edge (`test_try_a_new_look_knows_the_edge`, whose
+  pinned line is now `half("edge", "straight", look.header != "light")`) and test_button_style
+  (`test_try_a_new_look_knows_the_buttons`). Round 83's 1,200-look digests hold as pinned:
+  `FROZEN` keeps two header values and nothing new draws a random number; round 84 pinned no
+  digest of its own. One test moved: `test_corners_cards_and_header_take_each_of_their_values`
+  asked each header value for more than 0.6 of a third of the 1,200 draws, and «second», drawn
+  only with a second colour (half the looks), came to 183; the header is now checked as drawn
+  (light 378, club colour 639, second 183: about a third, a half, a sixth).
+- **4050k – The look check's tip (4031).** Key `header_second_pale`, right after the second
+  colour's own tip, only for the effective second band, measured on the saved look's light
+  palette: `min(band : page, band : cards) < 1.3` (`PALE_BAND`). White 1.00, #ffff00 1.01,
+  #fff3b0 1.03 and #e0e0e0 1.21 get it on every background; gold 1.67, #8fd14f 1.69, #a8d8ea 1.41
+  and #c8c8c8 1.54 do not. Links: «Second colour (optional)» and «Header».
+- **4050l – The edge's help and migration 0033.** The model's help is «Seen with the header in
+  the club colour or the second colour.»; `0033_header_second` (after `0032_button_style`)
+  alters `edge` (that help) and `header` (three choices) as `makemigrations theming` wrote them;
+  `makemigrations --check --dry-run` finds nothing. Round 61's field test reads the new help;
+  its migration test keeps 0025's old one; test_german_round61 no longer asks for the old German
+  help (its successor is in test_german_round85).
+- **4050m – The second colour's help is unchanged.** «Used sparingly: for the date of each
+  session and the chosen category. Buttons and links stay in the club colour.» still says what
+  the second colour does by itself; the header's choice names itself. Changing it would add a
+  third field to the migration and retire a translated msgid for no gain. The README says the
+  header takes it when chosen.
+- **4050n – The look code (4023).** No bump: a code with «second» round-trips, and one with
+  «second» and `-` is read as given (tests in test_header_second). README names the header's
+  three values and that an older site refuses `second`.
+- **4050o – The buttons under the second band (round 84).** On the session page (club #b4462b,
+  second #2f5d8a, bold cards, the wave), for each of filled, tinted, outlined and bold, light and
+  dark at 390 px: the phone's sign-up bar (at the foot, 52 px) and the form's main button have
+  the same computed fill, words, line, shadow and ring under the second colour's band as under
+  the club colour's: they depend on the surfaces, not on the band. Dark band #2a5885.
+- **4050p – The logo plate (4032).** Unchanged and seen: a dark logo on the navy band sits on
+  its 4px white plate, light and dark.
+- **4050q – German.** New msgids, English with `# Translators:` comments: «Second colour»
+  (the header's choice), «Seen with the header in the club colour or the second colour.»,
+  «Second-colour header» (context «earlier look»), «With this second colour the pattern would
+  hardly show, so it is left out.», «Choose a second colour first.» and «The header in the second
+  colour hardly stands out from the page. Pick a deeper second colour or another header.»; the
+  old edge help is no longer used. tests/test_german_round85.py (six tests, xfail «German written
+  by the main session») holds 4035's German. No catalogue made or compiled; locale/ untouched.
+- **4050r – Not touched.** site.css (SHA-pinned), appearance-admin.js, edge.css, tint.css,
+  look-thumb.css, look-code.js, compare.js, pick.js, the emails, the icons and the share
+  pictures. Screenshots (scratch, not in the repository): both looks at 390 and 1280, light and
+  dark; the session page with each button style under the second band; the editor's note in its
+  five states; the plate on the band.
