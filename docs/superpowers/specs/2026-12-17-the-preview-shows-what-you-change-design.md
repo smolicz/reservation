@@ -660,3 +660,41 @@ tree, not taken from §2 or §3.
   The test tour updates step 10 (the labels), step 12 (the laptop cover), step 19 (where the box is)
   and step 20 (following, the page switch, a style to the top). The two new msgids, each with a
   `# Translators:` comment, were checked with `xgettext` into the scratch folder.
+
+## 5. Code review (Rulings 4861a…)
+
+A read-only review of a51c06a in a real editor session found no High finding, three Medium and
+four Low. It confirmed that:
+- the frames follow focus, and the ring sits exactly on the part after smooth and instant
+  scrolls;
+- the editor itself never scrolls, the email frame is never marked, and nothing leaks;
+- keyboard-only use, reduced motion, forced colours and dark frames work;
+- the label order and the German plural are right, and no raw stored value is shown;
+- the «Try» box is in its place, portrait covers are unchanged, and axe-core is clean.
+
+The main session rules:
+
+- **4861a — No switch for a part neither page has (M1).** The script pressed the page switch whenever
+  the other page's selector was non-empty. Clearing the notice on the home page therefore
+  switched to the session page, which has no notice either. A row whose selector is the same on
+  both pages never switches. The place is kept, as 4805 says. The same goes for `session_tint`
+  without a picture. preview-shows.js's cap moves by the bytes this needs, at most to 5,100.
+- **4861b — The ring shows on full-width parts (M2).** An outer ring on the header, the notice band
+  and the band cover is cut off by the frame's edges, leaving a line that reads as a border.
+  When the part reaches both side edges of its frame, the script marks it and pick.css draws the
+  ring inside: `inset 0 0 0 3px var(--bg), inset 0 0 0 6px var(--link), inset 0 0 0 8px var(--bg)`.
+  Forced colours use `outline-offset: -3px`. Smaller parts keep the outer ring. Both caps move by
+  the bytes added.
+- **4861c — A large picture is never smaller than the band (M3).** 50svh made «Large picture»
+  shorter than «Band across the page» on short screens: 1280×690, phone landscape. The cap becomes
+  `max-height: max(50svh, min(30vw, 20rem) + 3rem)`, with the `vh` fallback line. That gives 368 px at
+  1280×690, and the spotlight's top stays in view. A test compares the two fits at four viewports.
+- **4861d — Comparing keeps the place (L4).** A load that did not come from `src` (compare.js's saved
+  document) sets `was` from the frame's own address, so a change while «Show the saved look» is
+  pressed keeps the place.
+- **4861e — README (L5).** «A style usually starts at the top»; one that differs in one or two
+  settings shows that part (4822).
+- **4861f — Two lines in German at 390 px (L6).** After a preset's name, a label names at most two
+  settings before «and N more». A Chromium test measures the German labels at 390 px.
+- **4861g — Headings that look the same are not a difference (L7).** For the label only, the
+  heading font is compared as drawn: "same" means the text font.
