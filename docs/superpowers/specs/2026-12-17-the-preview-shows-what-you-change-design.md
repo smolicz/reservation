@@ -555,7 +555,108 @@ session page has «—» selectors that make `querySelector("")` throw; and 55 %
 - **4842 — the laptop first.** Every measurement of «the part comes into view» is taken at
   1280 × 800 and 1440 × 900, the organisers' common laptop windows, as well as the defaults.
 
-## 4. Built (Rulings 4860a…)
+## 4. What the builder decided (Rulings 4860a…)
 
-Filled in by the builder once the round has landed: what was decided while building, and every
-test that moved.
+Built on 6cae641 (rounds 88, 90, 91, 92 and 95 landed). Every size below was measured on that
+tree, not taken from §2 or §3.
+
+- **4860a — «Try a new look» (4809, 4829), on today's sizes.** `look-mix.js` was 8,377 bytes, not
+  8,321: round 85's review (Ruling 4051c) had raised its cap to 8,400. The deleted line is 47 bytes,
+  as §3 says, so the file is 8,330, and the cap stays 8,400 in test_look_mix, test_button_style and
+  test_header_edge (§2's «8,350» is that older cap). The node harness's fieldset stand-in is gone:
+  each field's `closest` now throws, so a script that looks for a section fails.
+  `test_the_box_is_moved_before_the_colours_and_shown` became
+  `test_the_box_is_shown_where_the_page_puts_it`; the docstring of
+  `test_the_box_follows_the_ready_made_styles_in_the_left_column` names 4809. New in Chromium:
+  `test_the_box_comes_right_after_the_ready_made_styles_and_before_your_club`, with and without
+  «Recently used».
+- **4860b — «Recently used» (4810, 4830).** Each row is compared with the saved look as the
+  buttons give theirs: the second colour as the pages show it (`second_colour_of`), the heading font
+  in its one spelling (`_heading_of`), the colour by `_same_accent`. The «and N more settings» part
+  is one more « · » part after the third. A preset's differences follow `_EARLIER_ORDER` too, so
+  the motion now comes after dark mode, not after the buttons as in `_DIFFERENCES`. `_DIFFERENCES`
+  and its order pin in test_header_edge are unchanged.
+- **4860c — Nothing to name but the colour.** If no setting in `_EARLIER_ORDER` differs, the label is
+  the visible «Colour #RRGGBB» (today's message with `capfirst`), and the hidden colour is left out.
+  That covers the case §2 names (the colour alone). It also covers an entry written from code
+  whose colour is not one, or whose second colour is not one, where the picture shows the default
+  colour: the label then names that default (`DEFAULT_ACCENT`), as the picture draws it (Ruling
+  2522), and never the stored value.
+- **4860d — The label tests that moved.** These were re-pinned to the new rule, each with a comment
+  naming 4810:
+  - test_earlier_looks: the font gone, dark mode only, each field in order, the shared value, the
+    preset, the hidden colour (now with round corners, since a colour alone is shown) and the four
+    pattern tests;
+  - test_always_dark; test_button_style (four); test_card_style (two); test_header_edge (three);
+    test_header_second; test_heading_font (six, and the six parametrised labels);
+    test_heading_style (three); test_motion (two); test_own_styles (three); test_paper;
+    test_picture_cards (two); test_second_colour (four); test_soft_glow; test_text_size (four);
+    test_two_colour_styles (two).
+  - The German label tests of rounds 16, 25, 27, 28, 40, 41 and 42 changed their setup or
+    their assertions so that they still check only words the catalogue already has. Round 16
+    saves the «Modern» font, and rounds 25, 27 and 28 save the other value before the second
+    check. The new «Schrift: …» and «und N weitere …» are in `tests/test_german_round93.py`
+    (xfail).
+  - New tests: `test_the_order_runs_from_the_largest_areas_down` and seven label cases.
+- **4860e — The map (4802, 4824) gains round 95's fields.** `heading_font_upload` and
+  `remove_heading_font` join the headings' row, so focusing the font upload shows the `h1`. They
+  have no preview parameter, so they work on focus only, like `notice_until`. A test pins that every
+  name in `ROWS` is a form field or one of the preview's own `logo`/`cover`. It also pins that the
+  look's fields outside `ROWS` are exactly background, font, text size, dark mode and motion.
+- **4860f — A part already in view wins.** When the selector finds several parts, the first one
+  wholly in the frame is the part. Only when none is in view does the first in document order
+  count. A click on the third session card (round 65's pick) then only marks that card, and does
+  not scroll to the spotlight's card. A Tab onto «Karten» keeps a card already in view.
+- **4860g — Focus marks every part, typed text too.** 4803 marks on focus. Only a change of the club
+  name, the welcome text or the notice is shown unmarked (4804), because that change repeats every
+  300 ms. The prototype left typed fields unmarked on focus too.
+- **4860h — The mark's place.** The mark's page position is read before the scroll. An instant
+  scroll (after a load, or with reduced motion) has already moved `scrollY` when the mark is placed,
+  and the prototype put the ring one scroll's length off (measured: 543 px). The mark's width is
+  clipped to the page's width, so it can never add a horizontal scroll bar. `aria-hidden` is set
+  through `ariaHidden`.
+- **4860i — Never two page switches.** Each frame waits for its fonts before it measures. Without a
+  check, the second frame's wait ended after the first frame had pressed the switch, and it pressed
+  again (measured: home → session → home, two clicks). A frame whose state already holds the
+  pending key now does nothing until its next load. Tests: the cover on the session page and the
+  buttons without a spotlight, each exactly one click.
+- **4860j — The fonts.** Every load except «the top» measures after `document.fonts.ready`. That
+  includes the place kept, which is clamped by the browser to the new page's height.
+- **4860k — The first address (4821).** The page previews' first `src` and the script's carry the
+  same keys. There are 28 of them now, not 26: round 87 added `session_tint` and round 88
+  `heading_style`. The email preview's first `src` has no `mode`, while the script writes one. The
+  following file never reads that frame, so the test compares the two page previews only.
+- **4860l — Sizes.** `preview-shows.js` is 4,983 bytes, so its cap is 5,000 (4828). Getting there
+  took trimmed comments, not dropped guards. `pick.css` is 1,170 of its new 1,200 (4826).
+  `cover.css` stays 1,672 of 1,700. These are unchanged and checked: `appearance-admin.js`
+  (17,576, its SHA pin in test_card_style passes, as Rulings 5029 and 5061b say), `pick.js` (3,465),
+  `site.css`, `signup-bar.css` (round 91's whole-sheet test) and every members' template.
+- **4860m — The mark's sheet.** The fade is `@keyframes pick-shown`: transparent at 0 and 100 %,
+  opaque from 15 to 80 %, over 2 s with ease-in-out. It runs only under
+  `(prefers-reduced-motion:no-preference)`. In forced colours the rule is
+  `outline:3px solid Highlight;box-shadow:none`. There is no `transition` in the sheet.
+- **4860n — The cover (4831), measured on the real home page.** With the test's short welcome text:
+  - 1280 × 800: 400 px, and the spotlight card's top at 598;
+  - 1440 × 900: 450;
+  - 390 × 844: 234;
+  - 1920 × 1080: 540;
+  - 844 × 390: 195.
+
+  `test_cover_style::test_the_large_picture` pins `50vh`/`50svh`. README says 50 %.
+- **4860o — The tests' own rules.** Fields are changed in the Chromium tests by setting a value and
+  dispatching its event. They are focused with `focus({preventScroll:true})` and clicked with
+  `element.click()`. So the editor's `scrollY` and the column's `scrollTop`, checked before and
+  after every test, are moved by nothing but the script. The style press uses Berry, because after
+  the test's earlier changes Forest differs in one key only (its second colour). The place-kept
+  checks use 600 px, which every test page can scroll to (777 was past the end at 1280 × 800).
+  Reduced motion and forced colours use `page.emulateMedia`. Every Chromium test of the round
+  fails with the script's tag removed (checked).
+- **4860p — Words.** README:
+  - «Try a new look» sits under the styles and before «Your club»;
+  - a paragraph says how the previews follow focus and changes;
+  - «Recently used» names what differs;
+  - 50 %.
+
+  The test tour updates step 10 (the labels), step 12 (the laptop cover), step 19 (where the box is)
+  and step 20 (following, the page switch, a style to the top). The two new msgids, each with a
+  `# Translators:` comment, were checked with `xgettext` into the scratch folder.
