@@ -422,18 +422,22 @@ def test_lines_css_balances_titles_without_hyphens():
 def links_after_site_css(html):
     head = html[:html.index("</head>")]
     links = re.findall(r'<link rel="stylesheet" href="([^"]+)"', head)
-    return links[links.index("/static/signups/site.css") + 1]
+    return links[links.index("/static/signups/site.css") + 1:][:2]
 
 
-def test_lines_css_comes_right_after_site_css_on_every_themed_page(client):
+# Right after site.css and round 80's status.css, which comes with it (Ruling 3653a).
+AFTER_SITE_CSS = ["/static/signups/status.css", "/static/signups/lines.css"]
+
+
+def test_lines_css_comes_right_after_site_css_and_status_css_on_every_themed_page(client):
     session = make_session(title=LONG)
     for url in ("/", f"/s/{session.public_id}/", "/my/"):
         html = page(client, url)
         assert html.count("/static/signups/lines.css") == 1, url
-        assert links_after_site_css(html) == "/static/signups/lines.css", url
+        assert links_after_site_css(html) == AFTER_SITE_CSS, url
     missing = client.get("/s/nothing-here/", **EN)
     assert missing.status_code == 404
-    assert links_after_site_css(missing.content.decode()) == "/static/signups/lines.css"
+    assert links_after_site_css(missing.content.decode()) == AFTER_SITE_CSS
 
 
 def test_the_500_page_has_no_lines_css():
