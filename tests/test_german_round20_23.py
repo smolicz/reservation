@@ -29,8 +29,8 @@ def test_pattern_field_in_german(admin_client):
     set_appearance(pattern="none")
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
     assert ">Muster:</label>" in html or ">Muster</label>" in html
-    for word in ("Kein Muster", "Punkte", "Wellen", "Konfetti"):
-        assert f">{word}</option>" in html
+    for word in ("Kein Muster", "Punkte", "Wellen", "Konfetti"):  # the cards' words since round 94 (Ruling 4932)
+        assert f'<span class="look-choice-name">{word}</span>' in html
     assert ("Ein dezentes Muster am Ende des Bands zuoberst, in einem Ton seiner eigenen Farbe. "
             "Zum Vereinsnamen hin wird es schwächer.") in html
 

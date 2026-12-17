@@ -612,5 +612,94 @@ CSS and cannot be German; and «Wie vorher» can write a state the organiser nev
 
 ## 4. Built (Rulings 4960a…)
 
-Filled in by the builder once the round has landed: what was decided while building, and every
-test that moved.
+Built on a51c06a (rounds 88–93 and 95 landed). Every size below was measured on that tree, not
+taken from §2 or §3.
+
+- **4960a — The three scripts (4922), on today's sizes.** The patches are 4922's, word for word.
+  `appearance-admin.js` 17,576 → **17,556** (20 bytes less, as measured); its SHA and length are
+  re-pinned in test_button_style, test_card_style (twice), test_motion (twice), test_editor_sections,
+  test_own_styles (twice), test_header_edge, test_heading_style and test_session_picture_colours; the
+  cap 17,600 stays. `look-mix.js` 8,330 → **8,385**: its cap is 8,400 since Ruling 4051c (4922's
+  «8,350» and «8,274 → 8,329» are older figures), so nothing moves. `look-code.js` 3,878 → **3,940**;
+  the cap goes to **3,950** in five places, not four: test_button_style, test_look_code,
+  test_look_on_a_phone (`test_the_scripts_cap_is_3950_bytes`, renamed), test_previews_follow_the_form
+  and test_heading_style, which 4922 did not list. Source-string pins moved: test_dark_mode_editor,
+  test_heading_font and test_text_size (the form's listener line), test_earlier_looks
+  (`[...fields[name]].some(`).
+- **4960b — The harnesses.** test_look_mix's page runs every test twice, with selects and with radio
+  groups (a `RadioNodeList` stand-in: iterable, `length`, `value` get and set, no `options`, no
+  `dispatchEvent`; its radios fire), and asserts both give the same; a test whose start value a
+  group does not offer runs with the select only. `Math.random` in that page is a seeded generator,
+  so the two runs draw alike; the 1,200-draw digest is unchanged. look-code.js's paste is tested
+  with both in test_choice_cards; the other look-code harnesses read only `.value` and stay.
+  appearance-admin.js has no node harness, and `theEditor` in test_compare_saved_look builds no
+  fields: Chromium covers them.
+- **4960c — The widget (4921, 4943).** `ChoiceCards(forms.RadioSelect)` with the two templates,
+  `HeadingFontCards` for the own font, and `ChoiceCardsField(LabelWithId)` with `id_for_label` set
+  in `AppearanceForm.__init__` for the nine. `use_fieldset = False`, so Django puts the help's id in
+  the widget's attributes; the widget takes it off and puts it on the group only (a radio would
+  otherwise inherit it). A stored value the version does not know checks the **first card**, as a
+  select shows and posts its first option; a group with none checked would post nothing and the page
+  could not be saved. Round 95's `HeadingFontSelect` is gone; its card carries `hidden` on the
+  `<label>`, and the Translators note of «Your own font (none uploaded)» now says a code or a style
+  can still choose it (the msgid is unchanged). Viewers keep the read-only words; no card, no
+  choices.css, no colours, no feels.
+- **4960d — Compact cards, measured (4942).** At first the samples were 56 × 36 px and the editor
+  grew from **7,293 to 8,071 px** at 1280 × 900 (+778). As 4942 says, the samples shrank first:
+  56 × 26 px, the card's padding 2 px. Each card is now 49 px tall (at least 64 × 44, at most 88);
+  13 rows of cards at 1280. Final: **7,293 → 7,900 px at 1280 (+607)**, of which the nine groups
+  about +370 and «Feel» about +240 (its section with margin); at 390 × 844 **11,895 → 12,413 px
+  (+518)**. Nothing scrolls sideways at 1280, 390 or 320.
+- **4960e — The samples (4924).** `choice_colours(look)` in thumbs.py renames look_thumb's colours
+  to `--lc-*` for the saved look and its variants: each background's page, the glow's two, the tinted
+  buttons' fill, each header's band. look_thumb gives no pattern colour, so a band's pattern tone is
+  the pages' own (`theme_from(...).light.pattern`, or `.dark` for an always dark look); where the
+  pages leave the pattern out (Ruling 264) it equals the band, so the sample is plain. The corners
+  are 2, 5 and 9 px (`CHOICE_RADII`, the pages' 4, 10 and 18 px scaled to a 56 px sample; the
+  thumbnails' 2/4/8 px are for a smaller card). The values the saved look gives (band, pattern,
+  edge band, corners) are in the rule too, for a browser without `:has()`. One rule
+  `.look-choices{…}` in its own `<style>`, after choices.css, which is linked **after** the editor's
+  own `<style>` blocks (tests read the template's first `<style>` as the editor's); outside the
+  `@container` block, WIDE_SHA256 holds. choices.css is **6,301 bytes, cap 6,400** (the built size
+  rounded up); no `@font-face`, and no words: `content` is only `""`, «Aa» and «AA». Chromium
+  quotes a family of several words and not one of one word; the test says so.
+- **4960f — «Feel» is a section of its own (changes 4928's form, keeps its place).** 4928 makes it the
+  last block of the saved looks' section with an `h3`. Built so, about 70 tests in 14 files failed:
+  they read everything from «Recently used» to that section's end as the earlier looks' row, and
+  the section as only ready-made styles. «Feel» is therefore
+  `<section class="appearance-presets appearance-feel" aria-labelledby="appearance-feel-heading" hidden>`
+  with an `h2`, **right after the saved looks' section (after «Zuletzt verwendet») and right above
+  round 93's «Try a new look» box**, so the two tools that change the feel still sit together. An
+  `h2` like «Try a new look»'s: the feels are not saved looks. A feel's name follows its picture as
+  a ready-made style's does (no label span), so the tests that read «Recently used» labels across
+  the page see only the earlier looks. The feel buttons are `appearance-preset appearance-feel-set`:
+  the styles still apply, and tests that read buttons of the exact class `appearance-preset` (the
+  ready-made styles, round 29) do not count the feels.
+- **4960g — feel.js (4910, 4911, 4923, 4929, 4930).** **2,089 bytes, cap 2,100.** The Enter guard is
+  the first listener, before the check for the five fields. «As before» keeps the five when a set is
+  pressed while the form matches none (4911), shows while the form equals them or the last set
+  (4929), pressed when it equals them. No module export (no bytes for it): the node tests run it
+  on a fake page (the row, the form, groups or selects). The pressed set follows the form's
+  `input`/`change`, a click in the form (`setTimeout`) and `pageshow`.
+- **4960h — The earlier-look label (4931).** A row whose five shapes are a feel's, one of them
+  apart from the saved look, names «Feel: Playful» once, at the corners' place in `_EARLIER_ORDER`,
+  counted as one of the three. After a ready-made style's name, which explains the corners, the feel
+  is named when one of the other four differs («Berry · Feel: Playful»).
+- **4960i — preview-shows.js is not changed.** Its `focusin` reads `e.target.name`, which a radio
+  has, or the row's `field-…` class, which the group pick.js focuses has, so a focused card shows
+  its part as the select did. test_preview_shows' `change()` helper now chooses the radio of the
+  value in a group, as a hand does; its tests are otherwise unchanged.
+- **4960j — Tests that moved (4932).** Cards read as a select's options were, with
+  `cards_of`/`field_names` in test_choice_cards: test_card_style and test_motion (the radio lines of
+  Ruling 566 reversed, 4934), test_button_style, test_heading_font (three), test_heading_style,
+  test_appearance_admin (two pattern tests), test_paper, test_soft_glow, test_own_font (the option
+  helper reads the cards; round 95's typed-letter test now shows the letter chooses nothing and a
+  code can still choose «own»), test_german_round12/20_23/28/41/59/61/67/84/88/95; field-order tests dedupe the
+  names (test_editor_sections, test_dark_mode_editor, test_text_size, test_picture_cards).
+  test_look_thumb's counts add the four feels' pictures and the nine looks choice_colours reads,
+  per editor request. test_look_mix's place test: «Feel» between the saved looks and the box.
+- **4960k — Words (4933).** New msgids: «Feel» (context feel), its help «Corners, cards, buttons,
+  the header's edge and pattern in one click. Each can still be changed on its own below. The edge
+  and the pattern show with a coloured header.», «Calm», «Friendly», «Playful», «Sporty» and «As
+  before» (context feel), «Feel: %(feel)s» (context earlier look). German in
+  tests/test_german_round94.py, expected to fail until the catalogue is written.

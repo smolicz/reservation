@@ -17,8 +17,11 @@ def _german(settings):
 def test_the_new_font_choices_and_help_in_german(admin_client):
     set_appearance(font="legible")
     html = admin_client.get(CHANGE_URL, **DE).content.decode()
-    assert '<option value="modern">Modern</option>' in html
-    assert '<option value="legible" selected>Gut lesbar</option>' in html
+    # Cards since round 94 (Ruling 4932), read as the select's options were.
+    from tests.test_choice_cards import cards_of
+
+    options, checked = cards_of(html, "font")
+    assert ("modern", "Modern") in options and ("legible", "Gut lesbar") in options and checked == "legible"
     assert (
         "«Standard» verwendet die Schrift des jeweiligen Geräts. Die anderen Schriften liefert "
         "die Website mit, so sehen alle Familien dieselbe Schrift."

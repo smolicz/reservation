@@ -27,7 +27,7 @@ def test_heading_font_field_in_german(admin_client):
     set_appearance()
     html = editor(admin_client)
     assert ">Schrift für Überschriften" in html
-    assert ">Wie der Text</option>" in html
+    assert '<span class="look-choice-name">Wie der Text</span>' in html  # a card since round 94 (Ruling 4932)
     assert ("Für den Vereinsnamen, die Seitentitel und die Namen der Anlässe. Ein deutlicher Gegensatz "
             "wirkt am besten, zum Beispiel Überschriften in «Klassisch» mit Text in «Modern».") in html
 

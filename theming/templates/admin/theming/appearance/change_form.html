@@ -183,12 +183,12 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
   <p class="help" id="appearance-feel-help">{% translate "Corners, cards, buttons, the header's edge and pattern in one click. Each can still be changed on its own below. The edge and the pattern show with a coloured header." %}</p>
   <div class="appearance-preset-row" role="group" aria-labelledby="appearance-feel-heading" aria-describedby="appearance-feel-help">
   {% for feel in feels %}
-    <button type="button" class="appearance-preset" aria-pressed="false" data-corners="{{ feel.corners }}" data-card_style="{{ feel.card_style }}" data-buttons="{{ feel.buttons }}" data-edge="{{ feel.edge }}" data-pattern="{{ feel.pattern }}">
+    <button type="button" class="appearance-preset appearance-feel-set" aria-pressed="false" data-corners="{{ feel.corners }}" data-card_style="{{ feel.card_style }}" data-buttons="{{ feel.buttons }}" data-edge="{{ feel.edge }}" data-pattern="{{ feel.pattern }}">
       {% include "admin/theming/appearance/_look_thumb.html" with thumb=feel.thumb %}{{ feel.label }}
     </button>
   {% endfor %}
     {# Translators: the last button of the row «Feel» in the Appearance editor: it puts the corners, cards, buttons, edge and pattern back as they were before a feel was pressed. #}
-    <button type="button" class="appearance-preset" aria-pressed="false" hidden>{% translate "As before" context "feel" %}</button>
+    <button type="button" class="appearance-preset appearance-feel-set" aria-pressed="false" hidden>{% translate "As before" context "feel" %}</button>
   </div>
 </section>{% endif %}
 {% if has_change_permission %}<section class="appearance-presets look-mix" aria-labelledby="look-mix-heading" data-mixed="{% translate 'A new look is in the previews. Save to keep it.' %}" data-back="{% translate 'The look before is back.' %}" data-none="{% translate 'Nothing left to mix: untick a box.' %}" hidden>

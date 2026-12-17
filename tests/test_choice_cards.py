@@ -617,7 +617,8 @@ def test_the_feel_row_follows_the_saved_looks_with_a_picture_each(admin_client):
             "coloured header.</p>") in row
     assert ('<div class="appearance-preset-row" role="group" aria-labelledby="appearance-feel-heading" '
             'aria-describedby="appearance-feel-help">') in row
-    found = re.findall(r'<button type="button" class="appearance-preset" aria-pressed="false" data-corners="(\w+)" '
+    found = re.findall(r'<button type="button" class="appearance-preset appearance-feel-set" aria-pressed="false" '
+                       r'data-corners="(\w+)" '
                        r'data-card_style="(\w+)" data-buttons="(\w+)" data-edge="(\w+)" data-pattern="(\w+)">\s*'
                        r'<span class="look-thumb ([^"]*)" style="([^"]*)" aria-hidden="true">.*?</span></span></span>'
                        r'(\w+)\n    </button>', row, re.S)
@@ -627,7 +628,8 @@ def test_the_feel_row_follows_the_saved_looks_with_a_picture_each(admin_client):
         drawn = look_thumb({**saved, **{name: feel_set[name] for name in FEEL_FIELDS}})
         expected.append((*(feel_set[name] for name in FEEL_FIELDS), drawn["classes"], drawn["vars"], feel_set["key"].title()))
     assert found == expected
-    assert row.endswith('<button type="button" class="appearance-preset" aria-pressed="false" hidden>As before</button>')
+    assert row.endswith('<button type="button" class="appearance-preset appearance-feel-set" aria-pressed="false" '
+                        'hidden>As before</button>')
     assert 'data-accent' not in row  # the ready-made styles' handler leaves them alone
     mix = html.index('src="/static/theming/look-mix.js" defer></script>')
     assert html.index('<script src="/static/theming/feel.js" defer></script>') > mix
