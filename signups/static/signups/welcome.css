@@ -5,7 +5,7 @@
 .welcome .welcome-lead + p { margin-top: .5rem; }
 @media screen and (min-width: 48rem) {
   .welcome-beside > .welcome-words { grid-area: 3 / 1; container-type: inline-size; }
-  .welcome-beside .welcome-lead { font-size: clamp(1.4rem, 11cqi, 2rem); }
+  .welcome-beside .welcome-lead { font-size: clamp(1.4rem, 10cqi, 2rem); }
   .welcome-beside .long { font-size: clamp(1.15rem, 7.5cqi, 1.35rem); }
 }
 @media print { .welcome-lead { font-size: 14pt; } .welcome-lead.long { font-size: 12pt; } }

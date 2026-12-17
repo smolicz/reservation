@@ -396,7 +396,7 @@ def test_beside_the_words_take_the_paragraphs_place_and_size_to_their_column():
     never more than elsewhere; a browser without container units keeps the general size."""
     assert declared("@media screen and (min-width: 48rem)") == {
         ".welcome-beside > .welcome-words": [("grid-area", "3 / 1"), ("container-type", "inline-size")],
-        ".welcome-beside .welcome-lead": [("font-size", "clamp(1.4rem, 11cqi, 2rem)")],
+        ".welcome-beside .welcome-lead": [("font-size", "clamp(1.4rem, 10cqi, 2rem)")],  # Ruling 2761: two lines in each font
         # (0,2,0) after both: the long lead keeps its calmer size beside the picture too.
         ".welcome-beside .long": [("font-size", "clamp(1.15rem, 7.5cqi, 1.35rem)")],
     }

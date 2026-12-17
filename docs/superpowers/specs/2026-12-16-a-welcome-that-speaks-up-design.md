@@ -268,3 +268,18 @@ Zeile als Überschrift», and the help «Mit «Erste Zeile als Überschrift» er
 des Begrüssungstexts gross, in der Schrift für Überschriften; die weiteren Zeilen folgen in der
 üblichen Grösse. Eine kurze erste Zeile wirkt am besten.» Swiss «ss» throughout; «Schrift für
 Überschriften» is the heading-font field's own name. The catalogue has 860 messages, none fuzzy.
+
+## 8. The review (Rulings 2761–2763)
+
+- **2761 — two lines beside the picture in every font.** With «Classic» (Literata) beside the
+  picture in the list layout, `11cqi` (26.4 px in a 240 px column) still split «Willkommen /
+  beim Fami- / lienverein!» over three lines (card 252 px), because «Willkommen beim» is 246 px in
+  Literata; 2750d had been measured in the standard font. Now `clamp(1.4rem, 10cqi, 2rem)`: the
+  reviewer measured 24 px and two unbroken lines in all five fonts.
+- **2762 — the translator's note reaches the catalogue.** The help text's string now starts on
+  the `_(` line, so `makemessages` attaches «help for that choice; the quoted words are the
+  choice's name» (2750f). The msgid is unchanged; no migration.
+- **2763 — accepted.** Two test assertions repeat or approximate others (the `SavedStyle` check,
+  sizes from numbers in the test); the browser measurements cover the beside and larger-text
+  sizes. Nothing else was found: plain output byte for byte for sixteen texts, escaping, the
+  fallbacks, the form without the field, and round 72's migration on top.

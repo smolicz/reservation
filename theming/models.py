@@ -364,10 +364,9 @@ class Appearance(models.Model):
         # Translators: the editor's choice of how the welcome text is shown on the home page.
         _("Style of the welcome text"), max_length=8, choices=WelcomeStyle, default=WelcomeStyle.PLAIN,
         # Translators: help for that choice; the quoted words are the choice's name.
-        help_text=_(
-            "With “First line as a headline”, the first line of the welcome text is shown large, in the "
-            "font for headings; the lines after it follow in the usual size. A short first line works best."
-        ),
+        help_text=_("With “First line as a headline”, the first line of the welcome text is shown large, "
+                    "in the font for headings; the lines after it follow in the usual size. A short first "
+                    "line works best."),
     )
     cover_is_sample = models.BooleanField(default=False, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
