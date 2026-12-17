@@ -233,7 +233,7 @@ import subprocess  # noqa: E402
 from django.utils import translation  # noqa: E402
 
 from tests.test_appearance_admin import CHANGE_URL, staff_client  # noqa: E402
-from tests.test_editor_sections import wide_rules  # noqa: E402
+from tests.test_editor_sections import WIDE, wide_rules  # noqa: E402
 from theming.forms import AppearanceForm  # noqa: E402
 
 TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
@@ -596,3 +596,84 @@ def test_remove_logo_takes_the_logo_s_swatches_away_and_back(live_server, admin_
     assert [sorted(row) for row in first] == [red_and_blue]
     assert ticked == []
     assert unticked == first
+
+
+ROW_EDGES = r"""
+await page.goto(base + data.change);
+const found = {};
+for (const [width, open] of data.states) {
+  await page.evaluate((open) => localStorage.setItem("django.admin.navSidebarIsOpen", String(open)), open);
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto(base + data.change);
+  await settle(() => document.querySelectorAll(".appearance-logo-colours").length === 2);
+  found[width + (open ? " open" : " folded")] = await page.evaluate(() => {
+    const left = (element) => element.getBoundingClientRect().left;
+    const start = (element) => {  // where the row's first words start
+      const range = document.createRange();
+      range.selectNodeContents(element.firstChild);
+      return range.getBoundingClientRect().left;
+    };
+    return {
+      form: document.getElementById("appearance_form").getBoundingClientRect().width,
+      rows: ["accent", "second_colour"].map((name) => {
+        const row = document.querySelector(".field-" + name);
+        return {
+          layout: getComputedStyle(row.querySelector(".flex-container")).display,
+          label: left(row.querySelector("label")),
+          box: left(row.querySelector("input[type=text]")),
+          extras: [...row.querySelectorAll(".appearance-logo-colours")].map(start),
+        };
+      }),
+    };
+  });
+}
+return found;
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+def test_the_colour_rows_extras_start_under_the_box(live_server, admin_client):
+    """Ruling 3052e: from 768px Django puts the label beside the box (160px and 10px of room), and
+    the swatch rows under the club colour and the second colour started under the label. They
+    start under the box (within 2px). Below 768px, where Django stacks the label over the box, and
+    beside the previews, where the container block's grid lays the rows out, nothing changes."""
+    set_appearance(logo=two_colour_png(), logo_type="image/png")
+    states = [[1024, True], [1024, False], [700, False]]
+    found = in_chromium(live_server, admin_client, ROW_EDGES, change=CHANGE_URL, states=states)
+    one_column = found["1024 open"]
+    assert one_column["form"] < 54 * 16  # below the container block: the flex rows
+    for row in one_column["rows"]:
+        assert row["layout"] == "flex" and row["box"] - row["label"] == pytest.approx(170, abs=1)
+        assert len(row["extras"]) == 1
+        for start in row["extras"]:
+            assert start == pytest.approx(row["box"], abs=2), one_column
+    beside = found["1024 folded"]
+    assert beside["form"] >= 54 * 16
+    for row in beside["rows"]:
+        assert row["layout"] == "grid"
+        assert [round(start) for start in row["extras"]] == [round(row["box"])]
+    phone = found["700 folded"]
+    for row in phone["rows"]:  # stacked: the row keeps its .75rem from the left edge
+        assert row["layout"] == "flex" and row["label"] == row["box"]
+        assert [round(start - row["box"]) for start in row["extras"]] == [12]
+
+
+EXTRAS_UNDER_THE_BOX = ("@media (min-width: 768px){.appearance-fields .appearance-logo-colours"
+                        "{flex-basis:100%;margin-inline-start:170px}}")
+
+
+def test_the_rule_for_the_extras_sits_outside_the_container_block():
+    """Ruling 3052e as built: right after the rule that lets the colour rows wrap (3050e), outside
+    the container block. A margin, not a padding: the block's own rule for the same selector, of the
+    same weight and later, sets the margin back to 0, so its grid is untouched; a padding would push
+    the rows 170px off the box there (measured: 393px for a box at 223px). Each row takes a line of
+    its own, so it never sits beside the picker 170px off."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    rules = wide_rules(template)
+    assert template.count(EXTRAS_UNDER_THE_BOX) == 1 and EXTRAS_UNDER_THE_BOX not in rules
+    lines = template.split("\n")
+    assert lines[lines.index(COLOUR_ROWS_WRAP) + 1] == EXTRAS_UNDER_THE_BOX
+    assert (".appearance-fields .appearance-logo-colours,.appearance-fields .appearance-second-none"
+            "{grid-column:2 / -1;margin-inline-start:0}") in rules.split("\n")
+    assert template.index(EXTRAS_UNDER_THE_BOX) < template.index(WIDE)
