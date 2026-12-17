@@ -432,9 +432,10 @@ def test_the_dates_sheet_keeps_a_narrow_row_to_one_line():
     css = DATES_CSS.read_text(encoding="utf-8")
     assert len(DATES_CSS.read_bytes()) <= 2000  # Ruling 3423 (1800 before)
     assert "#other-dates { margin: 0 0 1.25rem; container-type: inline-size; }" in css
-    # With «All N dates», the fourth chip waits behind it below 30rem, the third too below 20rem.
-    assert "@container (max-width: 30rem) { #other-dates:has(details) > ul > :nth-child(4) { display: none; } }" in css
-    assert "@container (max-width: 20rem) { #other-dates:has(details) > ul > :nth-child(3) { display: none; } }" in css
+    # With «All N dates», the fourth chip waits behind it below 40rem, the third too below 30rem:
+    # the widths four and three chips with a year need (Ruling 3452c; 30rem and 20rem before).
+    assert "@container (width < 40rem) { #other-dates:has(details) > ul > :nth-child(4) { display: none; } }" in css
+    assert "@container (width < 30rem) { #other-dates:has(details) > ul > :nth-child(3) { display: none; } }" in css
 
 
 # Where each chip of «Other dates»' own row is drawn, and after opening «All N dates».
@@ -471,7 +472,7 @@ def test_the_other_dates_take_one_row_and_open_the_rest_in_place(client, in_2030
         width = visit["width"]
         assert not seen["sideways"], width
         assert len({round(chip["top"]) for chip in seen["row"]}) == 1, (width, seen["row"])  # one row
-        assert len(seen["row"]) == (2 if seen["box"] <= 320 else 3 if seen["box"] <= 480 else 4), width
+        assert len(seen["row"]) == (2 if seen["box"] < 480 else 3 if seen["box"] < 640 else 4), width  # 3452c
         # Open, «All 8 dates» stands in for the row, under the label, above the description.
         assert seen["openRow"] == [] and len(seen["all"]) == 8, width
         assert seen["labelBottom"] <= seen["allTop"] < seen["summaryTop"] + 60, width
@@ -716,3 +717,58 @@ def test_from_60rem_the_browser_never_stretches_a_smaller_file(client):
         assert seen["drawn"] - 0.5 <= seen["asked"] == min(720, visit["width"] - 26 * 16), (visit, seen)
         drawn[visit["site"], visit["width"]] = seen["drawn"]
     assert drawn["standard", 1440] == 640 and drawn["larger", 1440] == 720
+
+
+
+# Ruling 3452c: «Other dates» with a year on every chip, across the new year (Wednesdays from 29
+# December) and next May (the widest English chips, «Wed 10 May 2028» to «Wed 31 May 2028»),
+# from 768 to 1440 px, every 4 px and either side of where the columns change.
+SWEEP_WIDTHS = sorted({*range(768, 1441, 4), 959, 1055, 1187})
+SWEEP_ROW = r"""
+const seen = [];
+for (const width of WIDTHS) {
+  await page.setViewportSize({ width, height: 900 });
+  seen.push(await page.evaluate(() => {
+    const block = document.getElementById("other-dates"), row = block.querySelector(":scope > .dates");
+    const shown = [...row.querySelectorAll(":scope > li")].filter((li) => li.getClientRects().length);
+    return { width: innerWidth, box: block.clientWidth, rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      count: shown.length, tops: [...new Set(shown.map((li) => Math.round(li.getBoundingClientRect().top)))],
+      years: shown.every((li) => /20\d\d/.test(li.querySelector("span").textContent)),
+      sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+  }));
+}
+return seen;
+""".replace("WIDTHS", json.dumps(SWEEP_WIDTHS))
+
+
+@needs_chromium
+def test_four_dates_with_a_year_never_wrap_between_the_steps(client, monkeypatch, settings):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from django.utils import timezone
+
+    zurich = ZoneInfo("Europe/Zurich")
+    settings.TIME_ZONE = "Europe/Zurich"
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2027, 12, 17, 9, 0, tzinfo=zurich))
+    urls = []
+    for title, first in (("Forest afternoon", datetime(2027, 12, 29, 15, tzinfo=zurich)),
+                         ("Craft afternoon", datetime(2028, 5, 3, 15, tzinfo=zurich))):
+        sessions = [make_session(title=title, place="Hut", max_people=10, starts_at=first + timedelta(weeks=n),
+                                 ends_at=first + timedelta(weeks=n, hours=2)) for n in range(7)]
+        urls.append(reverse("session_detail", args=[sessions[0].public_id]))
+    sites = {}
+    for text in ("standard", "larger"):
+        set_appearance(text_size=text)
+        for language in ("en", "de"):
+            sites[f"{text} {language}"] = site(client, urls, {"HTTP_ACCEPT_LANGUAGE": language})
+    visits = [{"site": key, "url": url, "width": 768, "play": SWEEP_ROW} for key in sites for url in urls]
+    for visit, seen in zip(visits, played(sites, visits)):
+        for at in seen:
+            where = (visit["site"], visit["url"], at)
+            assert at["years"] and not at["sideways"] and len(at["tops"]) == 1, where  # one row
+            box, rem = at["box"], at["rem"]
+            assert at["count"] == (2 if box < 30 * rem else 3 if box < 40 * rem else 4), where
+        # Four where the left column is at its widest, 40rem.
+        assert {at["count"] for at in seen if at["box"] == 40 * at["rem"]} == {4}, visit
+        assert {at["count"] for at in seen} == ({3, 4} if visit["site"].startswith("standard") else {2, 3, 4}), visit
