@@ -262,3 +262,291 @@ def test_the_height_migration_needs_no_row():
     Appearance.objects.all().delete()
     height_migration().fill_logo_height(django_apps, None)
     assert not Appearance.objects.exists()
+
+
+# --- look_check (Task 3; Rulings 3302-3308, 3323-3331) --------------------------------------------
+
+import dataclasses  # noqa: E402
+from datetime import date, datetime, timedelta  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from django.utils import timezone, translation  # noqa: E402
+from django.utils.formats import date_format  # noqa: E402
+
+from signups.models import SessionPicture  # noqa: E402
+from tests.factories import make_session  # noqa: E402
+from theming.look_check import Tip, look_check  # noqa: E402
+
+ZURICH = ZoneInfo("Europe/Zurich")
+NOW = datetime(2026, 12, 17, 10, 0, tzinfo=ZURICH)
+SESSIONS = "/admin/signups/session/"
+CONTACT_TEXT = ("Families cannot write to the club: there is no contact address. With one, every email "
+                "says “Questions? Just reply to this email.”")
+SECOND_TEXT = ("The second colour is close to the club colour, so it hardly shows. Pick one that stands "
+               "apart, or leave it empty.")
+
+
+def a_look(**values) -> Appearance:
+    """An unsaved appearance that gives no tip, with ``values``."""
+    fields = {"contact_email": "club@example.ch", **values}
+    return Appearance(**fields)
+
+
+def tips(appearance=None, now=NOW, **kwargs) -> list[Tip]:
+    with translation.override("en"):
+        return look_check(appearance if appearance is not None else a_look(), now, **kwargs)
+
+
+def keys(found) -> list[str]:
+    return [tip.key for tip in found]
+
+
+def one(found, key) -> Tip:
+    [tip] = [tip for tip in found if tip.key == key]
+    return tip
+
+
+def give_picture(session):
+    return SessionPicture.objects.create(session=session, large=b"", small=b"", width=1600, height=900,
+                                         small_width=640, small_height=360)
+
+
+def test_a_tip_is_a_frozen_sentence_with_links():
+    [tip] = tips(a_look(contact_email=""))
+    assert isinstance(tip, Tip) and isinstance(tip.text, str) and isinstance(tip.links, tuple)
+    assert all(isinstance(label, str) and href.startswith(("#id_", "/admin/")) for label, href in tip.links)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        tip.text = "other"
+
+
+def test_a_look_without_a_cause_has_no_tip():
+    assert tips() == []
+
+
+def test_a_fresh_install_has_one_tip_the_contact():
+    """3332: a fresh install shows one tip (3302)."""
+    assert keys(tips(Appearance())) == ["contact"]
+
+
+# 3302 / 3325 — no way to write to the club
+
+@pytest.mark.parametrize("email", ["", "   "])
+def test_no_contact_address_is_a_tip(email):
+    tip = one(tips(a_look(contact_email=email)), "contact")
+    assert tip.text == CONTACT_TEXT
+    assert tip.links == (("Email for questions", "#id_contact_email"),)
+
+
+def test_a_contact_address_is_no_tip():
+    assert "contact" not in keys(tips(a_look(contact_email="club@example.ch")))
+
+
+# 3303 / 3326 — a soft cover
+
+def cover(width, height, style="band", **values) -> Appearance:
+    return a_look(cover_width=width, cover_height=height, cover_style=style, **values)
+
+
+@pytest.mark.parametrize("width, height, style, values", [
+    (1199, 450, "band", {}), (800, 300, "tall", {}), (1000, 1000, "band", {}),  # square: as wide as high
+    (640, 240, "beside", {}),  # beside without a welcome card is the band
+])
+def test_a_cover_narrower_than_1200_is_a_tip(width, height, style, values):
+    tip = one(tips(cover(width, height, style, **values)), "cover")
+    assert tip.text == (f"The cover picture is {width} pixels wide, so it looks soft on a laptop. "
+                        "A landscape picture at least 1600 pixels wide stays sharp.")
+    assert tip.links == (("Cover picture", "#id_cover_upload"),)
+
+
+@pytest.mark.parametrize("width, height, style, values", [
+    (0, 0, "band", {}),  # no cover
+    (1200, 450, "band", {}), (1600, 600, "tall", {}),
+    (900, 1200, "band", {}),  # a portrait cover can never be 1600 wide
+    (640, 240, "beside", {"welcome_text": "Hello"}),  # small anyway
+    (640, 240, "beside", {"logo_type": "image/png"}),
+])
+def test_a_wide_portrait_or_beside_cover_is_no_tip(width, height, style, values):
+    assert "cover" not in keys(tips(cover(width, height, style, **values)))
+
+
+# 3304 / 3327 — a soft logo
+
+@pytest.mark.parametrize("logo_type, height, alone, need", [
+    ("image/png", 79, False, 80), ("image/jpeg", 40, False, 80), ("image/webp", 1, False, 80),
+    ("image/png", 111, True, 112), ("image/png", 80, True, 112),
+])
+def test_a_logo_lower_than_twice_its_shown_height_is_a_tip(logo_type, height, alone, need):
+    tip = one(tips(a_look(logo_type=logo_type, logo_height=height, logo_alone=alone)), "logo")
+    assert tip.text == (f"The logo is {height} pixels high, so it looks soft on sharp screens. "
+                        f"Use one at least {need} pixels high.")
+    assert tip.links == (("Logo", "#id_logo_upload"),)
+
+
+@pytest.mark.parametrize("logo_type, height, alone", [
+    ("image/png", 80, False), ("image/png", 112, True), ("image/jpeg", 2000, True),
+    ("image/png", 0, False),  # a header that could not be read: not known
+    ("", 40, False),  # no logo, whatever the row says
+    ("image/svg+xml", 40, False),  # never uploaded: written some other way
+])
+def test_a_sharp_unknown_or_missing_logo_is_no_tip(logo_type, height, alone):
+    assert "logo" not in keys(tips(a_look(logo_type=logo_type, logo_height=height, logo_alone=alone)))
+
+
+# 3305 / 3328 — cards without pictures
+
+def sessions(with_pictures, without, **values):
+    for _ in range(with_pictures):
+        give_picture(make_session(**values))
+    for _ in range(without):
+        make_session(**values)
+
+
+@pytest.mark.django_db
+def test_with_the_list_the_sessions_are_not_counted(django_assert_num_queries):
+    sessions(0, 3)
+    with django_assert_num_queries(0):
+        assert "cards" not in keys(tips(a_look(layout="list"), timezone.now()))
+
+
+@pytest.mark.django_db
+def test_with_picture_cards_one_query_counts_them(django_assert_num_queries):
+    sessions(1, 3)
+    with django_assert_num_queries(1):
+        found = tips(a_look(layout="cards"), timezone.now())
+    tip = one(found, "cards")
+    assert tip.text == ("3 of the 4 coming sessions have no picture, so their cards show a coloured "
+                        "panel. Add pictures, or choose the list.")
+    assert tip.links == (("Sessions", SESSIONS), ("Layout of the home page", "#id_layout"))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("with_pictures, without", [(0, 1), (1, 1)])
+def test_one_session_without_a_picture_is_said_in_the_singular(with_pictures, without):
+    sessions(with_pictures, without)
+    tip = one(tips(a_look(layout="cards"), timezone.now()), "cards")
+    assert tip.text == ("1 coming session has no picture, so its card shows a coloured panel. "
+                        "Add a picture, or choose the list.")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("with_pictures, without, shown", [(0, 2, True), (2, 2, True), (3, 2, False),
+                                                           (2, 1, False), (5, 0, False), (0, 0, False)])
+def test_cards_are_a_tip_when_at_least_half_have_no_picture(with_pictures, without, shown):
+    sessions(with_pictures, without)
+    assert ("cards" in keys(tips(a_look(layout="cards"), timezone.now()))) is shown
+
+
+@pytest.mark.django_db
+def test_only_the_sessions_on_the_page_count_examples_included():
+    now = timezone.now()
+    sessions(1, 0)
+    make_session(starts_at=now - timedelta(days=3))  # over
+    make_session(cancelled_at=now)  # called off
+    make_session(starts_at=now - timedelta(hours=1))  # under way: still on the page
+    make_session(is_example=True)  # an example counts until it is removed
+    tip = one(tips(a_look(layout="cards"), now), "cards")
+    assert tip.text.startswith("2 of the 3 coming sessions have no picture")
+
+
+@pytest.mark.django_db
+def test_without_the_sessions_list_the_layout_alone():
+    sessions(0, 1)
+    tip = one(tips(a_look(layout="cards"), timezone.now(), sessions_link=False), "cards")
+    assert tip.links == (("Layout of the home page", "#id_layout"),)
+
+
+# 3306 / 3329 — a second colour that hides
+
+@pytest.mark.parametrize("accent, second", [("#2a6f4e", "#2e7553"), ("#1f6f5c", "#1f6f5c"),
+                                            ("#1f6f5c", "#1F6F5D")])
+def test_a_second_colour_close_to_the_club_colour_is_a_tip(accent, second):
+    tip = one(tips(a_look(accent=accent, second_colour=second)), "second_colour")
+    assert tip.text == SECOND_TEXT
+    assert tip.links == (("Second colour (optional)", "#id_second_colour"),)
+
+
+@pytest.mark.parametrize("accent, second", [
+    ("#1f6f5c", "#287a66"),  # 0.036: no tip
+    ("#1f6f5c", ""), ("#1f6f5c", "  "),  # none
+    ("#1f6f5c", "zzz"), ("green", "#1f6f5c"),  # written some other way: not a colour
+    *((preset["accent"], preset["second_colour"]) for preset in PRESETS),
+])
+def test_a_second_colour_that_stands_apart_or_none_is_no_tip(accent, second):
+    assert "second_colour" not in keys(tips(a_look(accent=accent, second_colour=second)))
+
+
+# 3307 / 3330 — a long welcome
+
+def test_a_welcome_longer_than_400_characters_is_a_tip():
+    tip = one(tips(a_look(welcome_text="x" * 401)), "welcome")
+    assert tip.text == ("The welcome text is 401 characters long; on a phone the sessions start further "
+                        "down. Two or three sentences read best.")
+    assert tip.links == (("Welcome text", "#id_welcome_text"),)
+
+
+@pytest.mark.parametrize("text", [
+    "x" * 400, "", "  " + "x" * 400 + "\n\n",  # the ends trimmed, as the form trims them
+    "x" * 199 + "\r\n" + "x" * 200,  # a line break is one character, as the browser counts it
+])
+def test_a_welcome_of_400_characters_is_no_tip(text):
+    assert "welcome" not in keys(tips(a_look(welcome_text=text)))
+
+
+def test_line_breaks_count_once():
+    tip = one(tips(a_look(welcome_text="x" * 200 + "\r\n" + "x" * 200)), "welcome")
+    assert "is 401 characters long" in tip.text
+
+
+# 3308 / 3331 — a notice that ended
+
+def test_a_notice_whose_last_day_has_passed_is_a_tip():
+    until = date(2026, 12, 16)
+    tip = one(tips(a_look(notice_text="Summer break", notice_until=until)), "notice")
+    with translation.override("en"):
+        assert tip.text == f"This notice ended on {date_format(until)} and is no longer shown."
+    assert tip.text == "This notice ended on Dec. 16, 2026 and is no longer shown."
+    assert tip.links == (("Show until", "#id_notice_until"),)
+
+
+@pytest.mark.parametrize("text, until", [
+    ("Summer break", date(2026, 12, 17)),  # the last day is today: still shown
+    ("Summer break", date(2027, 1, 5)), ("Summer break", None),
+    ("", date(2026, 12, 1)), ("   ", date(2026, 12, 1)),  # no notice to end
+])
+def test_a_notice_still_shown_or_none_is_no_tip(text, until):
+    assert "notice" not in keys(tips(a_look(notice_text=text, notice_until=until)))
+
+
+def test_the_notice_ends_by_the_clubs_calendar():
+    """Just after midnight in Zurich the 16th has passed, though it is still the 16th in UTC."""
+    look = a_look(notice_text="Summer break", notice_until=date(2026, 12, 16))
+    just_after = datetime(2026, 12, 17, 0, 30, tzinfo=ZURICH)
+    just_before = datetime(2026, 12, 16, 23, 30, tzinfo=ZURICH)
+    assert "notice" in keys(tips(look, just_after))
+    assert "notice" not in keys(tips(look, just_before))
+
+
+# the order (3301, 3323)
+
+@pytest.mark.django_db
+def test_every_tip_at_once_in_the_order_of_the_spec():
+    sessions(0, 2)
+    look = Appearance(
+        contact_email="", cover_width=800, cover_height=300, logo_type="image/png", logo_height=40,
+        layout="cards", accent="#2a6f4e", second_colour="#2e7553", welcome_text="x" * 500,
+        notice_text="Summer break", notice_until=date(2000, 1, 1),
+    )
+    assert keys(tips(look, timezone.now())) == ["contact", "cover", "logo", "cards", "second_colour",
+                                                "welcome", "notice"]
+
+
+def test_the_tips_speak_the_active_language():
+    look = a_look(contact_email="")
+    with translation.override("de"):
+        [tip] = look_check(look, NOW)
+    with translation.override("en"):
+        [english] = look_check(look, NOW)
+    assert english.text == CONTACT_TEXT
+    # The quoted line is the email's own, in the page's language (3325).
+    with translation.override("de"):
+        assert translation.gettext("Questions? Just reply to this email.") in tip.text
