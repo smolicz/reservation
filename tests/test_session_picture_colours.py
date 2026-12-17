@@ -390,3 +390,375 @@ def test_picture_filters_reads_only_the_palettes():
     b = Palette(**{**a.__dict__, "bg": "#ffffff", "text": "#123456", "header": "#ff0000"})
     for tint in ("soft", "duo"):
         assert picture_filters(a, a, tint) == picture_filters(b, b, tint)
+
+
+# --- the pages: As taken byte for byte, the SVG and the sheet only where pictures are (Rulings
+# 4202, 4209, 4223, 4225, 4234; plan task 3) ------------------------------------------------------
+
+from datetime import timedelta  # noqa: E402
+from unittest import mock  # noqa: E402
+
+from django.core.cache import cache  # noqa: E402
+from django.template import engines  # noqa: E402
+from django.templatetags.static import static  # noqa: E402
+from django.urls import reverse  # noqa: E402
+
+from signups import views  # noqa: E402
+from signups.models import Session  # noqa: E402
+from signups.pictures import process, save_picture  # noqa: E402
+from tests.factories import jpeg_bytes, make_session, make_signup  # noqa: E402
+
+TEMPLATES = ROOT / "signups/templates/signups"
+SHEET_PATH = ROOT / "signups/static/signups/pic-colours.css"
+SHEET = f'<link rel="stylesheet" href="{static("signups/pic-colours.css")}">'
+SVG_TAG = "{{ theme.picture_filters|safe }}"
+HOME_LINK = ("{% if theme.picture_filters %}<link rel=\"stylesheet\" href=\"{% static 'signups/pic-colours.css' %}\">"
+             "{% endif %}")
+PAGE_LINK = ("{% if picture and theme.picture_filters %}<link rel=\"stylesheet\" "
+             "href=\"{% static 'signups/pic-colours.css' %}\">{% endif %}")
+# Exactly what this round adds to each template, every piece on a line that was there before.
+ADDITIONS = {
+    "home.html": (HOME_LINK, SVG_TAG),
+    "session_detail.html": (PAGE_LINK, SVG_TAG),
+}
+CSRF = re.compile(r'name="csrfmiddlewaretoken" value="[^"]+"')
+SVG_START = '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">'
+
+
+def source(name: str) -> str:
+    return (TEMPLATES / name).read_text(encoding="utf-8")
+
+
+def without_this_round(name: str) -> str:
+    text = source(name)
+    for addition in ADDITIONS[name]:
+        text = text.replace(addition, "")
+    return text
+
+
+def page(client, path="/") -> str:
+    response = client.get(path, **EN)
+    assert response.status_code == 200, path
+    return response.content.decode()
+
+
+def now_and_before(client, path="/"):
+    """The page as served, and as the templates less this round's additions render it."""
+    before = {}
+    real = views.render
+
+    def spy(request, template_name, context=None, *args, **kwargs):
+        name = template_name.rsplit("/", 1)[-1]
+        if name in ADDITIONS:
+            before["html"] = engines["django"].from_string(without_this_round(name)).render(context, request)
+        return real(request, template_name, context, *args, **kwargs)
+
+    with mock.patch.object(views, "render", spy):
+        now = page(client, path)
+    return CSRF.sub("", now), CSRF.sub("", before["html"])
+
+
+def head(html):
+    return html[:html.index("</head>")]
+
+
+def with_picture(session: Session, colour="#c82828") -> Session:
+    save_picture(session, process(jpeg_bytes((1200, 800), colour=colour)))
+    return session
+
+
+def tinted(tint="none", **fields):
+    set_appearance(session_tint=tint, **fields)
+    cache.clear()
+
+
+def test_the_templates_have_the_additions_once_each_on_lines_that_were_there():
+    home = source("home.html")
+    assert home.count(SVG_TAG) == 1 and home.count(HOME_LINK) == 1
+    assert "{% block content %}" + SVG_TAG + "\n" in home  # on the block's own line
+    scripts = home[home.index("{% block scripts %}"):]
+    scripts = scripts[:scripts.index("{% endblock %}")]
+    # After the welcome's sheet and spotlight.css, whose dark rule it outweighs; right before the
+    # cover's tint, which stays the block's last (Ruling 4223).
+    assert scripts.index("spotlight.css") < scripts.index("welcome.css") < scripts.index(HOME_LINK)
+    assert scripts.endswith(HOME_LINK + '{% if theme.cover and theme.cover.tint != "none" %}'
+                            "<link rel=\"stylesheet\" href=\"{% static 'signups/tint.css' %}\">{% endif %}")
+    detail = source("session_detail.html")
+    assert detail.count(SVG_TAG) == 1 and detail.count(PAGE_LINK) == 1
+    assert "\n{% if picture %}" + SVG_TAG + '<img class="session-hero' in detail
+    scripts = detail[detail.index("{% block scripts %}"):]
+    assert scripts[:scripts.index("{% endblock %}")].endswith("{% endif %}" + PAGE_LINK)
+    for name in ADDITIONS:
+        assert without_this_round(name).count("\n") == source(name).count("\n"), name
+    for name in ("_session_row.html", "_spotlight.html", "base.html"):  # untouched (Ruling 4223)
+        assert "picture_filters" not in source(name) and "pic-tint" not in source(name) and "pic-colours" not in source(name), name
+
+
+@pytest.mark.parametrize("layout", ["list", "cards"])
+@pytest.mark.parametrize("fields", [
+    {}, {"welcome_text": "Hello"}, {"cover_tint": "duo", "welcome_text": "Hello"},
+    {"header": "colour", "edge": "wave", "motion": "rise", "month_overview": True},
+    {"dark_mode": "on", "buttons": "bold"},
+])
+def test_as_taken_the_home_page_is_byte_for_byte_as_before(client, layout, fields):
+    """Rulings 4209, 4234: with «As taken» every addition renders empty, pictures and all."""
+    if fields.get("cover_tint"):
+        from tests.test_cover_tint import with_cover
+
+        with_cover(layout=layout, session_tint="none", **fields)
+    else:
+        tinted(layout=layout, **fields)
+    with_picture(make_session(title="Soon", spotlight=True), "#c82828")
+    with_picture(make_session(title="Later", starts_at=timezone.now() + timedelta(days=9)), "#2848c8")
+    make_session(title="Bare", starts_at=timezone.now() + timedelta(days=10))
+    now, before = now_and_before(client)
+    assert now == before
+    assert "session-thumb" in now and "spotlight-picture" in now
+    assert "<svg width=\"0\"" not in now and "pic-colours" not in now and "pic-tint" not in now
+
+
+@pytest.mark.parametrize("state", ["open", "cancelled", "no picture"])
+def test_as_taken_the_session_page_is_byte_for_byte_as_before(client, state):
+    session = make_session(title="Basteln")
+    if state != "no picture":
+        with_picture(session)
+    if state == "cancelled":
+        session.cancelled_at = timezone.now()
+        session.save()
+    tinted()
+    now, before = now_and_before(client, reverse("session_detail", args=[session.public_id]))
+    assert now == before
+    assert ("session-hero" in now) is (state != "no picture")
+    assert "pic-colours" not in now and "pic-tint" not in now
+
+
+@pytest.mark.parametrize("tint", ["soft", "duo"])
+@pytest.mark.parametrize("layout", ["list", "cards"])
+def test_tinted_the_home_page_has_the_svg_and_the_sheet_once(client, tint, layout):
+    tinted(tint, layout=layout)
+    with_picture(make_session(title="Soon", spotlight=True))
+    with_picture(make_session(title="Later", starts_at=timezone.now() + timedelta(days=9)))
+    html = page(client)
+    svg = current_theme().picture_filters
+    assert html.count(svg) == 1 and html.count("<svg width=\"0\"") == 1
+    # The first thing in the page's content, before the heading and the pictures.
+    assert html.index("<main") < html.index(svg) < html.index("<h1") < html.index('class="spotlight-picture"')
+    assert html.count(SHEET) == 1 and SHEET in head(html)
+    assert 'class="session-thumb"' in html  # the pictures' own markup as before (Ruling 4223)
+    assert "pic-tint" not in html.replace(svg, "")  # no class or attribute names it
+
+
+@pytest.mark.parametrize("tint", ["soft", "duo"])
+def test_tinted_the_home_page_without_pictures_still_has_them(client, tint):
+    """Ruling 4223: on the home page whenever tinted (finding the pictures would cost more)."""
+    tinted(tint)
+    make_session(title="Bare")
+    html = page(client)
+    assert html.count(current_theme().picture_filters) == 1 and html.count(SHEET) == 1
+
+
+def sheets(html):
+    return re.findall(r'<link rel="stylesheet" href="[^"]*/signups/([\w-]+)\.css">', head(html))
+
+
+def test_the_sheet_comes_before_the_covers_tint_and_after_the_rest_on_the_home_page(client):
+    from tests.test_cover_tint import with_cover
+
+    with_cover(cover_style="tall", cover_tint="duo", layout="cards", month_overview=True, motion="fade",
+               welcome_text="Hi", header="colour", edge="curve", session_tint="duo")
+    with_picture(make_session(title="Soon", spotlight=True))
+    make_session(title="Later", starts_at=timezone.now() + timedelta(days=9))
+    assert sheets(page(client)) == ["site", "status", "lines", "cards", "spotlight", "month", "cover", "welcome",
+                                    "pic-colours", "tint", "edge", "motion"]
+    set_appearance(cover_tint="none", welcome_text="", layout="list", month_overview=False, motion="none",
+                   header="light")
+    assert sheets(page(client)) == ["site", "status", "lines", "spotlight", "cover", "pic-colours"]
+
+
+@pytest.mark.parametrize("tint", ["soft", "duo"])
+def test_tinted_the_session_page_has_them_with_a_picture_only(client, tint):
+    tinted(tint, header="colour", edge="wave", buttons="tinted", motion="rise")
+    session = with_picture(make_session(title="Basteln"))
+    html = page(client, reverse("session_detail", args=[session.public_id]))
+    svg = current_theme().picture_filters
+    assert html.count(svg) == 1 and html.count(SHEET) == 1
+    assert html.index("<main") < html.index(svg + '<img class="session-hero"') < html.index("<h1")
+    assert sheets(html)[-4:] == ["pic-colours", "edge", "buttons", "motion"]  # the scripts block's last
+    bare = make_session(title="Ohne Bild")
+    html = page(client, reverse("session_detail", args=[bare.public_id]))
+    assert "pic-colours" not in html and "pic-tint" not in html and "<svg width=\"0\"" not in html
+
+
+def test_a_cancelled_sessions_page_keeps_its_class(client):
+    """Ruling 4205: the sheet leaves the cancelled hero to site.css's grey."""
+    tinted("duo")
+    session = with_picture(make_session(title="Abgesagt"))
+    session.cancelled_at = timezone.now()
+    session.save()
+    html = page(client, reverse("session_detail", args=[session.public_id]))
+    assert '<img class="session-hero is-cancelled"' in html
+
+
+@pytest.mark.parametrize("tint", ["soft", "duo"])
+def test_other_pages_never_have_them(client, tint):
+    """Ruling 4202: only the pages with the session pictures; «More sessions» has none."""
+    tinted(tint)
+    session = with_picture(make_session(title="Basteln"))
+    with_picture(make_session(title="Other", starts_at=timezone.now() + timedelta(days=9)))
+    signup = make_signup(session)
+    for path in ("/privacy/", "/my/", reverse("manage", args=[signup.token]),
+                 reverse("signup_sent", args=[session.public_id]), reverse("confirm", args=[signup.token])):
+        response = client.get(path, **EN)
+        html = response.content.decode()
+        assert "pic-colours" not in html and "pic-tint" not in html and "<svg width=\"0\"" not in html, path
+    html = page(client, reverse("session_detail", args=[session.public_id]))
+    more = html[html.index('class="more-sessions'):] if 'class="more-sessions' in html else ""
+    assert "pic-tint" not in more and "session-thumb" not in html
+
+
+def test_the_poster_and_the_programme_ignore_it(admin_client):
+    tinted("duo")
+    session = with_picture(make_session())
+    for url in (f"/admin/signups/session/{session.pk}/poster/", "/admin/signups/session/programme/"):
+        html = page(admin_client, url)
+        assert "pic-colours" not in html and "pic-tint" not in html, url
+
+
+def test_emails_the_manifest_the_pictures_and_the_files_ignore_it(client, settings):
+    """Rulings 4202, 4203: the same bytes with and without the tint; the files stay as they are."""
+    from signups import link_card, messages
+    from signups.share_picture import cover_bytes, share_picture_png
+    from tests.test_email_html import DEFAULT_NOTE, fixed_signup
+
+    settings.LANGUAGE_CODE = "en"
+    tinted(welcome_text="Hello")
+    session = with_picture(make_session(title="Basteln"))
+    bare = make_session(title="Ohne Bild", starts_at=timezone.now() + timedelta(days=3))
+    signup = fixed_signup()
+
+    def made():
+        theme = current_theme()
+        large = reverse("session_picture", args=[session.public_id, "large"])
+        small = reverse("session_picture", args=[session.public_id, "small"])
+        return (messages.build_message(messages.CONFIRM, signup, note=DEFAULT_NOTE).html,
+                client.get("/manifest.webmanifest").content,
+                share_picture_png(session), share_picture_png(bare), link_card.draw(bare, theme, cover_bytes()),
+                b"".join(client.get(large).streaming_content) if client.get(large).streaming
+                else client.get(large).content,
+                b"".join(client.get(small).streaming_content) if client.get(small).streaming
+                else client.get(small).content,
+                CSRF.sub("", page(client, reverse("session_detail", args=[bare.public_id]))))
+
+    taken = made()
+    for tint in ("soft", "duo"):
+        # Not saved through the model: the same updated_at, so the same versions in the URLs.
+        Appearance.objects.filter(pk=1).update(session_tint=tint)
+        cache.clear()
+        assert current_theme().picture_filters
+        assert made() == taken, tint
+
+
+# --- pic-colours.css (Rulings 4224, 4228, 4229) ---------------------------------------------------
+
+from tests.test_card_style import rules  # noqa: E402
+
+SITE_CSS = ROOT / "signups/static/signups/site.css"
+SPOTLIGHT_CSS = ROOT / "signups/static/signups/spotlight.css"
+PICTURES = ":is(.session-thumb,.spotlight-picture,.session-hero:not(.is-cancelled))"
+SCREEN = "@media screen"
+DARK_DEVICE = "@media (prefers-color-scheme:dark)"
+FORCED = "@media (forced-colors:active)"
+
+
+def sheet() -> str:
+    return SHEET_PATH.read_text(encoding="utf-8")
+
+
+def specificity(selector: str) -> tuple:
+    """(ids, classes, types) of one selector of the kinds these sheets use: :is() and :not()
+    count as their most specific argument."""
+    def of(part: str) -> tuple:
+        total = [0, 0, 0]
+        while part:
+            if match := re.match(r":(?:is|not)\(((?:[^()]|\([^()]*\))*)\)", part):
+                arguments = re.split(r",(?![^()]*\))", match.group(1))
+                best = max(of(argument.strip()) for argument in arguments)
+                total = [a + b for a, b in zip(total, best)]
+            elif match := re.match(r"(?:\.[\w-]+|\[[^\]]+\]|:(?!is\(|not\()[\w-]+)", part):
+                total[1] += 1
+            elif match := re.match(r"#[\w-]+", part):
+                total[0] += 1
+            elif match := re.match(r"[a-z][\w-]*", part):
+                total[2] += 1
+            else:
+                match = re.match(r"\s*[>+~]?\s*", part)
+            part = part[match.end():]
+        return tuple(total)
+    return of(selector)
+
+
+def test_the_specificity_helper():
+    assert specificity(':root:not([data-mode="light"]) :is(.session-thumb, .session-hero)') == (0, 3, 0)
+    assert specificity(":root " + PICTURES) == (0, 3, 0)
+    assert specificity(":root[data-mode=dark] " + PICTURES) == (0, 4, 0)
+    assert specificity(".cover img") == (0, 1, 1)
+
+
+def test_the_sheet_within_its_cap_and_its_name():
+    """Ruling 4224: at most 900 bytes; a name the cover's tests look for on other pages it is not."""
+    assert 0 < SHEET_PATH.stat().st_size <= 900
+    assert "tint.css" not in SHEET_PATH.name and "cover.css" not in SHEET_PATH.name
+
+
+def test_every_rule_is_on_screen_and_names_the_three_pictures():
+    found = rules(sheet())
+    assert len(found) == 6 and all(context[0] == SCREEN for context, _s, _d in found)
+    assert all(selector.endswith(" " + PICTURES) for _c, selector, _d in found)
+    css = re.sub(r"/\*.*?\*/", "", sheet(), flags=re.S)
+    assert css.count(":not(.is-cancelled)") == 6  # the cancelled hero keeps site.css's grey (Ruling 4205)
+    assert "!important" not in css and "print" not in css and "z-index" not in css and "@supports" not in css
+    assert not re.search(r"\b(?:left|right)\b", css)
+
+
+def test_the_tint_light_and_dark():
+    """Ruling 4228: the light filter at the root; the dark one where site.css dims the pictures,
+    «always dark» and a dark device that is not «always light»."""
+    found = [(context, selector, declarations) for context, selector, declarations in rules(sheet())]
+    assert found[:3] == [
+        ((SCREEN,), ":root " + PICTURES, [("filter", "url(#pic-tint)")]),
+        ((SCREEN,), ":root[data-mode=dark] " + PICTURES, [("filter", "url(#pic-tint-dark)")]),
+        ((SCREEN, DARK_DEVICE), ":root:not([data-mode=light]) " + PICTURES, [("filter", "url(#pic-tint-dark)")]),
+    ]
+
+
+def test_forced_colours_show_the_pictures_as_taken():
+    """Ruling 4229: none on light pages, today's .85 on dark ones; after the tint's rules."""
+    found = rules(sheet())[3:]
+    assert found == [
+        ((SCREEN, FORCED), ":root " + PICTURES, [("filter", "none")]),
+        ((SCREEN, FORCED), ":root[data-mode=dark] " + PICTURES, [("filter", "brightness(.85)")]),
+        ((SCREEN, FORCED, DARK_DEVICE), ":root:not([data-mode=light]) " + PICTURES, [("filter", "brightness(.85)")]),
+    ]
+    assert sheet().index(FORCED) > sheet().rindex("url(#pic-tint-dark)")
+
+
+def test_the_dark_rules_outweigh_site_css_and_spotlight_css():
+    """Ruling 4235 (5): a rule as plain as .session-thumb would lose to the dimming on dark pages.
+    The light rule at their (0,3,0) and later in the page; the dark ones above it."""
+    site = SITE_CSS.read_text(encoding="utf-8")
+    spotlight = SPOTLIGHT_CSS.read_text(encoding="utf-8")
+    dimming = [':root:not([data-mode="light"]) :is(.session-thumb, .session-hero)',
+               ':root[data-mode="dark"] :is(.session-thumb, .session-hero)']
+    for selector in dimming:
+        assert selector + " { filter: brightness(.85); }" in site
+    for selector in (':root:not([data-mode="light"]) .spotlight-picture', ':root[data-mode="dark"] .spotlight-picture'):
+        assert selector + " { filter: brightness(.85); }" in spotlight
+        dimming.append(selector)
+    theirs = max(specificity(selector) for selector in dimming)
+    assert theirs == (0, 3, 0)
+    found = rules(sheet())
+    assert specificity(found[0][1]) == theirs
+    assert all(specificity(selector) > theirs for _c, selector, _d in found if selector.startswith(":root[")
+               or selector.startswith(":root:not"))
+    # The cancelled hero's grey: site.css's rules at (0,2,0) and (0,4,0), never matched by these.
+    assert ".session-hero.is-cancelled { filter: grayscale(1); }" in site

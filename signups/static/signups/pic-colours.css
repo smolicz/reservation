@@ -1,0 +1,11 @@
+/* The session pictures in the club's colours (round 87): theme.py's filters. */
+@media screen{
+:root :is(.session-thumb,.spotlight-picture,.session-hero:not(.is-cancelled)){filter:url(#pic-tint)}
+:root[data-mode=dark] :is(.session-thumb,.spotlight-picture,.session-hero:not(.is-cancelled)){filter:url(#pic-tint-dark)}
+@media (prefers-color-scheme:dark){:root:not([data-mode=light]) :is(.session-thumb,.spotlight-picture,.session-hero:not(.is-cancelled)){filter:url(#pic-tint-dark)}}
+@media (forced-colors:active){
+:root :is(.session-thumb,.spotlight-picture,.session-hero:not(.is-cancelled)){filter:none}
+:root[data-mode=dark] :is(.session-thumb,.spotlight-picture,.session-hero:not(.is-cancelled)){filter:brightness(.85)}
+@media (prefers-color-scheme:dark){:root:not([data-mode=light]) :is(.session-thumb,.spotlight-picture,.session-hero:not(.is-cancelled)){filter:brightness(.85)}}
+}
+}

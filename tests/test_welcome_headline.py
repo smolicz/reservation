@@ -219,10 +219,12 @@ def test_home_html_has_the_additions_once_each():
     # The plain paragraph keeps its place on its one line, nothing around it moved (Ruling 2721).
     assert "  {% if theme.welcome_text %}" + OPEN + PLAIN + CLOSE + "{% endif %}{% if theme.cover" in source
     assert OLD_LINE in without_this_round()
-    # Before the tint's sheet, which ends the scripts block, after cover.css (Ruling 2722).
+    # Before the tint's sheet, which ends the scripts block, after cover.css (Ruling 2722); round
+    # 87's sheet for the session pictures sits between the two (Ruling 4223).
     scripts = source[source.index("{% block scripts %}"):]
     scripts = scripts[:scripts.index("{% endblock %}")]
-    assert scripts.endswith(LINK + TINT_LINK)
+    pictures = "{% if theme.picture_filters %}<link rel=\"stylesheet\" href=\"{% static 'signups/pic-colours.css' %}\">{% endif %}"
+    assert scripts.endswith(LINK + pictures + TINT_LINK)
     assert scripts.index("signups/cover.css") < scripts.index(LINK)
 
 
