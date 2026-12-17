@@ -766,12 +766,12 @@ from django.test.utils import CaptureQueriesContext  # noqa: E402
 from tests.test_cover import selected_blobs  # noqa: E402
 from tests.test_editor_sections import CONTAINER, WIDE, find, first_style, has_class, outline, wide_rules  # noqa: E402
 from tests.test_look_for_a_season import today_plan  # noqa: E402
+from tests.test_organisers_pages_tidy import in_chromium, needs_chromium, site  # noqa: E402
 from tests.test_reach_the_club import give_a_cover  # noqa: E402
 from theming.models import BLOB_FIELDS  # noqa: E402
 
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
 TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
-SCROLL_MARGIN = '.appearance-fields .form-row [id^="id_"]{scroll-margin-top:3rem}'
 TIPS_CSS = (
     ".appearance-tips{margin:0 0 1.5rem;padding:.5rem .75rem;border-inline-start:3px solid var(--primary);"
     "background:var(--darkened-bg);color:var(--body-fg)}"
@@ -960,12 +960,59 @@ def test_the_css_sits_in_the_first_style_before_the_container():
     assert (TIPS_CSS + "\n" + CONTAINER + "\n" + WIDE) in style
 
 
-def test_a_field_a_tip_leads_to_lands_with_its_label_in_view():
-    """3350: on a phone the label sits above the field, 30 px up, its row 45 px: the jump stops
-    3rem above the field, so both show. CSS only, before the tips' own rules."""
-    template = TEMPLATE.read_text(encoding="utf-8")
-    style = first_style(template)
-    assert (SCROLL_MARGIN + "\n" + TIPS_CSS) in style
+# Follows each of the box's links to a field, from the top of the page, and reports where the
+# field's own label then is. The jump is the browser's (no script): it is over when the page
+# has stopped scrolling for a few frames.
+FOLLOW_THE_TIPS = r"""async () => {
+  const settled = async () => {
+    let last = -1, still = 0;
+    while (still < 3) {
+      await new Promise((done) => requestAnimationFrame(done));
+      still = window.scrollY === last ? still + 1 : 0;
+      last = window.scrollY;
+    }
+  };
+  await settled();
+  const seen = [];
+  for (const link of document.querySelectorAll('#appearance-tips a[href^="#"]')) {
+    window.scrollTo(0, 0);
+    await settled();
+    link.click();
+    await settled();
+    const id = link.getAttribute("href").slice(1);
+    const label = document.querySelector(`label[for="${id}"]`);
+    const box = label.getBoundingClientRect();
+    const on = document.elementFromPoint(box.left + Math.min(box.width, 40) / 2, box.top + box.height / 2);
+    seen.push({
+      href: "#" + id, link: link.textContent, label: label.textContent, hash: location.hash,
+      scrolled: window.scrollY, top: box.top, bottom: box.bottom, height: window.innerHeight,
+      seen: Boolean(on && label.contains(on)),
+    });
+  }
+  return seen;
+}"""
+
+
+@needs_chromium
+@pytest.mark.django_db
+def test_a_field_a_tip_leads_to_lands_with_its_label_in_view(admin_client):
+    """3350e, 3352f: measured in Chromium at 1440, 1024 and 390 px. Each of the box's links to a
+    field, followed from the top of the page, leaves the field's own label wholly in view and
+    uncovered; on a phone the label sits 30 px above its field, which the scroll margin keeps
+    in view."""
+    every_cause()
+    editor(admin_client)  # the one row, and the caches filled
+    widths = (1440, 1024, 390)
+    visits = [{"site": "en", "url": CHANGE_URL, "width": width, "measure": FOLLOW_THE_TIPS} for width in widths]
+    for width, seen in zip(widths, in_chromium({"en": site(admin_client, [CHANGE_URL])}, visits)):
+        assert [link["href"] for link in seen] == ["#id_contact_email", "#id_cover_upload", "#id_logo_upload",
+                                                   "#id_layout", "#id_second_colour", "#id_welcome_text",
+                                                   "#id_notice_until"], width
+        for link in seen:
+            where = (width, link)
+            assert link["hash"] == link["href"] and link["scrolled"] > 0, where
+            assert link["label"].startswith(link["link"]), where  # the link is named by the label
+            assert 0 <= link["top"] < link["bottom"] <= link["height"] and link["seen"], where
 
 
 def test_the_box_needs_no_script():

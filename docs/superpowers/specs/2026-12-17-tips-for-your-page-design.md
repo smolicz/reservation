@@ -285,3 +285,11 @@ every script and the locale are unchanged. Eight new msgids (3350p).
   test renders the home page for each case and finds the logo in its welcome card exactly
   where the tip asks for 144. The constants are `LOGO_WELCOME_NEED`, `LOGO_ALONE_NEED` and
   `LOGO_NEED` (144, 112, 96).
+- **3352k — how the links are measured.** With every cause saved (seven tips), Chromium opens
+  the editor at 1440, 1024 and 390 px wide (900 high, the desktop's scrollbars shown: round
+  76's `site` and `in_chromium`, no server), and follows each of the box's seven links to a
+  field from the top of the page with a click, waiting until the page stops scrolling. Each
+  time the field's own label (`label[for=…]`, whose text starts with the link's) is wholly in
+  the viewport and nothing covers it. Without the scroll margin the test fails already at
+  1440 (the cover's label 1.7 px above the top). Skipped where node's Playwright or its
+  Chromium is missing; nothing reads the CSS for it any more.
