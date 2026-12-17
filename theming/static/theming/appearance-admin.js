@@ -115,7 +115,7 @@
     if (logoUrl || removeLogo?.checked) {
       params.set("logo", logoUrl ? "new" : "none");
     }
-    // The email preview (fit-height) takes only the look, the club name and the logo.
+    // The email preview (fit-height) takes only the look, the name and the logo.
     if (!frame.hasAttribute("data-fit-height")) {
       params.set("page", page);
       params.set("welcome_text", welcome.value);
@@ -309,7 +309,7 @@
     reloadPreviews();
     coverChosen();
   });
-  // The chosen files go where a preview that asks for them drew them (Ruling 3050b).
+  // The chosen files go where a preview asking for them drew them (Ruling 3050b).
   for (const frame of frames) {
     frame.addEventListener("load", function () {
       const doc = frame.contentDocument;
@@ -337,9 +337,14 @@
     } catch {}
   }
 
+  // And when its width changes (Ruling 2652): from a load on, in the next frame.
   for (const frame of document.querySelectorAll("iframe[data-fit-height]")) {
-    frame.onload = () => fit(frame);
-    addEventListener("load", () => fit(frame));
+    const resized = new ResizeObserver(() => requestAnimationFrame(() => fit(frame)));
+    frame.onload = () => {
+      fit(frame);
+      resized.observe(frame);
+    };
+    addEventListener("load", frame.onload);
     addEventListener("resize", () => fit(frame));
   }
 

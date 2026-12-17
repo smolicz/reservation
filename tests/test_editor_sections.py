@@ -210,7 +210,7 @@ TEMPLATE = ROOT / "theming/templates/admin/theming/appearance/change_form.html"
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
 # appearance-admin.js as round 34 left it: this round does not change it (Rulings 427, 452).
 # Round 38 sends the notice's text to the previews (Ruling 507), so the pin is that file now.
-SCRIPT_SHA256 = "a29fec012b90adc5ee3c8c9fcac2532d1f0374f7efd813d031d0d4228d9727b0"  # re-pinned by Rulings 2365, 2725, 2750b (Ruling 1850h before)
+SCRIPT_SHA256 = "1756b3f3a538bc3a990b6877fbc01fe0f70e005b16a3ca60f51916b0799fd7fd"  # re-pinned by Rulings 3022, 2652 (Rulings 2365, 2725, 2750b before)
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 
 
@@ -440,8 +440,11 @@ def test_nothing_overflows_the_narrower_fields_column():
 def test_the_frames_fit_the_preview_column():
     """Ruling 2650c: beside the fields the previews' section is a scroll box (Ruling 2603); a
     frame's border no longer makes it 2 px wider than the column, so the section does not scroll
-    sideways. Below the block the frames are as they were."""
+    sideways. Below the block the frames are as they were. Ruling 2651: by a width 2 px short of
+    the column, not by border-box, which made the fitted email frame 2 px shorter than its
+    document and gave it a scrollbar."""
     template = TEMPLATE.read_text(encoding="utf-8")
-    assert ".appearance-preview iframe{box-sizing:border-box}" in wide_rules(template).split("\n")
+    assert ".appearance-preview iframe{inline-size:calc(100% - 2px)}" in wide_rules(template).split("\n")
+    assert "box-sizing:border-box}" not in "".join(line for line in template.split("\n") if "iframe" in line)
     assert (".appearance-preview iframe{display:block;inline-size:100%;block-size:720px;"
             "border:1px solid var(--border-color);border-radius:4px}") in template

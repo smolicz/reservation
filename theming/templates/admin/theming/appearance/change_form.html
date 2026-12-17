@@ -29,6 +29,7 @@
 .appearance-picker{margin-inline-start:.5rem;inline-size:3rem;block-size:2rem;padding:0;vertical-align:middle;cursor:pointer}
 .appearance-second-none{margin-inline-start:.5rem;padding:.4rem .8rem;border:1px solid var(--body-quiet-color);border-radius:4px;background:var(--body-bg);color:var(--body-fg);font:inherit;cursor:pointer}
 .appearance-second-none:focus-visible{outline:2px solid var(--body-fg);outline-offset:2px}
+.appearance-fields .field-accent .flex-container,.appearance-fields .field-second_colour .flex-container{flex-wrap:wrap;row-gap:.5rem}
 .appearance-previews{margin:1.5rem 0}
 .appearance-previews h2{margin:0 0 .5rem;font-size:1rem}
 .appearance-pick-hint{margin:0 0 .5rem;font-size:.8125rem;color:var(--body-quiet-color)}
@@ -95,7 +96,8 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 .appearance-fields .field-cover_previews div.readonly{min-inline-size:0}
 .appearance-fields .field-cover_previews figure,.appearance-fields .field-cover_previews figure>div{max-inline-size:100%}
 .appearance-fields textarea{min-inline-size:0}
-.appearance-preview iframe{box-sizing:border-box}
+.appearance-preview iframe{inline-size:calc(100% - 2px)}
+.appearance-compare{margin-inline-start:4px}
 }
 </style>
 {% if has_cover %}<style>

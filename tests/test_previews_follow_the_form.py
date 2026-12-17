@@ -382,3 +382,46 @@ def test_the_fallback_goes_with_a_new_code_too():
 
 def test_look_code_js_stays_within_its_cap():
     assert 0 < LOOK_CODE.stat().st_size <= 3800  # Ruling 3027 raised it (3700 by Ruling 1012 before)
+
+
+# --- the review of round 70 (Rulings 2651-2654; plan task 4) ------------------------------------
+
+COLOUR_ROWS_WRAP = (".appearance-fields .field-accent .flex-container,.appearance-fields .field-second_colour "
+                    ".flex-container{flex-wrap:wrap;row-gap:.5rem}")
+
+
+def test_the_focus_ring_of_show_the_saved_look_is_whole():
+    """Ruling 2653: in the sticky scroll box the ring (2px, 2px off) was cut off on its left."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    assert ".appearance-compare{margin-inline-start:4px}" in wide_rules(template).split("\n")
+    assert rule(".appearance-page-switch button:focus-visible,.appearance-compare:focus-visible") == \
+        ["outline:2px solid var(--body-fg)", "outline-offset:2px"]
+
+
+def test_the_colour_rows_wrap_at_every_width():
+    """Ruling 2654: with the menu open at 150% zoom the form is about 500px, below the container
+    block, and Django's `.form-row{overflow:hidden}` cut the colour rows off. Their extras wrap
+    at every width; beside the previews the block's grid still lays them out (Ruling 3050e)."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    rules = wide_rules(template)
+    assert template.count(COLOUR_ROWS_WRAP) == 1 and COLOUR_ROWS_WRAP not in rules
+    assert template.index(COLOUR_ROWS_WRAP) < template.index("#appearance_form{container:appearance / inline-size}")
+    # The block's grid, for the same rows, comes later and wins there.
+    assert (".appearance-fields .field-accent .flex-container,.appearance-fields .field-second_colour "
+            ".flex-container{display:grid;") in rules
+
+
+def test_the_email_preview_refits_when_its_column_changes():
+    """Ruling 2652: folding the admin's menu changes the column, not the window. An observer on
+    the frame, from its first load (before it the frame holds an empty page), fits it in the
+    next frame, so the new height is not part of the same observation; the window's load and
+    resize still fit it."""
+    text = script()
+    loop = between(text, 'for (const frame of document.querySelectorAll("iframe[data-fit-height]")) {', "\n  }\n")
+    assert "const resized = new ResizeObserver(() => requestAnimationFrame(() => fit(frame)));" in loop
+    assert ("    frame.onload = () => {\n"
+            "      fit(frame);\n"
+            "      resized.observe(frame);\n"
+            "    };\n") in loop
+    assert 'addEventListener("load", frame.onload);' in loop
+    assert 'addEventListener("resize", () => fit(frame));' in loop
