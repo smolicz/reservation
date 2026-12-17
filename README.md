@@ -427,6 +427,11 @@ styles**); on a wide screen the previews sit beside them and stay in view as
 you scroll, and on a narrower one they follow the form, with **See the
 previews** at the top.
 
+- **Tips for your page:** at the top, a box lists what could look better on the
+  saved page (no contact address, a soft cover picture or logo, picture cards
+  without pictures, a second colour that hardly shows, a long welcome text, a
+  notice that ended), each with a link to its field; a tip goes when its cause
+  does, and nothing stops you saving.
 - **Ready-made styles:** nine styles set the colours, background, letters,
   corners and header with one click. Forest, Lake, Berry, Sunshine, Coral and
   Slate have one colour and one font. Alpine, Meadow and Harbour show what

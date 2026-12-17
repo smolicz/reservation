@@ -204,6 +204,19 @@ form, and **See the previews** at the top jumps there.
     back and the line is gone. Press once more, then type in **Club name**: the button is no
     longer pressed and the previews show the new name. A cover picture chosen but not saved
     stays in the page previews while you compare (a known limit).
+22. At the top of the editor, above the ready-made styles, look at **Tips for your page**.
+    **Expect:** with the demo and no contact address yet (before step 13), one tip: «Families
+    cannot write to the club: there is no contact address. …» and **Email for questions**;
+    the click lands on that field with its label in view. Then save a few causes: **Picture
+    cards** with the picture removed from half of the coming sessions, a logo under 80 pixels
+    high (112 with **Logo only in the header**), a cover picture under 1200 pixels wide across
+    the top, a second colour almost the club colour (`#2a6f4e` with `#2e7553`), a welcome text
+    over 400 characters, a notice whose **Show until** has passed.
+    **Expect:** one sentence each, in that order, under «About the saved look.», each with its
+    links (the cards' tip also with **Sessions**). Nothing stops a save, and an unsaved change
+    does not change the box. Remove a cause and save: its tip goes, and with the last one the
+    box. On a laptop the previews stay beside the form. Someone who may only view the
+    appearance sees no box.
 
 ## 3. Sessions
 

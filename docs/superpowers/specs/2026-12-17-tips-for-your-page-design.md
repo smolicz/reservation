@@ -129,3 +129,92 @@ fields column cannot push the previews; only three ready-made styles have a seco
   (3302).
 - **3333 — German** (main session): «Tipps für Ihre Seite», «Zum gespeicherten
   Erscheinungsbild.», and each tip.
+
+## 5. What was built (Rulings 3350a–3350p)
+
+**Files.** `theming/look_check.py` (new: `Tip`, `look_check`), `theming/palette.py`
+(`colour_distance`), `theming/logo.py` (`logo_size`), `theming/models.py` (`logo_height`),
+`theming/migrations/0031_logo_height.py`, `theming/forms.py` (the upload's check reads
+`logo_size`; the height set and cleared beside `logo_type` and `logo_dark_plate`),
+`theming/admin.py` (`look_tips`; the previews' copy carries the height),
+`theming/templates/admin/theming/appearance/change_form.html` (the box and its CSS),
+`README.md` (one bullet), `docs/test-tour.md` (step 2.22). Tests:
+`tests/test_tips_for_your_page.py` (new, 145), `tests/test_german_round78.py` (new, 12, of
+which 10 wait for the German), and one line in each of twelve editor tests (3350m). site.css,
+every script and the locale are unchanged. Eight new msgids (3350p).
+
+- **3350a — the contact tip quotes the email's own line.** The msgid is «Families cannot
+  write to the club: there is no contact address. With one, every email says “%(line)s”»,
+  `line` being `gettext("Questions? Just reply to this email.")`: the tip and the email can
+  never say different things, in either language. The line's own full stop ends the sentence.
+- **3350b — the sessions link is the caller's to allow.** `look_check(appearance, now, *,
+  sessions_link=True)`; the editor passes view or change permission on sessions («change
+  includes view», as the organiser area does). Without it the cards' tip links the layout alone.
+- **3350c — one source for the labels.** `AppearanceForm.base_fields[name].label` for every
+  field (the model fields' capitalised verbose names and the two upload fields' own labels),
+  read in the active language; the sessions list's label is
+  `capfirst(Session._meta.verbose_name_plural)`. The href is `#id_<name>`, the admin's id.
+- **3350d — the links after the sentence.** Each item is the sentence, « → », then its links,
+  two apart by « · »; both marks are `aria-hidden`, so a screen reader hears the sentence and
+  then each link by its name. No class of its own: the spec's five rules style the box.
+- **3350e — a jump shows the label.** On a phone the label sits 30–32 px above its field and
+  the row starts 45–47 px above it, so the browser's jump to `#id_…` hid the label.
+  `.appearance-fields .form-row [id^="id_"]{scroll-margin-top:3rem}`, one line before the
+  tips' rules (still before the pinned container): every link now lands with the field 48 px
+  from the top and its label in view, at 1440, 1024 and 390. Still CSS only; pick.js scrolls
+  rows, not fields, and is unaffected.
+- **3350f — the header's EXIF.** `logo_size` reads `info["exif"]` as Pillow finds it while
+  opening (a JPEG's APP1, a WebP's EXIF chunk, a PNG's eXIf before its pixels); a PNG's eXIf
+  after its pixels is not read. An EXIF block that cannot be read leaves the size as stored; a
+  header Pillow cannot read (or a decompression bomb) gives None. The upload's 4096 check uses
+  it, so it opens only PNG, JPEG and WebP (the bytes were sniffed as one of them already) and
+  refuses what it refused before; a header it cannot read is still not its to judge. Its
+  swap changes nothing there: the check is the same both ways.
+- **3350g — the height at save.** `form.save` reads the header a second time rather than
+  change `clean_logo_upload`'s (bytes, type), which other code unpacks. A logo whose header
+  cannot be read (the old tests' ten-byte «PNG») is kept with height 0: no tip.
+- **3350h — the previews' copy carries it**, beside `logo_dark_plate` (as the round's brief
+  asks: wherever the plate is set, so is the height). Nothing there reads it yet.
+- **3350i — OKLab in Python.** The editor script's matrices; `_luminance` and `_oklab` share
+  one `_linear`. Both colours are normalised (any spelling); anything else is a ValueError,
+  which the check avoids: a stored club colour that is not one gives no tip, and the second
+  colour is read through `second_colour_of`. Measured: Harbour 0.3005, Meadow 0.3074, Alpine
+  0.3288; #2a6f4e/#2e7553 0.0194 (tip); #1f6f5c/#287a66 0.0358 (none); black/white 1.000. The
+  same colour twice is a tip (distance 0).
+- **3350j — the cover's rule reads the page's own.** `cover_style_of`: an unknown style is
+  the band, and «beside» without a welcome card is the band too, so it gets the tip. A square
+  cover counts as landscape (`width >= height`).
+- **3350k — the welcome is counted after trimming and folding CRLF**, as a browser counts the
+  box (401 typed with a line break is 400: no tip). Numbers are plain digits, as in «4096 ×
+  4096».
+- **3350l — the notice** is read as `notice_of` reads it (its words collapsed; the last day
+  inclusive in the club's time zone, `timezone.localdate(now)`: 00:30 in Zurich on the 17th
+  ends a notice of the 16th). The note under «Show until» stays, so an ended notice is said in
+  both places, as the spec has it.
+- **3350m — other rounds' tests.** Twelve editor tests read the ready-made styles «up to the
+  first `</section>`»; the box is a section before them, so they now search from the styles'
+  own start (`test_appearance_admin`, `test_earlier_looks` (two), `test_header_edge`,
+  `test_heading_font`, `test_logo_alone`, `test_look_thumb`, `test_own_styles`,
+  `test_picture_cards`, `test_second_colour`, `test_text_size`, `test_two_colour_styles`, and
+  the order in `test_look_mix`). Nothing they check changed.
+- **3350n — cost.** The editor page reads one more row (`defer(*BLOB_FIELDS)`, no picture or
+  logo bytes: `selected_blobs` stays empty with a logo and a cover), and with picture cards one
+  aggregate over the sessions on the page (a LEFT JOIN that counts pictures, never reads them).
+  `look_check` itself: no query with the list.
+- **3350o — what the browser showed** (Chromium, the r15 database migrated, light and dark
+  admin, once with its one tip and once with all seven). 1440 with the menu open: the editor is
+  the grid; the box tops the fields column (x 339, 572 wide) and the previews' column starts at
+  the same height (y 262) beside it, as without a box. 1024 with the menu open: the form is
+  narrower than 54rem, so one column, the previews below as before; the box first. 390: one
+  column, the box 360 wide, no sideways scrolling. Every link lands on its field with its label
+  in view; «Sessions» opens the sessions list. axe: no violation on the page or in the box in
+  any of the twelve runs. Saving a contact address and a second colour that stands apart took
+  their two tips away; a failed save kept all seven. With the demo on a fresh install: one tip
+  (the demo cover is 1600 × 600, its sessions have pictures, the layout is the list).
+- **3350p — the German** (main session): «Tipps für Ihre Seite», «Zum gespeicherten
+  Erscheinungsbild.», and the six tips proposed in the round's report and pinned by
+  `tests/test_german_round78.py` (xfail until written). The cards' pair was checked with
+  `msgfmt --check-format` in a scratch file: the singular may leave out `%(total)s`. The links
+  and the ended notice reuse translated msgids («E-Mail für Fragen», «Titelbild», «Logo»,
+  «Anlässe», «Darstellung der Startseite», «Zweite Farbe (optional)», «Begrüssungstext»,
+  «Anzeigen bis»); those tests pass now.
