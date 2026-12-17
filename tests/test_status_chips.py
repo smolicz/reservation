@@ -106,15 +106,17 @@ def test_a_date_chip_with_an_edged_state_is_as_tall_as_its_neighbours():
 
 # --- the colours on every background any look can give (Rulings 3501, 3521) ---------------
 
-ACCENTS = ("#1f6f5c", "#f4a300", "#2e7d32", "#d52b1e", "#1f4e8c", "#6b6b6b", "#ffffff", "#000000")
+# The builder check's 8 club colours and violet, the waiting list's own edge (Ruling 3552b).
+ACCENTS = ("#1f6f5c", "#f4a300", "#2e7d32", "#d52b1e", "#1f4e8c", "#6b6b6b", "#ffffff", "#000000", "#7b46b8")
 SECONDS = (None, "#f4a300", "#ffffff", "#000000")
 
 
 @lru_cache(maxsize=1)
 def looks():
-    """(light, dark) palettes with the backgrounds each draws: the builder check's set, 8 club
-    colours, plain or tinted, plain, glow or paper, 4 second colours. A glow's backgrounds are
-    the corners of its boxes, paper's its strongest speck; the cards are #fff and #1b2225."""
+    """(light, dark) palettes with the backgrounds each draws: the builder check's set, its 8
+    club colours and violet, plain or tinted, plain, glow or paper, 4 second colours. A glow's
+    backgrounds are the corners of its boxes, paper's its strongest speck; the cards are #fff
+    and #1b2225."""
     found = []
     for accent in ACCENTS:
         for tinted in (False, True):
@@ -157,7 +159,7 @@ def test_text_reads_on_its_fill_and_the_edge_on_every_background(selector, dark)
     text, fill, edge = (resolve(rule[name], known) for name in ("color", "background", "border"))
     assert contrast(text, fill) >= 6.0
     drawn = backgrounds(dark)
-    assert len(drawn) > 50  # 67 light and 65 dark when the check ran
+    assert len(drawn) > 50  # 67 light and 65 dark when the check ran; 76 and 73 with violet
     assert min(contrast(edge, colour) for colour in drawn) >= UI_MIN
     assert contrast(edge, "#1b2225" if dark else "#ffffff") >= 4.5  # on the card it sits on
 
