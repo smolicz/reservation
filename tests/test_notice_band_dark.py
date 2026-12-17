@@ -1,0 +1,156 @@
+"""Round 82: on a dark page the notice band is the cards' colour, so the header and its edge stand
+out from it (Ruling 3702; the builder's 3750c-3750e)."""
+import re
+from dataclasses import replace
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from django.utils import timezone
+
+from tests.test_appearance_admin import EN, PREVIEW_URL, set_appearance
+from tests.test_dark_mode_choice import inline_css
+from theming.models import Appearance
+from theming.palette import DARK_CARD, build_palettes, contrast
+from theming.theme import NOTICE_DARK_CSS, PLATE_CSS, current_theme, theme_from
+
+ROOT = Path(__file__).resolve().parent.parent
+RULE = ":root .notice-band{background:var(--card)}"
+DARK = "@media (prefers-color-scheme: dark){"
+# Looks that reach every part of the theme's CSS: the club-colour header with its edge, a second
+# colour, the glow, paper, the larger text, two fonts and a dark logo's plate.
+LOOKS = {
+    "default": {},
+    "rust-wave": {"accent": "#b5452b", "header": "colour", "edge": "wave"},
+    "blue-tinted": {"accent": "#2a5bd7", "header": "colour", "edge": "curve", "background": "tinted"},
+    "alpine-glow": {"accent": "#1f4e8c", "second_colour": "#d52b1e", "font": "modern",
+                    "heading_font": "classic", "header": "colour", "background": "glow"},
+    "berry-paper": {"accent": "#a23b72", "header": "colour", "edge": "slant", "background": "paper",
+                    "text_size": "larger", "card_style": "bold"},
+    "plate": {"accent": "#2e7d32", "header": "colour", "logo_type": "image/png", "logo_dark_plate": True},
+}
+
+
+def with_notice(look, **more):
+    return theme_from(Appearance(**look, notice_text="Sommerpause", **more))
+
+
+def without(theme):
+    return replace(theme, notice="")
+
+
+def test_the_rule():
+    assert NOTICE_DARK_CSS == RULE
+
+
+@pytest.mark.parametrize("name", LOOKS)
+def test_with_a_notice_the_dark_block_ends_with_the_rule(name):
+    """In ``css``, last in the dark block, after the plate: nothing else moves."""
+    theme = with_notice(LOOKS[name])
+    assert theme.notice == "Sommerpause"
+    before = str(without(theme).css)
+    head = before[:len(before) - len(theme.font_faces) - 1]
+    assert head.endswith(theme._plate) and before.endswith("}" + theme.font_faces)
+    assert str(theme.css) == head + RULE + "}" + theme.font_faces
+    assert str(theme.css).count("notice-band") == 1
+    assert str(theme.css).index(RULE) > str(theme.css).index(DARK)
+    assert (PLATE_CSS in str(theme.css)) == (name == "plate")
+
+
+@pytest.mark.parametrize("name", LOOKS)
+@pytest.mark.parametrize("only", [False, True])
+@pytest.mark.parametrize("text", [False, True])
+def test_the_dark_mode_has_it_after_the_plate_and_the_light_mode_never(name, only, text):
+    theme = with_notice(LOOKS[name])
+    dark = str(without(theme).css_for_mode("dark", only=only, text=text))
+    root_ends = dark.index("}") + 1  # the variables hold no braces
+    plate = theme._plate
+    assert dark[root_ends:].startswith(plate)
+    at = root_ends + len(plate)
+    assert str(theme.css_for_mode("dark", only=only, text=text)) == dark[:at] + RULE + dark[at:]
+    light = theme.css_for_mode("light", only=only, text=text)
+    assert light == without(theme).css_for_mode("light", only=only, text=text)
+    assert "notice-band" not in light
+
+
+@pytest.mark.parametrize("name", LOOKS)
+def test_without_a_notice_no_css_has_it(name):
+    """Byte for byte as before: test_card_style's and test_paper's hashes pin the looks without
+    a notice; here, every CSS the theme writes."""
+    for dark_mode in ("auto", "off", "on"):
+        theme = theme_from(Appearance(**LOOKS[name], dark_mode=dark_mode))
+        assert theme.notice == "" and theme._notice == ""
+        written = [theme.css, theme.page_css] + [
+            theme.css_for_mode(mode, only=only, text=text)
+            for mode in ("light", "dark") for only in (False, True) for text in (False, True)]
+        assert not any("notice-band" in css for css in written)
+
+
+def test_a_notice_past_its_last_day_takes_the_rule_with_it():
+    """Ruling 3750d: the notice is decided per call (Ruling 506), and the rule with it, so it goes
+    at midnight with the band; nothing is left behind until the next save."""
+    yesterday = timezone.localdate() - timedelta(days=1)
+    theme = with_notice({"header": "colour"}, notice_until=yesterday)
+    assert theme.notice == "" and "notice-band" not in str(theme.css)
+    today = with_notice({"header": "colour"}, notice_until=timezone.localdate())
+    assert RULE in str(today.css)
+
+
+@pytest.mark.parametrize("dark_mode, count", [("auto", 1), ("on", 1), ("off", 0)])
+def test_the_page_css_in_each_mode_and_never_for_print(dark_mode, count):
+    theme = with_notice(LOOKS["rust-wave"], dark_mode=dark_mode)
+    page = str(theme.page_css)
+    assert page.count(RULE) == count
+    assert RULE not in page[page.index("@media print"):]
+
+
+def test_it_beats_site_css_whatever_the_order():
+    """(0,2,0) over site.css's `.notice-band` (0,1,0), the only rule that colours the band; neither
+    site.css nor edge.css changes (Ruling 3702)."""
+    site = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    edge = (ROOT / "signups/static/signups/edge.css").read_text(encoding="utf-8")
+    sheets = re.sub(r"/\*.*?\*/", "", site + edge, flags=re.S)
+    coloured = [m.group(1).strip() for m in re.finditer(r"([^{}]*)\{[^{}]*background[^{}]*\}", sheets)
+                if "notice-band" in m.group(1)]
+    assert coloured == [".notice-band"]
+    assert "background: color-mix(in srgb, var(--accent) 12%, var(--card));" in site
+    assert len(site.encode()) == 20190
+
+
+@pytest.mark.parametrize("accent", ["#b5452b", "#2a5bd7"])
+@pytest.mark.parametrize("tinted", [False, True])
+def test_the_header_stands_out_from_the_band(accent, tinted):
+    """Ruling 3750c: with the 0.45 cap (Ruling 3701a) rust and blue stand 2.0:1 from the band,
+    not the prototype's 2.6:1, which had no cap; before this round they stood 1.0:1 from it."""
+    _light, dark = build_palettes(accent, tinted, coloured_header=True)
+    assert dark.card == DARK_CARD
+    assert contrast(dark.header, dark.card) >= 2.0
+
+
+# --- the pages ---------------------------------------------------------------------------------
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("dark_mode, has", [("auto", True), ("on", True), ("off", False)])
+def test_the_home_page(client, dark_mode, has):
+    set_appearance(notice_text="Sommerpause", header="colour", edge="wave", accent="#b5452b",
+                   dark_mode=dark_mode)
+    html = client.get("/", **EN).content.decode()
+    assert 'class="notice-band"' in html
+    assert (RULE in inline_css(html)) == has
+    assert inline_css(html) == current_theme().page_css
+
+
+@pytest.mark.django_db
+def test_the_home_page_without_a_notice(client):
+    set_appearance(header="colour", edge="wave", accent="#b5452b", dark_mode="on")
+    html = client.get("/", **EN).content.decode()
+    assert 'class="notice-band"' not in html and "notice-band" not in inline_css(html)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", ["", "page=session&"])
+def test_the_editors_dark_preview_has_it_and_the_light_one_not(admin_client, page):
+    set_appearance(notice_text="Sommerpause", header="colour", edge="wave")
+    dark = admin_client.get(f"{PREVIEW_URL}?{page}mode=dark", **EN).content.decode()
+    light = admin_client.get(f"{PREVIEW_URL}?{page}mode=light", **EN).content.decode()
+    assert RULE in inline_css(dark) and "notice-band" not in inline_css(light)

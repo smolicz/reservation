@@ -291,8 +291,10 @@ def test_the_bands_styles_are_in_the_pages_own_style(client):
     wear(client)
     html = client.get("/", **EN).content.decode()
     style = style_of(html)
-    assert style.startswith(theme_from(Appearance(**SEEN)).page_css)
-    band_css = style[len(theme_from(Appearance(**SEEN)).page_css):]
+    # With the notice own() saves: its dark rule is in page_css (Ruling 3702).
+    worn = theme_from(Appearance(**SEEN, notice_text="Bring a hat")).page_css
+    assert style.startswith(worn)
+    band_css = style[len(worn):]
     assert band_css.startswith(".look-preview-band{")
     assert "background:#1b1b1b" in band_css and "color:#fff" in band_css
     assert "1px solid #5c5c5c" in band_css
