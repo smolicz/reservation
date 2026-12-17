@@ -136,7 +136,6 @@ const show = () => {
   line.hidden = none;
 };
 new MutationObserver(show).observe(holder, { childList: true });
-fields.accent.closest("fieldset").before(box);
 box.hidden = false;
 show();
 sync();

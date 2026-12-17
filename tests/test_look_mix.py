@@ -335,7 +335,8 @@ def test_the_live_region_is_there_and_empty(admin_client):
 
 @pytest.mark.django_db
 def test_the_box_follows_the_ready_made_styles_in_the_left_column(admin_client):
-    """Ruling 1323: the script moves it before the Colours section; without it, it stays hidden."""
+    """Ruling 4809 (round 93) strikes Ruling 1323: the box stays where the page puts it, right after
+    the ready-made styles' section and before «Your club»; without the script it stays hidden."""
     html = page(admin_client)
     presets = html.index('id="appearance-presets"')  # after the tips' box, when there is one (Ruling 3321)
     assert presets < html.index("</section>", presets) < html.index(OPEN) \
@@ -427,7 +428,7 @@ def test_the_script_leaves_the_forms_handlers_alone():
 
 
 # The page as far as the script sees it: the box, its buttons, ticks and region; the form's
-# ten fields (selects with their options, two text boxes) and the Colours section. Since round 83
+# ten fields (selects with their options, two text boxes; no section since round 93). Since round 83
 # also the tick «Colours from the logo» in its row, the club colour's row with the swatch rows the
 # editor script puts there (a «rows» step replaces them and tells the observers, unless quiet),
 # the editor script's tag with the logo row's first words, and MutationObserver.
@@ -436,7 +437,7 @@ const vm = require("vm"), fs = require("fs");
 const [path, input] = process.argv.slice(1);
 const { values, options, missing, steps } = JSON.parse(input);
 const events = [];
-let timers = [], moved = false, prevented = null, rows = [];
+let timers = [], prevented = null, rows = [];
 const holder = { querySelectorAll: (s) => (s === ".appearance-logo-colours" ? rows : no(s)) };
 const swatches = ([label, colours]) => ({ textContent: label,
   querySelectorAll: (s) => (s === "button" ? colours.map((c) => ({ style: { backgroundColor: c } })) : no(s)) });
@@ -458,7 +459,7 @@ const elements = {};
 for (const [name, value] of Object.entries(values)) {
   if (missing.includes(name)) continue;
   elements[name] = node({ name, value, options: options[name] && options[name].map((v) => ({ value: v })),
-    closest: (s) => (s === "fieldset" && name === "accent" ? colours : no(s)), parentNode: name === "accent" ? holder : null,
+    closest: (s) => no(s), parentNode: name === "accent" ? holder : null,  // the box stays where the page puts it (Ruling 4809)
     dispatchEvent(event) { events.push([name, event.type, event.bubbles]); return true; } });
 }
 const no = (s) => { throw new Error("unknown selector " + s); };
@@ -472,7 +473,6 @@ const box = node({ hidden: true, dataset: { mixed: "M", back: "B", none: "N" },
   closest: (s) => (s === "form" ? form : no(s)),
   querySelector: (s) => (s === "[role=status]" ? region : s === ".look-mix-logo" ? line : no(s)),
   querySelectorAll: (s) => (s === "button" ? buttons : s === "input" ? [...ticks, logo] : no(s)) });
-const colours = { before: (n) => (moved = n === box) };
 const form = { elements };
 const editor = { dataset: { swatchesLabel: "From your logo:" } };
 const document = { querySelector: (s) => (s === ".look-mix" ? box : s === "script[data-swatches-label]" ? editor : no(s)) };
@@ -480,7 +480,7 @@ class Event { constructor(type, init = {}) { this.type = type; this.bubbles = !!
 vm.runInNewContext(fs.readFileSync(path, "utf8"), { document, Event, MutationObserver, setTimeout: (fn) => timers.push(fn) });
 const snap = () => ({ values: Object.fromEntries(Object.entries(elements).map(([n, f]) => [n, f.value])),
   mix: buttons[0].getAttribute("aria-disabled"), back: buttons[1].getAttribute("aria-disabled"),
-  hidden: box.hidden, moved, logo: [line.hidden, logo.checked, logo.getAttribute("aria-disabled")] });
+  hidden: box.hidden, logo: [line.hidden, logo.checked, logo.getAttribute("aria-disabled")] });
 const out = [{ ...snap(), observed: watched.map(([, target, init]) => [target === holder, init]) }];
 for (const [kind, a, b] of steps) {
   events.length = 0;
@@ -529,14 +529,17 @@ def changed(before, after):
 def test_without_one_of_the_ten_the_box_stays_hidden(name):
     """Ruling 1322: a viewer's page, or a form without the field."""
     start, pressed = on_the_page([["mix"]], missing=[name])
-    assert start["hidden"] is True and start["moved"] is False and start["mix"] is None
+    assert start["hidden"] is True and start["mix"] is None
     assert pressed["events"] == [] and pressed["said"] == ""
 
 
 @needs_node
-def test_the_box_is_moved_before_the_colours_and_shown():
+def test_the_box_is_shown_where_the_page_puts_it():
+    """Ruling 4809 strikes Ruling 1323's move before the Colours section: the stand-in fields
+    have no ``closest``, so a script that looks for their section fails here."""
     [start] = on_the_page([])
-    assert start["hidden"] is False and start["moved"] is True
+    assert start["hidden"] is False
+    assert "before(box)" not in SCRIPT.read_text(encoding="utf-8")
     assert (start["mix"], start["back"]) == ("false", "true")  # nothing to go back to yet
     assert start["values"] == CURRENT
 
@@ -1314,3 +1317,42 @@ def test_a_draw_that_does_not_keep_the_second_header_is_as_before():
     calls = [("draw", {**CURRENT, "header": header, "second_colour": second}, list(free), THREE, SEEDS[:300],
               *([] if logo is None else [list(logo)])) for free, header, second, logo in UNKEPT]
     assert [digest(looks) for looks in in_node(calls)] == list(UNKEPT.values())
+
+
+# --- under the ready-made styles in Chromium (round 93, Rulings 4809, 4829) -----------------------
+
+from django.utils import timezone  # noqa: E402
+
+from tests.test_earlier_looks import BASE as LOOK_BASE  # noqa: E402
+from theming.models import EarlierLook  # noqa: E402
+
+BOX_PLACE = r"""
+await page.goto(base + data.change);
+await settle(() => !document.querySelector(".look-mix").hidden);
+return page.evaluate(() => {
+  const top = (element) => element.getBoundingClientRect().top + scrollY;
+  const bottom = (element) => element.getBoundingClientRect().bottom + scrollY;
+  const box = document.querySelector(".look-mix");
+  const rows = document.querySelectorAll("#appearance-presets .appearance-preset-row");
+  const fieldsets = [...document.querySelectorAll("#appearance_form fieldset")];
+  return { previous: box.previousElementSibling.id, after: bottom(rows[rows.length - 1]) <= top(box),
+    recent: !!document.getElementById("appearance-earlier-heading"),
+    before: bottom(box) <= top(fieldsets[0]), first: fieldsets[0].querySelector("h2").textContent,
+    colours: fieldsets.findIndex((fieldset) => top(fieldset) > top(box)) };
+});
+"""
+
+
+@needs_chromium
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("history", [False, True])
+def test_the_box_comes_right_after_the_ready_made_styles_and_before_your_club(live_server, admin_client, history):
+    """Ruling 4809: «Try a new look» follows «Recently used» (or the styles, with no history) and
+    comes before «Your club», as the page draws it; the script no longer moves it before the colours."""
+    set_appearance(**LOOK_BASE)
+    if history:
+        EarlierLook.objects.create(**{**LOOK_BASE, "accent": "#a23b72"}, used_until=timezone.now())
+    seen = in_chromium(live_server, admin_client, BOX_PLACE, change=CHANGE_URL)
+    assert seen["recent"] is history
+    assert seen["previous"] == "appearance-presets" and seen["after"] is True
+    assert seen["before"] is True and seen["first"] == "Your club" and seen["colours"] == 0
