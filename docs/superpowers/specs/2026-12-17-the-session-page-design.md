@@ -143,3 +143,50 @@ today — but with two columns the session page is 64rem for every club.
 - **3450j — a page without other dates is unchanged.** The «Other dates» condition moved to
   the description's line, so the session page without other dates (and every preview) is
   byte for byte what it was.
+- **3450k — the merge onto round 81 (main session).** Round 79's `dates.css` was written
+  before round 81 moved the picture cards' chip row into `cards.css`'s subgrid (Ruling 3602),
+  and the merge brought back the old `.session-cards > li` rule; it is taken out again. The
+  README keeps round 80's sentence on «More sessions» (Ruling 3552a) beside the four dates.
+
+## 8. The code review (Rulings 3452a–3452j)
+
+A read-only code review of 764664e..8f2c878 found no high-severity bug. The merge repair
+left nothing of rounds 80 and 81 undone. Focus after a failed sign-up, print, forced colours,
+dark mode and axe all held from 768 to 1440 px. Its findings, ruled:
+
+- **3452a — the bar never hides while it has focus (medium).** On a phone, Tab onto the
+  sign-up bar scrolled the page (the bar sits in the 5rem scroll padding), the form came into
+  view, the bar hid, and Chromium moved focus to the body: no focus ring, a jumped page.
+  The bar now stays visible while it has focus, and the hide test runs again when it loses
+  focus. `signup-bar.js` may grow to 500 bytes. A Chromium test at 390 px tabs onto the bar
+  of a full and an open session and finds it visible and focused, and Enter brings the form.
+- **3452b — the sign-up button stays in view in a tall card (medium).** On a laptop
+  (1440×780 in German with a question, 1366×657 in English, and after any failed
+  sign-up), the card's own scroll hid «Anmelden» below its edge with nothing to say the card
+  scrolls. From 60rem the card's submit button is `position: sticky; bottom: 0` inside the
+  card, on the card's own background with a hairline above it, and the card gets a
+  `scroll-padding-bottom` of the button's height, so a focused field is never under it.
+  Chromium tests at 1440×780 and 1366×657 (German, with a question, also after a failed
+  sign-up) find the whole button inside the card's visible box. Short cards look as before.
+- **3452c — four dates with a year fit (low).** English chips that show a year need 553 px
+  for four. The container steps move to the widths measured with a year (about 35rem and
+  26rem; the builder measures), and a test uses dates across a new year.
+- **3452d — «+N more» opens every date (low).** The home card's «+3 more» showed four dates
+  the family had already seen. Its link now asks for `?dates=all`, which renders «All N
+  dates» open on the session page (a server-side `open`, so no script and every browser).
+  Any other value is ignored, and the page is otherwise the same.
+- **3452e — older iPhones.** `seen.at(-1)` becomes `seen[seen.length - 1]` (Safari before 15.4
+  has no `Array.prototype.at`).
+- **3452f — the bar's first frames (accepted).** On a short page the bar shows for about
+  40 ms before it hides. That is harmless.
+- **3452g — the picture's `sizes`.** It gains a `(min-width: 60rem)` entry for the width the
+  left column draws (640 px, 720 px with larger text), so the browser never stretches a
+  smaller file.
+- **3452h — one column under a 64rem header (accepted).** From 768 to 959 px, and in print, a
+  session page's 34rem column does not line up with the 64rem header, as Ruling 3424
+  accepted for list home pages.
+- **3452i — words.** 3450d and 3450e are corrected in this section: «All N dates» sits on its
+  own line under the chips, and after the merge dates.css is 1889 bytes. The comment in
+  `tests/test_german_round63.py` says «four chips».
+- **3452j — the editor's preview stays one column (accepted).** Its page frames are never
+  60rem wide, so organisers see the phone layout there, as before.
