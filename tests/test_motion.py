@@ -231,6 +231,7 @@ from django.templatetags.static import static  # noqa: E402
 from tests.factories import make_session  # noqa: E402
 from tests.test_card_style import (  # noqa: E402
     CSS_BEFORE, LOOKS, PAGES_BEFORE, a_fixed_programme, all_css, before_round_74, masked, rules,
+    session_page_before_round_74,
 )
 from tests.test_club_notice import member_pages  # noqa: E402
 
@@ -286,6 +287,8 @@ def test_no_motion_renders_the_pages_byte_for_byte_as_before(client, admin_clien
     html = fixed_page(client, admin_client, page, layout, dark_mode, stored)
     if page != "session":
         html = before_round_74(html)  # Rulings 2915, 2930
+    else:
+        html = session_page_before_round_74(html)  # Ruling 2952f
     assert sha256(html.encode()).hexdigest() == PAGES_NONE[(page, layout, dark_mode)]
     assert "data-motion" not in html and "motion.css" not in html
 

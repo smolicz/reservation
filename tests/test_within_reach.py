@@ -368,10 +368,11 @@ def test_an_open_page_without_an_example_has_the_wrapper_and_the_facts_under_its
 
 
 BAR = re.compile(r'<a class="button signup-bar" href="#signup">([^<]*)</a>')
+# The dot keeps with the places that follow it: a no-break space after it (Rulings 2930, 2952f).
 
 
 @pytest.mark.parametrize("state, label", [
-    ("open", "Sign up · 10 places left"),
+    ("open", "Sign up ·&nbsp;10 places left"),
     ("unlimited", "Sign up"),
     ("full", "Join the waiting list"),
 ])
@@ -385,14 +386,14 @@ def test_the_bar_is_the_wrappers_last_child_with_its_label(client, state, label)
 def test_one_place_left_is_singular(client):
     session = a_session(max_people=3)
     make_signup(session, adults=1, children=1)
-    assert BAR.findall(page(client, session)) == ["Sign up · 1 place left"]
+    assert BAR.findall(page(client, session)) == ["Sign up ·&nbsp;1 place left"]
 
 
 def test_the_bar_in_german(client, settings):
     settings.LANGUAGE_CODE = "de"
     states = every_state()
     de = {"HTTP_ACCEPT_LANGUAGE": "de"}
-    assert BAR.findall(page(client, states["open"], **de)) == ["Anmelden · Noch 10 Plätze frei"]
+    assert BAR.findall(page(client, states["open"], **de)) == ["Anmelden ·&nbsp;Noch 10 Plätze frei"]
     assert BAR.findall(page(client, states["unlimited"], **de)) == ["Anmelden"]
     assert BAR.findall(page(client, states["full"], **de)) == ["Auf die Warteliste setzen"]
 
@@ -434,7 +435,7 @@ def test_after_a_failed_sign_up_the_bar_stays_in_the_markup_above_the_form(clien
     response = client.post(reverse("session_detail", args=[session.public_id]), data, **EN)
     html = response.content.decode()
     assert response.status_code == 200 and 'action="#signup"' in html
-    assert BAR.findall(html) == ["Sign up · 10 places left"] and SHEET in html
+    assert BAR.findall(html) == ["Sign up ·&nbsp;10 places left"] and SHEET in html
     assert html.index('class="button signup-bar"') < html.index('<section class="card" id="signup"')
 
 

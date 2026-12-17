@@ -580,6 +580,18 @@ def before_round_74(html: str) -> str:
     return html
 
 
+SIGNUP_BAR_DOT = re.compile('(<a class="button signup-bar" href="#signup">[^<]*) ·&nbsp;')
+
+
+def session_page_before_round_74(html: str) -> str:
+    """The session page as before round 74: the no-break space after the dot of the phone's
+    sign-up bar (Rulings 2930, 2952f) a space again, found exactly once, so the hashes still say
+    that nothing else changed."""
+    html, found = SIGNUP_BAR_DOT.subn(r"\1 · ", html)
+    assert found == html.count('class="button signup-bar"') == 1
+    return html
+
+
 @pytest.mark.parametrize("page, layout, dark_mode", list(PAGES_BEFORE))
 def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, layout, dark_mode):
     settings.TIME_ZONE = "Europe/Zurich"
@@ -591,6 +603,8 @@ def test_soft_renders_the_pages_byte_for_byte_as_before(client, settings, page, 
     assert 'class="card' in html and "Sommerpause" in html
     if page == "home":
         html = before_round_74(html)
+    else:
+        html = session_page_before_round_74(html)  # Ruling 2952f
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE[(page, layout, dark_mode)]
 
 
