@@ -379,7 +379,21 @@ form, and **See the previews** at the top jumps there.
    **Expect:** on the home page the session's «places left» chip turns amber, with a
    warning sign; with more places it is a plain outline with the people icon.
    Fill the session (maximum 4), then sign up once more.
-   **Expect:** the form is now headed **Waiting list** and gives a number on the list.
+   **Expect:** the form is now headed **Waiting list**, with the sentence about how a
+   freed place is given right under that heading, inside the card (on a computer too).
+   The next page names the date and times under the title («Thu 24 Dec · 14:00–17:00»),
+   shows «Full, waiting list open» in violet, and its second step says the link puts you
+   on the waiting list. In the terminal the email's subject begins «Waiting list –
+   please confirm your sign-up», its first sentence says the session is full, and its
+   button reads **Join the waiting list**. Before opening the link, open the email's
+   **Change or deregister** link instead.
+   **Expect:** «Waiting list · not confirmed yet» in violet, the same sentence, a button
+   **Join the waiting list** inside the card, and no **Add to calendar**. Tap the button.
+   **Expect:** «You are on the waiting list» with a number, **See other sessions** first
+   and **Change or leave the waiting list** under it. (A sign-up that fits shows the same
+   page with the amber «Waiting for confirmation» and **Confirm sign-up**; with a session
+   of the same title on another date, the confirmation email's subject ends with the
+   date.)
    On the home page the chip says «Full, waiting list open» in violet with a clock, and
    the page of the waiting sign-up «On the waiting list» in the same violet. Choose an
    amber, a green and a red club colour in turn: the three chips keep their colours,
@@ -399,6 +413,9 @@ form, and **See the previews** at the top jumps there.
    on the waiting list where you are on it. Opening a button leads to that sign-up.
    Try an address that has not signed up, or one used only for the example sessions.
    **Expect:** the same page, and no email.
+   Change a letter in the address of a sign-up's page (`/m/…`).
+   **Expect:** «This page does not exist» with **See upcoming sessions** and, under it,
+   **My sign-ups**.
 11. Switch the phone to dark mode.
    **Expect:** the pages follow (unless the look says always light).
 12. Choose **Deutsch** / **English** at the bottom of the page.

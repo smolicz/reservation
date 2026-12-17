@@ -211,8 +211,20 @@ too: throw the paper away after the session. Copy and Repeat take the question
 with the rest.
 
 When a session with a maximum is full, its page keeps the same sign-up form
-under the heading **Waiting list**, and families who sign up there join the
-waiting list. They see their number on the list, can change their numbers or
+under the heading **Waiting list**, with a sentence inside that card saying how
+a freed place is given, and families who sign up there join the
+waiting list. Before they confirm, every page they look at says so: the page
+after the form shows «Full, waiting list open» and that the link in the email
+puts them on the waiting list; the email's subject begins with «Waiting list»,
+its first sentence says the session is full, and its button reads «Join the
+waiting list»; their own page shows «Waiting list · not confirmed yet» and has
+no calendar button yet. A sign-up not yet confirmed can also be confirmed with
+a button on that page (a form, never a link, so a link checker or a browser
+loading pages ahead confirms nothing). The page after the form and the
+confirmation email name the date, so two dates of a series are told apart;
+the subject adds it only when another coming session has the same title. When
+they confirm, they see their number on the list, a button to other sessions
+first, can change their numbers or
 leave it, and take no places. When a place becomes free (someone deregisters,
 a party gets smaller, you raise the maximum or delete a sign-up), the first
 family on the list that fits gets it automatically and an email saying so. The
