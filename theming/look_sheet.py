@@ -41,6 +41,8 @@ LARGER = 1.125  # Theme.text_size "larger": html{font-size:112.5%}
 LOGO_FILES = {"image/png": ("PNG", "png"), "image/jpeg": ("JPEG", "jpg"), "image/webp": ("WebP", "webp")}
 # The contrast grid's marks (Ruling 4125): a word and a mark, never colour alone.
 MARKS = {"good": "\u2713", "large": "~", "weak": "\u2717"}
+# The pattern tiles' sizes as site.css draws them on the band (a test reads them there).
+PATTERN_TILES = {"dots": "24px 24px", "waves": "48px 32px", "confetti": "48px 48px"}
 
 
 def _px(rem: float, larger: bool = False) -> int:
@@ -113,6 +115,7 @@ class Swatch:
     extras: list = field(default_factory=list)
     notes: list = field(default_factory=list)
     stripe: str | None = None  # the header's pattern tone, drawn on the block
+    subs: list = field(default_factory=list)  # small swatches of its own: the page's glows
 
     @property
     def block(self) -> str:
@@ -221,12 +224,15 @@ def light_swatches(theme: Theme) -> list[Swatch]:
     if theme.grain:
         # Translators: on «Your look on one sheet», under the page background when the club chose «Paper».
         page.notes.append(_("With a fine paper grain."))
-    swatches.append(page)
     if theme.glow and light.glow_a:
-        # Translators: on «Your look on one sheet», the soft glow's colour at the top left of the page.
-        swatches.append(Swatch("glow-a", _("Glow, left"), light.glow_a, on=light.text))
-        # Translators: on «Your look on one sheet», the soft glow's colour at the top right of the page.
-        swatches.append(Swatch("glow-b", _("Glow, right"), light.glow_b, on=light.text))
+        # The glows as two small swatches of the page's own (Rulings 4123, 4129): a row less on A4.
+        page.subs = [
+            # Translators: on «Your look on one sheet», the soft glow's colour at the top left of the page.
+            Swatch("glow-a", _("Glow, left"), light.glow_a),
+            # Translators: on «Your look on one sheet», the soft glow's colour at the top right of the page.
+            Swatch("glow-b", _("Glow, right"), light.glow_b),
+        ]
+    swatches.append(page)
     swatches.append(Swatch("cards", _("Cards"), light.card, on=light.text))
     # Translators: on «Your look on one sheet», the colour of the text.
     swatches.append(Swatch("text", _("Text"), light.text))
@@ -437,7 +443,18 @@ def shapes(theme: Theme) -> dict:
         # Translators: on «Your look on one sheet», the header band's lower edge when it is a straight line.
         "edge_label": Appearance.Edge(theme.edge).label if theme.edge != "straight" else _("Straight edge"),
         "edge_mask": static(f"theming/edges/{theme.edge}.svg") if theme.edge != "straight" else "",
+        "pattern_tile": PATTERN_TILES.get(pattern, ""),
+        "button_css": button_css(theme),
     }
+
+
+def button_css(theme: Theme) -> str:
+    """The tinted and outlined sample button's colours, from ``Theme.button_colours``."""
+    colours = theme.button_colours(theme.light)
+    if colours is None:
+        return ""
+    tint, hover, ink = colours
+    return f"--btn-tint:{tint};--btn-hover:{hover};--btn-ink:{ink};"
 
 
 def running_plan(today) -> PlannedLook | None:
@@ -479,4 +496,7 @@ def sheet_context(appearance: Appearance, today=None) -> dict:
         "logo": logo_facts(theme, appearance),
         "icons": icon_facts(theme),
         "shapes": shapes(theme),
+        "words": {key: level_words(key) for key in MARKS},
+        # Translators: on «Your look on one sheet», a sample line written in each of the club's fonts.
+        "sample": _("Games afternoon for young and old"),
     }

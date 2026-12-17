@@ -747,7 +747,8 @@ def test_a_viewer_gets_it_too(client):
 
 def test_no_other_template_names_it():
     named = [path for path in ROOT.glob("*/templates/**/*.html") if "look-thumb.css" in path.read_text()]
-    assert named == [TEMPLATE]
+    # Round 86's sheet shows the look's thumbnail once, as its overview (Ruling 4128).
+    assert sorted(named) == sorted([TEMPLATE, TEMPLATE.parent / "sheet.html"])
 
 
 @pytest.mark.django_db

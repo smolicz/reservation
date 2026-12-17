@@ -34,6 +34,7 @@ from theming.history import LOOK, record_earlier_look
 from theming.look_code import look_code as code_of, read_look_code
 from theming.look_check import look_check
 from theming.look_preview import make_token, preview_link, when_words
+from theming.look_sheet import sheet_context
 from theming.models import BLOB_FIELDS, Appearance, EarlierLook, PlannedLook, SavedStyle, normalise_heading
 from theming.palette import normalize_hex
 from theming.plans import running_plan_notice
@@ -734,6 +735,12 @@ class AppearanceAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.phone),
                 name="theming_appearance_phone",
             ),
+            # The look on one sheet (Ruling 4121): GET and HEAD only.
+            path(
+                "sheet/",
+                self.admin_site.admin_view(require_safe(self.sheet)),
+                name="theming_appearance_sheet",
+            ),
             path(
                 "preview/",
                 self.admin_site.admin_view(self.preview),
@@ -782,6 +789,16 @@ class AppearanceAdmin(admin.ModelAdmin):
                           status=200 if code else 400)
         patch_cache_control(response, private=True, no_store=True)
         return response
+
+    def sheet(self, request):
+        """«Your look on one sheet» (Rulings 4121, 4122, 4129): the saved look, read fresh from the
+        database (a look saved a second ago is on it; a plan and the address change nothing), as a
+        stand-alone page to print, for anyone who may see the appearance."""
+        self._require_view_or_change(request)
+        appearance = Appearance.objects.defer(*BLOB_FIELDS).get_or_create(pk=1)[0]
+        context = sheet_context(appearance)
+        context["editor_url"] = reverse("admin:theming_appearance_change", args=[appearance.pk])
+        return render(request, "admin/theming/appearance/sheet.html", context)
 
     def has_add_permission(self, request):
         return False

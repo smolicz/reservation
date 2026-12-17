@@ -118,6 +118,11 @@ form .aligned .field-look_code p.help{margin:.5rem 0 0;padding:0}
 </style>{% endif %}
 {% endblock %}
 
+{% block object-tools-items %}{{ block.super }}
+{# Translators: a link at the top of the Appearance editor to a printable page with the club's saved colours, fonts, logo and shapes, for helpers who make flyers. #}
+<li><a href="{% url 'admin:theming_appearance_sheet' %}" target="_blank" rel="noopener" aria-describedby="look-sheet-new-tab">{% translate "Look on one sheet" %}</a><span id="look-sheet-new-tab" class="visually-hidden">{% translate "(opens in a new tab)" %}</span></li>
+{% endblock %}
+
 {% block field_sets %}
 <div class="appearance-editor">
 <div class="appearance-fields">

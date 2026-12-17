@@ -128,14 +128,16 @@ def test_the_light_colours_are_the_themes(name):
         assert dict(second.extras)["Outline"] == light.second_edge
     else:
         assert "second" not in found
-    assert ("glow-a" in found) == ("glow-b" in found) == theme.glow
+    # The glow's two colours, small, inside the page background's swatch (Ruling 4150).
+    glows = by_key(found["page"].subs)
+    assert list(glows) == (["glow-a", "glow-b"] if theme.glow else [])
     if theme.glow:
-        assert (found["glow-a"].colour, found["glow-b"].colour) == (light.glow_a, light.glow_b)
+        assert (glows["glow-a"].colour, glows["glow-b"].colour) == (light.glow_a, light.glow_b)
     # In the order of Ruling 4123.
     assert list(found)[:5] == ["chosen", "buttons", "links", "outlines", "header"]
     assert list(found)[-4:] == ["cards", "text", "muted", "border"]
     # The codes as design tools write them, the channels as numbers.
-    for swatch in found.values():
+    for swatch in [*found.values(), *glows.values()]:
         assert swatch.hex == swatch.colour.upper() and re.fullmatch(r"#[0-9A-F]{6}", swatch.hex)
         assert swatch.rgb == ", ".join(str(int(swatch.colour[i:i + 2], 16)) for i in (1, 3, 5))
 
@@ -368,3 +370,315 @@ def test_the_section_titles_follow_dark_mode():
 def test_the_context_is_in_the_active_language():
     with translation.override("en"):
         assert sheet_context(Appearance())["today"]
+
+
+# ---- task 3: the page, its address, who may see it, the link (4121, 4122, 4127, 4129, 4130) ----
+
+from datetime import timedelta  # noqa: E402
+from html import unescape  # noqa: E402
+
+from django.contrib.auth.models import Permission, User  # noqa: E402
+from django.urls import resolve, reverse  # noqa: E402
+from django.utils import timezone  # noqa: E402
+from django.utils.formats import date_format  # noqa: E402
+
+from tests.test_appearance_admin import CHANGE_URL, set_appearance  # noqa: E402
+from tests.test_home_screen import logo_bytes  # noqa: E402
+from theming.models import PlannedLook  # noqa: E402
+
+URL = "/admin/theming/appearance/sheet/"
+EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
+DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
+
+
+def staff(client, *codenames):
+    user = User.objects.create_user("helper", password="unused", is_staff=True)
+    user.user_permissions.add(*Permission.objects.filter(content_type__app_label="theming", codename__in=codenames))
+    client.force_login(user)
+    return client
+
+
+def sheet(client, headers=EN, query="") -> str:
+    response = client.get(URL + query, **headers)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+def words(html: str) -> str:
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
+
+
+def codes(html: str) -> dict:
+    """Each swatch's code on the page, by its key: the text a helper selects or copies."""
+    return {key: unescape(code) for key, code in re.findall(r'<code id="code-([\w-]+)">([^<]+)</code>', html)}
+
+
+def with_logo(**values):
+    data = logo_bytes((400, 200))
+    return set_appearance(logo=data, logo_type="image/png", logo_height=200, **values), data
+
+
+def test_the_address():
+    assert reverse("admin:theming_appearance_sheet") == URL
+    assert resolve(URL).url_name == "theming_appearance_sheet"  # not the admin's object catch-all
+
+
+def test_anonymous_goes_to_the_admin_login(client):
+    response = client.get(URL)
+    assert response.status_code == 302 and response["Location"].startswith(reverse("admin:login"))
+
+
+def test_staff_without_an_appearance_permission_gets_403(client):
+    assert staff(client, "view_plannedlook").get(URL).status_code == 403
+
+
+@pytest.mark.parametrize("codename", ["view_appearance", "change_appearance"])
+def test_view_or_change_is_enough(client, codename):
+    assert staff(client, codename).get(URL, **EN).status_code == 200
+
+
+def test_get_and_head_only(admin_client):
+    assert admin_client.post(URL).status_code == 405
+    assert admin_client.head(URL).status_code == 200
+
+
+@pytest.mark.parametrize("codename", ["view_appearance", "change_appearance"])
+def test_the_editor_links_to_it_in_its_tools_row(client, codename):
+    set_appearance()
+    html = staff(client, codename).get(CHANGE_URL, **EN).content.decode()
+    tools = html[html.index('<ul class="object-tools">'):]
+    tools = tools[: tools.index("</ul>")]
+    link = re.search(r'<a href="([^"]+)" target="_blank" rel="noopener" aria-describedby="look-sheet-new-tab">'
+                     r"Look on one sheet</a>", tools)
+    assert link and link.group(1) == URL
+    assert '<span id="look-sheet-new-tab" class="visually-hidden">(opens in a new tab)</span>' in tools
+
+
+def test_the_page_stands_alone(admin_client):
+    html = sheet(admin_client)
+    assert html.startswith("<!doctype html>") and '<html lang="en">' in html
+    assert '<meta name="robots" content="noindex">' in html
+    assert "<title>Your look on one sheet – " in html
+    assert '<h1>Your look on one sheet</h1>' in html
+    assert 'id="header"' not in html and "nav-sidebar" not in html  # not the admin's page
+    # Back to the editor; the print button shown by the page's own script.
+    assert f'<a href="{CHANGE_URL}">Back to the appearance</a>' in html
+    assert '<button type="button" data-print hidden>Print</button>' in html
+    # No script from elsewhere, and no address outside the site but the fonts' homes.
+    assert "<script src" not in html
+    outside = set(re.findall(r'https?://[^"\s<)]+', html))
+    assert outside <= {source["page"] for source in FONT_SOURCES.values()}
+
+
+def test_the_club_and_the_date_at_the_top(admin_client):
+    set_appearance(club_name="Spielgruppe Sonnenberg")
+    html = sheet(admin_client)
+    today = timezone.localdate()
+    assert '<p class="club">Spielgruppe Sonnenberg</p>' in html
+    assert f"The saved look of Spielgruppe Sonnenberg as of {date_format(today, 'DATE_FORMAT')}." in words(html)
+    assert "Changes you have not saved are not on this sheet." in words(html)
+    with translation.override("de"):
+        german = date_format(today, "DATE_FORMAT")
+    assert german in words(sheet(admin_client, DE))
+
+
+@pytest.mark.parametrize("name", LOOKS)
+def test_the_codes_on_the_page_are_the_themes(admin_client, name):
+    row = set_appearance(**{**{"accent": "#1f6f5c", "second_colour": "", "background": "plain",
+                               "header": "light", "dark_mode": "auto", "buttons": "filled"}, **LOOKS[name]})
+    theme = theme_from(Appearance.objects.get(pk=row.pk))
+    html = sheet(admin_client)
+    found = codes(html)
+    expected = {swatch.key: swatch.hex for swatch in light_swatches(theme)}
+    expected.update({sub.key: sub.hex for swatch in light_swatches(theme) for sub in swatch.subs})
+    expected.update({swatch.key: swatch.hex for swatch in dark_swatches(theme)})
+    assert found == expected
+    assert found["chosen"].lower() == theme.accent_colour and found["links"].lower() == theme.light.link
+    if theme.mode != "light":
+        assert found["dark-page"].lower() == theme.dark.bg and found["dark-header"].lower() == theme.dark.header
+    # Each code's channels beside it.
+    for key, code in found.items():
+        channels = ", ".join(str(int(code[i:i + 2], 16)) for i in (1, 3, 5))
+        assert re.search(rf'id="code-{key}">{code}</code>.*?RGB {channels}', html, re.S), key
+    # The light section's title, and the dark one where there is one (Ruling 4131).
+    title = {"auto": "On the pages and on paper", "light": "On the pages and on paper", "dark": "On paper and in emails"}
+    assert f"<h3>{title[theme.mode]}</h3>" in html
+    dark_title = {"auto": "On dark screens", "light": None, "dark": "On the pages"}[theme.mode]
+    assert ('id="dark-heading"' in html) == bool(dark_title)
+    if dark_title:
+        assert f'<h2 id="dark-heading">{dark_title}</h2>' in html
+    else:
+        assert "Dark mode is off: devices in dark mode get the light page too." in html
+
+
+def test_the_yellow_sheet_darkens_the_links_not_the_buttons(admin_client):
+    set_appearance(accent="#f2c400", header="colour")
+    text = words(sheet(admin_client))
+    assert DARKER_LINK in text and DARKER_BUTTON not in text and AS_CHOSEN not in text
+    # White on the club's yellow, in the grid: too weak.
+    row = re.search(r'<tr data-row="accent">(.*?)</tr>', sheet(admin_client), re.S).group(1)
+    white = re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)[2]
+    assert "color:#ffffff;background:#f2c400" in white and words(white).startswith("1.6 ✗ too weak")
+
+
+def test_black_without_dark_pages_is_drawn_as_chosen(admin_client):
+    set_appearance(accent="#000000", dark_mode="off")
+    assert AS_CHOSEN in words(sheet(admin_client))
+
+
+def test_a_look_saved_a_moment_ago_is_on_the_sheet(admin_client):
+    Appearance.load()  # cached as it was
+    Appearance.objects.filter(pk=1).update(accent="#123456")  # saved behind the cache
+    assert codes(sheet(admin_client))["chosen"] == "#123456"
+
+
+def test_the_address_changes_nothing(admin_client):
+    set_appearance(accent="#1f6f5c")
+    html = sheet(admin_client, query="?accent=%23ff0000&code=look3/ff0000")
+    assert codes(html)["chosen"] == "#1F6F5C" and "FF0000" not in html
+
+
+def test_a_running_plan_is_named_and_the_clubs_own_look_shown(admin_client):
+    set_appearance(accent="#1f6f5c")
+    today = timezone.localdate()
+    PlannedLook.objects.create(name="Winter", starts_on=today, ends_on=today + timedelta(days=3), accent="#aa3300")
+    html = sheet(admin_client)
+    assert codes(html)["chosen"] == "#1F6F5C"
+    assert re.search(r'<p class="plan">Until [^<]+ the site shows the style “Winter”. This sheet shows your own look.</p>', html)
+    assert "As the site shows it today." in words(html)
+    # Without one, neither.
+    PlannedLook.objects.all().delete()
+    html = sheet(admin_client)
+    assert 'class="plan"' not in html and "As the site shows it today." not in html
+
+
+def test_the_ratios_and_their_words(admin_client):
+    set_appearance(accent="#e4572e", second_colour="#1d3557")
+    html = sheet(admin_client)
+    theme = theme_from(Appearance.objects.get(pk=1))
+    grid = contrast_grid(theme)
+    for row in grid["rows"]:
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", re.search(rf'<tr data-row="{row["key"]}">(.*?)</tr>', html, re.S).group(1), re.S)
+        for cell, found in zip(row["cells"], cells, strict=True):
+            if cell is None:
+                assert found == "–"
+                continue
+            pair = cell["pair"]
+            assert words(found).startswith(f"{pair.ratio:.1f} {pair.mark}")
+            assert pair.word in words(found)
+            assert ("used on your pages" in found) == cell["used"]
+    # German writes the decimal comma (Ruling 4145).
+    german = sheet(admin_client, DE)
+    page = re.search(r'<tr data-row="page">(.*?)</tr>', german, re.S).group(1)
+    first = grid["rows"][0]["cells"][0]["pair"].ratio
+    assert f'<span class="ratio">{first:.1f}</span>'.replace(".", ",") in page
+
+
+def test_the_fonts_on_the_page(admin_client):
+    set_appearance(font="modern", heading_font="classic")
+    html = sheet(admin_client)
+    assert '<a href="https://github.com/erikdkennedy/figtree">github.com/erikdkennedy/figtree</a>' in html
+    assert '<a href="/static/theming/fonts/literata-OFL.txt">Licence: SIL Open Font Licence 1.1</a>' in html
+    assert "Text: Figtree" in words(html) and "Headings: Literata" in words(html)
+    # The fonts' own faces are on the page, so the samples are drawn in them.
+    assert '@font-face{font-family:"Figtree"' in html and '@font-face{font-family:"Literata"' in html
+    set_appearance(font="standard", heading_font="same")
+    text = words(sheet(admin_client))
+    assert "Text and headings: Standard" in text and "The device's own font. Nothing to install." in text
+    assert "github.com" not in text
+
+
+def test_the_logo_downloads_and_tiles(admin_client):
+    with_logo(club_name="Spielgruppe Sonnenberg", header="colour", dark_mode="auto")
+    Appearance.objects.filter(pk=1).update(logo_dark_plate=False)
+    html = sheet(admin_client)
+    theme = theme_from(Appearance.objects.defer("logo").get(pk=1))
+    assert f'<a href="{theme.logo_url}" download="spielgruppe-sonnenberg-logo.png">' in html
+    assert re.search(r"Download the logo \(PNG, 400 × 200 px, \d+ KB\)", words(html))
+    tiles = re.findall(r'<div class="tile" style="background:(#\w+)">(.*?)</div>', html, re.S)
+    assert [colour for colour, _img in tiles] == [theme.light.bg, theme.light.header, theme.dark.bg]
+    # On the band always on the white plate; on the dark page only with the logo's own plate.
+    assert ['class="plate"' in img for _colour, img in tiles] == [False, True, False]
+    Appearance.objects.filter(pk=1).update(logo_dark_plate=True)
+    tiles = re.findall(r'<div class="tile" style="background:(#\w+)">(.*?)</div>', sheet(admin_client), re.S)
+    assert ['class="plate"' in img for _colour, img in tiles] == [False, True, True]
+    # The logo link answers with the file.
+    response = admin_client.get(theme.logo_url)
+    assert response.status_code == 200 and response["Content-Type"] == "image/png"
+
+
+def test_the_logo_on_the_light_header_and_without_dark_pages(admin_client):
+    with_logo(header="light", dark_mode="off")
+    html = sheet(admin_client)
+    theme = theme_from(Appearance.objects.defer("logo").get(pk=1))
+    tiles = re.findall(r'<div class="tile" style="background:(#\w+)">', html)
+    assert tiles == [theme.light.bg, theme.light.accent]  # no dark tile
+    assert "On the club colour" in words(html) and "On a dark page" not in words(html)
+    with_logo(header="second", second_colour="#1f4e8c", dark_mode="auto")
+    html = sheet(admin_client)
+    theme = theme_from(Appearance.objects.defer("logo").get(pk=1))
+    assert re.findall(r'<div class="tile" style="background:(#\w+)">', html)[1] == theme.light.header
+    assert "On the second colour" in words(html)
+
+
+def test_without_a_logo(admin_client):
+    set_appearance(logo=None, logo_type="")
+    html = sheet(admin_client)
+    assert 'class="tile"' not in html and "Download the logo" not in html
+    assert "No logo uploaded yet." in words(html)
+    assert f'<a href="{CHANGE_URL}#id_logo_upload">Logo</a>' in html
+
+
+def test_the_icons_download(admin_client):
+    set_appearance(club_name="Spielgruppe Sonnenberg")
+    html = sheet(admin_client)
+    found = re.findall(r'<a href="([^"]+)" download="([^"]+)">([^<]+)</a>', html)
+    icons = [(url, name, label) for url, name, label in found if "icon" in name]
+    assert [(name, label) for _url, name, label in icons] == [
+        ("spielgruppe-sonnenberg-icon-512.png", "Home-screen icon, 512 px"),
+        ("spielgruppe-sonnenberg-icon-180.png", "iPhone, 180 px")]
+    for url, _name, _label in icons:
+        response = admin_client.get(unescape(url))
+        assert response.status_code == 200 and response["Content-Type"] == "image/png"
+
+
+def test_the_shapes_on_the_page(admin_client):
+    set_appearance(corners="round", card_style="bold", buttons="tinted", header="colour", pattern="dots", edge="wave")
+    html = sheet(admin_client)
+    theme = theme_from(Appearance.objects.get(pk=1))
+    assert f'<div class="shape-card drawn" style="{theme._card_props(theme.light)}border-radius:18px">' in html
+    tint, hover, ink = theme.button_colours(theme.light)
+    assert f'class="shape-button tinted" style="border-radius:999px;--btn-tint:{tint};--btn-hover:{hover};--btn-ink:{ink};"' in html
+    assert "--mask:url(/static/theming/patterns/dots.svg);--tile:24px 24px;" in html
+    assert "--edge-shape:url(/static/theming/edges/wave.svg) bottom / calc(4 * var(--edge)) var(--edge) repeat-x;" in html
+    assert "Round: cards 18 px, buttons fully round" in words(html)
+    assert "Club colour · Dots · Wave" in words(html)
+    # Soft cards, no pattern, a straight edge: their names, no empty drawing.
+    set_appearance(card_style="soft", pattern="none", header="light")
+    html = sheet(admin_client)
+    assert "shape-card drawn" not in html and "--mask:" not in html and "--edge-shape:" not in html
+    assert "Light · No pattern · Straight edge" in words(html) and "Soft shadow" in words(html)
+
+
+def test_the_pattern_tiles_are_site_css():
+    css = (ROOT / "signups/static/signups/site.css").read_text(encoding="utf-8")
+    from theming.look_sheet import PATTERN_TILES
+    for name, size in PATTERN_TILES.items():
+        assert re.search(rf'patterns/{name}\.svg"\), [^;]+;\s*-webkit-mask-size: {size}, 100% 100%;', css), name
+
+
+def test_the_copy_buttons_name_their_colour(admin_client):
+    set_appearance(accent="#1f6f5c")
+    html = sheet(admin_client)
+    buttons = re.findall(r'<button type="button" class="copy" data-copy="code-([\w-]+)" aria-label="([^"]+)" hidden>Copy</button>', html)
+    assert dict(buttons)["chosen"] == "Copy #1F6F5C (Club colour as chosen)"
+    assert dict(buttons)["buttons"] == "Copy #1F6F5C (Buttons)"
+    assert sorted(key for key, _label in buttons) == sorted(codes(html))  # one for each code
+    assert 'role="status" id="copy-said" data-done="Copied" data-failed="Select the text and copy it"' in html
+
+
+def test_the_print_rules(admin_client):
+    html = sheet(admin_client)
+    assert "@page { size: A4; margin: 15mm; }" in html
+    assert "-webkit-print-color-adjust: exact; print-color-adjust: exact;" in html
+    assert "overflow: hidden; }" not in re.search(r"@media print \{(.*?)\n\}", html, re.S).group(1)

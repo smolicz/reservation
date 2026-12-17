@@ -1,0 +1,363 @@
+{% load i18n static %}<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+{# Translators: the title of a printable page in the organiser area with the club's colours, fonts, logo and shapes, for helpers who make flyers and posters. #}
+<title>{% translate "Your look on one sheet" %} – {{ theme.club_name }}</title>
+{% if theme.font_preload %}<link rel="preload" href="{{ theme.font_preload }}" as="font" type="font/woff2" crossorigin>
+{% endif %}{% if theme.heading_font_preload %}<link rel="preload" href="{{ theme.heading_font_preload }}" as="font" type="font/woff2" crossorigin>
+{% endif %}<link rel="stylesheet" href="{% static 'theming/look-thumb.css' %}">
+<style>{{ theme_css }}</style>
+{# Stand-alone, as the poster (Ruling 4129): the admin's header and site.css's layout would fight print. #}
+<style>
+*, ::before, ::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--text); font: .8125rem/1.35 var(--font);
+  background: color-mix(in srgb, var(--text) 16%, var(--bg));
+}
+a { color: var(--link); }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.vh {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+code { font: 600 1em/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .02em; }
+h1, h2, h3 { margin: 0; font-family: var(--heading-font, var(--font)); line-height: 1.2; }
+h1 { font-size: 1.75rem; font-weight: 750; }
+h2 { margin-top: 5mm; padding-bottom: 1mm; border-bottom: 1px solid var(--border); font-size: 1.0625rem; font-weight: 700; }
+h3 { margin: 2.5mm 0 1.5mm; font-size: .875rem; font-weight: 700; }
+p { margin: 1mm 0; }
+section, .duo > *, .swatch, tr { break-inside: avoid; }
+/* Colours print as colours (Ruling 4129). */
+.block, .chip, .aa, .tile, .shape, .shape::before, .icon img {
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+
+/* Screen: a toolbar, then the sheet as a sheet of paper. */
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem;
+  padding: .5rem max(1rem, (100% - 210mm) / 2);
+  background: var(--card); border-bottom: 1px solid var(--border);
+}
+.toolbar a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+button {
+  min-height: 44px; padding: .5rem 1.25rem; border: 0; border-radius: var(--radius-button);
+  background: var(--accent); color: var(--on-accent); box-shadow: inset 0 0 0 1.5px var(--accent-edge);
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.toolbar button { margin-left: auto; padding-inline: 1.5rem; }
+.sheet {
+  width: min(210mm, 100% - 2rem); margin: 1.5rem auto 3rem; padding: clamp(1rem, 7.14%, 15mm);
+  background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .12), 0 12px 40px rgb(0 0 0 / .16);
+}
+.said:empty { display: none; }
+.said {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); margin: 0; padding: .5rem 1rem;
+  border-radius: 6px; background: var(--text); color: var(--card); font-weight: 700;
+}
+
+/* The top: the club, the title, the date; the look's picture beside them. */
+.top { display: flex; gap: 6mm; align-items: flex-start; justify-content: space-between; }
+.club { margin: 0 0 1mm; color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
+.plan { font-weight: 600; }
+.overview { flex: none; width: 128px; height: 88px; }
+.overview .look-thumb { display: block; transform: scale(2); transform-origin: 0 0; --body-quiet-color: var(--border); }
+
+/* The swatches: the block, then its words. */
+.swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2mm 3mm; margin: 0; }
+.swatch { position: relative; min-height: 10mm; padding-left: 12mm; font-size: .6875rem; line-height: 1.3; }
+.swatch dt { font-weight: 700; overflow-wrap: break-word; }
+.swatch dd { margin: 0; overflow-wrap: break-word; }
+.caption { font-weight: 400; color: var(--muted); }
+.block {
+  position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 10mm; height: 10mm;
+  border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); overflow: hidden;
+  font: 700 .875rem/1 var(--heading-font, var(--font));
+}
+.block.outlined { box-shadow: inset 0 0 0 2px var(--line-colour); }
+.stripe { position: absolute; right: 0; top: 0; bottom: 0; width: 3mm; }
+.aa::before { content: "Aa" / ""; }
+.why { color: var(--muted); font-style: italic; }
+.copy { min-height: 44px; margin-top: 1mm; padding: .25rem .75rem; font-size: .75rem; }
+.note { font-size: .6875rem; color: var(--muted); }
+
+/* Two sections side by side. */
+.duo { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 0 6mm; align-items: start; }
+.duo > :only-child { grid-column: 1 / -1; }
+
+/* Text on colour. */
+table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .6875rem; line-height: 1.25; }
+caption { caption-side: top; text-align: start; padding-bottom: 1mm; }
+th, td { padding: .8mm 1mm; border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, var(--card)); text-align: start; vertical-align: middle; }
+thead th { font-weight: 700; vertical-align: bottom; }
+thead td { width: 24%; }
+tbody th { font-weight: 700; }
+.chip { display: inline-block; width: 3mm; height: 3mm; margin-inline-end: 1mm; border-radius: 1px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); vertical-align: -.3mm; }
+td { white-space: nowrap; }
+td .aa { display: inline-block; min-width: 6mm; margin-inline-end: 1mm; padding: 0 .6mm; border-radius: 1px; font-weight: 700; text-align: center; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+.ratio { font-weight: 700; font-variant-numeric: tabular-nums; }
+.word { display: block; color: var(--muted); white-space: normal; }
+.weak .word { font-weight: 700; color: var(--text); }
+.dot { font-weight: 900; }
+.legend { font-size: .625rem; color: var(--muted); }
+
+/* The dark colours: one small row each, the chip, the role, the code and the channels. */
+.chips { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8mm; margin: 0; }
+.chips .swatch { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 2mm; align-items: baseline; min-height: 0; padding: 0 0 .8mm; border-bottom: 1px solid color-mix(in srgb, var(--border) 45%, var(--card)); }
+.chips .swatch > :not(dt, .code, .rgb) { grid-column: 1 / -1; }
+.chips .block { position: static; display: inline-block; width: 3.5mm; height: 3.5mm; margin-inline-end: 1.5mm; vertical-align: -.6mm; }
+.chips .aa, .chips .stripe { display: none; }
+.sub { margin-top: .5mm; }
+.pairs { display: flex; flex-wrap: wrap; gap: 0 3mm; margin: 1.5mm 0 0; padding: 0; list-style: none; font-size: .6875rem; }
+
+/* Fonts. */
+.fonts { margin: 0; }
+.fonts dt { margin-top: 1.5mm; font-weight: 700; }
+.fonts dd { margin: 0; font-size: .6875rem; overflow-wrap: anywhere; }
+.fonts .sample { font-size: 1rem; line-height: 1.3; overflow-wrap: break-word; }
+.fonts .sample.heading { font-family: var(--heading-font, var(--font)); font-weight: 750; font-size: 1.0625rem; }
+.fonts .sample.text { font-family: var(--font); font-weight: 400; }
+.sizes { margin: 1.5mm 0 0; font-size: .6875rem; }
+.sizes dt, .sizes dd { display: inline; margin: 0; }
+.sizes dt { font-weight: 700; }
+.sizes dd:not(:last-child)::after { content: " · "; }
+
+/* The logo's tiles and the icons. */
+.tiles { display: flex; flex-wrap: wrap; gap: 2mm; margin: 0; padding: 0; list-style: none; }
+.tiles li { flex: 1 1 0; min-width: 0; font-size: .625rem; line-height: 1.25; }
+.tile { display: grid; place-items: center; height: 15mm; padding: 2mm; border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); }
+.tile img { display: block; max-width: 100%; height: 10.5mm; width: auto; object-fit: contain; }
+.tile .plate { display: block; padding: 4px; background: #fff; border-radius: min(var(--radius), 8px); }
+.tile .plate img { height: 9mm; }
+.downloads { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1mm 4mm; margin: 1.5mm 0 0; padding: 0; list-style: none; font-size: .6875rem; }
+.downloads li:not(.icon) { flex-basis: 100%; }
+.icon { display: flex; flex-direction: column; gap: 1mm; max-width: 32mm; }
+.icon img { display: block; border-radius: 22%; box-shadow: 0 0 0 1px rgb(0 0 0 / .14); }
+.icon .apple { border-radius: 4mm; }
+
+/* Shapes, drawn from the theme's values (Ruling 4128). */
+.shapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 4mm; margin: 0; }
+.shapes dt { font-weight: 700; margin-bottom: 1mm; }
+.shapes dd { margin: 0; font-size: .6875rem; }
+.shape { display: flex; align-items: center; justify-content: center; height: 16mm; margin-bottom: 1mm; background: var(--bg); border-radius: 2px; }
+.shape-card { width: 70%; height: 11mm; padding: 2mm; background: var(--card); border: 1px solid var(--border); }
+.shape-card.drawn { border: var(--card-line); box-shadow: var(--card-shadow); }
+.shape-button { display: inline-flex; align-items: center; justify-content: center; min-height: 7mm; padding: 0 3mm; font-size: .6875rem; font-weight: 700; border: 1.5px solid var(--accent-edge); background: var(--accent); color: var(--on-accent); }
+.shape-button.tinted { background: var(--btn-tint); border-color: var(--btn-tint); color: var(--btn-ink); }
+.shape-button.outlined { background: transparent; border: 2px solid var(--accent-edge); color: var(--btn-ink); }
+.shape-button.bold { border: 2px solid var(--text); box-shadow: 2px 2px 0 var(--accent-edge); }
+.shape.header { position: relative; isolation: isolate; align-items: flex-start; justify-content: flex-start; padding: 2.5mm 3mm calc(2.5mm + var(--edge)); background: var(--header); color: var(--on-header); font-weight: 700; --edge: 3mm; }
+.shape.header.light { border-top: 1mm solid var(--accent-edge); box-shadow: 0 1px 0 var(--border); }
+.shape.header.pattern::before {
+  content: ""; position: absolute; inset-block: 0; right: 0; width: 55%; z-index: -1; background: var(--pattern);
+  -webkit-mask: var(--mask) 0 0 / var(--tile) repeat, linear-gradient(to right, transparent 0, #000 60%);
+  -webkit-mask-composite: source-in;
+  mask: var(--mask) 0 0 / var(--tile) repeat, linear-gradient(to right, transparent 0, #000 60%);
+  mask-composite: intersect;
+}
+/* The edge as edge.css cuts it, without its @media screen: here it prints too. */
+.shape.header.edge {
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--edge) + 1px) no-repeat, var(--edge-shape);
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - var(--edge) + 1px) no-repeat, var(--edge-shape);
+}
+
+@media (max-width: 40rem) {
+  .top { flex-direction: column-reverse; }
+  .swatches, .shapes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3mm; }
+  .duo { grid-template-columns: minmax(0, 1fr); }
+}
+/* Each swatch keeps an outline where the system draws its own colours (Ruling 4129). */
+@media (forced-colors: active) {
+  .block, .chip, .tile, .shape { forced-color-adjust: none; outline: 1px solid CanvasText; }
+}
+
+@page { size: A4; margin: 15mm; }
+@media print {
+  body { background: none; font-size: 8pt; }
+  .toolbar, .copy, .said { display: none !important; }
+  .sheet { width: auto; height: auto; margin: 0; padding: 0; background: none; box-shadow: none; }
+  h1 { font-size: 15pt; }
+  h2 { margin-top: 3mm; padding-bottom: .5mm; font-size: 10pt; }
+  h3 { margin: 1.2mm 0 .8mm; font-size: 8.5pt; }
+  p { margin: .7mm 0; }
+  .swatch, table, .chips .swatch, .pairs, .fonts dd, .sizes, .downloads, .shapes dd, .note { font-size: 7pt; line-height: 1.22; }
+  .swatches { row-gap: 1.5mm; }
+  .tiles li, .legend { font-size: 6.5pt; }
+  .tile { height: 13mm; }
+  .icon img { width: 10mm; height: 10mm; }
+  .shape { height: 14mm; }
+  .fonts .sample { font-size: 10pt; }
+  .fonts .sample.heading { font-size: 11pt; }
+  a { color: inherit; text-decoration: none; }
+}
+</style>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var said = document.getElementById("copy-said");
+  function say(words) { said.textContent = ""; setTimeout(function () { said.textContent = words; }, 50); }
+  document.querySelectorAll("[data-print]").forEach(function (b) {
+    b.addEventListener("click", function () { window.print(); });
+    b.hidden = false;
+  });
+  if (!navigator.clipboard) return;
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.hidden = false;
+    b.addEventListener("click", function () {
+      var code = document.getElementById(b.dataset.copy);
+      navigator.clipboard.writeText(code.textContent).then(function () { say(said.dataset.done); }, function () {
+        var range = document.createRange();
+        range.selectNodeContents(code);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        say(said.dataset.failed);
+      });
+    });
+  });
+});
+</script>
+</head>
+<body>
+{# Translators: the name of the toolbar above «Your look on one sheet», for screen readers. #}
+<nav class="toolbar" aria-label="{% translate 'Look on one sheet' %}">
+  <a href="{{ editor_url }}">{% translate "Back to the appearance" %}</a>
+  <button type="button" data-print hidden>{% translate "Print" %}</button>
+</nav>
+<main class="sheet">
+  <header class="top">
+    <div>
+      <p class="club">{{ theme.club_name }}</p>
+      <h1>{% translate "Your look on one sheet" %}</h1>
+      {# Translators: under the title «Your look on one sheet». %(club)s is the club's name, %(date)s today's date. #}
+      <p class="intro">{% blocktranslate with club=theme.club_name date=today %}The saved look of {{ club }} as of {{ date }}. For flyers, posters and pictures made elsewhere.{% endblocktranslate %}
+      {# Translators: under the title «Your look on one sheet»: the sheet shows the saved look, not the editor's unsaved changes. #}
+      {% translate "Changes you have not saved are not on this sheet." %}</p>
+      {% if plan_note %}<p class="plan">{{ plan_note }}</p>{% endif %}
+    </div>
+    <div class="overview">{% include "admin/theming/appearance/_look_thumb.html" with thumb=thumb %}</div>
+  </header>
+
+  <section aria-labelledby="colours-heading">
+    <h2 id="colours-heading">{% translate "Colours" %}</h2>
+    <h3>{{ light_title }}</h3>
+    <dl class="swatches">
+    {% for swatch in swatches %}{% include "admin/theming/appearance/_swatch.html" %}{% endfor %}
+    </dl>
+    {# Translators: on «Your look on one sheet», under the colours: a print shop turns screen colours into printing inks itself. #}
+    <p class="note">{% translate "Print shops convert these colours with their own profile. Give them the HEX code and ask for a test print." %}</p>
+    {% if not dark_swatches %}<p class="note">{% translate "Dark mode is off: devices in dark mode get the light page too." %}</p>{% endif %}
+  </section>
+
+  <div class="duo">
+    <section aria-labelledby="grid-heading">
+      {# Translators: on «Your look on one sheet», the heading of a table: which text colours read well on which background colours. #}
+      <h2 id="grid-heading">{% translate "Text on colour" %}</h2>
+      <table>
+        {# Translators: on «Your look on one sheet», the explanation above the contrast table. In German write the number with a comma: 4,5. #}
+        <caption>{% translate "Contrast of text on colour, from 1 to 21. 4.5 and more reads well." %}</caption>
+        <thead><tr><td></td>{% for key, label, colour in grid.columns %}<th scope="col"><span class="chip" style="background:{{ colour }}"></span>{{ label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {# Translators: on «Your look on one sheet», in a cell of the contrast table, for screen readers: the pages use this pair of colours. #}
+        {% for row in grid.rows %}<tr data-row="{{ row.key }}"><th scope="row"><span class="chip" style="background:{{ row.colour }}"></span>{{ row.role }}</th>
+          {% for cell in row.cells %}{% if cell %}<td class="{{ cell.pair.level }}"{% if cell.used %} data-used{% endif %}><span class="aa" style="color:{{ cell.pair.text }};background:{{ cell.pair.background }}"></span><span class="ratio">{{ cell.pair.ratio|floatformat:"1" }}</span> <span aria-hidden="true">{{ cell.pair.mark }}</span>{% if cell.used %} <span class="dot" aria-hidden="true">•</span>{% endif %}<span class="word">{{ cell.pair.word }}{% if cell.used %}<span class="vh"> ({% translate "used on your pages" %})</span>{% endif %}</span></td>{% else %}<td>–</td>{% endif %}{% endfor %}
+        </tr>{% endfor %}
+        </tbody>
+      </table>
+      {# Translators: on «Your look on one sheet», the key under the contrast table: the dot marks the pairs of colours the club's pages use. #}
+      <p class="legend">✓ {{ words.good }} · ~ {{ words.large }} · ✗ {{ words.weak }} · • {% translate "used on your pages" %}.
+      {# Translators: on «Your look on one sheet», under the contrast table: what «large text» means. #}
+      {% translate "Large text is 24 px or 19 px bold and up." %}</p>
+    </section>
+    {% if dark_swatches %}<section aria-labelledby="dark-heading">
+      <h2 id="dark-heading">{{ dark_title }}</h2>
+      <dl class="swatches chips">
+      {% for swatch in dark_swatches %}{% include "admin/theming/appearance/_swatch.html" %}{% endfor %}
+      </dl>
+      <ul class="pairs">
+      {% for role, pair in dark_pairs %}<li>{{ role }}: <span class="ratio">{{ pair.ratio|floatformat:"1" }}</span> <span aria-hidden="true">{{ pair.mark }}</span> {{ pair.word }}</li>{% endfor %}
+      </ul>
+    </section>{% endif %}
+  </div>
+
+  <div class="duo">
+    <section aria-labelledby="fonts-heading">
+      {# Translators: on «Your look on one sheet», the heading over the club's fonts. #}
+      <h2 id="fonts-heading">{% translate "Fonts" %}</h2>
+      <dl class="fonts">
+      {% for font in fonts %}<dt>{{ font.use }}: {% if font.family %}{{ font.family }} <span class="caption">({{ font.label }})</span>{% else %}{{ font.label }}{% endif %}</dt>
+        {% if font.heading %}<dd class="sample heading">{{ sample }}</dd>{% endif %}{% if font.text %}<dd class="sample text">{{ sample }} 0123456789</dd>{% endif %}
+        {% if font.family %}{# Translators: on «Your look on one sheet», before the address where a font's files can be had. #}
+        <dd>{% translate "Where to get it:" %} <a href="{{ font.page }}">{{ font.page_text }}</a> ·
+        {# Translators: on «Your look on one sheet»: the font's licence; it links to the licence's text. Write «License» as the licence's own name is written in German. #}
+        <a href="{{ font.licence }}">{% translate "Licence: SIL Open Font Licence 1.1" %}</a></dd>
+        {% else %}{# Translators: on «Your look on one sheet», about the font «Standard»: each phone and computer shows its own. #}
+        <dd>{% translate "The device's own font. Nothing to install." %}
+        {# Translators: on «Your look on one sheet», about the font «Standard»: what to use for flyers. #}
+        {% translate "For print, a similar plain font such as Arial." %}</dd>{% endif %}
+      {% endfor %}</dl>
+      <dl class="sizes">
+        {# Translators: on «Your look on one sheet», a size step of the club's pages: the page's title. #}
+        <dt>{% translate "Heading" %}:</dt>
+        {# Translators: on «Your look on one sheet»; %(size)s and %(phone)s are numbers of pixels. #}
+        <dd>{% blocktranslate with size=sizes.heading phone=sizes.phone %}{{ size }} px, bold ({{ phone }} px on phones){% endblocktranslate %}</dd>
+        {# Translators: on «Your look on one sheet», a size step of the club's pages: the headings of the parts of a page. #}
+        <dt>{% translate "Subheading" %}:</dt>
+        {# Translators: on «Your look on one sheet»; %(size)s is a number of pixels. #}
+        <dd>{% blocktranslate with size=sizes.subheading %}{{ size }} px, bold{% endblocktranslate %}</dd>
+        <dt>{% translate "Text" %}:</dt>
+        <dd>{{ sizes.text }} px</dd>
+      </dl>
+      {% if sizes.larger %}{# Translators: on «Your look on one sheet» when the club chose the larger text size; the numbers are pixels. #}
+      <p class="note">{% blocktranslate with heading=sizes.larger.heading subheading=sizes.larger.subheading text=sizes.larger.text %}With “Larger text”: heading {{ heading }} px, subheading {{ subheading }} px, text {{ text }} px.{% endblocktranslate %}</p>{% endif %}
+    </section>
+    <section aria-labelledby="logo-heading">
+      {# Translators: on «Your look on one sheet», the heading over the club's logo and its home-screen icon. #}
+      <h2 id="logo-heading">{% translate "Logo and icon" %}</h2>
+      {% if logo %}<ul class="tiles">
+        {# Translators: on «Your look on one sheet», under the logo drawn on the page's background colour. #}
+        <li><div class="tile" style="background:{{ logo.page }}"><img src="{{ logo.url }}" alt=""></div>{% translate "On the page" %}</li>
+        <li><div class="tile" style="background:{{ logo.band }}"><span class="plate"><img src="{{ logo.url }}" alt=""></span></div>{% if logo.band_is_second %}{# Translators: on «Your look on one sheet», under the logo drawn on the header in the club's second colour. #}
+        {% translate "On the second colour" %}{% else %}{# Translators: on «Your look on one sheet», under the logo drawn on the club colour. #}
+        {% translate "On the club colour" %}{% endif %}</li>
+        {% if logo.dark %}{# Translators: on «Your look on one sheet», under the logo drawn on a dark page. #}
+        <li><div class="tile" style="background:{{ logo.dark }}">{% if logo.dark_plate %}<span class="plate"><img src="{{ logo.url }}" alt=""></span>{% else %}<img src="{{ logo.url }}" alt="">{% endif %}</div>{% translate "On a dark page" %}</li>{% endif %}
+      </ul>
+      {# Translators: on «Your look on one sheet», under the logo on the club colour: the pages put it on a small white background. #}
+      <p class="note">{% translate "The logo sits on a white plate here, as on the pages." %}</p>
+      <ul class="downloads">
+        {# Translators: on «Your look on one sheet», a download link. %(format)s is PNG, JPEG or WebP; %(size)s its pixels and size, such as «400 × 200 px, 31 KB». #}
+        <li><a href="{{ logo.url }}" download="{{ logo.download }}">{% blocktranslate with format=logo.format size=logo.size %}Download the logo ({{ format }}, {{ size }}){% endblocktranslate %}</a></li>
+      {% else %}{# Translators: on «Your look on one sheet» without a logo; a link to the editor's logo field follows. #}
+      <p>{% translate "No logo uploaded yet." %} <span aria-hidden="true">→</span> <a href="{{ editor_url }}#id_logo_upload">{% translate "Logo" %}</a></p>
+      <ul class="downloads">{% endif %}
+        {% for icon in icons %}<li class="icon"><img src="{{ icon.url }}" alt="" width="{{ icon.size }}" height="{{ icon.size }}"{% if forloop.last %} class="apple"{% endif %}><a href="{{ icon.url }}" download="{{ icon.download }}">{{ icon.label }}</a></li>{% endfor %}
+      </ul>
+      {% if plan_note %}{# Translators: on «Your look on one sheet», under the icons while a planned style is worn: the icons are the planned style's. #}
+      <p class="note">{% translate "As the site shows it today." %}</p>{% endif %}
+    </section>
+  </div>
+
+  <section aria-labelledby="shapes-heading">
+    {# Translators: on «Your look on one sheet», the heading over the corners, cards, buttons and header, each drawn small. #}
+    <h2 id="shapes-heading">{% translate "Shapes" %}</h2>
+    <dl class="shapes">
+      <div><dt>{% translate "Corners" %}</dt>
+        <dd><div class="shape"><div class="shape-card" style="border-radius:{{ shapes.card_radius }}"><span class="shape-button" style="border-radius:{{ shapes.button_radius }}">{% translate "Sign up" %}</span></div></div>{{ shapes.corners }}</dd></div>
+      <div><dt>{% translate "Cards" %}</dt>
+        <dd>{% if shapes.card_style != "soft" %}<div class="shape"><div class="shape-card drawn" style="{{ shapes.card_props }}border-radius:{{ shapes.card_radius }}"></div></div>{% endif %}{{ shapes.card_label }}</dd></div>
+      <div><dt>{% translate "Buttons" %}</dt>
+        <dd><div class="shape"><span class="shape-button {{ shapes.buttons }}" style="border-radius:{{ shapes.button_radius }};{{ shapes.button_css }}">{% translate "Sign up" %}</span></div>{{ shapes.buttons_label }}</dd></div>
+      <div><dt>{% translate "Header" %}</dt>
+        <dd><div class="shape header {{ shapes.header }}{% if shapes.pattern != 'none' %} pattern{% endif %}{% if shapes.edge_mask %} edge{% endif %}" style="{% if shapes.pattern_mask %}--mask:url({{ shapes.pattern_mask }});--tile:{{ shapes.pattern_tile }};{% endif %}{% if shapes.edge_mask %}--edge-shape:url({{ shapes.edge_mask }}) bottom / {% if shapes.edge == 'wave' %}calc(4 * var(--edge)) var(--edge) repeat-x{% else %}100% var(--edge) no-repeat{% endif %};{% endif %}">Aa</div>
+        {{ shapes.header_label }} · {{ shapes.pattern_label }} · {{ shapes.edge_label }}</dd></div>
+    </dl>
+  </section>
+</main>
+{# Translators: said after a colour's code was copied with «Copy» on «Your look on one sheet». #}
+<p class="said" role="status" id="copy-said" data-done="{% translate 'Copied' %}" data-failed="{% translate 'Select the text and copy it' %}"></p>
+</body>
+</html>
