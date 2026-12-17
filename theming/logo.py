@@ -1,6 +1,6 @@
-"""Checks for the uploaded club logo, its opening for the pictures the server draws, and
-whether it needs a plate on a dark page (Ruling 3221). Pillow and the palette only: the
-icons and a migration both import it."""
+"""Checks for the uploaded club logo, its size as shown (Ruling 3327), its opening for the
+pictures the server draws, and whether it needs a plate on a dark page (Ruling 3221). Pillow
+and the palette only: the icons and two migrations import it."""
 import io
 
 from PIL import Image
@@ -40,6 +40,29 @@ def sniff_image_type(data: bytes) -> str | None:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
     return None
+
+
+def logo_size(data: bytes) -> tuple[int, int] | None:
+    """The logo's width and height as shown, upright, read from its header alone: no pixel is
+    decoded (Ruling 3327). EXIF orientations 5 to 8 turn it a quarter, so they swap the two; an
+    orientation that cannot be read leaves the size as stored. A PNG's EXIF after its pixels is
+    not in the header and is not read. None if the header is not a PNG, JPEG or WebP one that
+    Pillow can read. The upload's check and the stored height both use it."""
+    try:
+        with Image.open(io.BytesIO(data), formats=LOGO_FORMATS) as header:
+            width, height = header.size
+            exif = header.info.get("exif")
+    except LOGO_ERRORS:
+        return None
+    orientation = None
+    if exif:
+        try:
+            tags = Image.Exif()
+            tags.load(exif)
+            orientation = tags.get(0x0112)
+        except LOGO_ERRORS:
+            pass
+    return (height, width) if orientation in (5, 6, 7, 8) else (width, height)
 
 
 def open_logo(data: bytes, size: int, *, any_shape: bool = False) -> Image.Image | None:

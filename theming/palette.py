@@ -1,7 +1,9 @@
 """Accessible colour palettes derived from one club colour (WCAG 2.2 AA), an optional
 second colour for the date tiles and the chosen category (round 27), the soft glow's two
-colours (round 59), and the colours that read on paper's grain (round 67)."""
+colours (round 59), the colours that read on paper's grain (round 67), and how far apart two
+colours look (round 78)."""
 
+import math
 import re
 from dataclasses import dataclass, replace
 from functools import lru_cache
@@ -55,12 +57,14 @@ def _channels(colour: str) -> tuple[int, int, int]:
     return tuple(int(colour[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def _luminance(colour: str) -> float:
-    def linear(c: int) -> float:
-        s = c / 255
-        return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
+def _linear(c: int) -> float:
+    """An sRGB channel (0-255) as linear light (0-1)."""
+    s = c / 255
+    return s / 12.92 if s <= 0.04045 else ((s + 0.055) / 1.055) ** 2.4
 
-    r, g, b = (linear(c) for c in _channels(colour))
+
+def _luminance(colour: str) -> float:
+    r, g, b = (_linear(c) for c in _channels(colour))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
@@ -68,6 +72,25 @@ def contrast(a: str, b: str) -> float:
     """WCAG contrast ratio between two ``#rrggbb`` colours."""
     hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
     return (hi + 0.05) / (lo + 0.05)
+
+
+def _oklab(colour: str) -> tuple[float, float, float]:
+    """A ``#rrggbb`` colour in OKLab (Björn Ottosson's matrices, as the editor's script uses)."""
+    r, g, b = (_linear(c) for c in _channels(colour))
+    l = math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+    m = math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+    s = math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+    return (
+        0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+    )
+
+
+def colour_distance(a: str, b: str) -> float:
+    """How far apart two colours look: the Euclidean distance in OKLab, from 0 (the same) to
+    1 (black and white). Any spelling of a colour; ValueError for one that is not (Ruling 3329)."""
+    return math.dist(_oklab(normalize_hex(a)), _oklab(normalize_hex(b)))
 
 
 def mix(a: str, b: str, amount: float) -> str:

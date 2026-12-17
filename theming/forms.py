@@ -1,4 +1,3 @@
-import io
 
 from django import forms
 from django.conf import settings
@@ -10,12 +9,13 @@ from django.db import connection
 from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from PIL import Image
 
 from signups.groups import LabelWithId, NamedBoxes
 from signups.pictures import PictureError, ProcessedPicture, process_upload
 from theming.links import MAX_LENGTH, MAX_LINKS, is_web_address
-from theming.logo import MAX_LOGO_BYTES, logo_needs_plate_on_dark, sniff_image_type
+from theming.logo import MAX_LOGO_BYTES, logo_needs_plate_on_dark, logo_size, sniff_image_type
 from theming.look_code import read_look_code
 from theming.models import LOOK, Appearance, PlannedLook, SavedStyle, normalise_heading, style_key
 from theming.plans import make_plan, plan_label
@@ -27,7 +27,6 @@ PLAN_FIELDS = ("plan_style", "plan_from", "plan_until")
 # The editor shows these only when there is something to choose or remove (Rulings 401, 834);
 # its page leaves out the ones it does not show (Ruling 972).
 OPTIONAL_FIELDS = ("remove_styles", *PLAN_FIELDS, "remove_plans")
-HEADER_ERRORS = (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning)
 
 
 class SecondColourInput(forms.TextInput):
@@ -287,11 +286,9 @@ class AppearanceForm(forms.ModelForm):
             raise forms.ValidationError(
                 _("Please choose a PNG, JPEG or WebP picture."), code="wrong_type"
             )
-        try:
-            with Image.open(io.BytesIO(data)) as header:  # the header only: no decoding
-                width, height = header.size
-        except HEADER_ERRORS:
-            width = height = 0  # not ours to judge; drawing falls back to the letter
+        # The header only, no decoding; the same reading as the stored height (Ruling 3327). One
+        # it cannot read is not ours to judge: drawing falls back to the letter.
+        width, height = logo_size(data) or (0, 0)
         if width > MAX_LOGO_SIDE or height > MAX_LOGO_SIDE:
             raise forms.ValidationError(
                 _("This logo is too large: at most 4096 × 4096 pixels. Please save it smaller."),
