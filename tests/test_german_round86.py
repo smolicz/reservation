@@ -26,7 +26,7 @@ GERMAN = {
     "Changes you have not saved are not on this sheet.":
         "Änderungen, die Sie noch nicht gespeichert haben, stehen nicht auf diesem Blatt.",
     "Until %(date)s the site shows the style “%(name)s”. This sheet shows your own look.":
-        "Bis %(date)s zeigt die Website den Stil «%(name)s». Dieses Blatt zeigt Ihr eigenes Erscheinungsbild.",
+        "Bis zum %(date)s zeigt die Website die Vorlage «%(name)s». Dieses Blatt zeigt Ihr eigenes Erscheinungsbild.",
     # The sections.
     "On the pages and on paper": "Auf den Seiten und auf Papier",
     "On dark screens": "Auf dunklen Bildschirmen",
@@ -53,7 +53,7 @@ GERMAN = {
     "Made darker so the text on it stays readable.": "Dunkler gemacht, damit der Text darauf gut lesbar bleibt.",
     "Made lighter so the text on it stays readable.": "Heller gemacht, damit der Text darauf gut lesbar bleibt.",
     "Made darker so it stays readable as text on the page.":
-        "Dunkler gemacht, damit es als Text auf der Seite gut lesbar bleibt.",
+        "Dunkler gemacht, damit sie als Text auf der Seite gut lesbar bleibt.",
     "Made lighter for dark pages.": "Für dunkle Seiten aufgehellt.",
     "The pages draw this colour as chosen.": "Die Seiten zeigen diese Farbe, wie sie gewählt wurde.",
     # Print shops (4124).
@@ -129,7 +129,7 @@ def test_the_sheet_in_german(admin_client):
     assert f"Das gespeicherte Erscheinungsbild von Spielgruppe Sonnenberg, Stand {today}." in text
     for german in ("Farben", "Auf den Seiten und auf Papier", "Auf dunklen Bildschirmen", "Text auf Farbe",
                    "Ab 4,5 gut lesbar.", "Weiss", "zu schwach", "Schriften", "Logo und Symbol", "Formen",
-                   "Dunkler gemacht, damit es als Text auf der Seite gut lesbar bleibt."):
+                   "Dunkler gemacht, damit sie als Text auf der Seite gut lesbar bleibt."):
         assert german in text, german
     assert re.search(r'<span class="ratio">1,6</span>', html)  # white on the yellow (4145)
     assert f'aria-label="{codes(html)["chosen"]} kopieren (Vereinsfarbe, wie gewählt)"' in html

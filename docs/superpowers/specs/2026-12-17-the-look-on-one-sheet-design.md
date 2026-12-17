@@ -410,3 +410,36 @@ tests pass, the A4 one included.
   Seiten», «Spielnachmittag für Jung und Alt», «Für den Druck eine ähnlich schlichte Schrift wie
   Arial.», «%(size)s px, fett (%(phone)s px auf Handys)», «Mit der Schriftgrösse «Grösser»: …»,
   «Auf der zweiten Farbe», «Text und Überschriften» and «Überschriften».
+
+## 5. Code review (Rulings 4151a–4151i)
+
+The review of round 86 (d7ceb10) compared the sheet with Chromium's computed styles on the home
+and session pages for eleven looks: every colour code on the sheet equals what the pages draw.
+Permissions, methods, escaping, downloads and print (five German worst cases on one A4 page,
+258–259 mm of 267) held; axe found nothing. The main session rules:
+
+- **4151a — the text is 17 px (High).** site.css sets the body to `1.0625rem`; the sheet said
+  16 px (18 px with Larger). `TEXT_REM = 1.0625`: 17 px, 19 px with Larger. The test reads the
+  body rule itself (`^body \{[^}]*font: 1\.0625rem/`), without the `or` that matched the notice
+  band. For a club that chose Larger, the Larger sizes are the main line and the standard sizes
+  the note.
+- **4151b — the dark logo where the pages put it.** The dark tile shows the logo on the band as
+  dark pages draw it (`dark.header`), with the white plate exactly when the pages give it one in
+  dark mode (a coloured header, or the logo plate setting). The test pins the cases the pages
+  decide, read from the same function the pages use.
+- **4151c — «Copied» is announced.** The status line stays rendered (as admin-share's does);
+  an empty line is hidden visually, never with `display:none`.
+- **4151d — each Copy under its code.** The page background's own Copy comes before the glows'.
+- **4151e — the «used on your pages» mark** covers the links in the club colour as well as the
+  text.
+- **4151f — the button's text colour** gets its own code («Text on it») for filled and bold
+  buttons, as the other styles have.
+- **4151g — the drawings as the pages draw them.** Bold's sample shadow is 3px as buttons.css;
+  the Corners sample uses the club's own button and card styles; «The logo sits on a white
+  plate here, as on the pages.» shows only where the pages show the plate.
+- **4151h — dark Copy buttons say so.** Their accessible names name the dark section, e.g.
+  «Copy #121719 (Page background, dark screens)»; a new msgid if needed, its German given in
+  tests/test_german_round86.py.
+- **4151i — German (done by the main session).** «Bis zum %(date)s zeigt die Website die
+  Vorlage «%(name)s». …» as the catalogue says elsewhere, and «Dunkler gemacht, damit sie als
+  Text …» (die Farbe).

@@ -3216,7 +3216,7 @@ msgstr "Links und Wörter in der Vereinsfarbe"
 
 #. Translators: on «Your look on one sheet», under the links' colour when the pages draw it darker than the club chose.
 msgid "Made darker so it stays readable as text on the page."
-msgstr "Dunkler gemacht, damit es als Text auf der Seite gut lesbar bleibt."
+msgstr "Dunkler gemacht, damit sie als Text auf der Seite gut lesbar bleibt."
 
 #. Translators: on «Your look on one sheet», the colour of the lines round buttons and date tiles.
 msgid "Outlines"
@@ -3320,8 +3320,8 @@ msgid ""
 "Until %(date)s the site shows the style “%(name)s”. This sheet shows your "
 "own look."
 msgstr ""
-"Bis %(date)s zeigt die Website den Stil «%(name)s». Dieses Blatt zeigt Ihr "
-"eigenes Erscheinungsbild."
+"Bis zum %(date)s zeigt die Website die Vorlage «%(name)s». Dieses Blatt "
+"zeigt Ihr eigenes Erscheinungsbild."
 
 #. Translators: on «Your look on one sheet», the heading over the light colours (pages, print and emails).
 msgid "On the pages and on paper"
