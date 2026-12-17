@@ -457,12 +457,14 @@ def confirm(request, token):
 def _confirms_here(signup, now=None) -> bool:
     """The manage page may confirm a pending sign-up (Rulings 4406, 4427): the session is open,
     the identity backend says its manage address carries the confirmation token, and no payment
-    module asks for a checkout, which would return to this very page before it confirmed."""
+    module asks for a checkout, which would return to this very page before it confirmed. Never
+    a party bigger than the whole session, which confirm_signup answers with «full» (Ruling 4461a)."""
     return (
         signup.status == Signup.Status.PENDING
         and signup.session.is_open(now)
         and getattr(get_identity(), "manage_link_confirms", False)
         and services.moves_up_automatically()
+        and not services.too_big(signup.session, signup.party_size)
     )
 
 

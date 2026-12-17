@@ -108,8 +108,10 @@ def moves_up_automatically() -> bool:
     return bool(getattr(get_payments(), "moves_up_waiting_list", False))
 
 
-def _too_big(session: Session, size: int) -> bool:
-    """A party bigger than the whole session could never get a place, so it never waits."""
+def too_big(session: Session, size: int) -> bool:
+    """A party bigger than the whole session could never get a place, so it never waits:
+    confirming it answers FULL. Public, so a page promises nothing confirm_signup refuses
+    (Ruling 4461a)."""
     return session.max_people is not None and size > session.max_people
 
 
@@ -132,7 +134,7 @@ def party_would_wait(session: Session, size: int, exclude: Signup | None = None)
     """A party of ``size`` confirming now would go on the waiting list: the session has a
     maximum, the party is no bigger than it, and it does not fit the places left, ``exclude``'s
     own places counted as free (Ruling 4422). One SUM query; none without a maximum."""
-    if session.max_people is None or _too_big(session, size):
+    if session.max_people is None or too_big(session, size):
         return False
     return size > session.places_left(exclude=exclude)
 
@@ -232,7 +234,7 @@ def confirm_signup(signup, now=None, *, waiting_list=False, give_place=True) -> 
             return ConfirmOutcome.CLOSED
         if signup.status not in (Signup.Status.PENDING, Signup.Status.WAITING):
             return ConfirmOutcome.ALREADY_CONFIRMED
-        if _too_big(session, signup.party_size):
+        if too_big(session, signup.party_size):
             return ConfirmOutcome.FULL
         if give_place and _fits(session, signup):
             _give_place(signup, now)
@@ -305,7 +307,7 @@ def rejoin_signup(
             if value is not None
         }
         size = given.get("adults", signup.adults) + given.get("children", signup.children)
-        if _too_big(session, size):
+        if too_big(session, size):
             raise NotEnoughPlaces
         if given:
             for name, value in given.items():
@@ -338,7 +340,7 @@ def change_numbers(signup, adults: int, children: int, now=None, *, answer: str 
             return 0
         new_size = adults + children
         if new_size > signup.party_size:
-            if signup.status == Signup.Status.WAITING and _too_big(session, new_size):
+            if signup.status == Signup.Status.WAITING and too_big(session, new_size):
                 raise NotEnoughPlaces
             if signup.status == Signup.Status.CONFIRMED and not _fits(session, signup, new_size):
                 raise NotEnoughPlaces

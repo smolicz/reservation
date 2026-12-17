@@ -762,6 +762,21 @@ def test_no_button_and_no_effect_where_the_gate_fails(client, settings, case):
     assert status_of(signup) == before
 
 
+def test_a_party_bigger_than_the_whole_session_is_promised_nothing(client):
+    """It can never be confirmed, the confirmation answers «full»: no button, today's sentence (Ruling 4461a)."""
+    session = make_session(max_people=3)
+    big = make_signup(session, status=Signup.Status.PENDING, adults=2, children=2)
+    assert services.too_big(session, big.party_size)  # what the confirmation itself asks
+    html = manage_page(client, big)
+    assert 'value="confirm"' not in html and COUNTS not in html and NOT_YET in html
+    assert 'class="chip status-pending"' in html and "Waiting list ·" not in html
+    response = client.post(manage_url(big), {"action": "confirm"}, **EN)
+    assert response.status_code == 302 and response.url == manage_url(big)
+    assert status_of(big) == Signup.Status.PENDING
+    whole = make_signup(session, status=Signup.Status.PENDING, adults=2, children=1)  # the whole session fits
+    assert CONFIRM_BUTTON.findall(manage_page(client, whole)) == [(manage_url(whole), "Confirm sign-up")]
+
+
 @pytest.mark.parametrize("case", ["other backend", "online payments"])
 def test_without_the_button_a_party_that_would_wait_still_reads_waiting_list(client, settings, case):
     (other_backend if case == "other backend" else online_payments)(settings)
