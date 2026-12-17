@@ -182,30 +182,44 @@ def test_a_viewer_sees_it_read_only(client):
 # --- the filters (Rulings 4222, 4223, 4228; plan task 2) -----------------------------------------
 
 import math  # noqa: E402
+from xml.etree import ElementTree  # noqa: E402
 
 from theming.palette import Palette, oklab_mix  # noqa: E402
 from theming.theme import Theme, current_theme, picture_filters, picture_tint_of, preview_theme, theme_from  # noqa: E402
 
 GREY = (0.2126, 0.7152, 0.0722)  # CSS grayscale(1)
 LUMINOSITY = (0.3, 0.59, 0.11)  # the compositing spec's Lum(), which the color blend uses
-FILTER = re.compile(
-    r'<filter id="(pic-tint(?:-dark)?)" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">'
-    r'<feColorMatrix type="matrix" values="([^"]+)"/></filter>')
+REGION = {"x": "0", "y": "0", "width": "1", "height": "1", "color-interpolation-filters": "sRGB"}
+
+
+def filters(svg: str) -> dict:
+    """{filter id: its steps in order}, read from the hidden SVG."""
+    return {element.get("id"): list(element) for element in ElementTree.fromstring(svg)}
+
+
+def matrix(step) -> list:
+    """A feColorMatrix step's 4×5 matrix as rows of floats."""
+    assert step.tag == "feColorMatrix" and step.get("type") == "matrix", step.tag
+    numbers = [float(value) for value in step.get("values").split(" ")]
+    assert len(numbers) == 20
+    return [numbers[row * 5:row * 5 + 5] for row in range(4)]
 
 
 def matrices(svg: str) -> dict:
-    """{filter id: its 4×5 matrix as rows of floats}."""
-    found = {}
-    for name, values in FILTER.findall(svg):
-        numbers = [float(value) for value in values.split(" ")]
-        assert len(numbers) == 20, name
-        found[name] = [numbers[row * 5:row * 5 + 5] for row in range(4)]
-    return found
+    """{filter id: its feColorMatrix steps, each as a 4×5 matrix}."""
+    return {name: [matrix(step) for step in steps] for name, steps in filters(svg).items()}
 
 
 def apply(matrix, rgb):
-    """The matrix on an sRGB colour (channels 0-1), clamped as the browser clamps."""
+    """One matrix on an sRGB colour (channels 0-1), clamped as the browser clamps each step."""
     return tuple(min(1.0, max(0.0, sum(row[i] * rgb[i] for i in range(3)) + row[4])) for row in matrix[:3])
+
+
+def through(steps, rgb):
+    """The matrices one after the other, as the filter runs them."""
+    for step in steps:
+        rgb = apply(step, rgb)
+    return rgb
 
 
 def channels(colour: str) -> tuple:
@@ -257,6 +271,17 @@ def look(**fields) -> Theme:
     return theme_from(Appearance(**fields))
 
 
+def as_the_cover(theme: Theme, tint: str, dark: bool, rgb) -> tuple:
+    """What tint.css's cover makes of a colour (channels 0-1) in ``theme``'s colours, on a light or
+    a dark page: the models above, in the mode's own club colour and second colour."""
+    palette = theme.dark if dark else theme.light
+    if tint == "soft":
+        return cover_soft(rgb, channels(palette.accent), 0.85 if dark else 1.0)
+    deep = lab_mix(palette.accent, "#000000", 0.45 if dark else 0.65)
+    pale = lab_mix(palette.second, "#cfccc6" if dark else "#ffffff", 0.10 if dark else 0.25)
+    return cover_duotone(rgb, deep, pale, 0.7 if dark else 1.0)
+
+
 @pytest.mark.parametrize("stored_tint, effective", [
     ("none", "none"), ("soft", "soft"), ("duo", "duo"),
     ("sepia", "none"), ("", "none"), ("DUO", "none"), (" duo", "none"),  # a row written outside the form
@@ -278,20 +303,26 @@ def test_a_tint_gives_one_hidden_svg_with_both_filters(tint):
     svg = look(session_tint=tint).picture_filters
     assert svg.startswith('<svg width="0" height="0" style="position:absolute" aria-hidden="true" '
                           'focusable="false"><filter id="pic-tint" ')
-    assert svg.endswith("</filter></svg>") and svg.count("<filter ") == 2 and svg.count("<feColorMatrix ") == 2
-    assert list(matrices(svg)) == ["pic-tint", "pic-tint-dark"]
+    assert svg.endswith("</filter></svg>") and svg.count("<filter ") == 2
+    assert list(filters(svg)) == ["pic-tint", "pic-tint-dark"]
+    for element in ElementTree.fromstring(svg):
+        assert element.tag == "filter" and element.attrib == {"id": element.get("id"), **REGION}
     assert svg.count('color-interpolation-filters="sRGB"') == 2
     assert "display:none" not in svg and "\n" not in svg
-    assert len(svg) < 600  # 573 and 575 bytes: 4222 said about 520, the leading zeros stay (Ruling 4250a)
-    for matrix in matrices(svg).values():
-        assert matrix[3] == [0, 0, 0, 1, 0]  # the alpha as it is
+    # Ruling 4251d: under 900 (Ruling 4250a's 600 moved): the duotone in two steps, 774 to 788 bytes.
+    assert len(svg) < 900
+    for step in ElementTree.fromstring(svg).iter("feColorMatrix"):
+        assert matrix(step)[3] == [0, 0, 0, 1, 0]  # the alpha as it is
 
 
 def test_the_numbers_have_at_most_four_decimals():
     for tint in ("soft", "duo"):
-        for _name, values in FILTER.findall(look(session_tint=tint, accent="#d52b1e").picture_filters):
-            for value in values.split(" "):
-                assert re.fullmatch(r"-?\d+(\.\d{1,4})?", value) and value not in ("-0", "0.0", "1.0"), value
+        svg = look(session_tint=tint, accent="#d52b1e").picture_filters
+        numbers = [value for element in ElementTree.fromstring(svg).iter()
+                   for name in ("values", "slope", "flood-opacity") for value in element.get(name, "").split()]
+        assert numbers
+        for value in numbers:
+            assert re.fullmatch(r"-?\d+(\.\d{1,4})?", value) and value not in ("-0", "0.0", "1.0"), value
 
 
 def test_oklab_mix_as_written_out():
@@ -305,20 +336,18 @@ def test_oklab_mix_as_written_out():
 
 @pytest.mark.parametrize("accent, second", [("#1f6f5c", "#e8a33d"), ("#d52b1e", ""), ("#1f4e8c", "#f2b705"),
                                             ("#6a3d9a", "#ffffff")])
-def test_the_duotone_is_the_covers_in_one_matrix(accent, second):
-    """Ruling 4222: the cover's duotone is linear in the grey, so one matrix per mode reproduces it,
-    in the palette's own colours of each mode (the second colour, else the club colour)."""
+def test_the_duotone_is_the_covers_in_two_steps(accent, second):
+    """Rulings 4222, 4251b: the grey at contrast 1.1, clamped as the cover's contrast() clamps it,
+    then the cover's two colours, in the palette's own colours of each mode (the second colour,
+    else the club colour); also at the ends, black, white and the saturated colours."""
     theme = look(session_tint="duo", accent=accent, second_colour=second)
     found = matrices(theme.picture_filters)
-    light, dark = theme.light, theme.dark
-    assert (light.second == light.accent) is (not second)
-    modes = (
-        ("pic-tint", lab_mix(light.accent, "#000000", 0.65), lab_mix(light.second, "#ffffff", 0.25), 1.0),
-        ("pic-tint-dark", lab_mix(dark.accent, "#000000", 0.45), lab_mix(dark.second, "#cfccc6", 0.10), 0.7),
-    )
-    for name, deep, pale, dim in modes:
-        for rgb in ((0.8, 0.2, 0.2), (0.2, 0.3, 0.9), (0.5, 0.5, 0.5), (0.9, 0.85, 0.7), (0.1, 0.2, 0.1)):
-            assert apply(found[name], rgb) == pytest.approx(cover_duotone(rgb, deep, pale, dim), abs=0.6 / 255), (
+    assert (theme.light.second == theme.light.accent) is (not second)
+    for name, dark in (("pic-tint", False), ("pic-tint-dark", True)):
+        assert len(found[name]) == 2
+        for rgb in ((0.8, 0.2, 0.2), (0.2, 0.3, 0.9), (0.5, 0.5, 0.5), (0.9, 0.85, 0.7), (0.1, 0.2, 0.1),
+                    (0, 0, 0), (1, 1, 1), (0.02, 0.02, 0.02), (0.98, 0.98, 0.98), (1, 0, 0), (0, 0, 1), (1, 1, 0)):
+            assert through(found[name], rgb) == pytest.approx(as_the_cover(theme, "duo", dark, rgb), abs=0.6 / 255), (
                 name, rgb)
 
 
@@ -330,7 +359,7 @@ def test_the_soft_tint_is_the_covers_in_one_matrix(accent):
     found = matrices(theme.picture_filters)
     for name, palette, dim in (("pic-tint", theme.light, 1.0), ("pic-tint-dark", theme.dark, 0.85)):
         for rgb in ((0.8, 0.4, 0.35), (0.3, 0.45, 0.8), (0.5, 0.5, 0.5), (0.6, 0.7, 0.5)):
-            assert apply(found[name], rgb) == pytest.approx(
+            assert through(found[name], rgb) == pytest.approx(
                 cover_soft(rgb, channels(palette.accent), dim), abs=0.6 / 255), (name, rgb)
 
 
@@ -340,19 +369,23 @@ def test_the_matrices_for_the_default_colours():
     duo = matrices(look(session_tint="duo", accent="#1f6f5c", second_colour="#e8a33d").picture_filters)
     soft = matrices(look(session_tint="soft", accent="#1f6f5c", second_colour="#e8a33d").picture_filters)
     theme = look(accent="#1f6f5c", second_colour="#e8a33d")
-    deep, pale = lab_mix(theme.light.accent, "#000000", 0.65), lab_mix(theme.light.second, "#ffffff", 0.25)
-    for c in range(3):
-        k = 1.1 * (1 - deep[c]) * pale[c]
-        assert duo["pic-tint"][c] == pytest.approx([k * GREY[0], k * GREY[1], k * GREY[2], 0,
-                                                    deep[c] - 0.05 * (1 - deep[c]) * pale[c]], abs=5e-5)
+    modes = (("pic-tint", theme.light, 0.65, "#ffffff", 0.25, 1.0),
+             ("pic-tint-dark", theme.dark, 0.45, "#cfccc6", 0.1, 0.7))
+    for name, palette, deep_share, ground, pale_share, dim in modes:
+        grey, colours = duo[name]
+        assert grey[:3] == [[0.2339, 0.7867, 0.0794, 0, -0.05]] * 3  # contrast(1.1) of grayscale(1)
+        assert [1.1 * w for w in GREY] == pytest.approx(grey[0][:3], abs=5e-5)
+        deep, pale = lab_mix(palette.accent, "#000000", deep_share), lab_mix(palette.second, ground, pale_share)
+        for c in range(3):
+            assert colours[c] == pytest.approx([dim * (1 - deep[c]) * pale[c], 0, 0, 0, dim * deep[c]], abs=5e-5)
     accent = channels(theme.light.accent)
     lum = sum(w * a for w, a in zip(LUMINOSITY, accent))
     for c in range(3):
         row = [0.65 * (i == c) + 0.35 * LUMINOSITY[i] for i in range(3)]
-        assert soft["pic-tint"][c] == pytest.approx([*row, 0, 0.35 * (accent[c] - lum)], abs=5e-5)
+        assert soft["pic-tint"][0][c] == pytest.approx([*row, 0, 0.35 * (accent[c] - lum)], abs=5e-5)
         dark = channels(theme.dark.accent)
         offset = 0.35 * (dark[c] - sum(w * a for w, a in zip(LUMINOSITY, dark)))
-        assert soft["pic-tint-dark"][c] == pytest.approx([0.85 * v for v in row] + [0, offset], abs=5e-5)
+        assert soft["pic-tint-dark"][0][c] == pytest.approx([0.85 * v for v in row] + [0, offset], abs=5e-5)
 
 
 def test_red_and_blue_end_up_close_in_club_colours():
@@ -365,7 +398,7 @@ def test_red_and_blue_end_up_close_in_club_colours():
     red, blue = (0.85, 0.25, 0.2), (0.25, 0.4, 0.95)
     found = matrices(look(session_tint="duo", accent="#1f6f5c", second_colour="#e8a33d").picture_filters)
     for name in found:
-        assert colour_distance(hexed(apply(found[name], red)), hexed(apply(found[name], blue))) < 0.03
+        assert colour_distance(hexed(through(found[name], red)), hexed(through(found[name], blue))) < 0.03
     assert colour_distance(hexed(red), hexed(blue)) > 0.2
 
 
@@ -861,11 +894,10 @@ def test_in_chromium_the_pictures_take_the_tint_where_the_spec_says(client):
     red, blue, other, gone = pictured_sessions()
     colour_of = {red.public_id: RED, blue.public_id: BLUE, other.public_id: RED, gone.public_id: RED}
     pages = [reverse("session_detail", args=[session.public_id]) for session in (red, blue, gone)]
-    sites, visits, filters = {}, [], {}
+    sites, visits = {}, []
     for tint in TINTS:
         for dark_mode in ("auto", "on", "off"):
             tinted(tint, accent=ACCENT, second_colour=SECOND, layout="cards", dark_mode=dark_mode)
-            filters[tint, dark_mode] = matrices(current_theme().picture_filters) if tint != "none" else {}
             sites[tint, dark_mode] = picture_sites(client, (red, blue, other, gone), pages)
     for tint in TINTS:
         for name, dark_mode, scheme, forced, printed in CONDITIONS:
@@ -890,11 +922,13 @@ def test_in_chromium_the_pictures_take_the_tint_where_the_spec_says(client):
     # As taken: the files' own colours on light pages, the dimming of today on dark ones.
     for kind, session in (("spotlight-picture", red), ("session-thumb", blue), ("session-thumb", other)):
         assert close(pixel("none", "light", home, kind, session), source[colour_of[session.public_id]], 4)
-    # Club colours on light pages: the duotone's light matrix, red and blue nearly the same.
+    # On light pages: the cover's tint of the as-taken pixels (Ruling 4251c), in Club colours red
+    # and blue nearly the same.
+    theme = look(accent=ACCENT, second_colour=SECOND)
     for tint in ("soft", "duo"):
-        light = filters[tint, "auto"]["pic-tint"]
         for kind, session in (("spotlight-picture", red), ("session-thumb", blue), ("session-thumb", other)):
-            expected = tuple(255 * c for c in apply(light, [c / 255 for c in pixel("none", "light", home, kind, session)]))
+            drawn = [c / 255 for c in pixel("none", "light", home, kind, session)]
+            expected = tuple(255 * c for c in as_the_cover(theme, tint, False, drawn))
             assert close(pixel(tint, "light", home, kind, session), expected, 3), (tint, kind)
     taken = lab_distance(pixel("none", "light", home, "session-thumb", blue),
                          pixel("none", "light", home, "session-thumb", other))
@@ -905,22 +939,15 @@ def test_in_chromium_the_pictures_take_the_tint_where_the_spec_says(client):
     assert duo < 0.03 < soft < taken, (duo, soft, taken)
     assert lab_distance(pixel("duo", "light", home, "spotlight-picture", red),
                         pixel("duo", "light", home, "session-thumb", blue)) < 0.03
-    # Dark pages: a dark device and «always dark» take the dark matrix, which is the cover's duotone
-    # on dark pages (dimmed to .7); «always light» on a dark device keeps the light one.
+    # Dark pages: a dark device and «always dark» take the cover's tint on dark pages (the duotone
+    # dimmed to .7, the picture under the soft tint to .85); «always light» on a dark device keeps
+    # the light one.
     for tint in ("soft", "duo"):
-        for condition, dark_mode, matrix in (("dark device", "auto", "pic-tint-dark"),
-                                             ("always dark", "on", "pic-tint-dark"),
-                                             ("always light on a dark device", "off", "pic-tint")):
-            for kind, session in (("spotlight-picture", red), ("session-thumb", blue)):
-                expected = tuple(255 * c for c in apply(filters[tint, dark_mode][matrix],
-                                                        [c / 255 for c in pixel("none", "light", home, kind, session)]))
+        for condition, dark in (("dark device", True), ("always dark", True), ("always light on a dark device", False)):
+            for kind, session in (("spotlight-picture", red), ("session-thumb", blue), ("session-thumb", other)):
+                drawn = [c / 255 for c in pixel("none", "light", home, kind, session)]
+                expected = tuple(255 * c for c in as_the_cover(theme, tint, dark, drawn))
                 assert close(pixel(tint, condition, home, kind, session), expected, 3), (tint, condition, kind)
-    theme = look(accent=ACCENT, second_colour=SECOND)
-    deep, pale = lab_mix(theme.dark.accent, "#000000", 0.45), lab_mix(theme.dark.second, "#cfccc6", 0.10)
-    for session in (blue, other):
-        drawn = [c / 255 for c in pixel("none", "light", home, "session-thumb", session)]
-        expected = tuple(255 * c for c in cover_duotone(drawn, deep, pale, 0.7))
-        assert close(pixel("duo", "dark device", home, "session-thumb", session), expected, 3)
     # Forced colours and print: exactly the as-taken page's pixels, dimmed as today on dark pages.
     for tint in ("soft", "duo"):
         for condition in ("forced light", "forced dark", "forced always dark", "print"):
@@ -998,8 +1025,8 @@ def test_in_chromium_the_flight_to_the_page_keeps_the_tint(live_server, admin_cl
         x, y = round(group["x"] + group["width"] / 2), round(group["y"] + group["height"] / 2)
         pixels = [image.getpixel((x + dx, y + dy)) for dx in range(-4, 5) for dy in range(-4, 5)]
         middles[tint] = tuple(sum(p[i] for p in pixels) / len(pixels) for i in range(3))
-    duo = matrices(look(session_tint="duo", accent=ACCENT, second_colour=SECOND).picture_filters)["pic-tint"]
-    expected = tuple(255 * c for c in apply(duo, [c / 255 for c in middles["none"]]))
+    theme = look(accent=ACCENT, second_colour=SECOND)
+    expected = tuple(255 * c for c in as_the_cover(theme, "duo", False, [c / 255 for c in middles["none"]]))
     assert close(middles["duo"], expected, 6), (middles, expected)
     assert lab_distance(middles["duo"], middles["none"]) > 0.15
 

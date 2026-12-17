@@ -108,12 +108,13 @@ def notice_band(palette: Palette) -> str:
     (NOTICE_DARK_CSS)."""
     return mix(palette.accent, palette.card, NOTICE_TINT)
 
-# The session pictures in the club's colours (Rulings 4221-4223, 4228): tint.css's cover tints
-# as one colour matrix each, for an SVG filter on the <img> itself. CSS grayscale()'s weights;
+# The session pictures in the club's colours (Rulings 4221-4223, 4228, 4251b): tint.css's cover
+# tints as SVG filters on the <img> itself. CSS grayscale()'s weights and the cover's contrast();
 # the compositing spec's luminosity, which the `color` blend uses; the soft tint's opacity; the
 # cover's dimming on dark pages, of the duotone (its --dim) and of the picture under the soft tint
 # (site.css's brightness).
 GREY_WEIGHTS = (0.2126, 0.7152, 0.0722)
+DUO_CONTRAST = 1.1
 BLEND_WEIGHTS = (0.3, 0.59, 0.11)
 SOFT_SHARE = 0.35
 DUO_DIM = 0.7
@@ -121,7 +122,7 @@ PICTURE_DIM = 0.85
 PICTURE_SVG = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">'
                "{light}{dark}</svg>")
 PICTURE_FILTER = ('<filter id="{id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">'
-                  '<feColorMatrix type="matrix" values="{values}"/></filter>')
+                  "{steps}</filter>")
 
 
 def grain_url(palette: Palette) -> str:
@@ -221,17 +222,21 @@ def _number(value: float) -> str:
     return "0" if text in ("", "-0") else text
 
 
-def _duo_rows(palette: Palette, deep_share: float, ground: str, pale_share: float, dim: float) -> list:
-    """tint.css's duotone as rows: ``screen(deep, multiply(pale, grey))`` with the grey at
-    contrast 1.1 is ``deep + (1 - deep) * pale * (1.1 * grey - .05)``, linear in the grey; all of it
-    times ``dim`` (Ruling 4222)."""
+def _matrix(rows: list) -> str:
+    """One feColorMatrix step: the three colour rows given, the alpha as it is. Each step's output
+    is clamped to 0..1."""
+    values = " ".join(_number(v) for row in rows + [[0, 0, 0, 1, 0]] for v in row)
+    return f'<feColorMatrix type="matrix" values="{values}"/>'
+
+
+def _duo_steps(palette: Palette, deep_share: float, ground: str, pale_share: float, dim: float) -> str:
+    """tint.css's duotone in two steps (Ruling 4251b): the grey at contrast 1.1 in every channel,
+    clamped as the cover's contrast() clamps it; then ``screen(deep, multiply(pale, grey))``, which
+    is ``deep + (1 - deep) * pale * grey`` per channel, all of it times ``dim``."""
     deep = oklab_mix(palette.accent, BLACK, deep_share)
     pale = oklab_mix(palette.second or palette.accent, ground, pale_share)
-    rows = []
-    for d, p in zip(deep, pale):
-        k = 1.1 * (1 - d) * p
-        rows.append([dim * k * w for w in GREY_WEIGHTS] + [0, dim * (d - 0.05 * (1 - d) * p)])
-    return rows
+    grey = [DUO_CONTRAST * w for w in GREY_WEIGHTS] + [0, (1 - DUO_CONTRAST) / 2]
+    return _matrix([grey] * 3) + _matrix([[dim * (1 - d) * p, 0, 0, 0, dim * d] for d, p in zip(deep, pale)])
 
 
 def _soft_rows(palette: Palette, dim: float) -> list:
@@ -249,16 +254,13 @@ def picture_filters(light: Palette, dark: Palette, tint: str) -> str:
     (Ruling 4223), from each mode's own club colour and second colour; "" as taken. Both always:
     a filter that names a missing one is dropped. Not display:none, which drops the filters too."""
     if tint == "duo":
-        rows = (_duo_rows(light, 0.65, WHITE, 0.25, 1.0), _duo_rows(dark, 0.45, "#cfccc6", 0.10, DUO_DIM))
+        steps = (_duo_steps(light, 0.65, WHITE, 0.25, 1.0), _duo_steps(dark, 0.45, "#cfccc6", 0.10, DUO_DIM))
     elif tint == "soft":
-        rows = (_soft_rows(light, 1.0), _soft_rows(dark, PICTURE_DIM))
+        steps = (_matrix(_soft_rows(light, 1.0)), _matrix(_soft_rows(dark, PICTURE_DIM)))
     else:
         return ""
-    light_filter, dark_filter = (
-        PICTURE_FILTER.format(id=name, values=" ".join(_number(v) for row in matrix + [[0, 0, 0, 1, 0]] for v in row))
-        for name, matrix in zip(("pic-tint", "pic-tint-dark"), rows)
-    )
-    return PICTURE_SVG.format(light=light_filter, dark=dark_filter)
+    return PICTURE_SVG.format(light=PICTURE_FILTER.format(id="pic-tint", steps=steps[0]),
+                              dark=PICTURE_FILTER.format(id="pic-tint-dark", steps=steps[1]))
 
 
 @dataclass(frozen=True)
