@@ -492,7 +492,7 @@ def declared(context_test):
 
 
 def test_the_sheet_stays_within_its_cap():
-    assert 0 < COVER_CSS.stat().st_size <= 1500
+    assert 0 < COVER_CSS.stat().st_size <= 1600  # Ruling 2073: 1,500 before the filled picture
 
 
 def test_every_rule_is_on_screen_only():
@@ -515,17 +515,28 @@ def test_beside_stacks_below_48rem_and_sits_beside_from_it():
     wide = declared(lambda context: context == ("@media screen and (min-width: 48rem)",))
     assert ("aspect-ratio", "16 / 9") in screen[".welcome-beside .cover"]
     assert ("order", "-1") in screen[".welcome-beside .cover"]
-    assert ("aspect-ratio", "4 / 3") in wide[".welcome-beside .cover"]
     assert ("display", "grid") in wide[".welcome-beside"]
     # Its own width, over cards.css's (Ruling 1431).
     assert ("max-width", "none") in wide[".welcome-beside"]
     # No row gaps: site.css's .welcome gap of 1rem would add three around the empty rows
-    # (Ruling 1440g). The picture is its column wide but never stretched to the card's height:
-    # it keeps 4/3 at the top, and a longer text runs on beside it (Ruling 1442).
+    # (Ruling 1440g). The picture is its column wide and, since Ruling 2070 (amending 1442's
+    # "never stretched"), as high as the card, but no lower than 4 / 3 of its own width and no
+    # higher than 4 / 5: past that it keeps its height at the top, and a longer text runs on
+    # below its level. Its width is (100cqi + 1.25rem) / 2 with the bleed, the card being the
+    # container (Ruling 2073).
     assert ("gap", "0 1.25rem") in wide[".welcome-beside"]
     assert ("grid-template", "1fr auto auto 1fr / 1fr 1fr") in wide[".welcome-beside"]
-    assert ("place-self", "start stretch") in wide[".welcome-beside .cover"]
-    assert ("place-self", "stretch") not in wide[".welcome-beside .cover"]
+    assert ("container-type", "inline-size") in wide[".welcome-beside"]
+    cover = wide[".welcome-beside .cover"]
+    assert ("place-self", "stretch") in cover and ("place-self", "start stretch") not in cover
+    # An explicit stretch ignores a ratio, and the narrow rule's 16 / 9 would leak (Ruling 2073).
+    assert ("aspect-ratio", "auto") in cover and ("aspect-ratio", "4 / 3") not in cover
+    assert ("min-height", "calc((100cqi + 1.25rem) * .375)") in cover  # 4 / 3
+    assert ("max-height", "calc((100cqi + 1.25rem) * .625)") in cover  # 4 / 5
+    # The photo out of the flow, so a portrait photo's own height never drives the row.
+    assert ("position", "relative") in cover
+    assert wide[".welcome-beside .cover img"] == [("position", "absolute"), ("inset", "0")]
+    assert "/* Filled to the card's height, from 4 / 3 to at most 4 / 5 (Ruling 2070 amends 1442). */" in cover_css()
     # The picture on the inline-end side: logical margins only, so a right-to-left page mirrors it.
     css = cover_css()
     assert not re.search(r"\b(?:left|right)\b", css)

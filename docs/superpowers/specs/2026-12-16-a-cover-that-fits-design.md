@@ -281,6 +281,8 @@ A code review of the round's diffs measured the three styles in Chromium at 390,
   of the card, bled to its top and end edges. With a short text the card is as high as the
   picture, as before. A longer text runs on beside it and below its level. The row gaps of
   1440g stay at 0.
+  - Amended by Ruling 2070 (round 73): the picture now fills the card's height, from 4 / 3 of
+    its width at least to 4 / 5 at most; past that it keeps its height at the top, as here.
 - **1443 – `sizes` is the width the picture is drawn at (amends 1440f).** A photo cropped
   by its height is drawn wider than its box. `sizes` now assumes the common 16:9 photo.
   - **Beside from 48rem.** The 4 / 3 box draws a 16:9 photo at 4/3 of the box's width:
