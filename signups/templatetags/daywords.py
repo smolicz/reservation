@@ -1,4 +1,4 @@
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
 
 from django import template
 from django.utils import dateformat, timezone
@@ -77,15 +77,28 @@ def time_range_plain(start, end):
     return _range(start, end, joined=False)
 
 
+def _a_year_on(today):
+    """The same day next year; 1 March for 29 February."""
+    try:
+        return today.replace(year=today.year + 1)
+    except ValueError:
+        return today.replace(year=today.year + 1, month=3, day=1)
+
+
 @register.filter(expects_localtime=True)
 def chip_date(when):
     """A date chip's short date (Ruling 1903): "Thu 24 Dec", «Do 24.12.» in German; with the
-    year when it is not this year's, «Sa 1.1.2028» (Ruling 2926). The full date goes with it
-    for screen readers, as the date tile writes it."""
+    year only when it is a year or more away, on or after the same day next year (Ruling 4603,
+    replacing 2926's «not this year's»): within the coming twelve months each day and month
+    comes once, so «Do 7.1.» seen in December is next January. A date in an earlier year keeps
+    its year (Ruling 4660a). The local date decides, of ``when`` and of today. The full date goes
+    with it for screen readers, as the date tile writes it."""
     if not when:
         return ""
-    if when.year != timezone.localdate().year:
-        # Translators: the short date on a date chip for a date in another year, e.g. "Sat 1 Jan 2028". The
+    today = timezone.localdate()
+    day = when.date() if isinstance(when, datetime) else when
+    if day >= _a_year_on(today) or day.year < today.year:
+        # Translators: the short date on a date chip for a date a year or more away, e.g. "Sat 1 Jan 2028". The
         # letters are those of Django's date filter: D the short weekday, j the day, M the short month,
         # n the month's number, Y the year.
         return dateformat.format(when, pgettext("date chip, another year", "D j M Y"))

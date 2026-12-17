@@ -172,12 +172,17 @@ def test_every_sent_page_names_the_date_and_the_times_under_the_title(client):
     assert FULL_WORDS not in html and STEP_TWO in html and ALREADY not in html
 
 
-def test_the_date_line_has_the_year_when_it_is_another_years(client):
+def test_the_date_line_has_the_year_when_it_is_a_year_or_more_away(client):
+    # Round 91 (Ruling 4603): the chip's year only on or after the same day next year.
     start = timezone.localtime(timezone.now()).replace(month=1, day=4, hour=10, minute=0, second=0, microsecond=0)
-    start = start.replace(year=start.year + 1)
+    start = start.replace(year=start.year + 2)
     session = make_session(starts_at=start, ends_at=start + timedelta(hours=2))
     html = get(client, sent_url(session))
     assert f"{start.year}{full_date(start)} ·&nbsp;10:00" in html and date_line(session) in html
+    soon = timezone.localtime(timezone.now() + timedelta(days=300)).replace(hour=10, minute=0, second=0, microsecond=0)
+    session = make_session(starts_at=soon, ends_at=soon + timedelta(hours=2))
+    html = get(client, sent_url(session))
+    assert f"{soon.year}{full_date(soon)}" not in html and date_line(session) in html
 
 
 def test_screen_readers_hear_the_date_chips_full_date(client):
@@ -521,15 +526,21 @@ def test_without_a_coming_twin_the_subject_is_as_before(kind):
     assert confirmation(signup).subject == f"Please confirm your sign-up: Play afternoon, {short_date(session)}"
 
 
-def test_the_date_has_the_year_when_it_is_another_years():
+def test_the_date_has_the_year_when_it_is_a_year_or_more_away():
+    # Round 91 (Ruling 4603): the chip's year only on or after the same day next year.
     start = timezone.localtime(timezone.now()).replace(month=1, day=1, hour=10, minute=0, second=0, microsecond=0)
-    start = start.replace(year=start.year + 1)
+    start = start.replace(year=start.year + 2)
     session = make_session(starts_at=start, ends_at=start + timedelta(hours=2))
     twin(session)
     signup = make_signup(session, status=Signup.Status.PENDING)
     subject = confirmation(signup).subject
     assert subject.endswith(f" {start.year}") and subject.endswith(short_date(session))
     assert subject == f"Please confirm your sign-up: Play afternoon, {start:%a} {start.day} {start:%b} {start.year}"
+    soon = timezone.localtime(timezone.now() + timedelta(days=300)).replace(hour=10, minute=0, second=0, microsecond=0)
+    session = make_session(title="Forest day", starts_at=soon, ends_at=soon + timedelta(hours=2))
+    twin(session)
+    subject = confirmation(make_signup(session, status=Signup.Status.PENDING)).subject
+    assert subject == f"Please confirm your sign-up: Forest day, {soon:%a} {soon.day} {soon:%b}"
 
 
 def test_the_subject_costs_one_exists_query():

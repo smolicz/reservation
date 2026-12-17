@@ -1174,29 +1174,30 @@ def test_the_pages_without_kinds_are_served_as_before_round_63(client, monkeypat
     assert sha256(html.encode()).hexdigest() == PAGES_BEFORE_ROUND_63[page]
 
 
-# --- the year on a chip (Rulings 2909, 2926) ------------------------------------------------------
+# --- the year on a chip (Rulings 2909, 2926; a year or more away since round 91, Ruling 4603) -----
 
-def test_a_chip_in_another_year_adds_the_year(monkeypatch):
+def test_a_chip_a_year_or_more_away_adds_the_year(monkeypatch):
     from signups.templatetags.daywords import chip_date
 
     monkeypatch.setattr(timezone, "now", lambda: at(12, 17, 9, year=2026))
     with translation.override("en"):
         assert chip_date(timezone.localtime(at(12, 24, year=2026))) == "Thu 24 Dec"
         assert chip_date(timezone.localtime(at(1, 1, year=2028))) == "Sat 1 Jan 2028"
-        assert chip_date(timezone.localtime(at(1, 7, year=2027))) == "Thu 7 Jan 2027"
-        # The local year decides: 00:30 on New Year's Day in Zurich is 2027 there and still 2026 in
-        # UTC. A template takes the local time before the filter sees it (Ruling 2952d).
+        assert chip_date(timezone.localtime(at(1, 7, year=2027))) == "Thu 7 Jan"  # under a year away (4603)
+        # The local date decides: 00:30 on New Year's Day in Zurich is 2027 there and still 2026 in
+        # UTC. A template takes the local time before the filter sees it (Ruling 2952d); under a
+        # year away, it names no year since round 91.
         new_year = at(1, 1, 0, 30, year=2027).astimezone(ZoneInfo("UTC"))
         assert new_year.year == 2026
         chip = engines["django"].from_string("{% load daywords %}{{ when|chip_date }}")
-        assert chip.render({"when": new_year}) == "Fri 1 Jan 2027"
+        assert chip.render({"when": new_year}) == "Fri 1 Jan"
     source = (ROOT / "signups/templatetags/daywords.py").read_text()
     assert 'pgettext("date chip, another year", "D j M Y")' in source
 
 
-def test_the_chips_under_a_card_name_the_year_when_it_is_another(client, monkeypatch):
+def test_the_chips_under_a_card_name_the_year_a_year_or_more_away(client, monkeypatch):
     monkeypatch.setattr(timezone, "now", lambda: at(12, 17, 9, year=2029))
-    for day in (at(12, 20, year=2029), at(12, 27, year=2029), at(1, 3, year=2030)):
+    for day in (at(12, 20, year=2029), at(12, 27, year=2029), at(1, 3, year=2030), at(12, 19, year=2030)):
         make_session(title="Forest afternoon", place="Forest hut", starts_at=day, ends_at=day + timedelta(hours=2))
     found = [visible(chip) for chip in chips(home(client))]
-    assert found == ["Thu 27 Dec", "Thu 3 Jan 2030"]
+    assert found == ["Thu 27 Dec", "Thu 3 Jan", "Thu 19 Dec 2030"]

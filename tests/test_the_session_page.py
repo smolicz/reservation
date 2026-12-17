@@ -750,7 +750,8 @@ def test_four_dates_with_a_year_never_wrap_between_the_steps(client, monkeypatch
 
     zurich = ZoneInfo("Europe/Zurich")
     settings.TIME_ZONE = "Europe/Zurich"
-    monkeypatch.setattr(timezone, "now", lambda: datetime(2027, 12, 17, 9, 0, tzinfo=zurich))
+    # A year earlier since round 91: a chip names its year only a year or more away (Ruling 4603).
+    monkeypatch.setattr(timezone, "now", lambda: datetime(2026, 12, 17, 9, 0, tzinfo=zurich))
     urls = []
     for title, first in (("Forest afternoon", datetime(2027, 12, 29, 15, tzinfo=zurich)),
                          ("Craft afternoon", datetime(2028, 5, 3, 15, tzinfo=zurich))):
