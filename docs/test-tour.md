@@ -87,6 +87,14 @@ form, and **See the previews** at the top jumps there.
    page, lighter ones on a dark page); the cards stay smooth. Printed, the grain is gone.
 6. **Font** and **Font for headings:** choose Modern text and Classic headings.
    **Expect:** the club name, page titles and session names change; the rest does not.
+   Then **Headings** (after **Font for headings**): choose **Large**, then **Capitals**.
+   **Expect:** in both previews the page titles, section headings and session names grow
+   and get heavier, then turn to capitals with a little space between the letters (with
+   Capitals the club name too); the dates and the small **Other dates** label stay as they
+   are. Save Capitals, give a session a long title such as «Familien-Spielnachmittag in der
+   Turnhalle Schulstraße» and open it on a phone (or a window 320 px wide): the title wraps,
+   no word is cut, nothing runs off the side, and «ß» shows as «SS». A ready-made style and
+   **Try a new look** keep your choice; printed, the headings are as before.
 7. **Header pattern** (dots, waves, confetti) and **Layout of the home page** (list or
    picture cards).
    **Expect:** the home preview changes; the pattern sits at the right end of the band.

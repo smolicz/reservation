@@ -502,16 +502,16 @@ previews** at the top.
   club's own look.
 - **Pass a look on:** under **Your styles**, **Code of this look** shows the
   saved look as one line of text, such as
-  `look3/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled`,
+  `look4/1f6f5c/-/plain/standard/same/soft/soft/none/light/none/list/standard/auto/straight/filled/standard`,
   and **Copy** puts it on the clipboard (where the browser does not allow
   that, the text is selected for you to copy). Like a style, the code holds
   the colours, fonts, background, corners, cards, motion, header, pattern,
-  layout, text size, dark mode, edge and buttons, and nothing else: no club
+  layout, text size, dark mode, edge, buttons and headings, and nothing else: no club
   name, no texts, no logo and no pictures. The header is `light`, `colour`
   or `second`; a site from before the second colour's header refuses a code
   with `second` rather than misread it. Older codes still work: one
-  starting `look2/` with filled buttons, one starting `look1/` also with the
-  straight edge. Another club, or you on a second site, pastes it
+  starting `look3/` with standard headings, one starting `look2/` also with
+  filled buttons, one starting `look1/` also with the straight edge. Another club, or you on a second site, pastes it
   into **Paste a code**: the fields and the previews take the look at once,
   and it is kept only when you save (**Recently used** then keeps the look it
   replaced). While the fields differ from the saved look, "Not saved yet."
@@ -649,6 +649,20 @@ previews** at the top.
   button), and visitors who use high-contrast colours see their system's
   buttons with a line. The ready-made styles leave this choice as it is, and
   **Try a new look** picks bold buttons only together with bold cards.
+- **Headings:** how page titles and session names look on the families'
+  pages, right after **Font for headings**: **Standard** (the default),
+  **Large** (the page title about a third larger and heavier, set a little
+  tighter, the section headings and session names a step larger) or
+  **Capitals** (page titles, section headings, session names and the club's
+  name in capital letters with a little space between them, a size smaller
+  so long German words still fit). The text stays as you typed it, so
+  screen readers read words, not letters; "ß" shows as "SS". The dates, the
+  small **Other dates** and **More dates** labels and a welcome first line of
+  more than 90 characters keep their usual look. Printed pages, emails, the poster, the
+  programme, the share pictures, the organisers' pages and the error page
+  keep the usual headings. The ready-made styles and **Try a new look**
+  leave this choice as it is; your styles, plans, **Recently used** and the
+  look's code keep it.
 - **Layout of the home page:** **List** (the default) shows the sessions one
   below the other. **Picture cards** shows each session's picture large,
   with the date on its edge and the details below it, in up to three columns
