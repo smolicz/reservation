@@ -476,7 +476,86 @@ Tests that look affected but are **not** (checked): test_error_pages.py:32 (rege
   date as the subject, so a family that signed up for two dates of a series sees which is which
   on the page and in the inbox alike.
 
-## 4. Built (Rulings 4460a…)
+## 4. What the builder decided (Rulings 4460a…)
 
-Filled in by the builder once the round has landed: what was decided while building, and every
-test that moved.
+Built on bea9c12 (rounds 84 and 85; rounds 86–88 not in the tree, Ruling 4441). §3 and 4440–4442
+were followed; where they left a choice, or where building found something they did not foresee:
+
+- **4460a — The date line is the subject's short date (4442 over 4424).** `<p class="hint centred">`
+  with `chip_date`, `·&nbsp;` and `time_range`: «Do 24.12. · 14:00–17:00», with the year when the
+  date is in another year («Sa 1.1.2028 · …»), the same words as a dated subject. It sits right after
+  the title, before the hidden `.sent-to` block; on every sent page, flag or not. No new message.
+- **4460b — The flag's form.** `?wait=<size>` after `answered=1` (`?answered=1&wait=3`). The sent page
+  takes it only when it is one to three ASCII digits (`[0-9]{1,3}`, `fullmatch`: «abc», «0», «-1»,
+  «1.5», «1000», «99999», «٢» and «2 » are all ignored) and `party_would_wait` still holds on an open
+  session; `moves_up` joins the context only then. `party_would_wait(session, size, exclude=None)`
+  returns False without a query when there is no maximum; `would_wait(signup)` calls it with
+  `exclude=signup`, so its behaviour and queries are unchanged.
+- **4460c — Step 2 and the hint, without moving a byte of the page without the flag.** Each step-2
+  variant is its own `<li>` inside one `{% if %}` that starts right after step 1, so the page without
+  the flag differs from the one before only by the date line, and the waiting variants carry their
+  `# Translators:` comments at the end of the line before (makemessages ignores one that is not last
+  on its line). The 4423 hint is an `{% elif waiting %}` of the answer's hint, so the two never show
+  together.
+- **4460d — The confirm button's space, without CSS.** Seen in Chromium: `.status p` has no margin and
+  no rule spaces a form after `.status`, so the button touched the sentence above it (0 px, measured at
+  390 and 1280 px). The form holds the CSRF token in an empty `<p>`: its 1rem bottom margin collapses
+  through it and becomes the space above the button (16 px measured), and the button stays as wide as
+  the card (314 of 358 px at 390). Markup otherwise as 4430: `<form method="post"
+  action="/m/<token>/"><p><input type="hidden" …></p><button type="submit" name="action"
+  value="confirm">…</button></form>`, after `.status`, inside the card.
+- **4460e — Which sentence the pending card shows.** `confirm_here` = pending, open, the backend's
+  attribute, `moves_up_automatically()`, and not `confirming`. With it: a sign-up that fits reads
+  «Your sign-up counts once you have confirmed it.», one that would wait reads only the 4405
+  sentence; without it (another backend, online payments, the question before deregistering on
+  screen) the card keeps today's «Not confirmed yet …», after the 4405 sentence when the sign-up
+  would wait. A pending page that can no longer be changed is exactly as before (amber chip, today's
+  sentence, no SUM).
+- **4460f — The view's gate is one function.** `views._confirms_here(signup, now)` holds the four
+  conditions of 4427 and serves both the page and the POST; a POST that fails it falls through to the
+  usual redirect back (302), or, on a session no longer open, to the page itself, as an unknown action
+  does. `would_wait` costs its SUM only for a pending sign-up while editable (tested: a confirmed page
+  runs no SUM).
+- **4460g — The calendar condition** is today's plus `not would_wait`; `would_wait` is computed only for
+  a pending, editable sign-up, so this is 4429's rule exactly.
+- **4460h — The subject's title is `messages.subject_title(session)`.** One EXISTS (`title=`, not called
+  off, `ends_at > now`, not itself), `chip_date` of the local start inside the installation's language;
+  `build_message` sets `subject_title` for `CONFIRM` only, inside the override. A twin under way still
+  counts (it has not ended). Titles compare exactly (case and punctuation count). The editor's preview,
+  which calls `render_html_email` without it, falls back to the title (tested).
+- **4460i — The HTML body's order.** The 4403 sentence keeps its `margin:0 0 16px` paragraph and moves
+  above the lead-in; the button label is chosen with `{% if full_now %}…{% else %}…{% endif %}` around
+  the two `translate … as label`. Without `full_now` the three templates render byte for byte as before
+  (tested against them, kept as strings with their blob ids).
+- **4460j — «My sign-ups».** The pending entry's state "Waiting list · not confirmed yet" carries its
+  `# Translators:` comment in messages.py; the manage page's chip uses the same message. The docstring
+  of `_entry` names the SUM.
+- **4460k — The confirm page and the 404.** The template comments sit at the start of the new lines, so
+  neither page gains a blank line: the 404 changes by exactly one paragraph.
+- **4460l — Old templates kept as strings, and the one not kept.** signup_sent.html, manage.html and the
+  three confirmation email templates are kept in tests/test_waiting_list_says_so.py with the blob ids
+  of bea9c12 (rounds 86–88 change none of them, Ruling 4441). session_detail.html is not: round 87
+  changes it, so a string of today's would stop matching the page once 86–88 land. The full card is
+  tested by its markup instead, and the open pages by the existing pins (`PAGES_BEFORE`,
+  `PAGES_BEFORE_ROUND_63`, `PAGES_NONE`), which hold unchanged.
+- **4460m — Tests that guard what must not change pass before the change too** (the forged and ignored
+  flags, a party that fits, the email of a party that fits): each was given a positive control in the
+  same test where that was possible (the same flag on a full session shows the chip), so the test as a
+  whole failed before the fix.
+- **4460n — Not done here.** No `.po` or `.mo` (the main session's, per the brief; 4434's recompiling
+  of the .mo is left to it); `tests/test_german_round89.py` is xfail, and its test of the card, the
+  confirm page and the 404 already passes on reused messages.
+
+**Tests that moved:** test_waiting_list.py::test_confirmation_email_mentions_the_waiting_list_only_when_the_party_does_not_fit
+(sentence before the link); test_waiting_member_pages.py::test_full_session_form_posts_a_signup (`?wait=2`)
+and ::test_full_session_page_offers_the_waiting_list (the sentence inside `#signup`);
+test_within_reach.py: the wrapper test rewritten and renamed
+`test_the_wrapper_holds_the_capacity_and_ends_above_the_card_that_explains_the_full_session`;
+test_button_style.py::test_the_main_buttons_are_the_ones_the_sheet_names (the home button joins the confirm
+page's list, its manage links are secondary in both outcomes, the manage page's confirm button joins);
+test_moment_of_joy.py (`before_round_89` for the waiting outcome in two tests). No pin, cap or hash moved.
+
+**Seen in Chromium** (390 and 1280 px, light and dark): the sent page with and without the flag, the manage
+page pending and waiting, pending and fitting, and confirmed, the confirm page of a waiting-list party,
+the full session page in two columns, and the 404 (rendered with DEBUG off): axe finds no violations on
+any of the 32.
