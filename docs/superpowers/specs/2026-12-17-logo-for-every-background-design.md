@@ -183,3 +183,31 @@ unchanged. One new msgid, the dark mode's help (3250h).
   help's German: `test_german_round40.py::test_the_choice_and_its_help_in_german` (the whole
   German help, a proposal) and `test_german_round10.py::test_the_choices_and_help_in_german`
   (its first sentence, unchanged in German); both are marked NEEDS GERMAN.
+
+## 6. Code review (Rulings 3260a–3260g)
+
+- **3260a — the outline decides.** Counting the logo's area is wrong both ways for words
+  beside an emblem: white words beside a larger red disc got the plate, which hid them;
+  black words beside a yellow disc, slate words beside an orange disc and a navy-ringed
+  badge got none, and vanished. The plate now depends on the logo's outline: the ink
+  (alpha ≥ 128) within 2 px of a transparent pixel at the probe size. A logo gets the plate
+  when it shows the page through (as before) and at least half of its outline reads below
+  3:1 on the dark card. At 3:1 no colour can fail on both #1b2225 and white, so the plate
+  never hides more of the outline than it rescues. The review's table (spec §6 of its
+  report, kept in the test) is the expectation: demo, navy words, black words + yellow disc,
+  the badge, slate words + orange disc get the plate; white words, white words + red or
+  green disc, an outline-less shield and opaque logos do not. The pin of what the share of
+  ink cannot tell turns into a pin of what the outline tells.
+- **3260b — no new migration.** 0030 uses the live rule and nothing has been deployed
+  between rounds 77 and this fix, so a fresh database gets the outline's decision.
+- **3260c — screens only.** The plate rule sits in `@media screen{…}` inside the dark parts,
+  so a printout from a dark device keeps the logo's size; themes without the flag are byte
+  for byte as before.
+- **3260d — German.** «Ein dunkles Logo steht auf dunklen Seiten auf einer kleinen weissen
+  Fläche.» («Hintergrund» is the name of the Background setting in the same section.)
+- **3260e — 52ch.** The welcome text's measure is 52ch (65ch gave 81–94 characters a line;
+  52ch gives about 60–75 in every font of the editor).
+- **3260f — tests that can fail.** The large-logo test asserts the probe's size; the
+  migration test migrates from 0029 to 0030 with the migration executor.
+- **3260g — the dead rules stay.** cards.css's 34rem and 55rem rules are pinned by Ruling
+  327's tests; no change.
