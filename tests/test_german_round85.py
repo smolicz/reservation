@@ -1,6 +1,6 @@
 """German for round 85, a header in the second colour: the header's third choice, the note under
 it, the edge's help, an earlier look's label, the pattern's note and the look check's tip (Ruling
-4035). The German is written by the main session; until then these tests are expected to fail."""
+4035)."""
 import re
 from datetime import datetime
 from html import unescape
@@ -15,8 +15,7 @@ from theming.admin import _HEADER_LABELS
 from theming.look_check import look_check
 from theming.models import Appearance, EarlierLook
 
-pytestmark = [pytest.mark.django_db,
-              pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 HEADERS = [("light", "Hell"), ("colour", "Vereinsfarbe"), ("second", "Zweite Farbe")]
 NOTE = "Wählen Sie zuerst eine zweite Farbe."

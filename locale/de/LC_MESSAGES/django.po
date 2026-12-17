@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 06:13+0100\n"
+"POT-Creation-Date: 2026-12-17 07:07+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2714,6 +2714,11 @@ msgctxt "earlier look"
 msgid "Club-colour header"
 msgstr "Kopfzeile in Vereinsfarbe"
 
+#. Translators: an earlier look's header band is in the club's second colour (Ruling 4024).
+msgctxt "earlier look"
+msgid "Second-colour header"
+msgstr "Kopfzeile in zweiter Farbe"
+
 #, python-format
 msgctxt "earlier look"
 msgid "Second colour %(colour)s"
@@ -2731,10 +2736,22 @@ msgctxt "date format"
 msgid "j M Y, H:i"
 msgstr "j. N Y, H:i"
 
+#. Translators: under «Pattern» in the editor, when the header band is in the second colour.
+msgid ""
+"With this second colour the pattern would hardly show, so it is left out."
+msgstr ""
+"Mit dieser zweiten Farbe wäre das Muster kaum zu sehen; es wird deshalb "
+"weggelassen."
+
 msgid "With this club colour the pattern would hardly show, so it is left out."
 msgstr ""
 "Mit dieser Vereinsfarbe wäre das Muster kaum zu sehen; es wird deshalb "
 "weggelassen."
+
+#. Translators: under «Header» in the editor, shown while «Second colour» is chosen
+#. and no second colour is given; the pages then show the club colour.
+msgid "Choose a second colour first."
+msgstr "Wählen Sie zuerst eine zweite Farbe."
 
 #, python-format
 msgid "This notice ended on %(day)s and is no longer shown."
@@ -3104,6 +3121,15 @@ msgstr ""
 "Die zweite Farbe liegt nahe an der Vereinsfarbe und fällt deshalb kaum auf. "
 "Wählen Sie eine, die sich abhebt, oder lassen Sie das Feld leer."
 
+#. Translators: a tip at the top of the Appearance editor, when the header band is
+#. in a very pale second colour.
+msgid ""
+"The header in the second colour hardly stands out from the page. Pick a "
+"deeper second colour or another header."
+msgstr ""
+"Die Kopfzeile in der zweiten Farbe hebt sich kaum von der Seite ab. Wählen "
+"Sie eine kräftigere zweite Farbe oder eine andere Kopfzeile."
+
 #. Translators: a tip at the top of the Appearance editor; %(count)s is a number.
 #, python-format
 msgid ""
@@ -3217,6 +3243,10 @@ msgstr "Hochgleiten"
 msgid "Light"
 msgstr "Hell"
 
+#. Translators: a choice for the header band: drawn in the club's second colour (Ruling 4001).
+msgid "Second colour"
+msgstr "Zweite Farbe"
+
 msgid "No pattern"
 msgstr "Kein Muster"
 
@@ -3326,8 +3356,10 @@ msgstr ""
 msgid "Edge of the header"
 msgstr "Rand der Kopfzeile"
 
-msgid "Seen with the header in the club colour."
-msgstr "Sichtbar bei der Kopfzeile in Vereinsfarbe."
+#. Translators: the help under «Edge of the header»: the shapes show only when the header
+#. band is in the club colour or in the second colour, not with the light header.
+msgid "Seen with the header in the club colour or the second colour."
+msgstr "Sichtbar bei der Kopfzeile in Vereinsfarbe oder zweiter Farbe."
 
 #. Translators: the editor's choice of how the main buttons on the families' pages look.
 msgid "Buttons"
