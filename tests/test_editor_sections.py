@@ -365,6 +365,29 @@ def test_from_54rem_of_form_a_grid_with_the_previews_sticky():
     assert "sticky" not in outside and "display:grid" not in outside
 
 
+# Round 73: a tick-box's label takes the row, not the label column's 160 px (Rulings 2069, 2072).
+TICK = ".appearance-fields .vCheckboxLabel{width:auto;min-width:0;flex:1 1 0}"
+# The container block as round 70 left it (its lines are pinned above); round 73 adds nothing to it.
+WIDE_SHA256 = "8609c4e10fe7f7a9e93cc86ab83c1f39a41bf7e847c657efa581633313842fe9"
+
+
+def test_the_tick_box_labels_take_the_row(admin_client):
+    """Django gives `.aligned label` a width and a min-width of 160 px, so «Nur das Logo in der
+    Kopfzeile» took two lines beside an empty field column. One line in the editor's first style
+    block, at its top level: the label grows into the flex row and wraps only inside it. Only in
+    the Appearance editor; the help stays under the row."""
+    template = TEMPLATE.read_text(encoding="utf-8")
+    lines = first_style(template).split("\n")
+    assert lines.count(TICK) == 1 and template.count("vCheckboxLabel") == 1
+    assert TICK not in wide_rules(template)
+    assert sha256(wide_rules(template).encode()).hexdigest() == WIDE_SHA256
+    html = editor(admin_client).content.decode()
+    [style] = [css for css in re.findall(r"<style>(.*?)</style>", html, re.S) if ".appearance-editor{" in css]
+    assert TICK + "\n" in style
+    assert re.search(r'<div class="flex-container checkbox-row">\s*<input type="checkbox" name="logo_alone"[^>]*>'
+                     r'<label class="vCheckboxLabel" for="id_logo_alone">', html)
+
+
 def test_a_link_above_the_first_section_leads_to_the_previews(admin_client):
     html = editor(admin_client).content.decode()
     link = re.search(r'<p class="appearance-jump"><a href="#appearance-previews-heading">([^<]*)</a></p>', html)
