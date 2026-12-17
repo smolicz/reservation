@@ -2,6 +2,7 @@
 pictures the server draws, and whether it needs a plate on a dark page (Rulings 3221, 3260a).
 Pillow and the palette only: the icons and two migrations import it."""
 import io
+import struct
 
 from PIL import Image, ImageChops, ImageFilter
 
@@ -12,11 +13,12 @@ MAX_LOGO_PIXELS = 16_000_000  # a logo stored before the upload limit may be big
 MAX_LOGO_ASPECT = 3  # wider than 3:1 or taller than 1:3 is a sliver at 60 px: the letter instead
 SHRINK_TO = 4  # a logo is shrunk to at most this many times the icon size before it is converted
 LOGO_FORMATS = ("PNG", "JPEG", "WEBP")
-# Unreadable, damaged or too big; KeyError and TypeError come from broken EXIF. The
-# warning is raised by Image.open itself where warnings are made errors (python -W error),
-# before our own pixel check runs.
+# Unreadable, damaged or too big; KeyError, TypeError and struct.error come from broken EXIF
+# (struct.error from a block that ends inside its TIFF header, Ruling 3352a). The warning is
+# raised by Image.open itself where warnings are made errors (python -W error), before our own
+# pixel check runs.
 LOGO_ERRORS = (
-    OSError, ValueError, SyntaxError, KeyError, TypeError,
+    OSError, ValueError, SyntaxError, KeyError, TypeError, struct.error,
     Image.DecompressionBombError, Image.DecompressionBombWarning,
 )
 ORIENTATIONS = {

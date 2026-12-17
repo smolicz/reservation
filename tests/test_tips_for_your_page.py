@@ -24,6 +24,15 @@ def picture(size=(200, 100), fmt="PNG", orientation=None, mode="RGB") -> bytes:
     return out.getvalue()
 
 
+def cut_short_exif(fmt="JPEG", size=(120, 40)) -> bytes:
+    """A picture whose EXIF block ends inside its TIFF header (3352a): the byte order and 42,
+    then two of the four bytes that say where its first directory starts. In a JPEG's APP1, a
+    PNG's eXIf before its pixels, a WebP's EXIF chunk."""
+    out = io.BytesIO()
+    Image.new("RGB", size, "#1f6f5c").save(out, format=fmt, exif=b"Exif\x00\x00II*\x00\x08\x00")
+    return out.getvalue()
+
+
 # --- the measures (Task 1; Rulings 3327, 3329) ----------------------------------------------------
 
 @pytest.mark.parametrize("colour", ["#1f6f5c", "#000000", "#ffffff", "#f2b705"])
@@ -108,6 +117,29 @@ def test_a_broken_orientation_keeps_the_size_as_stored():
     assert logo_size(bytes(data)) == (200, 100)
 
 
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP"])
+def test_an_exif_block_cut_short_keeps_the_size_as_stored(fmt):
+    """3352a: Pillow reads it with a struct.error, which the logo's reading absorbs as it does
+    the other errors of a broken EXIF block."""
+    assert logo_size(cut_short_exif(fmt)) == (120, 40)
+
+
+@pytest.mark.parametrize("fmt, drawn", [("JPEG", True), ("PNG", False), ("WEBP", False)])
+def test_a_logo_whose_exif_is_cut_short_never_stops_its_pictures(fmt, drawn):
+    """3352a, 3352h: the icons and the plate open the logo without an error. Pillow reads a
+    JPEG's EXIF itself while opening it and sets the error aside, so it is drawn as stored; a
+    PNG's or a WebP's is read when the logo is drawn, and a logo whose EXIF cannot be read is
+    not drawn (the letter), as with the other errors of a broken EXIF block."""
+    from theming.logo import logo_needs_plate_on_dark, open_logo
+
+    data = cut_short_exif(fmt)
+    image = open_logo(data, 64)
+    assert (image is not None) is drawn
+    if drawn:
+        assert image.size == (120, 40)
+    assert logo_needs_plate_on_dark(data) is False  # a JPEG has a background; the others: not drawn
+
+
 def test_the_upload_checks_the_size_logo_size_reads(monkeypatch):
     """3327: one reading of the header, shared by the upload's check and the stored height."""
     seen = []
@@ -168,6 +200,8 @@ def test_the_height_is_the_servers_own():
     (picture((200, 60), "JPEG", 6), 200),  # upright it is 60 wide and 200 high
     (picture((64, 64), "WEBP"), 64),
     (GARBAGE_PNG, 0),  # accepted, as before; its height is not known
+    # 3352a: accepted, as before round 78, with the height as stored.
+    (cut_short_exif("JPEG"), 40), (cut_short_exif("PNG"), 40), (cut_short_exif("WEBP"), 40),
 ])
 def test_saving_a_logo_stores_its_height(admin_client, data, height):
     Appearance.load()
@@ -246,6 +280,8 @@ def test_the_migration_comes_after_round_77s_and_fills_the_height():
     (picture((200, 60), "JPEG", 3), "image/jpeg", 60),  # turned half way: as stored
     (GARBAGE_PNG, "image/png", 0),
     (None, "", 0),
+    # 3352a: an orientation that cannot be read stops no migration; the height as stored.
+    (cut_short_exif("JPEG"), "image/jpeg", 40), (cut_short_exif("PNG"), "image/png", 40),
 ])
 def test_the_migration_measures_a_logo_already_saved(logo, logo_type, height):
     set_appearance(logo=logo, logo_type=logo_type)
@@ -255,6 +291,23 @@ def test_the_migration_measures_a_logo_already_saved(logo, logo_type, height):
     appearance = Appearance.objects.get()
     assert appearance.logo_height == height
     assert appearance.updated_at == before  # nothing else changes, not even the version
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("fmt", ["PNG", "WEBP"])
+def test_the_icons_of_a_logo_whose_exif_is_cut_short_are_drawn(client, fmt):
+    """3352a: the older crash when the pictures are drawn; the icon shows the letter (3352h)."""
+    set_appearance(logo=cut_short_exif(fmt), logo_type=f"image/{fmt.lower()}")
+    response = client.get("/apple-touch-icon.png")
+    assert response.status_code == 200 and response["Content-Type"] == "image/png"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "WEBP"])
+def test_round_77s_plate_migration_passes_a_logo_whose_exif_is_cut_short(fmt):
+    set_appearance(logo=cut_short_exif(fmt), logo_type=f"image/{fmt.lower()}")
+    importlib.import_module("theming.migrations.0030_logo_dark_plate").fill_logo_dark_plate(django_apps, None)
+    assert Appearance.objects.get().logo_dark_plate is False
 
 
 @pytest.mark.django_db

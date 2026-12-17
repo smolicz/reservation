@@ -256,3 +256,10 @@ every script and the locale are unchanged. Eight new msgids (3350p).
   in view measures it in the browser instead of reading the CSS.
 - **3352g — left as they are.** «1 pixels» (a one-pixel logo is no real case) and «3 of the 3
   cards» (it reads plainly). The unused import goes.
+- **3352h — a broken EXIF block when the logo is drawn.** `open_logo` absorbs the
+  `struct.error` as it did the KeyError and TypeError of a broken EXIF block: a PNG or WebP
+  whose EXIF ends inside its TIFF header is not drawn, so the icons show the letter and the
+  plate is not needed, as for any logo that cannot be drawn. A JPEG's EXIF is read by Pillow
+  itself while opening, which sets the error aside, so that logo is drawn as stored. Its
+  upload and both migrations (0030's plate, 0031's height) pass it, the height as stored.
+  `logo.py` now imports `struct`; round 77's test that the module needs no app code allows it.

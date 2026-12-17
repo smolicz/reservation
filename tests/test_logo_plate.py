@@ -297,7 +297,7 @@ def test_the_logo_module_needs_no_app_code():
     tree = ast.parse((ROOT / "theming/logo.py").read_text(encoding="utf-8"))
     imported = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
     imported |= {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
-    assert imported <= {"io", "PIL", "theming.palette"}
+    assert imported <= {"io", "struct", "PIL", "theming.palette"}  # struct: its error (3352a)
     icons = (ROOT / "theming/icons.py").read_text(encoding="utf-8")
     assert "def open_logo" not in icons and "def _open_logo" not in icons
     assert "from theming.logo import" in icons
