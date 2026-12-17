@@ -720,6 +720,22 @@ previews** at the top.
   contrast themes). In dark mode the tinted picture is dimmed a little, as
   every picture is. Like how it sits, it belongs to the picture: styles,
   plans and look codes leave it alone.
+- **Colours of the session pictures** (under **Home page**, after the month
+  overview) offers the same three choices for the pictures of the sessions:
+  on the picture cards and in the list, in **Not to be missed** and large on
+  a session's page. Photos from a phone, a stock picture and a scanned flyer
+  then read as one set: **Soft tint** lets their colours lean towards the
+  club colour, and **Club colours** makes each a duotone in the club's
+  colours, as the cover's. The example sessions' pictures take it too, so
+  the home preview shows it at once (the session page's preview has no
+  picture). The browser draws it, so the files stay as they are: link
+  previews, the share picture, emails, the poster and the programme show the
+  pictures as taken, and so do printed pages, forced-colour modes and a
+  browser that cannot draw the filter (only Chromium was measured). In dark
+  mode the pictures are dimmed a little, as always, and a cancelled
+  session's picture stays grey. The choice is for every picture at once,
+  not per session. It is not part of the look: styles, plans, earlier looks,
+  look codes and **Try a new look** leave it as it is.
 - **Club name:** leave it blank to use `CLUB_NAME` from `.env`.
 - **On the home screen:** members can add the site to their phone's home
   screen, where it opens like an app. The icon is drawn from the saved look:

@@ -190,6 +190,12 @@ form, and **See the previews** at the top jumps there.
     the card, the edge of the next peeks in, and you swipe from one to the next. The two
     arrows above the row do the same, and each greys out at its end. On a wide screen
     with **Picture cards**, the months stand side by side as before.
+    Then, with **Picture cards**, choose **Club colours** under **Colours of the session
+    pictures** (the last field of **Home page**).
+    **Expect:** the home preview's pictures turn into two-tone pictures in the club's
+    colours at once, the example sessions' too; save, and on the home page the cards, the
+    spotlight and a session's large picture all wear them, also in dark mode (a little
+    dimmer). A link shared in a chat and a printed page still show the photos as taken.
 18. Change the club colour without saving, then click **See it on a phone** under the
     code.
     **Expect:** a new tab with a QR code, the end two days from now, and the link. Scan
