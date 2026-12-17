@@ -282,7 +282,7 @@ def test_a_tint_gives_one_hidden_svg_with_both_filters(tint):
     assert list(matrices(svg)) == ["pic-tint", "pic-tint-dark"]
     assert svg.count('color-interpolation-filters="sRGB"') == 2
     assert "display:none" not in svg and "\n" not in svg
-    assert len(svg) < 600  # about 520 bytes (Ruling 4222)
+    assert len(svg) < 600  # 573 and 575 bytes: 4222 said about 520, the leading zeros stay (Ruling 4250a)
     for matrix in matrices(svg).values():
         assert matrix[3] == [0, 0, 0, 1, 0]  # the alpha as it is
 

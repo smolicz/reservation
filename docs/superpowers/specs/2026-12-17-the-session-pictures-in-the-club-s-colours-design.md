@@ -394,3 +394,69 @@ All in bc87/. «dist» is the OKLab Euclidean distance of two pixels.
    (4234).
 5. Draft risks in 4235; German: label «Farben der Bilder bei den Anlässen», help as 4231, choices reuse po:3148-3157.
 6. 4236.
+
+## 4. What the builder decided (Rulings 4250a–4250m)
+
+Built on round 85 (bea9c12; round 86 is not in this tree, 4244 and 4245), test-first, one commit
+per plan task, migration 0034 as planned. Measured in Chromium 158 on the dev server with a
+migrated copy of the check database (club #b4462b, second #2f5d8a, the cover as a band tinted
+«duo») and four example sessions with demo.py's pictures, at 390 and 1280 px, light and dark,
+for each of the three values, at a device pixel ratio of 2: the thumbs, the spotlight picture and
+the hero turn into the club's two colours with «Club colours», lean towards the club colour with
+«Soft tint», and are dimmed in dark as the cover is; the cancelled hero stays grey; nothing
+scrolls sideways. axe (WCAG 2.0/2.1 A and AA) finds nothing on the home page (picture cards and
+list, a category filter) and on a session page (with a picture, and cancelled) at either width
+in either mode. With «As taken» the home and session pages are byte for byte those of bea9c12
+(tests d). A saturated red and blue picture measured through the filters (OKLab distance, the
+palette's own): as taken .365; «Soft tint» .20 to .27 (they stay apart); «Club colours» .016 to
+.023 (one family), for a green, a rust and a red club.
+
+- **4250a – Numbers keep their leading zero.** `_number` writes at most 4 decimals and strips
+  trailing zeros (4222) but writes `0.1747`, not `.1747`, the way SVG attributes are commonly
+  written; the `<svg>` with both filters is 573 bytes (soft) and 575 (duo), not «about 520». A
+  test pins it under 600.
+- **4250b – `oklab_mix` returns unrounded floats.** `oklab_mix(a, b, share)` in palette.py gives
+  the clamped sRGB channels 0..1 so that the matrix is built from exact numbers and rounded once.
+  To share the inverse without copying it, `_srgb` now calls two small helpers,
+  `_linear_of_oklab` and `_encoded` (clamp and transfer); its output is unchanged (the palette
+  tests pass as before). A Chromium test pins `oklab_mix` against the browser's own
+  `color-mix(in oklab, …)` within 2/255 for the sixteen mixes of four looks (both modes, deep and
+  pale).
+- **4250c – `picture_filters(light, dark, tint)` reads only the two palettes.** A module function
+  in theme.py, filled in by `theme_from`, so plans, the previewed look and «Try a new look» follow
+  the colours they show with no code of their own (tested); `picture_tint_of` as 4223.
+- **4250d – The sheet as 4224, its comment shorter, `:not(.is-cancelled)` six times.** 889 bytes
+  of 900 (the comment names theme.py's filters). 4224 says the list appears «three times»: it
+  counted the tinted rules; the forced-colours rules carry the same list, so the cancelled hero
+  keeps site.css's grey there too. Tests pin six rules, all in `@media screen`, and the
+  specificity above site.css's and spotlight.css's dark rules.
+- **4250e – As taken, byte for byte, with one spy.** A spy on `views.render` renders the same
+  context a second time through the templates less this round's additions (the added tags
+  removed as text), and the two pages must be equal, on the home page (both layouts, with and
+  without a welcome, a tinted cover, a coloured header, an edge, motion, the month overview) and
+  on the session page (with a picture, cancelled with one, without one). A second test pins that the
+  additions are each there once, on lines that were already there. That the templates less the
+  additions are bea9c12's was checked by hand with git (a test cannot ask git).
+- **4250f – The flight is tested against a live server.** The pixel checks of every mode run
+  through the suite's `played` harness; the flight to the session page (Ruling 476) does not:
+  with Playwright's fulfilled requests Chromium skipped the cross-document transition in about two
+  runs of three (the old page had one, the new page's `pagereveal` none). Against pytest's live
+  server it ran three of three; the animations are held at 125 ms of .25 s and the group's middle
+  is sampled.
+- **4250g – Tolerances.** Pixels of a filtered photo against the matrix applied by hand: 3/255;
+  the flight's middle against either end: 6/255 (the snapshot is scaled while it flies).
+- **4250h – README.** A paragraph «Colours of the session pictures» right after the cover tint's,
+  with 4242's sentence that only Chromium was measured.
+- **4250i – The test tour.** 4247's step is added to step 17 (the home page section, which
+  already asks for picture cards) rather than numbered anew, so the later steps keep their numbers.
+- **4250j – A pin moved.** test_welcome_headline.py pinned the end of home.html's scripts block;
+  it now expects the new link between the welcome link and tint.css's, as 4223 places it.
+- **4250k – German.** tests/test_german_round87.py holds 4231's label and help and the reused
+  choices («Wie aufgenommen», «Sanft getönt», «In den Vereinsfarben»), xfail until the main
+  session writes them (4246); no `makemessages`, no `compilemessages` (4231's last sentence is the
+  main session's). It also asserts no «ß».
+- **4250l – A cancelled session's page with a picture still gets the `<svg>` and the sheet.**
+  4223 gates them on `picture` only; the sheet leaves that hero alone, so they draw nothing, and
+  gating on the state as well would add template logic to a pinned line for about 1 kB.
+- **4250m – `focusable="false"` stays.** It is in 4223's markup; axe does not object, and old
+  Edge would otherwise put the hidden `<svg>` in the tab order.

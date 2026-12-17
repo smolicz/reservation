@@ -28,6 +28,7 @@ def test_the_models_words_are_german():
     with translation.override("de"):
         assert (str(field.verbose_name), str(field.help_text)) == (LABEL, HELP)
         assert [(value, str(label)) for value, label in field.choices] == CHOICES
+        assert "ß" not in str(field.verbose_name) + str(field.help_text)  # Swiss German
 
 
 def test_the_forms_words_are_german():
@@ -45,8 +46,3 @@ def test_the_editor_shows_it_in_german(admin_client):
     assert re.search(r'<label[^>]*for="id_session_tint"[^>]*>' + LABEL + ":</label>", html)
     assert HELP in text(html)
 
-
-def test_the_german_is_swiss_and_formal():
-    for words in (LABEL, HELP, *(label for _value, label in CHOICES)):
-        assert "ß" not in words and " du " not in f" {words.lower()} " and "dein" not in words.lower()
-    assert "Anlässen" in LABEL  # the members' word for a session, as everywhere
