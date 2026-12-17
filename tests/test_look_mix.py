@@ -32,13 +32,14 @@ HEX = r"#[0-9a-f]{6}"
 SEEDS = list(range(1, 1201))
 
 DRIVER = (
-    "const {GROUPS, toHex, draw} = require(process.argv[1]);"
+    "const {GROUPS, toHex, toLch, draw} = require(process.argv[1]);"
     # mulberry32: a small seeded random, so a draw can be repeated.
     "const seeded = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s);"
     " t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };"
     "console.log(JSON.stringify(JSON.parse(process.argv[2]).map(([kind, ...a]) =>"
-    " kind === 'groups' ? GROUPS : kind === 'hex' ? toHex(...a)"
-    " : a[3].map((seed) => draw(a[0], a[1], a[2], seeded(seed))))));"
+    " kind === 'groups' ? GROUPS : kind === 'hex' ? toHex(...a) : kind === 'lch' ? toLch(...a)"
+    # The logo's colours (round 83) only when the call gives them: without, draw's own default.
+    " : a[3].map((seed) => draw(a[0], a[1], a[2], seeded(seed), ...a.slice(4))))));"
 )
 
 
@@ -48,8 +49,8 @@ def in_node(calls):
     return json.loads(out.stdout)
 
 
-def draws(free, current=CURRENT, options=OPTIONS, seeds=SEEDS):
-    [looks] = in_node([("draw", current, list(free), options, seeds)])
+def draws(free, current=CURRENT, options=OPTIONS, seeds=SEEDS, logo=None):
+    [looks] = in_node([("draw", current, list(free), options, seeds, *([] if logo is None else [logo]))])
     return looks
 
 
@@ -375,7 +376,7 @@ def test_the_ticks_say_the_german_section_headings(admin_client):
 # --- the script on the page (Rulings 1311, 1314, 1322, 1326, 1328, 1333) ------------------------
 
 def test_the_script_is_small():
-    assert 0 < SCRIPT.stat().st_size <= 5500  # Rulings 1328, 1346; 1710 raised the cap for the edge
+    assert 0 < SCRIPT.stat().st_size <= 7800  # Ruling 3804 (round 83, the logo's colours); 5500 by Ruling 1710, 1328 and 1346 before
 
 
 def literals(text):
@@ -707,3 +708,125 @@ def test_back_undoes_the_edge():
     assert ["edge", "change", True] in pressed["events"]
     assert back["values"] == begin["values"] == start
     assert ["edge", "change", True] in back["events"]
+
+
+# --- colours from the logo: the draw (round 83, Rulings 3802, 3804; plan task 1) -----------------
+
+import hashlib  # noqa: E402
+
+# The form's options as round 83 found them, frozen: the pin below is of the draw, not of the
+# model's choices.
+FROZEN = {"background": ["plain", "tinted", "glow", "paper"],
+          "font": ["standard", "rounded", "classic", "modern", "legible"],
+          "heading_font": ["same", "standard", "rounded", "classic", "modern", "legible"],
+          "corners": ["square", "soft", "round"], "card_style": ["soft", "outline", "bold"],
+          "header": ["light", "colour"], "pattern": ["none", "dots", "waves", "confetti"],
+          "edge": ["straight", "curve", "slant", "wave"]}
+# The sha256 of the 1200 seeded looks as the script drew them before round 83.
+BEFORE = {("colours", "letters", "shapes"): "cb1709aba390b42a5608fe4b0f2e788c9c179b1ad7552cf404b580237c6aa8c6",
+          ("colours",): "66a49f05bcac747a246780e50eca89cc85022607a5dbc929e8d14e66dbf8eaf9"}
+# A logo's swatches as the editor script writes them: lower case, its pixels' averages.
+RED, BLUE, YELLOW, PLUM = "#c81e28", "#1e3cc8", "#f4d000", "#3a1f5c"
+
+
+def digest(looks):
+    return hashlib.sha256(json.dumps(looks, sort_keys=True).encode()).hexdigest()
+
+
+@needs_node
+def test_to_lch_is_to_hex_the_other_way():
+    """Ruling 3804: the lightness, chroma and hue of a #rrggbb, as this file's own OKLCH reading;
+    a colour toHex wrote without lowering its chroma comes back within 1 degree of its hue."""
+    grid = [(L, C, h) for L in (0.45, 0.55, 0.62, 0.7, 0.75) for C in (0.1, 0.14, 0.17) for h in range(0, 360, 10)]
+    colours = in_node([("hex", *point) for point in grid])
+    found = in_node([("lch", colour) for colour in colours])
+    whole = 0
+    for point, colour, (L, C, h) in zip(grid, colours, found):
+        L2, C2, h2 = oklch(colour)
+        assert abs(L - L2) < 1e-9 and abs(C - C2) < 1e-9 and apart(h, h2) < 1e-6, (colour, L, C, h)
+        assert abs(L - point[0]) < 0.006, (point, colour)
+        if not out_of_gamut(linear(*point)):
+            whole += 1
+            assert abs(C - point[1]) < 0.006 and apart(h, point[2]) < 1, (point, colour, h)
+    assert whole > 200
+    # Known colours: sRGB red is oklch(0.628 0.2577 29.23); white and black have no chroma.
+    red, white, black = in_node([("lch", "#ff0000"), ("lch", "#ffffff"), ("lch", "#000000")])
+    assert red == pytest.approx([0.628, 0.2577, 29.23], abs=0.005)
+    assert white[0] == pytest.approx(1, abs=1e-6) and white[1] < 1e-6
+    assert black[:2] == pytest.approx([0, 0], abs=1e-9)
+
+
+@needs_node
+@pytest.mark.parametrize("free", [tuple(GROUPS), ("colours",)])
+def test_without_the_logo_the_draw_is_as_before(free):
+    """Ruling 3802: the tick off, or no colour to lend, draws exactly as before, the same random
+    sequence included; an empty logo is no logo."""
+    plain = draws(free, options=FROZEN)
+    assert digest(plain) == BEFORE[free]
+    assert draws(free, options=FROZEN, logo=[]) == plain
+
+
+@needs_node
+def test_with_the_logo_the_club_colour_is_one_of_its_colours_each_as_often():
+    """Ruling 3802: taken as it is, not moved into Ruling 1306's band: a yellow stays yellow."""
+    logo = [RED, BLUE, YELLOW]
+    looks = draws(GROUPS, logo=logo)
+    found = Counter(look["accent"] for look in looks)
+    assert set(found) == set(logo)
+    for colour in logo:
+        assert 0.28 * len(looks) < found[colour] < 0.39 * len(looks), found
+    assert oklch(YELLOW)[0] > 0.8  # far above the band's 0.62, and still drawn
+    # The background as without the logo: a quarter each.
+    background = Counter(look["background"] for look in looks)
+    for value in OPTIONS["background"]:
+        assert 0.18 * len(looks) < background[value] < 0.32 * len(looks), background
+
+
+@needs_node
+def test_the_second_colour_is_another_of_the_logos_colours_or_none():
+    for logo in ([RED, BLUE], [RED, BLUE, YELLOW]):
+        looks = draws(GROUPS, logo=logo)
+        nones = sum(look["second_colour"] == "" for look in looks)
+        assert 0.4 * len(looks) < nones < 0.6 * len(looks)  # half the time, as before
+        pairs = Counter((look["accent"], look["second_colour"]) for look in looks if look["second_colour"])
+        assert set(pairs) == {(a, b) for a in logo for b in logo if a != b}, pairs
+
+
+@needs_node
+def test_with_one_logo_colour_the_second_is_a_partner_of_its_hue():
+    """Ruling 3802: Ruling 1306's partner (lightness 0.60-0.75, chroma 0.12-0.17), its hue the
+    logo colour's plus 30, 150, 180 or 210 degrees."""
+    for colour in (RED, YELLOW, PLUM):
+        looks = draws(GROUPS, logo=[colour])
+        assert {look["accent"] for look in looks} == {colour}
+        hue = oklch(colour)[2]
+        turns = Counter()
+        partners = [look["second_colour"] for look in looks if look["second_colour"]]
+        assert 0.4 * len(looks) < len(partners) < 0.6 * len(looks)
+        for partner in partners:
+            L2, C2, h2 = oklch(partner)
+            assert 0.595 < L2 < 0.755 and C2 < 0.175, partner
+            if C2 >= 0.06:
+                [near] = [step for step in (30, 150, 180, 210) if apart((h2 - hue) % 360, step) < 3]
+                turns[near] += 1
+        assert set(turns) == {30, 150, 180, 210}, (colour, turns)
+
+
+@needs_node
+def test_one_logo_colour_and_only_the_colours_free_still_bring_a_new_look():
+    """Ruling 1309 holds: the club colour already the logo's one colour, a press changes the
+    second colour or the background, every time."""
+    current = {**CURRENT, "accent": RED, "second_colour": "", "background": "plain"}
+    looks = draws(["colours"], current=current, logo=[RED])
+    assert None not in looks
+    for look in looks:
+        assert look["accent"] == RED
+        assert (look["second_colour"], look["background"]) != ("", "plain"), look
+
+
+@needs_node
+def test_kept_colours_take_nothing_from_the_logo():
+    """Ruling 3801: while «Colours» is kept, the logo changes nothing, the other sections' draws
+    included."""
+    free = ["letters", "shapes"]
+    assert draws(free, seeds=SEEDS[:300], logo=[RED, BLUE]) == draws(free, seeds=SEEDS[:300])

@@ -741,4 +741,4 @@ def test_try_a_new_look_knows_the_edge():
     text = script.read_text(encoding="utf-8")
     assert 'shapes: ["corners", "card_style", "header", "pattern", "edge"]' in text
     assert 'half("edge", "straight", look.header == "colour")' in text
-    assert script.stat().st_size <= 5500
+    assert script.stat().st_size <= 7800  # Ruling 3804 raised the cap for the logo's colours (5500 before)

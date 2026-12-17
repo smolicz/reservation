@@ -19,8 +19,17 @@ function toHex(L, C, h) {
   }
 }
 
-// The free groups drawn anew; null when twenty draws bring nothing new.
-function draw(current, free, options, random) {
+// #rrggbb to OKLCH [lightness, chroma, hue]: toHex the other way (Ruling 3804).
+function toLch(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b].map(Math.cbrt);
+  const [x, y] = [1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, Math.hypot(x, y), Math.atan2(y, x) * 180 / Math.PI];
+}
+
+// The free groups drawn anew; null when twenty draws bring nothing new. With the logo
+// colours, the club colour is one of them as it is, the second another or a partner (Ruling 3802).
+function draw(current, free, options, random, logo = []) {
   const pick = (list) => list[Math.floor(random() * list.length)];
   const span = (low, high) => low + random() * (high - low);
   const has = (name, value) => options[name].includes(value);
@@ -29,9 +38,11 @@ function draw(current, free, options, random) {
   for (let i = 0; i < 20; i++) {
     const look = { ...current };
     if (free.includes("colours")) {
-      const hue = 360 * random();
-      look.accent = toHex(span(0.45, 0.62), span(0.1, 0.17), hue);
-      look.second_colour = random() < 0.5 ? "" : toHex(span(0.6, 0.75), span(0.12, 0.17), hue + pick([30, 150, 180, 210]));
+      const own = logo.length && pick(logo);
+      const hue = own ? toLch(own)[2] : 360 * random();
+      const rest = logo.filter((c) => c != own);
+      look.accent = own || toHex(span(0.45, 0.62), span(0.1, 0.17), hue);
+      look.second_colour = random() < 0.5 ? "" : rest.length ? pick(rest) : toHex(span(0.6, 0.75), span(0.12, 0.17), hue + pick([30, 150, 180, 210]));
       look.background = pick(options.background);
     }
     if (free.includes("letters")) {
@@ -49,7 +60,7 @@ function draw(current, free, options, random) {
   }
   return null;
 }
-if (typeof module === "object") return (module.exports = { GROUPS, toHex, draw });
+if (typeof module === "object") return (module.exports = { GROUPS, toHex, toLch, draw });
 const box = document.querySelector(".look-mix");
 const fields = box?.closest("form")?.elements;
 const names = Object.values(GROUPS).flat();
