@@ -410,7 +410,7 @@ def test_the_filters_for_the_default_colours():
         deep, pale = lab_mix(palette.accent, "#000000", deep_share), lab_mix(palette.second, ground, pale_share)
         for c in range(3):
             assert colours[c] == pytest.approx([dim * (1 - deep[c]) * pale[c], 0, 0, 0, dim * deep[c]], abs=5e-5)
-    assert (theme.light.accent, theme.dark.accent) == ("#1f6f5c", "#599486")
+    assert (theme.light.accent, theme.dark.accent) == ("#1f6f5c", "#499580")  # #599486 before Ruling 4701 (4729)
     region = 'x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"'
     blend = ('<feFlood flood-color="{}" flood-opacity="0.35"/><feBlend in2="{}" mode="color"/>'
              '<feComposite in2="SourceAlpha" operator="in"/>')
@@ -419,7 +419,7 @@ def test_the_filters_for_the_default_colours():
         f'<filter id="pic-tint" {region}>{blend.format("#1f6f5c", "SourceGraphic")}</filter>'
         f'<filter id="pic-tint-dark" {region}><feComponentTransfer in="SourceGraphic" result="dim">'
         + "".join(f'<feFunc{c} type="linear" slope="0.85"/>' for c in "RGB") +
-        f'</feComponentTransfer>{blend.format("#599486", "dim")}</filter></svg>')
+        f'</feComponentTransfer>{blend.format("#499580", "dim")}</filter></svg>')
 
 
 def test_red_and_blue_end_up_close_in_club_colours():

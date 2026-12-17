@@ -2,7 +2,8 @@
 second colour for the date tiles and the chosen category (round 27), the soft glow's two
 colours (round 59), the colours that read on paper's grain (round 67), how far apart two
 colours look (round 78), the dark header in the club's colour (round 82), the tinted and
-outlined buttons' colours (round 84), and colours mixed as CSS's color-mix does (round 87)."""
+outlined buttons' colours (round 84), colours mixed as CSS's color-mix does (round 87), and the dark
+link lifted in the club's own hue and chroma (round 92)."""
 
 import math
 import re
@@ -209,6 +210,41 @@ def step_until(colour: str, towards: str, backgrounds, minimum: float = TEXT_MIN
     return towards
 
 
+def lift_until(colour: str, backgrounds, minimum: float = TEXT_MIN) -> str:
+    """The dark link (Ruling 4701): ``colour`` itself if it has ``minimum`` contrast against every
+    one of ``backgrounds``; else, in OKLCH, its hue and its chroma (a grey, chroma below GREY_CHROMA,
+    stays grey) at the lowest lightness above its own that does, found by 24 bisection steps on
+    the colour as drawn (``_oklch_colour``, which lowers the chroma only where the sRGB gamut ends).
+    For dark backgrounds only: white passes against every one, so the result always passes. A
+    step towards white in sRGB (``step_until``) takes chroma at every step; this keeps it."""
+    backgrounds = list(backgrounds)
+
+    def passes(candidate: str) -> bool:
+        return all(contrast(candidate, bg) >= minimum for bg in backgrounds)
+
+    if passes(colour):
+        return colour
+    lightness, chroma, hue = _oklch(colour)
+    if chroma < GREY_CHROMA:
+        chroma = 0.0
+    low, high = lightness, 1.0
+    for _ in range(24):
+        mid = (low + high) / 2
+        if passes(_oklch_colour(mid, chroma, hue)):
+            high = mid
+        else:
+            low = mid
+    return _oklch_colour(high, chroma, hue)
+
+
+def _reach(colour: str, towards: str, backgrounds, minimum: float = TEXT_MIN) -> str:
+    """The link on a page whose colours step ``towards`` (Ruling 4701): lifted in its own hue and
+    chroma on a dark page (``towards`` white), stepped towards black in sRGB on a light one."""
+    if towards == WHITE:
+        return lift_until(colour, backgrounds, minimum)
+    return step_until(colour, towards, backgrounds, minimum)
+
+
 def _stands_out(band: str, bg: str) -> bool:
     return contrast(band, bg) >= DARK_BAND_FLOOR and contrast(band, DARK_CARD) >= DARK_BAND_FLOOR
 
@@ -300,7 +336,7 @@ def _light(accent: str, tinted: bool, coloured_header: bool) -> Palette:
 
 def _dark(accent: str, tinted: bool, coloured_header: bool) -> Palette:
     bg = mix(accent, DARK_BG, 0.08) if tinted else DARK_BG
-    link = step_until(accent, WHITE, [bg, DARK_CARD])
+    link = lift_until(accent, [bg, DARK_CARD])  # the club's hue and chroma (Ruling 4701)
     header, on_header = DARK_CARD, DARK_TEXT
     if coloured_header:
         # The club colour, deepened only as far as needed (Ruling 3701).
@@ -366,7 +402,8 @@ def _with_glow(
     colour (else the club colour again) mixed into ``base`` at the first of ``percents`` that
     the text and the muted text keep 4.5:1 against, both glows at one strength. Then the link
     (4.5:1), the lines and the edges (3:1) are stepped towards ``towards`` against the cards and
-    the glows, by the rule they follow without one. Against a glow means against both corners
+    the glows, by the rule they follow without one; on a dark page the link is lifted in the club's
+    hue and chroma instead (``_reach``, Ruling 4701). Against a glow means against both corners
     of its box (``_box``), which hold the page, the glow and every colour drawn between them: for
     a pale, very bright colour a colour in between can be darker than both ends, and a dithered
     pixel darker than every exact mix. No glow's box spans more than about 1.5:1 between its
@@ -383,7 +420,7 @@ def _with_glow(
     else:
         return palette
     backgrounds = [palette.card, *corners]  # the page and the glows lie in their boxes
-    link = step_until(accent, towards, backgrounds)
+    link = _reach(accent, towards, backgrounds)
     return replace(
         palette,
         link=link,
@@ -404,11 +441,12 @@ def _with_paper(palette: Palette, accent: str, towards: str, alpha: float) -> Pa
     ``mix(towards, bg, alpha)``. So the colours drawn on the page, the text, the muted text and
     the link (4.5:1), the border and both edges (3:1), are checked against the cards, the page and
     that pixel, and stepped towards ``towards`` by the rule they follow on a plain page if they fall
-    short: the link from the club colour, the edges from theirs. The page, the cards, the buttons,
+    short: the link from the club colour, the edges from theirs; on a dark page the link is lifted in
+    the club's hue and chroma instead (``_reach``, Ruling 4701). The page, the cards, the buttons,
     the header and its pattern keep their colours: the page is under the grain, the rest opaque
     above it."""
     backgrounds = [palette.card, palette.bg, mix(towards, palette.bg, alpha)]
-    link = step_until(accent, towards, backgrounds)
+    link = _reach(accent, towards, backgrounds)
     return replace(
         palette,
         text=step_until(palette.text, towards, backgrounds),

@@ -7,7 +7,7 @@ import pytest
 
 from theming.palette import (
     BLACK, DARK_BG, GLOW_DARK_PERCENTS, GLOW_LIGHT_PERCENTS, LIGHT_BG, TEXT_MIN, UI_MIN, WHITE,
-    Palette, _luminance, _with_glow, build_palettes, contrast, mix, step_until,
+    Palette, _luminance, _with_glow, build_palettes, contrast, lift_until, mix, step_until,
 )
 from theming.presets import PRESETS
 
@@ -18,54 +18,57 @@ from theming.presets import PRESETS
 # Each palette is its sixteen fields in order, "True"/"False" for adjusted. Generated once by a
 # script before any change and pasted in. Re-pinned for Ruling 3701 (round 82) by regenerating:
 # a diff field by field shows only the coloured header's dark header and pattern changed.
+# Re-pinned for Ruling 4701 (round 92) by regenerating (Ruling 4760b): field by field only the dark
+# link, accent and edge moved (36 of 52), the second colour's two where there is none (24), and
+# the light header's pattern, a tone of the link (18).
 BEFORE = {
     ("#1f6f5c", "", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #1f6f5c #ffffff #1f6f5c #1f6f5c #ffffff #1b2327 #d7e5e2 False #1f6f5c #ffffff #1f6f5c",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #599486 #0b0f10 #599486 #599486 #1b2225 #e7ecea #263736 True #599486 #0b0f10 #599486",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #499580 #0b0f10 #499580 #499580 #1b2225 #e7ecea #233735 True #499580 #0b0f10 #499580",
     ),
     ("#1f6f5c", "", False, True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #1f6f5c #ffffff #1f6f5c #1f6f5c #1f6f5c #ffffff #3c8271 False #1f6f5c #ffffff #1f6f5c",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #599486 #0b0f10 #599486 #599486 #0d6451 #e7ecea #297665 True #599486 #0b0f10 #599486",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #499580 #0b0f10 #499580 #499580 #0d6451 #e7ecea #297665 True #499580 #0b0f10 #499580",
     ),
     ("#1f6f5c", "", True, False): (
         "#f2f6f5 #ffffff #1b2327 #56636a #7b878c #1f6f5c #ffffff #1f6f5c #1f6f5c #ffffff #1b2327 #d7e5e2 False #1f6f5c #ffffff #1f6f5c",
-        "#131e1e #1b2225 #e7ecea #a3b0b3 #7d8a8e #599486 #0b0f10 #599486 #599486 #1b2225 #e7ecea #263736 True #599486 #0b0f10 #599486",
+        "#131e1e #1b2225 #e7ecea #a3b0b3 #7d8a8e #499580 #0b0f10 #499580 #499580 #1b2225 #e7ecea #233735 True #499580 #0b0f10 #499580",
     ),
     ("#1f6f5c", "", True, True): (
         "#f2f6f5 #ffffff #1b2327 #56636a #7b878c #1f6f5c #ffffff #1f6f5c #1f6f5c #1f6f5c #ffffff #3c8271 False #1f6f5c #ffffff #1f6f5c",
-        "#131e1e #1b2225 #e7ecea #a3b0b3 #7d8a8e #599486 #0b0f10 #599486 #599486 #0d6451 #e7ecea #297665 True #599486 #0b0f10 #599486",
+        "#131e1e #1b2225 #e7ecea #a3b0b3 #7d8a8e #499580 #0b0f10 #499580 #499580 #0d6451 #e7ecea #297665 True #499580 #0b0f10 #499580",
     ),
     ("#1d5fa8", "", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #1d5fa8 #ffffff #1d5fa8 #1d5fa8 #ffffff #1b2327 #d6e2ef False #1d5fa8 #ffffff #1d5fa8",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5c8cc0 #0b0f10 #5c8cc0 #5c8cc0 #1b2225 #e7ecea #273541 True #5c8cc0 #0b0f10 #5c8cc0",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #498ad6 #0b0f10 #498ad6 #498ad6 #1b2225 #e7ecea #233545 True #498ad6 #0b0f10 #498ad6",
     ),
     ("#1d5fa8", "", False, True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #1d5fa8 #ffffff #1d5fa8 #1d5fa8 #1d5fa8 #ffffff #4179b6 False #1d5fa8 #ffffff #1d5fa8",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5c8cc0 #0b0f10 #5c8cc0 #5c8cc0 #10559d #e7ecea #316dab True #5c8cc0 #0b0f10 #5c8cc0",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #498ad6 #0b0f10 #498ad6 #498ad6 #10559d #e7ecea #316dab True #498ad6 #0b0f10 #498ad6",
     ),
     ("#1d5fa8", "", True, False): (
         "#f1f5fa #ffffff #1b2327 #56636a #7b878c #1d5fa8 #ffffff #1d5fa8 #1d5fa8 #ffffff #1b2327 #d6e2ef False #1d5fa8 #ffffff #1d5fa8",
-        "#131d24 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5c8cc0 #0b0f10 #5c8cc0 #5c8cc0 #1b2225 #e7ecea #273541 True #5c8cc0 #0b0f10 #5c8cc0",
+        "#131d24 #1b2225 #e7ecea #a3b0b3 #7d8a8e #498ad6 #0b0f10 #498ad6 #498ad6 #1b2225 #e7ecea #233545 True #498ad6 #0b0f10 #498ad6",
     ),
     ("#1d5fa8", "", True, True): (
         "#f1f5fa #ffffff #1b2327 #56636a #7b878c #1d5fa8 #ffffff #1d5fa8 #1d5fa8 #1d5fa8 #ffffff #4179b6 False #1d5fa8 #ffffff #1d5fa8",
-        "#131d24 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5c8cc0 #0b0f10 #5c8cc0 #5c8cc0 #10559d #e7ecea #316dab True #5c8cc0 #0b0f10 #5c8cc0",
+        "#131d24 #1b2225 #e7ecea #a3b0b3 #7d8a8e #498ad6 #0b0f10 #498ad6 #498ad6 #10559d #e7ecea #316dab True #498ad6 #0b0f10 #498ad6",
     ),
     ("#a23b72", "", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #a23b72 #ffffff #a23b72 #a23b72 #ffffff #1b2327 #eedce6 False #a23b72 #ffffff #a23b72",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #bc7299 #0b0f10 #bc7299 #bc7299 #1b2225 #e7ecea #38303a True #bc7299 #0b0f10 #bc7299",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ce6399 #0b0f10 #ce6399 #ce6399 #1b2225 #e7ecea #3b2e3a True #ce6399 #0b0f10 #ce6399",
     ),
     ("#a23b72", "", False, True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #a23b72 #ffffff #a23b72 #a23b72 #a23b72 #ffffff #b05887 False #a23b72 #ffffff #a23b72",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #bc7299 #0b0f10 #bc7299 #bc7299 #8d2760 #e7ecea #a04c7b True #bc7299 #0b0f10 #bc7299",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ce6399 #0b0f10 #ce6399 #ce6399 #8d2760 #e7ecea #a04c7b True #ce6399 #0b0f10 #ce6399",
     ),
     ("#a23b72", "", True, False): (
         "#f9f3f7 #ffffff #1b2327 #56636a #7b878c #a23b72 #ffffff #a23b72 #a23b72 #ffffff #1b2327 #eedce6 False #a23b72 #ffffff #a23b72",
-        "#1e1a20 #1b2225 #e7ecea #a3b0b3 #7d8a8e #bc7299 #0b0f10 #bc7299 #bc7299 #1b2225 #e7ecea #38303a True #bc7299 #0b0f10 #bc7299",
+        "#1e1a20 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ce6399 #0b0f10 #ce6399 #ce6399 #1b2225 #e7ecea #3b2e3a True #ce6399 #0b0f10 #ce6399",
     ),
     ("#a23b72", "", True, True): (
         "#f9f3f7 #ffffff #1b2327 #56636a #7b878c #a23b72 #ffffff #a23b72 #a23b72 #a23b72 #ffffff #b05887 False #a23b72 #ffffff #a23b72",
-        "#1e1a20 #1b2225 #e7ecea #a3b0b3 #7d8a8e #bc7299 #0b0f10 #bc7299 #bc7299 #8d2760 #e7ecea #a04c7b True #bc7299 #0b0f10 #bc7299",
+        "#1e1a20 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ce6399 #0b0f10 #ce6399 #ce6399 #8d2760 #e7ecea #a04c7b True #ce6399 #0b0f10 #ce6399",
     ),
     ("#f2b705", "", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #f2b705 #0b0f10 #8c6a03 #b38704 #ffffff #1b2327 #eae4d2 True #f2b705 #0b0f10 #b38704",
@@ -85,99 +88,99 @@ BEFORE = {
     ),
     ("#e4572e", "", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #e4572e #0b0f10 #c04927 #e4572e #ffffff #1b2327 #f4ded8 True #e4572e #0b0f10 #e4572e",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e55e36 #0b0f10 #e55e36 #e55e36 #1b2225 #e7ecea #3f2d28 True #e55e36 #0b0f10 #e55e36",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e75930 #0b0f10 #e75930 #e75930 #1b2225 #e7ecea #402c27 True #e75930 #0b0f10 #e75930",
     ),
     ("#e4572e", "", False, True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #e4572e #0b0f10 #c04927 #e4572e #e4572e #0b0f10 #e97554 True #e4572e #0b0f10 #e4572e",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e55e36 #0b0f10 #e55e36 #e55e36 #972800 #e7ecea #aa4f2e True #e55e36 #0b0f10 #e55e36",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e75930 #0b0f10 #e75930 #e75930 #972800 #e7ecea #aa4f2e True #e75930 #0b0f10 #e75930",
     ),
     ("#e4572e", "", True, False): (
         "#fdf5f2 #ffffff #1b2327 #56636a #7b878c #e4572e #0b0f10 #c04927 #e4572e #ffffff #1b2327 #f4ded8 True #e4572e #0b0f10 #e4572e",
-        "#231c1b #1b2225 #e7ecea #a3b0b3 #7d8a8e #e55e36 #0b0f10 #e55e36 #e55e36 #1b2225 #e7ecea #3f2d28 True #e55e36 #0b0f10 #e55e36",
+        "#231c1b #1b2225 #e7ecea #a3b0b3 #7d8a8e #e75930 #0b0f10 #e75930 #e75930 #1b2225 #e7ecea #402c27 True #e75930 #0b0f10 #e75930",
     ),
     ("#e4572e", "", True, True): (
         "#fdf5f2 #ffffff #1b2327 #56636a #7b878c #e4572e #0b0f10 #c04927 #e4572e #e4572e #0b0f10 #e97554 True #e4572e #0b0f10 #e4572e",
-        "#231c1b #1b2225 #e7ecea #a3b0b3 #7d8a8e #e55e36 #0b0f10 #e55e36 #e55e36 #972800 #e7ecea #aa4f2e True #e55e36 #0b0f10 #e55e36",
+        "#231c1b #1b2225 #e7ecea #a3b0b3 #7d8a8e #e75930 #0b0f10 #e75930 #e75930 #972800 #e7ecea #aa4f2e True #e75930 #0b0f10 #e75930",
     ),
     ("#3d4a5c", "", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #3d4a5c #ffffff #3d4a5c #3d4a5c #ffffff #1b2327 #dcdee2 False #3d4a5c #ffffff #3d4a5c",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #838b97 #0b0f10 #838b97 #838b97 #1b2225 #e7ecea #2e353a True #838b97 #0b0f10 #838b97",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #7a899d #0b0f10 #7a899d #7a899d #1b2225 #e7ecea #2c353b True #7a899d #0b0f10 #7a899d",
     ),
     ("#3d4a5c", "", False, True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #3d4a5c #ffffff #3d4a5c #3d4a5c #3d4a5c #ffffff #606b79 False #3d4a5c #ffffff #3d4a5c",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #838b97 #0b0f10 #838b97 #838b97 #3d4a5c #e7ecea #606b79 True #838b97 #0b0f10 #838b97",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #7a899d #0b0f10 #7a899d #7a899d #3d4a5c #e7ecea #606b79 True #7a899d #0b0f10 #7a899d",
     ),
     ("#3d4a5c", "", True, False): (
         "#f3f4f5 #ffffff #1b2327 #56636a #7b878c #3d4a5c #ffffff #3d4a5c #3d4a5c #ffffff #1b2327 #dcdee2 False #3d4a5c #ffffff #3d4a5c",
-        "#151b1e #1b2225 #e7ecea #a3b0b3 #7d8a8e #838b97 #0b0f10 #838b97 #838b97 #1b2225 #e7ecea #2e353a True #838b97 #0b0f10 #838b97",
+        "#151b1e #1b2225 #e7ecea #a3b0b3 #7d8a8e #7a899d #0b0f10 #7a899d #7a899d #1b2225 #e7ecea #2c353b True #7a899d #0b0f10 #7a899d",
     ),
     ("#3d4a5c", "", True, True): (
         "#f3f4f5 #ffffff #1b2327 #56636a #7b878c #3d4a5c #ffffff #3d4a5c #3d4a5c #3d4a5c #ffffff #606b79 False #3d4a5c #ffffff #3d4a5c",
-        "#151b1e #1b2225 #e7ecea #a3b0b3 #7d8a8e #838b97 #0b0f10 #838b97 #838b97 #3d4a5c #e7ecea #606b79 True #838b97 #0b0f10 #838b97",
+        "#151b1e #1b2225 #e7ecea #a3b0b3 #7d8a8e #7a899d #0b0f10 #7a899d #7a899d #3d4a5c #e7ecea #606b79 True #7a899d #0b0f10 #7a899d",
     ),
     ("#1f4e8c", "#d52b1e", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #1f4e8c #ffffff #1f4e8c #1f4e8c #ffffff #1b2327 #d7dfea False #d52b1e #ffffff #d52b1e",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #6b8ab3 #0b0f10 #6b8ab3 #6b8ab3 #1b2225 #e7ecea #29353f True #d52b1e #ffffff #d52b1e",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5889cc #0b0f10 #5889cc #5889cc #1b2225 #e7ecea #263543 True #d52b1e #ffffff #d52b1e",
     ),
     ("#1f4e8c", "#d52b1e", False, True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #1f4e8c #ffffff #1f4e8c #1f4e8c #1f4e8c #ffffff #476ea1 False #d52b1e #ffffff #d52b1e",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #6b8ab3 #0b0f10 #6b8ab3 #6b8ab3 #1f4e8c #e7ecea #456ca0 True #d52b1e #ffffff #d52b1e",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5889cc #0b0f10 #5889cc #5889cc #1f4e8c #e7ecea #456ca0 True #d52b1e #ffffff #d52b1e",
     ),
     ("#1f4e8c", "#d52b1e", True, False): (
         "#f2f4f8 #ffffff #1b2327 #56636a #7b878c #1f4e8c #ffffff #1f4e8c #1f4e8c #ffffff #1b2327 #d7dfea False #d52b1e #ffffff #d52b1e",
-        "#131b22 #1b2225 #e7ecea #a3b0b3 #7d8a8e #6b8ab3 #0b0f10 #6b8ab3 #6b8ab3 #1b2225 #e7ecea #29353f True #d52b1e #ffffff #d52b1e",
+        "#131b22 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5889cc #0b0f10 #5889cc #5889cc #1b2225 #e7ecea #263543 True #d52b1e #ffffff #d52b1e",
     ),
     ("#1f4e8c", "#d52b1e", True, True): (
         "#f2f4f8 #ffffff #1b2327 #56636a #7b878c #1f4e8c #ffffff #1f4e8c #1f4e8c #1f4e8c #ffffff #476ea1 False #d52b1e #ffffff #d52b1e",
-        "#131b22 #1b2225 #e7ecea #a3b0b3 #7d8a8e #6b8ab3 #0b0f10 #6b8ab3 #6b8ab3 #1f4e8c #e7ecea #456ca0 True #d52b1e #ffffff #d52b1e",
+        "#131b22 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5889cc #0b0f10 #5889cc #5889cc #1f4e8c #e7ecea #456ca0 True #d52b1e #ffffff #d52b1e",
     ),
     ("#2e7d32", "#f4a300", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #2e7d32 #ffffff #2e7d32 #2e7d32 #ffffff #1b2327 #d9e8da False #f4a300 #0b0f10 #be7f00",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #58975b #0b0f10 #58975b #58975b #1b2225 #e7ecea #26372f True #f4a300 #0b0f10 #f4a300",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #4a984c #0b0f10 #4a984c #4a984c #1b2225 #e7ecea #23372c True #f4a300 #0b0f10 #f4a300",
     ),
     ("#2e7d32", "#f4a300", False, True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #2e7d32 #ffffff #2e7d32 #2e7d32 #2e7d32 #ffffff #266729 False #f4a300 #0b0f10 #be7f00",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #58975b #0b0f10 #58975b #58975b #12671b #e7ecea #2e7936 True #f4a300 #0b0f10 #f4a300",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #4a984c #0b0f10 #4a984c #4a984c #12671b #e7ecea #2e7936 True #f4a300 #0b0f10 #f4a300",
     ),
     ("#2e7d32", "#f4a300", True, False): (
         "#f2f7f3 #ffffff #1b2327 #56636a #7b878c #2e7d32 #ffffff #2e7d32 #2e7d32 #ffffff #1b2327 #d9e8da False #f4a300 #0b0f10 #be7f00",
-        "#141f1b #1b2225 #e7ecea #a3b0b3 #7d8a8e #58975b #0b0f10 #58975b #58975b #1b2225 #e7ecea #26372f True #f4a300 #0b0f10 #f4a300",
+        "#141f1b #1b2225 #e7ecea #a3b0b3 #7d8a8e #4a984c #0b0f10 #4a984c #4a984c #1b2225 #e7ecea #23372c True #f4a300 #0b0f10 #f4a300",
     ),
     ("#2e7d32", "#f4a300", True, True): (
         "#f2f7f3 #ffffff #1b2327 #56636a #7b878c #2e7d32 #ffffff #2e7d32 #2e7d32 #2e7d32 #ffffff #266729 False #f4a300 #0b0f10 #be7f00",
-        "#141f1b #1b2225 #e7ecea #a3b0b3 #7d8a8e #58975b #0b0f10 #58975b #58975b #12671b #e7ecea #2e7936 True #f4a300 #0b0f10 #f4a300",
+        "#141f1b #1b2225 #e7ecea #a3b0b3 #7d8a8e #4a984c #0b0f10 #4a984c #4a984c #12671b #e7ecea #2e7936 True #f4a300 #0b0f10 #f4a300",
     ),
     ("#0e6f7c", "#e4572e", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #0e6f7c #ffffff #0e6f7c #0e6f7c #ffffff #1b2327 #d4e5e7 False #e4572e #0b0f10 #e4572e",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #48929b #0b0f10 #48929b #48929b #1b2225 #e7ecea #23363a True #e4572e #0b0f10 #e4572e",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #3f93a0 #0b0f10 #3f93a0 #3f93a0 #1b2225 #e7ecea #21363b True #e4572e #0b0f10 #e4572e",
     ),
     ("#0e6f7c", "#e4572e", False, True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #0e6f7c #ffffff #0e6f7c #0e6f7c #0e6f7c #ffffff #0b5b66 False #e4572e #0b0f10 #e4572e",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #48929b #0b0f10 #48929b #48929b #00616d #e7ecea #1f747f True #e4572e #0b0f10 #e4572e",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #3f93a0 #0b0f10 #3f93a0 #3f93a0 #00616d #e7ecea #1f747f True #e4572e #0b0f10 #e4572e",
     ),
     ("#0e6f7c", "#e4572e", True, False): (
         "#f1f6f7 #ffffff #1b2327 #56636a #7b878c #0e6f7c #ffffff #0e6f7c #0e6f7c #ffffff #1b2327 #d4e5e7 False #e4572e #0b0f10 #e4572e",
-        "#121e21 #1b2225 #e7ecea #a3b0b3 #7d8a8e #48929b #0b0f10 #48929b #48929b #1b2225 #e7ecea #23363a True #e4572e #0b0f10 #e4572e",
+        "#121e21 #1b2225 #e7ecea #a3b0b3 #7d8a8e #3f93a0 #0b0f10 #3f93a0 #3f93a0 #1b2225 #e7ecea #21363b True #e4572e #0b0f10 #e4572e",
     ),
     ("#0e6f7c", "#e4572e", True, True): (
         "#f1f6f7 #ffffff #1b2327 #56636a #7b878c #0e6f7c #ffffff #0e6f7c #0e6f7c #0e6f7c #ffffff #0b5b66 False #e4572e #0b0f10 #e4572e",
-        "#121e21 #1b2225 #e7ecea #a3b0b3 #7d8a8e #48929b #0b0f10 #48929b #48929b #00616d #e7ecea #1f747f True #e4572e #0b0f10 #e4572e",
+        "#121e21 #1b2225 #e7ecea #a3b0b3 #7d8a8e #3f93a0 #0b0f10 #3f93a0 #3f93a0 #00616d #e7ecea #1f747f True #e4572e #0b0f10 #e4572e",
     ),
     ("#000000", "", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #000000 #ffffff #000000 #000000 #ffffff #1b2327 #d1d1d1 False #000000 #ffffff #000000",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #8a8a8a #0b0f10 #8a8a8a #8a8a8a #1b2225 #e7ecea #2f3537 True #8a8a8a #0b0f10 #8a8a8a",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #888888 #0b0f10 #888888 #888888 #1b2225 #e7ecea #2f3437 True #888888 #0b0f10 #888888",
     ),
     ("#000000", "", False, True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #000000 #ffffff #000000 #000000 #000000 #ffffff #2e2e2e False #000000 #ffffff #000000",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #8a8a8a #0b0f10 #8a8a8a #8a8a8a #3e3e3e #e7ecea #616161 True #8a8a8a #0b0f10 #8a8a8a",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #888888 #0b0f10 #888888 #888888 #3e3e3e #e7ecea #616161 True #888888 #0b0f10 #888888",
     ),
     ("#000000", "", True, False): (
         "#f0f0f0 #ffffff #1b2327 #56636a #7b878c #000000 #ffffff #000000 #000000 #ffffff #1b2327 #d1d1d1 False #000000 #ffffff #000000",
-        "#111517 #1b2225 #e7ecea #a3b0b3 #7d8a8e #8a8a8a #0b0f10 #8a8a8a #8a8a8a #1b2225 #e7ecea #2f3537 True #8a8a8a #0b0f10 #8a8a8a",
+        "#111517 #1b2225 #e7ecea #a3b0b3 #7d8a8e #888888 #0b0f10 #888888 #888888 #1b2225 #e7ecea #2f3437 True #888888 #0b0f10 #888888",
     ),
     ("#000000", "", True, True): (
         "#f0f0f0 #ffffff #1b2327 #56636a #7b878c #000000 #ffffff #000000 #000000 #000000 #ffffff #2e2e2e False #000000 #ffffff #000000",
-        "#111517 #1b2225 #e7ecea #a3b0b3 #7d8a8e #8a8a8a #0b0f10 #8a8a8a #8a8a8a #3e3e3e #e7ecea #616161 True #8a8a8a #0b0f10 #8a8a8a",
+        "#111517 #1b2225 #e7ecea #a3b0b3 #7d8a8e #888888 #0b0f10 #888888 #888888 #3e3e3e #e7ecea #616161 True #888888 #0b0f10 #888888",
     ),
     ("#ffffff", "", False, False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #ffffff #0b0f10 #707070 #8a8a8a #ffffff #1b2327 #e5e5e5 True #ffffff #0b0f10 #8a8a8a",
@@ -348,8 +351,9 @@ def test_links_lines_and_edges_are_stepped_against_the_glows(accent, second):
             for line in (palette.border, palette.edge, palette.second_edge):
                 assert contrast(line, background) >= UI_MIN, (line, background)
         # The same rule as without a glow, with the boxes' corners as backgrounds too (Rulings
-        # 1523, 1542).
-        assert palette.link == step_until(accent, towards, backgrounds)
+        # 1523, 1542); on a dark page the link is lifted in the club's hue (Ruling 4701).
+        reach = lift_until(accent, backgrounds) if towards == WHITE else step_until(accent, towards, backgrounds)
+        assert palette.link == reach
         assert palette.border == step_until(plain.border, towards, backgrounds, UI_MIN)
         assert palette.edge == step_until(plain.accent, towards, backgrounds, UI_MIN)
         assert palette.second_edge == step_until(plain.second, towards, backgrounds, UI_MIN)
@@ -523,30 +527,32 @@ def test_every_colour_of_the_17_step_grid_reaches_its_ratios_on_both_corners(red
 # coloured_header, second, glow=True) gave them before Ruling 1542: the sixteen fields of the
 # pin above, then glow_a and glow_b. Generated by a script before the change and pasted in.
 # Re-pinned for Ruling 3701 as BEFORE: only the coloured header's dark header and pattern changed.
+# Re-pinned for Ruling 4701 as BEFORE (Ruling 4760b): only the dark link, accent and edge (18 of 26),
+# the second colour's two where there is none (12) and the light header's pattern (9) moved.
 GLOW_BEFORE = {
     ("#1f6f5c", "", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #1f6f5c #ffffff #1e6d5a #1f6f5c #ffffff #1b2327 #d7e5e2 True #1f6f5c #ffffff #1f6f5c #d4e0d8 #d4e0d8",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #599486 #0b0f10 #599486 #599486 #1b2225 #e7ecea #263736 True #599486 #0b0f10 #599486 #142322 #142322",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #499580 #0b0f10 #499580 #499580 #1b2225 #e7ecea #233735 True #499580 #0b0f10 #499580 #142322 #142322",
     ),
     ("#1f6f5c", "", True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #1f6f5c #ffffff #1e6d5a #1f6f5c #1f6f5c #ffffff #3c8271 True #1f6f5c #ffffff #1f6f5c #d4e0d8 #d4e0d8",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #599486 #0b0f10 #599486 #599486 #0d6451 #e7ecea #297665 True #599486 #0b0f10 #599486 #142322 #142322",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #499580 #0b0f10 #499580 #499580 #0d6451 #e7ecea #297665 True #499580 #0b0f10 #499580 #142322 #142322",
     ),
     ("#1d5fa8", "", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #717c81 #1d5fa8 #ffffff #1d5fa8 #1d5fa8 #ffffff #1b2327 #d6e2ef False #1d5fa8 #ffffff #1d5fa8 #d4dde4 #d4dde4",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5c8cc0 #0b0f10 #5c8cc0 #5c8cc0 #1b2225 #e7ecea #273541 True #5c8cc0 #0b0f10 #5c8cc0 #14212d #14212d",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #498ad6 #0b0f10 #498ad6 #498ad6 #1b2225 #e7ecea #233545 True #498ad6 #0b0f10 #498ad6 #14212d #14212d",
     ),
     ("#1d5fa8", "", True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #717c81 #1d5fa8 #ffffff #1d5fa8 #1d5fa8 #1d5fa8 #ffffff #4179b6 False #1d5fa8 #ffffff #1d5fa8 #d4dde4 #d4dde4",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5c8cc0 #0b0f10 #5c8cc0 #5c8cc0 #10559d #e7ecea #316dab True #5c8cc0 #0b0f10 #5c8cc0 #14212d #14212d",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #498ad6 #0b0f10 #498ad6 #498ad6 #10559d #e7ecea #316dab True #498ad6 #0b0f10 #498ad6 #14212d #14212d",
     ),
     ("#a23b72", "", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #a23b72 #ffffff #a23b72 #a23b72 #ffffff #1b2327 #eedce6 False #a23b72 #ffffff #a23b72 #ead9dd #ead9dd",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #bc7299 #0b0f10 #bc7299 #bc7299 #1b2225 #e7ecea #38303a True #bc7299 #0b0f10 #bc7299 #261c25 #261c25",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ce6399 #0b0f10 #ce6399 #ce6399 #1b2225 #e7ecea #3b2e3a True #ce6399 #0b0f10 #ce6399 #261c25 #261c25",
     ),
     ("#a23b72", "", True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #a23b72 #ffffff #a23b72 #a23b72 #a23b72 #ffffff #b05887 False #a23b72 #ffffff #a23b72 #ead9dd #ead9dd",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #bc7299 #0b0f10 #bc7299 #bc7299 #8d2760 #e7ecea #a04c7b True #bc7299 #0b0f10 #bc7299 #261c25 #261c25",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #ce6399 #0b0f10 #ce6399 #ce6399 #8d2760 #e7ecea #a04c7b True #ce6399 #0b0f10 #ce6399 #261c25 #261c25",
     ),
     ("#f2b705", "", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #f2b705 #0b0f10 #836303 #a98004 #ffffff #1b2327 #eae4d2 True #f2b705 #0b0f10 #a98004 #f6ebca #f6ebca",
@@ -558,51 +564,51 @@ GLOW_BEFORE = {
     ),
     ("#e4572e", "", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #768286 #e4572e #0b0f10 #a94022 #db542c #ffffff #1b2327 #f4ded8 True #e4572e #0b0f10 #db542c #f4dcd1 #f4dcd1",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e55e36 #0b0f10 #e6613b #e55e36 #1b2225 #e7ecea #3f2d28 True #e55e36 #0b0f10 #e55e36 #2f201c #2f201c",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e75930 #0b0f10 #ea5c33 #e75930 #1b2225 #e7ecea #402c27 True #e75930 #0b0f10 #e75930 #2f201c #2f201c",
     ),
     ("#e4572e", "", True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #768286 #e4572e #0b0f10 #a94022 #db542c #e4572e #0b0f10 #e97554 True #e4572e #0b0f10 #db542c #f4dcd1 #f4dcd1",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e55e36 #0b0f10 #e6613b #e55e36 #972800 #e7ecea #aa4f2e True #e55e36 #0b0f10 #e55e36 #2f201c #2f201c",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #e75930 #0b0f10 #ea5c33 #e75930 #972800 #e7ecea #aa4f2e True #e75930 #0b0f10 #e75930 #2f201c #2f201c",
     ),
     ("#3d4a5c", "", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #3d4a5c #ffffff #3d4a5c #3d4a5c #ffffff #1b2327 #dcdee2 False #3d4a5c #ffffff #3d4a5c #dddddb #dddddb",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #838b97 #0b0f10 #838b97 #838b97 #1b2225 #e7ecea #2e353a True #838b97 #0b0f10 #838b97 #181e22 #181e22",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #7a899d #0b0f10 #7a899d #7a899d #1b2225 #e7ecea #2c353b True #7a899d #0b0f10 #7a899d #181e22 #181e22",
     ),
     ("#3d4a5c", "", True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #3d4a5c #ffffff #3d4a5c #3d4a5c #3d4a5c #ffffff #606b79 False #3d4a5c #ffffff #3d4a5c #dddddb #dddddb",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #838b97 #0b0f10 #838b97 #838b97 #3d4a5c #e7ecea #606b79 True #838b97 #0b0f10 #838b97 #181e22 #181e22",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #7a899d #0b0f10 #7a899d #7a899d #3d4a5c #e7ecea #606b79 True #7a899d #0b0f10 #7a899d #181e22 #181e22",
     ),
     ("#1f4e8c", "#d52b1e", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #1f4e8c #ffffff #1f4e8c #1f4e8c #ffffff #1b2327 #d7dfea False #d52b1e #ffffff #d52b1e #d9dee2 #f2d9d3",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #6b8ab3 #0b0f10 #6b8ab3 #6b8ab3 #1b2225 #e7ecea #29353f True #d52b1e #ffffff #d52b1e #141f29 #2d1a1a",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5889cc #0b0f10 #5889cc #5889cc #1b2225 #e7ecea #263543 True #d52b1e #ffffff #d52b1e #141f29 #2d1a1a",
     ),
     ("#1f4e8c", "#d52b1e", True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #1f4e8c #ffffff #1f4e8c #1f4e8c #1f4e8c #ffffff #476ea1 False #d52b1e #ffffff #d52b1e #d9dee2 #f2d9d3",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #6b8ab3 #0b0f10 #6b8ab3 #6b8ab3 #1f4e8c #e7ecea #456ca0 True #d52b1e #ffffff #d52b1e #141f29 #2d1a1a",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #5889cc #0b0f10 #5889cc #5889cc #1f4e8c #e7ecea #456ca0 True #d52b1e #ffffff #d52b1e #141f29 #2d1a1a",
     ),
     ("#2e7d32", "#f4a300", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #2e7d32 #ffffff #29702d #2e7d32 #ffffff #1b2327 #d9e8da True #f4a300 #0b0f10 #ab7200 #d7e2d2 #f7e8ca",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #58975b #0b0f10 #69a16b #58975b #1b2225 #e7ecea #26372f True #f4a300 #0b0f10 #f4a300 #16251c #322b16",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #4a984c #0b0f10 #55a356 #4a984c #1b2225 #e7ecea #23372c True #f4a300 #0b0f10 #f4a300 #16251c #322b16",
     ),
     ("#2e7d32", "#f4a300", True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #2e7d32 #ffffff #29702d #2e7d32 #2e7d32 #ffffff #266729 True #f4a300 #0b0f10 #ab7200 #d7e2d2 #f7e8ca",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #58975b #0b0f10 #69a16b #58975b #12671b #e7ecea #2e7936 True #f4a300 #0b0f10 #f4a300 #16251c #322b16",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #4a984c #0b0f10 #55a356 #4a984c #12671b #e7ecea #2e7936 True #f4a300 #0b0f10 #f4a300 #16251c #322b16",
     ),
     ("#0e6f7c", "#e4572e", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #0e6f7c #ffffff #0d6b77 #0e6f7c #ffffff #1b2327 #d4e5e7 True #e4572e #0b0f10 #d6522b #d2e0dd #f4dcd1",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #48929b #0b0f10 #5197a1 #48929b #1b2225 #e7ecea #23363a True #e4572e #0b0f10 #e4572e #112327 #2f201c",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #3f93a0 #0b0f10 #4195a3 #3f93a0 #1b2225 #e7ecea #21363b True #e4572e #0b0f10 #e4572e #112327 #2f201c",
     ),
     ("#0e6f7c", "#e4572e", True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #0e6f7c #ffffff #0d6b77 #0e6f7c #0e6f7c #ffffff #0b5b66 True #e4572e #0b0f10 #d6522b #d2e0dd #f4dcd1",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #48929b #0b0f10 #5197a1 #48929b #00616d #e7ecea #1f747f True #e4572e #0b0f10 #e4572e #112327 #2f201c",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #3f93a0 #0b0f10 #4195a3 #3f93a0 #00616d #e7ecea #1f747f True #e4572e #0b0f10 #e4572e #112327 #2f201c",
     ),
     ("#000000", "", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #000000 #ffffff #000000 #000000 #ffffff #1b2327 #d1d1d1 False #000000 #ffffff #000000 #dedcd8 #dedcd8",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #8a8a8a #0b0f10 #8a8a8a #8a8a8a #1b2225 #e7ecea #2f3537 True #8a8a8a #0b0f10 #8a8a8a #0f1416 #0f1416",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #888888 #0b0f10 #888888 #888888 #1b2225 #e7ecea #2f3437 True #888888 #0b0f10 #888888 #0f1416 #0f1416",
     ),
     ("#000000", "", True): (
         "#f7f5f0 #ffffff #1b2327 #56636a #747f84 #000000 #ffffff #000000 #000000 #000000 #ffffff #2e2e2e False #000000 #ffffff #000000 #dedcd8 #dedcd8",
-        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #8a8a8a #0b0f10 #8a8a8a #8a8a8a #3e3e3e #e7ecea #616161 True #8a8a8a #0b0f10 #8a8a8a #0f1416 #0f1416",
+        "#121719 #1b2225 #e7ecea #a3b0b3 #7d8a8e #888888 #0b0f10 #888888 #888888 #3e3e3e #e7ecea #616161 True #888888 #0b0f10 #888888 #0f1416 #0f1416",
     ),
     ("#ffffff", "", False): (
         "#f7f5f0 #ffffff #1b2327 #56636a #7b878c #ffffff #0b0f10 #707070 #8a8a8a #ffffff #1b2327 #e5e5e5 True #ffffff #0b0f10 #8a8a8a #f8f7f2 #f8f7f2",

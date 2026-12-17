@@ -192,15 +192,17 @@ from theming.theme import current_theme  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 SITE_CSS = ROOT / "signups/static/signups/site.css"
 CARDS_CSS = ROOT / "signups/static/signups/cards.css"
-# The theme's CSS before round 27, byte for byte: a club without a second colour keeps it.
+# The theme's CSS before round 27, byte for byte: a club without a second colour keeps it. Round 92
+# lifts the dark link in the club's hue (Ruling 4701): the dark --accent, --accent-edge and --link
+# #599486 became #499580 and the dark --pattern #263736 became #233735 (Ruling 4760c).
 DEFAULT_CSS = (
     ":root{color-scheme:light dark;--bg:#f7f5f0;--card:#ffffff;--text:#1b2327;--muted:#56636a;"
     "--border:#7b878c;--accent:#1f6f5c;--on-accent:#ffffff;--accent-edge:#1f6f5c;--link:#1f6f5c;"
     "--header:#ffffff;--on-header:#1b2327;--pattern:#d7e5e2;"
     '--font:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;--radius:10px;--radius-button:10px;}'
     "@media (prefers-color-scheme: dark){:root{--bg:#121719;--card:#1b2225;--text:#e7ecea;"
-    "--muted:#a3b0b3;--border:#7d8a8e;--accent:#599486;--on-accent:#0b0f10;--accent-edge:#599486;"
-    "--link:#599486;--header:#1b2225;--on-header:#e7ecea;--pattern:#263736;}}"
+    "--muted:#a3b0b3;--border:#7d8a8e;--accent:#499580;--on-accent:#0b0f10;--accent-edge:#499580;"
+    "--link:#499580;--header:#1b2225;--on-header:#e7ecea;--pattern:#233735;}}"
 )
 SUNNY = dict(accent="#f2b705", background="tinted", header="colour", corners="round",
              pattern="dots", dark_mode="off")

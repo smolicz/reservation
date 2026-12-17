@@ -378,11 +378,13 @@ def test_the_tint_and_its_words_always_pass(accent, background):
 
 
 # The builder check's table (Ruling 3930), plain page, light header: (share, tint, ink) per mode.
+# The dark link lifted in the club's hue (Ruling 4701) moves forest's and coral's dark share and
+# words: #212d2f/#74a599 and #2f2827/#e97856 before.
 TABLE = {
     "#f5c400": (("#fbeaa3", "#7c6400"), ("#313221", "#f5c400")),
     "#808080": (("#e8e8e8", "#616161"), ("#262c2f", "#9b9b9b")),
-    "#1f6f5c": (("#e0ebe8", "#1e6b58"), ("#212d2f", "#74a599")),
-    "#e4572e": (("#fbe4de", "#a94022"), ("#2f2827", "#e97856")),
+    "#1f6f5c": (("#e0ebe8", "#1e6b58"), ("#202e2e", "#6aa897")),
+    "#e4572e": (("#fbe4de", "#a94022"), ("#2f2826", "#eb7755")),
     "#ffffff": (("#e8e8e8", "#606060"), ("#32383b", "#ffffff")),  # light: 16 % of the link colour
 }
 

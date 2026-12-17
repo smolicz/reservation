@@ -209,7 +209,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIGHT_OUTLINE = "--card-line:1px solid rgb(27 35 39 / .30);--card-shadow:none;"
 DARK_OUTLINE = "--card-line:1px solid rgb(231 236 234 / .28);--card-shadow:none;"
 LIGHT_BOLD = "--card-line:2px solid #1b2327;--card-shadow:4px 4px 0 #1f6f5c;"
-DARK_BOLD = "--card-line:2px solid #e7ecea;--card-shadow:4px 4px 0 #599486;"
+DARK_BOLD = "--card-line:2px solid #e7ecea;--card-shadow:4px 4px 0 #499580;"  # #599486 before Ruling 4701
 # A few looks that reach every part of the theme's CSS.
 LOOKS = {
     "default": {},
@@ -223,11 +223,13 @@ LOOKS = {
 }
 # sha256 of all_css() for each look, taken before this round: soft writes every byte as before.
 # Berry and alpine re-pinned for Ruling 3701 (round 82): a diff of all_css() before and after shows
-# only the dark --header and --pattern of their club-colour header changed.
+# only the dark --header and --pattern of their club-colour header changed. Default, berry and alpine
+# re-pinned for Ruling 4701 (round 92, Ruling 4760c): only the dark --accent, --accent-edge and
+# --link moved, and default's light-header dark --pattern, a tone of the link.
 CSS_BEFORE = {
-    "default": "bb14fac9337d2877862f3889fa243c535c6ba601a4de9c685b6791f69062a00f",
-    "berry": "9e7b9639f5a5419ff85e9869fd34a56d9a199e93ea9b0215ab3861efa9817e64",
-    "alpine": "7db59a6be116a6286fa3c25fcf9b49c271133fb4ec4dd3235cf95b47fc0d6ff2",
+    "default": "ebde79a87d041c9a66e937c6a76769d120b6613075e1fd105df42aa43745c291",
+    "berry": "0cda8b23c80f07d50b8021c1cc37a691d44ffffd808aad94de89a38e0a7ca799",
+    "alpine": "81c8a632607ca2193f3de605aa6f580d4ca227aa67882ff0bef02d4c9699d030",
     "sunny": "84f2660e57c5a61e3355928bd7d2adc3e10dbcbf89e288f815f48899c27846e6",
     "black": "facd733c80672f5c38290ee894605e9a912f53fd0f5388236c2e741c9de224e6",
 }
@@ -289,7 +291,7 @@ def test_outlined_on_the_default_look(client):
     # Ruling 569: 30 % of the text colour in light, 28 % in dark; no shadow.
     set_appearance(card_style="outline")
     css = inline_css(client.get("/", **EN).content.decode())
-    light, dark = "--pattern:#d7e5e2;", "--pattern:#263736;"
+    light, dark = "--pattern:#d7e5e2;", "--pattern:#233735;"  # #263736 before 4701
     assert css == (
         BEFORE["auto"][2].replace(light, light + LIGHT_OUTLINE).replace(dark, dark + DARK_OUTLINE)
         + PRINT.replace(light, light + LIGHT_OUTLINE)
@@ -302,7 +304,7 @@ def test_bold_on_the_default_look_light_and_dark(client, stored):
     # this club colour is the club colour itself.
     set_appearance(card_style="bold", dark_mode=stored)
     css = inline_css(client.get("/", **EN).content.decode())
-    light, dark = "--pattern:#d7e5e2;", "--pattern:#263736;"
+    light, dark = "--pattern:#d7e5e2;", "--pattern:#233735;"  # #263736 before 4701
     if stored == "off":
         screen = BEFORE["off"][2].replace(light, light + LIGHT_BOLD)
     else:

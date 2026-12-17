@@ -1,0 +1,175 @@
+"""Round 92: colours that stay alive (Rulings 4701-4706; the builder check's 4721-4739 and the main
+session's 4740-4742 bind over them; the builder's 4760a…)."""
+from itertools import product
+
+import pytest
+
+from tests.test_dark_band import SWEEP, hue_apart
+from theming.palette import (
+    BLACK, DARK_BG, DARK_CARD, GREY_CHROMA, PAPER_ALPHA, TEXT_MIN, UI_MIN, WHITE, _box, _channels, _oklch,
+    _oklch_colour, _srgb, build_palettes, contrast, lift_until, mix, step_until,
+)
+
+# --- task 1: the dark link keeps the club's hue and chroma (Ruling 4701) ---------------------------
+
+# 4701's table: the dark link on a plain page, the card the lower of page and card. The three
+# that read already keep their colour.
+DARK_LINKS = {
+    "#1f6f5c": "#499580",  # forest
+    "#1d5fa8": "#498ad6",  # lake
+    "#a23b72": "#ce6399",  # berry
+    "#f2b705": "#f2b705",  # sunshine, reads already
+    "#e4572e": "#e75930",  # coral
+    "#3d4a5c": "#7a899d",  # slate
+    "#1f4e8c": "#5889cc",  # alpine
+    "#2e7d32": "#4a984c",  # meadow
+    "#0e6f7c": "#3f93a0",  # harbour
+    "#1f3a5f": "#6b89b4",  # navy
+    "#6b2d5c": "#b671a3",  # plum
+    "#7a1f2b": "#cd6a6f",  # burgundy
+    "#2f5d8a": "#5c8bbb",  # steel blue
+    "#f2c400": "#f2c400",  # yellow, reads already
+    "#ff9f1c": "#ff9f1c",  # orange, reads already
+}
+# Before this round: the same colours stepped towards white in sRGB (Ruling 4701's «old»).
+DARK_LINKS_BEFORE = {"#1f3a5f": "#79899f", "#6b2d5c": "#a37d9a", "#7a1f2b": "#af7980"}
+
+
+def reads(colour, backgrounds, minimum=TEXT_MIN):
+    return all(contrast(colour, background) >= minimum for background in backgrounds)
+
+
+def test_a_colour_that_reads_is_returned_as_it_is():
+    for colour in ("#f2c400", "#ff9f1c", "#ffffff", "#e7ecea", "#8fd6a6"):
+        assert reads(colour, [DARK_BG, DARK_CARD])
+        assert lift_until(colour, [DARK_BG, DARK_CARD]) == colour
+
+
+@pytest.mark.parametrize("colour", ["#1f3a5f", "#6b2d5c", "#7a1f2b"])
+def test_navy_plum_and_burgundy_keep_their_colour(colour):
+    lifted = lift_until(colour, [DARK_BG, DARK_CARD])
+    assert lifted == DARK_LINKS[colour] != DARK_LINKS_BEFORE[colour]
+    assert step_until(colour, WHITE, [DARK_BG, DARK_CARD]) == DARK_LINKS_BEFORE[colour]
+    lightness, chroma, hue = _oklch(lifted)
+    club_lightness, club_chroma, club_hue = _oklch(colour)
+    assert hue_apart(hue, club_hue) <= 1.5 and chroma >= 0.99 * club_chroma and lightness > club_lightness
+    # The sRGB step greyed them: about half the chroma (Ruling 4701's «why»).
+    assert _oklch(DARK_LINKS_BEFORE[colour])[1] < 0.6 * club_chroma
+
+
+@pytest.mark.parametrize("colour", ["#000000", "#222222", "#3a3a3a", "#6b6b70", "#808080"])
+def test_a_grey_stays_grey(colour):
+    lifted = lift_until(colour, [DARK_BG, DARK_CARD])
+    assert reads(lifted, [DARK_BG, DARK_CARD])
+    assert len(set(_channels(lifted))) == 1, lifted
+
+
+@pytest.mark.parametrize("minimum", [TEXT_MIN, UI_MIN, 7.0])
+def test_the_result_reads_against_every_background_and_is_the_lowest_that_does(minimum):
+    backgrounds = [DARK_BG, DARK_CARD, "#2a2f31", mix(WHITE, DARK_BG, PAPER_ALPHA[1])]
+    for colour in ("#1f3a5f", "#6b2d5c", "#0000ff", "#7b46b8", "#1b2a5e", "#b4462b", "#222222", "#f2c400"):
+        lifted = lift_until(colour, backgrounds, minimum)
+        assert reads(lifted, backgrounds, minimum), (colour, minimum)
+        if lifted != colour:
+            lightness, chroma, hue = _oklch(lifted)
+            # A hundredth darker falls short: no lighter than it needs.
+            club_chroma = _oklch(colour)[1]
+            below = _oklch_colour(lightness - 0.01, club_chroma if club_chroma >= GREY_CHROMA else 0.0,
+                                  _oklch(colour)[2])
+            assert not reads(below, backgrounds, minimum), (colour, minimum)
+
+
+@pytest.mark.parametrize("accent", list(DARK_LINKS))
+@pytest.mark.parametrize("tinted", [False, True])
+def test_the_dark_link_of_the_table(accent, tinted):
+    _light, dark = build_palettes(accent, tinted)
+    if not tinted:
+        assert dark.link == DARK_LINKS[accent]
+    assert dark.link == lift_until(accent, [dark.bg, DARK_CARD])
+    # The dark accent, its text and the edge follow the link (Ruling 4701).
+    assert dark.accent == dark.link and dark.edge == step_until(dark.link, WHITE, [DARK_CARD, dark.bg], UI_MIN)
+
+
+def test_the_light_palettes_are_untouched():
+    """Ruling 4701: only dark palettes lift; the light link still steps towards black."""
+    for accent in DARK_LINKS:
+        light, _dark = build_palettes(accent)
+        assert light.link == step_until(accent, BLACK, [light.bg, light.card])
+
+
+BACKGROUND_KINDS = [(tinted, extra) for tinted in (False, True) for extra in ("plain", "glow", "paper")]
+
+
+def surfaces_of(dark) -> list[str]:
+    """The cards, the page, every glow's box corner and paper's strongest grain pixel."""
+    found = [dark.card, dark.bg]
+    if dark.glow_a:
+        found += [*_box(dark.glow_a, dark.bg), *_box(dark.glow_b, dark.bg)]
+    return found
+
+
+@pytest.mark.parametrize("tinted, extra", BACKGROUND_KINDS)
+def test_the_dark_link_sweep(tinted, extra):
+    """Ruling 4705: round 82's 743 colours × plain and tinted × plain, glow and paper (4,458
+    palettes). The link reads 4.5:1 and the edge 3:1 against the cards, the page, every glow
+    corner and the grain's pixel; where it was lifted, its hue within 2.3° of the club colour's,
+    its lightness not below it, and its chroma at least 99 % of the club's unless the gamut stops
+    it, or less than one sRGB level away (Ruling 4760a); a grey stays a grey."""
+    worst_hue, worst_chroma = 0.0, 1.0
+    for accent in SWEEP:
+        _light, dark = build_palettes(accent, tinted, glow=extra == "glow", paper=extra == "paper")
+        backgrounds = surfaces_of(dark)
+        if extra == "paper":
+            backgrounds.append(mix(WHITE, dark.bg, PAPER_ALPHA[1]))
+        assert reads(dark.link, backgrounds), accent
+        assert reads(dark.edge, backgrounds, UI_MIN), accent
+        if dark.link == accent:
+            continue
+        lightness, chroma, hue = _oklch(dark.link)
+        club_lightness, club_chroma, club_hue = _oklch(accent)
+        assert lightness >= club_lightness - 0.002, accent
+        if club_chroma < GREY_CHROMA:
+            assert chroma < 0.005, accent
+            continue
+        worst_hue = max(worst_hue, hue_apart(hue, club_hue))
+        if _srgb(lightness, club_chroma, club_hue) is not None:
+            worst_chroma = min(worst_chroma, chroma / club_chroma)
+            assert chroma >= 0.99 * club_chroma - 0.002, accent
+    assert worst_hue <= 2.3
+    assert worst_chroma >= 0.95
+
+
+def test_the_glow_and_paper_lift_the_dark_link_and_step_the_light_one():
+    """Ruling 4701: ``_with_glow`` and ``_with_paper`` lift the link where ``towards`` is white,
+    against the backgrounds they check it on; light palettes step it towards black as before."""
+    for accent in ("#1f3a5f", "#7a1f2b", "#1b2a5e", "#f2c400"):
+        light, dark = build_palettes(accent, glow=True)
+        backgrounds = [dark.card, *dict.fromkeys(_box(dark.glow_a, dark.bg) + _box(dark.glow_b, dark.bg))]
+        assert dark.link == lift_until(accent, backgrounds)
+        light_backgrounds = [light.card, *dict.fromkeys(_box(light.glow_a, light.bg) + _box(light.glow_b, light.bg))]
+        assert light.link == step_until(accent, BLACK, light_backgrounds)
+        light, dark = build_palettes(accent, paper=True)
+        assert dark.link == lift_until(accent, [dark.card, dark.bg, mix(WHITE, dark.bg, PAPER_ALPHA[1])])
+        assert light.link == step_until(accent, BLACK, [light.card, light.bg, mix(BLACK, light.bg, PAPER_ALPHA[0])])
+
+
+def test_the_pattern_of_the_light_header_follows_the_lifted_link():
+    """test_pattern_colour's rule on a dark page with the light header: the link 18 % into the
+    band (#263736 before, #233735 now, for the default colour)."""
+    _light, dark = build_palettes("#1f6f5c")
+    assert dark.pattern == mix(dark.link, dark.header, 0.18) == "#233735"
+
+
+@pytest.mark.parametrize("accent", ["#1f6f5c", "#f2c400", "#1b2a5e", "#b4462b", "#7b46b8", "#222222", "#eeeeee"])
+@pytest.mark.parametrize("second", [None, "#f2c400", "#1b2a5e"])
+@pytest.mark.parametrize("tinted", [False, True])
+def test_the_dark_pairs_of_the_seven_colours(accent, second, tinted):
+    """The pairs a dark page draws with the club colour: the link and the focus ring on the page and
+    the cards, the button's words on it, the edges (3:1)."""
+    _light, dark = build_palettes(accent, tinted, second=second)
+    surfaces = [dark.bg, dark.card]
+    assert reads(dark.link, surfaces) and reads(dark.text, surfaces) and reads(dark.muted, surfaces)
+    assert contrast(dark.on_accent, dark.accent) >= TEXT_MIN
+    assert contrast(dark.on_second, dark.second) >= TEXT_MIN
+    assert reads(dark.edge, surfaces, UI_MIN) and reads(dark.second_edge, surfaces, UI_MIN)
+    assert reads(dark.accent, surfaces, UI_MIN)  # the filled button stands out from the page

@@ -162,7 +162,9 @@ def test_always_dark_keeps_the_larger_text_and_the_fonts(client):
 
 
 # Captured before round 40: the default look's head in follow the device and always light. Round
-# 40 adds only the light colours for paper at the end of the CSS (Ruling 540).
+# 40 adds only the light colours for paper at the end of the CSS (Ruling 540). Round 92 lifts the
+# dark link in the club's hue (Ruling 4701): the dark --accent, --accent-edge and --link #599486
+# became #499580 and the light header's dark --pattern #263736 became #233735 (Ruling 4760c).
 BEFORE = {
     "auto": (
         '<html lang="en">',
@@ -173,8 +175,8 @@ BEFORE = {
         '--header:#ffffff;--on-header:#1b2327;--pattern:#d7e5e2;'
         '--font:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;--radius:10px;'
         '--radius-button:10px;}@media (prefers-color-scheme: dark){:root{--bg:#121719;--card:#1b2225;'
-        '--text:#e7ecea;--muted:#a3b0b3;--border:#7d8a8e;--accent:#599486;--on-accent:#0b0f10;'
-        '--accent-edge:#599486;--link:#599486;--header:#1b2225;--on-header:#e7ecea;--pattern:#263736;}}',
+        '--text:#e7ecea;--muted:#a3b0b3;--border:#7d8a8e;--accent:#499580;--on-accent:#0b0f10;'
+        '--accent-edge:#499580;--link:#499580;--header:#1b2225;--on-header:#e7ecea;--pattern:#233735;}}',
     ),
     "off": (
         '<html lang="en" data-mode="light">',

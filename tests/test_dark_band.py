@@ -199,7 +199,9 @@ def test_out_of_gamut_is_none_and_the_colour_takes_chroma_off():
 # blanked, over the sweep (plain and tinted, both header styles) and the ready-made colours with
 # the glow and with paper: taken at the round's base commit by a script and pasted in.
 LIGHT_BEFORE = "45e5b1494e1d79139484ba82e5abd38aff080cb7c20f5f89f286c6d75fee66aa"
-DARK_REST_BEFORE = "83f2105d7f6b000594c183a53f898cb3c8dafae43acc248ddd4de582c28dc54e"
+# The dark rest re-pinned for Ruling 4701 (round 92): the lifted link, accent and edge, and what
+# follows them; the prototype's digest and the code's agree (Ruling 4760c). 83f2105d… before.
+DARK_REST_BEFORE = "39202681a5b6ded7a12d9a9ce0f0ba76a569c2f2e65f2edb0f181b644a282414"
 
 
 def test_the_light_palettes_and_the_rest_of_the_dark_ones_are_as_before():

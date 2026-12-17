@@ -194,7 +194,8 @@ from itertools import product  # noqa: E402
 
 from tests.test_soft_glow import COLOURS, GLOW_COLOURS, GRID, NEEDS  # noqa: E402
 from theming.palette import (  # noqa: E402
-    BLACK, DARK_BG, LIGHT_BG, TEXT_MIN, UI_MIN, WHITE, _luminance, build_palettes, contrast, mix, step_until,
+    BLACK, DARK_BG, LIGHT_BG, TEXT_MIN, UI_MIN, WHITE, _luminance, build_palettes, contrast, lift_until, mix,
+    step_until,
 )
 
 # (towards, alpha) of the light palette, then the dark one's: the grain's specks and their most.
@@ -244,9 +245,11 @@ def test_every_colour_on_the_page_reads_on_the_grain(accent, second):
         assert palette.bg == plain.bg  # the plain page under the grain
         assert short_of_the_grain(palette, towards, alpha) == []
         # The rule each follows on a plain page, with the grain's strongest pixel as a background
-        # too (Ruling 2322): the link from the club colour, the edges from theirs.
+        # too (Ruling 2322): the link from the club colour, the edges from theirs. On a dark page
+        # the link is lifted in the club's hue and chroma (Ruling 4701).
         backgrounds = [palette.card, palette.bg, extreme(palette, towards, alpha)]
-        assert palette.link == step_until(accent, towards, backgrounds)
+        reach = lift_until(accent, backgrounds) if towards == WHITE else step_until(accent, towards, backgrounds)
+        assert palette.link == reach
         assert palette.text == step_until(plain.text, towards, backgrounds)
         assert palette.muted == step_until(plain.muted, towards, backgrounds)
         assert palette.border == step_until(plain.border, towards, backgrounds, UI_MIN)
@@ -288,11 +291,11 @@ def test_the_default_colour_on_paper():
     plain_light, plain_dark = build_palettes("#1f6f5c")
     assert (extreme(light, BLACK, PAPER_ALPHA[0]), extreme(dark, WHITE, PAPER_ALPHA[1])) == ("#cecdc8", "#34383a")
     assert light == replace(plain_light, muted="#4d595f", border="#6a7478", link="#1b6251", adjusted=True)
-    assert dark == replace(plain_dark, link="#7daba0")
+    assert dark == replace(plain_dark, link="#63ae98")  # #7daba0 before Ruling 4701
     light, dark = build_palettes("#1f4e8c", second="#d52b1e", paper=True)
     plain_light, plain_dark = build_palettes("#1f4e8c", second="#d52b1e")
     assert light == replace(plain_light, muted="#4d595f", border="#6a7478")
-    assert dark == replace(plain_dark, link="#8ba3c3", second_edge="#dd5146")
+    assert dark == replace(plain_dark, link="#70a2e6", second_edge="#dd5146")  # #8ba3c3 before 4701
 
 
 def test_how_many_grid_colours_change():
@@ -342,17 +345,20 @@ ALPINE = {"accent": "#1f4e8c", "second_colour": "#d52b1e", "font": "modern", "he
 # and of their organiser area's CSS, taken before this round by a script and pasted in. Berry's
 # and alpine's six re-pinned for Ruling 3701 (round 82): a diff of all_css() before and after shows
 # only the dark --header and --pattern of their club-colour header changed; the organiser area's
-# are as before.
+# are as before. Default's, berry's and alpine's nine and three re-pinned for Ruling 4701 (round 92,
+# Ruling 4760c): a diff of all_css() shows only the dark --accent, --accent-edge and --link moved
+# (and default's light-header --pattern, a tone of the link); of the organiser area's, only the
+# dark --link-fg, --link-selected-fg and the four --button-*bg, which step from and are the dark link.
 BEFORE = {
-    "default-plain": "bb14fac9337d2877862f3889fa243c535c6ba601a4de9c685b6791f69062a00f",
-    "default-tinted": "4a3dc5d9b71eba721bfbf1aaff7c78875699d3ce42c1c387baebf5ea1219f0f8",
-    "default-glow": "d91fe96ba2ef800f96697ef40c7bafeb619dae5c59da74931f88497a16407ac3",
-    "berry-plain": "8346f32e27eaddf4fe7735cc5103dd7571761227eadc889689ab413494b65393",
-    "berry-tinted": "9e7b9639f5a5419ff85e9869fd34a56d9a199e93ea9b0215ab3861efa9817e64",
-    "berry-glow": "0f1998e266e674b9076c1082d424420855a365906079cf0fa67ab977ee2efecd",
-    "alpine-plain": "7db59a6be116a6286fa3c25fcf9b49c271133fb4ec4dd3235cf95b47fc0d6ff2",
-    "alpine-tinted": "0d832017118c92a64908b59213041cc2a8b6aea4b18870ea45a8a0342435b2bb",
-    "alpine-glow": "6d2b64b05f792daa43e069da962aa7d9a29bdec52b8a5c4cf8d8b2129c5b4aa7",
+    "default-plain": "ebde79a87d041c9a66e937c6a76769d120b6613075e1fd105df42aa43745c291",
+    "default-tinted": "ffd602a0012bc79c7444666dd5490817a790688f1b3aca67fa41440f29afae24",
+    "default-glow": "d66ddace07dc5903244ed28a258f29972c3f151769428cec6f0ee3e894357f46",
+    "berry-plain": "92ec058583a7a8fe083a84fb8b088975c0fb74683e427fa224db3c8a4f6cc85b",
+    "berry-tinted": "0cda8b23c80f07d50b8021c1cc37a691d44ffffd808aad94de89a38e0a7ca799",
+    "berry-glow": "78c2b73003055610c72dc1f85e835cb63be1088f26bac9e1242925ed6b1e25e9",
+    "alpine-plain": "81c8a632607ca2193f3de605aa6f580d4ca227aa67882ff0bef02d4c9699d030",
+    "alpine-tinted": "f50b0b27d84be3a573a17e677aa9972d9c40854e3c76e33d86348b07a97c118f",
+    "alpine-glow": "d9fa82dcfcdb6ed4e12e8cd8206ec408d0c4a24fc206fa9bc2ba5dc2f4ce8fb9",
     "sunny-plain": "bc648ba2b8dc183e61d83e71a3ff23691d8f0a8769273766ed4deb7e848d36de",
     "sunny-tinted": "84f2660e57c5a61e3355928bd7d2adc3e10dbcbf89e288f815f48899c27846e6",
     "sunny-glow": "9315fff502cb45b8b167552b7d45edf1066d71931dce0b22ca2126e341d8c1af",
@@ -361,9 +367,9 @@ BEFORE = {
     "black-glow": "8e9c3125bec15d698afb817b1bf55f0bba6a85a9d07b10ac9645a7b7362c6258",
 }
 ADMIN_BEFORE = {
-    "default": "0715c8d34101120a4b745007cf7fcfe566d6d99b8740c3f5f2efb7890ba2533c",
-    "berry": "1d93cbc692c5f51222dcde907243648b3a7c6a565ee17dc137b7ead757c3a7be",
-    "alpine": "a8c07056e6f0a52561fd5245f5054d42cb848b7ca367ec0ce1ebb8303ec0d812",
+    "default": "f74b6f3f02b3c4adc23a79430305798e54c2140f37b4ac1f188c3b433887f4dd",
+    "berry": "03c8fe7057be5f5e13a243c6467d11166bf19439ffd6216bb4642f8819cd8aa1",
+    "alpine": "7325f7b1a2bc6ca39452a24027812e238cc76bacfb7849d32920d8bd2a91ff6e",
     "sunny": "6421d7b1cd15376cc0d3d21330fd30d85596164d101a2417c345c74cb6861fc4",
     "black": "ffd2819f8837c6bd4ae4b9adf66ea7fae9296e03f83dfcd97a3bc100ceb823b9",
 }

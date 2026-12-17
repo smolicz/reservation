@@ -1063,7 +1063,9 @@ def test_ids_stay_unique_and_every_date_of_a_kind_is_reached(client, seed):
 # round's view, so a change in the view's context would pass unseen. These hashes are of whole
 # pages served by the code before round 63: a checkout of 7e793c6 (`git archive 7e793c6`, the
 # commit before round 63) ran the very programme, clock and masks below and printed the sha256
-# of each page; run here, the code of this round must serve the same bytes.
+# of each page; run here, the code of this round must serve the same bytes. Re-pinned for Ruling
+# 4701 (round 92, Ruling 4760c): the pages at 358c0e0 and after it differ only in the theme's dark
+# --accent, --accent-edge and --link (#599486 became #499580) and --pattern (#263736, #233735).
 
 from hashlib import sha256  # noqa: E402
 
@@ -1073,9 +1075,9 @@ from tests.test_card_style import (  # noqa: E402
 )
 
 PAGES_BEFORE_ROUND_63 = {
-    "home, list, overview": "1dd755eb369f89f63f0dd0d861fd067bceda6e282ebf09ac5c9900788475e526",
-    "home, cards": "0e67db85977cd716fec148d78aec9f46785fb7ccb005e4c9de77b6c72ced2468",
-    "session page": "cf15cd28cfd2bf3a331e02bd68e467ad7d65a3519e4d29c87ffd3b339b4df136",
+    "home, list, overview": "023abc337b55b785929618cdd15e73c0e2316185881b03181d7ae6cf189e0c23",
+    "home, cards": "aa773a0115b2d461426e3ee83e62fbb17647a1e2f5dd9ac1bf7ce43e8a604b38",
+    "session page": "92b5d39a51f9bf87bf30dd93a5e6a17707eb1fe841198ef5a6e25e92466a5ffd",
 }
 NOW_1964 = datetime(2030, 3, 4, 9, 30, tzinfo=ZURICH)  # a Monday morning
 VARYING_1964 = [

@@ -805,8 +805,10 @@ OLD_BAR_RULES = (
     ".coming-up .cu-bar span{display:block;height:100%;background:var(--link-fg)}\n"
 )
 # sha256 of the index as served before this round, from fixed_index() with its pks and token masked.
-# The start page just before round 48 (re-taken when it landed after rounds 44 and 50).
-INDEX_BEFORE = "a703136f3ecafb550ceaf066aa00e6376b20d9772e02d0f9ba05d82b7c303825"
+# The start page just before round 48 (re-taken when it landed after rounds 44 and 50). Re-pinned for
+# Ruling 4701 (round 92, Ruling 4760c): only the organiser area's dark --link-fg, --link-selected-fg
+# (stepped from the dark link) and its four --button-*bg (the dark accent) moved.
+INDEX_BEFORE = "3cee12af34482a1c1a5b43ca69d9c10f67b21d1750325b5e53d237d255c4d5ad"
 
 
 def fixed_index(client):
