@@ -392,8 +392,9 @@ def test_each_session_column_sorts(admin_client):
 
 def test_the_model_keeps_its_order_and_the_list_starts_with_the_coming_sessions(admin_client):
     """The list: coming soonest first, then past latest first (Ruling 3124, round 76); the
-    model's own order is still the latest start first."""
-    starts = local(2030, 3, 14, 15, 0)
+    model's own order is still the latest start first. The coming ones are counted from
+    today, so they stay to come (Ruling 3152c)."""
+    starts = at(30)
     for days, title in ((1, "Middle"), (0, "First"), (2, "Last")):
         sess(starts + timedelta(days=days), title=title)
     for days, title in ((-3, "Past middle"), (-1, "Past latest"), (-9, "Past first")):
@@ -460,18 +461,19 @@ def test_a_session_in_two_categories_counts_once_under_a_category_filter(admin_c
 
 def test_the_date_hierarchy_still_drills_down(admin_client, settings):
     settings.TIME_ZONE = "Europe/Zurich"
-    march = sess(local(2030, 3, 14, 15, 0), title="March one")
+    coming = timezone.localdate().year + 4  # counted from today: always to come (Ruling 3152c)
+    march = sess(local(coming, 3, 14, 15, 0), title="March one")
     make_signup(march)
-    sess(local(2030, 5, 2, 15, 0), title="May one")
-    sess(local(2031, 1, 9, 15, 0), title="Next year")
+    sess(local(coming, 5, 2, 15, 0), title="May one")
+    sess(local(coming + 1, 1, 9, 15, 0), title="Next year")
     top = listing(admin_client)
-    assert "?starts_at__year=2030" in top and "?starts_at__year=2031" in top
-    year = listing(admin_client, data={"starts_at__year": 2030})
+    assert f"?starts_at__year={coming}" in top and f"?starts_at__year={coming + 1}" in top
+    year = listing(admin_client, data={"starts_at__year": coming})
     assert titles(year) == ["March one", "May one"]  # coming, soonest first (Ruling 3124)
     assert "starts_at__month=3" in year and "starts_at__month=5" in year
-    month = listing(admin_client, data={"starts_at__year": 2030, "starts_at__month": 3})
+    month = listing(admin_client, data={"starts_at__year": coming, "starts_at__month": 3})
     assert titles(month) == ["March one"] and "starts_at__day=14" in month
-    day = listing(admin_client, data={"starts_at__year": 2030, "starts_at__month": 3, "starts_at__day": 14})
+    day = listing(admin_client, data={"starts_at__year": coming, "starts_at__month": 3, "starts_at__day": 14})
     assert titles(day) == ["March one"]
     assert row_of(day, march)["places_column"].startswith("2 signed up ")
 

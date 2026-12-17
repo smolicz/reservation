@@ -224,11 +224,15 @@ def test_the_date_hierarchy_stays(admin_client):
     from datetime import datetime
     from zoneinfo import ZoneInfo
 
-    for year, title in ((2030, "Spring"), (2031, "Next spring"), (2031, "Next summer")):
+    from django.utils import timezone
+
+    coming = timezone.localdate().year + 4  # counted from today: always to come (Ruling 3152c)
+    for year, title in ((coming, "Spring"), (coming + 1, "Next spring"), (coming + 1, "Next summer")):
         make_session(title=title, starts_at=datetime(year, 4 if "spring" in title.lower() else 7, 1, 10, tzinfo=ZoneInfo("Europe/Zurich")))
     html = sessions_list(admin_client)
-    assert '<a href="?starts_at__year=2030">2030</a>' in html and '<a href="?starts_at__year=2031">2031</a>' in html
-    assert listed_titles(sessions_list(admin_client, "?starts_at__year=2031")) == ["Next spring", "Next summer"]
+    for year in (coming, coming + 1):
+        assert f'<a href="?starts_at__year={year}">{year}</a>' in html
+    assert listed_titles(sessions_list(admin_client, f"?starts_at__year={coming + 1}")) == ["Next spring", "Next summer"]
 
 
 def test_the_order_costs_no_query(admin_client, django_assert_num_queries):
