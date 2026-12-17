@@ -1,6 +1,6 @@
 {% load i18n %}{% if places_taken is not None %}
 <div class="capacity">
   <p>{% include "signups/icons/users.svg" %}<span>{% blocktranslate with taken=places_taken max=session.max_people %}{{ taken }} of {{ max }} places taken{% endblocktranslate %}</span></p>
-  <div class="bar" aria-hidden="true" style="--fill:{{ capacity_percent }}%"></div>
+  <div class="bar{% if state == "full" %} is-full{% elif state == "open" and places_left <= 3 %} is-few{% endif %}" aria-hidden="true" style="--fill:{{ capacity_percent }}%"></div>
 </div>
 {% endif %}

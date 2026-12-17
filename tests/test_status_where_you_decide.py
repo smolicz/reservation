@@ -123,3 +123,80 @@ def test_the_chips_spacing_is_in_status_css():
 
     assert declarations(".room-chip") == {"margin": "-.75rem 0 1.75rem"}
     assert declarations("#signup .room-chip") == {"margin": ".75rem 0 1rem"}
+
+
+# --- the bar in the status colour (Rulings 4502, 4522, 4541) -------------------------------------
+
+def bar(html: str) -> str:
+    [found] = re.findall(r'<div class="(bar[^"]*)" aria-hidden="true" style="--fill:\d+%"></div>', html)
+    return found
+
+
+@pytest.mark.parametrize("max_people, taken, cls", [
+    (10, 0, "bar"), (10, 6, "bar"), (10, 7, "bar is-few"), (10, 9, "bar is-few"), (4, 4, "bar is-full"),
+])
+def test_the_bar_takes_the_class_of_its_state(client, max_people, taken, cls):
+    assert bar(page(client, a_session(max_people, taken))) == cls
+
+
+def test_a_session_under_way_keeps_the_plain_bar(client):
+    session = a_session(10, 9, starts_at=timezone.now() - timedelta(minutes=30))
+    assert bar(page(client, session)) == "bar"
+
+
+def test_the_preview_has_the_plain_bar(admin_client):
+    html = admin_client.get("/admin/theming/appearance/preview/", {"page": "session"}, **EN).content.decode()
+    assert bar(html) == "bar"
+
+
+def test_the_fills_are_the_status_colours_never_the_club_colour():
+    from tests.test_status_chips import SITE_CSS, declarations
+
+    assert declarations(".bar::before") == {"background": "var(--muted)"}
+    assert declarations(".bar.is-few::before") == {"background": "var(--few-edge)"}
+    assert declarations(".bar.is-full::before") == {"background": "var(--wait-edge)"}
+    # site.css keeps its rule (SHA pin); status.css comes after it and wins on the same weight.
+    assert ".bar::before { content: \"\"; display: block; width: var(--fill); height: 100%; " \
+           "background: var(--accent-edge); border-radius: inherit; }" in SITE_CSS.read_text(encoding="utf-8")
+
+
+ACCENTS_90 = ("#1f6f5c", "#f2c400", "#1f3a5f", "#1d5fa8", "#a23b72", "#f2b705", "#e4572e", "#3d4a5c",
+              "#1f4e8c", "#2e7d32", "#0e6f7c", "#d52b1e", "#6b6b6b", "#ffffff", "#000000", "#7b46b8")
+SECONDS_90 = (None, "#f4a300", "#d52b1e", "#e4572e", "#ffffff", "#000000")
+
+
+def drawn_backgrounds():
+    """(dark, palette, colours drawn behind the bar) for 16 club colours, plain or tinted, plain,
+    glow or paper, six second colours: the page, the card, a glow's box corners, paper's
+    strongest speck."""
+    from theming.palette import BLACK, PAPER_ALPHA, WHITE, _box, build_palettes, mix
+
+    for accent in ACCENTS_90:
+        for tinted in (False, True):
+            for background in ("plain", "glow", "paper"):
+                for second in SECONDS_90:
+                    pair = build_palettes(accent, tinted, False, second, glow=background == "glow",
+                                          paper=background == "paper")
+                    for dark, palette, towards, alpha in zip((False, True), pair, (BLACK, WHITE), PAPER_ALPHA):
+                        drawn = [palette.bg, palette.card]
+                        if palette.glow_a:
+                            drawn += [*_box(palette.glow_a, palette.bg), *_box(palette.glow_b, palette.bg)]
+                        if background == "paper":
+                            drawn.append(mix(towards, palette.bg, alpha))
+                        yield dark, palette, drawn
+
+
+def test_every_fill_reads_at_3_to_1_on_every_background_light_and_dark():
+    """Computed from the palette code, not from fixed numbers (4522): the muted fill is the
+    palette's own, the amber and violet fills status.css's tokens; dark is always dark too."""
+    from tests.test_status_chips import CHOSEN_DARK, LIGHT, status_css, tokens
+    from theming.palette import UI_MIN, contrast
+
+    edges = {dark: tokens(status_css(), CHOSEN_DARK if dark else LIGHT) for dark in (False, True)}
+    lowest = {}
+    for dark, palette, drawn in drawn_backgrounds():
+        for name, fill in (("muted", palette.muted), ("few", edges[dark]["--few-edge"]),
+                           ("wait", edges[dark]["--wait-edge"])):
+            worst = min(contrast(fill, colour) for colour in drawn)
+            lowest[name, dark] = min(lowest.get((name, dark), 99), worst)
+    assert len(lowest) == 6 and min(lowest.values()) >= UI_MIN, lowest

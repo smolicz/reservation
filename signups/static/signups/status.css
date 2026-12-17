@@ -21,3 +21,7 @@
 /* The session page's chip (Rulings 4501, 4521): 8px under the facts, the calendar link 16px under it; in the card 12px under the heading. */
 .room-chip { margin: -.75rem 0 1.75rem; }
 #signup .room-chip { margin: .75rem 0 1rem; }
+/* The capacity bar in the status colour, never the club colour (Rulings 4502, 4522). */
+.bar::before { background: var(--muted); }
+.bar.is-few::before { background: var(--few-edge); }
+.bar.is-full::before { background: var(--wait-edge); }

@@ -64,7 +64,9 @@ def test_the_sheet_reads_no_club_colour():
     """Ruling 3524: nothing in it comes from the club colour or the second colour."""
     css = status_css()
     read = set(re.findall(r"var\((--[\w-]+)", css))
-    assert read <= {"--text", "--border", "--warn", "--warn-bg", "--few-edge", "--wait", "--wait-bg", "--wait-edge"}
+    # The page's grey for a bar with room and a called-off or past date tile (Rulings 4502, 4503).
+    assert read <= {"--text", "--border", "--warn", "--warn-bg", "--few-edge", "--wait", "--wait-bg", "--wait-edge",
+                    "--muted"}
     for name in ("--accent", "--second", "--link", "--accent-edge", "--on-accent", "--on-second", "--glow"):
         assert name not in css
 
