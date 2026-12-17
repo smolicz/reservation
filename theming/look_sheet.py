@@ -149,13 +149,14 @@ def _nudged(drawn: str, chosen: str) -> str | None:
 def button_swatch(theme: Theme, palette, key: str = "buttons") -> Swatch:
     """The main buttons in ``palette`` as round 84's style draws them (Ruling 4123): filled and
     bold the club colour with its text, tinted the tint with its words, outlined a line round the
-    card with the words."""
+    card with the words. Every style names its words' colour (Ruling 4151f)."""
     # Translators: on «Your look on one sheet», the colour of the families' main buttons (Sign up and the like).
     role = _("Buttons")
     style = Appearance.ButtonStyle(theme.buttons).label if theme.buttons != "filled" else ""
     colours = theme.button_colours(palette)
     if colours is None:
-        return Swatch(key, role, palette.accent, on=palette.on_accent, caption=str(style))
+        return Swatch(key, role, palette.accent, on=palette.on_accent, caption=str(style),
+                      extras=[(text_on_it(), palette.on_accent)])
     tint, _hover, ink = colours
     if theme.buttons == "tinted":
         return Swatch(key, role, tint, on=ink, caption=str(style), extras=[(text_on_it(), ink)])

@@ -961,3 +961,19 @@ def test_the_links_on_the_page_and_the_cards_are_marked_used(admin_client):
         text, link = cells[0], cells[1]
         for attributes, cell in (text, link):
             assert "data-used" in attributes and "•" in cell and "used on your pages" in cell, row
+
+
+@pytest.mark.parametrize("buttons", ["filled", "tinted", "outlined", "bold"])
+def test_every_button_style_names_its_text_colour(admin_client, buttons):
+    """Ruling 4151f: «Text on it» with its code for the buttons in every style, light and dark."""
+    theme = theme_from(Appearance(accent="#e4572e", buttons=buttons))
+    swatches = ((by_key(light_swatches(theme))["buttons"], theme.light),
+                (by_key(dark_swatches(theme))["dark-buttons"], theme.dark))
+    for swatch, palette in swatches:
+        words_colour = palette.on_accent if buttons in ("filled", "bold") else theme.button_colours(palette)[2]
+        assert swatch.on == dict(swatch.extras)["Text on it"] == words_colour
+    set_appearance(accent="#e4572e", buttons=buttons)
+    html = sheet(admin_client)
+    for key in ("buttons", "dark-buttons"):
+        block = re.search(rf'<div class="swatch" data-swatch="{key}">(.*?)</div>', html, re.S).group(1)
+        assert re.search(r"<dd>Text on it <code>#[0-9A-F]{6}</code></dd>", block), key
