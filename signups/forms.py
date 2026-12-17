@@ -19,6 +19,7 @@ def too_many(max_people: int) -> str:
                     "This session has %(max)s places in all. Please enter at most %(max)s people.",
                     max_people) % {"max": max_people}
 
+
 # Labels for the − and + buttons that steppers.js puts around each number field.
 STEPPER_LABELS = {
     "adults": (_("Fewer adults"), _("More adults")),

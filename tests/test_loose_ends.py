@@ -21,7 +21,6 @@ from tests.test_organisers_pages_tidy import needs_chromium, site
 pytestmark = pytest.mark.django_db
 ROOT = Path(__file__).resolve().parent.parent
 EN = {"HTTP_ACCEPT_LANGUAGE": "en"}
-DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 
 
 # --- task 2: the capacity bar in forced colours (Rulings 5101, 5127) -----------------------------
