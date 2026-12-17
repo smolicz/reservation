@@ -401,7 +401,7 @@ def test_the_handler_keeps_its_guards():
 
 def test_script_budget_is_fifteen_kilobytes():
     # Round 27 (the second colour's picker and suggestions) raised it from 12288.
-    assert len(SCRIPT.encode()) <= 17000  # Ruling 2365 raised it to 17000; Ruling 1807 (Rulings 915, 1425 and 1347 before)
+    assert len(SCRIPT.encode()) <= 17500  # Ruling 3002 raised it to 17500 (Ruling 2365 to 17000); Ruling 1807 (Rulings 915, 1425 and 1347 before)
 
 
 def test_the_picture_keeps_its_shape_when_the_label_wraps():

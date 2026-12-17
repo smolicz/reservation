@@ -670,4 +670,4 @@ def test_the_script_follows_the_card_style_and_a_ready_made_style_keeps_it():
 def test_the_script_is_pinned_and_within_its_cap():
     data = SCRIPT.read_bytes()
     assert len(data) == 16819 and sha256(data).hexdigest() == SCRIPT_SHA256  # Rulings 2365, 2725, 2750b (Ruling 1850h before)
-    assert len(data) <= 17000  # Ruling 2365 raised it to 17000; Ruling 575; Rulings 915, 1425, 1347 and 1807 raised the cap
+    assert len(data) <= 17500  # Ruling 3002 raised it to 17500 (Ruling 2365 to 17000); Ruling 575; Rulings 915, 1425, 1347 and 1807 raised the cap

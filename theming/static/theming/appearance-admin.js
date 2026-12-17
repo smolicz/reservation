@@ -102,14 +102,20 @@
   const month = form.elements.month_overview; // not a look (Ruling 900)
   const covers = ["cover_style", "cover_tint", "welcome_style"].map((name) => form.elements[name]).filter(Boolean); // not looks (Rulings 1402, 1802, 2702)
   let timer = null;
+  const removeLogo = form.elements.remove_logo;
   let coverUrl = null; // object URL of the chosen cover file; it never leaves the browser
+  let logoUrl = null; // the same for the logo (Ruling 3022)
 
   function previewUrl(frame) {
     const params = new URLSearchParams(looks.map((name) => [name, fields[name].value]));
     params.set("second_colour", second.value);
     params.set("mode", frame.dataset.previewMode);
     params.set("club_name", clubName.value);
-    // The email preview (fit-height) takes only the look and the club name.
+    // A chosen logo wins over the remove tick, as on save.
+    if (logoUrl || removeLogo?.checked) {
+      params.set("logo", logoUrl ? "new" : "none");
+    }
+    // The email preview (fit-height) takes only the look, the club name and the logo.
     if (!frame.hasAttribute("data-fit-height")) {
       params.set("page", page);
       params.set("welcome_text", welcome.value);
@@ -255,9 +261,8 @@
     }
   }
 
-  // Swatches from a picture's URL; revoke is true for an object URL made only for this.
-  // The second colour's suggestions start with the picture's colours.
-  function picked(slot, url, label, revoke) {
+  // Swatches from a picture's URL; the second colour's suggestions start with its colours.
+  function picked(slot, url, label) {
     const mine = ++tokens[slot];
     const img = new Image();
     img.src = url || "";
@@ -270,47 +275,53 @@
     };
     img.decode()
       .then(() => show(mainColours(img, slot === 1)))
-      .catch(() => show([]))
-      .finally(() => revoke && URL.revokeObjectURL(url));
+      .catch(() => show([]));
   }
 
   function logoChosen() {
-    const file = upload.files[0];
-    picked(0, file ? URL.createObjectURL(file) : script.dataset.logoUrl, script.dataset.swatchesLabel, file);
+    picked(0, logoUrl || script.dataset.logoUrl, script.dataset.swatchesLabel);
   }
 
-  // The cover row reuses the preview's object URL, which lives until the file changes.
   // With the remove tick and no new file there is no cover, so no row.
   function coverChosen() {
-    picked(1, coverUrl || (!remove?.checked && script.dataset.coverUrl), script.dataset.coverSwatchesLabel, false);
+    picked(1, coverUrl || (!remove?.checked && script.dataset.coverUrl), script.dataset.coverSwatchesLabel);
   }
 
-  upload.onchange = logoChosen;
+  // One object URL per chosen file, for the previews and the swatches, revoked on change.
+  const fresh = (input, old) => {
+    old && URL.revokeObjectURL(old);
+    return input.files[0] ? URL.createObjectURL(input.files[0]) : null;
+  };
+  upload.onchange = function () {
+    logoUrl = fresh(upload, logoUrl);
+    reloadPreviews();
+    logoChosen();
+  };
   logoChosen();
   coverChosen();
-  // A remove tick restored after a failed save: the first previews still show the cover.
-  if (remove?.checked) {
+  // A remove tick restored after a failed save: the first previews still show the picture.
+  if (remove?.checked || removeLogo?.checked) {
     reloadPreviews();
   }
 
-  // A chosen cover file shows in the previews from an object URL, revoked on change.
   coverUpload?.addEventListener("change", function () {
-    coverUrl && URL.revokeObjectURL(coverUrl);
-    coverUrl = coverUpload.files[0] ? URL.createObjectURL(coverUpload.files[0]) : null;
+    coverUrl = fresh(coverUpload, coverUrl);
     reloadPreviews();
     coverChosen();
   });
+  // The chosen files go where a preview that asks for them drew them (Ruling 3050b).
   for (const frame of frames) {
     frame.addEventListener("load", function () {
-      const img = frame.hasAttribute("data-fit-height") ? null : frame.contentDocument?.querySelector(".cover img");
-      if (img && coverUrl) {
-        img.src = coverUrl;
-      }
+      const doc = frame.contentDocument;
+      const put = (url, ask, places) => url && doc?.location.search.includes(ask) && doc.querySelectorAll(places).forEach((img) => (img.src = url));
+      put(coverUrl, "cover=new", ".cover img");
+      put(logoUrl, "logo=new", frame.hasAttribute("data-fit-height") ? "img" : "[data-pick=logo],.welcome>img");
     });
   }
   for (const field of [focus, remove, alone]) {
     field?.addEventListener("change", reloadPreviews);
   }
+  removeLogo?.addEventListener("change", reloadPreviews);
   month.addEventListener("change", reloadPreviews);
   for (const field of covers) {
     field.addEventListener("change", reloadPreviews);

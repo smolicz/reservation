@@ -282,4 +282,5 @@ def test_page_switch_works_for_view_only_organisers_too():
 
 def test_previews_follow_a_remove_tick_restored_after_a_failed_save():
     script = (ROOT / "theming/static/theming/appearance-admin.js").read_text()
-    assert re.search(r"if \(remove\?\.checked\) \{?\s*reloadPreviews\(\);", script)
+    # The logo's remove tick too (Ruling 3050c).
+    assert re.search(r"if \(remove\?\.checked \|\| removeLogo\?\.checked\) \{?\s*reloadPreviews\(\);", script)

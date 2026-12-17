@@ -390,7 +390,19 @@ def preview_appearance(params) -> Appearance:
         preview.logo_alone = params["logo_alone"] == "1"
     if params.get("month_overview") in ("0", "1"):  # the same for the overview (Ruling 915)
         preview.month_overview = params["month_overview"] == "1"
+    # Ruling 3022: a chosen logo file never reaches the server. With none saved, a stand-in type,
+    # so the header, «Logo only in the header», the welcome card and the cover beside behave as
+    # with a logo; the views draw it transparent and the editor's script puts the file in.
+    if params.get("logo") == "new":
+        preview.logo_type = preview.logo_type or "image/png"
+    elif params.get("logo") == "none":  # «Remove logo» ticked, no file chosen
+        preview.logo_type = ""
     return preview
+
+
+def _logo_url(theme, params):
+    """The logo's address in a preview: transparent for a chosen file (Ruling 3022)."""
+    return BLANK if params.get("logo") == "new" and theme.logo_url else theme.logo_url
 
 
 def _preview_src(base_url: str, params: dict) -> str:
@@ -461,6 +473,7 @@ def home_preview_context(theme, mode: str) -> dict:
 def preview_view(request):
     appearance = preview_appearance(request.GET)
     theme = theme_from(appearance)
+    theme = replace(theme, logo_url=_logo_url(theme, request.GET))
     cover = request.GET.get("cover")
     if cover == "none":
         theme = replace(theme, cover=None)
@@ -490,7 +503,7 @@ def email_preview_view(request):
         "club_name": theme.club_name,
     }
     with translation.override(settings.LANGUAGE_CODE):
-        _subject, html = render_html_email(CONFIRM, context, theme, theme.logo_url)
+        _subject, html = render_html_email(CONFIRM, context, theme, _logo_url(theme, request.GET))
     return HttpResponse(html.strip())
 
 

@@ -693,4 +693,4 @@ def test_the_lines_other_rounds_pin_stay():
 
 def test_the_script_within_its_new_cap():
     data = SCRIPT.read_bytes()
-    assert len(data) <= 17000  # Ruling 2365 raised it to 17000; Ruling 1807 (Ruling 1347 before)
+    assert len(data) <= 17500  # Ruling 3002 raised it to 17500 (Ruling 2365 to 17000); Ruling 1807 (Ruling 1347 before)
