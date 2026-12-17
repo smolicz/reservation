@@ -651,8 +651,8 @@ def test_the_script_sends_the_style_and_follows_it_at_once():
     """Ruling 1424: sent to the page previews, followed at once, guarded for a page without the
     field. Re-pinned by Ruling 1807: one list of the cover's fields, with its colours."""
     script = SCRIPT.read_text(encoding="utf-8")
-    assert ('\n  const covers = ["cover_style", "cover_tint", "welcome_style"].map((name) => form.elements[name])'
-            ".filter(Boolean); // not looks (Rulings 1402, 1802, 2702)\n") in script  # re-pinned by Ruling 2725
+    assert ('\n  const covers = ["cover_style", "cover_tint", "welcome_style", "session_tint"].map((name) => '
+            "form.elements[name]).filter(Boolean); // not looks (Rulings 1402, 1802, 2702)\n") in script  # re-pinned by Rulings 2725, 4241
     pages_only = script[script.index('if (!frame.hasAttribute("data-fit-height")) {\n      params.set("page"'):]
     pages_only = pages_only[:pages_only.index("\n    }\n")]
     assert ('\n      params.set("cover_focus", focus.value);\n'
@@ -668,4 +668,4 @@ def test_the_script_sends_the_style_and_follows_it_at_once():
 
 
 def test_the_script_stays_within_its_new_cap():
-    assert len(SCRIPT.read_bytes()) <= 17550  # Ruling 3052d raised it to 17550 (Ruling 3002 to 17500, Ruling 2365 to 17000); Ruling 1807 (Rulings 1425 and 1347 before)
+    assert len(SCRIPT.read_bytes()) <= 17600  # Ruling 4241 raised it to 17600 (Ruling 3052d to 17550, Ruling 3002 to 17500, Ruling 2365 to 17000); Ruling 1807 (Rulings 1425 and 1347 before)

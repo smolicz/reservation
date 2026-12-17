@@ -1030,3 +1030,111 @@ def test_in_chromium_oklab_mix_is_the_browsers_color_mix():
     for index, (a, b, share) in enumerate(mixes):
         drawn = image.getpixel((index * 10 + 5, 5))
         assert close(drawn, tuple(255 * c for c in oklab_mix(a, b, share)), 2), (a, b, share, drawn)
+
+
+# --- the editor's previews (Rulings 4207, 4233, 4241, 4243; plan task 5) --------------------------
+
+from html import unescape  # noqa: E402
+from urllib.parse import parse_qs, urlsplit  # noqa: E402
+
+from theming.admin import _CHOICES, preview_appearance  # noqa: E402
+
+PREVIEW_URL = "/admin/theming/appearance/preview/"
+EMAIL_PREVIEW_URL = PREVIEW_URL + "email/"
+SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
+
+
+def test_the_preview_checks_it_against_the_three_values():
+    assert _CHOICES["session_tint"] == ["none", "soft", "duo"]
+
+
+def test_the_preview_follows_a_valid_parameter_and_keeps_the_saved_tint_otherwise():
+    assert preview_appearance({}).session_tint == "none"
+    set_appearance(session_tint="soft")
+    assert preview_appearance({}).session_tint == "soft"  # the saved tint
+    for tint in TINTS:
+        assert preview_appearance({"session_tint": tint}).session_tint == tint
+    for odd in ("", "sepia", "DUO", "duo "):
+        assert preview_appearance({"session_tint": odd}).session_tint == "soft", odd
+    assert preview_appearance({"cover_tint": "duo"}).session_tint == "soft"  # the cover's is its own
+    assert stored().session_tint == "soft"  # nothing saved
+
+
+def preview(client, url=PREVIEW_URL, **params):
+    response = client.get(url, params, **EN)
+    assert response.status_code == 200
+    return response.content.decode()
+
+
+@pytest.mark.parametrize("mode", ["light", "dark"])
+def test_the_home_preview_draws_the_chosen_tint(admin_client, mode):
+    """Ruling 4207: the real first sessions, an example's picture among them, in the chosen colours."""
+    set_appearance(layout="cards")  # saved as taken
+    with_picture(make_session(title="Soon", is_example=True))
+    html = preview(admin_client, mode=mode)
+    assert "session-thumb" in html and "pic-colours" not in html and "pic-tint" not in html
+    for tint in ("soft", "duo"):
+        html = preview(admin_client, mode=mode, session_tint=tint)
+        svg = theme_from(preview_appearance({"session_tint": tint})).picture_filters
+        assert html.count(svg) == 1 and SHEET in head(html), tint
+        assert f'<html lang="en" data-mode="{mode}"' in html
+    set_appearance(session_tint="duo")
+    assert SHEET in head(preview(admin_client, mode=mode))  # the saved tint without the parameter
+    assert "pic-colours" not in preview(admin_client, mode=mode, session_tint="none")
+
+
+def test_the_session_page_preview_has_no_picture_to_tint(admin_client):
+    """Ruling 4243: its sample session has no picture, so nothing of this round shows there."""
+    html = preview(admin_client, page="session", session_tint="duo")
+    assert "session-hero" not in html and "pic-colours" not in html and "pic-tint" not in html
+
+
+def test_the_email_preview_ignores_it(admin_client):
+    set_appearance()
+    plain = preview(admin_client, EMAIL_PREVIEW_URL)
+    assert preview(admin_client, EMAIL_PREVIEW_URL, session_tint="duo") == plain
+    assert "pic-" not in plain
+
+
+def preview_sources(html):
+    sources = [unescape(src) for src in re.findall(r'<iframe[^>]*\ssrc="([^"]+)"', html)]
+    pages = [parse_qs(urlsplit(src).query) for src in sources if src.startswith(PREVIEW_URL + "?")]
+    emails = [parse_qs(urlsplit(src).query) for src in sources if src.startswith(EMAIL_PREVIEW_URL + "?")]
+    assert len(pages) == 2 and len(emails) == 1
+    return pages, emails[0]
+
+
+@pytest.mark.parametrize("tint", TINTS)
+def test_the_previews_open_with_the_saved_tint(admin_client, tint):
+    set_appearance(session_tint=tint)
+    pages, email = preview_sources(admin_client.get(CHANGE_URL, **EN).content.decode())
+    assert all(query["session_tint"] == [tint] for query in pages)
+    assert "session_tint" not in email
+
+
+def test_after_a_failed_save_the_previews_open_with_the_typed_tint(admin_client):
+    set_appearance()
+    response = admin_client.post(CHANGE_URL, form_data(session_tint="duo", accent="nonsense"), **EN)
+    assert response.status_code == 200
+    pages, _email = preview_sources(response.content.decode())
+    assert all(query["session_tint"] == ["duo"] for query in pages)
+    assert stored().session_tint == "none"
+
+
+# The one name the script gains (Rulings 4233, 4241): sent with the cover's choices and the
+# welcome's style, and a change reloads the previews as theirs does.
+COVERS = ('\n  const covers = ["cover_style", "cover_tint", "welcome_style", "session_tint"].map((name) => '
+          'form.elements[name]).filter(Boolean); // not looks (Rulings 1402, 1802, 2702)\n')
+
+
+def test_the_script_sends_it_with_the_covers_choices():
+    script = SCRIPT.read_text(encoding="utf-8")
+    assert COVERS in script
+    assert script.count("session_tint") == 1
+    assert "for (const field of covers) {\n        params.set(field.name, field.value);" in script
+    assert "for (const field of covers) {\n    field.addEventListener(\"change\", reloadPreviews);" in script
+
+
+def test_the_script_within_its_new_cap():
+    """Ruling 4241: raised from 17550 for the one name, 16 bytes."""
+    assert len(SCRIPT.read_bytes()) == 17560 <= 17600

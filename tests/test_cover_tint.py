@@ -752,9 +752,10 @@ def test_the_email_preview_ignores_the_tint(admin_client):
 from hashlib import sha256  # noqa: E402
 
 SCRIPT = ROOT / "theming/static/theming/appearance-admin.js"
-# Re-pinned by Ruling 2725: the welcome's style is sent the same way, one more name in the list.
-COVERS = ('\n  const covers = ["cover_style", "cover_tint", "welcome_style"].map((name) => form.elements[name])'
-          '.filter(Boolean); // not looks (Rulings 1402, 1802, 2702)\n')
+# Re-pinned by Ruling 2725: the welcome's style is sent the same way, one more name in the list;
+# and by Ruling 4241 for the session pictures' colours.
+COVERS = ('\n  const covers = ["cover_style", "cover_tint", "welcome_style", "session_tint"].map((name) => '
+          'form.elements[name]).filter(Boolean); // not looks (Rulings 1402, 1802, 2702)\n')
 
 
 def test_the_script_handles_the_cover_fields_as_one_list():
@@ -792,4 +793,4 @@ def test_the_lines_other_rounds_pin_stay():
 
 def test_the_script_within_its_new_cap():
     data = SCRIPT.read_bytes()
-    assert len(data) <= 17550  # Ruling 3052d raised it to 17550 (Ruling 3002 to 17500, Ruling 2365 to 17000); Ruling 1807 (Ruling 1347 before)
+    assert len(data) <= 17600  # Ruling 4241 raised it to 17600 (Ruling 3052d to 17550, Ruling 3002 to 17500, Ruling 2365 to 17000); Ruling 1807 (Ruling 1347 before)

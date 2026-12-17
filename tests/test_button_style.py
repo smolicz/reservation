@@ -898,13 +898,14 @@ LOOKS_LINE = ('const looks = [...names, "heading_font", "card_style", "buttons",
 
 def test_the_editor_script_sends_the_buttons_with_the_look():
     """The one array drives the preview's address, the change listeners and the saved-style and
-    earlier-look buttons; nothing else in the file changes (17544 of 17550 bytes)."""
+    earlier-look buttons; nothing else in the file changes (17544 of 17550 bytes; round 87's name made it
+    17560 of 17600, Ruling 4241)."""
     data = EDITOR_JS.read_bytes()
     text = data.decode()
     assert LOOKS_LINE in text
     assert "// Ready-made styles set the heading font too and carry none of the other eight." in text
-    assert len(data) == 17544 <= 17550
-    assert sha256(data).hexdigest() == "e3125c4997214a2215c73e381d6cd52053e5525ce0ddb50153e0c0ecb47a59d7"
+    assert len(data) == 17560 <= 17600  # Ruling 4241
+    assert sha256(data).hexdigest() == "c241bcbd692538b364383eb3dfaed2d78afb8dd4de4d4dce93437cd25abc2573"  # Ruling 4241
 
 
 # --- try a new look (Ruling 3939) -----------------------------------------------------------------

@@ -629,8 +629,8 @@ def test_the_phone_preview_link_shows_the_saved_style():
 
 # --- the editor's script (Ruling 2725) -----------------------------------------------------------
 
-LIST = ('\n  const covers = ["cover_style", "cover_tint", "welcome_style"].map((name) => form.elements[name])'
-        ".filter(Boolean); // not looks (Rulings 1402, 1802, 2702)\n")
+LIST = ('\n  const covers = ["cover_style", "cover_tint", "welcome_style", "session_tint"].map((name) => '
+        "form.elements[name]).filter(Boolean); // not looks (Rulings 1402, 1802, 2702)\n")  # Ruling 4241
 
 
 def test_the_script_sends_the_style_with_the_covers_choices():
