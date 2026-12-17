@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 07:07+0100\n"
+"POT-Creation-Date: 2026-12-17 08:18+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -1471,6 +1471,7 @@ msgstr "Absage-Aushang für die Tür (A4)"
 msgid "Link"
 msgstr "Link"
 
+#. Translators: said after a colour's code was copied with «Copy» on «Your look on one sheet».
 msgid "Copied"
 msgstr "Kopiert"
 
@@ -3139,6 +3140,170 @@ msgstr ""
 "Der Begrüssungstext ist %(count)s Zeichen lang; auf dem Handy beginnen die "
 "Anlässe dadurch weiter unten. Zwei oder drei Sätze lesen sich am besten."
 
+#. Translators: on «Your look on one sheet», a pair of text and background colours that reads well (4.5:1 and more).
+msgid "good"
+msgstr "gut"
+
+#. Translators: on «Your look on one sheet», a pair of colours that reads only for large text (3:1 to 4.5:1).
+msgid "large text only"
+msgstr "nur für grosse Schrift"
+
+#. Translators: on «Your look on one sheet», a pair of colours that does not read well (below 3:1).
+msgid "too weak"
+msgstr "zu schwach"
+
+#. Translators: on «Your look on one sheet», under a colour the pages draw a little darker than the club chose.
+msgid "Made darker so the text on it stays readable."
+msgstr "Dunkler gemacht, damit der Text darauf gut lesbar bleibt."
+
+#. Translators: on «Your look on one sheet», under a colour the pages draw a little lighter than the club chose.
+msgid "Made lighter so the text on it stays readable."
+msgstr "Heller gemacht, damit der Text darauf gut lesbar bleibt."
+
+#. Translators: on «Your look on one sheet», the colour of the families' main buttons (Sign up and the like).
+#. Translators: the editor's choice of how the main buttons on the families' pages look.
+msgid "Buttons"
+msgstr "Schaltflächen"
+
+#. Translators: on «Your look on one sheet», under a colour swatch: the colour of the text that goes on it, then its code.
+msgid "Text on it"
+msgstr "Text darauf"
+
+#. Translators: on «Your look on one sheet», the club colour exactly as the organiser picked it.
+msgid "Club colour as chosen"
+msgstr "Vereinsfarbe, wie gewählt"
+
+#. Translators: on «Your look on one sheet», the club colour as the pages use it for links and words.
+msgid "Links and words in the club colour"
+msgstr "Links und Wörter in der Vereinsfarbe"
+
+#. Translators: on «Your look on one sheet», under the links' colour when the pages draw it darker than the club chose.
+msgid "Made darker so it stays readable as text on the page."
+msgstr "Dunkler gemacht, damit es als Text auf der Seite gut lesbar bleibt."
+
+#. Translators: on «Your look on one sheet», the colour of the lines round buttons and date tiles.
+msgid "Outlines"
+msgstr "Umrandungen"
+
+msgid "Pattern"
+msgstr "Muster"
+
+#. Translators: a choice for the header band: drawn in the club's second colour (Ruling 4001).
+msgid "Second colour"
+msgstr "Zweite Farbe"
+
+#. Translators: on «Your look on one sheet», under the second colour: the colour of the line round its date tiles, then its code.
+msgid "Outline"
+msgstr "Umrandung"
+
+#. Translators: on «Your look on one sheet», the colour of the page behind the cards.
+msgid "Page background"
+msgstr "Seitenhintergrund"
+
+#. Translators: on «Your look on one sheet», under the page background when the club chose «Paper».
+msgid "With a fine paper grain."
+msgstr "Mit feiner Papierstruktur."
+
+#. Translators: on «Your look on one sheet», the soft glow's colour at the top left of the page.
+msgid "Glow, left"
+msgstr "Leuchten links"
+
+#. Translators: on «Your look on one sheet», the soft glow's colour at the top right of the page.
+msgid "Glow, right"
+msgstr "Leuchten rechts"
+
+#. Translators: on «Your look on one sheet», the colour of the text.
+msgid "Text"
+msgstr "Text"
+
+#. Translators: on «Your look on one sheet», the colour of quieter text, such as dates and hints.
+msgid "Quiet text"
+msgstr "Zurückhaltender Text"
+
+#. Translators: on «Your look on one sheet», the colour of thin lines and the borders of fields.
+msgid "Lines and borders"
+msgstr "Linien und Rahmen"
+
+#. Translators: on «Your look on one sheet», under the club colour when the pages never change it.
+msgid "The pages draw this colour as chosen."
+msgstr "Die Seiten zeigen diese Farbe, wie sie gewählt wurde."
+
+#. Translators: on «Your look on one sheet», under a colour the dark pages draw lighter than the club chose.
+msgid "Made lighter for dark pages."
+msgstr "Für dunkle Seiten aufgehellt."
+
+#. Translators: on «Your look on one sheet», a column of the contrast table: the pages' text colour.
+msgid "Page text"
+msgstr "Seitentext"
+
+#. Translators: on «Your look on one sheet», a column of the contrast table: text in the club colour, as links are.
+msgid "Club-colour text"
+msgstr "Text in Vereinsfarbe"
+
+#. Translators: on «Your look on one sheet», a column of the contrast table: white text.
+msgid "White"
+msgstr "Weiss"
+
+#. Translators: on «Your look on one sheet», a column of the contrast table: very dark (nearly black) text.
+msgid "Dark"
+msgstr "Dunkel"
+
+#. Translators: on «Your look on one sheet», the font used for both the text and the headings.
+msgid "Text and headings"
+msgstr "Text und Überschriften"
+
+#. Translators: on «Your look on one sheet», the font used for the headings.
+msgid "Headings"
+msgstr "Überschriften"
+
+#. Translators: on «Your look on one sheet», a download: the icon phones show on their home screen.
+msgid "Home-screen icon, 512 px"
+msgstr "Symbol für den Startbildschirm, 512 px"
+
+#. Translators: on «Your look on one sheet», a download: the icon an iPhone shows on its home screen.
+msgid "iPhone, 180 px"
+msgstr "iPhone, 180 px"
+
+#. Translators: on «Your look on one sheet», how round the buttons' corners are with «Round» corners.
+msgid "fully round"
+msgstr "ganz rund"
+
+#. Translators: on «Your look on one sheet»; %(corners)s is the corners' choice («Soft»), the others sizes such as «10 px».
+#, python-format
+msgid "%(corners)s: cards %(card)s, buttons %(button)s"
+msgstr "%(corners)s: Karten %(card)s, Schaltflächen %(button)s"
+
+#. Translators: on «Your look on one sheet», the header band's lower edge when it is a straight line.
+msgid "Straight edge"
+msgstr "Gerader Rand"
+
+#. Translators: on «Your look on one sheet» while a planned style is worn. %(date)s is the plan's last day.
+#, python-format
+msgid ""
+"Until %(date)s the site shows the style “%(name)s”. This sheet shows your "
+"own look."
+msgstr ""
+"Bis %(date)s zeigt die Website den Stil «%(name)s». Dieses Blatt zeigt Ihr "
+"eigenes Erscheinungsbild."
+
+#. Translators: on «Your look on one sheet», the heading over the light colours (pages, print and emails).
+msgid "On the pages and on paper"
+msgstr "Auf den Seiten und auf Papier"
+
+msgid "On dark screens"
+msgstr "Auf dunklen Bildschirmen"
+
+#. Translators: on «Your look on one sheet», the heading over the light colours of a club whose pages are always dark.
+msgid "On paper and in emails"
+msgstr "Auf Papier und in E-Mails"
+
+msgid "On the pages"
+msgstr "Auf den Seiten"
+
+#. Translators: on «Your look on one sheet», a sample line written in each of the club's fonts.
+msgid "Games afternoon for young and old"
+msgstr "Spielnachmittag für Jung und Alt"
+
 msgid "Enter a colour as six hex digits, for example #1f6f5c."
 msgstr ""
 "Geben Sie die Farbe als sechsstelligen Hex-Code ein, zum Beispiel #1f6f5c."
@@ -3243,10 +3408,6 @@ msgstr "Hochgleiten"
 msgid "Light"
 msgstr "Hell"
 
-#. Translators: a choice for the header band: drawn in the club's second colour (Ruling 4001).
-msgid "Second colour"
-msgstr "Zweite Farbe"
-
 msgid "No pattern"
 msgstr "Kein Muster"
 
@@ -3342,9 +3503,6 @@ msgstr ""
 msgid "The band at the top of every page."
 msgstr "Das Band zuoberst auf jeder Seite."
 
-msgid "Pattern"
-msgstr "Muster"
-
 msgid ""
 "A quiet pattern at the end of the header band, in a tone of its own colour. "
 "It fades out towards the club name."
@@ -3360,10 +3518,6 @@ msgstr "Rand der Kopfzeile"
 #. band is in the club colour or in the second colour, not with the light header.
 msgid "Seen with the header in the club colour or the second colour."
 msgstr "Sichtbar bei der Kopfzeile in Vereinsfarbe oder zweiter Farbe."
-
-#. Translators: the editor's choice of how the main buttons on the families' pages look.
-msgid "Buttons"
-msgstr "Schaltflächen"
 
 msgid "How the main buttons look on the families' pages."
 msgstr "Wie die Hauptschaltflächen auf den Seiten der Familien aussehen."
@@ -3567,6 +3721,11 @@ msgstr "Gelöscht:"
 msgid "Unknown content"
 msgstr "Unbekannter Inhalt"
 
+#. Translators: on «Your look on one sheet», the name of a Copy button for screen readers: %(code)s is a colour code such as #1F6F5C, %(role)s what it is used for.
+#, python-format
+msgid "Copy %(code)s (%(role)s)"
+msgstr "%(code)s kopieren (%(role)s)"
+
 msgid "Pick the club colour"
 msgstr "Vereinsfarbe auswählen"
 
@@ -3589,6 +3748,11 @@ msgstr "%%s als zweite Farbe verwenden"
 
 msgid "Suggestions:"
 msgstr "Vorschläge:"
+
+#. Translators: a link at the top of the Appearance editor to a printable page with the club's saved colours, fonts, logo and shapes, for helpers who make flyers.
+#. Translators: the name of the toolbar above «Your look on one sheet», for screen readers.
+msgid "Look on one sheet"
+msgstr "Erscheinungsbild auf einem Blatt"
 
 #. Translators: the heading of a box of tips at the top of the Appearance editor, about the club's saved look and coming sessions.
 msgid "Tips for your page"
@@ -3686,6 +3850,137 @@ msgstr ""
 
 msgid "Back to the appearance"
 msgstr "Zurück zum Erscheinungsbild"
+
+#. Translators: the title of a printable page in the organiser area with the club's colours, fonts, logo and shapes, for helpers who make flyers and posters.
+msgid "Your look on one sheet"
+msgstr "Ihr Erscheinungsbild auf einem Blatt"
+
+#. Translators: under the title «Your look on one sheet». %(club)s is the club's name, %(date)s today's date.
+#, python-format
+msgid ""
+"The saved look of %(club)s as of %(date)s. For flyers, posters and pictures "
+"made elsewhere."
+msgstr ""
+"Das gespeicherte Erscheinungsbild von %(club)s, Stand %(date)s. Für Flyer, "
+"Plakate und Bilder, die anderswo entstehen."
+
+#. Translators: under the title «Your look on one sheet»: the sheet shows the saved look, not the editor's unsaved changes.
+msgid "Changes you have not saved are not on this sheet."
+msgstr ""
+"Änderungen, die Sie noch nicht gespeichert haben, stehen nicht auf diesem "
+"Blatt."
+
+#. Translators: on «Your look on one sheet», under the colours: a print shop turns screen colours into printing inks itself.
+msgid ""
+"Print shops convert these colours with their own profile. Give them the HEX "
+"code and ask for a test print."
+msgstr ""
+"Druckereien rechnen diese Farben mit ihrem eigenen Profil um. Geben Sie "
+"ihnen den HEX-Code und bitten Sie um einen Probedruck."
+
+#. Translators: on «Your look on one sheet», the heading of a table: which text colours read well on which background colours.
+msgid "Text on colour"
+msgstr "Text auf Farbe"
+
+#. Translators: on «Your look on one sheet», the explanation above the contrast table. In German write the number with a comma: 4,5.
+msgid "Contrast of text on colour, from 1 to 21. 4.5 and more reads well."
+msgstr "Kontrast von Text auf Farbe, von 1 bis 21. Ab 4,5 gut lesbar."
+
+#. Translators: on «Your look on one sheet», the key under the contrast table: the dot marks the pairs of colours the club's pages use.
+msgid "used on your pages"
+msgstr "auf Ihren Seiten verwendet"
+
+#. Translators: on «Your look on one sheet», under the contrast table: what «large text» means.
+msgid "Large text is 24 px or 19 px bold and up."
+msgstr "Grosse Schrift ist ab 24 px oder 19 px fett."
+
+#. Translators: on «Your look on one sheet», the heading over the club's fonts.
+msgid "Fonts"
+msgstr "Schriften"
+
+#. Translators: on «Your look on one sheet», before the address where a font's files can be had.
+msgid "Where to get it:"
+msgstr "Bezugsquelle:"
+
+#. Translators: on «Your look on one sheet»: the font's licence; it links to the licence's text. Write «License» as the licence's own name is written in German.
+msgid "Licence: SIL Open Font Licence 1.1"
+msgstr "Lizenz: SIL Open Font License 1.1"
+
+#. Translators: on «Your look on one sheet», about the font «Standard»: each phone and computer shows its own.
+msgid "The device's own font. Nothing to install."
+msgstr "Die Schrift des jeweiligen Geräts. Nichts zu installieren."
+
+#. Translators: on «Your look on one sheet», about the font «Standard»: what to use for flyers.
+msgid "For print, a similar plain font such as Arial."
+msgstr "Für den Druck eine ähnlich schlichte Schrift wie Arial."
+
+#. Translators: on «Your look on one sheet», a size step of the club's pages: the page's title.
+msgid "Heading"
+msgstr "Überschrift"
+
+#. Translators: on «Your look on one sheet»; %(size)s and %(phone)s are numbers of pixels.
+#, python-format
+msgid "%(size)s px, bold (%(phone)s px on phones)"
+msgstr "%(size)s px, fett (%(phone)s px auf Handys)"
+
+#. Translators: on «Your look on one sheet», a size step of the club's pages: the headings of the parts of a page.
+msgid "Subheading"
+msgstr "Zwischenüberschrift"
+
+#. Translators: on «Your look on one sheet»; %(size)s is a number of pixels.
+#, python-format
+msgid "%(size)s px, bold"
+msgstr "%(size)s px, fett"
+
+#. Translators: on «Your look on one sheet» when the club chose the larger text size; «Larger» is the editor's choice of «Text size»; the numbers are pixels.
+#, python-format
+msgid ""
+"With the text size “Larger”: heading %(heading)s px, subheading "
+"%(subheading)s px, text %(text)s px."
+msgstr ""
+"Mit der Schriftgrösse «Grösser»: Überschrift %(heading)s px, "
+"Zwischenüberschrift %(subheading)s px, Text %(text)s px."
+
+#. Translators: on «Your look on one sheet», the heading over the club's logo and its home-screen icon.
+msgid "Logo and icon"
+msgstr "Logo und Symbol"
+
+#. Translators: on «Your look on one sheet», under the logo drawn on the page's background colour.
+msgid "On the page"
+msgstr "Auf der Seite"
+
+#. Translators: on «Your look on one sheet», under the logo drawn on the header in the club's second colour.
+msgid "On the second colour"
+msgstr "Auf der zweiten Farbe"
+
+#. Translators: on «Your look on one sheet», under the logo drawn on the club colour.
+msgid "On the club colour"
+msgstr "Auf der Vereinsfarbe"
+
+#. Translators: on «Your look on one sheet», under the logo drawn on a dark page.
+msgid "On a dark page"
+msgstr "Auf einer dunklen Seite"
+
+#. Translators: on «Your look on one sheet», under the logo on the club colour: the pages put it on a small white background.
+msgid "The logo sits on a white plate here, as on the pages."
+msgstr "Das Logo steht hier auf einer weissen Fläche, wie auf den Seiten."
+
+#. Translators: on «Your look on one sheet», a download link. %(format)s is PNG, JPEG or WebP; %(size)s its pixels and size, such as «400 × 200 px, 31 KB».
+#, python-format
+msgid "Download the logo (%(format)s, %(size)s)"
+msgstr "Logo herunterladen (%(format)s, %(size)s)"
+
+#. Translators: on «Your look on one sheet» without a logo; a link to the editor's logo field follows.
+msgid "No logo uploaded yet."
+msgstr "Noch kein Logo hochgeladen."
+
+#. Translators: on «Your look on one sheet», under the icons while a planned style is worn: the icons are the planned style's.
+msgid "As the site shows it today."
+msgstr "So zeigt es die Website heute."
+
+#. Translators: on «Your look on one sheet», the heading over the corners, cards, buttons and header, each drawn small.
+msgid "Shapes"
+msgstr "Formen"
 
 msgid "This preview has ended."
 msgstr "Diese Vorschau ist abgelaufen."

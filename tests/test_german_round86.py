@@ -11,7 +11,7 @@ from tests.test_appearance_admin import CHANGE_URL, set_appearance
 from tests.test_look_on_one_sheet import URL, WORST, codes, on_sheet, with_logo, words
 from tests.test_organisers_pages_tidy import needs_chromium
 
-pytestmark = [pytest.mark.django_db, pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 
 TITLE = "Ihr Erscheinungsbild auf einem Blatt"
@@ -93,7 +93,7 @@ GERMAN = {
     "On the club colour": "Auf der Vereinsfarbe",
     "On the second colour": "Auf der zweiten Farbe",
     "On a dark page": "Auf einer dunklen Seite",
-    "The logo sits on a white plate here, as on the pages.": "Das Logo liegt hier auf einer weissen Platte, wie auf den Seiten.",
+    "The logo sits on a white plate here, as on the pages.": "Das Logo steht hier auf einer weissen Fläche, wie auf den Seiten.",
     "No logo uploaded yet.": "Noch kein Logo hochgeladen.",
     "Home-screen icon, 512 px": "Symbol für den Startbildschirm, 512 px",
     "iPhone, 180 px": "iPhone, 180 px",
