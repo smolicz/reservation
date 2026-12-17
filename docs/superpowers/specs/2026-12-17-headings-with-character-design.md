@@ -578,3 +578,8 @@ programme, share pictures, link cards, icons.
 - **4370l — the field's place.** In the model and the form's `Meta.fields` it follows `buttons`
   (as it ends `LOOK` and the look code); the editor shows it in Letters after «Font for
   headings», which the fieldset decides.
+- **4370m – Merged with round 86's review (main session).** Round 86's review (Ruling 4151a)
+  landed first: the body's text is 17 px, and with Larger the larger sizes are the main line and
+  the standard sizes the note («With the text size “Standard”: …»). `font_sizes` keeps both: the
+  chosen heading style's steps, at the club's own text size, with the standard ones under
+  `standard`. tests/test_heading_style.py expects 17 px text and that note.

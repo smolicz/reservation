@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 09:32+0100\n"
+"POT-Creation-Date: 2026-12-17 09:51+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -2600,6 +2600,21 @@ msgctxt "earlier look"
 msgid "Paper background"
 msgstr "Papierhintergrund"
 
+#. Translators: an earlier look's page titles and session names look as usual.
+msgctxt "earlier look"
+msgid "Standard headings"
+msgstr "Normale Überschriften"
+
+#. Translators: an earlier look's page titles and session names are larger and heavier.
+msgctxt "earlier look"
+msgid "Large headings"
+msgstr "Grosse Überschriften"
+
+#. Translators: an earlier look's page titles and session names are in capital letters.
+msgctxt "earlier look"
+msgid "Headings in capitals"
+msgstr "Überschriften in Grossbuchstaben"
+
 msgctxt "earlier look"
 msgid "Square corners"
 msgstr "Ecken eckig"
@@ -3299,6 +3314,8 @@ msgid "Text and headings"
 msgstr "Text und Überschriften"
 
 #. Translators: on «Your look on one sheet», the font used for the headings.
+#. Translators: the editor's choice of how the page titles and session names look, beside «Font for headings».
+#. Translators: on «Your look on one sheet», before the editor's choice for the headings («Standard», «Large» or «Capitals»), as the editor's label «Headings».
 msgid "Headings"
 msgstr "Überschriften"
 
@@ -3491,6 +3508,14 @@ msgctxt "button style"
 msgid "Tinted"
 msgstr "Getönt"
 
+#. Translators: a style for the headings: larger and heavier.
+msgid "Large"
+msgstr "Gross"
+
+#. Translators: a style for the headings: capital letters.
+msgid "Capitals"
+msgstr "Grossbuchstaben"
+
 msgid "List"
 msgstr "Liste"
 
@@ -3567,6 +3592,11 @@ msgstr "Sichtbar bei der Kopfzeile in Vereinsfarbe oder zweiter Farbe."
 
 msgid "How the main buttons look on the families' pages."
 msgstr "Wie die Hauptschaltflächen auf den Seiten der Familien aussehen."
+
+#. Translators: the help under «Headings»: «session names» are the titles of the club's sessions (Anlässe).
+msgid "How page titles and session names look on the families' pages."
+msgstr ""
+"Wie Seitentitel und Namen der Anlässe auf den Seiten der Familien aussehen."
 
 msgid "Layout of the home page"
 msgstr "Darstellung der Startseite"
@@ -3971,6 +4001,16 @@ msgstr "Für den Druck eine ähnlich schlichte Schrift wie Arial."
 msgid "Heading"
 msgstr "Überschrift"
 
+#. Translators: on «Your look on one sheet» with the headings «Large»; %(size)s and %(phone)s are numbers of pixels.
+#, python-format
+msgid "%(size)s px, extra bold (%(phone)s px on phones)"
+msgstr "%(size)s px, extrafett (%(phone)s px auf Handys)"
+
+#. Translators: on «Your look on one sheet» with the headings «Capitals»: the titles are written in capital letters; %(size)s and %(phone)s are numbers of pixels.
+#, python-format
+msgid "%(size)s px, extra bold, in capitals (%(phone)s px on phones)"
+msgstr "%(size)s px, extrafett, in Grossbuchstaben (%(phone)s px auf Handys)"
+
 #. Translators: on «Your look on one sheet»; %(size)s and %(phone)s are numbers of pixels.
 #, python-format
 msgid "%(size)s px, bold (%(phone)s px on phones)"
@@ -3979,6 +4019,16 @@ msgstr "%(size)s px, fett (%(phone)s px auf Handys)"
 #. Translators: on «Your look on one sheet», a size step of the club's pages: the headings of the parts of a page.
 msgid "Subheading"
 msgstr "Zwischenüberschrift"
+
+#. Translators: on «Your look on one sheet» with the headings «Large»; %(size)s is a number of pixels.
+#, python-format
+msgid "%(size)s px, extra bold"
+msgstr "%(size)s px, extrafett"
+
+#. Translators: on «Your look on one sheet» with the headings «Capitals»: the headings are written in capital letters; %(size)s is a number of pixels.
+#, python-format
+msgid "%(size)s px, extra bold, in capitals"
+msgstr "%(size)s px, extrafett, in Grossbuchstaben"
 
 #. Translators: on «Your look on one sheet»; %(size)s is a number of pixels.
 #, python-format

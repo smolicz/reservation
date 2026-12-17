@@ -13,7 +13,7 @@ from tests.test_look_on_one_sheet import URL as SHEET_URL
 from theming.admin import _DIFFERENCES
 from theming.models import Appearance, EarlierLook
 
-pytestmark = [pytest.mark.django_db, pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 LABEL = "Überschriften"
 HELP = "Wie Seitentitel und Namen der Anlässe auf den Seiten der Familien aussehen."
