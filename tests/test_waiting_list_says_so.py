@@ -524,3 +524,65 @@ def test_the_editors_preview_without_the_title_given_falls_back_to_the_title():
     context = {"signup": signup, "session": signup.session, "urls": None, "club_name": "Club"}
     subject, _html = messages.render_html_email(messages.CONFIRM, context, current_theme(), None)
     assert subject == "Please confirm your sign-up: Play afternoon"
+
+
+# --- «My sign-ups» (Rulings 4407, 4431) --------------------------------------------------------
+
+WAIT_STATE = "Waiting list · not confirmed yet"
+
+
+def my_signups_entries():
+    """A place, a pending party that fits, one that would wait, one on a session without a
+    maximum, and one on the waiting list, all of one address, by date."""
+    address = "anna@example.ch"
+    start = (timezone.now() + timedelta(days=3)).replace(microsecond=0)
+
+    def on(day, title, max_people):
+        at = start + timedelta(days=day)
+        return make_session(title=title, starts_at=at, ends_at=at + timedelta(hours=2), max_people=max_people)
+
+    full = on(1, "Forest morning", 2)
+    make_signup(full, adults=1, children=0)
+    roomy = on(2, "Gym hour", 10)
+    gone = on(3, "Craft hour", 2)
+    make_signup(gone, adults=2, children=0)
+    return [
+        make_signup(on(0, "Play afternoon", 4), email=address, status=Signup.Status.CONFIRMED),
+        make_signup(full, email=address, status=Signup.Status.PENDING, adults=1, children=1),  # would wait
+        make_signup(roomy, email=address, status=Signup.Status.PENDING),  # fits
+        make_signup(on(2, "Open day", None), email=address, status=Signup.Status.PENDING),  # no maximum
+        make_signup(gone, email=address, status=Signup.Status.WAITING, adults=1, children=0),
+    ]
+
+
+def test_my_signups_says_waiting_list_for_a_pending_sign_up_that_would_wait(settings):
+    from tests.test_email_html import Tags
+
+    entries = my_signups_entries()
+    message = messages.build_my_signups(entries, 0, "en")
+    play, waits, fits, open_day, waiting = entries
+    urls = [f"{settings.SITE_URL}/{kind}/{signup.token}/" for kind, signup in
+            (("m", play), ("c", waits), ("c", fits), ("c", open_day), ("m", waiting))]
+    labels = ["Change or deregister", "Join the waiting list", "Confirm sign-up", "Confirm sign-up",
+              "Change or leave the waiting list"]
+    assert [(b["href"], b["text"].strip()) for b in Tags(message.html).buttons()] == list(zip(urls, labels))
+    for part in (message.body, message.html):
+        assert part.count(WAIT_STATE) == 1 and part.count("Not confirmed yet") == 2
+        assert part.index("Forest morning") < part.index(WAIT_STATE) < part.index("Gym hour")
+    assert f"{WAIT_STATE}\nJoin the waiting list: {urls[1]}\n" in message.body
+    assert f"Not confirmed yet\nConfirm sign-up: {urls[2]}\n" in message.body
+    assert "On the waiting list: 1\nChange or leave the waiting list" in message.body
+
+
+def test_a_pending_entry_with_a_maximum_costs_one_sum():
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    play, waits, fits, open_day, waiting = my_signups_entries()
+    messages.build_my_signups([play], 0, "en")  # the theme is read once and kept
+    with CaptureQueriesContext(connection) as without:
+        messages.build_my_signups([play, open_day], 0, "en")
+    with CaptureQueriesContext(connection) as with_two:
+        messages.build_my_signups([play, waits, fits, open_day], 0, "en")
+    assert len(with_two) == len(without) + 2
+    assert all("SUM" in q["sql"].upper() for q in with_two.captured_queries[-2:])

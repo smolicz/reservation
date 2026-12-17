@@ -161,9 +161,21 @@ class Entry:
 
 
 def _entry(signup) -> Entry:
-    """Call inside the language override. A waiting sign-up costs one COUNT (Ruling 1214)."""
+    """Call inside the language override. A waiting sign-up costs one COUNT (Ruling 1214), a
+    pending one on a session with a maximum one SUM (Ruling 4431)."""
+    from signups.services import would_wait  # services imports this module
+
     urls = signup_urls(signup)
     if signup.status == Signup.Status.PENDING:
+        if would_wait(signup):
+            # Confirming puts the party on the waiting list: the email says so, and its button is
+            # named as the confirmation email's (Ruling 4407).
+            return Entry(
+                signup, urls.confirm, gettext("Join the waiting list"),
+                # Translators: in the «My sign-ups» email and on the page to change a sign-up, a sign-up not
+                # confirmed yet whose party does not fit the places left: confirming puts it on the waiting list.
+                gettext("Waiting list · not confirmed yet"),
+            )
         return Entry(signup, urls.confirm, gettext("Confirm sign-up"), gettext("Not confirmed yet"))
     if signup.status == Signup.Status.WAITING:
         return Entry(
