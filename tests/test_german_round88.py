@@ -82,7 +82,28 @@ def test_the_sheet_names_the_headings_in_german(admin_client, style, german):
             " Zwischenüberschrift:", " · Zwischenüberschrift:")
 
 
+# The ten msgids round 88 added (Rulings 4348, 4370g): (context, msgid). «Headings» and «Standard»
+# were there before.
+NEW_MSGIDS = [
+    (None, "How page titles and session names look on the families' pages."),
+    (None, "Large"),
+    (None, "Capitals"),
+    ("earlier look", "Standard headings"),
+    ("earlier look", "Large headings"),
+    ("earlier look", "Headings in capitals"),
+    (None, "%(size)s px, extra bold (%(phone)s px on phones)"),
+    (None, "%(size)s px, extra bold, in capitals (%(phone)s px on phones)"),
+    (None, "%(size)s px, extra bold"),
+    (None, "%(size)s px, extra bold, in capitals"),
+]
+
+
 def test_no_sharp_s():
+    """Ruling 4371d: the ten new translations as the catalogue has them, Swiss «ss» throughout."""
     with translation.override("de"):
-        words = [LABEL, HELP, *(label for _value, label in STYLES), *LABELS.values(), *SIZES.values()]
-        assert all("ß" not in word for word in words)
+        german = [translation.pgettext(context, msgid) if context else translation.gettext(msgid)
+                  for context, msgid in NEW_MSGIDS]
+    assert len(set(german)) == len(NEW_MSGIDS)
+    for (_context, msgid), words in zip(NEW_MSGIDS, german, strict=True):
+        assert words != msgid, msgid  # translated
+        assert "ß" not in words, (msgid, words)
