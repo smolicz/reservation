@@ -385,7 +385,10 @@ form, and **See the previews** at the top jumps there.
    with the question above the table.
 8. Sign up so that three places or fewer are left.
    **Expect:** on the home page the session's «places left» chip turns amber, with a
-   warning sign; with more places it is a plain outline with the people icon.
+   warning sign; with more places it is a plain outline with the people icon. The
+   session's page shows the same chip under the date and under **Sign up** in the card,
+   and its bar under «… of … places taken» turns amber (grey with more places, never the
+   club colour).
    Fill the session (maximum 4), then sign up once more.
    **Expect:** the form is now headed **Waiting list**, with the sentence about how a
    freed place is given right under that heading, inside the card (on a computer too).
@@ -402,8 +405,10 @@ form, and **See the previews** at the top jumps there.
    page with the amber «Waiting for confirmation» and **Confirm sign-up**; with a session
    of the same title on another date, the confirmation email's subject ends with the
    date.)
-   On the home page the chip says «Full, waiting list open» in violet with a clock, and
-   the page of the waiting sign-up «On the waiting list» in the same violet. Choose an
+   On the home page the chip says «Full, waiting list open» in violet with a numbered
+   list, as it does under the date on the session's page, whose bar is violet too (the
+   card says it in words), and the page of the waiting sign-up says «On the waiting
+   list» in the same violet with the same list. Choose an
    amber, a green and a red club colour in turn: the three chips keep their colours,
    and «Today» («Heute») is a bold word with a calendar, never a filled pill.
    Deregister one of the families: the first waiting family moves up and gets an email.
@@ -460,7 +465,16 @@ form, and **See the previews** at the top jumps there.
    and save.
    **Expect:** «The families were not told (only a correction).», and no email in the
    terminal.
-7. On the session's page, **Call off session …** (the red button at the top). Write a
+7. Open **Sessions** («Anlässe»), then the start page.
+   **Expect:** **Add session** («Anlass hinzufügen») is the first button above the list,
+   coloured like **Save** (the club colour in dark mode); the three others stay grey. Your
+   full session says «Full, waiting list open» in violet under its place, one with three
+   places or fewer «… places left» in amber, and the bar under its «… of … places taken»
+   takes that colour; every other bar is grey, never the link colour. **Coming up** on the
+   start page shows the same chips beside the titles. Move one of the series' dates to
+   yesterday and save: the list says «Has taken place», and on the families' page its
+   date is a grey outline and «This session has taken place.» has a flag, not a clock.
+8. On the session's page, **Call off session …** (the red button at the top). Write a
    reason, for example «No forest afternoon today because of the snow.», and confirm.
    **Expect:** the page first says how many families get an email and names those
    without an address. After confirming: «Called off. … told by email.»; an email to
@@ -468,8 +482,10 @@ form, and **See the previews** at the top jumps there.
    been cancelled.» on the families' session page and on the page their email links
    to; the session's page offers a **Cancellation notice for the door**, and its card says
    «Called off on …» with the reason and keeps only **Poster** and **Attendance list**.
-   Selecting sessions in the list and **Cancel selected sessions** asks the same question.
-8. On the start page, **Remove examples**.
+   The sessions list says «Cancelled» in red, and the families' page shows the date in
+   grey. Selecting sessions in the list and **Cancel selected sessions** asks the same
+   question.
+9. On the start page, **Remove examples**.
    **Expect:** a confirmation page listing the example sessions; after confirming only your
    own session is left.
 

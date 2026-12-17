@@ -39,11 +39,16 @@ so a family who came from a shared link sees what else is on.
 Every session in a list says whether a family can still come, the same way
 whatever the club's colour: places free in a plain outline with the people
 icon, three places or fewer in amber with a warning sign, a full session in
-violet with a clock («Full, waiting list open»). «Today» and «Tomorrow» are
-words in the text colour with a calendar, «Happening now» with a clock: labels,
-not buttons. The home page, the spotlight, the date chips and **More sessions**
-all show it; the page of a sign-up on the waiting list says «On the waiting
-list» in the same violet.
+violet with a numbered list («Full, waiting list open»). «Today» and
+«Tomorrow» are words in the text colour with a calendar, «Happening now» with
+a clock: labels, not buttons. The home page, the spotlight, the date chips and
+**More sessions** all show it, and so does the session page, under the date
+and in the sign-up card, where the bar of places taken is grey, amber or
+violet too, never the club's colour. The page of a sign-up on the waiting list
+says «On the waiting list» in the same violet; one not confirmed yet says
+«Waiting for confirmation» in amber with an hourglass. A session called off
+or over shows its date in grey, and one that has taken place says so with a
+flag: the clock only ever means a time.
 
 A family that can no longer find its emails asks for them again on **My
 sign-ups** (`/my/`, linked at the bottom of every page): it types its email
@@ -236,7 +241,13 @@ payments online, families are not moved up automatically; see
 
 The organiser area's start page shows what is **coming up**: the next five
 sessions, how full each one is, sign-ups not yet confirmed, and links to
-**Share**, the **Poster**, the **Attendance list** and **Copy**.
+**Share**, the **Poster**, the **Attendance list** and **Copy**. A session the
+families see as full or with three places or fewer left carries their words
+there too, «Full, waiting list open» in violet or «3 places left» in amber,
+and its bar takes that colour; every other bar is grey. The sessions list and
+a session's own page say the same, with «Cancelled» in red and «Has taken
+place» for one that is over, and **Add session** is the list's main button,
+first above it.
 The lists of sessions and sign-ups say the same in a few cells per row (a
 session's place, date, time and how full it is; a family's address, session,
 people and status, with marks such as **Here** or did not turn up), and where
