@@ -51,7 +51,6 @@ def test_each_new_sentence_in_german(english, german):
         assert gettext(english) == german
 
 
-@pytest.mark.xfail(reason="German written by the main session", strict=False)
 @pytest.mark.parametrize("count, german", [
     (1, "1 Karte auf der Startseite hat kein Bild und zeigt deshalb eine farbige Fläche. Fügen Sie ein Bild "
         "hinzu oder zeigen Sie die Startseite als Liste."),

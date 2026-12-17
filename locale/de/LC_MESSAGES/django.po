@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 03:43+0100\n"
+"POT-Creation-Date: 2026-12-17 04:10+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3062,21 +3062,22 @@ msgstr ""
 "Höhe."
 
 #. Translators: a tip at the top of the Appearance editor when the home page shows
-#. picture cards. The list is the other layout of the home page.
+#. picture cards. Dates of a kind share one card there. The list is the other
+#. layout of the home page.
 #, python-format
 msgid ""
-"%(count)s coming session has no picture, so its card shows a coloured panel. "
-"Add a picture, or choose the list."
+"%(count)s card on the home page has no picture, so it shows a coloured "
+"panel. Add a picture, or choose the list."
 msgid_plural ""
-"%(count)s of the %(total)s coming sessions have no picture, so their cards "
+"%(count)s of the %(total)s cards on the home page have no picture, so they "
 "show a coloured panel. Add pictures, or choose the list."
 msgstr[0] ""
-"%(count)s kommender Anlass hat kein Bild, deshalb zeigt seine Karte eine "
+"%(count)s Karte auf der Startseite hat kein Bild und zeigt deshalb eine "
 "farbige Fläche. Fügen Sie ein Bild hinzu oder zeigen Sie die Startseite als "
 "Liste."
 msgstr[1] ""
-"%(count)s der %(total)s kommenden Anlässe haben kein Bild, deshalb zeigen "
-"ihre Karten eine farbige Fläche. Fügen Sie Bilder hinzu oder zeigen Sie die "
+"%(count)s der %(total)s Karten auf der Startseite haben kein Bild und zeigen "
+"deshalb eine farbige Fläche. Fügen Sie Bilder hinzu oder zeigen Sie die "
 "Startseite als Liste."
 
 #. Translators: a tip at the top of the Appearance editor.
