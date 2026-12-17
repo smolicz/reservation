@@ -85,3 +85,101 @@ stretches to half the page; the empty column is the grid's rhythm, not a gap.
   (≈ 50 bytes; cards.css 3108/3500). The list layout with a wide spotlight (main 64rem)
   keeps an unlimited measure: known, deferred (welcome.css is round 74's).
 - **3228 — the beside layout** already spans the column from 48rem (cover.css). Unchanged.
+
+## 5. What was built (Rulings 3250a–3250l)
+
+**Files.** `theming/logo.py` (the logo's opening, moved from icons.py, and
+`logo_needs_plate_on_dark`), `theming/icons.py` (imports `open_logo`), `theming/models.py`
+(`logo_dark_plate`; the dark mode's help), `theming/migrations/0030_logo_dark_plate.py`,
+`theming/forms.py` (set and cleared beside `logo_type`), `theming/theme.py`
+(`Theme.logo_plate`, `PLATE_CSS`), `theming/admin.py` (the previews carry the flag),
+`signups/static/signups/cards.css` (3278 of 3500 bytes), `README.md` (the dark mode's notes).
+Tests: `tests/test_logo_plate.py` (new, 90), `tests/test_picture_cards.py` (two new),
+`tests/test_always_dark.py`, `tests/test_dark_mode_editor.py`,
+`tests/test_german_round40.py` and `tests/test_german_round10.py` (a comment) (the help). site.css, every script and the locale are
+unchanged. One new msgid, the dark mode's help (3250h).
+
+- **3250a — the threshold is half of the ink.** `PLATE_SHARE = 0.5`: the plate when at least
+  half of the ink (alpha ≥ 128) reads below 3:1 on `DARK_CARD` (#1b2225), the spec's «mostly
+  dark». Measured: the tour's file of the demo logo (400 × 160) is 68 % transparent and loses
+  79.4 % of its ink (the red #c41e3a reads at 2.76:1, the blue #143c78 at 1.50:1; the white
+  cross is the rest): plate. The tests' drawing of it: 76.0 %, plate. White words on
+  transparent: 0 %, none; white words beside a light disc: 0 %, none. Pinned at the edges:
+  199 of 10 000 pixels transparent is a background of its own, 200 is judged; alpha 127 is
+  transparent, 128 ink; 2 500 of 5 000 ink pixels lost gives the plate, 2 499 none; grey
+  #6a6a6a (2.98:1) is lost, #6b6b6b (3.03:1) kept; a little dark ink on a large transparent
+  picture is all lost ink: plate. Because the demo's red counts as lost, a red logo alone gets
+  the plate too. **Known** (pinned in a test): pixels do not say which ink is words. White
+  words beside a larger red disc lose 56 % and get the plate, which then hides the words
+  (white on white); black words beside a larger yellow disc lose 20 % and get none. No
+  threshold separates these from logos like the demo (a demo with a smaller disc loses
+  57.7 %, white words with a green #1f6f5c disc 56–62 %). A later round could count only the
+  ink that meets the transparency (the white cross inside the disc does not), or let the
+  organiser choose. Time: 1–2 ms for the demo and the tests' logos; random noise with alpha,
+  512 × 512 (more than a 300 KB upload holds), 150 ms; once, at save.
+- **3250b — every shape is judged.** `open_logo(data, size, *, any_shape=False)`: the icons'
+  limit of 3:1 (a sliver at 60 px gets the letter) is theirs, not the plate's, so a wide dark
+  wordmark, common in headers, gets its plate (an 8:1 one is tested). The plate opens the logo
+  as for a 64 px icon: at most about 256 px a side, by Pillow's `reduce`, which premultiplies
+  alpha. Palette PNGs with a transparent entry, grey with alpha and WebP are read; GIF is not a
+  logo format (no plate); a picture with no ink at all gets none.
+- **3250c — the opening moved.** `open_logo` and its constants (`MAX_LOGO_PIXELS`,
+  `MAX_LOGO_ASPECT`, `SHRINK_TO`, `LOGO_FORMATS`, `LOGO_ERRORS`, `ORIENTATIONS`) live in
+  logo.py, which imports only `io`, Pillow and `theming.palette` (a test reads its imports),
+  so the migration can import it; icons.py imports `open_logo` and draws as before.
+- **3250d — stored once.** `AppearanceForm.save`: a new logo sets `logo_dark_plate` from its
+  bytes beside `logo_type` (a chosen file still wins over «Remove logo» and brings its own);
+  «Remove logo» sets it to None. Migration 0030: `AddField`, `RunPython` (each row with a logo,
+  by a queryset `update`, so `updated_at`, the version and every URL with it stay; reverse:
+  nothing, the column goes with the field), and the `AlterField` of the dark mode's help
+  (3250h), so `makemigrations --check` finds nothing. The tour's database (the demo logo)
+  migrates to True; the round 15 check database (no logo) keeps null.
+- **3250e — the previews.** `preview_appearance` copies the saved flag, so the editor's dark
+  preview (and «Always dark»'s two) show the plate; the email preview, light, does not. When
+  round 75's `logo=new` (Ruling 3022) is merged, `preview_appearance` must also set
+  `logo_dark_plate=None` for `logo=new`, so a chosen logo previews without the plate as 3222
+  says; `logo=none` clears `logo_type` and with it the plate.
+- **3250f — where the rule sits.** In `Theme.css` right after the dark `:root{…}` block,
+  inside its media block; in `css_for_mode("dark", …)` right after the `:root{…}` block, before
+  the text size, the glow, the grain and the fonts, for every `only` and `text`. In
+  `css_for_mode("light", …)` never: the programme, the poster and the emails are byte for byte
+  the same with and without the flag (tested on the rendered pages). A theme without the flag,
+  or without a logo, writes every CSS byte for byte as one without a logo (tested on five looks
+  in every dark mode), which the earlier rounds' pins still hold. On paper the dark rules are
+  not undone (as with the coloured header's own plate): printed from a dark device, or in
+  «Always dark», the logo has a white box on white paper.
+- **3250g — measured in Chromium** (computed styles, demo logo): «Always dark» and a device in
+  dark mode with the light header: the header's logo and the welcome card's on white, 4 px,
+  radius 8 px; the beside cover's picture transparent. The coloured header: in dark the same
+  (the header's plate as before, the welcome card's new); in light the header's plate as
+  before and none on the welcome card; «Always light» on a dark device: as light. The white
+  logo in «Always dark»: no plate. The editor: the light frame none, the dark frame's header
+  logo on white. axe (WCAG 2.2 AA) on the home page with the demo logo, a device in dark mode with the
+  coloured header at 1280 and «Always dark» with the light header at 1280 and 390: no
+  violations (colour contrast over the paper grain is left for review, as before).
+- **3250h — the help.** New msgid «Phones and computers set to dark mode get a dark version
+  of the pages. Choose “Always light” if your logo or cover picture does not suit a dark page,
+  or “Always dark” if the club's look is dark. A dark logo gets a white plate on dark pages.»,
+  with the note «Translators: help for the dark mode choice; the quoted words are its choices'
+  names. The plate is a small white box behind a dark logo, so it stays readable on a dark
+  page.» `test_always_dark.HELP` is the new text and `HELP_0020` the one 0020 shipped;
+  `test_german_round40.HELP` expects a proposed German (marked NEEDS GERMAN) and fails until
+  the catalogue has the new msgid.
+- **3250i — one edge, measured.** cards.css, after the 55rem block: a one-line comment,
+  `.welcome, .subscribe { max-width: none; }` and `.welcome > p, .welcome-words { max-width:
+  65ch; }`, in the file's spelling (the pinned rules of 327 unchanged). Cards, band cover, at
+  1280: the welcome card ended at 805 px, now at 1152 like the spotlight, the month box, the
+  grid and the calendar card (which ended at 805 too); at 1440: 885 → 1232, all at 1232. At
+  390: every box 16–374, as before. Beside at 1280: the welcome card at 1152 before and after
+  (3228); its calendar card 805 → 1152. List at 1280: all at 912 before and after. The logo
+  stays at the start (22 px into the card, before and after).
+- **3250j — the measure, in characters.** 65ch is 697 px in the standard font; the longest line
+  of a long welcome text holds 84 characters, because `ch` is the width of «0», wider than the
+  average letter. 3227's 65ch is built as written; «about 65 characters» would be about 52ch.
+- **3250k — the README** says, in the dark mode's notes, that a dark logo with a transparent
+  background gets the plate on dark pages, a light one not, and that a newly chosen logo shows
+  in the previews without it until it is saved; light pages are unchanged.
+- **3250l — the suite.** `2 failed, 9035 passed in 888.83s (0:14:48)`. The two wait for the
+  help's German: `test_german_round40.py::test_the_choice_and_its_help_in_german` (the whole
+  German help, a proposal) and `test_german_round10.py::test_the_choices_and_help_in_german`
+  (its first sentence, unchanged in German); both are marked NEEDS GERMAN.

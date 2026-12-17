@@ -604,8 +604,11 @@ previews** at the top.
   suit a dark page, and also asks browsers that darken websites on their own
   to leave them alone; a note above the previews then says so. **Always
   dark** makes them dark on every device, the same dark version, for a club
-  whose look is dark; with the light header your logo then sits on a dark
-  band, so it must read on dark. Both previews stay: each shows what a phone
+  whose look is dark. A dark logo with a transparent background gets the
+  club-colour header's small white plate on dark pages, in the header and on
+  the welcome card; a light logo does not. The site decides when you save the
+  logo, so a newly chosen logo shows in the previews without its plate until
+  you save. Light pages are unchanged. Both previews stay: each shows what a phone
   in that mode gets, and the one that shows the other mode's page says so.
   Printed pages are always
   light, and so are emails, the printed programme and the poster. The

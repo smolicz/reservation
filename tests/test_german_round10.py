@@ -25,6 +25,7 @@ def test_the_choices_and_help_in_german(admin_client):
     assert '<option value="auto" selected>Wie das Gerät</option>' in html
     assert '<option value="off">Immer hell</option>' in html
     # Round 40 extended the help (Ruling 528); its German is pinned in test_german_round40.
+    # NEEDS GERMAN: round 77 changed the help again (Ruling 3225); this waits for its German too.
     assert "Handys und Computer im dunklen Modus erhalten eine dunkle Fassung der Seiten." in html
 
 
