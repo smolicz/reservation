@@ -119,9 +119,9 @@ def test_numbers_are_counted_in_words(client):
     # Ruling 275: "1 adult · 2 children", and the name on its own line on the manage page.
     signup = make_signup(make_session(), name="Anna Muster", adults=1, children=2)
     confirmed = page(client, reverse("confirm", args=[signup.token]))
-    assert "<span>1 adult · 2 children</span>" in confirmed
+    assert "<span>1 adult ·\u00a02 children</span>" in confirmed
     manage = page(client, reverse("manage", args=[signup.token]))
-    assert "<p>Anna Muster</p>\n    <p>1 adult · 2 children</p>" in manage
+    assert "<p>Anna Muster</p>\n    <p>1 adult ·\u00a02 children</p>" in manage
 
 
 def test_number_inputs_are_steppers(client):

@@ -1,10 +1,10 @@
-{% load i18n daywords %}
+{% load i18n daywords %}{# A dot between two parts keeps what follows: it never ends a line (Ruling 2930). #}
 {% day_word session as word %}
 <div class="facts">
   {% include "signups/_date_tile.html" with when=session.starts_at vt_name=session.public_id %}
   <dl>
     <div><dt class="vh">{% translate "When" %}</dt>
-      <dd>{% include "signups/icons/clock.svg" %}<span>{% if word %}<strong>{{ word }}</strong> · {% endif %}{{ session.starts_at|time_range:session.ends_at }}</span></dd></div>
+      <dd>{% include "signups/icons/clock.svg" %}<span>{% if word %}<strong>{{ word }}</strong> ·&nbsp;{% endif %}{{ session.starts_at|time_range:session.ends_at }}</span></dd></div>
     <div><dt class="vh">{% translate "Where" %}</dt><dd>{% include "signups/icons/pin.svg" %}<span>{{ session.place }}{% if session.map_href %} <a class="map-link" href="{{ session.map_href }}" rel="noreferrer">{% translate "Open map" %}</a>{% endif %}</span></dd></div>
     {% if session.fee_text %}
     <div><dt class="vh">{% translate "Admission fee" %}</dt><dd>{% include "signups/icons/ticket.svg" %}<span>{{ session.fee_text }}</span></dd></div>

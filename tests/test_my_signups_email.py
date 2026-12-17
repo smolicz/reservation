@@ -63,7 +63,7 @@ GOLDEN_TEXT = (
     "When: Saturday, March 6, 2027, 14:00–16:00\n"
     "Where: Community hall\n"
     "Name: Anna\n"
-    "Your sign-up: 1 adult · 2 children\n"
+    "Your sign-up: 1 adult ·\u00a02 children\n"
     "Change or deregister: https://club.example/m/tok-place/\n"
     "\n"
     "Gym hour\n"
@@ -124,7 +124,7 @@ def test_the_html_lang_follows_the_page_not_the_installation():
 def test_each_entry_has_its_title_when_where_people_and_state_in_order():
     html = build().html
     entries = [
-        ("Play afternoon", "Saturday, March 6, 2027, 14:00–16:00", "Community hall", "1 adult · 2 children",
+        ("Play afternoon", "Saturday, March 6, 2027, 14:00–16:00", "Community hall", "1 adult ·\u00a02 children",
          "Change or deregister"),
         ("Gym hour", "Wednesday, March 10, 2027, 09:00–11:00", "Gym", "2 adults", "On the waiting list: 2",
          "Change or leave the waiting list"),

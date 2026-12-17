@@ -96,7 +96,7 @@ def test_confirmation_link_for_a_party_that_does_not_fit_waits(client):
     assert 'data-outcome="waiting"' in html and "You are on the waiting list" in html
     assert "number 1" in html and AUTOMATIC in html
     assert "Change or leave the waiting list" in html and manage_url(first) in html
-    assert "Add to calendar" not in html and "1 adult · 1 child" in html
+    assert "Add to calendar" not in html and "1 adult ·\u00a01 child" in html
     assert "number 2" in get(client, confirm_url(second))
     first.refresh_from_db()
     assert first.status == Signup.Status.WAITING and s.headcount() == (1, 1)

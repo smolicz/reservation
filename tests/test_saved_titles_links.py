@@ -58,7 +58,7 @@ def test_a_change_of_numbers_comes_back_saved(client):
     assert response.status_code == 302 and response.url == manage_url(su) + "?saved=1#saved"
     html = get(client, response.url)
     assert html.count('id="saved"') == 1
-    assert saved_notice(html) == "Saved: 2 adults · 1 child"
+    assert saved_notice(html) == "Saved: 2 adults ·\u00a01 child"
     page = main(html)
     assert page.index("<h1>Your sign-up</h1>") < page.index("notice-ok") < page.index('<div class="card">')
 

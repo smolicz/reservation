@@ -31,8 +31,8 @@ def status_lines(html):
 
 
 COUNTS = [
-    (1, 1, "1 adult · 1 child"),
-    (2, 3, "2 adults · 3 children"),
+    (1, 1, "1 adult ·\u00a01 child"),  # the dot keeps what follows (Ruling 2930)
+    (2, 3, "2 adults ·\u00a03 children"),
     (2, 0, "2 adults"),
     (0, 3, "3 children"),
     (0, 1, "1 child"),
@@ -58,7 +58,7 @@ def test_confirm_page_counts_in_words(client, status, adults, children, words):
 
 @pytest.mark.parametrize(
     "adults, children, words",
-    [(1, 2, "1 adult · 2 children"), (2, 0, "2 adults"), (0, 3, "3 children"), (0, 0, "0 people")],
+    [(1, 2, "1 adult ·\u00a02 children"), (2, 0, "2 adults"), (0, 3, "3 children"), (0, 0, "0 people")],
 )
 @pytest.mark.parametrize("status", [Signup.Status.CONFIRMED, WAITING])
 def test_manage_page_puts_the_name_above_the_words(client, adults, children, words, status):
@@ -78,8 +78,8 @@ def test_the_name_is_escaped(client):
 def test_words_in_german(client, settings):
     settings.LANGUAGE_CODE = "de"
     one = make_signup(make_session(), name="Test Familie", adults=1, children=1)
-    assert party(get(client, "confirm", one, DE)) == "1 Erwachsener · 1 Kind"
-    assert status_lines(get(client, "manage", one, DE))[:2] == ["Test Familie", "1 Erwachsener · 1 Kind"]
+    assert party(get(client, "confirm", one, DE)) == "1 Erwachsener ·\u00a01 Kind"
+    assert status_lines(get(client, "manage", one, DE))[:2] == ["Test Familie", "1 Erwachsener ·\u00a01 Kind"]
     two = make_signup(make_session(), adults=2, children=0)
     assert party(get(client, "confirm", two, DE)) == "2 Erwachsene"
     three = make_signup(make_session(), adults=0, children=3)

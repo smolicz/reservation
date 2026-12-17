@@ -142,7 +142,7 @@ def test_the_facts_time_is_joined_on_the_session_confirm_and_manage_pages(client
 def test_the_spotlights_date_line_is_joined(client):
     party = a_session(title="Summer party", spotlight=True)
     when = re.search(r'<span class="spotlight-when" id="spotlight-when">([^<]*)</span>', spot(home(client))).group(1)
-    assert when.endswith(" · " + joined("14:00", "16:00")) and when.count("\u2060") == 2
+    assert when.endswith(" ·\u00a0" + joined("14:00", "16:00")) and when.count("\u2060") == 2
     assert party.title not in when
 
 
@@ -262,18 +262,20 @@ PO = ROOT / "locale/de/LC_MESSAGES/django.po"
 
 
 def test_the_spotlight_line_has_its_new_msgid_with_its_translators_comment():
+    # Since Ruling 2930 a no-break space follows the dot, so the dot never ends a line.
     po = PO.read_text(encoding="utf-8")
     entry = (
         '#. Translators: the date line of the session in the spotlight on the home page, e.g. '
         '"Saturday, 19 December 2026 · 10:00–11:30".\n'
         "#, python-format\n"
-        'msgid "%(weekday)s, %(day)s · %(times)s"\n'
-        'msgstr "%(weekday)s, %(day)s · %(times)s"\n'
+        'msgid "%(weekday)s, %(day)s ·\u00a0%(times)s"\n'
+        'msgstr "%(weekday)s, %(day)s ·\u00a0%(times)s"\n'
     )
     assert po.count(entry) == 1
     assert 'msgid "%(weekday)s, %(day)s · %(start)s–%(end)s"\n' not in po
+    assert 'msgid "%(weekday)s, %(day)s · %(times)s"\n' not in po
     template = (ROOT / "signups/templates/signups/_spotlight.html").read_text(encoding="utf-8")
-    assert "{{ weekday }}, {{ day }} · {{ times }}{% endblocktranslate %}" in template
+    assert "{{ weekday }}, {{ day }} ·\u00a0{{ times }}{% endblocktranslate %}" in template
 
 
 def test_the_spotlights_date_line_in_german(client, settings):
@@ -281,7 +283,7 @@ def test_the_spotlights_date_line_in_german(client, settings):
     a_session(title="Sommerfest", spotlight=True, starts_at=later(6, 20, 14), ends_at=later(6, 20, 17))
     html = client.get("/", HTTP_ACCEPT_LANGUAGE="de").content.decode()
     when = re.search(r'<span class="spotlight-when" id="spotlight-when">([^<]*)</span>', spot(html)).group(1)
-    assert re.fullmatch(r"\w+, \d{1,2}\. \w+ \d{4} · 14:00\u2060–\u206017:00", when), when
+    assert re.fullmatch(r"\w+, \d{1,2}\. \w+ \d{4} ·\u00a014:00\u2060–\u206017:00", when), when
 
 # --- the sign-up bar (Rulings 627-630, 721-727) --------------------------------------------
 

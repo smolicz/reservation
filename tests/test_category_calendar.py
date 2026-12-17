@@ -170,6 +170,8 @@ def test_with_a_chosen_category_the_card_offers_its_calendar(client, toddlers, s
     assert '<p class="hint">Or all sessions:' in html
     assert ">In your calendar app</a>" in html and ">Google Calendar</a>" in html
     assert '<span aria-hidden="true">·</span>' in html
+    # The dot keeps the link after it, so it never ends a line (Ruling 2930).
+    assert f'</a> <span aria-hidden="true">·</span>&nbsp;<a href="{club.google}">' in html
 
 
 def test_a_chosen_category_without_sessions_offers_its_calendar_too(client, toddlers, school):

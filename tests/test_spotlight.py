@@ -312,7 +312,7 @@ def listed(html):
 def date_line(session):
     start, end = timezone.localtime(session.starts_at), timezone.localtime(session.ends_at)
     with translation.override("en"):
-        return f'{date_format(start, "l")}, {date_format(start, "DATE_FORMAT")} · {start:%H:%M}\u2060–\u2060{end:%H:%M}'
+        return f'{date_format(start, "l")}, {date_format(start, "DATE_FORMAT")} ·\u00a0{start:%H:%M}\u2060–\u2060{end:%H:%M}'
 
 
 def test_the_section_comes_after_the_heading_and_the_categories_and_before_the_months(client):

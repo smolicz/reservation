@@ -148,7 +148,7 @@ def test_session_from_yesterday_evening_still_running(client, monkeypatch):
     s = sess(local(2026, 12, 15, 22, 0), hours=3)
     assert ">Happening now</span>" in home(client)
     page = get(client, "session_detail", s.public_id)
-    assert "<strong>Happening now</strong> · 22:00\u2060–\u206001:00" in page
+    assert "<strong>Happening now</strong> ·&nbsp;22:00\u2060–\u206001:00" in page
 
 
 def test_word_alone_opens_the_chips_row(client, monkeypatch):
@@ -183,15 +183,15 @@ def test_facts_time_row_has_the_word_on_session_manage_and_confirm(client, monke
         get(client, "manage", signup.token),
         get(client, "confirm", pending.token),
     ):
-        assert "<span><strong>Today</strong> · 18:00\u2060–\u206020:00</span>" in html
+        assert "<span><strong>Today</strong> ·&nbsp;18:00\u2060–\u206020:00</span>" in html
 
 
 def test_facts_time_row_tomorrow_and_now(client, monkeypatch):
     freeze(monkeypatch, local(2026, 12, 16, 9, 0))
     t = sess(local(2026, 12, 17, 18, 0))
     n = sess(local(2026, 12, 16, 8, 0), hours=3)
-    assert "<span><strong>Tomorrow</strong> · 18:00\u2060–\u206020:00</span>" in get(client, "session_detail", t.public_id)
-    assert "<span><strong>Happening now</strong> · 08:00\u2060–\u206011:00</span>" in get(client, "session_detail", n.public_id)
+    assert "<span><strong>Tomorrow</strong> ·&nbsp;18:00\u2060–\u206020:00</span>" in get(client, "session_detail", t.public_id)
+    assert "<span><strong>Happening now</strong> ·&nbsp;08:00\u2060–\u206011:00</span>" in get(client, "session_detail", n.public_id)
 
 
 def test_facts_time_row_plain_when_no_word(client, monkeypatch):
