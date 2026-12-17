@@ -215,3 +215,28 @@ These amend §9; where they differ, they win.
 
 - **3151a.** German «Ohne Kategorie». Its test needed a category: Django leaves the filter out
   when there is nothing to choose, and the German filter's title is «Kategorien».
+
+## After the code review (Rulings 3152a–3152e)
+
+- **3152a — the sign-up table, measured with scrollbars.** The fit of 3150f was measured with
+  the scrollbars hidden; a desktop browser on Windows or Linux shows a 15px scrollbar on this
+  long page, and the German table with answers then scrolls sideways by 3px at 1280. And the
+  7rem status list cut two of the four statuses («auf der Wartel…», «waiting for con…») at
+  every width. Ruling 3123's 7rem is amended: the status list shows its longest choice whole,
+  in German and English, at every width from 768px; the room comes from the name and email
+  boxes (a long name or address scrolls inside its box, and stays whole on every email) and
+  from the answer box, whose minimum becomes 4rem. At 1280 and wider, with scrollbars shown,
+  the page never scrolls sideways, with or without the answer column. Between 768 and 1279,
+  if the whole table cannot fit, it scrolls inside its own box (as on phones), never the page.
+- **3152b — a wide logo keeps its shape.** The header logo in the organiser's pages gets
+  `object-fit:contain` and `box-sizing:border-box`, as the families' header has: its height
+  is fixed, so a logo wider than about 7:1 was squashed on a small phone.
+- **3152c — tests that do not age.** The three order tests that name 2030 and 2031 dates use
+  dates counted from today, so they do not start failing when those dates pass.
+- **3152d — tests that can fail.** The order's query count is pinned as a number; the tools
+  row's place is measured in the browser (below the subtitle, not beside it), not read from
+  Django's markup order; the sign-up table test checks that the answer column is there with a
+  question and absent without one.
+- **3152e — an unknown sort column.** A `?o=` that names no sortable column (the tick-box
+  column, a stale number) leaves the organiser's order as it is, as plain Django does, instead
+  of switching to newest first with no heading marked.
