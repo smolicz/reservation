@@ -12,7 +12,7 @@ from tests.test_organisers_pages_tidy import needs_chromium
 from theming.models import Appearance, PlannedLook
 from theming.theme import theme_from
 
-pytestmark = [pytest.mark.django_db, pytest.mark.xfail(reason="German written by the main session", strict=False)]
+pytestmark = pytest.mark.django_db
 DE = {"HTTP_ACCEPT_LANGUAGE": "de"}
 GERMAN = "Auf dem Handy ist die Schaltfläche zum Anmelden unten am Bildschirm immer gefüllt."
 

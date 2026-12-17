@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: reservation\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 15:07+0100\n"
+"POT-Creation-Date: 2026-12-17 15:45+0100\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: \n"
@@ -3308,6 +3308,13 @@ msgstr "Heller gemacht, damit der Text darauf gut lesbar bleibt."
 #. Translators: the editor's choice of how the main buttons on the families' pages look.
 msgid "Buttons"
 msgstr "Schaltflächen"
+
+#. Translators: on «Your look on one sheet», under the buttons' colour when they are tinted or outlined: the sign-up button that stays at the bottom of a phone's screen is always drawn filled in the club colour. The two colour codes it uses follow.
+msgid ""
+"On phones the sign-up button at the foot of the screen is always filled."
+msgstr ""
+"Auf dem Handy ist die Schaltfläche zum Anmelden unten am Bildschirm immer "
+"gefüllt."
 
 #. Translators: on «Your look on one sheet», under a colour swatch: the colour of the text that goes on it, then its code.
 msgid "Text on it"
