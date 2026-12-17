@@ -6,6 +6,7 @@
 <script src="{% static 'theming/look-code.js' %}" defer></script>
 {% if has_change_permission %}<script src="{% static 'theming/look-mix.js' %}" defer></script>{% endif %}
 <script src="{% static 'theming/pick.js' %}" defer></script>
+{% if has_change_permission %}<script src="{% static 'theming/preview-shows.js' %}" defer></script>{% endif %}
 {% if has_change_permission %}<script src="{% static 'theming/compare.js' %}" defer></script>{% endif %}
 {% if has_cover %}<script src="{% static 'signups/admin-picture.js' %}" data-focus="id_cover_focus" data-frames=".cover-frame img" defer></script>{% endif %}
 {% endblock %}
