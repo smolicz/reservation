@@ -852,7 +852,9 @@ def test_session_list_object_tool_after_penalties(admin_client):
     html = admin_page(admin_client, reverse("admin:signups_session_changelist"))
     tools = part(html, r'<ul class="object-tools">.*?</ul>')
     items = re.findall(r'<li>\s*<a href="([^"]+)"', tools)
-    assert items[:3] == [reverse("admin:signups_session_programme"), reverse("admin:signups_penalties"), URL]
+    # Django's «Add session» first, the list's main button (Ruling 4506).
+    assert items[:4] == [reverse("admin:signups_session_add"), reverse("admin:signups_session_programme"),
+                         reverse("admin:signups_penalties"), URL]
     assert f"<li>{YEAR_LINK}</li>" in tools
 
 
