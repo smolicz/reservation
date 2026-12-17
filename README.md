@@ -666,14 +666,17 @@ previews** at the top.
   tighter, the section headings and session names a step larger) or
   **Capitals** (page titles, section headings, session names and the club's
   name in capital letters with a little space between them, a size smaller
-  so long German words still fit). The text stays as you typed it, so
-  screen readers read words, not letters; "ß" shows as "SS". The dates, the
-  small **Other dates** and **More dates** labels and a welcome first line of
-  more than 90 characters keep their usual look. Printed pages, emails, the poster, the
-  programme, the share pictures, the organisers' pages and the error page
-  keep the usual headings. The ready-made styles and **Try a new look**
-  leave this choice as it is; your styles, plans, **Recently used** and the
-  look's code keep it.
+  so long German words still fit). Capitals only change how the text looks:
+  it stays as you typed it, and "ß" shows as "SS". On phones narrower than
+  360 pixels the session names in the lists are a step smaller, so that long
+  words like "Waldnachmittag" stay whole. The dates and the small **Other
+  dates** and **More dates** labels keep their usual look; so does a welcome
+  first line of more than 90 characters in **Capitals** (in **Large** it
+  turns extra bold). Printed pages, emails, the poster, the programme, the
+  share pictures, the organisers' pages and the server-error page keep the
+  usual headings (the page for an address that does not exist follows the
+  style). The ready-made styles and **Try a new look** leave this choice as
+  it is; your styles, plans, **Recently used** and the look's code keep it.
 - **Layout of the home page:** **List** (the default) shows the sessions one
   below the other. **Picture cards** shows each session's picture large,
   with the date on its edge and the details below it, in up to three columns
